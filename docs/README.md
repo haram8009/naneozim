@@ -1,0 +1,39 @@
+# naneozim 문서 안내
+
+무엇이 어디에 있는지, 문서끼리 다를 때 무엇을 따르는지 정리한 곳이다. 문서를 새로 만들거나 옮기면 이 표도 고친다.
+
+## 어디에 무엇이 있나
+
+| 알고 싶은 것 | 문서 |
+|---|---|
+| 무엇을 왜 만드나, 누가 쓰나 | [PRODUCT.md](../PRODUCT.md) |
+| 용어 (공용 짐, 구매 지출, 반입 검사 …) | [GLOSSARY.md](../GLOSSARY.md) |
+| 기능 목록과 12/18 범위 | [product/prd.md](product/prd.md) |
+| 기능별 인수 조건 (S1~S22) | [product/stories.md](product/stories.md) |
+| 12/18 테스트 시나리오 | [product/test-scenarios.md](product/test-scenarios.md) |
+| 일정과 가용량 | [plan/sprint-plan.md](plan/sprint-plan.md) |
+| 스택, 백엔드 원칙, 분담 | [plan/tech-stack.md](plan/tech-stack.md) |
+| **정한 것 (제품·화면)** | [decisions/log.md](decisions/log.md) |
+| **아직 정하지 않은 것** | [decisions/open.md](decisions/open.md) |
+| 되돌리기 어려운 기술 결정 | [decisions/adr/](decisions/adr/) |
+| Figma 화면 위치, 상태 표시, 작업 규칙 | [design/figma-map.md](design/figma-map.md) |
+| 진행 중인 화면 재설계 (내 짐 흐름) | [design/my-bag-flow.md](design/my-bag-flow.md) |
+| 화면 점검 기록 | [design/critique/](design/critique/) |
+| 프로토타입 | [design/prototypes/](design/prototypes/) |
+| 지난 분석·백업 (읽기만) | [archive/](archive/) |
+
+`PRODUCT.md`와 `GLOSSARY.md`는 impeccable·domain-modeling 스킬이 저장소 루트에서 찾으므로 루트에 둔다.
+
+## 다를 때 따르는 순서
+
+1. **용어**는 GLOSSARY.md
+2. **정한 것**은 decisions/log.md (같은 항목이 여러 줄이면 날짜가 늦은 줄)
+3. **동작의 세부**는 stories.md의 인수 조건, **범위**는 prd.md 8장과 sprint-plan.md
+4. archive/의 문서는 당시 기록이라 따르지 않는다
+
+## 문서 규칙
+
+- 결정은 decisions/log.md에만 적는다. 다른 문서에는 결정 내용을 다시 쓰지 않고 링크만 건다.
+- 기획 문서(prd, stories, test-scenarios)는 결정을 **반영한 결과**만 담는다. '언제 왜 바뀌었는지'는 log에 있다.
+- 지나간 작업 기록은 고치지 않고 archive/로 옮긴다.
+- 새 문서는 위 폴더 중 하나에 두고 이 표에 한 줄 추가한다. 파일 이름에 `naneozim-`을 붙이지 않는다.

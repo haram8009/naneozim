@@ -1,8 +1,8 @@
 # 기술 전제: naneozim 1차
 
-**작성일**: 2026-12-02 · **상태**: 확정 · **근거**: [PRD](naneozim-prd.md) · [스토리](naneozim-stories.md) · [스프린트 계획](naneozim-sprint-plan.md) · [ADR](adr/)
+**작성일**: 2026-12-02 · **상태**: 확정 · **근거**: [PRD](../product/prd.md) · [스토리](../product/stories.md) · [스프린트 계획](sprint-plan.md) · [ADR](../decisions/adr/)
 
-용어는 [GLOSSARY.md](../GLOSSARY.md)를 따른다.
+용어는 [GLOSSARY.md](../../GLOSSARY.md)를 따른다.
 
 ## 스택
 
@@ -10,16 +10,16 @@
 |---|---|
 | 백엔드 | Spring Boot 4.1, Java 21, JPA, Gradle(Kotlin DSL) |
 | 프론트엔드 | Vue 3, Vite, TypeScript SPA, Pinia, Tailwind(Figma 변수를 테마로 옮긴다) |
-| DB | PostgreSQL 17 ([ADR 0002](adr/0002-postgresql.md)). Flyway로 스키마를 관리하고 JPA는 `ddl-auto=validate` |
-| 인증 | 카카오 OAuth를 서버가 처리하고, HttpOnly 세션 쿠키와 Spring Session JDBC로 로그인을 유지한다 ([ADR 0003](adr/0003-session-cookie-over-jwt.md)) |
+| DB | PostgreSQL 17 ([ADR 0002](../decisions/adr/0002-postgresql.md)). Flyway로 스키마를 관리하고 JPA는 `ddl-auto=validate` |
+| 인증 | 카카오 OAuth를 서버가 처리하고, HttpOnly 세션 쿠키와 Spring Session JDBC로 로그인을 유지한다 ([ADR 0003](../decisions/adr/0003-session-cookie-over-jwt.md)) |
 | API | REST와 JSON. springdoc으로 OpenAPI를 만들고, 프론트 타입은 openapi-typescript로 생성한다 |
-| 실시간 | 12/18에는 화면이 보일 때 5초마다 다시 불러오고, 화면으로 돌아오면 바로 다시 불러온다. 3초 실시간은 12/18 이후 SP2에서 정한다 ([ADR 0005](adr/0005-polling-before-realtime.md)) |
+| 실시간 | 12/18에는 화면이 보일 때 5초마다 다시 불러오고, 화면으로 돌아오면 바로 다시 불러온다. 3초 실시간은 12/18 이후 SP2에서 정한다 ([ADR 0005](../decisions/adr/0005-polling-before-realtime.md)) |
 | 기준 데이터 | 반입 규칙, 품목, 예상 무게, 기본 목록은 DB 테이블에 둔다. 처음 데이터는 Flyway로 넣고, 고칠 때는 SQL을 직접 실행한다. 관리자 화면은 없다 |
 
 ## 백엔드 설계 원칙
 
 - **패키지:** 도메인별로 나눈다. `trip`, `member`, `invite`, `item`, `baggage`, `check`(반입 검사), `expense`, `settlement`, `reference`, `auth`. 각 패키지 안에 `api` / `application` / `domain` / `infra` 계층을 둔다.
-- **개인정보:** 엔티티를 그대로 응답하지 않는다. 보는 멤버에 따라 응답 DTO를 한 곳에서 조립하고, 다른 멤버의 비공개 짐은 쿼리 단계에서 무게 합계만 가져온다 ([ADR 0004](adr/0004-viewer-scoped-responses.md)).
+- **개인정보:** 엔티티를 그대로 응답하지 않는다. 보는 멤버에 따라 응답 DTO를 한 곳에서 조립하고, 다른 멤버의 비공개 짐은 쿼리 단계에서 무게 합계만 가져온다 ([ADR 0004](../decisions/adr/0004-viewer-scoped-responses.md)).
 - **동시 요청:** 참여, 나가기, 방장 넘기기는 여행방 행을 `PESSIMISTIC_WRITE`로 잠근다. 담당자와 지출은 `@Version` 낙관적 락을 쓰고, 충돌하면 409와 최신 값을 돌려준다. 지출 등록은 멱등키에 유니크 제약을 건다.
 - **날짜:** 출발일과 종료일은 `DATE`로 저장한다. 오늘은 Asia/Seoul 기준으로 판단한다. 시각은 `timestamptz`로 저장한다.
 

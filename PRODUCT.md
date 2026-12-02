@@ -10,7 +10,7 @@ web
 
 ## Stack
 
-확정(`docs/naneozim-tech-stack.md`, 2026-12-02). 프론트엔드는 Vue 3, Vite, TypeScript SPA, Pinia, Tailwind이며 Figma 변수를 Tailwind 테마로 옮긴다. 백엔드는 Spring Boot 4.1(Java 21), DB는 PostgreSQL 17, 인증은 카카오 OAuth와 HttpOnly 세션 쿠키다. 12/18에는 5초 폴링으로 화면을 갱신한다. 아직 코드는 없고 `frontend/`, `backend/`, `infra/` 모노레포로 시작한다.
+확정(`docs/plan/tech-stack.md`, 2026-12-02). 프론트엔드는 Vue 3, Vite, TypeScript SPA, Pinia, Tailwind이며 Figma 변수를 Tailwind 테마로 옮긴다. 백엔드는 Spring Boot 4.1(Java 21), DB는 PostgreSQL 17, 인증은 카카오 OAuth와 HttpOnly 세션 쿠키다. 12/18에는 5초 폴링으로 화면을 갱신한다. 아직 코드는 없고 `frontend/`, `backend/`, `infra/` 모노레포로 시작한다.
 
 ## Users
 
@@ -23,7 +23,7 @@ web
 
 naneozim(나너짐, "나눠, 짐!"과 "나랑 너랑 짐")은 단체 여행 짐 준비 웹앱이다. 여행방에 모여 짐 목록을 만들고, 위험 물품과 무게를 확인하고, 수하물 한도에 맞춰 공용 짐을 나누고, 각자 챙기며 서로의 진행률을 보고, 함께 쓴 돈의 정산 금액까지 계산한다.
 
-1차 목표는 방장 외의 동행자도 직접 참여해 짐을 확정하고 공용 짐을 빠짐없이 나누는 구조가 성립하는지 확인하는 것이다. 성공 지표(참여 전환, 전원 확정, 분배 완료, 필수 준비 완료, 경비 사용)는 `docs/naneozim-prd.md` 4장에 있고, 수치는 검증 전 시작값이다.
+1차 목표는 방장 외의 동행자도 직접 참여해 짐을 확정하고 공용 짐을 빠짐없이 나누는 구조가 성립하는지 확인하는 것이다. 성공 지표(참여 전환, 전원 확정, 분배 완료, 필수 준비 완료, 경비 사용)는 `docs/product/prd.md` 4장에 있고, 수치는 검증 전 시작값이다.
 
 ## Positioning
 
@@ -43,7 +43,7 @@ naneozim(나너짐, "나눠, 짐!"과 "나랑 너랑 짐")은 단체 여행 짐 
 
 ## Capabilities and Constraints
 
-- 기능 목록, 우선순위, 12/18 출시 범위는 `docs/naneozim-prd.md` 7·8장이 원본이고, 세부 동작은 `docs/naneozim-stories.md`의 인수 조건을 따른다. 12/18에는 자동 분배(F13), 방장 넘기기, 멤버 관리, 출발 전 확인 화면, 준비 현황 공유가 빠진다.
+- 기능 목록, 우선순위, 12/18 출시 범위는 `docs/product/prd.md` 7·8장이 원본이고, 세부 동작은 `docs/product/stories.md`의 인수 조건을 따른다. 12/18에는 자동 분배(F13), 방장 넘기기, 멤버 관리, 출발 전 확인 화면, 준비 현황 공유가 빠진다.
 - 용어는 `GLOSSARY.md`를 따른다. 예: 공용 짐(공유 짐 아님), 구매 지출(회비 차감 아님), 반입 검사, 숙소 유형, 담당자(가져가는 사람)와 결제자(산 사람).
 - 공개 범위와 권한 표(PRD 7-3, 7-4)는 화면에서 숨기는 것만이 아니라 API 응답에서도 지킨다. 비공개 짐의 이름과 물품별 무게, 다른 멤버의 세부 체크는 어떤 화면에도 나오면 안 된다.
 - 무게는 '예상'으로 표시하고 고칠 수 있다. 초과 무게는 추가 요금의 대리 지표일 뿐이며 최저 요금을 보장한다고 표시하지 않는다.
@@ -60,8 +60,8 @@ naneozim(나너짐, "나눠, 짐!"과 "나랑 너랑 짐")은 단체 여행 짐 
 
 ## Evidence on Hand
 
-- 기획 문서: `docs/naneozim-prd.md`, `docs/naneozim-stories.md`, `docs/naneozim-sprint-plan.md`, `docs/naneozim-test-scenarios.md`, `docs/naneozim-tech-stack.md`, ADR `docs/adr/`.
-- 화면 설계: Figma UXUI 파일의 `Screens · 작업 중` 페이지에 화면과 수정안이 있고, 확정 상태와 결정 이력은 `docs/naneozim-uiux-revision-plan.md`에 있다. 날짜 선택 프로토타입은 `docs/prototypes/date-picker.html`.
+- 기획 문서: `docs/product/prd.md`, `docs/product/stories.md`, `docs/plan/sprint-plan.md`, `docs/product/test-scenarios.md`, `docs/plan/tech-stack.md`, ADR `docs/decisions/adr/`.
+- 화면 설계: Figma UXUI 파일의 `Screens · 작업 중` 페이지에 화면과 수정안이 있고, 화면 위치는 `docs/design/figma-map.md`, 결정은 `docs/decisions/log.md`에 있다. 날짜 선택 프로토타입은 `docs/design/prototypes/date-picker.html`.
 - 없는 것: 실제 사용자 데이터, 후기, 사용 사례. PRD의 디스커버리 실험 결과는 가정한 값이므로 실제 근거처럼 쓰지 않는다.
 
 ## Product Principles
