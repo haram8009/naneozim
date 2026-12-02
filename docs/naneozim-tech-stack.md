@@ -1,0 +1,61 @@
+# 기술 전제: naneozim 1차
+
+**작성일**: 2026-12-02 · **상태**: 확정 · **근거**: [PRD](naneozim-prd.md) · [스토리](naneozim-stories.md) · [스프린트 계획](naneozim-sprint-plan.md) · [ADR](adr/)
+
+용어는 [GLOSSARY.md](../GLOSSARY.md)를 따른다.
+
+## 스택
+
+| 영역 | 결정 |
+|---|---|
+| 백엔드 | Spring Boot 4.1, Java 21, JPA, Gradle(Kotlin DSL) |
+| 프론트엔드 | Vue 3, Vite, TypeScript SPA, Pinia, Tailwind(Figma 변수를 테마로 옮긴다) |
+| DB | PostgreSQL 17 ([ADR 0002](adr/0002-postgresql.md)). Flyway로 스키마를 관리하고 JPA는 `ddl-auto=validate` |
+| 인증 | 카카오 OAuth를 서버가 처리하고, HttpOnly 세션 쿠키와 Spring Session JDBC로 로그인을 유지한다 ([ADR 0003](adr/0003-session-cookie-over-jwt.md)) |
+| API | REST와 JSON. springdoc으로 OpenAPI를 만들고, 프론트 타입은 openapi-typescript로 생성한다 |
+| 실시간 | 12/18에는 화면이 보일 때 5초마다 다시 불러오고, 화면으로 돌아오면 바로 다시 불러온다. 3초 실시간은 12/18 이후 SP2에서 정한다 ([ADR 0005](adr/0005-polling-before-realtime.md)) |
+| 기준 데이터 | 반입 규칙, 품목, 예상 무게, 기본 목록은 DB 테이블에 둔다. 처음 데이터는 Flyway로 넣고, 고칠 때는 SQL을 직접 실행한다. 관리자 화면은 없다 |
+
+## 백엔드 설계 원칙
+
+- **패키지:** 도메인별로 나눈다. `trip`, `member`, `invite`, `item`, `baggage`, `check`(반입 검사), `expense`, `settlement`, `reference`, `auth`. 각 패키지 안에 `api` / `application` / `domain` / `infra` 계층을 둔다.
+- **개인정보:** 엔티티를 그대로 응답하지 않는다. 보는 멤버에 따라 응답 DTO를 한 곳에서 조립하고, 다른 멤버의 비공개 짐은 쿼리 단계에서 무게 합계만 가져온다 ([ADR 0004](adr/0004-viewer-scoped-responses.md)).
+- **동시 요청:** 참여, 나가기, 방장 넘기기는 여행방 행을 `PESSIMISTIC_WRITE`로 잠근다. 담당자와 지출은 `@Version` 낙관적 락을 쓰고, 충돌하면 409와 최신 값을 돌려준다. 지출 등록은 멱등키에 유니크 제약을 건다.
+- **날짜:** 출발일과 종료일은 `DATE`로 저장한다. 오늘은 Asia/Seoul 기준으로 판단한다. 시각은 `timestamptz`로 저장한다.
+
+## 저장소와 개발 환경
+
+- 모노레포: `frontend/`, `backend/`, `infra/`(docker-compose, Nginx), `docs/`
+- 로컬: Docker로 PostgreSQL만 띄우고, Spring은 IDE에서, 프론트는 Vite 개발 서버로 실행한다. Vite가 `/api`를 `localhost:8080`으로 넘겨, 배포처럼 같은 주소에서 동작하게 한다. 카카오 Redirect URI는 localhost로 등록한다.
+
+## 테스트와 CI/CD
+
+- **백엔드:** Testcontainers로 실제 PostgreSQL을 띄워 테스트한다. 필수는 PRD의 반드시 지킬 기준이다(담당자 중복 없음, 비공개 정보 미노출, 정산 차액 합계 0, 지출 중복 등록 없음).
+- **프론트:** Vitest와 Vue Test Utils로 계산 로직과 화면 상태를 테스트한다. E2E(Playwright)는 12/18 이후로 미룬다.
+- **CI:** PR마다 GitHub Actions가 `paths` 필터로 바뀐 쪽만 테스트한다.
+- **배포:** main에 머지하면 바뀐 쪽의 이미지만 GHCR에 올리고, EC2에서 해당 서비스만 다시 띄운다(`docker compose pull <service> && up -d <service>`).
+
+| 바뀐 곳 | 테스트 | 배포 |
+|---|---|---|
+| `frontend/**` | 프론트 | 프론트 이미지(Nginx + 정적 파일) |
+| `backend/**` | 백엔드 | Spring 이미지 |
+| `infra/**` | 둘 다 | 둘 다 |
+| `docs/**`만 | 없음 | 없음 |
+
+자동 배포 구성이 하루를 넘기면 수동 배포 스크립트로 대신한다.
+
+## 운영
+
+- **배포 환경:** SSAFY EC2 한 대에 Docker Compose로 Nginx, Spring, PostgreSQL을 올린다. 프론트와 API는 같은 도메인을 쓴다.
+- **도메인과 HTTPS:** 아직 정하지 않았다. 도메인은 환경변수 하나로만 다룬다. 실제 폰 테스트(SP1)와 베타는 Cloudflare Tunnel 임시 주소로 한다. 임시 주소가 바뀔 때마다 카카오 콘솔을 고쳐야 하므로 **12/11까지 도메인을 정한다.** 도메인이 정해지면 Let's Encrypt로 인증서를 받는다.
+- **백업:** 하루 한 번 `pg_dump`를 서버 밖으로 옮기고 7일치를 보관한다. 복원도 한 번 실제로 해 본다. 보관 위치는 SSAFY에서 S3를 쓸 수 있는지 확인한 뒤 정한다.
+- **모니터링:** Actuator health, JSON 로그(`docker logs`), 5xx와 정산 차액 오류는 Sentry 무료 플랜으로 알린다.
+
+## 분담
+
+A는 프론트, B는 백엔드와 인프라를 맡는다. B가 첫날 API 컨트롤러와 DTO 껍데기를 먼저 만들어 OpenAPI를 내고, A는 생성한 타입과 MSW 가짜 응답으로 화면을 먼저 만든다. 실제 API가 생기면 기능별로 가짜 응답을 걷어낸다. 인일은 다시 나누지 않는다(2026-12-02).
+
+## 남은 확인
+
+- [ ] 도메인 (12/11까지)
+- [ ] SSAFY에서 S3를 쓸 수 있는지 (백업 보관 위치)

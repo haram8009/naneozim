@@ -6,6 +6,7 @@
 **Platform**: 일반 웹앱
 **상세 인수 조건**: [naneozim-stories.md](naneozim-stories.md)
 **12/18 범위**: 8장 · [스프린트 계획](naneozim-sprint-plan.md) · [테스트 시나리오](naneozim-test-scenarios.md)
+**기술 전제**: [naneozim-tech-stack.md](naneozim-tech-stack.md)
 **초안**: [trip-room-prd.md](https://github.com/haram8009/naneozim/blob/2a1ee39/trip-room-prd.md) · [디스커버리 계획서](https://github.com/haram8009/naneozim/blob/2a1ee39/trip-room-discovery-plan.md) · [가정과 우선순위](https://github.com/haram8009/naneozim/blob/2a1ee39/trip-room-assumptions.md)
 
 초안과 다르면 이 문서를 따른다. 세부 동작은 스토리의 인수 조건을 기준으로 한다.
