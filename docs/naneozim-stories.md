@@ -5,7 +5,7 @@
 **플랫폼**: 일반 웹앱 (MVP는 앱인토스를 쓰지 않는다)
 **Format**: User Stories
 **PRD**: [naneozim-prd.md](naneozim-prd.md)
-**근거**: 초안 [trip-room-stories.md](https://github.com/haram8009/trip-room/blob/2a1ee39/trip-room-stories.md) · [trip-room-prd.md](https://github.com/haram8009/trip-room/blob/2a1ee39/trip-room-prd.md)에 2026-11-30 변경 요구사항을 반영
+**근거**: 초안 [trip-room-stories.md](https://github.com/haram8009/naneozim/blob/2a1ee39/trip-room-stories.md) · [trip-room-prd.md](https://github.com/haram8009/naneozim/blob/2a1ee39/trip-room-prd.md)에 2026-11-30 변경 요구사항을 반영
 **Total stories**: 1차 21 + 보류 1(S14) + 기술 확인(스파이크) 5
 **Estimated total effort**: S 5 · M 12 · L 4 (스파이크와 보류 제외)
 
