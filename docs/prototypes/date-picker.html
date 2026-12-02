@@ -1,0 +1,72 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>날짜 선택 1나 프로토타입</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap">
+<style>
+:root{--b:#0B679C;--i:#16191E;--m:#646B76;--l:#D4D8E0;--r:#B42318;--t:#E3EFF6;--e:cubic-bezier(.22,.8,.24,1)}
+*{box-sizing:border-box}body{margin:0;background:#F4F6F8;color:var(--i);font-family:'Noto Sans KR',sans-serif;display:flex;flex-direction:column;align-items:center}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+button:focus-visible{outline:2px solid var(--b);outline-offset:2px}
+.bar{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;padding:16px}.bar button{height:44px;padding:0 14px;border:1px solid var(--l);border-radius:22px;background:#fff;font-size:14px}.bar button[aria-pressed=true]{background:var(--i);color:#fff}
+.ph{width:390px;max-width:100vw;height:844px;background:#fff;display:flex;flex-direction:column;overflow:hidden}
+.top{height:56px;flex:none;display:grid;place-items:center;font-size:18px;font-weight:700}
+.bd{flex:1;min-height:0;overflow:auto;padding:8px 20px 20px;display:flex;flex-direction:column;gap:20px}
+.bd{scrollbar-width:none}.bd::-webkit-scrollbar{display:none}.g{display:flex;flex-direction:column;gap:8px;flex:none}.q{font-size:15px;font-weight:700}.h{font-size:14px;color:var(--m)}
+.f{height:54px;border:1px solid var(--l);border-radius:14px;padding:0 18px;display:flex;align-items:center;justify-content:space-between;font-size:17px}
+.sg{height:52px;padding:3px;border-radius:14px;background:#EFF3F6;display:flex}.sg *{flex:1;display:grid;place-items:center;border-radius:11px}.sg b{background:#fff}
+.ch{display:flex;flex-wrap:wrap;gap:8px}.ch span{height:40px;padding:0 13px;border:1px solid var(--l);border-radius:20px;font-size:15px;display:flex;align-items:center}.ch span:first-child{background:var(--i);color:#fff}
+.ft{padding:12px 20px 28px;background:#fff}.cta{width:100%;height:54px;border-radius:14px;background:var(--b);color:#fff;font-size:17px;font-weight:700}.cta:disabled{background:var(--l);color:var(--m)}
+.dp{border:1.5px solid var(--l);border-radius:14px;overflow:hidden;transition:border-color .2s}.dp.open{border-color:var(--b)}
+.out{position:relative;width:100%;height:98px;display:flex;align-items:center;padding:0 6px;text-align:left}
+.sd{position:relative;z-index:1;flex:none;width:104px;height:84px;padding:0 12px;display:flex;flex-direction:column;justify-content:center;transition:opacity .25s}
+.sd.e{align-items:flex-end;text-align:right}.sd small{font-size:13px;line-height:18px;font-weight:500;color:var(--m);transition:color .2s}.sd b{font-size:22px;line-height:31px}.sd b.no{font-size:16px;font-weight:500;color:var(--m)}.sd i{font-style:normal;font-size:13px;line-height:18px;color:var(--m);min-height:18px}
+.open .sd.on small,.open .sd.on b{color:var(--b)}
+.ln{flex:1;min-width:0;position:relative;height:10px;display:flex;align-items:center;justify-content:space-between}
+.ln:before,.ln:after{content:"";position:absolute;left:12px;right:12px;top:4px;height:2px;background:repeating-linear-gradient(90deg,var(--l) 0 4px,transparent 4px 8px)}
+.ln:after{background:var(--b);transform:scaleX(0);transform-origin:left}.full .ln:after{transform:none}.go .ln:after{animation:fill .55s cubic-bezier(.45,0,.25,1) both}@keyframes fill{0%{transform:scaleX(0)}100%{transform:none}}
+.ln s{position:relative;z-index:1;width:10px;height:10px;border-radius:5px;border:2px solid var(--l);background:#fff}.ln s.ok{background:var(--b);border-color:var(--b)}
+.open .ln s.on{border-color:var(--b);animation:pu 1.3s ease-out infinite}@media(prefers-reduced-motion:reduce){.end .ln s.on{border-color:var(--b)!important}}.end .ln s.on{border-color:var(--l);animation:hit .01s .5s forwards,pu 1.3s .5s ease-out infinite}@keyframes hit{to{border-color:var(--b)}}@keyframes pu{0%{box-shadow:0 0 0 0 #0B679C80}100%{box-shadow:0 0 0 9px #0B679C00}}
+.pop{animation:pop .32s var(--e)}@keyframes pop{0%{transform:translateY(7px);opacity:0}}
+.wr{display:grid;grid-template-rows:0fr;transition:grid-template-rows .36s var(--e);visibility:hidden;transition-property:grid-template-rows,visibility}.open .wr{grid-template-rows:1fr;visibility:visible}.wr>div{overflow:hidden;min-height:0}
+.cal{border-top:1px solid #E5E8EC;padding:0 2px 8px}.nv{display:flex;align-items:center;justify-content:space-between;font-weight:700}.nv button{width:44px;height:44px;font-size:22px}.nv button:disabled{opacity:.3;cursor:default}
+.gr{display:grid;grid-template-columns:repeat(7,1fr);text-align:center}.gr span{font-size:13px;line-height:28px;color:var(--m)}.gr span:first-child,.gr .sun{color:var(--r)}
+.d{position:relative;height:44px;font-size:16px;font-weight:500}.d em{position:relative;z-index:1;font-style:normal}.d:disabled{color:#B4BAC4;cursor:default;font-weight:400}
+.d.in:before,.d.a.rg:before,.d.z.rg:before{content:"";position:absolute;inset:3px 0;background:var(--t)}.d.a.rg:before{left:50%}.d.z.rg:before{right:50%}
+.d.a,.d.z{color:#fff;font-weight:700}.d.a:after,.d.z:after{content:"";position:absolute;left:50%;top:50%;translate:-50% -50%;width:min(40px,100%);aspect-ratio:1;border-radius:50%;background:var(--b)}.d.new:after{animation:sc .28s var(--e)}@keyframes sc{0%{transform:scale(.4)}}
+.old .d.a:after,.old .d.z:after{background:#fff;border:2px solid var(--b)}.old .d.a,.old .d.z{color:var(--b)}
+.d u{position:absolute;z-index:1;left:calc(50% - 2px);top:34px;width:4px;height:4px;border-radius:2px;background:var(--b)}.a u,.z u{background:#fff}.old u{background:var(--b)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}.open .ln s.on{box-shadow:0 0 0 4px #0B679C40}}
+</style></head><body>
+<div class="bar"><button data-w="390,844" aria-pressed="true">390</button><button data-w="360,740">360</button><button data-w="320,568">320</button><button id="re">처음 상태로</button></div>
+<div class="ph"><div class="top">새 여행방</div><div class="bd">
+<div class="g"><div class="q">어디로 가나요?</div><div class="f">도쿄</div></div>
+<div class="g"><div class="q">국내와 국제 중 어디인가요?</div><div class="sg"><span>국내</span><b>국제</b></div><div class="h">짐 목록과 반입 기준이 달라져요.</div></div>
+<div class="g" id="when"><div class="q" id="ql">언제 가나요?</div><div class="dp" id="dp">
+<button class="out" id="out" aria-expanded="false" aria-controls="cal"><span class="sd" id="s"></span><span class="ln"><s></s><s></s></span><span class="sd e" id="e"></span></button>
+<div class="wr"><div><div class="cal" id="cal"><div class="nv"><button id="pv" aria-label="이전 달">‹</button><span id="mt"></span><button id="nx" aria-label="다음 달">›</button></div><div class="gr" id="dw"></div><div class="gr" id="gd"></div></div></div></div></div><div class="h" id="cp"></div><div class="sr" aria-live="polite" id="lv"></div></div>
+<div class="g"><div class="q">어떤 여행인가요?</div><div class="ch"><span>도시 관광</span><span>휴양</span><span>캠핑</span><span>겨울 스포츠</span><span>기타</span></div></div>
+<div class="g"><div class="q">여행방에서 쓸 내 이름</div><div class="f">시온<span class="h">2/10</span></div></div>
+</div><div class="ft"><button class="cta" id="ct">여행방 만들기</button></div></div>
+<script>
+const $=i=>document.getElementById(i),D=(y,m,d)=>new Date(y,m-1,d),T=D(2026,12,1),HO=['2026-12-25','2027-1-1','2027-2-6','2027-2-8','2027-2-9'],W='일월화수목금토';
+const key=x=>`${x.getFullYear()}-${x.getMonth()+1}-${x.getDate()}`,eq=(a,b)=>a&&b&&+a===+b;
+let A,Z,a,z,step,open=false,old=false,vm,last,tm,busy,go=false;
+function side(el,l,x,on){const k=l+(x?key(x):'');const ch=el.dataset.k!==k;el.dataset.k=k;el.className='sd'+(l=='종료'?' e':'')+(on?' on':'');if(ch)el.innerHTML=`<small>${l}</small>`+(x?`<b class="pop">${x.getMonth()+1}/${x.getDate()}</b><i>${W[x.getDay()]}요일</i>`:`<b class="no">날짜 선택</b><i></i>`)}
+function draw(){const dp=$('dp');const os=open&&step=='s',oe=open&&step=='e'&&!busy;side($('s'),'출발',a,os);side($('e'),'종료',z,oe);
+dp.className='dp'+(open?' open':'')+(open&&step=='e'?' end':'')+(a&&!(old&&open)?' full':'')+(go?' go':'')+(old&&open?' old':'');
+const p=dp.querySelectorAll('s');p[0].className=(a&&!(old&&open)?'ok':'')+(os?' on':'');p[1].className=(z&&!(old&&open)?'ok':'')+(oe?' on':'');
+$('out').setAttribute('aria-expanded',open);$('out').setAttribute('aria-label',`언제 가나요? 출발 ${a?key(a):'미정'}, 종료 ${z?key(z):'미정'}`);
+$('cp').textContent=open?'':A?(A.getFullYear()+'년'+(Z.getFullYear()!=A.getFullYear()?` – ${Z.getFullYear()}년`:'')):'당일치기는 같은 날을 두 번 눌러 주세요';$('cp').hidden=open;
+const y=vm.getFullYear(),m=vm.getMonth();$('mt').textContent=`${y}년 ${m+1}월`;$('pv').disabled=y==2026&&m==11;
+let h='<b></b>'.repeat(vm.getDay());for(let i=1,n=new Date(y,m+1,0).getDate();i<=n;i++){const x=new Date(y,m,i);h+=`<button class="d ${x.getDay()==0||HO.includes(key(x))?'sun':''} ${eq(x,a)?'a':''} ${eq(x,z)?'z':''} ${a&&z&&!eq(a,z)?'rg':''} ${a&&z&&x>a&&x<z?'in':''} ${eq(x,last)?'new':''}" data-d="${key(x)}" aria-label="${m+1}월 ${i}일 ${W[x.getDay()]}요일" ${x<T?'disabled':''}><em>${i}</em>${eq(x,T)?'<u></u>':''}</button>`}$('gd').innerHTML=h;
+$('ct').disabled=!A||open}
+function show(){open=true;go=false;step='s';old=!!A;last=null;vm=D((A||T).getFullYear(),(A||T).getMonth()+1,1);draw();say('출발일을 골라 주세요');setTimeout(fit,380)}
+function fit(){const b=document.querySelector('.bd'),r=$('when').getBoundingClientRect(),q=b.getBoundingClientRect();if(r.bottom>q.bottom)b.scrollBy({top:Math.min(r.bottom-q.bottom+8,$('dp').getBoundingClientRect().top-q.top-4),behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}
+function hide(){clearTimeout(tm);busy=false;open=false;go=false;a=A;z=Z;old=false;last=null;draw()}
+function say(t){$('lv').textContent=t}
+function pick(x){if(busy)return;last=x;if(step=='s'||x<a){a=x;z=null;old=false;step='e';go=false;draw();void $('dp').offsetWidth;$('dp').classList.remove('go');document.querySelectorAll('.ln s').forEach(k=>k.classList.remove('on'));void $('dp').offsetWidth;go=true;draw();say('종료일을 골라 주세요')}else{z=x;A=a;Z=z;busy=true;draw();say('날짜를 정했어요');tm=setTimeout(()=>{hide();$('out').focus({preventScroll:true})},600)}}
+$('out').onclick=()=>open?hide():show();$('gd').onclick=e=>{const b=e.target.closest('.d');if(b){const[y,m,d]=b.dataset.d.split('-');pick(D(+y,+m,+d))}};
+$('pv').onclick=()=>{last=null;vm=new Date(vm.getFullYear(),vm.getMonth()-1,1);draw();fit()};$('nx').onclick=()=>{last=null;vm=new Date(vm.getFullYear(),vm.getMonth()+1,1);draw();fit()};
+document.addEventListener('click',e=>{if(open&&!e.composedPath().includes($('dp'))&&!e.composedPath().includes($('gd')))hide()});document.onkeydown=e=>{if(e.key=='Escape'&&open){hide();$('out').focus()}};
+document.querySelectorAll('[data-w]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-w]').forEach(x=>x.setAttribute('aria-pressed',x==b));const[w,h]=b.dataset.w.split(',');const p=document.querySelector('.ph');p.style.width=w+'px';p.style.height=h+'px';draw()});
+function reset(){A=Z=a=z=null;open=false;vm=T;draw()}$('re').onclick=reset;$('dw').innerHTML=[...W].map(x=>`<span>${x}</span>`).join('');reset();
+</script></body></html>
