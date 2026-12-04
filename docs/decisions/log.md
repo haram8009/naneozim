@@ -95,6 +95,7 @@ naneozim에서 정한 것을 날짜순으로 모은 곳이다. **제품·화면 
 | 내 짐 처음 보기 | 내 짐은 항상 종류별로 열린다. 마지막에 고른 보기를 기억하지 않는다 | S8 |
 | 가방별 묶음 제목 | 개수와 합계만 쓴다('위탁 4 · 3.5kg'). 허용량은 내 짐 위쪽 '내 가방' 칸에서만 보인다. 12/03 '내 짐 흐름 방향'의 `합계 / 허용량` 제목을 바꾼다 | [my-bag-flow.md](../design/my-bag-flow.md), Figma 1017:11061 |
 | 가져갈 사람이 없는 공용 짐의 표시 | 담당자 아바타 자리에 점선 테두리 + 동그라미(J-A3). 빈자리이면서 눌러서 정할 수 있다는 것을 함께 보여준다. 빨간 글자 '가져갈 사람 없음'과 연회색 물음표는 쓰지 않는다. 담당자 표시는 '이름 아바타' 순서로 동그라미를 오른쪽 끝에 맞춘다 | S6, Figma 982:10928 · 1020:11170 |
+| 협업 컨벤션 | [conventions.md](../plan/conventions.md) 초안대로 확정. Squash 머지, 리뷰 4시간 안, 스토리별 GitHub Issue, 무게는 그램 정수(`weightG`), google-java-format, 테이블 단수형 | [conventions.md](../plan/conventions.md), `.github/pull_request_template.md` |
 
 ## 기술 결정 (ADR)
 
