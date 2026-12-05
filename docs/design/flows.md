@@ -11,9 +11,9 @@
 
 ## 참여 · 동행자
 
-- [초대 미리보기 A](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=66-645) `[확정]` → (여행 참여) [이름 입력 B](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=65-640) `[확인 필요]` ⚠ → (참여 완료) [여행방 홈 J-A3](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=982-10928) `[확정]`
+- [초대 미리보기 A](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=66-645) `[확정]` → (여행 참여) [이름 입력 · 처음](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1067-12420) `[확정]` → (참여 완료) [여행방 홈 J-A3](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=982-10928) `[확정]`
 - [초대 미리보기 B · 인원 마감](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=67-682) `[확정]`
-- [이름 입력 B](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=65-640) `[확인 필요]` ⚠ → (잘못 입력) [이름 입력 (오류)](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=55-830) `[대기]` ⚠
+- [이름 입력 · 처음](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1067-12420) `[확정]` → (이미 있는 이름) [이름 입력 · 이름 중복 오류](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=55-830) `[확정]`
 
 ## 공용 짐 (홈에서)
 
