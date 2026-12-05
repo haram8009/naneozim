@@ -1,0 +1,206 @@
+# 데이터 모델: naneozim 1차
+
+**작성일**: 2026-12-06 · **상태**: 초안 확정, 기준 데이터(`carriage_rule`)의 세부 컬럼은 SP3 결과를 보고 맞춘다 · **근거**: [GLOSSARY](../../GLOSSARY.md) · [스토리](../product/stories.md) · [기술 전제](tech-stack.md) · [결정 기록](../decisions/log.md)
+
+정해진 동작은 스토리를 따르고, 이 문서는 그 동작을 담는 테이블과 제약만 적는다. 이름 규칙은 [conventions.md](conventions.md) 7장을 따른다(snake_case, 단수형).
+
+## 원칙
+
+- **저장하지 않고 계산한다:** 정산, 진행률, 필수 미체크, 가방 남은 정도, 반입 검사 결과. 볼 때마다 짐·지출·규칙에서 계산한다. 확정에서 저장하는 것은 시각(`member.confirmed_at`)뿐이다.
+- **짐은 테이블 하나:** `item` 한 테이블에 분류를 두고, JPA 단일 테이블 상속으로 `SharedItem` · `RequiredItem` · `PersonalItem`을 나눈다. 필수 짐의 멤버별 값은 `required_item_state`에 둔다([ADR 0001](../decisions/adr/0001-required-item-shared-name-per-member-state.md), [ADR 0006](../decisions/adr/0006-single-item-table.md)).
+- **지우기:** 짐과 지출은 행을 지운다. 멤버는 지우지 않고 `left_at`만 적는다(지출과 정산에 남아야 하므로).
+- **단위:** 무게는 g 정수, 금액은 원 정수(`bigint`), 날짜는 `date`, 시각은 `timestamptz`.
+- **ID:** `bigint`. 테이블마다 시퀀스를 두고 증가 폭을 JPA `allocationSize`(50)와 맞춘다. 배치 insert를 쓰기 위해서다([ADR 0002](../decisions/adr/0002-postgresql.md)). `user`는 PostgreSQL 예약어라 `app_user`로 쓴다.
+- **동시 요청:** 참여·나가기·방장 넘기기는 `trip` 행을 잠근다. `item`과 `expense`는 `version`으로 낙관적 락을 건다.
+
+## ERD
+
+```mermaid
+erDiagram
+  app_user ||--o{ member : "참여"
+  trip ||--o{ member : ""
+  trip |o--o| member : "host_member_id"
+  trip ||--o{ invite : ""
+  member ||--o| member_baggage : ""
+  trip ||--o{ item : ""
+  member ||--o{ item : "owner (개인)"
+  member ||--o{ item : "assignee (공용)"
+  item ||--o{ required_item_state : "필수"
+  member ||--o{ required_item_state : ""
+  trip ||--o{ expense : ""
+  member ||--o{ expense : "payer / registered_by"
+  item |o--o| expense : "구매 지출"
+  expense ||--|{ expense_share : ""
+  member ||--o{ expense_share : ""
+  catalog_item ||--o{ catalog_alias : ""
+  catalog_item ||--o{ carriage_rule : ""
+  catalog_item ||--o{ packing_template : ""
+  catalog_item |o--o{ item : "품목 연결"
+```
+
+## 사람과 여행방
+
+### `app_user`
+| 컬럼 | 타입 | 제약 |
+|---|---|---|
+| id | bigint | PK |
+| kakao_user_id | bigint | NOT NULL, UNIQUE |
+| created_at | timestamptz | NOT NULL |
+
+### `trip`
+| 컬럼 | 타입 | 제약 |
+|---|---|---|
+| id | bigint | PK |
+| destination | varchar | NOT NULL |
+| route | varchar | NOT NULL, `DOMESTIC` / `INTERNATIONAL` (노선) |
+| lodging_type | varchar | NULL. 12/18에는 비워 둔다 |
+| start_date, end_date | date | NOT NULL, `end_date >= start_date` |
+| host_member_id | bigint | NULL, FK `member`. 닫힌 여행방과 만드는 중에만 NULL |
+| closed_at | timestamptz | NULL이 아니면 닫힌 여행방 |
+| created_at | timestamptz | NOT NULL |
+
+- 지난 출발일 금지는 Asia/Seoul 오늘 기준으로 서버에서 검사한다(DB 제약 아님).
+- 만들 때는 `trip`(방장 NULL) → `member` → `trip.host_member_id` 순서로 한 트랜잭션에서 넣는다.
+
+### `member`
+| 컬럼 | 타입 | 제약 |
+|---|---|---|
+| id | bigint | PK |
+| trip_id | bigint | NOT NULL, FK |
+| user_id | bigint | NOT NULL, FK `app_user` |
+| name | varchar(10) | NOT NULL, 앞뒤 공백을 지운 1~10자 |
+| joined_at | timestamptz | NOT NULL |
+| left_at | timestamptz | NULL이 아니면 나간 멤버 |
+| confirmed_at | timestamptz | NULL이 아니면 목록 확정 |
+
+- `UNIQUE (trip_id, user_id)`: 다시 참여하면 이 행을 다시 쓴다(`left_at`을 비운다). 짐과 지출이 이어진다.
+- `UNIQUE (trip_id, name) WHERE left_at IS NULL`: 나가지 않은 멤버끼리 이름이 겹치지 않는다.
+- 6명 제한은 `trip` 행을 잠그고 나가지 않은 멤버 수를 센다.
+
+### `invite`
+| 컬럼 | 타입 | 제약 |
+|---|---|---|
+| id | bigint | PK |
+| trip_id | bigint | NOT NULL, FK |
+| token | varchar | NOT NULL, UNIQUE. 무작위 128비트 이상, base64url |
+| created_at | timestamptz | NOT NULL |
+| revoked_at | timestamptz | NULL이 아니면 폐기 |
+
+- `UNIQUE (trip_id) WHERE revoked_at IS NULL`: 쓸 수 있는 링크는 여행방마다 하나다.
+- 만료는 없다. 없는 토큰, 폐기된 토큰, 닫힌 여행방의 토큰은 모두 404 `INVITE_NOT_FOUND`로 같게 돌려준다.
+
+### `member_baggage`
+허용량을 정하지 않은 멤버는 행이 없다.
+
+| 컬럼 | 타입 | 제약 |
+|---|---|---|
+| member_id | bigint | PK, FK |
+| no_flight | boolean | NOT NULL. 항공편 없음 |
+| cabin_limit_g, checked_limit_g | integer | `no_flight`이면 NULL, 아니면 NOT NULL이고 0 이상 |
+| bag_weight_g | integer | NOT NULL, 기본 0. 위탁 가방 무게. 위탁 허용량이 0이면 기내 합계에 더한다 |
+| updated_at | timestamptz | NOT NULL |
+
+12/18 이후 항공사 선택은 `airline_id`(NULL 허용)와 `airline` 기준 테이블을 덧붙인다.
+
+## 짐
+
+### `item`
+| 컬럼 | 타입 | 공용 | 필수 | 개인 |
+|---|---|---|---|---|
+| id | bigint | ● | ● | ● |
+| trip_id | bigint NOT NULL | ● | ● | ● |
+| category | varchar NOT NULL | `SHARED` | `REQUIRED` | `PERSONAL` |
+| name | varchar NOT NULL | ● | ● | ● |
+| catalog_item_id | bigint NULL, FK | 품목과 맞으면 | 〃 | 〃 |
+| owner_member_id | bigint FK | NULL | NULL | NOT NULL |
+| assignee_member_id | bigint FK | NULL = 미정 | NULL | NULL |
+| quantity | integer ≥ 1 | ● | NULL | ● |
+| weight_g | integer ≥ 0 | NULL 허용(무게 미입력) | NULL | NULL 허용 |
+| weight_estimated | boolean | ● | NULL | ● |
+| location | varchar | `CABIN` / `CHECKED` | NULL | `CABIN` / `CHECKED` / `ON_BODY` |
+| visible | boolean | NULL(항상 공개) | NULL | NOT NULL, 기본 false |
+| needs_purchase | boolean | NOT NULL | NULL | NULL |
+| checked | boolean | NOT NULL | NULL | NOT NULL |
+| version | bigint NOT NULL | ● | ● | ● |
+| created_at, updated_at | timestamptz | ● | ● | ● |
+
+- 표의 NULL·NOT NULL 조합은 분류별 `CHECK`로 강제한다.
+- 공용 짐의 `checked`는 담당자가 챙겼는지다. 담당자가 바뀌면 false로 되돌린다.
+- 무게 미입력, 위험 품목의 위치 미선택은 확정할 때 서버가 막는다(DB 제약 아님).
+- 인덱스: `(trip_id, category)`, `owner_member_id`, `assignee_member_id`.
+
+### `required_item_state`
+필수 짐의 멤버별 값이다.
+
+| 컬럼 | 타입 | 제약 |
+|---|---|---|
+| item_id | bigint | PK, FK `item`(필수만), 짐을 지우면 함께 지운다 |
+| member_id | bigint | PK, FK |
+| quantity | integer | NOT NULL, ≥ 1 |
+| weight_g | integer | NULL 허용 |
+| weight_estimated | boolean | NOT NULL |
+| location | varchar | `CABIN` / `CHECKED` / `ON_BODY` |
+| checked | boolean | NOT NULL, 기본 false |
+| updated_at | timestamptz | NOT NULL |
+
+- **행이 생기는 때는 두 가지뿐이다.** 필수 짐이 추가되면 나가지 않은 모든 멤버에게 그 짐의 행이 생긴다. 멤버가 처음 참여하면 그 멤버에게 모든 필수 짐의 행이 생긴다. 둘 다 `INSERT … ON CONFLICT DO NOTHING`이라 이미 있는 행과 체크는 덮어쓰지 않는다. 다시 참여한 멤버의 행은 그대로 남고, 나가 있던 동안 추가된 필수 짐의 행만 새로 생긴다.
+- 새 행의 기본값은 수량 1, 품목의 예상 무게, 위치는 위탁(위탁 허용량이 0이면 기내), 체크 안 함이다.
+- 같은 품목의 개인 짐이 있어도 합치지 않는다.
+
+### 분류 바꾸기
+- **개인 → 필수:** 같은 행의 분류를 바꾼다. 바꾼 사람의 값은 그 사람의 `required_item_state`로 옮기고, 다른 멤버에게는 기본값 행을 만든다. 모두의 확정이 풀린다.
+- **필수 → 개인:** 바꾼 사람의 `required_item_state`를 행으로 옮기고, 다른 멤버의 행을 지운다.
+- **공용 → 개인:** 담당자가 없고 구매 지출도 없을 때만 된다.
+
+## 경비
+
+### `expense`
+| 컬럼 | 타입 | 제약 |
+|---|---|---|
+| id | bigint | PK |
+| trip_id | bigint | NOT NULL, FK |
+| title | varchar | NOT NULL |
+| amount_won | bigint | NOT NULL, 1 ~ 100,000,000 |
+| payer_member_id | bigint | NOT NULL, FK. 결제자 |
+| registered_by_member_id | bigint | NOT NULL, FK. 등록자 |
+| item_id | bigint | NULL, UNIQUE, FK `item`. 구매 지출이면 공용 짐 |
+| idempotency_key | uuid | NOT NULL, UNIQUE |
+| version | bigint | NOT NULL |
+| created_at, updated_at | timestamptz | NOT NULL |
+
+- 같은 멱등키로 다시 요청하면 처음 만든 지출을 그대로 돌려준다.
+- 구매 지출이 있는 공용 짐을 지우면 같은 트랜잭션에서 지출부터 지운다.
+
+### `expense_share`
+| 컬럼 | 타입 | 제약 |
+|---|---|---|
+| expense_id | bigint | PK, FK, 지출을 지우면 함께 지운다 |
+| member_id | bigint | PK, FK |
+
+- 1인당 금액은 저장하지 않는다. `amount_won ÷ 인원`의 몫을 나눌 사람이 내고, 남는 원은 결제자가 부담한다. 결제자가 나눌 사람에 없어도 같다.
+
+## 기준 데이터
+
+SQL로 직접 고친다. 처음 데이터는 Flyway로 넣는다.
+
+| 테이블 | 컬럼 | 비고 |
+|---|---|---|
+| `catalog_item` | id, name, default_weight_g | 품목. 반입 규칙이 없는 품목은 '검사 불필요' |
+| `catalog_alias` | alias(UNIQUE, 정규화한 이름), catalog_item_id | 짐 이름을 품목과 맞출 때 쓴다 |
+| `carriage_rule` | id, catalog_item_id, route(NULL = 둘 다), location, verdict(`ALLOWED` / `FORBIDDEN` / `LIMITED`), max_quantity, volume_dependent, note, source_url, effective_date | 세부는 SP3 결과에 맞춘다. 12/18에는 `volume_dependent` 규칙이 있는 품목을 '확인 필요'로 판정한다 |
+| `packing_template` | id, route(NULL = 둘 다), lodging_type(NULL = 모두), category, catalog_item_id, base_quantity, per_night_quantity, sort_order | 12/18에는 노선으로만 고른다 |
+
+**반입 검사 판정**(계산): 짐이 품목과 맞지 않으면 '확인 필요'. 품목에 규칙이 없으면 '검사 불필요'. 규칙이 있으면 위치·노선으로 판정하고, 개수 제한은 같은 품목(별칭 포함)의 수량을 멤버 단위로 합쳐 본다. 항공편 없음인 멤버는 검사하지 않는다.
+
+## 세션
+
+Spring Session JDBC의 기본 테이블(`spring_session`, `spring_session_attributes`)을 Flyway로 만든다.
+
+## 12/18 이후에 덧붙일 것
+
+| 기능 | 바뀌는 곳 |
+|---|---|
+| 항공사 선택 (S18) | `airline` 테이블, `member_baggage.airline_id` |
+| 액체 용량 판정 (S10) | 짐에 `volume_ml`, `carriage_rule`에 용량 한도 |
+| 미리 낸 비용·새 멤버를 나눌 사람에 넣을지 묻기 (S11) | 묻기 대기 테이블 |
+| 숙소 유형별 목록 (S5) | `trip.lodging_type` 채우기 |
