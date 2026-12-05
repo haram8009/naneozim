@@ -18,6 +18,7 @@
 | **아직 정하지 않은 것** | [decisions/open.md](decisions/open.md) |
 | 되돌리기 어려운 기술 결정 | [decisions/adr/](decisions/adr/) |
 | Figma 화면 위치, 상태 표시, 작업 규칙 | [design/figma-map.md](design/figma-map.md) |
+| 12/18 화면 흐름과 빈 단계 | [design/flows.md](design/flows.md) |
 | 진행 중인 화면 재설계 (내 짐 흐름) | [design/my-bag-flow.md](design/my-bag-flow.md) |
 | 화면 점검 기록 | [design/critique/](design/critique/) |
 | 프로토타입 | [design/prototypes/](design/prototypes/) |
