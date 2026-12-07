@@ -1,8 +1,8 @@
 # 12/18 흐름
 
-12/18에 쓰는 화면을 사용자가 지나가는 경로로 묶었다. 한 줄이 한 경로이고, 괄호 안은 누르는 곳이다. 경로마다 `[확정]` 화면이 있어야 구현할 수 있다. **⚠는 `[확정]` 화면이 아직 없는 단계**이고, [결정 대기](../decisions/open.md)의 '12/18 흐름의 빈 단계 컨펌'에서 정한다.
+12/18에 쓰는 화면을 사용자가 지나가는 경로로 묶었다. 한 줄이 한 경로이고, 괄호 안은 누르는 곳이다. 경로마다 `[확정]` 화면이 있어야 구현할 수 있다. **⚠는 `[확정]` 화면이 아직 없는 단계**이고, [결정 대기](../decisions/open.md)의 '화면'에서 정한다.
 
-- Figma: `Screens · 작업 중` 맨 위 섹션 [12/18 흐름 (12/06)](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1055-13094). 상자의 화면 이름을 누르면 그 프레임으로 간다. 빨간 테두리가 빈 단계다.
+- Figma: `Screens · 작업 중` 맨 위 섹션 [12/18 흐름](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1055-13094). 상자의 화면 이름을 누르면 그 프레임으로 간다. 빨간 테두리가 빈 단계다.
 - 화면을 확정하거나 새로 만들면 이 문서와 Figma 섹션을 같이 고친다. 상태의 원본은 프레임 이름 앞의 접두어다.
 
 ## 참여 · 방장
@@ -32,14 +32,16 @@
 - [내 짐 보기 A 종류별 · 가방별](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=955-9598) `[확정]` → (필수 짐 줄 누름) [내 짐 수정 · 필수](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1094-13905) `[확정]` → (짐 삭제) [필수 짐 삭제 확인](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1094-13639) `[확정]`
 - [내 짐 보기 A 종류별 · 가방별](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=955-9598) `[확정]` → (허용량 수정 ›) [수하물 허용량 A](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1094-18967) `[확정]`
 - [내 짐 보기 A 가방별](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1017-11061) `[확정]` → (꾹 눌러 끌기) [끄는 중 · 위탁 경고](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1106-14136) `[확정]`
+- [내 짐 보기 A 종류별](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=955-9598) `[확정]` → (꾹 눌러 끌기) ⚠ 종류별 · 끄는 중 (놓을 곳 세 칸, 줄은 제자리)
+- [내 짐 보기 A 종류별 · 가방별](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=955-9598) `[확정]` → (내 담당 공용 짐 줄 누름) ⚠ 공용 짐 · 개인으로 바꾸기 (내가 담당이고 구매 지출이 없을 때만)
 - [내 가방 칸 · 허용량 없음](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1105-13110) `[확정]` → (허용량 넣기) [수하물 허용량 A](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1094-18967) `[확정]`
 - [내 짐 보기 A 종류별 · 가방별](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=955-9598) `[확정]` → (목록 확정 (확인할 짐 있을 때)) [확인할 짐 시트](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1094-17229) `[확정]` → (그대로 확정) [확정 후](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1055-12745) `[확정]`
 
 ## 경비
 
 - [경비 E · 접힘](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1083-16521) `[확정]` → (정산 자세히 보기) [경비 E · 펼침](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1083-16666) `[확정]`
-- [경비 E (지출 없음 D)](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1083-16521) `[확정]` → (+ 지출) [지출 추가 A](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1094-18280) `[확정]`
-- [경비 E (지출 없음 D)](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1083-16521) `[확정]` → (지출 줄) [지출 상세](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1094-17857) `[확정]` → (고침) [지출 상세 · 고치고 저장](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1094-17686) `[확정]`
+- [경비 E · 접힘](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1083-16521) `[확정]` → (+ 지출) [지출 추가 A](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1094-18280) `[확정]`
+- [경비 E · 접힘](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1083-16521) `[확정]` → (지출 줄) [지출 상세](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1094-17857) `[확정]` → (고침) [지출 상세 · 고치고 저장](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1094-17686) `[확정]`
 - [지출 상세](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1094-17857) `[확정]` → (지출 삭제) [지출 삭제 확인](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=366-2719) `[확정]`
-- [경비 E (지출 없음 D)](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=504-7737) `[확정]` → (첫 지출 추가) [지출 추가 D · 입력 전](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1094-18509) `[확정]`
+- [경비 · 지출 없음 D](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=504-7737) `[확정]` → (첫 지출 추가) [지출 추가 D · 입력 전](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1094-18509) `[확정]`
 - 구매 지출의 [지출 상세](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1094-17857) `[확정]` → (지출 삭제) [지출 삭제 확인 · 구매 지출](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1094-18837) `[확정]`
