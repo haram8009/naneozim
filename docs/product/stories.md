@@ -9,7 +9,7 @@
 **Total stories**: 1차 21 + 보류 1(S14) + 기술 확인(스파이크) 5
 **Estimated total effort**: S 5 · M 12 · L 4 (스파이크와 보류 제외)
 
-이 문서와 초안이 다르면 이 문서를 따른다. S1~S16 번호는 초안과 같고, S17~S22는 새로 추가했다.
+이 문서와 초안이 다르면 이 문서를 따른다. 스토리마다 '화면' 줄에 Figma 화면을 링크했다(12/18에 쓰는 `[확정]` 화면, '이후:' 뒤는 12/18 이후 화면). 경로로 보려면 [12/18 흐름](../design/flows.md). S1~S16 번호는 초안과 같고, S17~S22는 새로 추가했다.
 
 **표기**
 - 우선순위: P0 = 필수 · P1 = 일정이 밀리면 나중에 뺌 · P2 = 가장 먼저 뺌
@@ -59,6 +59,8 @@ Acceptance Criteria:
 - [ ] 방장만 여행 정보를 수정할 수 있다. 다른 멤버에게는 수정 버튼이 없고 API도 거부한다. 날짜 규칙은 만들 때와 같다
 - [ ] 여행 정보를 수정해도 짐 목록은 그대로 두고 기본 짐을 추가하거나 지우지 않는다
 
+**화면**: [여행방 만들기 · 처음 진입](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=660-8557) · [여행방 만들기 · 기본](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=662-8581) · [출발일 선택 중](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=468-5463) · [당일치기](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=471-9141) · [지난 출발일 오류](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=471-9166) · [선이 차오르는 중](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=471-9190) · [종료일 선택 중](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=471-9313) · [완료](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=471-9435) · [당일치기 완료](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=471-9561) · [이후: 여행 유형 있음 처음 진입](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=468-5137) · [기본](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=468-5220) · [여행 정보 수정](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=468-6362) · [다시 고치기](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=471-9682) · [종료일 선택 중](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=471-9809) · [홈 방장 수정 버튼](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=471-9931)
+
 Priority: P0 | Effort: M | Dependencies: SP1
 
 ---
@@ -72,6 +74,8 @@ Acceptance Criteria:
 - [ ] 토큰은 추측할 수 없는 값이며, 링크에 방 ID가 그대로 드러나지 않는다
 - [ ] 방장이 링크를 재발급하면 이전 링크로는 새로 참여할 수 없다. 이미 참여한 멤버는 영향받지 않는다
 - [ ] 링크에는 만료가 없다. 없는 토큰, 폐기된 토큰, 닫힌 여행방의 링크를 열면 모두 같은 화면에 "열 수 없는 초대 링크예요. 방장에게 새 링크를 요청하세요."가 표시된다. API는 셋을 구분하지 않고 404를 돌려준다. 새 링크를 요청하는 버튼은 두지 않는다. 아래 '메인 화면으로 가기' 버튼을 누르면 여행방 만들기 처음 화면으로 간다
+
+**화면**: [여행방 홈 · 방장 혼자('동행자 초대하기')](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1055-11295) · [초대 미리보기 · 열 수 없는 링크](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1078-12440)
 
 Priority: P0 | Effort: M | Dependencies: S1, SP1
 
@@ -96,6 +100,8 @@ Acceptance Criteria:
 - [ ] 한 방에는 최대 6명까지 참여한다. 가득 찬 방이면 "인원이 가득 찼어요"가 표시되고, 마지막 자리에 동시에 참여해도 6명을 넘지 않는다
 - [ ] 참여하지 않은 사람에게는 API도 미리보기 정보만 돌려준다. 예외로 로그인한 뒤 이름 입력 단계에서는 이미 참여한 멤버의 이름도 돌려준다
 
+**화면**: [초대 미리보기](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=66-645) · [인원 마감](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=67-682) · [이름 입력 · 처음](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1068-12426) · [중복 오류](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=55-830) · [여행방 홈(여행 상세)](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=982-10928)
+
 Priority: P0 | Effort: M | Dependencies: S2
 
 ---
@@ -108,6 +114,8 @@ Acceptance Criteria:
 - [ ] 방장은 멤버를 내보낼 수 있고, 내보내기 전에 확인을 받는다. 자기 자신은 내보낼 수 없다
 - [ ] 내보낸 멤버의 짐과 지출은 S22의 나가기 규칙을 따른다
 - [ ] 내보내면 초대 링크가 재발급되어 이전 링크로 다시 참여할 수 없다
+
+**화면**: 12/18 이후. 화면 없음
 
 Priority: P1 | Effort: S | Dependencies: S3, S22
 
@@ -127,6 +135,8 @@ Acceptance Criteria:
 - [ ] 나간 사람이 유효한 링크로 다시 참여하면 이전 개인·필수 짐과 지출 기록이 이어진다. 방장 권한과 맡았던 공용 짐은 돌아오지 않는다
 - [ ] 다시 참여하면 개인·필수 짐의 체크는 그대로 이어지고, 목록 확정은 항상 풀린 상태로 시작한다. 나간 동안 추가된 필수 짐은 체크하지 않은 상태로 생기고, 지워지거나 개인으로 바뀐 필수 짐은 돌아오지 않는다 (2026-12-02)
 - [ ] 나간 동안 등록된 지출은 새 멤버가 참여할 때와 같이 S11의 규칙으로 등록자(나갔으면 방장)에게 나눌 사람에 추가할지 묻는다 (2026-12-02)
+
+**화면**: 12/18 이후. 화면 없음
 
 Priority: P0 | Effort: M | Dependencies: S3, S6
 
@@ -149,6 +159,8 @@ Acceptance Criteria:
 - [ ] 국제 여행 목록에는 여권이 '필수'로 들어간다
 - [ ] 당일치기(0박) 여행에도 목록이 만들어진다
 
+**화면**: [공용 짐 추가](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1094-18884) · [공용 짐 수정](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1096-12577) · [공용 짐 삭제 확인](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1099-12736) · [내 짐 추가 · 개인](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1101-12992) · [필수](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1101-13029) · [내 짐 수정 · 개인](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1094-13841) · [필수](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1094-13905) · [개인 짐 삭제 확인](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1094-17420) · [필수 짐 삭제 확인](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1094-13639)
+
 Priority: P0 | Effort: M | Dependencies: S1, S3
 
 ---
@@ -162,6 +174,8 @@ Acceptance Criteria:
 - [ ] 비공개 개인 짐은 무게 합계만 보인다. 물품 이름, 수량, 물품별 무게는 보이지 않는다
 - [ ] 배정받은 공용 짐은 물품과 무게가 무조건 공개되고, 공개 해제 버튼이 없다. API로 해제해도 거부한다
 - [ ] 비공개 항목의 이름과 물품별 무게는 다른 멤버의 API 응답에도 들어가지 않는다
+
+**화면**: [내 짐 수정 · 개인('동행자에게 공개')](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1094-13841) · [다른 멤버의 짐](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=456-5095)
 
 Priority: P0 | Effort: S | Dependencies: S5, S6
 
@@ -183,6 +197,8 @@ Acceptance Criteria:
 - [ ] 홈의 멤버 카드에는 체크 진행률과 함께 가방이 남은 정도를 막대와 %로 보여주고 kg은 보여주지 않는다. 막대는 남은 만큼 채운다
 - [ ] 가방이 남은 정도는 위탁 기준이다: (허용량 − 가방 무게 − 위탁 짐 합계) ÷ 허용량. 소수점은 버리고 초과하면 0%다. 위탁이 0kg이면 기내 기준으로 계산하고, 둘 다 0kg이면 막대를 표시하지 않는다
 - [ ] '항공편 없음'을 골랐거나 허용량을 정하지 않은 멤버에게는 가방 막대를 표시하지 않는다
+
+**화면**: [수하물 허용량 · 직접 입력](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1094-18967) · [바꾸면 확정 풀림](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=377-2769) · [내 짐 · 허용량 없음](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1105-13110) · [여행방 홈(가방 막대)](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=982-10928) · [이후: 항공사 선택](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=289-2203)
 
 Priority: P0 | Effort: M | Dependencies: S3, SP4
 
@@ -207,6 +223,8 @@ Acceptance Criteria:
 - [ ] 공용 짐이 배정되거나 해제되거나 무게가 바뀌면 확정은 유지하고, 위험 물품과 무게를 자동으로 다시 계산해 문제가 있으면 담당자의 화면에 표시한다
 - [ ] 다른 멤버가 필수 항목을 추가하면 모두의 확정이 풀린다. 삭제하면 확정은 유지하고 무게와 위험 물품을 다시 계산한다
 
+**화면**: [내 짐 · 종류별('내 가방' 칸·목록 확정)](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=955-9598) · [목록 확정 · 확인할 짐 시트](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1094-17229) · [내 짐 · 확정 후](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1055-12745) · [끄는 중 · 가방별](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1106-14136) · [종류별](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1094-19087) · [수하물 허용량 · 바꾸면 확정 풀림](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=377-2769)
+
 Priority: P0 | Effort: L | Dependencies: S5, S10, S18, SP5
 
 ---
@@ -225,6 +243,8 @@ Acceptance Criteria:
 - [ ] 사용자가 추가한 항목은 이름을 규칙 DB의 품목·별칭과 맞춰 본다. 맞으면 그 규칙으로 검사하고, 맞지 않으면 '통과' 대신 '확인 필요'로 표시한다
 - [ ] 5가지 예시(보조배터리 위탁, 보조배터리 3개, 국제선 200ml 샴푸, 국내선 200ml 샴푸, 기내 공구)가 SP3에서 확인한 규칙 값대로 판정된다
 - [ ] 12/18에는 용량에 따라 판정이 달라지는 품목(액체류)은 '확인 필요'로 표시한다. 용량 입력과 판정은 12/18 이후다
+
+**화면**: [내 짐 · 종류별(줄 안 경고)](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=955-9598) · [내 짐 추가](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1101-12992) · [내 짐 수정](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1094-13841) · [끄는 중 · 가방별](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1106-14136) · [종류별](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1094-19087) · [목록 확정 · 확인할 짐 시트](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1094-17229)
 
 Priority: P0 | Effort: L | Dependencies: S3, S5, SP3
 
@@ -247,6 +267,8 @@ Acceptance Criteria:
 - [ ] 분담판에서 '자동 분배하기'(S20)를 누를 수 있다
 - [ ] 방을 만든 날부터 D-2까지는 분담판이 방의 첫 화면이다
 
+**화면**: [여행방 홈](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=982-10928) · [챙긴 짐 펼침](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1020-11170) · [방장 혼자](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1055-11295) · [담당자 선택 · 아직 미정 고름](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1055-11868) · [담당 비우기 확인](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1055-11998) · [공용 짐 수정](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1096-12577)
+
 Priority: P0 | Effort: M | Dependencies: S3, S5
 
 ---
@@ -259,6 +281,8 @@ Acceptance Criteria:
 - [ ] 늦은 사람에게는 "담당자가 민지로 먼저 정해졌어요"가 표시되고, 화면이 최신 상태로 바뀐다
 - [ ] 자동 분배 결과를 적용하는 동안 다른 사람이 담당자를 바꿔도 같은 규칙을 따른다. 미리보기 이후 바뀐 것이 있으면 하나도 적용하지 않고 다시 계산하라고 안내한다
 - [ ] 어떤 경우에도 공용 짐 하나에 담당자가 두 명이 되지 않는다 (서버 테스트로 확인)
+
+**화면**: 화면 없음. 늦은 사람에게 보이는 '먼저 정해졌어요' 안내는 그리지 않았다
 
 Priority: P0 | Effort: S | Dependencies: S6, S20
 
@@ -282,6 +306,8 @@ Acceptance Criteria:
 - [ ] 예시: 위탁 여유가 하람 2.0kg, 민지 1.0kg이고 위탁 공용 짐이 1.5kg과 0.8kg이면 하람 1.5kg, 민지 0.8kg으로 배정되고 초과는 0이다
 - [ ] 3명·공용 짐 8개 이하의 무작위 입력에서 초과 무게 합이 전수 계산한 최솟값과 같다 (서버 테스트로 확인)
 
+**화면**: [이후: 자동 분배 미리보기](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=55-1022) · [초과](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=76-1025)
+
 Priority: P0 | Effort: L | Dependencies: S6, S10, S18, S19, SP5
 
 ---
@@ -301,6 +327,8 @@ Acceptance Criteria:
 - [ ] 담당자는 짐을 가방에 넣어 가져가는 사람이고, 산 사람은 구매 지출의 결제자로 따로 남는다. 구매한 뒤 담당자가 바뀌어도 결제자는 바뀌지 않는다 (2026-12-02)
 - [ ] 구매 지출의 수정과 삭제는 S12를 따른다. 지출을 지우면 짐은 '새로 사야 해요' 상태로 돌아간다
 - [ ] 구매 지출이 있는 공용 짐은 그 지출을 지울 수 있는 사람(등록자와 방장)만 지울 수 있다. 다른 멤버에게는 이유를 보여주고 API도 거부한다. 지우기 전에 구매 지출도 함께 지워진다는 확인을 받고, 짐과 지출을 함께 지운다 (2026-12-02, 이전: 지출은 남김)
+
+**화면**: [공용 짐 수정 · 지출 없음('새로 사야 해요'·'샀어요')](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1096-12577) · [지출 있음 · 등록자·방장](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1096-12671) · [다른 멤버](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1096-12758) · [구매 금액 입력](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1100-12863) · [공용 짐 삭제 확인 · 지출 있음](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1099-12773) · [지출 삭제 확인 · 구매 지출](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1094-18837)
 
 Priority: P0 | Effort: M | Dependencies: S6, S11, S13
 
@@ -323,6 +351,8 @@ Acceptance Criteria:
 - [ ] 다른 멤버의 세부 체크는 API 응답에도 들어가지 않는다
 - [ ] 홈 화면의 필수 미체크와 진행률은 D-day에 따라 첫 화면이 바뀌어도 방 상단에서 볼 수 있다
 
+**화면**: [내 짐 · 종류별](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=955-9598) · [가방별](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1017-11061) · [여행방 홈(진행률·느낌표)](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=982-10928) · [다른 멤버의 짐](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=456-5095)
+
 Priority: P0 | Effort: M | Dependencies: S3, S5, S6
 
 ---
@@ -336,6 +366,8 @@ Acceptance Criteria:
 - [ ] 브라우저를 백그라운드에 뒀다가 돌아오면 최신 상태로 다시 맞춰진다
 - [ ] 연결이 끊기면 "연결 중"이 표시되고, 다시 연결되면 사라진다
 - [ ] 연결이 끊긴 동안에는 체크, 담당 변경, 항목 편집, 목록 확정, 자동 분배를 막고 "연결되면 다시 시도해 주세요"를 표시한다
+
+**화면**: 화면 없음. '연결 중' 표시와 끊긴 동안 막는 안내는 그리지 않았다
 
 Priority: P0 | Effort: L | Dependencies: S6, S8, S17, S19, SP2
 
@@ -358,6 +390,8 @@ Acceptance Criteria:
 - [ ] 등록 버튼을 여러 번 눌러도 지출은 한 건만 생긴다 (멱등키)
 - [ ] 참여 전 미리보기에서는 지출 목록과 금액이 보이지 않는다
 
+**화면**: [지출 추가 · 입력 전](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1094-18509) · [남는 원 있음](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1094-18280) · [금액 오류](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1094-18396)
+
 Priority: P0 | Effort: M | Dependencies: S3
 
 ---
@@ -371,6 +405,8 @@ Acceptance Criteria:
 - [ ] 등록한 사람과 방장만 고치거나 지울 수 있다. 다른 멤버에게는 수정·삭제 메뉴가 없고, API도 거부한다
 - [ ] 두 명이 같은 지출을 동시에 고치면 늦게 저장한 사람에게 "다른 사람이 먼저 수정했어요"와 최신 내용이 표시된다 (version 기반 낙관적 락)
 - [ ] 고치거나 지우면 송금 계산(S13)에 바로 반영된다
+
+**화면**: [지출 상세](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1094-17857) · [고치는 중](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1094-17686) · [읽기 전용](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1094-18621) · [동시 수정 충돌](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1094-18720) · [지출 삭제 확인](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=366-2719) · [구매 지출](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1094-18837)
 
 Priority: P1 | Effort: S | Dependencies: S11
 
@@ -388,6 +424,8 @@ Acceptance Criteria:
 - [ ] 결과는 저장하지 않고, 화면을 열 때마다 지출 목록에서 다시 계산한다
 - [ ] 송금 실행 버튼이나 계좌 입력란이 없다
 
+**화면**: [경비 · 정산 접힘](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1083-16521) · [정산 펼침](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1083-16666) · [지출 없음](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=504-7737)
+
 Priority: P0 | Effort: M | Dependencies: S11
 
 ---
@@ -401,6 +439,8 @@ Acceptance Criteria:
 - [ ] '공유하기'를 누르면 "제주 여행 정산 / 민지 → 하람 65,000 / …" 형식의 텍스트와 방 링크로 공유 창이 열린다
 - [ ] 링크를 받은 사람이 열면 S3의 미리보기 규칙을 따른다 (로그인 전에는 금액이 보이지 않음)
 - [ ] 지출이 없으면 공유 버튼이 비활성화된다
+
+**화면**: 보류. 화면 없음
 
 Priority: 보류 | Effort: S | Dependencies: S13, S2
 
@@ -419,6 +459,8 @@ Acceptance Criteria:
 - [ ] 각 항목을 누르면 해당 항목으로 이동해 바로 고칠 수 있다
 - [ ] 내가 고칠 것과 담당자 없는 공용 짐이 없으면 "다 챙겼어요"가 표시된다
 
+**화면**: 12/18 이후. 화면 없음
+
 Priority: P1 | Effort: M | Dependencies: S6, S8, S10, S19
 
 ---
@@ -431,6 +473,8 @@ Acceptance Criteria:
 - [ ] 문구에는 개인 짐과 필수 외의 세부 체크가 들어가지 않는다
 - [ ] 이름 표시는 기본으로 꺼져 있고, 공유하는 사람이 켤 수 있다
 - [ ] 남은 것이 없으면 "준비 완료" 문구로 바뀐다
+
+**화면**: 12/18 이후. 화면 없음
 
 Priority: P2 | Effort: S | Dependencies: S6, S8, S2
 
