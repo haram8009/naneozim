@@ -7,18 +7,18 @@
 
 ## 참여 · 방장
 
-- [여행방 만들기 v2](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=468-5220) `[확정]` → (만들기) [방장 혼자 홈 K](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1055-11295) `[확정]` → (초대) 카카오톡 공유 `[시스템 화면]`
+- [여행방 만들기 v2](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=662-8581) `[확정]` → (만들기) [방장 혼자 홈 K](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1055-11295) `[확정]` → (초대) 카카오톡 공유 `[시스템 화면]`
 
 ## 참여 · 동행자
 
 - [초대 미리보기 A](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=66-645) `[확정]` → (여행 참여) [이름 입력 · 처음](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1068-12426) `[확정]` → (참여 완료) [여행방 홈 J-A3](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=982-10928) `[확정]`
 - [초대 미리보기 B · 인원 마감](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=67-682) `[확정]`
-- [초대 · 열 수 없는 링크](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1078-12440) `[확정]` → (메인 화면으로 가기) [여행방 만들기 · 처음 진입](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=468-5137) `[확정]`
+- [초대 · 열 수 없는 링크](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1078-12440) `[확정]` → (메인 화면으로 가기) [여행방 만들기 · 처음 진입](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=660-8557) `[확정]`
 - [이름 입력 · 처음](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1068-12426) `[확정]` → (이미 있는 이름) [이름 입력 · 이름 중복 오류](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=55-830) `[확정]`
 
 ## 공용 짐 (홈에서)
 
-- [홈 J-A3 체크 목록](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=982-10928) `[확정]` → (+ 추가) [공용 짐 추가 C](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=120-1597) `[확정]`
+- [홈 J-A3 체크 목록](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=982-10928) `[확정]` → (+ 추가) [공용 짐 추가](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1094-18884) `[확정]`
 - [홈 J-A3 체크 목록](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=982-10928) `[확정]` → (점선 + · 담당자 아바타) [담당자 선택 시트](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1055-11868) `[확정]` → (아직 미정 고르고 확인) [담당 비우기 확인](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1055-11998) `[확정]`
 - [홈 J-A3 체크 목록](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=982-10928) `[확정]` → (줄 누름) [공용 짐 수정](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1096-12577) `[확정]` → (공용 짐 삭제) [공용 짐 삭제 확인](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1099-12736) `[확정]`
 - [공용 짐 수정](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1096-12577) `[확정]` → (샀어요, 금액 입력하기) [구매 금액 입력](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1100-12863) `[확정]`
