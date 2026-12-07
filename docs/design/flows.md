@@ -27,7 +27,7 @@
 
 ## 내 짐
 
-- [내 짐 보기 A 종류별 · 가방별](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=955-9598) `[확정]` → (+ 추가) [내 짐 추가](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=84-1379) `[확인 필요]` ⚠
+- [내 짐 보기 A 종류별 · 가방별](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=955-9598) `[확정]` → (+ 추가) [내 짐 추가](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1101-12992) `[확정]`
 - [내 짐 보기 A 종류별 · 가방별](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=955-9598) `[확정]` → (줄 누름) [내 짐 수정](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=952-9556) `[대기]` ⚠
 - [내 짐 보기 A 종류별 · 가방별](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=955-9598) `[확정]` → (허용량 수정 ›) [수하물 허용량 A](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=258-2085) `[확정]`
 - [내 가방 칸 · 허용량 없음](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=955-10317) `[대기]` ⚠ → (허용량 넣기) [수하물 허용량 A](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=258-2085) `[확정]`
