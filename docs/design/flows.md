@@ -38,5 +38,5 @@
 
 - [경비 E · 접힘](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1083-16521) `[확정]` → (정산 자세히 보기) [경비 E · 펼침](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1083-16666) `[확정]`
 - [경비 E (지출 없음 B)](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1083-16521) `[확정]` → (+ 지출) [지출 추가 A](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=96-1473) `[확정]`
-- [경비 E (지출 없음 B)](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1083-16521) `[확정]` → (지출 줄) [지출 상세](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=366-2674) `[확정]` → (고침) [지출 상세 · 고치고 저장](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=499-7652) `[대기]` ⚠
+- [경비 E (지출 없음 B)](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1083-16521) `[확정]` → (지출 줄) [지출 상세](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=366-2674) `[확정]` → (고침) [지출 상세 · 고치고 저장](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1094-17686) `[확정]`
 - [지출 상세](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=366-2674) `[확정]` → (지출 삭제) [지출 삭제 확인](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=366-2719) `[확정]`
