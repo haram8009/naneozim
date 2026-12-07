@@ -28,11 +28,11 @@
 ## 내 짐
 
 - [내 짐 보기 A 종류별 · 가방별](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=955-9598) `[확정]` → (+ 추가) [내 짐 추가](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1101-12992) `[확정]`
-- [내 짐 보기 A 종류별 · 가방별](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=955-9598) `[확정]` → (줄 누름) [내 짐 수정 · 개인](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1094-13841) `[확정]`
+- [내 짐 보기 A 종류별 · 가방별](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=955-9598) `[확정]` → (줄 누름) [내 짐 수정 · 개인](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1094-13841) `[확정]` → (짐 삭제) [개인 짐 삭제 확인](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1094-17420) `[확정]`
 - [내 짐 보기 A 종류별 · 가방별](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=955-9598) `[확정]` → (필수 짐 줄 누름) [내 짐 수정 · 필수](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1094-13905) `[확정]` → (짐 삭제) [필수 짐 삭제 확인](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1094-13639) `[확정]`
 - [내 짐 보기 A 종류별 · 가방별](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=955-9598) `[확정]` → (허용량 수정 ›) [수하물 허용량 A](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=258-2085) `[확정]`
 - [내 가방 칸 · 허용량 없음](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1105-13110) `[확정]` → (허용량 넣기) [수하물 허용량 A](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=258-2085) `[확정]`
-- [내 짐 보기 A 종류별 · 가방별](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=955-9598) `[확정]` → (목록 확정 (확인할 짐 있을 때)) [확인할 짐 시트](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1055-12902) `[대기]` ⚠ → (그대로 확정) [확정 후](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1055-12745) `[확정]`
+- [내 짐 보기 A 종류별 · 가방별](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=955-9598) `[확정]` → (목록 확정 (확인할 짐 있을 때)) [확인할 짐 시트](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1094-17229) `[확정]` → (그대로 확정) [확정 후](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1055-12745) `[확정]`
 
 ## 경비
 
