@@ -7,40 +7,40 @@
 
 ## 참여 · 방장
 
-- [여행방 만들기 v2](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=662-8581) `[확정]` → (만들기) [방장 혼자 홈 K](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1055-11295) `[확정]` → (초대) 카카오톡 공유 `[시스템 화면]`
+- [여행방 만들기 · 기본](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=662-8581) `[확정]` → (만들기) [여행방 홈 · 방장 혼자](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1055-11295) `[확정]` → (초대) 카카오톡 공유 `[시스템 화면]`
 
 ## 참여 · 동행자
 
-- [초대 미리보기 A](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=66-645) `[확정]` → (여행 참여) [이름 입력 · 처음](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1068-12426) `[확정]` → (참여 완료) [여행방 홈 J-A3](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=982-10928) `[확정]`
-- [초대 미리보기 B · 인원 마감](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=67-682) `[확정]`
-- [초대 · 열 수 없는 링크](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1078-12440) `[확정]` → (메인 화면으로 가기) [여행방 만들기 · 처음 진입](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=660-8557) `[확정]`
-- [이름 입력 · 처음](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1068-12426) `[확정]` → (이미 있는 이름) [이름 입력 · 이름 중복 오류](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=55-830) `[확정]`
+- [초대 미리보기](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=66-645) `[확정]` → (여행 참여) [이름 입력 · 처음](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1068-12426) `[확정]` → (참여 완료) [여행방 홈](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=982-10928) `[확정]`
+- [초대 미리보기 · 인원 마감](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=67-682) `[확정]`
+- [초대 미리보기 · 열 수 없는 링크](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1078-12440) `[확정]` → (메인 화면으로 가기) [여행방 만들기 · 처음 진입](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=660-8557) `[확정]`
+- [이름 입력 · 처음](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1068-12426) `[확정]` → (이미 있는 이름) [이름 입력 · 중복 오류](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=55-830) `[확정]`
 
 ## 공용 짐 (홈에서)
 
-- [홈 J-A3 체크 목록](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=982-10928) `[확정]` → (+ 추가) [공용 짐 추가](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1094-18884) `[확정]`
-- [홈 J-A3 체크 목록](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=982-10928) `[확정]` → (점선 + · 담당자 아바타) [담당자 선택 시트](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1055-11868) `[확정]` → (아직 미정 고르고 확인) [담당 비우기 확인](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1055-11998) `[확정]`
-- [홈 J-A3 체크 목록](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=982-10928) `[확정]` → (줄 누름) [공용 짐 수정](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1096-12577) `[확정]` → (공용 짐 삭제) [공용 짐 삭제 확인](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1099-12736) `[확정]`
+- [여행방 홈](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=982-10928) `[확정]` → (+ 추가) [공용 짐 추가](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1094-18884) `[확정]`
+- [여행방 홈](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=982-10928) `[확정]` → (점선 + · 담당자 아바타) [담당자 선택 · 아직 미정 고름](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1055-11868) `[확정]` → (아직 미정 고르고 확인) [담당 비우기 확인](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1055-11998) `[확정]`
+- [여행방 홈](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=982-10928) `[확정]` → (줄 누름) [공용 짐 수정](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1096-12577) `[확정]` → (공용 짐 삭제) [공용 짐 삭제 확인](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1099-12736) `[확정]`
 - [공용 짐 수정](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1096-12577) `[확정]` → (샀어요, 금액 입력하기) [구매 금액 입력](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1100-12863) `[확정]`
-- [홈 J-A3 체크 목록](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=982-10928) `[확정]` → (챙긴 짐) [챙긴 짐 펼침](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1020-11170) `[확정]`
-- [홈 J-A3 체크 목록](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=982-10928) `[확정]` → (멤버 카드) [다른 멤버의 짐](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=456-5095) `[확정]`
+- [여행방 홈](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=982-10928) `[확정]` → (챙긴 짐) [여행방 홈 · 챙긴 짐 펼침](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1020-11170) `[확정]`
+- [여행방 홈](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=982-10928) `[확정]` → (멤버 카드) [다른 멤버의 짐](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=456-5095) `[확정]`
 
 ## 내 짐
 
-- [내 짐 보기 A 종류별 · 가방별](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=955-9598) `[확정]` → (+ 추가) [내 짐 추가](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1101-12992) `[확정]`
-- [내 짐 보기 A 종류별 · 가방별](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=955-9598) `[확정]` → (줄 누름) [내 짐 수정 · 개인](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1094-13841) `[확정]` → (짐 삭제) [개인 짐 삭제 확인](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1094-17420) `[확정]`
-- [내 짐 보기 A 종류별 · 가방별](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=955-9598) `[확정]` → (필수 짐 줄 누름) [내 짐 수정 · 필수](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1094-13905) `[확정]` → (짐 삭제) [필수 짐 삭제 확인](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1094-13639) `[확정]`
-- [내 짐 보기 A 종류별 · 가방별](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=955-9598) `[확정]` → (허용량 수정 ›) [수하물 허용량 A](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1094-18967) `[확정]`
-- [내 짐 보기 A 가방별](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1017-11061) `[확정]` → (꾹 눌러 끌기) [끄는 중 · 위탁 경고](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1106-14136) `[확정]`
-- [내 짐 보기 A 종류별](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=955-9598) `[확정]` → (꾹 눌러 끌기) [종류별 · 끄는 중](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1094-19087) `[확정]`
-- [내 가방 칸 · 허용량 없음](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1105-13110) `[확정]` → (허용량 넣기) [수하물 허용량 A](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1094-18967) `[확정]`
-- [내 짐 보기 A 종류별 · 가방별](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=955-9598) `[확정]` → (목록 확정 (확인할 짐 있을 때)) [확인할 짐 시트](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1094-17229) `[확정]` → (그대로 확정) [확정 후](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1055-12745) `[확정]`
+- [내 짐 · 종류별·가방별](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=955-9598) `[확정]` → (+ 추가) [내 짐 추가](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1101-12992) `[확정]`
+- [내 짐 · 종류별·가방별](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=955-9598) `[확정]` → (줄 누름) [내 짐 수정 · 개인](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1094-13841) `[확정]` → (짐 삭제) [개인 짐 삭제 확인](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1094-17420) `[확정]`
+- [내 짐 · 종류별·가방별](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=955-9598) `[확정]` → (필수 짐 줄 누름) [내 짐 수정 · 필수](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1094-13905) `[확정]` → (짐 삭제) [필수 짐 삭제 확인](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1094-13639) `[확정]`
+- [내 짐 · 종류별·가방별](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=955-9598) `[확정]` → (허용량 수정 ›) [수하물 허용량 · 직접 입력](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1094-18967) `[확정]`
+- [내 짐 · 가방별](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1017-11061) `[확정]` → (꾹 눌러 끌기) [내 짐 · 가방별 · 끄는 중](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1106-14136) `[확정]`
+- [내 짐 · 종류별](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=955-9598) `[확정]` → (꾹 눌러 끌기) [내 짐 · 종류별 · 끄는 중](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1094-19087) `[확정]`
+- [내 짐 · 허용량 없음](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1105-13110) `[확정]` → (허용량 넣기) [수하물 허용량 · 직접 입력](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1094-18967) `[확정]`
+- [내 짐 · 종류별·가방별](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=955-9598) `[확정]` → (목록 확정 (확인할 짐 있을 때)) [확인할 짐 시트](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1094-17229) `[확정]` → (그대로 확정) [내 짐 · 확정 후](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1055-12745) `[확정]`
 
 ## 경비
 
-- [경비 E · 접힘](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1083-16521) `[확정]` → (정산 자세히 보기) [경비 E · 펼침](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1083-16666) `[확정]`
-- [경비 E · 접힘](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1083-16521) `[확정]` → (+ 지출) [지출 추가 A](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1094-18280) `[확정]`
-- [경비 E · 접힘](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1083-16521) `[확정]` → (지출 줄) [지출 상세](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1094-17857) `[확정]` → (고침) [지출 상세 · 고치고 저장](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1094-17686) `[확정]`
+- [경비 · 정산 접힘](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1083-16521) `[확정]` → (정산 자세히 보기) [경비 · 정산 펼침](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1083-16666) `[확정]`
+- [경비 · 정산 접힘](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1083-16521) `[확정]` → (+ 지출) [지출 추가 · 남는 원 있음](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1094-18280) `[확정]`
+- [경비 · 정산 접힘](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1083-16521) `[확정]` → (지출 줄) [지출 상세](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1094-17857) `[확정]` → (고침) [지출 상세 · 고치는 중](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1094-17686) `[확정]`
 - [지출 상세](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1094-17857) `[확정]` → (지출 삭제) [지출 삭제 확인](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=366-2719) `[확정]`
-- [경비 · 지출 없음 D](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=504-7737) `[확정]` → (첫 지출 추가) [지출 추가 D · 입력 전](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1094-18509) `[확정]`
+- [경비 · 지출 없음](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=504-7737) `[확정]` → (첫 지출 추가) [지출 추가 · 입력 전](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1094-18509) `[확정]`
 - 구매 지출의 [지출 상세](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1094-17857) `[확정]` → (지출 삭제) [지출 삭제 확인 · 구매 지출](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1094-18837) `[확정]`
