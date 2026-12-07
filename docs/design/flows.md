@@ -20,8 +20,8 @@
 
 - [홈 J-A3 체크 목록](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=982-10928) `[확정]` → (+ 추가) [공용 짐 추가 C](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=120-1597) `[확정]`
 - [홈 J-A3 체크 목록](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=982-10928) `[확정]` → (점선 + · 담당자 아바타) [담당자 선택 시트](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1055-11868) `[확정]` → (아직 미정 고르고 확인) [담당 비우기 확인](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1055-11998) `[확정]`
-- [홈 J-A3 체크 목록](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=982-10928) `[확정]` → (줄 누름) [공용 짐 수정 (삭제 버튼)](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=584-7894) `[대기]` ⚠ → (공용 짐 삭제) [공용 짐 삭제 확인](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1055-12539) `[대기]` ⚠
-- [공용 짐 수정 (삭제 버튼)](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=584-7894) `[대기]` ⚠ → (샀어요, 금액 입력하기) [구매 금액 입력](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=747-8801) `[대기]` ⚠
+- [홈 J-A3 체크 목록](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=982-10928) `[확정]` → (줄 누름) [공용 짐 수정](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1096-12577) `[확정]` → (공용 짐 삭제) [공용 짐 삭제 확인](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1055-12539) `[대기]` ⚠
+- [공용 짐 수정](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1096-12577) `[확정]` → (샀어요, 금액 입력하기) [구매 금액 입력](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=747-8801) `[대기]` ⚠
 - [홈 J-A3 체크 목록](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=982-10928) `[확정]` → (챙긴 짐) [챙긴 짐 펼침](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1020-11170) `[확정]`
 - [홈 J-A3 체크 목록](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=982-10928) `[확정]` → (멤버 카드) [다른 멤버의 짐](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=456-5095) `[확정]`
 
