@@ -72,6 +72,7 @@ erDiagram
 | joined_at | timestamptz | NOT NULL |
 | left_at | timestamptz | NULL이 아니면 나간 멤버 |
 | confirmed_at | timestamptz | NULL이 아니면 목록 확정 |
+| last_opened_at | timestamptz | NULL. 이 멤버가 여행방을 마지막으로 연 때. 사이트를 열면 가장 최근 방으로 보낸다 (S3, 2026-12-07) |
 
 - `UNIQUE (trip_id, user_id)`: 다시 참여하면 이 행을 다시 쓴다(`left_at`을 비운다). 짐과 지출이 이어진다.
 - `UNIQUE (trip_id, name) WHERE left_at IS NULL`: 나가지 않은 멤버끼리 이름이 겹치지 않는다.

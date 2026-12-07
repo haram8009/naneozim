@@ -9,6 +9,10 @@
 
 - [여행방 만들기 · 기본](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=662-8581) `[확정]` → (만들기) [여행방 홈 · 방장 혼자](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1055-11295) `[확정]` → (초대) 카카오톡 공유 `[시스템 화면]` (S1 · S2)
 
+## 다시 들어오기
+
+- 사이트 주소 열기(로그인, 참여한 방 있음) `[시스템]` → [여행방 홈](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=982-10928) `[확정]` · 방이 없으면 [여행방 만들기 · 처음 진입](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=660-8557) `[확정]` (S3)
+
 ## 참여 · 동행자
 
 - [초대 미리보기](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=66-645) `[확정]` → (여행 참여) [이름 입력 · 처음](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1068-12426) `[확정]` → (참여 완료) [여행방 홈](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=982-10928) `[확정]` (S3)
