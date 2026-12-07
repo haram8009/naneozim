@@ -202,5 +202,4 @@ Spring Session JDBC의 기본 테이블(`spring_session`, `spring_session_attrib
 |---|---|
 | 항공사 선택 (S18) | `airline` 테이블, `member_baggage.airline_id` |
 | 액체 용량 판정 (S10) | 짐에 `volume_ml`, `carriage_rule`에 용량 한도 |
-| 미리 낸 비용·새 멤버를 나눌 사람에 넣을지 묻기 (S11) | 묻기 대기 테이블 |
 | 숙소 유형별 목록 (S5) | `trip.lodging_type` 채우기 |

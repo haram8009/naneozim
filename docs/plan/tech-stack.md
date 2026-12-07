@@ -13,7 +13,7 @@
 | DB | PostgreSQL 17 ([ADR 0002](../decisions/adr/0002-postgresql.md)). Flyway로 스키마를 관리하고 JPA는 `ddl-auto=validate` |
 | 인증 | 카카오 OAuth를 서버가 처리하고, HttpOnly 세션 쿠키와 Spring Session JDBC로 로그인을 유지한다 ([ADR 0003](../decisions/adr/0003-session-cookie-over-jwt.md)) |
 | API | REST와 JSON. springdoc으로 OpenAPI를 만들고, 프론트 타입은 openapi-typescript로 생성한다 |
-| 실시간 | 12/18에는 화면이 보일 때 5초마다 다시 불러오고, 화면으로 돌아오면 바로 다시 불러온다. 3초 실시간은 12/18 이후 SP2에서 정한다 ([ADR 0005](../decisions/adr/0005-polling-before-realtime.md)) |
+| 실시간 | 12/18에는 화면이 보일 때 5초마다 다시 불러오고, 화면으로 돌아오면 바로 다시 불러온다. 1차에서는 3초 실시간을 하지 않는다(2026-12-07) ([ADR 0005](../decisions/adr/0005-polling-before-realtime.md)) |
 | 기준 데이터 | 반입 규칙, 품목, 예상 무게, 기본 목록은 DB 테이블에 둔다. 처음 데이터는 Flyway로 넣고, 고칠 때는 SQL을 직접 실행한다. 관리자 화면은 없다 |
 
 ## 백엔드 설계 원칙
