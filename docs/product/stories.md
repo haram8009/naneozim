@@ -101,7 +101,7 @@ Acceptance Criteria:
 - [ ] 한 방에는 최대 6명까지 참여한다. 가득 찬 방이면 "인원이 가득 찼어요"가 표시되고, 마지막 자리에 동시에 참여해도 6명을 넘지 않는다
 - [ ] 참여하지 않은 사람에게는 API도 미리보기 정보만 돌려준다. 예외로 로그인한 뒤 이름 입력 단계에서는 이미 참여한 멤버의 이름도 돌려준다
 
-**화면**: [초대 미리보기](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-6316) · [인원 마감](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-6368) · [이름 입력 · 처음](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-5444) · [중복 오류](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-6435) · [여행방 홈(여행 상세)](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1114-14543)
+**화면**: [초대 미리보기](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-6316) · [인원 마감](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-6368) · [이름 입력 · 처음](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-5444) · [중복 오류](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-6435) · [여행방 홈(여행 상세)](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1127-6040)
 
 Priority: P0 | Effort: M | Dependencies: S2
 
@@ -199,7 +199,7 @@ Acceptance Criteria:
 - [ ] 가방이 남은 정도는 위탁 기준이다: (허용량 − 가방 무게 − 위탁 짐 합계) ÷ 허용량. 소수점은 버리고 초과하면 0%다. 위탁이 0kg이면 기내 기준으로 계산하고, 둘 다 0kg이면 막대를 표시하지 않는다
 - [ ] '항공편 없음'을 골랐거나 허용량을 정하지 않은 멤버에게는 가방 막대를 표시하지 않는다
 
-**화면**: [수하물 허용량 · 직접 입력](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-7825) · [바꾸면 확정 풀림](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-7804) · [내 짐 · 허용량 없음](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-8361) · [여행방 홈(가방 막대)](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1114-14543) · [이후: 항공사 선택](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=289-2203)
+**화면**: [수하물 허용량 · 직접 입력](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-7825) · [바꾸면 확정 풀림](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-7804) · [내 짐 · 허용량 없음](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-8361) · [여행방 홈(가방 막대)](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1127-6040) · [이후: 항공사 선택](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=289-2203)
 
 Priority: P0 | Effort: M | Dependencies: S3, SP4
 
@@ -224,7 +224,7 @@ Acceptance Criteria:
 - [ ] 공용 짐이 배정되거나 해제되거나 무게가 바뀌면 확정은 유지하고, 위험 물품과 무게를 자동으로 다시 계산해 문제가 있으면 담당자의 화면에 표시한다
 - [ ] 다른 멤버가 필수 항목을 추가하면 모두의 확정이 풀린다. 삭제하면 확정은 유지하고 무게와 위험 물품을 다시 계산한다
 
-**화면**: [내 짐 · 종류별('내 가방' 칸·목록 확정)](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1114-15091) · [목록 확정 · 확인할 짐 시트](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-8370) · [내 짐 · 확정 후](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-8034) · [끄는 중 · 가방별](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-8651) · [종류별](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-8836) · [수하물 허용량 · 바꾸면 확정 풀림](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-7804)
+**화면**: [내 짐 · 종류별('내 가방' 칸·목록 확정)](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1127-4922) · [목록 확정 · 확인할 짐 시트](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1127-5452) · [내 짐 · 확정 후](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1127-5276) · [끄는 중 · 가방별](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1127-5648) · [종류별](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1127-5845) · [수하물 허용량 · 바꾸면 확정 풀림](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-7804)
 
 Priority: P0 | Effort: L | Dependencies: S5, S10, S18, SP5
 
@@ -245,7 +245,7 @@ Acceptance Criteria:
 - [ ] 5가지 예시(보조배터리 위탁, 보조배터리 3개, 국제선 200ml 샴푸, 국내선 200ml 샴푸, 기내 공구)가 SP3에서 확인한 규칙 값대로 판정된다
 - [ ] 12/18에는 용량에 따라 판정이 달라지는 품목(액체류)은 '확인 필요'로 표시한다. 용량 입력과 판정은 12/18 이후다
 
-**화면**: [내 짐 · 종류별(줄 안 경고)](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1114-15091) · [내 짐 추가](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-9111) · [내 짐 수정](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-8205) · [끄는 중 · 가방별](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-8651) · [종류별](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-8836) · [목록 확정 · 확인할 짐 시트](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-8370)
+**화면**: [내 짐 · 종류별(줄 안 경고)](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1127-4922) · [내 짐 추가](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-9111) · [내 짐 수정](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-8205) · [끄는 중 · 가방별](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1127-5648) · [종류별](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1127-5845) · [목록 확정 · 확인할 짐 시트](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1127-5452)
 
 Priority: P0 | Effort: L | Dependencies: S3, S5, SP3
 
@@ -271,7 +271,7 @@ Acceptance Criteria:
 - [ ] 두 명이 거의 동시에 같은 짐의 담당자를 정하면 먼저 처리된 요청만 반영된다(version 기반 낙관적 락). 늦은 사람에게는 "담당자가 민지로 먼저 정해졌어요"가 잠깐 보이고 화면이 최신 상태로 바뀐다. 화면은 따로 그리지 않는다 (2026-12-07)
 - [ ] 어떤 경우에도 공용 짐 하나에 담당자가 두 명이 되지 않는다 (서버 테스트로 확인)
 
-**화면**: [여행방 홈](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1114-14543) · [챙긴 짐 펼침](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-6473) · [방장 혼자](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-6615) · [담당자 선택 · 아직 미정 고름](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-6773) · [담당 비우기 확인](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-7076) · [공용 짐 수정](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-7344)
+**화면**: [여행방 홈](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1127-6040) · [챙긴 짐 펼침](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1127-6334) · [방장 혼자](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-6615) · [담당자 선택 · 아직 미정 고름](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1127-6500) · [담당 비우기 확인](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1127-6823) · [공용 짐 수정](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-7344)
 
 Priority: P0 | Effort: M | Dependencies: S3, S5
 
@@ -346,7 +346,7 @@ Acceptance Criteria:
 - [ ] 다른 멤버의 세부 체크는 API 응답에도 들어가지 않는다
 - [ ] 홈 화면의 필수 미체크와 진행률은 D-day에 따라 첫 화면이 바뀌어도 방 상단에서 볼 수 있다
 
-**화면**: [내 짐 · 종류별](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1114-15091) · [가방별](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-7861) · [여행방 홈(진행률·느낌표)](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1114-14543) · [다른 멤버의 짐](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-9241)
+**화면**: [내 짐 · 종류별](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1127-4922) · [가방별](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1127-5098) · [여행방 홈(진행률·느낌표)](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1127-6040) · [다른 멤버의 짐](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-9241)
 
 Priority: P0 | Effort: M | Dependencies: S3, S5, S6
 
