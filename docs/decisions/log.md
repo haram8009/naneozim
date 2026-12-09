@@ -221,8 +221,11 @@ naneozim에서 정한 것을 날짜순으로 모은 곳이다. **제품·화면 
 | API 주소 접두어 | `/api`만 쓰고 버전(`v1`)은 붙이지 않는다. 클라이언트가 같은 도메인의 웹앱 하나뿐이라 버전을 나눌 일이 없다. 머지된 명세에 컨벤션을 맞춘다 | [conventions.md](../plan/conventions.md) 5장 |
 | 하네스 검토 지적 | 검증된 지적은 에이전트가 자동으로 고치고 최대 2번까지 한다. 그래도 남으면 PR 본문에 적는다 | [agent-harness.md](../plan/agent-harness.md) |
 | 하네스 동시 실행 | 처음엔 이슈 하나씩 돌린다. 흐름이 안정되면 Orca orchestration으로 여러 이슈를 worktree마다 돌린다 | [agent-harness.md](../plan/agent-harness.md) |
-| 하네스 범위 | 백엔드용으로 `backend/` 아래에 둔다. 프론트는 필요하면 이를 참고해 따로 만든다 | [agent-harness.md](../plan/agent-harness.md) |
-| 하네스 검토자 | 명세 reviewer와 권한·동시성 reviewer 두 개로 둔다. 권한과 동시성은 둘 다 필수 API 테스트를 보는 일이라 하나로 합친다. 나머지 구성(planner, implementer)은 그대로 | [agent-harness.md](../plan/agent-harness.md) |
+| 하네스 범위 | 백엔드용으로 `backend/` 아래에 둔다. 프론트는 필요하면 이를 참고해 따로 만든다 | [agent-harness.md](../plan/agent-harness.md) | → 12/09에 바뀜
+| 하네스 검토자 | 명세 reviewer와 권한·동시성 reviewer 두 개로 둔다. 권한과 동시성은 둘 다 필수 API 테스트를 보는 일이라 하나로 합친다. 나머지 구성(planner, implementer)은 그대로 | [agent-harness.md](../plan/agent-harness.md) | → 12/09에 바뀜
+| 하네스 구성 | 규칙 파일(`backend/CLAUDE.md`) + 단계 스킬 다섯 개(be-plan, be-tdd, be-review, be-verify, be-pr) + 이를 순서대로 부르는 묶음 스킬 `/issue`. 단계 스킬은 메인 세션에서 돌고 따로도 쓴다. 검토만 하위 에이전트 2개(명세 / 권한과 동시성)로 둔다. planner·implementer 에이전트는 두지 않는다 | [agent-harness.md](../plan/agent-harness.md) |
+| 하네스 맡기기 | 흐름 전체를 다른 세션 하나(Orca 워커나 `claude -p`, worktree마다)에 맡길 수 있다. 정할 것이 없으면 PR 초안까지 멈추지 않는다. 하위 에이전트로는 맡기지 않는다(검토 에이전트를 못 만든다) | [agent-harness.md](../plan/agent-harness.md) |
+| 하네스 위치 | 규칙(`backend/CLAUDE.md`)과 쓰는 법(`backend/README.md`)은 `backend/`에, 스킬·에이전트·hook은 루트 `.claude/`에 `be-` 접두어로(묶음은 `/be-issue`). 하위 폴더의 `.claude/`는 그 폴더에서 열 때만 읽혀 루트 세션과 Orca 워커가 못 찾는다(12/09 확인) | [agent-harness.md](../plan/agent-harness.md), [backend/README.md](../../backend/README.md) |
 
 ## 기술 결정 (ADR)
 
