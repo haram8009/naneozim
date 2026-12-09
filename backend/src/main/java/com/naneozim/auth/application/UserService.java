@@ -1,6 +1,7 @@
 package com.naneozim.auth.application;
 
 import com.naneozim.auth.domain.UserRepository;
+import com.naneozim.common.security.LoginUser;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 

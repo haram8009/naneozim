@@ -1,9 +1,9 @@
 package com.naneozim.auth.api;
 
 import com.naneozim.auth.application.KakaoLoginService;
-import com.naneozim.auth.application.LoginUser;
 import com.naneozim.auth.infra.KakaoLoginException;
 import com.naneozim.common.security.CsrfTokenRotation;
+import com.naneozim.common.security.LoginUser;
 import com.naneozim.openapi.AuthApi;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;

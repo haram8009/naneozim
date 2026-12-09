@@ -1,6 +1,7 @@
 package com.naneozim.auth.application;
 
 import com.naneozim.auth.infra.KakaoClient;
+import com.naneozim.common.security.LoginUser;
 import java.net.URI;
 import org.springframework.stereotype.Service;
 

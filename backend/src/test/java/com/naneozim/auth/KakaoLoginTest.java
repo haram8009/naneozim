@@ -7,8 +7,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.naneozim.auth.application.LoginUser;
 import com.naneozim.auth.application.UserService;
+import com.naneozim.common.security.LoginUser;
 import com.naneozim.support.IntegrationTest;
 import com.naneozim.support.Sessions;
 import jakarta.servlet.http.Cookie;
