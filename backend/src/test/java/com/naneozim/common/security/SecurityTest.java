@@ -1,0 +1,172 @@
+package com.naneozim.common.security;
+
+import static com.naneozim.support.Sessions.lastCookie;
+import static com.naneozim.support.Sessions.lastSetCookieHeader;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.naneozim.support.IntegrationTest;
+import com.naneozim.support.Sessions;
+import jakarta.servlet.http.Cookie;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+// 세션 쿠키 인증과 CSRF (ADR 0003, log 12/09 로그인 세션 기간·로그인 확인과 CSRF)
+@IntegrationTest
+@Import(SecurityTest.TestApi.class)
+class SecurityTest {
+
+  private static final String CSRF_MESSAGE = "페이지를 새로 고친 뒤 다시 시도해 주세요.";
+
+  @Autowired MockMvc mvc;
+
+  @Test
+  void 로그인하지_않고_보호된_API를_부르면_401_UNAUTHENTICATED이다() throws Exception {
+    mvc.perform(get("/me"))
+        .andExpect(status().isUnauthorized())
+        .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"))
+        .andExpect(jsonPath("$.message").value("로그인이 필요해요."));
+  }
+
+  @Test
+  void 초대_미리보기는_로그인_없이_부를_수_있다() throws Exception {
+    int status = mvc.perform(get("/invites/some-token")).andReturn().getResponse().getStatus();
+    assertThat(status).isNotEqualTo(401);
+    mvc.perform(get("/invites/some-token/members")).andExpect(status().isUnauthorized());
+  }
+
+  @Test
+  void CSRF_토큰_없이_바꾸는_요청을_보내면_403_FORBIDDEN이다() throws Exception {
+    Cookie session = Sessions.login(mvc, 5005);
+
+    mvc.perform(
+            post("/trips").cookie(session).contentType(MediaType.APPLICATION_JSON).content("{}"))
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.code").value("FORBIDDEN"))
+        .andExpect(jsonPath("$.message").value(CSRF_MESSAGE));
+  }
+
+  @Test
+  void CSRF_토큰이_틀리면_403_FORBIDDEN이다() throws Exception {
+    Cookie session = Sessions.login(mvc, 5006);
+    Cookie xsrf = xsrfCookie(session);
+
+    mvc.perform(
+            post("/trips")
+                .cookie(session, xsrf)
+                .header("X-XSRF-TOKEN", "wrong")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{}"))
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.code").value("FORBIDDEN"))
+        .andExpect(jsonPath("$.message").value(CSRF_MESSAGE));
+  }
+
+  @Test
+  void XSRF_TOKEN_쿠키_값을_헤더로_보내면_통과한다() throws Exception {
+    Cookie session = Sessions.login(mvc, 5007);
+    Cookie xsrf = xsrfCookie(session);
+
+    int status =
+        mvc.perform(
+                post("/trips")
+                    .cookie(session, xsrf)
+                    .header("X-XSRF-TOKEN", xsrf.getValue())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{}"))
+            .andReturn()
+            .getResponse()
+            .getStatus();
+    assertThat(status).isNotIn(401, 403);
+  }
+
+  @Test
+  void XSRF_TOKEN_쿠키는_프론트가_읽을_수_있게_사이트_전체_경로로_준다() throws Exception {
+    MockHttpServletResponse response =
+        mvc.perform(get("/auth/kakao/login")).andReturn().getResponse();
+    Cookie xsrf = lastCookie(response, "XSRF-TOKEN");
+
+    assertThat(xsrf.getPath()).isEqualTo("/");
+    assertThat(xsrf.getSecure()).isTrue();
+    assertThat(xsrf.isHttpOnly()).isFalse();
+    assertThat(xsrf.getAttribute("SameSite")).isEqualTo("Lax");
+  }
+
+  @Test
+  void 세션_쿠키는_HttpOnly_Secure_SameSite_Lax이고_30일_유지된다() throws Exception {
+    MockHttpServletResponse response =
+        mvc.perform(get("/auth/kakao/login")).andReturn().getResponse();
+    String header = lastSetCookieHeader(response, "SESSION");
+
+    assertThat(header)
+        .contains("Max-Age=2592000")
+        .contains("HttpOnly")
+        .contains("Secure")
+        .contains("SameSite=Lax");
+  }
+
+  @Test
+  void 로그인한_요청마다_세션_쿠키의_Max_Age를_다시_30일로_준다() throws Exception {
+    Cookie session = Sessions.login(mvc, 5008);
+
+    MockHttpServletResponse response =
+        mvc.perform(get("/me").cookie(session)).andReturn().getResponse();
+    String header = lastSetCookieHeader(response, "SESSION");
+
+    assertThat(header).startsWith("SESSION=" + session.getValue()).contains("Max-Age=2592000");
+  }
+
+  @Test
+  void 세션이_없는_요청에는_세션_쿠키를_주지_않는다() throws Exception {
+    MockHttpServletResponse response = mvc.perform(get("/me")).andReturn().getResponse();
+    assertThat(lastCookie(response, "SESSION")).isNull();
+  }
+
+  @Test
+  void 컨트롤러에서_난_AccessDeniedException은_403_FORBIDDEN이다() throws Exception {
+    Cookie session = Sessions.login(mvc, 5009);
+    mvc.perform(get("/test-security/denied").cookie(session))
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.code").value("FORBIDDEN"))
+        .andExpect(jsonPath("$.message").value("할 수 없는 요청이에요."));
+  }
+
+  @Test
+  void 컨트롤러에서_난_AuthenticationException은_401_UNAUTHENTICATED이다() throws Exception {
+    Cookie session = Sessions.login(mvc, 5010);
+    mvc.perform(get("/test-security/unauthenticated").cookie(session))
+        .andExpect(status().isUnauthorized())
+        .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
+  }
+
+  private Cookie xsrfCookie(Cookie session) throws Exception {
+    return lastCookie(
+        mvc.perform(get("/me").cookie(session)).andReturn().getResponse(), "XSRF-TOKEN");
+  }
+
+  @TestConfiguration
+  @RestController
+  static class TestApi {
+    @GetMapping("/test-security/denied")
+    void denied() {
+      throw new AccessDeniedException("denied");
+    }
+
+    @GetMapping("/test-security/unauthenticated")
+    void unauthenticated() {
+      throw new BadCredentialsException("bad");
+    }
+  }
+}
