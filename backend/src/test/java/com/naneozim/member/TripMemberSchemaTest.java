@@ -112,4 +112,15 @@ class TripMemberSchemaTest {
             () -> jdbc.update("update trip set host_member_id = ? where id = ?", -1L, trip))
         .isInstanceOf(DataIntegrityViolationException.class);
   }
+
+  @Test
+  void 다른_방의_멤버는_방장이_될_수_없다() {
+    long trip = fixtures.trip();
+    long otherTrip = fixtures.trip();
+    long outsider = fixtures.member(otherTrip, fixtures.user(8009), "민수", null);
+
+    assertThatThrownBy(
+            () -> jdbc.update("update trip set host_member_id = ? where id = ?", outsider, trip))
+        .isInstanceOf(DataIntegrityViolationException.class);
+  }
 }

@@ -32,7 +32,9 @@ CREATE TABLE member (
     CONSTRAINT member_user_fk FOREIGN KEY (user_id) REFERENCES app_user (id),
     CONSTRAINT member_name_ck CHECK (name <> '' AND name = btrim(name)),
     -- 다시 참여하면 이 행을 다시 쓴다(left_at을 비운다)
-    CONSTRAINT member_trip_user_uk UNIQUE (trip_id, user_id)
+    CONSTRAINT member_trip_user_uk UNIQUE (trip_id, user_id),
+    -- 방장 FK가 (멤버, 그 방)을 함께 가리키게 한다
+    CONSTRAINT member_id_trip_uk UNIQUE (id, trip_id)
 );
 
 -- 나가지 않은 멤버끼리만 이름이 겹치지 않는다
@@ -40,6 +42,7 @@ CREATE UNIQUE INDEX member_trip_name_active_uk ON member (trip_id, name) WHERE l
 -- GET /me: 로그인한 사람의 멤버 행
 CREATE INDEX member_user_idx ON member (user_id);
 
--- trip과 member가 서로를 가리키므로 두 테이블을 만든 뒤 더한다
+-- trip과 member가 서로를 가리키므로 두 테이블을 만든 뒤 더한다. 방장은 그 방의 멤버여야 한다
+-- (host_member_id가 NULL이면 검사하지 않는다)
 ALTER TABLE trip
-    ADD CONSTRAINT trip_host_member_fk FOREIGN KEY (host_member_id) REFERENCES member (id);
+    ADD CONSTRAINT trip_host_member_fk FOREIGN KEY (host_member_id, id) REFERENCES member (id, trip_id);
