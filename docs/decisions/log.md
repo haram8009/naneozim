@@ -226,6 +226,7 @@ naneozim에서 정한 것을 날짜순으로 모은 곳이다. **제품·화면 
 | 하네스 구성 | 규칙 파일(`backend/CLAUDE.md`) + 단계 스킬 다섯 개(be-plan, be-tdd, be-review, be-verify, be-pr) + 이를 순서대로 부르는 묶음 스킬 `/issue`. 단계 스킬은 메인 세션에서 돌고 따로도 쓴다. 검토만 하위 에이전트 2개(명세 / 권한과 동시성)로 둔다. planner·implementer 에이전트는 두지 않는다 | [agent-harness.md](../plan/agent-harness.md) |
 | 하네스 맡기기 | 흐름 전체를 다른 세션 하나(Orca 워커나 `claude -p`, worktree마다)에 맡길 수 있다. 정할 것이 없으면 PR 초안까지 멈추지 않는다. 하위 에이전트로는 맡기지 않는다(검토 에이전트를 못 만든다) | [agent-harness.md](../plan/agent-harness.md) |
 | 하네스 위치 | 규칙(`backend/CLAUDE.md`)과 쓰는 법(`backend/README.md`)은 `backend/`에, 스킬·에이전트·hook은 루트 `.claude/`에 `be-` 접두어로(묶음은 `/be-issue`). 하위 폴더의 `.claude/`는 그 폴더에서 열 때만 읽혀 루트 세션과 Orca 워커가 못 찾는다(12/09 확인) | [agent-harness.md](../plan/agent-harness.md), [backend/README.md](../../backend/README.md) |
+| 프론트 하네스 | 백엔드와 같은 모양으로 만든다. 규칙 `frontend/CLAUDE.md`, 루트 `.claude/`에 `fe-` 접두어로 단계 스킬 다섯 개(fe-plan, fe-tdd, fe-review, fe-verify, fe-pr)와 묶음 `/fe-issue`, `/fe-next`, 검토 에이전트 2개(`fe-reviewer-contract` API 계약 / `fe-reviewer-ui` 화면), hook `fe-guard.mjs`(Node). 짝 [BE] 이슈는 선행이 아니고 MSW로 먼저 만든다. `[확정]`이 아닌 화면은 만들지 않고 멈춘다. 확인은 360px 브라우저 캡처로 하고 캡처는 커밋하지 않는다 | [agent-harness.md](../plan/agent-harness.md#프론트), [frontend/README.md](../../frontend/README.md) |
 
 ## 기술 결정 (ADR)
 

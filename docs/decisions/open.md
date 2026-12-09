@@ -11,4 +11,8 @@
 
 지금은 없다.
 
+## 기술
+
+- [ ] 프론트 페이지 폴더 이름: 컨벤션 6장은 `pages/`, 지금 코드는 `views/`. 정할 때까지 `views/`를 쓴다 (conventions, frontend/CLAUDE.md)
+
 12/18 이후 화면은 Figma에 `[이후]`로 남아 있다.

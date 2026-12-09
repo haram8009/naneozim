@@ -15,7 +15,7 @@
 | 할 일과 진행 상황 | [GitHub 마일스톤](https://github.com/haram8009/naneozim/milestones)·이슈 (규칙은 conventions 4장) |
 | 스택, 백엔드 원칙, 분담 | [plan/tech-stack.md](plan/tech-stack.md) |
 | 브랜치, 커밋, PR, API·코드 규칙 | [plan/conventions.md](plan/conventions.md) |
-| 에이전트로 백엔드 이슈 작업하기 (하네스) | 설계 [plan/agent-harness.md](plan/agent-harness.md) · 쓰는 법 [backend/README.md](../backend/README.md) |
+| 에이전트로 이슈 작업하기 (하네스, 백엔드·프론트) | 설계 [plan/agent-harness.md](plan/agent-harness.md) · 쓰는 법 [backend/README.md](../backend/README.md), [frontend/README.md](../frontend/README.md) |
 | 테이블, 제약, ERD | [plan/data-model.md](plan/data-model.md) |
 | API 엔드포인트, 권한, 오류 코드 | [plan/api.md](plan/api.md) |
 | API 계약 (OpenAPI 명세) | [backend/openapi.yaml](../backend/openapi.yaml) |
