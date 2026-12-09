@@ -1,0 +1,58 @@
+plugins {
+	java
+	id("org.springframework.boot") version "4.1.3"
+	id("io.spring.dependency-management") version "1.1.7"
+	id("org.openapi.generator") version "7.28.0"
+}
+
+group = "com.naneozim"
+version = "0.0.1-SNAPSHOT"
+
+java {
+	toolchain {
+		languageVersion = JavaLanguageVersion.of(21)
+	}
+}
+
+repositories {
+	mavenCentral()
+}
+
+dependencies {
+	implementation("org.springframework.boot:spring-boot-starter-validation")
+	implementation("org.springframework.boot:spring-boot-starter-webmvc")
+	testImplementation("org.springframework.boot:spring-boot-starter-validation-test")
+	testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
+	testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+}
+
+// openapi.yaml이 계약의 원본이다. 인터페이스와 DTO는 빌드할 때마다 여기서 만든다
+val generatedDir = layout.buildDirectory.dir("generated/openapi")
+
+openApiGenerate {
+	generatorName.set("spring")
+	inputSpec.set("$projectDir/openapi.yaml")
+	outputDir.set(generatedDir.get().asFile.path)
+	apiPackage.set("com.naneozim.openapi")
+	modelPackage.set("com.naneozim.openapi.model")
+	configOptions.set(mapOf(
+		"useSpringBoot4" to "true",
+		"useJackson3" to "true",
+		"interfaceOnly" to "true",
+		"useTags" to "true",
+		"useRecords" to "true",
+		"requestMappingMode" to "none",
+		"documentationProvider" to "none",
+		"annotationLibrary" to "none",
+		"openApiNullable" to "false",
+		"dateLibrary" to "java8",
+	))
+}
+
+sourceSets["main"].java.srcDir(generatedDir.map { it.dir("src/main/java") })
+
+tasks.compileJava { dependsOn(tasks.openApiGenerate) }
+
+tasks.withType<Test> {
+	useJUnitPlatform()
+}

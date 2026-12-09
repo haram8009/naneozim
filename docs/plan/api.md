@@ -2,7 +2,7 @@
 
 **작성일**: 2026-12-09 · **상태**: 12/18 범위 확정 (2026-12-09) · **근거**: [GLOSSARY](../../GLOSSARY.md) · [데이터 모델](data-model.md) · [컨벤션 5장](conventions.md#5-api-약속) · [스토리](../product/stories.md) · [12/18 흐름](../design/flows.md) · [결정 기록](../decisions/log.md)
 
-OpenAPI 명세가 계약이고(conventions 5장), 이 문서는 명세를 만들기 전에 엔드포인트와 규칙을 맞추는 곳이다. 정한 이유는 [결정 기록](../decisions/log.md)에 있다.
+OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이고(conventions 5장), 이 문서는 그 명세의 설계 의도와 규칙(권한, 보는 사람 기준, 동시성, 테스트)을 담는다. 필드 이름과 타입은 명세를 따른다. 정한 이유는 [결정 기록](../decisions/log.md)에 있다.
 
 ## 공통
 
