@@ -93,6 +93,32 @@ class SecurityTest {
   }
 
   @Test
+  void 로그인하면_CSRF_토큰을_새로_주고_로그인_전_토큰은_쓸_수_없다() throws Exception {
+    MockHttpServletResponse login = mvc.perform(get("/auth/kakao/login")).andReturn().getResponse();
+    Cookie before = lastCookie(login, "XSRF-TOKEN");
+    MockHttpServletResponse callback =
+        mvc.perform(
+                get("/auth/kakao/callback")
+                    .cookie(lastCookie(login, "SESSION"), before)
+                    .param("code", "5011")
+                    .param("state", Sessions.state(login)))
+            .andReturn()
+            .getResponse();
+    Cookie session = lastCookie(callback, "SESSION");
+    Cookie after = lastCookie(callback, "XSRF-TOKEN");
+
+    assertThat(after.getValue()).isNotBlank().isNotEqualTo(before.getValue());
+    // 브라우저는 이제 새 쿠키를 보낸다. 로그인 전 토큰을 아는 공격자의 헤더는 맞지 않는다
+    mvc.perform(
+            post("/trips")
+                .cookie(session, after)
+                .header("X-XSRF-TOKEN", before.getValue())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{}"))
+        .andExpect(status().isForbidden());
+  }
+
+  @Test
   void XSRF_TOKEN_쿠키는_프론트가_읽을_수_있게_사이트_전체_경로로_준다() throws Exception {
     MockHttpServletResponse response =
         mvc.perform(get("/auth/kakao/login")).andReturn().getResponse();

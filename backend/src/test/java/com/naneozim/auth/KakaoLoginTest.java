@@ -116,6 +116,73 @@ class KakaoLoginTest {
   }
 
   @Test
+  void 같은_세션에서_로그인을_동시에_시작해도_둘_다_마칠_수_있다() throws Exception {
+    MockHttpServletResponse first = mvc.perform(get("/auth/kakao/login")).andReturn().getResponse();
+    Cookie session = lastCookie(first, "SESSION");
+    int threads = 6;
+    ExecutorService pool = Executors.newFixedThreadPool(threads);
+    CountDownLatch start = new CountDownLatch(1);
+    List<String> states = new ArrayList<>();
+    try {
+      List<Future<String>> results = new ArrayList<>();
+      for (int i = 0; i < threads; i++) {
+        String redirect = "/invites/t" + i;
+        results.add(
+            pool.submit(
+                () -> {
+                  start.await();
+                  return state(
+                      mvc.perform(
+                              get("/auth/kakao/login").cookie(session).param("redirect", redirect))
+                          .andReturn()
+                          .getResponse());
+                }));
+      }
+      start.countDown();
+      for (Future<String> result : results) {
+        states.add(result.get());
+      }
+    } finally {
+      pool.shutdownNow();
+    }
+
+    Cookie current = session;
+    for (int i = 0; i < threads; i++) {
+      MockHttpServletResponse callback =
+          mvc.perform(
+                  get("/auth/kakao/callback")
+                      .cookie(current)
+                      .param("code", "8008")
+                      .param("state", states.get(i)))
+              .andExpect(status().isFound())
+              .andExpect(redirectedUrl("/invites/t" + i))
+              .andReturn()
+              .getResponse();
+      current = lastCookie(callback, "SESSION");
+    }
+  }
+
+  @Test
+  void 한_번_쓴_state는_다시_쓸_수_없다() throws Exception {
+    MockHttpServletResponse login = mvc.perform(get("/auth/kakao/login")).andReturn().getResponse();
+    MockHttpServletResponse callback =
+        mvc.perform(
+                get("/auth/kakao/callback")
+                    .cookie(lastCookie(login, "SESSION"))
+                    .param("code", "8009")
+                    .param("state", state(login)))
+            .andReturn()
+            .getResponse();
+
+    mvc.perform(
+            get("/auth/kakao/callback")
+                .cookie(lastCookie(callback, "SESSION"))
+                .param("code", "8009")
+                .param("state", state(login)))
+        .andExpect(redirectedUrl("/?loginError"));
+  }
+
+  @Test
   void 처음_로그인이_동시에_들어와도_사용자는_한_명이다() throws Exception {
     int threads = 8;
     ExecutorService pool = Executors.newFixedThreadPool(threads);
