@@ -7,9 +7,19 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.naneozim.auth.application.LoginUser;
+import com.naneozim.auth.application.UserService;
 import com.naneozim.support.IntegrationTest;
 import com.naneozim.support.Sessions;
 import jakarta.servlet.http.Cookie;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -25,6 +35,7 @@ class KakaoLoginTest {
 
   @Autowired MockMvc mvc;
   @Autowired JdbcTemplate jdbc;
+  @Autowired UserService users;
 
   @Test
   void 로그인하면_state를_담아_카카오_인가_주소로_보낸다() throws Exception {
@@ -79,6 +90,58 @@ class KakaoLoginTest {
     assertThat(
             jdbc.queryForObject(
                 "select count(*) from app_user where kakao_user_id = 2002", Integer.class))
+        .isEqualTo(1);
+  }
+
+  @Test
+  void 같은_브라우저에서_로그인을_두_번_시작해도_먼저_시작한_로그인을_마칠_수_있다() throws Exception {
+    MockHttpServletResponse first =
+        mvc.perform(get("/auth/kakao/login").param("redirect", "/invites/first"))
+            .andReturn()
+            .getResponse();
+    Cookie session = lastCookie(first, "SESSION");
+    MockHttpServletResponse second =
+        mvc.perform(get("/auth/kakao/login").cookie(session).param("redirect", "/invites/second"))
+            .andReturn()
+            .getResponse();
+
+    mvc.perform(
+            get("/auth/kakao/callback")
+                .cookie(session)
+                .param("code", "6006")
+                .param("state", state(first)))
+        .andExpect(status().isFound())
+        .andExpect(redirectedUrl("/invites/first"));
+    assertThat(state(first)).isNotEqualTo(state(second));
+  }
+
+  @Test
+  void 처음_로그인이_동시에_들어와도_사용자는_한_명이다() throws Exception {
+    int threads = 8;
+    ExecutorService pool = Executors.newFixedThreadPool(threads);
+    CountDownLatch start = new CountDownLatch(1);
+    try {
+      List<Future<LoginUser>> results = new ArrayList<>();
+      for (int i = 0; i < threads; i++) {
+        results.add(
+            pool.submit(
+                () -> {
+                  start.await();
+                  return users.findOrCreate(7007);
+                }));
+      }
+      start.countDown();
+      Set<Long> ids = new HashSet<>();
+      for (Future<LoginUser> result : results) {
+        ids.add(result.get().userId());
+      }
+      assertThat(ids).hasSize(1);
+    } finally {
+      pool.shutdownNow();
+    }
+    assertThat(
+            jdbc.queryForObject(
+                "select count(*) from app_user where kakao_user_id = 7007", Integer.class))
         .isEqualTo(1);
   }
 
