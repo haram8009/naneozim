@@ -15,6 +15,7 @@ node_modules/
 dist/
 dist-ssr/
 coverage/
+storybook-static/
 *.local
 .env
 .env.*

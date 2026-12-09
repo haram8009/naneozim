@@ -1,7 +1,7 @@
 ﻿# 나눠, 짐! 프론트엔드
 
 Vue 3 + Vite + TypeScript SPA입니다. Vue Router, Pinia, Tailwind CSS를 연결했습니다.
-기존 [기술 전제](../docs/naneozim-tech-stack.md)를 따릅니다.
+기존 [기술 전제](../docs/plan/tech-stack.md)를 따릅니다.
 
 ## 실행
 
@@ -47,7 +47,41 @@ pnpm node --version
 | `pnpm lint`      | 린트 자동 수정                       |
 | `pnpm format`    | 포맷 자동 수정                       |
 
-## 구조
+## API 타입과 가짜 응답
+
+`backend/openapi.yaml`이 API 계약 원본입니다. 명세를 수정하면 `pnpm api:generate`로
+`src/api/schema.d.ts`를 다시 생성하고 함께 커밋합니다. 생성 파일은 직접 수정하지 않습니다.
+`pnpm check`는 생성 타입이 명세와 일치하는지도 검사합니다.
+
+현재 `openapi-typescript` 7.13의 peer 범위는 TypeScript 5여서 앱의 TypeScript 6과
+설치 경고가 발생합니다. 타입 생성·일치 검사·앱 타입 검사는 통과하지만,
+생성기를 업그레이드할 때 공식 지원 범위를 다시 확인해야 합니다.
+
+`pnpm dev:mock`으로 실행하면 MSW가 켜집니다. 일반 `pnpm dev`는 실제 API를 사용합니다.
+`.env.example`을 `.env.local`로 복사해 `VITE_API_MOCKING=true`로 설정해도 됩니다.
+프로덕션 빌드에서는 MSW를 시작하지 않습니다.
+
+현재 가짜 응답은 `GET /api/me`의 `{ lastTripId: null }`입니다. 이는 로그인한 사용자가
+아직 여행방에 들어가지 않은 상태이며, 실제 카카오 로그인 검증을 대신하지 않습니다.
+기능별 응답은 `src/mocks/handlers.ts`에 생성 타입을 사용해 추가합니다.
+모킹 모드에서 정의하지 않은 `/api/` 요청은 오류로 알려 실제 서버로 조용히 넘어가지 않게 합니다.
+
+Vitest에서도 같은 핸들러를 사용합니다. 개별 테스트에서는 `server.use(...)`로
+401 등의 응답을 지정할 수 있고, 테스트가 끝나면 기본 응답으로 복원됩니다.
+MSW 버전을 올린 뒤에는 `pnpm exec msw init public --save`로 워커도 갱신합니다.
+
+## Storybook과 CI
+
+`pnpm storybook`으로 `http://localhost:6006`에서 컴포넌트를 확인합니다.
+기존 홈 화면을 `Pages/Home` 예제로 등록했고 Tailwind 스타일을 공유합니다.
+새 예제는 컴포넌트 옆에 `*.stories.ts`로 추가합니다.
+`pnpm build-storybook`은 `storybook-static/`에 정적 결과를 만듭니다.
+
+GitHub Actions는 프론트엔드나 API 명세가 바뀐 PR과 main 푸시에서
+잠금 파일 기반 설치, `pnpm check`, 앱 빌드, Storybook 빌드를 실행합니다.
+배포는 수행하지 않습니다. E2E는 기술 전제에 따라 후속 작업으로 남깁니다.
+
+## 소스 구조
 
 - `src/views/`: 페이지 컴포넌트
 - `src/router/`: 라우팅, 현재 `/` 시작 화면
