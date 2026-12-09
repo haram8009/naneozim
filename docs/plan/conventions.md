@@ -58,7 +58,7 @@
 
 | 항목 | 규칙 |
 |---|---|
-| 주소 | `/api/v1/...`, 복수형 명사, 소문자 하이픈. 예: `/api/v1/trips/{tripId}/shared-items` |
+| 주소 | `/api/...`, 버전은 붙이지 않는다. 복수형 명사, 소문자 하이픈. 예: `/api/trips/{tripId}/items` |
 | 메서드 | 조회 `GET`, 생성 `POST`, 부분 수정 `PATCH`, 삭제 `DELETE`. 상태 바꾸기 같은 동작은 하위 경로 `POST`. 예: `POST .../items/{id}/check` |
 | JSON 키 | camelCase |
 | 날짜·시각 | 날짜 `2026-12-18`, 시각은 오프셋 포함 ISO 8601 `2026-12-18T09:00:00+09:00` |
