@@ -78,7 +78,7 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 |---|---|---|---|---|---|
 | `GET /auth/kakao/login?redirect=` | 누구나 | → 302 카카오. `redirect`는 같은 사이트의 경로만 받고, 아니면 `/` | | | SP1 |
 | `GET /auth/kakao/callback` | 카카오 | 세션을 만들고 302로 `redirect`. 로그인을 취소하면 로그인 없이 `redirect`(미리보기)로 | 실패 시 302 `/?loginError` | | S3, NT10 |
-| `GET /me` | 로그인 | → `{ lastTripId \| null }`. 나가지 않았고 닫히지 않은 방 중 `last_opened_at`이 가장 늦은 방 | 401 `UNAUTHENTICATED` | | S3, NT75 |
+| `GET /me` | 로그인 | → `{ lastTripId \| null }`. 나가지 않았고 닫히지 않은 방 중 `last_opened_at`이 가장 늦은 방. 연 적이 없는(`NULL`) 방은 뒤, 그끼리는 나중에 참여한 방 먼저 | 401 `UNAUTHENTICATED` | | S3, NT75 |
 | `POST /trips` | 로그인 | `{ destination, route, startDate, endDate, hostName }` → 201 `{ tripId }`. 한 트랜잭션에서 trip(방장 NULL) → 방장 member → `host_member_id`, 초대, 기본 목록(노선 기준: 공용 짐, 필수 짐과 방장의 값, 방장의 개인 짐), `last_opened_at` | 400 `INVALID_INPUT` | 멱등키 없음. 프론트가 요청 중 버튼을 잠근다 | S1, S5, NT01~03, NT14, NT54 |
 | `POST /trips/{t}/visits` | 멤버 | → 204. `last_opened_at = now` | 404 `TRIP_NOT_FOUND` | | S3, NT75 |
 | `GET /trips/{t}` (홈) | 멤버 | → `trip { id, destination, route, startDate, endDate, dDay }`, `me { memberId, isHost }`, `members [{ memberId, name, isHost, … }]`. `dDay`는 Asia/Seoul 기준으로 서버가 계산. 진행률·가방·공용 짐·여행 금액은 뒤 묶음 | 401, 404 | | S1, S3, NT08, NT09 |

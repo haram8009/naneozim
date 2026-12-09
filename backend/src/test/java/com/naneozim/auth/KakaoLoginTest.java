@@ -4,6 +4,7 @@ import static com.naneozim.support.Sessions.lastCookie;
 import static com.naneozim.support.Sessions.state;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -11,7 +12,9 @@ import com.naneozim.auth.application.UserService;
 import com.naneozim.common.security.LoginUser;
 import com.naneozim.support.IntegrationTest;
 import com.naneozim.support.Sessions;
+import com.naneozim.support.TripFixtures;
 import jakarta.servlet.http.Cookie;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -80,6 +83,11 @@ class KakaoLoginTest {
     assertThat(after.getValue()).isNotEqualTo(before.getValue());
     assertThat(isLoggedIn(after)).isTrue();
     assertThat(isLoggedIn(before)).isFalse();
+    // 세션의 사용자가 카카오 1001의 app_user인지: 그 사람의 방이 /me에 보인다
+    TripFixtures fixtures = new TripFixtures(jdbc);
+    long trip = fixtures.trip();
+    fixtures.member(trip, fixtures.user(1001), "하람", Instant.now());
+    mvc.perform(get("/me").cookie(after)).andExpect(jsonPath("$.lastTripId").value(trip));
   }
 
   @Test
@@ -290,8 +298,8 @@ class KakaoLoginTest {
     assertThat(isLoggedIn(session)).isFalse();
   }
 
-  // 로그인이 필요한 operation에 401이 아니면 로그인한 것이다(GET /me는 PR 3에서 구현)
+  // GET /me가 200이면 로그인한 것이다
   private boolean isLoggedIn(Cookie session) throws Exception {
-    return mvc.perform(get("/me").cookie(session)).andReturn().getResponse().getStatus() != 401;
+    return mvc.perform(get("/me").cookie(session)).andReturn().getResponse().getStatus() == 200;
   }
 }
