@@ -228,6 +228,9 @@ naneozim에서 정한 것을 날짜순으로 모은 곳이다. **제품·화면 
 | 하네스 맡기기 | 흐름 전체를 다른 세션 하나(Orca 워커나 `claude -p`, worktree마다)에 맡길 수 있다. 정할 것이 없으면 PR 초안까지 멈추지 않는다. 하위 에이전트로는 맡기지 않는다(검토 에이전트를 못 만든다) | [agent-harness.md](../plan/agent-harness.md) |
 | 하네스 위치 | 규칙(`backend/CLAUDE.md`)과 쓰는 법(`backend/README.md`)은 `backend/`에, 스킬·에이전트·hook은 루트 `.claude/`에 `be-` 접두어로(묶음은 `/be-issue`). 하위 폴더의 `.claude/`는 그 폴더에서 열 때만 읽혀 루트 세션과 Orca 워커가 못 찾는다(12/09 확인) | [agent-harness.md](../plan/agent-harness.md), [backend/README.md](../../backend/README.md) |
 | 프론트 하네스 | 백엔드와 같은 모양으로 만든다. 규칙 `frontend/CLAUDE.md`, 루트 `.claude/`에 `fe-` 접두어로 단계 스킬 다섯 개(fe-plan, fe-tdd, fe-review, fe-verify, fe-pr)와 묶음 `/fe-issue`, `/fe-next`, 검토 에이전트 2개(`fe-reviewer-contract` API 계약 / `fe-reviewer-ui` 화면), hook `fe-guard.mjs`(Node). 짝 [BE] 이슈는 선행이 아니고 MSW로 먼저 만든다. `[확정]`이 아닌 화면은 만들지 않고 멈춘다. 확인은 360px 브라우저 캡처로 하고 캡처는 커밋하지 않는다 | [agent-harness.md](../plan/agent-harness.md#프론트), [frontend/README.md](../../frontend/README.md) |
+| 로그인 세션 기간 | 30일. 요청할 때마다 다시 30일로 늘린다(쿠키 Max-Age와 세션 유휴 시간 모두) | [tech-stack.md](../plan/tech-stack.md) |
+| 로그인 확인과 CSRF | Spring Security로 로그인을 확인하고 CSRF 토큰을 쓴다. 토큰은 `XSRF-TOKEN` 쿠키로 주고 프론트가 바꾸는 요청에 `X-XSRF-TOKEN` 헤더로 돌려준다. 세션 쿠키는 HttpOnly·Secure·`SameSite=Lax` | [tech-stack.md](../plan/tech-stack.md), [api.md](../plan/api.md) |
+| SP1 infra 범위 | 에이전트는 백엔드 Dockerfile·docker-compose·배포 워크플로까지 만든다. EC2 설정, 도메인, 카카오 콘솔, 백업 위치(S3) 확인은 사람이 한다 | #19 |
 
 ## 기술 결정 (ADR)
 
