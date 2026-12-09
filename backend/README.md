@@ -23,7 +23,8 @@ Spring Boot 4.1 · Java 21 · Gradle(Kotlin DSL). API 계약은 [`openapi.yaml`]
 Claude Code에서 `[BE]` 이슈 번호 하나로 계획부터 PR 초안까지 진행한다. 설계와 이유는 [에이전트 하네스](../docs/plan/agent-harness.md).
 
 ```
-/be-issue 20       # 또는 "#20 해"
+/be-next           # 다음에 할 이슈 추천 (또는 "다음 할 일 뭐야")
+/be-issue 20       # 그 이슈를 계획부터 PR 초안까지 (또는 "#20 해")
 ```
 
 | 단계 | 스킬 | 하는 일 |
@@ -42,7 +43,7 @@ Claude Code에서 `[BE]` 이슈 번호 하나로 계획부터 PR 초안까지 �
 | 파일 | 내용 |
 |---|---|
 | [`CLAUDE.md`](CLAUDE.md) | 규칙 (백엔드 폴더) |
-| [`../.claude/skills/`](../.claude/skills/) | `be-issue`(묶음), `be-plan`, `be-tdd`, `be-review`, `be-verify`, `be-pr` |
+| [`../.claude/skills/`](../.claude/skills/) | `be-next`, `be-issue`(묶음), `be-plan`, `be-tdd`, `be-review`, `be-verify`, `be-pr` |
 | [`../.claude/agents/`](../.claude/agents/) | `be-reviewer-spec`, `be-reviewer-access-concurrency` |
 | [`../.claude/hooks/be-guard.py`](../.claude/hooks/be-guard.py) | 막는 규칙. 등록은 [`../.claude/settings.json`](../.claude/settings.json) |
 

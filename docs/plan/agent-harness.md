@@ -20,6 +20,7 @@ backend/README.md                     쓰는 법
 .claude/                              (저장소 루트)
   settings.json   hook 등록
   skills/
+    be-next/      다음 할 이슈 추천. /be-next
     be-issue/     묶음. /be-issue <번호>
     be-plan/      ① 계획
     be-tdd/       ② 구현
@@ -33,6 +34,7 @@ backend/README.md                     쓰는 법
     be-guard.py   막는 규칙
 ```
 
+- `be-next`는 흐름 밖에서 다음에 할 이슈를 고른다. 열린 `[BE]` 이슈, 마일스톤 마감, 선행 관계(ADR 0007), 진행 중인 브랜치와 리뷰 대기 PR을 보고 하나를 추천하고, `/be-issue <번호>`로 이어진다.
 - 단계 스킬은 메인 세션에서 돈다. 계획한 맥락을 그대로 구현에 쓰고, 진행이 단계마다 보인다.
 - 단계 스킬은 따로도 쓴다. 직접 짠 코드에 `/be-review`나 `/be-verify`만 돌릴 수 있다.
 - **검토만 하위 에이전트로 둔다.** 구현한 맥락에서 자기 코드를 보면 같은 실수를 놓치므로, reviewer는 맥락을 새로 시작한다.
