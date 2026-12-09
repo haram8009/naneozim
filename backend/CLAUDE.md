@@ -18,7 +18,7 @@ Spring Boot 4.1 · Java 21 · Gradle(Kotlin DSL). 루트 `CLAUDE.md`와 [협업 
 
 ## 오류
 
-- 모든 4xx·5xx는 `{ code, message, latest? }`. `code`는 `ErrorCode` enum(명세의 14개)만 쓴다. 목록과 경우별 message는 [api.md 오류 코드](../docs/plan/api.md#오류-코드).
+- 모든 4xx·5xx는 `{ code, message, latest? }`. `code`는 `ErrorCode` enum(명세의 16개)만 쓴다. 목록과 경우별 message는 [api.md 오류 코드](../docs/plan/api.md#오류-코드).
 - 멤버가 아닌 방, 남의 개인 짐은 **404**(없는 것과 같은 응답). 보이지만 권한이 없으면 **403**.
 - 동시 수정 충돌은 409와 `latest`. 짐·지출은 `version`(낙관적 락), 참여는 `trip` 행 잠금, 지출 등록은 `Idempotency-Key` UNIQUE.
 
