@@ -18,7 +18,7 @@
 
 ## 백엔드 설계 원칙
 
-- **패키지:** 도메인별로 나눈다. `trip`, `member`, `invite`, `item`, `baggage`, `check`(반입 검사), `expense`, `settlement`, `reference`, `auth`. 각 패키지 안에 `api` / `application` / `domain` / `infra` 계층을 둔다.
+- **패키지:** 도메인별로 나눈다. `trip`, `member`, `invite`, `item`, `baggage`, `carriage`(반입 검사), `expense`, `settlement`, `reference`, `auth`, 여러 패키지를 묶는 흐름(여행방 만들기, 참여)의 `onboarding`, 보는 사람 기준 응답 조립기의 `view`. 각 패키지 안에 `api` / `application` / `domain` / `infra` 계층을 둔다. 의존 방향은 [ADR 0007](../decisions/adr/0007-package-dependency-direction.md)을 따른다.
 - **개인정보:** 엔티티를 그대로 응답하지 않는다. 보는 멤버에 따라 응답 DTO를 한 곳에서 조립하고, 다른 멤버의 비공개 짐은 쿼리 단계에서 무게 합계만 가져온다 ([ADR 0004](../decisions/adr/0004-viewer-scoped-responses.md)).
 - **동시 요청:** 참여, 나가기, 방장 넘기기는 여행방 행을 `PESSIMISTIC_WRITE`로 잠근다. 담당자와 지출은 `@Version` 낙관적 락을 쓰고, 충돌하면 409와 최신 값을 돌려준다. 지출 등록은 멱등키에 유니크 제약을 건다.
 - **날짜:** 출발일과 종료일은 `DATE`로 저장한다. 오늘은 Asia/Seoul 기준으로 판단한다. 시각은 `timestamptz`로 저장한다.

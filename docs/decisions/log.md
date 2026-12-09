@@ -171,6 +171,51 @@ naneozim에서 정한 것을 날짜순으로 모은 곳이다. **제품·화면 
 | 상태 표시 · 지출 상세 읽기 전용 | 12/07 크리틱 P2-4가 다시 짚었지만 '읽기 전용 화면의 모양' 결정대로 지금 모양을 둔다 | 크리틱 기록 2026-12-07 |
 | 상태 표시 적용 | 위 세 안을 [확정] 화면 10장에 복제해 넣었다. 옛 노드는 `[미사용]`으로 보관 페이지에 있고, 이 표의 그 전 줄에 적힌 그 노드 번호는 옛 노드를 가리킨다. 새 번호는 [대응표](../archive/figma-backup/55-635-status-2026-12-07.txt)에 있다 | figma-map, stories, flows, Figma 12/18 흐름 보드 |
 
+## 2026-12-09
+
+| 항목 | 결정 | 반영한 곳 |
+|---|---|---|
+| 짐 API | [ADR 0006](adr/0006-single-item-table.md)대로 `/items` 하나에 `category`를 둔다. 분류별 경로는 두지 않는다 | [api.md](../plan/api.md) |
+| 화면별 새로고침 | 홈은 `GET /trips/{t}` 하나, 내 짐·다른 멤버의 짐·경비는 각자 자기 GET을 보이는 동안 5초마다 부른다 | [api.md](../plan/api.md), ADR 0005 |
+| 없음과 권한 없음 | 멤버가 아닌 여행방은 404 `TRIP_NOT_FOUND`, 남의 개인 짐은 공개 여부와 관계없이 404 `ITEM_NOT_FOUND`. 멤버이고 대상이 보이는데 권한만 없으면 403 | [api.md](../plan/api.md) |
+| 구매 지출 등록 | 따로 API를 두지 않는다. 지출 등록(`POST /trips/{t}/expenses`)에 `itemId`를 넣으면 서버가 구매 지출로 안다 | [api.md](../plan/api.md) |
+| 경비 화면 API | `GET /trips/{t}/expenses` 하나에 지출 목록, 여행 금액, 정산을 담는다 | [api.md](../plan/api.md) |
+| 이름 입력의 멤버 이름 | 로그인 후에만 여는 `GET /invites/{token}/members`로 준다. 미리보기 응답에는 넣지 않는다 | [api.md](../plan/api.md) |
+| 마지막으로 연 방 기록 | 방에 들어갈 때 `POST /trips/{t}/visits`로 고친다. GET은 기록하지 않는다 | [api.md](../plan/api.md) |
+| 저장 전 반입 판정 | 내 짐 응답에 짐마다 세 위치의 판정을 담는다. 새 이름은 `GET /trips/{t}/me/carriage-preview`로 예상 무게와 판정을 받는다 | [api.md](../plan/api.md) |
+| 초대 링크 조회 | 멤버 누구나. 재발급만 방장(12/18 이후) | [api.md](../plan/api.md) |
+| API 경로 | 짐과 지출은 `/trips/{t}` 아래에 둔다 | [api.md](../plan/api.md) |
+| 목적지 길이 | 앞뒤 공백을 지운 1~20자 | [api.md](../plan/api.md), [data-model.md](../plan/data-model.md) |
+| 여행방 만들기 중복 요청 | 멱등키 없이 프론트가 요청 중 버튼을 잠근다 | [api.md](../plan/api.md) |
+| 여행방·초대·참여 API | 라운드 2 초안대로 확정(로그인, `/me`, 만들기, 방문 기록, 홈의 여행방 부분, 초대 조회, 미리보기, 이름 입력, 참여) | [api.md](../plan/api.md) |
+| 영어 이름 (여행방·사람) | 사용자 `User`, 여행방 `Trip`, 멤버 `Member`, 방장 `host`, 초대 링크 `Invite`, 미리보기 `InvitePreview`, 노선 `route`, 숙소 유형 `lodgingType` 등 | [GLOSSARY](../../GLOSSARY.md) |
+| 공용 짐 체크 공개 | 공용 짐을 챙겼는지는 모든 멤버에게 보인다(12/03 홈 체크 목록과 맞춤). 세부 체크 비노출 기준에서 필수 미체크와 함께 예외 | S8, PRD 4·7-3, GLOSSARY, PRODUCT, NT37, [api.md](../plan/api.md) |
+| 짐 DTO | `Item` 하나에 `category`, 분류마다 쓰지 않는 필드는 `null` | [api.md](../plan/api.md) |
+| 짐 분류 바꾸기 | 필수↔개인만. 공용이 들어가는 변경은 400으로 거부 | S5, [data-model.md](../plan/data-model.md), [api.md](../plan/api.md) |
+| 짐 이름 길이 | 앞뒤 공백을 지운 1~20자 | [data-model.md](../plan/data-model.md), [api.md](../plan/api.md) |
+| 짐 수정 충돌 | 짐 행마다 `version` 하나. 늦게 저장하면 409와 최신 값, 프론트는 "다른 멤버가 먼저 바꿨어요" 토스트와 폼 다시 채우기. 화면 없음. 필수 짐의 내 값은 `version`을 올리지 않는다 | [api.md](../plan/api.md) |
+| 짐 API | 라운드 3 초안대로 확정(추가, 수정, 삭제, 개인·필수 체크, 내 짐, 다른 멤버의 짐) | [api.md](../plan/api.md) |
+| 영어 이름 (짐) | 짐 `Item`, 분류 `category`, 품목 `CatalogItem`, 위치 `location`, 예상 무게 `weightEstimated`, 필수 미체크 `hasUncheckedRequired` 등 | [GLOSSARY](../../GLOSSARY.md) |
+| 확인할 짐 시트 | 위험 물품 경고, 무게 초과와 함께 '확인 필요' 짐도 보여준다 | S19, [api.md](../plan/api.md) |
+| 허용량·가방 무게 범위 | 각각 0~100kg(0~100,000g) | [data-model.md](../plan/data-model.md), [api.md](../plan/api.md) |
+| 허용량 이름 | GLOSSARY에 맞춰 `limit` 대신 `allowance`(`cabin_allowance_g`, `checkedAllowanceG`) | [data-model.md](../plan/data-model.md), GLOSSARY |
+| 반입 검사 패키지 | `check` 대신 `carriage`. '체크'(챙김)와 겹치지 않게 | [tech-stack.md](../plan/tech-stack.md), GLOSSARY |
+| 수하물·확정·반입 검사 API | 라운드 4 초안대로 확정(허용량 저장, 내 짐의 판정·합계·막는 것·경고, 확정·취소, 판정 미리보기, 홈·다른 멤버의 짐 덧붙임) | [api.md](../plan/api.md), [data-model.md](../plan/data-model.md)(위험 품목 위치 비움) |
+| 영어 이름 (수하물·확정·반입) | 허용량 `cabinAllowanceG`, 항공편 없음 `noFlight`, 목록 확정 `Confirmation`, 반입 검사 `CarriageCheck`, 위험 품목 `restricted` 등 | [GLOSSARY](../../GLOSSARY.md) |
+| 표시 없이 '샀어요' | '새로 사야 해요' 표시가 없던 공용 짐도 구매 지출을 등록할 수 있고, 서버가 `needsPurchase`를 함께 켠다 | S21, [api.md](../plan/api.md) |
+| 담당자가 바뀔 때 위치 | 공용 짐의 위치를 새 담당자의 기본값(위탁, 위탁 0kg이면 기내, 위험 품목이면 비움)으로 되돌린다 | S6, [data-model.md](../plan/data-model.md), [api.md](../plan/api.md) |
+| 담당·구매 API | 라운드 5 초안대로 확정(담당자 정하기, 공용 짐 체크, 구매 지출 연결 검사, 구매 지출 있는 짐 삭제 권한, 홈 공용 짐 덧붙임) | [api.md](../plan/api.md) |
+| 영어 이름 (담당·구매) | 담당자 `assignee`, 배정 `assign`, 새로 사야 하는 짐 `needsPurchase`, 구매 지출 `purchaseExpense`, 자동 분배 `autoAssign` | [GLOSSARY](../../GLOSSARY.md) |
+| 지출 멱등키 | `Idempotency-Key` 헤더. 프론트가 지출 추가 폼을 열 때 UUID를 만들어 등록이 끝날 때까지 같은 값을 보낸다 | [api.md](../plan/api.md) |
+| 지출 항목 길이 | 앞뒤 공백을 지운 1~20자 | [data-model.md](../plan/data-model.md), [api.md](../plan/api.md) |
+| 경비·정산 API | 라운드 6 초안대로 확정(경비 화면 한 번에, 지출 등록·조회·수정·삭제, 홈 여행 금액). 차액 합계가 0이 아니면 `settlement = null`과 오류 기록 | [api.md](../plan/api.md) |
+| 영어 이름 (경비) | 지출 `Expense`, 결제자 `payer`, 등록자 `registeredBy`, 나눌 사람 `shareMembers`, 정산 `Settlement`, 차액 `balanceWon`, 송금 `Transfer` 등 | [GLOSSARY](../../GLOSSARY.md) |
+| 백엔드 패키지 의존 | 한 방향으로만 의존하고, 만들기·참여는 `onboarding`, 조립기는 `view`, item→expense는 포트([ADR 0007](adr/0007-package-dependency-direction.md)) | [tech-stack.md](../plan/tech-stack.md), [api.md](../plan/api.md) |
+| 구매 지출 등록과 짐 버전 | `itemId`가 있는 지출 등록은 `itemVersion`도 받아 짐 행의 `version`을 확인하며 `needsPurchase`를 켠다. 어긋나면 409 `ITEM_VERSION_CONFLICT`(NT64) | [api.md](../plan/api.md) |
+| 필수 API 테스트 | 반드시 지킬 기준을 API 테스트로 옮겼다. 새 시나리오 NT76~79 | [api.md](../plan/api.md), test-scenarios |
+| 12/18 API 설계 | 6개 묶음과 구조 검토를 마쳤다 | [api.md](../plan/api.md) |
+| 오류 code 줄이기 | 프론트가 분기하지 않는 code 11개를 `INVALID_INPUT`(400)·`FORBIDDEN`(403)으로 합치고 message는 경우마다 구체적으로 둔다. 남는 code 14개 | [api.md](../plan/api.md) |
+
 ## 기술 결정 (ADR)
 
 | 번호 | 결정 |
@@ -181,3 +226,4 @@ naneozim에서 정한 것을 날짜순으로 모은 곳이다. **제품·화면 
 | [0004](adr/0004-viewer-scoped-responses.md) | 응답은 보는 멤버에 따라 서버에서 조립 |
 | [0005](adr/0005-polling-before-realtime.md) | 12/18에는 실시간 대신 5초 폴링 |
 | [0006](adr/0006-single-item-table.md) | 짐은 분류와 상관없이 테이블 하나(`item`) |
+| [0007](adr/0007-package-dependency-direction.md) | 백엔드 패키지는 한 방향으로만 의존, 흐름은 `onboarding`, 조립기는 `view` |

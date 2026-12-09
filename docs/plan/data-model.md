@@ -51,7 +51,7 @@ erDiagram
 | 컬럼 | 타입 | 제약 |
 |---|---|---|
 | id | bigint | PK |
-| destination | varchar | NOT NULL |
+| destination | varchar(20) | NOT NULL, 앞뒤 공백을 지운 1~20자 |
 | route | varchar | NOT NULL, `DOMESTIC` / `INTERNATIONAL` (노선) |
 | lodging_type | varchar | NULL. 12/18에는 비워 둔다 |
 | start_date, end_date | date | NOT NULL, `end_date >= start_date` |
@@ -97,8 +97,8 @@ erDiagram
 |---|---|---|
 | member_id | bigint | PK, FK |
 | no_flight | boolean | NOT NULL. 항공편 없음 |
-| cabin_limit_g, checked_limit_g | integer | `no_flight`이면 NULL, 아니면 NOT NULL이고 0 이상 |
-| bag_weight_g | integer | NOT NULL, 기본 0. 위탁 가방 무게. 위탁 허용량이 0이면 기내 합계에 더한다 |
+| cabin_allowance_g, checked_allowance_g | integer | `no_flight`이면 NULL, 아니면 NOT NULL이고 0 ~ 100,000 |
+| bag_weight_g | integer | NOT NULL, 기본 0, 0 ~ 100,000. 위탁 가방 무게. 위탁 허용량이 0이면 기내 합계에 더한다 |
 | updated_at | timestamptz | NOT NULL |
 
 12/18 이후 항공사 선택은 `airline_id`(NULL 허용)와 `airline` 기준 테이블을 덧붙인다.
@@ -111,14 +111,14 @@ erDiagram
 | id | bigint | ● | ● | ● |
 | trip_id | bigint NOT NULL | ● | ● | ● |
 | category | varchar NOT NULL | `SHARED` | `REQUIRED` | `PERSONAL` |
-| name | varchar NOT NULL | ● | ● | ● |
+| name | varchar(20) NOT NULL, 앞뒤 공백을 지운 1~20자 | ● | ● | ● |
 | catalog_item_id | bigint NULL, FK | 품목과 맞으면 | 〃 | 〃 |
 | owner_member_id | bigint FK | NULL | NULL | NOT NULL |
 | assignee_member_id | bigint FK | NULL = 미정 | NULL | NULL |
 | quantity | integer ≥ 1 | ● | NULL | ● |
 | weight_g | integer ≥ 0 | NULL 허용(무게 미입력) | NULL | NULL 허용 |
 | weight_estimated | boolean | ● | NULL | ● |
-| location | varchar | `CABIN` / `CHECKED` | NULL | `CABIN` / `CHECKED` / `ON_BODY` |
+| location | varchar | `CABIN` / `CHECKED`, NULL = 위험 품목의 위치 미선택 | NULL | `CABIN` / `CHECKED` / `ON_BODY`, NULL = 위험 품목의 위치 미선택 |
 | visible | boolean | NULL(항상 공개) | NULL | NOT NULL, 기본 false |
 | needs_purchase | boolean | NOT NULL | NULL | NULL |
 | checked | boolean | NOT NULL | NULL | NOT NULL |
@@ -126,7 +126,7 @@ erDiagram
 | created_at, updated_at | timestamptz | ● | ● | ● |
 
 - 표의 NULL·NOT NULL 조합은 분류별 `CHECK`로 강제한다.
-- 공용 짐의 `checked`는 담당자가 챙겼는지다. 담당자가 바뀌면 false로 되돌린다.
+- 공용 짐의 `checked`는 담당자가 챙겼는지다. 담당자가 바뀌면 false로 되돌리고, `location`은 새 담당자의 기본값(위탁, 위탁 허용량이 0이면 기내, 위험 품목이면 NULL)으로 되돌린다.
 - 무게 미입력, 위험 품목의 위치 미선택은 확정할 때 서버가 막는다(DB 제약 아님).
 - 인덱스: `(trip_id, category)`, `owner_member_id`, `assignee_member_id`.
 
@@ -140,18 +140,18 @@ erDiagram
 | quantity | integer | NOT NULL, ≥ 1 |
 | weight_g | integer | NULL 허용 |
 | weight_estimated | boolean | NOT NULL |
-| location | varchar | `CABIN` / `CHECKED` / `ON_BODY` |
+| location | varchar | `CABIN` / `CHECKED` / `ON_BODY`. NULL = 위험 품목의 위치 미선택 |
 | checked | boolean | NOT NULL, 기본 false |
 | updated_at | timestamptz | NOT NULL |
 
 - **행이 생기는 때는 두 가지뿐이다.** 필수 짐이 추가되면 나가지 않은 모든 멤버에게 그 짐의 행이 생긴다. 멤버가 처음 참여하면 그 멤버에게 모든 필수 짐의 행이 생긴다. 둘 다 `INSERT … ON CONFLICT DO NOTHING`이라 이미 있는 행과 체크는 덮어쓰지 않는다. 다시 참여한 멤버의 행은 그대로 남고, 나가 있던 동안 추가된 필수 짐의 행만 새로 생긴다.
-- 새 행의 기본값은 수량 1, 품목의 예상 무게, 위치는 위탁(위탁 허용량이 0이면 기내), 체크 안 함이다.
+- 새 행의 기본값은 수량 1, 품목의 예상 무게, 위치는 위탁(위탁 허용량이 0이면 기내), 체크 안 함이다. 위험 품목이면 위치를 비워 둔다(직접 골라야 확정).
 - 같은 품목의 개인 짐이 있어도 합치지 않는다.
 
 ### 분류 바꾸기
 - **개인 → 필수:** 같은 행의 분류를 바꾼다. 바꾼 사람의 값은 그 사람의 `required_item_state`로 옮기고, 다른 멤버에게는 기본값 행을 만든다. 모두의 확정이 풀린다.
 - **필수 → 개인:** 바꾼 사람의 `required_item_state`를 행으로 옮기고, 다른 멤버의 행을 지운다.
-- **공용 → 개인:** 하지 않는다. API는 거부한다. 가져갈 사람을 바꾸거나, 지우고 개인 짐으로 새로 추가한다.
+- **공용이 들어가는 변경:** 하지 않는다(공용→개인·필수, 개인·필수→공용). API는 거부한다. 가져갈 사람을 바꾸거나, 지우고 개인 짐으로 새로 추가한다.
 
 ## 경비
 
@@ -160,7 +160,7 @@ erDiagram
 |---|---|---|
 | id | bigint | PK |
 | trip_id | bigint | NOT NULL, FK |
-| title | varchar | NOT NULL |
+| title | varchar(20) | NOT NULL, 앞뒤 공백을 지운 1~20자 |
 | amount_won | bigint | NOT NULL, 1 ~ 100,000,000 |
 | payer_member_id | bigint | NOT NULL, FK. 결제자 |
 | registered_by_member_id | bigint | NOT NULL, FK. 등록자 |

@@ -1,0 +1,233 @@
+# API 설계: naneozim 12/18
+
+**작성일**: 2026-12-09 · **상태**: 12/18 범위 확정 (2026-12-09) · **근거**: [GLOSSARY](../../GLOSSARY.md) · [데이터 모델](data-model.md) · [컨벤션 5장](conventions.md#5-api-약속) · [스토리](../product/stories.md) · [12/18 흐름](../design/flows.md) · [결정 기록](../decisions/log.md)
+
+OpenAPI 명세가 계약이고(conventions 5장), 이 문서는 명세를 만들기 전에 엔드포인트와 규칙을 맞추는 곳이다. 정한 이유는 [결정 기록](../decisions/log.md)에 있다.
+
+## 공통
+
+- **경로:** 모두 `/api`로 시작한다. 아래 표에서는 `/api`를 생략하고, 여행방 ID는 `{t}`로 쓴다. 짐과 지출은 여행방 아래에 둔다(`/trips/{t}/items/{id}`, `/trips/{t}/expenses/{id}`).
+- **인증:** 카카오 로그인 후 세션 쿠키([ADR 0003](../decisions/adr/0003-session-cookie-over-jwt.md)). 로그인이 없으면 401 `UNAUTHENTICATED`.
+- **멤버 확인:** 경로의 `{t}`에서 한 번 확인한다. 짐·지출이 그 여행방 것인지도 확인한다.
+- **없음과 권한 없음:**
+  - 멤버가 아닌 여행방은 404 `TRIP_NOT_FOUND`
+  - 다른 멤버의 개인 짐을 고치거나 지우거나 체크하면 공개 여부와 관계없이 404 `ITEM_NOT_FOUND`
+  - 멤버이고 대상이 보이는데 권한만 없으면 403 (예: 남의 지출 수정, 구매 지출이 있는 공용 짐 삭제)
+- **보는 사람 기준 응답:** 응답은 보는 멤버에 따라 조립기 한 곳에서 만든다([ADR 0004](../decisions/adr/0004-viewer-scoped-responses.md)). 짐을 아무 조건으로나 꺼내는 일반 목록 API는 두지 않는다.
+- **새로고침:** 보이는 화면이 자기 GET을 5초마다, 화면으로 돌아오면 바로 다시 부른다. 응답은 매번 전체를 보낸다([ADR 0005](../decisions/adr/0005-polling-before-realtime.md)).
+- **조회 비용:** 홈의 진행률·필수 미체크·가방 남은 정도는 멤버마다 따로 묻지 않고 여행방 단위 `GROUP BY member` 쿼리로 한 번에 구한다. 기준 데이터(품목, 반입 규칙)는 SQL로 직접 고치므로 메모리에 캐시하지 않는다.
+- **패키지:** 의존 방향과 흐름·조립기 위치는 [ADR 0007](../decisions/adr/0007-package-dependency-direction.md).
+- **오류 모양, 상태 코드, 키 이름, 단위:** [conventions 5장](conventions.md#5-api-약속)을 따른다.
+
+## 화면 → API 지도
+
+### 로그인·진입
+| 화면 | API |
+|---|---|
+| 카카오 로그인 `[시스템]` | `GET /auth/kakao/login?redirect=…` → 302, `GET /auth/kakao/callback` |
+| 사이트 열기 (S3) | `GET /me` → `lastTripId`가 있으면 그 방 홈, 없으면 여행방 만들기 |
+| 여행방 만들기 · 처음 진입 / 기본 | `POST /trips` |
+| 여행방에 들어감 (홈을 열 때 한 번) | `POST /trips/{t}/visits` → `member.last_opened_at` |
+
+### 참여
+| 화면 | API |
+|---|---|
+| 초대 미리보기 / 인원 마감 / 열 수 없는 링크 | `GET /invites/{token}` (로그인 없이) |
+| 이름 입력 · 처음 / 중복 오류 | `GET /invites/{token}/members` (로그인 필요), `POST /invites/{token}/join` |
+| 여행방 홈 · 방장 혼자 → 초대 | `GET /trips/{t}/invite` (멤버 누구나). 카카오 공유는 프론트 SDK |
+
+### 홈·공용 짐
+| 화면 | API |
+|---|---|
+| 여행방 홈 / 챙긴 짐 펼침 / 방장 혼자 | `GET /trips/{t}` |
+| 공용 짐 추가 | `POST /trips/{t}/items` (`category: SHARED`), 예상 무게는 `GET /trips/{t}/me/carriage-preview` |
+| 담당자 선택 / 담당 비우기 확인 | `POST /trips/{t}/items/{id}/assignee` |
+| 홈의 체크 상자 | `POST /trips/{t}/items/{id}/check` |
+| 공용 짐 수정 | `PATCH /trips/{t}/items/{id}` |
+| 공용 짐 삭제 확인 | `DELETE /trips/{t}/items/{id}` (구매 지출도 함께 지운다) |
+| 구매 금액 입력 | `POST /trips/{t}/expenses`에 `itemId`를 넣는다 (따로 API 없음) |
+| 다른 멤버의 짐 | `GET /trips/{t}/members/{memberId}/items` |
+
+### 내 짐
+| 화면 | API |
+|---|---|
+| 내 짐 · 종류별 / 가방별 / 허용량 없음 / 확정 후 | `GET /trips/{t}/me/items` (짐마다 세 위치의 반입 판정 포함) |
+| 내 짐 · 끄는 중 (가방별·종류별) | 부르지 않음. 놓으면 `PATCH /trips/{t}/items/{id}` |
+| 내 짐 추가 · 개인 / 필수 | `POST /trips/{t}/items`, 저장 전 판정은 `GET /trips/{t}/me/carriage-preview?name=&quantity=` |
+| 내 짐 수정 · 개인 / 필수 (공개, 분류 바꾸기 포함) | `PATCH /trips/{t}/items/{id}` |
+| 개인 짐 / 필수 짐 삭제 확인 | `DELETE /trips/{t}/items/{id}` |
+| 체크 상자 | `POST /trips/{t}/items/{id}/check` |
+| 수하물 허용량 · 직접 입력 / 바꾸면 확정 풀림 | `PUT /trips/{t}/me/baggage` |
+| 목록 확정 → 확인할 짐 시트 → 확정 후 / 확정 취소 | `POST` · `DELETE /trips/{t}/me/confirmation` |
+
+### 경비
+| 화면 | API |
+|---|---|
+| 경비 · 정산 접힘 / 펼침 / 지출 없음 | `GET /trips/{t}/expenses` (지출 목록, 여행 금액, 정산) |
+| 지출 추가 · 입력 전 / 남는 원 / 금액 오류 | `POST /trips/{t}/expenses` |
+| 지출 상세 / 고치는 중 / 읽기 전용 / 동시 수정 충돌 | `GET` · `PATCH /trips/{t}/expenses/{id}` |
+| 지출 삭제 확인 (일반 / 구매 지출) | `DELETE /trips/{t}/expenses/{id}` |
+
+## 묶음별 세부
+
+차례: 여행방·초대·참여 → 짐 → 수하물·확정·반입 검사 → 담당·구매 → 경비·정산. 정한 묶음부터 채운다.
+
+### 여행방·초대·참여
+
+| 메서드·경로 | 누가 | 요청 → 응답 | 오류 | 동시성 | 근거 |
+|---|---|---|---|---|---|
+| `GET /auth/kakao/login?redirect=` | 누구나 | → 302 카카오. `redirect`는 같은 사이트의 경로만 받고, 아니면 `/` | | | SP1 |
+| `GET /auth/kakao/callback` | 카카오 | 세션을 만들고 302로 `redirect`. 로그인을 취소하면 로그인 없이 `redirect`(미리보기)로 | 실패 시 302 `/?loginError` | | S3, NT10 |
+| `GET /me` | 로그인 | → `{ lastTripId \| null }`. 나가지 않았고 닫히지 않은 방 중 `last_opened_at`이 가장 늦은 방 | 401 `UNAUTHENTICATED` | | S3, NT75 |
+| `POST /trips` | 로그인 | `{ destination, route, startDate, endDate, hostName }` → 201 `{ tripId }`. 한 트랜잭션에서 trip(방장 NULL) → 방장 member → `host_member_id`, 초대, 기본 목록(노선 기준: 공용 짐, 필수 짐과 방장의 값, 방장의 개인 짐), `last_opened_at` | 400 `INVALID_INPUT` | 멱등키 없음. 프론트가 요청 중 버튼을 잠근다 | S1, S5, NT01~03, NT14, NT54 |
+| `POST /trips/{t}/visits` | 멤버 | → 204. `last_opened_at = now` | 404 `TRIP_NOT_FOUND` | | S3, NT75 |
+| `GET /trips/{t}` (홈) | 멤버 | → `trip { id, destination, route, startDate, endDate, dDay }`, `me { memberId, isHost }`, `members [{ memberId, name, isHost, … }]`. `dDay`는 Asia/Seoul 기준으로 서버가 계산. 진행률·가방·공용 짐·여행 금액은 뒤 묶음 | 401, 404 | | S1, S3, NT08, NT09 |
+| `GET /trips/{t}/invite` | 멤버 | → `{ inviteUrl }`. 도메인 환경변수로 만든다. 공유 문구는 프론트가 만든다 | 404 | | S2, NT04~06 |
+| `GET /invites/{token}` | 누구나 | → `{ destination, startDate, endDate, full, joinedTripId \| null }`. `joinedTripId`는 로그인한 사람이 이미 멤버일 때만 | 404 `INVITE_NOT_FOUND` | | S3, NT06, NT07, NT12 |
+| `GET /invites/{token}/members` | 로그인 | → `{ memberNames, full, joinedTripId \| null }` | 401, 404 | | S3 |
+| `POST /invites/{token}/join` | 로그인 | `{ name }` → 201 `{ tripId, memberId }`. 이미 멤버면 200과 같은 응답(이름 검사 안 함). 필수 짐 값 행, 개인 짐 기본 목록, `last_opened_at`을 함께 만든다 | 400 `INVALID_INPUT`, 409 `MEMBER_NAME_DUPLICATE` · `TRIP_FULL`, 404, 401 | `trip` 행을 잠그고 인원과 이름을 센다 | S3, S5, NT09, NT11~13 |
+
+- **보는 사람에 따라 빠지는 것:** 미리보기는 멤버 이름·인원·금액·짐을 담지 않는다(`full`만). 이름 입력 조회는 이름만 담는다.
+- **입력 규칙:** 목적지는 앞뒤 공백을 지운 1~20자, 이름은 1~10자(코드 포인트로 센다)이고 나가지 않은 멤버끼리 겹치지 않는다.
+
+### 짐
+
+공용 짐의 담당자·체크·구매는 '담당·구매', 반입 판정·무게 합계·확정은 '수하물·확정·반입 검사'에서 덧붙인다.
+
+**`Item`** (분류마다 쓰지 않는 필드는 `null`)
+
+```
+{ id, category, name, quantity, weightG, weightEstimated, location, checked, version,
+  visible,           // 개인 짐만
+  needsPurchase,     // 공용 짐만
+  assigneeMemberId } // 공용 짐만
+```
+
+필수 짐은 보는 사람 자신의 값(수량·무게·위치·체크)을 담는다. 다른 멤버의 값은 담지 않는다.
+
+| 메서드·경로 | 누가 | 요청 → 응답 | 오류 | 동시성 | 근거 |
+|---|---|---|---|---|---|
+| `POST /trips/{t}/items` | 멤버 | `{ category, name, quantity?, weightG?, location?, visible?, needsPurchase?, assigneeMemberId? }` → 201 `Item`. 개인 짐은 부른 사람이 주인. 필수 짐은 부른 사람의 값 행과 다른 멤버의 기본값 행을 만들고 모두의 확정을 푼다. 무게가 없으면 품목과 맞춰 예상 무게를 채운다 | 400 `INVALID_INPUT` | 멱등키 없음, 버튼 잠금 | S5, S19, NT15, NT25 |
+| `PATCH /trips/{t}/items/{id}` | 공용·필수는 누구나, 개인은 주인만 | `{ version, name?, quantity?, weightG?, location?, visible?, needsPurchase?, category? }` → 200 `Item`. 필수 짐의 `name`은 모두에게, 나머지는 부른 사람의 값만 바뀐다 | 404 `ITEM_NOT_FOUND`, 409 `ITEM_VERSION_CONFLICT`(+`latest`), 400 `INVALID_INPUT` | `item.version`. 필수 짐의 내 값은 `version`을 올리지 않는다 | S5, S17, S19, NT15, NT16, NT19, NT23 |
+| `DELETE /trips/{t}/items/{id}` | 공용·필수는 누구나, 개인은 주인만 | → 204. 필수 짐은 모든 멤버의 값 행을 함께 지운다 | 404 | | S5, NT15, NT16 |
+| `POST /trips/{t}/items/{id}/check` | 개인은 주인, 필수는 각자 자기 값 | `{ checked }` → 200 `Item` | 404 | 자기 것만 바꾼다 | S8 |
+| `GET /trips/{t}/me/items` | 멤버 | → `{ items: Item[] }`. 내 개인 짐, 필수 짐(내 값), 내가 가져가는 공용 짐 | 404 | | S8 |
+| `GET /trips/{t}/members/{memberId}/items` | 멤버 | → `{ sharedItems: [{ name, quantity, weightG, checked, … }], visibleItems: [{ name, quantity, weightG }], privateWeightG, uncheckedRequiredItemNames }` | 404 | | S8, S17, NT17, NT18 |
+
+- **보는 사람에 따라 빠지는 것:** 다른 멤버의 짐에서 비공개 짐은 쿼리 단계에서 `SUM`만 가져온다(이름·수량·물품별 무게 없음). 공개 짐과 필수 짐의 체크 여부는 담지 않는다. 공용 짐의 체크는 모두에게 공개한다.
+- **충돌:** 짐 행마다 `version` 하나. 409를 받으면 프론트는 "다른 멤버가 먼저 바꿨어요" 토스트를 띄우고 `latest`로 폼을 다시 채운다.
+- **분류 바꾸기:** 필수↔개인만. 공용이 들어가는 변경은 400.
+- **확정이 풀리는 경우 (S19):** 본인의 짐·수량·무게·위치 변경과 개인 짐 삭제는 그 사람만. 필수 짐 추가와 개인→필수는 모두. 공용 짐 변경, 필수 짐 이름 변경·삭제, 필수→개인(다른 멤버에게는 삭제와 같음)은 풀지 않고 다시 계산한다. 체크와 공개 변경은 풀지 않는다.
+- **입력 규칙:** 이름은 앞뒤 공백을 지운 1~20자, 수량 1 이상, 무게 0 이상(g). 품목은 정규화한 이름으로 `catalog_alias`에서 찾는다. 위험 품목과 맞는 짐은 위치를 넣지 않으면 `null`로 둔다.
+
+### 수하물·확정·반입 검사
+
+| 메서드·경로 | 누가 | 요청 → 응답 | 오류 | 동시성 | 근거 |
+|---|---|---|---|---|---|
+| `PUT /trips/{t}/me/baggage` | 본인 | `{ noFlight, cabinAllowanceG?, checkedAllowanceG?, bagWeightG? }` → 200 `Baggage`. `noFlight`이면 허용량 `null`, 아니면 둘 다 필수(0~100,000g). 가방 무게는 없으면 0(0~100,000g). 값이 실제로 바뀌면 내 확정을 푼다 | 400 `INVALID_INPUT` | 자기 것만 | S18, S19, NT23, NT56, NT57 |
+| `GET /trips/{t}/me/items` (덧붙임) | 본인 | `baggage \| null`, `bag { cabinTotalG, checkedTotalG, cabinOverG, checkedOverG }`, `confirmedAt`, 짐마다 `carriage { CABIN, CHECKED, ON_BODY }`(판정·기준일·출처), `confirmBlockers`, `confirmWarnings` | | | S10, S19, NT20~22, NT24, NT26~29 |
+| `POST /trips/{t}/me/confirmation` | 본인 | → 200 `{ confirmedAt }`. 막는 조건만 다시 검사한다. 이미 확정이면 그대로 200 | 409 `CONFIRMATION_BLOCKED`(+`blockers`) | | S19, NT21, NT27, NT57 |
+| `DELETE /trips/{t}/me/confirmation` | 본인 | → 204 | | | S19 |
+| `GET /trips/{t}/me/carriage-preview?name=&quantity=&excludeItemId=` | 멤버 | → `{ catalogMatched, estimatedWeightG, restricted, carriage { CABIN, CHECKED, ON_BODY } }`. 개수 제한은 내 다른 짐과 합친다. 고치는 중인 짐은 `excludeItemId`로 뺀다 | | | S10, S19 |
+| 홈 `members[]` (덧붙임) | 멤버 | `progress { checkedCount, totalCount }`, `hasUncheckedRequired`, `confirmed`, `bagRemainingPercent \| null` | | | S8, S18, S19 |
+| 다른 멤버의 짐 (덧붙임) | 멤버 | `progress`, `confirmed`, `baggage { noFlight, cabinAllowanceG, checkedAllowanceG }` | | | PRD 7-3, S18 |
+
+- **판정:** `ALLOWED` / `LIMITED` / `FORBIDDEN`(규칙), `NEEDS_REVIEW`(확인 필요), `NOT_REQUIRED`(검사 불필요). 항공편 없음이면 `carriage`는 `null`.
+- **막는 것:** `BAGGAGE_MISSING`, `WEIGHT_MISSING`(기내·위탁 짐), `LOCATION_REQUIRED`(위험 품목, 항공편 없음이면 제외).
+- **경고(확인할 짐 시트):** `CARRIAGE_FORBIDDEN`, `CARRIAGE_LIMITED`, `CARRIAGE_NEEDS_REVIEW`, `OVERWEIGHT`.
+- **계산:** 기내 = 기내 짐 + (위탁 허용량이 0이면 가방 무게), 위탁 = 위탁 짐 + 가방 무게. 몸에 지닌 짐과 무게 없는 짐은 뺀다. 개수 제한은 분류와 관계없이 내 짐의 같은 품목(별칭 포함) 수량을 합친다. 가방 남은 정도는 S18 식대로, 계산할 수 없으면 `null`.
+- **보는 사람에 따라 빠지는 것:** 반입 판정, 경고, 무게 합계, 초과 무게, 가방 무게는 본인 응답에만 있다. 다른 멤버에게는 허용량과 `bagRemainingPercent`만.
+
+### 담당·구매
+
+| 메서드·경로 | 누가 | 요청 → 응답 | 오류 | 동시성 | 근거 |
+|---|---|---|---|---|---|
+| `POST /trips/{t}/items/{id}/assignee` | 누구나 | `{ assigneeMemberId \| null, version }` → 200 `Item`. `null`은 미정. 담당자가 바뀌면 `checked = false`, 위치는 새 담당자의 기본값. 확정은 유지하고 다시 계산한다. 같은 사람이면 그대로 200 | 400 `INVALID_INPUT`, 409 `SHARED_ITEM_ASSIGNEE_CONFLICT`(+`latest`) | `item.version` | S6, S19, NT24 |
+| `POST /trips/{t}/items/{id}/check` (공용 짐) | 담당자, 미정이면 누구나 | `{ checked, version }` → 200 `Item`. 미정인 짐을 체크하면 체크한 사람이 담당자가 된다 | 403 `FORBIDDEN`, 409 `SHARED_ITEM_ASSIGNEE_CONFLICT` | `item.version` | S6, log 12/03 |
+| `PATCH …/items/{id}` `{ needsPurchase }` | 누구나 | 짐 PATCH 그대로 | 409 `PURCHASE_EXPENSE_EXISTS` | `item.version` | S21 |
+| `DELETE …/items/{id}` (구매 지출 있음) | 그 지출의 등록자, 방장 | → 204. 같은 트랜잭션에서 지출부터 지운다 | 403 `FORBIDDEN` | | S21 |
+| `POST /trips/{t}/expenses` + `itemId`, `itemVersion` | 누구나 | 짐이 공용 짐이고 구매 지출이 아직 없어야 한다. 짐 행의 `version`을 확인하며 `needsPurchase`를 함께 켠다 | 400 `INVALID_INPUT`, 409 `PURCHASE_EXPENSE_EXISTS` · `ITEM_VERSION_CONFLICT` | `expense.item_id` UNIQUE, 멱등키, `item.version` | S21, NT64 |
+| 홈 (덧붙임) | 멤버 | `sharedItems: Item[]`(짐마다 `purchaseExpense { expenseId, payerName, amountWon, canDelete } \| null`), `sharedProgress { checkedCount, totalCount }`. 공용 짐 수정 화면도 이 값으로 그린다 | | | S3, S6, S21 |
+
+- **보는 사람에 따라 달라지는 것:** `canDelete`는 보는 사람이 그 지출의 등록자나 방장일 때만 `true`.
+- **충돌 message:** 담당자가 있으면 "담당자가 {이름}(으)로 먼저 정해졌어요."(서버가 조사를 맞춘다), 비었으면 "다른 멤버가 먼저 바꿨어요."
+- 구매 지출을 지우면 `needsPurchase`는 `true`로 남는다(S21).
+
+### 경비·정산
+
+| 메서드·경로 | 누가 | 요청 → 응답 | 오류 | 동시성 | 근거 |
+|---|---|---|---|---|---|
+| `GET /trips/{t}/expenses` | 멤버 | → `items: [{ id, title, amountWon, payerMemberId, shareCount, itemId, registeredByMemberId }]`(최근 것부터), `tripAmountWon`, `settlement { members: [{ memberId, paidWon, owedWon, balanceWon }], transfers: [{ fromMemberId, toMemberId, amountWon }] } \| null` | 404 | | S11, S13 |
+| `POST /trips/{t}/expenses` | 멤버 | 헤더 `Idempotency-Key: <uuid>`, `{ title, amountWon, payerMemberId, shareMemberIds, itemId?, itemVersion? }` → 201 `Expense`. 같은 키면 처음 만든 지출을 200으로 | 400 `INVALID_INPUT`, `itemId` 오류(담당·구매) | 멱등키 UNIQUE | S11, S21 |
+| `GET /trips/{t}/expenses/{id}` | 멤버 | → `Expense { id, title, amountWon, payerMemberId, shareMemberIds, itemId, itemName, registeredByMemberId, canEdit, version }` | 404 `EXPENSE_NOT_FOUND` | | S12 |
+| `PATCH /trips/{t}/expenses/{id}` | 등록자, 방장 | `{ version, title?, amountWon?, payerMemberId?, shareMemberIds? }` → 200 `Expense`. `itemId`는 바꾸지 않는다 | 403 `FORBIDDEN`, 409 `EXPENSE_VERSION_CONFLICT`(+`latest`) | `expense.version` | S12 |
+| `DELETE /trips/{t}/expenses/{id}` | 등록자, 방장 | → 204. 구매 지출이면 짐은 '새로 사야 해요'로 남는다 | 403 `FORBIDDEN` | | S12, S21 |
+| 홈 (덧붙임) | 멤버 | `tripAmountWon` | | | S3, S11 |
+
+- **보는 사람에 따라 달라지는 것:** `canEdit`는 등록자와 방장만 `true`. 지출과 정산은 모든 멤버에게 보인다.
+- **입력 규칙:** 항목은 앞뒤 공백을 지운 1~20자, 금액은 1원~1억 원 정수. 결제자와 나눌 사람은 나가지 않은 멤버, 나눌 사람은 1명 이상.
+- **계산:** 1인당 금액은 저장하지 않는다. 몫은 나눌 사람이, 남는 원은 결제자가 낸다(결제자가 나눌 사람에 없어도). 'N명, 1명당 N원' 문구는 프론트가 같은 식으로 계산하고, 정산과 차액 합계 0 검증은 서버가 한다. 합계가 0이 아니면 `settlement = null`로 주고 오류를 기록한다. 송금은 받을 돈이 가장 큰 사람과 보낼 돈이 가장 큰 사람을 짝지어 만든다(인원 − 1번 이하).
+
+## 필수 API 테스트
+
+PRD '반드시 지킬 기준'과 conventions 8장의 머지 전 필수 테스트다. Testcontainers의 PostgreSQL로 돌리고, 시나리오는 [test-scenarios](../product/test-scenarios.md)가 원본이다.
+
+| 기준 | 테스트 | NT |
+|---|---|---|
+| 담당자는 한 명 | 같은 짐에 서로 다른 담당자를 동시에 요청하면 하나만 성공, 나머지는 409와 최신 값(100회) | NT33 |
+| | 미정인 짐을 두 명이 동시에 체크하면 한 명만 담당자 | NT76 |
+| | 담당자 정하기와 미정인 짐 체크가 동시에 와도 담당자는 한 명 | NT77 |
+| 비공개 정보 0건 | 표식 이름의 비공개 짐이 다른 멤버의 모든 응답(홈, 다른 멤버의 짐, 경비) JSON에 이름·수량·물품별 무게로 나오지 않음 | NT18 |
+| | 다른 멤버의 짐 응답에 개인·공개·필수 짐의 `checked`가 없고, 필수 미체크 이름과 공용 짐 체크만 있음 | NT37 |
+| | 남의 개인 짐에 PATCH·DELETE·check는 404이고 없는 ID일 때와 응답이 같음 | NT16, NT37 |
+| | 다른 멤버 응답에 반입 판정, 무게 합계, 가방 무게가 없음 | NT78 |
+| | 비로그인·비멤버의 `GET /trips/{t}`는 401·404, 미리보기는 개요와 `full`만, `/members`는 비로그인 401 | NT07, NT08 |
+| 정산 차액 합계 0 | 2~6명, 지출 1~50건(결제자가 나눌 사람에 없는 경우 포함) 무작위 1,000회: 합계 0, 송금 인원 − 1 이하, 송금 후 잔액 0 | NT45 |
+| | 차액을 일부러 어긋나게 하면 `settlement = null`과 오류 기록 | NT46 |
+| | 100,000원 ÷ 3명은 결제자 33,334원, 제주 예시 4건 | NT44, S13 |
+| 확인 안 된 품목을 '통과'로 표시하지 않음 | 규칙에 없는 짐과 용량에 따라 판정이 달라지는 품목은 `NEEDS_REVIEW` | NT26, NT28 |
+| | `ALLOWED`·`LIMITED`·`FORBIDDEN` 판정에 출처와 기준일이 모두 있음 | NT79 |
+| 지출 중복 등록 없음 | 같은 `Idempotency-Key`로 10번 동시 요청하면 지출 한 건, 모두 같은 ID | NT41 |
+| | 다른 키로 같은 짐의 '샀어요'를 동시에 보내면 한 건 201, 나머지 409 `PURCHASE_EXPENSE_EXISTS` | NT49 |
+| | '새로 사야 해요' 해제와 '샀어요'를 동시에 보내면 하나만 성공 | NT64 |
+
+## 오류 코드
+
+`code`는 프론트가 분기하는 것만 따로 둔다(conventions 5장). 그 밖의 입력 오류와 권한 없음은 `INVALID_INPUT`·`FORBIDDEN` 하나로 주고, `message`는 경우마다 구체적으로 쓴다.
+
+| code | 상태 | message |
+|---|---|---|
+| `UNAUTHENTICATED` | 401 | 로그인이 필요해요. |
+| `INVALID_INPUT` | 400 | 경우마다 다르다. 아래 표 |
+| `FORBIDDEN` | 403 | 경우마다 다르다. 아래 표 |
+| `TRIP_NOT_FOUND` | 404 | 여행방을 찾을 수 없어요. |
+| `INVITE_NOT_FOUND` | 404 | 열 수 없는 초대 링크예요. 방장에게 새 링크를 요청하세요. |
+| `ITEM_NOT_FOUND` | 404 | 짐을 찾을 수 없어요. |
+| `EXPENSE_NOT_FOUND` | 404 | 지출을 찾을 수 없어요. |
+| `MEMBER_NAME_DUPLICATE` | 409 | 이미 쓰고 있는 이름이에요. |
+| `TRIP_FULL` | 409 | 인원이 가득 찼어요. |
+| `ITEM_VERSION_CONFLICT` | 409 | 다른 멤버가 먼저 바꿨어요. |
+| `SHARED_ITEM_ASSIGNEE_CONFLICT` | 409 | 담당자가 {이름}(으)로 먼저 정해졌어요. / 다른 멤버가 먼저 바꿨어요. |
+| `EXPENSE_VERSION_CONFLICT` | 409 | 다른 사람이 먼저 수정했어요. |
+| `PURCHASE_EXPENSE_EXISTS` | 409 | 이미 구매 지출이 있어요. 지출을 지우면 바꿀 수 있어요. |
+| `CONFIRMATION_BLOCKED` | 409 | 확정하기 전에 고칠 짐이 있어요. |
+
+**`INVALID_INPUT` · `FORBIDDEN`의 message**
+
+| 경우 | 상태 | message |
+|---|---|---|
+| 형식·필수 값 오류 | 400 | 입력한 내용을 다시 확인해 주세요. |
+| 종료일이 출발일보다 앞섬 | 400 | 종료일은 출발일과 같거나 뒤여야 해요. |
+| 지난 출발일 | 400 | 지난 날짜는 출발일로 고를 수 없어요. |
+| 이름 길이 | 400 | 이름은 1~10자로 써 주세요. |
+| 공용 짐 분류 바꾸기 | 400 | 공용 짐은 분류를 바꿀 수 없어요. |
+| 공용 짐 비공개 | 400 | 공용 짐은 늘 공개돼요. |
+| 공용 짐이 아닌 짐에 담당·구매 | 400 | 공용 짐에서만 할 수 있어요. |
+| 지출 금액 범위 | 400 | 금액은 1원부터 1억 원까지 넣을 수 있어요. |
+| 담당자가 아닌 사람의 공용 짐 체크 | 403 | 가져가는 사람만 체크할 수 있어요. |
+| 구매 지출이 있는 공용 짐 삭제 | 403 | 구매 지출을 등록한 사람과 방장만 지울 수 있어요. |
+| 남의 지출 수정·삭제 | 403 | 등록한 사람과 방장만 고치거나 지울 수 있어요. |
+
+## 12/18 이후 (이름만)
+
+여행 정보 수정, 초대 링크 재발급, 방장 넘기기·나가기, 이름 수정·내보내기, 자동 분배 미리보기·적용, 항공사 목록, 가방 닫기 전 확인, 현황 공유, 정산 공유
