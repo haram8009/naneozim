@@ -12,6 +12,7 @@
 | 기능별 인수 조건 (S1~S22) | [product/stories.md](product/stories.md) |
 | 12/18 테스트 시나리오 | [product/test-scenarios.md](product/test-scenarios.md) |
 | 일정과 가용량 | [plan/sprint-plan.md](plan/sprint-plan.md) |
+| 할 일과 진행 상황 | [GitHub 마일스톤](https://github.com/haram8009/naneozim/milestones)·이슈 (규칙은 conventions 4장) |
 | 스택, 백엔드 원칙, 분담 | [plan/tech-stack.md](plan/tech-stack.md) |
 | 브랜치, 커밋, PR, API·코드 규칙 | [plan/conventions.md](plan/conventions.md) |
 | 테이블, 제약, ERD | [plan/data-model.md](plan/data-model.md) |
@@ -22,7 +23,6 @@
 | 되돌리기 어려운 기술 결정 | [decisions/adr/](decisions/adr/) |
 | Figma 화면 위치, 상태 표시, 작업 규칙 | [design/figma-map.md](design/figma-map.md) |
 | 12/18 화면 흐름과 빈 단계 | [design/flows.md](design/flows.md) |
-| 진행 중인 화면 재설계 (내 짐 흐름) | [design/my-bag-flow.md](design/my-bag-flow.md) |
 | 화면 점검 기록 | [design/critique/](design/critique/) |
 | 프로토타입 | [design/prototypes/](design/prototypes/) |
 | 지난 분석·백업 (읽기만) | [archive/](archive/) |
