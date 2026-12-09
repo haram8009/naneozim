@@ -1,0 +1,812 @@
+openapi: 3.0.3
+info:
+  title: naneozim API
+  version: 0.1.0
+  description: |
+    12/18 범위 계약. 설계와 이유는 docs/plan/api.md, 용어는 GLOSSARY.md를 따른다.
+    이 파일이 원본이다. 백엔드 인터페이스·DTO와 프론트 타입은 여기서 생성한다.
+servers:
+  - url: /api
+security:
+  - sessionCookie: []
+tags:
+  - name: Auth
+  - name: Member
+  - name: Onboarding
+  - name: Invite
+  - name: View
+    description: 보는 멤버 기준으로 조립하는 조회 (ADR 0004)
+  - name: Item
+  - name: Baggage
+  - name: Carriage
+  - name: Expense
+
+paths:
+  /auth/kakao/login:
+    get:
+      tags: [Auth]
+      operationId: loginWithKakao
+      security: []
+      parameters:
+        - name: redirect
+          in: query
+          description: 로그인 뒤 돌아갈 같은 사이트의 경로. 아니면 `/`
+          schema: { type: string }
+      responses:
+        '302': { description: 카카오 로그인으로 보낸다 }
+  /auth/kakao/callback:
+    get:
+      tags: [Auth]
+      operationId: kakaoCallback
+      security: []
+      parameters:
+        - { name: code, in: query, schema: { type: string } }
+        - { name: state, in: query, schema: { type: string } }
+        - { name: error, in: query, description: 로그인을 취소하면 들어온다, schema: { type: string } }
+      responses:
+        '302': { description: '세션을 만들고 redirect로 보낸다. 취소하면 로그인 없이, 실패하면 `/?loginError`로' }
+
+  /me:
+    get:
+      tags: [Member]
+      operationId: getMe
+      responses:
+        '200':
+          description: OK
+          content: { application/json: { schema: { $ref: '#/components/schemas/MeResponse' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /trips:
+    post:
+      tags: [Onboarding]
+      operationId: createTrip
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/CreateTripRequest' } } }
+      responses:
+        '201':
+          description: 여행방, 방장, 초대, 기본 목록을 한 트랜잭션에서 만든다
+          content: { application/json: { schema: { $ref: '#/components/schemas/CreateTripResponse' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /trips/{tripId}:
+    parameters: [ { $ref: '#/components/parameters/TripId' } ]
+    get:
+      tags: [View]
+      operationId: getTripHome
+      responses:
+        '200':
+          description: 여행방 홈
+          content: { application/json: { schema: { $ref: '#/components/schemas/TripHomeResponse' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /trips/{tripId}/visits:
+    parameters: [ { $ref: '#/components/parameters/TripId' } ]
+    post:
+      tags: [Member]
+      operationId: recordVisit
+      description: 방에 들어갈 때 한 번. `member.last_opened_at`을 고친다
+      responses:
+        '204': { description: 기록함 }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /trips/{tripId}/invite:
+    parameters: [ { $ref: '#/components/parameters/TripId' } ]
+    get:
+      tags: [Invite]
+      operationId: getInvite
+      responses:
+        '200':
+          description: 멤버 누구나
+          content: { application/json: { schema: { $ref: '#/components/schemas/InviteResponse' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /invites/{token}:
+    parameters: [ { $ref: '#/components/parameters/InviteToken' } ]
+    get:
+      tags: [Invite]
+      operationId: getInvitePreview
+      security: []
+      responses:
+        '200':
+          description: 미리보기. 로그인 없이 열린다
+          content: { application/json: { schema: { $ref: '#/components/schemas/InvitePreviewResponse' } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /invites/{token}/members:
+    parameters: [ { $ref: '#/components/parameters/InviteToken' } ]
+    get:
+      tags: [Invite]
+      operationId: getInviteMembers
+      responses:
+        '200':
+          description: 이름 입력 화면용. 로그인한 뒤에만
+          content: { application/json: { schema: { $ref: '#/components/schemas/InviteMembersResponse' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /invites/{token}/join:
+    parameters: [ { $ref: '#/components/parameters/InviteToken' } ]
+    post:
+      tags: [Onboarding]
+      operationId: joinTrip
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/JoinTripRequest' } } }
+      responses:
+        '200':
+          description: 이미 멤버. 이름은 검사하지 않는다
+          content: { application/json: { schema: { $ref: '#/components/schemas/JoinTripResponse' } } }
+        '201':
+          description: 참여함
+          content: { application/json: { schema: { $ref: '#/components/schemas/JoinTripResponse' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /trips/{tripId}/items:
+    parameters: [ { $ref: '#/components/parameters/TripId' } ]
+    post:
+      tags: [Item]
+      operationId: createItem
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/CreateItemRequest' } } }
+      responses:
+        '201':
+          description: 만듦
+          content: { application/json: { schema: { $ref: '#/components/schemas/ItemResponse' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /trips/{tripId}/items/{itemId}:
+    parameters:
+      - { $ref: '#/components/parameters/TripId' }
+      - { $ref: '#/components/parameters/ItemId' }
+    patch:
+      tags: [Item]
+      operationId: updateItem
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/UpdateItemRequest' } } }
+      responses:
+        '200':
+          description: 고침
+          content: { application/json: { schema: { $ref: '#/components/schemas/ItemResponse' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+    delete:
+      tags: [Item]
+      operationId: deleteItem
+      responses:
+        '204': { description: 지움. 구매 지출이 있으면 함께 지운다 }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /trips/{tripId}/items/{itemId}/check:
+    parameters:
+      - { $ref: '#/components/parameters/TripId' }
+      - { $ref: '#/components/parameters/ItemId' }
+    post:
+      tags: [Item]
+      operationId: checkItem
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/CheckItemRequest' } } }
+      responses:
+        '200':
+          description: 체크함. 미정인 공용 짐이면 체크한 사람이 담당자가 된다
+          content: { application/json: { schema: { $ref: '#/components/schemas/ItemResponse' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /trips/{tripId}/items/{itemId}/assignee:
+    parameters:
+      - { $ref: '#/components/parameters/TripId' }
+      - { $ref: '#/components/parameters/ItemId' }
+    post:
+      tags: [Item]
+      operationId: assignItem
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/AssignItemRequest' } } }
+      responses:
+        '200':
+          description: 담당자를 정함
+          content: { application/json: { schema: { $ref: '#/components/schemas/ItemResponse' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /trips/{tripId}/me/items:
+    parameters: [ { $ref: '#/components/parameters/TripId' } ]
+    get:
+      tags: [View]
+      operationId: getMyItems
+      responses:
+        '200':
+          description: 내 짐
+          content: { application/json: { schema: { $ref: '#/components/schemas/MyItemsResponse' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /trips/{tripId}/members/{memberId}/items:
+    parameters:
+      - { $ref: '#/components/parameters/TripId' }
+      - { name: memberId, in: path, required: true, schema: { type: integer, format: int64 } }
+    get:
+      tags: [View]
+      operationId: getMemberItems
+      responses:
+        '200':
+          description: 다른 멤버의 짐. 비공개 짐은 무게 합계만
+          content: { application/json: { schema: { $ref: '#/components/schemas/MemberItemsResponse' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /trips/{tripId}/me/baggage:
+    parameters: [ { $ref: '#/components/parameters/TripId' } ]
+    put:
+      tags: [Baggage]
+      operationId: updateMyBaggage
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/UpdateBaggageRequest' } } }
+      responses:
+        '200':
+          description: 저장함. 값이 바뀌면 내 확정을 푼다
+          content: { application/json: { schema: { $ref: '#/components/schemas/BaggageResponse' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /trips/{tripId}/me/confirmation:
+    parameters: [ { $ref: '#/components/parameters/TripId' } ]
+    post:
+      tags: [Carriage]
+      operationId: confirmMyItems
+      responses:
+        '200':
+          description: 확정함. 이미 확정이면 그대로
+          content: { application/json: { schema: { $ref: '#/components/schemas/ConfirmationResponse' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: '`CONFIRMATION_BLOCKED`. `latest`에 막는 것(`ConfirmIssue[]`)'
+          content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } }
+    delete:
+      tags: [Carriage]
+      operationId: cancelConfirmation
+      responses:
+        '204': { description: 확정 취소 }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /trips/{tripId}/me/carriage-preview:
+    parameters: [ { $ref: '#/components/parameters/TripId' } ]
+    get:
+      tags: [Carriage]
+      operationId: previewCarriage
+      parameters:
+        - { name: name, in: query, required: true, schema: { type: string, minLength: 1, maxLength: 20 } }
+        - { name: quantity, in: query, schema: { type: integer, format: int32, minimum: 1, default: 1 } }
+        - name: excludeItemId
+          in: query
+          description: 고치는 중인 짐. 개수 제한 합계에서 뺀다
+          schema: { type: integer, format: int64 }
+      responses:
+        '200':
+          description: 저장 전 판정과 예상 무게
+          content: { application/json: { schema: { $ref: '#/components/schemas/CarriagePreviewResponse' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /trips/{tripId}/expenses:
+    parameters: [ { $ref: '#/components/parameters/TripId' } ]
+    get:
+      tags: [View]
+      operationId: getExpenses
+      responses:
+        '200':
+          description: 지출 목록(최근 것부터), 여행 금액, 정산
+          content: { application/json: { schema: { $ref: '#/components/schemas/ExpenseListResponse' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [Expense]
+      operationId: createExpense
+      description: '`itemId`가 있으면 구매 지출. 같은 멱등키면 처음 만든 지출을 200으로'
+      parameters:
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/CreateExpenseRequest' } } }
+      responses:
+        '200':
+          description: 같은 멱등키로 이미 만든 지출
+          content: { application/json: { schema: { $ref: '#/components/schemas/ExpenseResponse' } } }
+        '201':
+          description: 만듦
+          content: { application/json: { schema: { $ref: '#/components/schemas/ExpenseResponse' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /trips/{tripId}/expenses/{expenseId}:
+    parameters:
+      - { $ref: '#/components/parameters/TripId' }
+      - { name: expenseId, in: path, required: true, schema: { type: integer, format: int64 } }
+    get:
+      tags: [View]
+      operationId: getExpense
+      responses:
+        '200':
+          description: 지출 상세
+          content: { application/json: { schema: { $ref: '#/components/schemas/ExpenseResponse' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Expense]
+      operationId: updateExpense
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/UpdateExpenseRequest' } } }
+      responses:
+        '200':
+          description: 고침
+          content: { application/json: { schema: { $ref: '#/components/schemas/ExpenseResponse' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+    delete:
+      tags: [Expense]
+      operationId: deleteExpense
+      responses:
+        '204': { description: "지움. 구매 지출이면 짐은 '새로 사야 해요'로 남는다" }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+components:
+  securitySchemes:
+    sessionCookie: { type: apiKey, in: cookie, name: SESSION }
+
+  parameters:
+    TripId: { name: tripId, in: path, required: true, schema: { type: integer, format: int64 } }
+    ItemId: { name: itemId, in: path, required: true, schema: { type: integer, format: int64 } }
+    InviteToken: { name: token, in: path, required: true, schema: { type: string } }
+
+  responses:
+    BadRequest:
+      description: '`INVALID_INPUT`'
+      content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } }
+    Unauthorized:
+      description: '`UNAUTHENTICATED`'
+      content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } }
+    Forbidden:
+      description: '`FORBIDDEN`'
+      content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } }
+    NotFound:
+      description: '`TRIP_NOT_FOUND` · `INVITE_NOT_FOUND` · `ITEM_NOT_FOUND` · `EXPENSE_NOT_FOUND`'
+      content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } }
+    Conflict:
+      description: 충돌·중복. 동시 수정이면 `latest`에 최신 값
+      content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } }
+
+  schemas:
+    # ---- 공통 ----
+    ErrorCode:
+      type: string
+      enum:
+        - UNAUTHENTICATED
+        - INVALID_INPUT
+        - FORBIDDEN
+        - TRIP_NOT_FOUND
+        - INVITE_NOT_FOUND
+        - ITEM_NOT_FOUND
+        - EXPENSE_NOT_FOUND
+        - MEMBER_NAME_DUPLICATE
+        - TRIP_FULL
+        - ITEM_VERSION_CONFLICT
+        - SHARED_ITEM_ASSIGNEE_CONFLICT
+        - EXPENSE_VERSION_CONFLICT
+        - PURCHASE_EXPENSE_EXISTS
+        - CONFIRMATION_BLOCKED
+    ErrorResponse:
+      type: object
+      required: [code, message]
+      properties:
+        code: { $ref: '#/components/schemas/ErrorCode' }
+        message: { type: string, description: 화면에 그대로 보여도 되는 해요체 문장 }
+        latest: { type: object, nullable: true, description: 409일 때만. 최신 값 }
+    Route:
+      type: string
+      enum: [DOMESTIC, INTERNATIONAL]
+    ItemCategory:
+      type: string
+      enum: [SHARED, REQUIRED, PERSONAL]
+    ItemLocation:
+      type: string
+      enum: [CABIN, CHECKED, ON_BODY]
+    Progress:
+      type: object
+      required: [checkedCount, totalCount]
+      properties:
+        checkedCount: { type: integer, format: int32 }
+        totalCount: { type: integer, format: int32 }
+
+    # ---- 여행방·참여 ----
+    MeResponse:
+      type: object
+      required: [lastTripId]
+      properties:
+        lastTripId: { type: integer, format: int64, nullable: true }
+    CreateTripRequest:
+      type: object
+      required: [destination, route, startDate, endDate, hostName]
+      properties:
+        destination: { type: string, minLength: 1, maxLength: 20 }
+        route: { $ref: '#/components/schemas/Route' }
+        startDate: { type: string, format: date }
+        endDate: { type: string, format: date }
+        hostName: { type: string, minLength: 1, maxLength: 10 }
+    CreateTripResponse:
+      type: object
+      required: [tripId]
+      properties:
+        tripId: { type: integer, format: int64 }
+    InviteResponse:
+      type: object
+      required: [inviteUrl]
+      properties:
+        inviteUrl: { type: string }
+    InvitePreviewResponse:
+      type: object
+      required: [destination, startDate, endDate, full, joinedTripId]
+      properties:
+        destination: { type: string }
+        startDate: { type: string, format: date }
+        endDate: { type: string, format: date }
+        full: { type: boolean }
+        joinedTripId: { type: integer, format: int64, nullable: true, description: 로그인한 사람이 이미 멤버일 때만 }
+    InviteMembersResponse:
+      type: object
+      required: [memberNames, full, joinedTripId]
+      properties:
+        memberNames: { type: array, items: { type: string } }
+        full: { type: boolean }
+        joinedTripId: { type: integer, format: int64, nullable: true }
+    JoinTripRequest:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 10 }
+    JoinTripResponse:
+      type: object
+      required: [tripId, memberId]
+      properties:
+        tripId: { type: integer, format: int64 }
+        memberId: { type: integer, format: int64 }
+
+    # ---- 홈 ----
+    TripHomeResponse:
+      type: object
+      required: [trip, me, members, sharedItems, sharedProgress, tripAmountWon]
+      properties:
+        trip: { $ref: '#/components/schemas/TripSummary' }
+        me: { $ref: '#/components/schemas/MeSummary' }
+        members: { type: array, items: { $ref: '#/components/schemas/HomeMember' } }
+        sharedItems: { type: array, items: { $ref: '#/components/schemas/ItemResponse' } }
+        sharedProgress: { $ref: '#/components/schemas/Progress' }
+        tripAmountWon: { type: integer, format: int64 }
+    TripSummary:
+      type: object
+      required: [id, destination, route, startDate, endDate, dDay]
+      properties:
+        id: { type: integer, format: int64 }
+        destination: { type: string }
+        route: { $ref: '#/components/schemas/Route' }
+        startDate: { type: string, format: date }
+        endDate: { type: string, format: date }
+        dDay: { type: integer, format: int32, description: Asia/Seoul 기준. 출발일까지 남은 날 }
+    MeSummary:
+      type: object
+      required: [memberId, isHost]
+      properties:
+        memberId: { type: integer, format: int64 }
+        isHost: { type: boolean }
+    HomeMember:
+      type: object
+      required: [memberId, name, isHost, progress, hasUncheckedRequired, confirmed, bagRemainingPercent]
+      properties:
+        memberId: { type: integer, format: int64 }
+        name: { type: string }
+        isHost: { type: boolean }
+        progress: { $ref: '#/components/schemas/Progress' }
+        hasUncheckedRequired: { type: boolean }
+        confirmed: { type: boolean }
+        bagRemainingPercent: { type: integer, format: int32, nullable: true }
+
+    # ---- 짐 ----
+    ItemResponse:
+      type: object
+      description: 짐(`Item`). 분류마다 쓰지 않는 필드는 null. 필수 짐은 보는 사람 자신의 값
+      required: [id, category, name, quantity, weightG, weightEstimated, location, checked, version,
+                 visible, needsPurchase, assigneeMemberId, purchaseExpense]
+      properties:
+        id: { type: integer, format: int64 }
+        category: { $ref: '#/components/schemas/ItemCategory' }
+        name: { type: string }
+        quantity: { type: integer, format: int32 }
+        weightG: { type: integer, format: int32, nullable: true }
+        weightEstimated: { type: boolean }
+        location:
+          nullable: true
+          description: null이면 위험 품목의 위치 미선택
+          allOf: [ { $ref: '#/components/schemas/ItemLocation' } ]
+        checked: { type: boolean }
+        version: { type: integer, format: int64 }
+        visible: { type: boolean, nullable: true, description: 개인 짐만 }
+        needsPurchase: { type: boolean, nullable: true, description: 공용 짐만 }
+        assigneeMemberId: { type: integer, format: int64, nullable: true, description: 공용 짐만. null이면 미정 }
+        purchaseExpense:
+          nullable: true
+          description: 공용 짐의 구매 지출
+          allOf: [ { $ref: '#/components/schemas/PurchaseExpenseSummary' } ]
+    PurchaseExpenseSummary:
+      type: object
+      required: [expenseId, payerName, amountWon, canDelete]
+      properties:
+        expenseId: { type: integer, format: int64 }
+        payerName: { type: string }
+        amountWon: { type: integer, format: int64 }
+        canDelete: { type: boolean, description: 보는 사람이 지출의 등록자나 방장일 때만 true }
+    CreateItemRequest:
+      type: object
+      required: [category, name]
+      properties:
+        category: { $ref: '#/components/schemas/ItemCategory' }
+        name: { type: string, minLength: 1, maxLength: 20 }
+        quantity: { type: integer, format: int32, minimum: 1 }
+        weightG: { type: integer, format: int32, minimum: 0, description: 없으면 품목의 예상 무게 }
+        location: { $ref: '#/components/schemas/ItemLocation' }
+        visible: { type: boolean }
+        needsPurchase: { type: boolean }
+        assigneeMemberId: { type: integer, format: int64 }
+    UpdateItemRequest:
+      type: object
+      required: [version]
+      description: 보낸 필드만 바꾼다. 필수 짐의 name은 모두에게, 나머지는 부른 사람의 값만
+      properties:
+        version: { type: integer, format: int64 }
+        name: { type: string, minLength: 1, maxLength: 20 }
+        quantity: { type: integer, format: int32, minimum: 1 }
+        weightG: { type: integer, format: int32, minimum: 0 }
+        location: { $ref: '#/components/schemas/ItemLocation' }
+        visible: { type: boolean }
+        needsPurchase: { type: boolean }
+        category: { $ref: '#/components/schemas/ItemCategory' }
+    CheckItemRequest:
+      type: object
+      required: [checked]
+      properties:
+        checked: { type: boolean }
+        version: { type: integer, format: int64, description: 공용 짐이면 필수 }
+    AssignItemRequest:
+      type: object
+      required: [assigneeMemberId, version]
+      properties:
+        assigneeMemberId: { type: integer, format: int64, nullable: true, description: null이면 미정 }
+        version: { type: integer, format: int64 }
+    MyItemsResponse:
+      type: object
+      required: [items, baggage, bag, confirmedAt, confirmBlockers, confirmWarnings]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/MyItem' } }
+        baggage:
+          nullable: true
+          description: 허용량을 정하지 않았으면 null
+          allOf: [ { $ref: '#/components/schemas/BaggageResponse' } ]
+        bag: { $ref: '#/components/schemas/BagSummary' }
+        confirmedAt: { type: string, format: date-time, nullable: true }
+        confirmBlockers: { type: array, items: { $ref: '#/components/schemas/ConfirmIssue' } }
+        confirmWarnings: { type: array, items: { $ref: '#/components/schemas/ConfirmIssue' } }
+    MyItem:
+      type: object
+      required: [item, carriage]
+      properties:
+        item: { $ref: '#/components/schemas/ItemResponse' }
+        carriage:
+          nullable: true
+          description: 항공편 없음이면 null
+          allOf: [ { $ref: '#/components/schemas/CarriageByLocation' } ]
+    MemberItemsResponse:
+      type: object
+      required: [sharedItems, visibleItems, privateWeightG, uncheckedRequiredItemNames, progress, confirmed, baggage]
+      properties:
+        sharedItems: { type: array, items: { $ref: '#/components/schemas/ItemResponse' } }
+        visibleItems: { type: array, items: { $ref: '#/components/schemas/VisibleItem' } }
+        privateWeightG: { type: integer, format: int32, description: 비공개 짐 무게 합계 }
+        uncheckedRequiredItemNames: { type: array, items: { type: string } }
+        progress: { $ref: '#/components/schemas/Progress' }
+        confirmed: { type: boolean }
+        baggage:
+          nullable: true
+          allOf: [ { $ref: '#/components/schemas/MemberBaggage' } ]
+    VisibleItem:
+      type: object
+      description: 공개 짐. 체크 여부는 담지 않는다
+      required: [name, quantity, weightG]
+      properties:
+        name: { type: string }
+        quantity: { type: integer, format: int32 }
+        weightG: { type: integer, format: int32, nullable: true }
+
+    # ---- 수하물·확정·반입 검사 ----
+    UpdateBaggageRequest:
+      type: object
+      required: [noFlight]
+      properties:
+        noFlight: { type: boolean }
+        cabinAllowanceG: { type: integer, format: int32, minimum: 0, maximum: 100000, description: noFlight가 아니면 필수 }
+        checkedAllowanceG: { type: integer, format: int32, minimum: 0, maximum: 100000, description: noFlight가 아니면 필수 }
+        bagWeightG: { type: integer, format: int32, minimum: 0, maximum: 100000, description: 없으면 0 }
+    BaggageResponse:
+      type: object
+      required: [noFlight, cabinAllowanceG, checkedAllowanceG, bagWeightG]
+      properties:
+        noFlight: { type: boolean }
+        cabinAllowanceG: { type: integer, format: int32, nullable: true }
+        checkedAllowanceG: { type: integer, format: int32, nullable: true }
+        bagWeightG: { type: integer, format: int32 }
+    MemberBaggage:
+      type: object
+      description: 다른 멤버에게 보이는 허용량. 가방 무게는 없다
+      required: [noFlight, cabinAllowanceG, checkedAllowanceG]
+      properties:
+        noFlight: { type: boolean }
+        cabinAllowanceG: { type: integer, format: int32, nullable: true }
+        checkedAllowanceG: { type: integer, format: int32, nullable: true }
+    BagSummary:
+      type: object
+      required: [cabinTotalG, checkedTotalG, cabinOverG, checkedOverG]
+      properties:
+        cabinTotalG: { type: integer, format: int32 }
+        checkedTotalG: { type: integer, format: int32 }
+        cabinOverG: { type: integer, format: int32 }
+        checkedOverG: { type: integer, format: int32 }
+    ConfirmationResponse:
+      type: object
+      required: [confirmedAt]
+      properties:
+        confirmedAt: { type: string, format: date-time }
+    ConfirmIssueType:
+      type: string
+      enum: [BAGGAGE_MISSING, WEIGHT_MISSING, LOCATION_REQUIRED, CARRIAGE_FORBIDDEN, CARRIAGE_LIMITED, CARRIAGE_NEEDS_REVIEW, OVERWEIGHT]
+    ConfirmIssue:
+      type: object
+      required: [type, itemId]
+      properties:
+        type: { $ref: '#/components/schemas/ConfirmIssueType' }
+        itemId: { type: integer, format: int64, nullable: true, description: '짐과 상관없는 것(허용량 없음, 초과)은 null' }
+    CarriageResult:
+      type: string
+      enum: [ALLOWED, LIMITED, FORBIDDEN, NEEDS_REVIEW, NOT_REQUIRED]
+    CarriageVerdict:
+      type: object
+      required: [result, note, sourceUrl, effectiveDate]
+      properties:
+        result: { $ref: '#/components/schemas/CarriageResult' }
+        note: { type: string, nullable: true }
+        sourceUrl: { type: string, nullable: true }
+        effectiveDate: { type: string, format: date, nullable: true }
+    CarriageByLocation:
+      type: object
+      required: [CABIN, CHECKED, ON_BODY]
+      properties:
+        CABIN: { $ref: '#/components/schemas/CarriageVerdict' }
+        CHECKED: { $ref: '#/components/schemas/CarriageVerdict' }
+        ON_BODY: { $ref: '#/components/schemas/CarriageVerdict' }
+    CarriagePreviewResponse:
+      type: object
+      required: [catalogMatched, estimatedWeightG, restricted, carriage]
+      properties:
+        catalogMatched: { type: boolean }
+        estimatedWeightG: { type: integer, format: int32, nullable: true }
+        restricted: { type: boolean, description: 위험 품목 }
+        carriage:
+          nullable: true
+          description: 항공편 없음이면 null
+          allOf: [ { $ref: '#/components/schemas/CarriageByLocation' } ]
+
+    # ---- 경비·정산 ----
+    ExpenseListResponse:
+      type: object
+      required: [items, tripAmountWon, settlement]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/ExpenseSummary' } }
+        tripAmountWon: { type: integer, format: int64 }
+        settlement:
+          nullable: true
+          description: 차액 합계가 0이 아니면 null(서버가 오류를 기록한다)
+          allOf: [ { $ref: '#/components/schemas/Settlement' } ]
+    ExpenseSummary:
+      type: object
+      required: [id, title, amountWon, payerMemberId, shareCount, itemId, registeredByMemberId]
+      properties:
+        id: { type: integer, format: int64 }
+        title: { type: string }
+        amountWon: { type: integer, format: int64 }
+        payerMemberId: { type: integer, format: int64 }
+        shareCount: { type: integer, format: int32 }
+        itemId: { type: integer, format: int64, nullable: true }
+        registeredByMemberId: { type: integer, format: int64 }
+    Settlement:
+      type: object
+      required: [members, transfers]
+      properties:
+        members: { type: array, items: { $ref: '#/components/schemas/SettlementMember' } }
+        transfers: { type: array, items: { $ref: '#/components/schemas/Transfer' } }
+    SettlementMember:
+      type: object
+      required: [memberId, paidWon, owedWon, balanceWon]
+      properties:
+        memberId: { type: integer, format: int64 }
+        paidWon: { type: integer, format: int64, description: 낸 돈 }
+        owedWon: { type: integer, format: int64, description: 써야 했던 돈(내 몫) }
+        balanceWon: { type: integer, format: int64, description: 차액. 양수면 받고 음수면 보낸다 }
+    Transfer:
+      type: object
+      required: [fromMemberId, toMemberId, amountWon]
+      properties:
+        fromMemberId: { type: integer, format: int64 }
+        toMemberId: { type: integer, format: int64 }
+        amountWon: { type: integer, format: int64 }
+    CreateExpenseRequest:
+      type: object
+      required: [title, amountWon, payerMemberId, shareMemberIds]
+      properties:
+        title: { type: string, minLength: 1, maxLength: 20 }
+        amountWon: { type: integer, format: int64, minimum: 1, maximum: 100000000 }
+        payerMemberId: { type: integer, format: int64 }
+        shareMemberIds: { type: array, minItems: 1, items: { type: integer, format: int64 } }
+        itemId: { type: integer, format: int64, description: 있으면 구매 지출 }
+        itemVersion: { type: integer, format: int64, description: itemId가 있으면 필수 }
+    UpdateExpenseRequest:
+      type: object
+      required: [version]
+      properties:
+        version: { type: integer, format: int64 }
+        title: { type: string, minLength: 1, maxLength: 20 }
+        amountWon: { type: integer, format: int64, minimum: 1, maximum: 100000000 }
+        payerMemberId: { type: integer, format: int64 }
+        shareMemberIds: { type: array, minItems: 1, items: { type: integer, format: int64 } }
+    ExpenseResponse:
+      type: object
+      required: [id, title, amountWon, payerMemberId, shareMemberIds, itemId, itemName, registeredByMemberId, canEdit, version]
+      properties:
+        id: { type: integer, format: int64 }
+        title: { type: string }
+        amountWon: { type: integer, format: int64 }
+        payerMemberId: { type: integer, format: int64 }
+        shareMemberIds: { type: array, items: { type: integer, format: int64 } }
+        itemId: { type: integer, format: int64, nullable: true }
+        itemName: { type: string, nullable: true }
+        registeredByMemberId: { type: integer, format: int64 }
+        canEdit: { type: boolean, description: 등록자와 방장만 true }
+        version: { type: integer, format: int64 }

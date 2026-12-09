@@ -16,6 +16,7 @@
 | 브랜치, 커밋, PR, API·코드 규칙 | [plan/conventions.md](plan/conventions.md) |
 | 테이블, 제약, ERD | [plan/data-model.md](plan/data-model.md) |
 | API 엔드포인트, 권한, 오류 코드 | [plan/api.md](plan/api.md) |
+| API 계약 (OpenAPI 명세) | [backend/openapi.yaml](../backend/openapi.yaml) |
 | **정한 것 (제품·화면)** | [decisions/log.md](decisions/log.md) |
 | **아직 정하지 않은 것** | [decisions/open.md](decisions/open.md) |
 | 되돌리기 어려운 기술 결정 | [decisions/adr/](decisions/adr/) |
