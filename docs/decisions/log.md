@@ -218,6 +218,7 @@ naneozim에서 정한 것을 날짜순으로 모은 곳이다. **제품·화면 
 | API 명세 방식 | 명세 먼저. `backend/openapi.yaml`이 원본이고 백엔드 인터페이스·DTO(openapi-generator spring, 레코드)와 프론트 타입이 같은 파일에서 생성된다. springdoc은 쓰지 않는다 | [tech-stack.md](../plan/tech-stack.md), [conventions.md](../plan/conventions.md), [api.md](../plan/api.md) |
 | 이슈 관리 | 스프린트 표 한 줄마다 스토리 이슈 하나를 두고, 하위 이슈로 `[BE]`·`[FE]`를 나눈다. PR은 하위 이슈를 닫는다. 주차별 마일스톤 3개, 1주 차에서 넘어온 기반·기본 목록은 2주 마일스톤 | conventions 4장, `.github/ISSUE_TEMPLATE/story.md` |
 | 12/09 일정 점검 | 1주 차 기반·기본 목록이 밀렸지만 범위와 출시일은 그대로 둔다. 줄일 후보(송금 목록, 위험 품목 5개)는 12/14 점검에서 정한다 | [sprint-plan](../plan/sprint-plan.md) 2·3·4장, open.md |
+| API 주소 접두어 | `/api`만 쓰고 버전(`v1`)은 붙이지 않는다. 클라이언트가 같은 도메인의 웹앱 하나뿐이라 버전을 나눌 일이 없다. 머지된 명세에 컨벤션을 맞춘다 | [conventions.md](../plan/conventions.md) 5장 |
 
 ## 기술 결정 (ADR)
 
