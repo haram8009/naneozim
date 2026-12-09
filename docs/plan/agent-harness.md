@@ -102,6 +102,40 @@ backend/README.md                     쓰는 법
 | 8장 필수 기준 테스트, 한국어 이름, `@DisplayName("NT33 …")` | `be-tdd`, 권한·동시성 reviewer |
 | 10장 PR은 사람이 읽고 올린다, 설명하지 못하는 코드는 머지하지 않는다 | `be-pr`에서 멈추고, 본문에 구현 이유를 쓴다 |
 
+## 프론트
+
+백엔드와 같은 모양이다. 규칙은 `frontend/CLAUDE.md`, 쓰는 법은 [frontend/README](../../frontend/README.md#에이전트로-이슈-작업하기), 스킬·에이전트·hook은 루트 `.claude/`에 `fe-` 접두어로 둔다. 위 원칙과 흐름, 실행하는 두 방법은 그대로이고 다른 점만 적는다.
+
+```
+/fe-issue <번호>
+ ① fe-plan     이슈 → stories·flows·figma-map·api.md 화면 지도 → 계획
+ │             [확정]이 아닌 화면, 정하지 않은 것이 있으면 open.md에 쓰고 멈춤 ── 사람
+ ② fe-tdd      브랜치 feat/s5-item-list, MSW 가짜 응답 → 화면 상태·NT 테스트부터
+ │             자동 검사: pnpm check(생성 타입 일치·vue-tsc·lint·prettier·vitest) · build · build-storybook
+ ③ fe-review   reviewer 2개 동시 → 지적 검증 → 고침 (최대 2번)
+ ④ fe-verify   pnpm dev:mock을 띄워 360px 브라우저로 화면·상태마다 캡처 (짝 BE가 닫혔으면 실제 API로도)
+ ⑤ fe-pr       캡처 자리를 둔 본문 → 멈춤 ── 사람이 "올려" → push, PR, 캡처 붙이기
+```
+
+| 단계 스킬 | 안에서 쓰는 스킬 | 백엔드와 다른 점 |
+|---|---|---|
+| `fe-next` | | 선행은 화면 흐름 순서. 짝 [BE] 이슈는 선행이 아니다. flows.md에 `⚠`가 남으면 '화면 대기' |
+| `fe-plan` | `figma:figma-design-to-code` (있으면) | 화면이 `[확정]`인지 확인. 계획에 컴포넌트·토큰·가짜 응답을 적는다 |
+| `fe-tdd` | `superpowers:test-driven-development`, `superpowers:systematic-debugging`, Vue 스킬 | Vitest + Vue Test Utils + MSW `server.use`. 폴링은 가짜 타이머 |
+| `fe-review` | (reviewer 에이전트 2개) | |
+| `fe-verify` | `superpowers:verification-before-completion`, 브라우저 도구 | curl 대신 브라우저 캡처. 캡처는 저장소 밖에 두고 커밋하지 않는다 |
+| `fe-pr` | | 줄 수에서 `schema.d.ts`·잠금 파일·MSW 워커 제외. 캡처는 사람이 붙인다 |
+
+`superpowers`, `figma`, Vue 스킬, 브라우저 도구는 저장소가 아닌 각자의 Claude Code에 설치한다. 없으면 단계 스킬이 그 부분을 건너뛰지 않고 멈추거나 '확인 필요'로 남긴다.
+
+| 종류 | 이름 | 하는 일 |
+|---|---|---|
+| hook | `hooks/fe-guard.mjs` | Node로 돈다. `src/api/schema.d.ts`·`public/mockServiceWorker.js`·`pnpm-lock.yaml` 직접 편집, `package-lock.json`·`yarn.lock`, npm·yarn 의존성 명령, `frontend/src`의 `.vue`·`.ts`에 색·간격 직접 값(`-[#…]`, `-[13px]`, `#hex`, `rgb()`)을 막는다. 테스트·mocks·`.css`는 보지 않는다 |
+| 에이전트 | `fe-reviewer-contract` | 생성 타입 사용, 명세 operation과 호출, `code` 분기·409 `latest`·중복 요청, 5초 폴링, MSW 가짜 응답과 오류 테스트 |
+| 에이전트 | `fe-reviewer-ui` | `[확정]` 화면만 구현, 인수 조건과 화면 상태, 디자인 토큰, 해요체·GLOSSARY, 접근성·모바일, 화면 상태 테스트 |
+
+공통 규칙(main push, `.env`, 비밀)은 `be-guard.py`가 저장소 전체에 건다.
+
 ## 만드는 순서
 
 1. 규칙 파일, 단계 스킬 다섯 개, `be-issue` 묶음, 검토 에이전트 2개, hook을 만들었다(12/09).
