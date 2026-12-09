@@ -223,6 +223,7 @@ naneozim에서 정한 것을 날짜순으로 모은 곳이다. **제품·화면 
 | 하네스 동시 실행 | 처음엔 이슈 하나씩 돌린다. 흐름이 안정되면 Orca orchestration으로 여러 이슈를 worktree마다 돌린다 | [agent-harness.md](../plan/agent-harness.md) |
 | 하네스 범위 | 백엔드용으로 `backend/` 아래에 둔다. 프론트는 필요하면 이를 참고해 따로 만든다 | [agent-harness.md](../plan/agent-harness.md) |
 | 하네스 검토자 | 명세 reviewer와 권한·동시성 reviewer 두 개로 둔다. 권한과 동시성은 둘 다 필수 API 테스트를 보는 일이라 하나로 합친다. 나머지 구성(planner, implementer)은 그대로 | [agent-harness.md](../plan/agent-harness.md) |
+| 로고 | B안 ㄴ+ㄴ=짐: 나·너의 ㄴ 두 개(ink·sky)가 맞물려 상자 하나. 앱 바는 마크 + '나너짐', 앱 아이콘·파비콘은 brand 바탕에 paper·sky. 지금 임시 로고(알약 두 개)와 A·C·D·E안은 쓰지 않는다 | figma-map 컴포넌트, `docs/design/brand/` |
 
 ## 기술 결정 (ADR)
 
