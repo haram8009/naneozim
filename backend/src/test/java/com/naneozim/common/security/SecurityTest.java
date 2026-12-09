@@ -3,6 +3,7 @@ package com.naneozim.common.security;
 import static com.naneozim.support.Sessions.lastCookie;
 import static com.naneozim.support.Sessions.lastSetCookieHeader;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -45,6 +46,38 @@ class SecurityTest {
     int status = mvc.perform(get("/invites/some-token")).andReturn().getResponse().getStatus();
     assertThat(status).isNotEqualTo(401);
     mvc.perform(get("/invites/some-token/members")).andExpect(status().isUnauthorized());
+  }
+
+  @Test
+  void 로그인하지_않고_CSRF_토큰_없이_바꾸는_요청을_보내면_403이_아니라_401이다() throws Exception {
+    mvc.perform(post("/trips").contentType(MediaType.APPLICATION_JSON).content("{}"))
+        .andExpect(status().isUnauthorized())
+        .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"))
+        .andExpect(jsonPath("$.message").value("로그인이 필요해요."));
+    mvc.perform(delete("/trips/1/items/1")).andExpect(status().isUnauthorized());
+  }
+
+  @Test
+  void 로그인하지_않고_CSRF_토큰이_틀려도_401이다() throws Exception {
+    Cookie xsrf = lastCookie(mvc.perform(get("/me")).andReturn().getResponse(), "XSRF-TOKEN");
+
+    mvc.perform(
+            post("/trips")
+                .cookie(xsrf)
+                .header("X-XSRF-TOKEN", "wrong")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{}"))
+        .andExpect(status().isUnauthorized())
+        .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
+  }
+
+  @Test
+  void 끝난_세션_쿠키로_CSRF_토큰_없이_바꾸는_요청을_보내면_401이다() throws Exception {
+    Cookie ended = new Cookie("SESSION", "ZW5kZWQtc2Vzc2lvbg");
+
+    mvc.perform(post("/trips").cookie(ended).contentType(MediaType.APPLICATION_JSON).content("{}"))
+        .andExpect(status().isUnauthorized())
+        .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
   }
 
   @Test

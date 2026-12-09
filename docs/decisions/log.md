@@ -234,6 +234,12 @@ naneozim에서 정한 것을 날짜순으로 모은 곳이다. **제품·화면 
 | 남는 오류 code | 명세 `ErrorCode`에 `NOT_FOUND`(없는 주소 404, 허용하지 않는 메서드 405)와 `INTERNAL_ERROR`(500)를 더한다. 모든 4xx·5xx가 같은 모양을 지키게 한다. code 16개 | `backend/openapi.yaml`, [api.md](../plan/api.md), `backend/CLAUDE.md` |
 | CSRF 403의 명세 표기 | `openapi.yaml`의 operation마다 CSRF 403을 적지 않는다. 규칙은 api.md 맨 위 인증 절에 두고, message는 오류 코드의 `FORBIDDEN` message 표에 한 줄 더한다 | [api.md](../plan/api.md) |
 
+## 2026-12-10
+
+| 항목 | 결정 | 반영한 곳 |
+|---|---|---|
+| 로그인 없는 요청의 CSRF | 로그인이 없으면 CSRF 토큰이 없거나 틀려도 401 `UNAUTHENTICATED`. CSRF 403은 로그인한 요청에만 | [api.md](../plan/api.md) |
+
 ## 기술 결정 (ADR)
 
 | 번호 | 결정 |

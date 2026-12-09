@@ -7,7 +7,12 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import org.springframework.http.MediaType;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.AuthenticationTrustResolver;
+import org.springframework.security.authentication.AuthenticationTrustResolverImpl;
+import org.springframework.security.authentication.InsufficientAuthenticationException;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.security.web.csrf.CsrfException;
@@ -22,6 +27,7 @@ public class SecurityErrorResponses implements AuthenticationEntryPoint, AccessD
   static final String CSRF_MESSAGE = "페이지를 새로 고친 뒤 다시 시도해 주세요.";
 
   private final JsonMapper json;
+  private final AuthenticationTrustResolver trustResolver = new AuthenticationTrustResolverImpl();
 
   SecurityErrorResponses(JsonMapper json) {
     this.json = json;
@@ -39,9 +45,20 @@ public class SecurityErrorResponses implements AuthenticationEntryPoint, AccessD
   public void handle(
       HttpServletRequest request, HttpServletResponse response, AccessDeniedException e)
       throws IOException {
+    // 로그인이 없으면 CSRF보다 로그인이 먼저다. 프론트는 401만 보고 로그인 화면으로 보낸다(log 12/10).
+    // 로그인한 요청의 CSRF 검사는 그대로다
+    if (e instanceof CsrfException && !trustResolver.isAuthenticated(currentAuthentication())) {
+      commence(request, response, new InsufficientAuthenticationException(e.getMessage(), e));
+      return;
+    }
     String message =
         e instanceof CsrfException ? CSRF_MESSAGE : ErrorCodes.defaultMessage(ErrorCode.FORBIDDEN);
     write(response, ErrorCode.FORBIDDEN, message);
+  }
+
+  /** CsrfFilter는 AnonymousAuthenticationFilter보다 앞이라 로그인이 없으면 null이다. */
+  private static Authentication currentAuthentication() {
+    return SecurityContextHolder.getContextHolderStrategy().getContext().getAuthentication();
   }
 
   private void write(HttpServletResponse response, ErrorCode code, String message)
