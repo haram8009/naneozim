@@ -219,6 +219,10 @@ naneozim에서 정한 것을 날짜순으로 모은 곳이다. **제품·화면 
 | 이슈 관리 | 스프린트 표 한 줄마다 스토리 이슈 하나를 두고, 하위 이슈로 `[BE]`·`[FE]`를 나눈다. PR은 하위 이슈를 닫는다. 주차별 마일스톤 3개, 1주 차에서 넘어온 기반·기본 목록은 2주 마일스톤 | conventions 4장, `.github/ISSUE_TEMPLATE/story.md` |
 | 12/09 일정 점검 | 1주 차 기반·기본 목록이 밀렸지만 범위와 출시일은 그대로 둔다. 줄일 후보(송금 목록, 위험 품목 5개)는 12/14 점검에서 정한다 | [sprint-plan](../plan/sprint-plan.md) 2·3·4장, open.md |
 | API 주소 접두어 | `/api`만 쓰고 버전(`v1`)은 붙이지 않는다. 클라이언트가 같은 도메인의 웹앱 하나뿐이라 버전을 나눌 일이 없다. 머지된 명세에 컨벤션을 맞춘다 | [conventions.md](../plan/conventions.md) 5장 |
+| 하네스 검토 지적 | 검증된 지적은 에이전트가 자동으로 고치고 최대 2번까지 한다. 그래도 남으면 PR 본문에 적는다 | [agent-harness.md](../plan/agent-harness.md) |
+| 하네스 동시 실행 | 처음엔 이슈 하나씩 돌린다. 흐름이 안정되면 Orca orchestration으로 여러 이슈를 worktree마다 돌린다 | [agent-harness.md](../plan/agent-harness.md) |
+| 하네스 범위 | 백엔드용으로 `backend/` 아래에 둔다. 프론트는 필요하면 이를 참고해 따로 만든다 | [agent-harness.md](../plan/agent-harness.md) |
+| 하네스 검토자 | 명세 reviewer와 권한·동시성 reviewer 두 개로 둔다. 권한과 동시성은 둘 다 필수 API 테스트를 보는 일이라 하나로 합친다. 나머지 구성(planner, implementer)은 그대로 | [agent-harness.md](../plan/agent-harness.md) |
 
 ## 기술 결정 (ADR)
 
