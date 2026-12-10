@@ -18,7 +18,7 @@ const name = useId()
 </script>
 
 <template>
-  <fieldset class="flex flex-col">
+  <fieldset class="flex flex-col" :aria-describedby="hint ? `${name}-hint` : undefined">
     <legend class="pb-2 text-14 font-bold text-ink-2">{{ label }}</legend>
     <div class="flex gap-1 rounded-md bg-surface p-1">
       <label
@@ -36,6 +36,6 @@ const name = useId()
         />{{ option.label }}
       </label>
     </div>
-    <p v-if="hint" class="pt-2 text-14 text-muted">{{ hint }}</p>
+    <p v-if="hint" :id="`${name}-hint`" class="pt-2 text-14 text-muted">{{ hint }}</p>
   </fieldset>
 </template>

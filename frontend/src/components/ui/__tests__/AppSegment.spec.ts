@@ -63,5 +63,7 @@ describe('AppSegment', () => {
       },
     })
     expect(w.text()).toContain('짐 목록과 반입 기준이 달라져요.')
+    const described = w.get('fieldset').attributes('aria-describedby')!
+    expect(w.get(`#${described}`).text()).toBe('짐 목록과 반입 기준이 달라져요.')
   })
 })
