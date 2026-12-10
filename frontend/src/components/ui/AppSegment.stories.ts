@@ -31,3 +31,8 @@ export const TwoOptions: Story = { args: { modelValue: 'INTERNATIONAL' } }
 export const ThreeOptions: Story = {
   args: { label: '어디에 넣나요?', options: locations, modelValue: 'CHECKED' },
 }
+
+/** Segment option {interaction=disabled}: 바꿀 수 없을 때(공용 짐 준비 방법, figma-map 741:8746) */
+export const Disabled: Story = {
+  args: { label: '어디에 넣나요?', options: locations, modelValue: 'CHECKED', disabled: true },
+}

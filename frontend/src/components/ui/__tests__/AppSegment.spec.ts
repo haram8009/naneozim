@@ -47,6 +47,13 @@ describe('AppSegment', () => {
     expect(radio(segment('DOMESTIC'), '국내').element.checked).toBe(true)
   })
 
+  it('잠기면 칸을 고를 수 없다', () => {
+    const w = mount(AppSegment, {
+      props: { label: '어떻게 준비하나요?', options, modelValue: 'DOMESTIC', disabled: true },
+    })
+    expect(radio(w as ReturnType<typeof segment>, '국제').attributes('disabled')).toBeDefined()
+  })
+
   it('안내 글이 있으면 칸 아래에 보인다', () => {
     const w = mount(AppSegment, {
       props: {
