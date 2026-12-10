@@ -8,7 +8,7 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 
 - **경로:** 모두 `/api`로 시작한다. 아래 표에서는 `/api`를 생략하고, 여행방 ID는 `{t}`로 쓴다. 짐과 지출은 여행방 아래에 둔다(`/trips/{t}/items/{id}`, `/trips/{t}/expenses/{id}`).
 - **인증:** 카카오 로그인 후 세션 쿠키([ADR 0003](../decisions/adr/0003-session-cookie-over-jwt.md)). 로그인이 없으면 401 `UNAUTHENTICATED`. 바꾸는 요청(POST·PUT·PATCH·DELETE)은 `XSRF-TOKEN` 쿠키 값을 `X-XSRF-TOKEN` 헤더로 보낸다. 로그인한 요청에서 없거나 틀리면 403 `FORBIDDEN`. 로그인이 없으면 CSRF 검사보다 먼저 401 `UNAUTHENTICATED`.
-- **운영 주소(명세 밖):** `GET /actuator/health`는 배포 뒤 확인용으로 로그인 없이 `{ status }`만 준다. 그 밖의 `/actuator/**`는 로그인이 없으면 401, 있으면 403 `FORBIDDEN`. 프론트는 부르지 않는다.
+- **운영 주소(명세 밖):** `GET /actuator/health`는 배포 뒤 확인용으로 로그인 없이 200 `{ "status": "UP" }`, 내려가 있으면 503 `{ "status": "DOWN" }`만 준다(이 주소만 `ErrorResponse`가 아니다). 그 밖의 `/actuator/**`는 로그인이 없으면 401, 있으면 403 `FORBIDDEN`. 프론트는 부르지 않는다.
 - **멤버 확인:** 경로의 `{t}`에서 한 번 확인한다. 짐·지출이 그 여행방 것인지도 확인한다.
 - **없음과 권한 없음:**
   - 멤버가 아닌 여행방은 404 `TRIP_NOT_FOUND`

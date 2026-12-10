@@ -80,6 +80,18 @@ class OpenApiContractTest {
     passes(get("/test-anything"));
   }
 
+  @Test
+  void 헬스_체크는_GET의_200_503만_명세_밖으로_둔다() {
+    passes(get("/actuator/health").param("as", "up"));
+    passes(get("/actuator/health").param("as", "down"));
+  }
+
+  @Test
+  void 헬스_체크_주소라도_그_밖의_응답은_ErrorResponse여야_한다() {
+    fails(post("/actuator/health"), "ErrorResponse");
+    fails(get("/actuator/health").param("as", "teapot"), "명세에 없는 주소");
+  }
+
   private void passes(RequestBuilder request) {
     assertThatCode(() -> mvc.perform(request).andExpect(matchesSpec())).doesNotThrowAnyException();
   }
@@ -121,6 +133,20 @@ class OpenApiContractTest {
     @PostMapping("/not-in-spec")
     ResponseEntity<Object> notInSpecError() {
       return ResponseEntity.status(404).body(Map.of("code", "NOT_FOUND", "message", "없어요."));
+    }
+
+    @GetMapping("/actuator/health")
+    ResponseEntity<Object> health(@RequestParam String as) {
+      return switch (as) {
+        case "up" -> ResponseEntity.ok(Map.of("status", "UP"));
+        case "down" -> ResponseEntity.status(503).body(Map.of("status", "DOWN"));
+        default -> ResponseEntity.status(418).body(Map.of("status", "?"));
+      };
+    }
+
+    @PostMapping("/actuator/health")
+    ResponseEntity<Object> healthPost() {
+      return ResponseEntity.status(403).body(Map.of("error", "no"));
     }
 
     @GetMapping("/test-anything")
