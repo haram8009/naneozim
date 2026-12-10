@@ -1,15 +1,15 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
-import { RouterLink, useRoute, useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { ApiError, api, call } from '@/api/client'
 import type { components } from '@/api/schema'
-import chevronRight from '@/assets/icons/chevron-right.svg'
-import AppIcon from '@/components/AppIcon.vue'
 import ConfirmSheet from '@/components/ConfirmSheet.vue'
 import ItemForm, { type ItemFormValue } from '@/components/ItemForm.vue'
+import PageHeader from '@/components/PageHeader.vue'
 import { useMyItems } from '@/composables/useMyItems'
 import { useTripErrorHandler } from '@/composables/useTripErrorHandler'
 import { useToastStore } from '@/stores/useToastStore'
+import { isValidItemForm } from '@/utils/itemForm'
 import { gramsFromKgInput, kgInput } from '@/utils/format'
 import { withObjectParticle } from '@/utils/josa'
 
@@ -90,17 +90,7 @@ const changes = computed<Omit<UpdateItemRequest, 'version'>>(() => {
   }
 })
 
-const valid = computed(() => {
-  const { name, quantity, weightKg } = form.value
-  const length = name.trim().length
-  return (
-    length >= 1 &&
-    length <= 20 &&
-    Number.isInteger(quantity) &&
-    Number(quantity) >= 1 &&
-    !Number.isNaN(gramsFromKgInput(weightKg))
-  )
-})
+const valid = computed(() => isValidItemForm(form.value))
 
 function handleItemError(error: unknown) {
   if (error instanceof ApiError && error.code === 'ITEM_VERSION_CONFLICT' && error.latest) {
@@ -159,16 +149,11 @@ const deleteBody = computed(() =>
 </script>
 
 <template>
-  <header class="flex h-14 items-center gap-1 px-2" :inert="confirmingDelete">
-    <RouterLink
-      :to="{ name: 'my-items', params: { tripId } }"
-      aria-label="뒤로"
-      class="flex size-11 items-center justify-center text-ink"
-    >
-      <AppIcon :src="chevronRight" class="size-6 rotate-180" />
-    </RouterLink>
-    <h1 class="text-20 font-bold text-ink">짐 수정</h1>
-  </header>
+  <PageHeader
+    title="짐 수정"
+    :back="{ name: 'my-items', params: { tripId } }"
+    :inert="confirmingDelete"
+  />
   <main v-if="item" class="flex flex-col gap-6 px-5 pt-4 pb-safe-6" :inert="confirmingDelete">
     <ItemForm
       v-model="form"
