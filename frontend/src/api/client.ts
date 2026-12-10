@@ -70,5 +70,7 @@ export async function call<T>(
 
 /** 카카오 로그인으로 보내는 주소. 로그인 뒤 `redirect`(같은 사이트의 경로)로 돌아온다. */
 export function loginUrl(redirect: string): string {
-  return `/api/auth/kakao/login?redirect=${encodeURIComponent(redirect)}`
+  const path = '/auth/kakao/login' satisfies keyof paths
+  const query = { redirect } satisfies NonNullable<paths[typeof path]['get']['parameters']['query']>
+  return `/api${path}?${new URLSearchParams(query)}`
 }
