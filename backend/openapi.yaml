@@ -4,7 +4,7 @@ info:
   version: 0.1.0
   description: |
     12/18 범위 계약. 설계와 이유는 docs/plan/api.md, 용어는 GLOSSARY.md를 따른다.
-    이 파일이 원본이다. 백엔드 인터페이스·DTO와 프론트 타입은 여기서 생성한다.
+    이 파일이 원본이다. 프론트 타입은 여기서 생성하고, 백엔드는 계약 테스트로 이 파일에 맞춘다.
 servers:
   - url: /api
 security:
