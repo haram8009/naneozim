@@ -1,3 +1,10 @@
+const kg = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 1 })
+
+/** 그램(`weightG`)을 화면의 kg로. 소수 한 자리, 딱 떨어지면 정수. */
+export function formatKg(weightG: number): string {
+  return `${kg.format(weightG / 1000)} kg`
+}
+
 function parts(date: string) {
   const [, month, day] = date.split('-').map(Number)
   return { month: month!, day: day! }

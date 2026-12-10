@@ -1,5 +1,18 @@
 import { describe, expect, it } from 'vitest'
-import { formatTripDates } from '../format'
+import { formatKg, formatTripDates } from '../format'
+
+describe('formatKg', () => {
+  it('그램을 소수 한 자리 kg로 바꾼다', () => {
+    expect(formatKg(400)).toBe('0.4 kg')
+    expect(formatKg(1400)).toBe('1.4 kg')
+    expect(formatKg(1250)).toBe('1.3 kg')
+  })
+
+  it('딱 떨어지면 소수점을 쓰지 않는다', () => {
+    expect(formatKg(1000)).toBe('1 kg')
+    expect(formatKg(0)).toBe('0 kg')
+  })
+})
 
 describe('formatTripDates', () => {
   it('같은 달이면 끝 날짜에 달을 쓰지 않는다', () => {
