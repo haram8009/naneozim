@@ -92,7 +92,7 @@ describe('내 짐 추가', () => {
     expect(router.currentRoute.value.fullPath).toBe('/trips/42/my-items')
   })
 
-  it('넣은 무게·수량·위치와 필수 분류를 함께 보낸다', async () => {
+  it('NT15 넣은 무게·수량·위치와 필수 분류를 함께 보낸다', async () => {
     const bodies = capturePost()
     const { wrapper } = await open()
     await field(wrapper, '이름').setValue('여행자 보험 증서')
@@ -119,6 +119,8 @@ describe('내 짐 추가', () => {
     expect(wrapper.text()).not.toContain(notice)
     await radio(wrapper, '필수').setValue(true)
     expect(wrapper.text()).toContain(notice)
+    await radio(wrapper, '개인').setValue(true)
+    expect(wrapper.text()).not.toContain(notice)
   })
 
   it('이름이 비었거나 무게가 숫자가 아니면 추가할 수 없다', async () => {
