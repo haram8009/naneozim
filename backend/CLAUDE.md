@@ -5,7 +5,7 @@ Spring Boot 4.1 · Java 21 · Gradle(Kotlin DSL). 루트 `CLAUDE.md`와 [협업 
 ## 계약
 
 - **`openapi.yaml`이 API 계약이다.** 프론트는 여기서 타입을 생성하고, 백엔드 컨트롤러·DTO는 손으로 쓴다. DTO는 그 패키지의 `api` 계층(공용 오류는 `common.error`)에 명세 스키마 이름 그대로 레코드로 둔다. 로그인 사용자는 `@AuthenticationPrincipal LoginUser`로 받는다.
-- 코드가 명세와 맞는지는 계약 검사가 본다: `IntegrationTest`의 MockMvc가 모든 응답의 상태 코드와 본문을 `openapi.yaml`과 대조하고, 다르면 `./gradlew check`가 실패한다(`support/OpenApiContract`). 테스트에서만 쓰는 컨트롤러는 `/test-`로 시작하는 주소에 둔다. 구현하지 않은 주소는 404 `NOT_FOUND`다.
+- 코드가 명세와 맞는지는 계약 검사가 본다: `IntegrationTest`의 MockMvc가 모든 응답의 상태 코드와 본문을 `openapi.yaml`과 대조하고, 다르면 `./gradlew check`가 실패한다(`support/OpenApiContract`). 테스트에서만 쓰는 컨트롤러는 `/test-`로 시작하는 주소에 둔다. 명세 밖 운영 주소는 헬스 체크(`/actuator/health`, 로그인 없이 열림) 하나다. 배포는 [infra/README.md](../infra/README.md). 구현하지 않은 주소는 404 `NOT_FOUND`다.
 - API를 바꿀 때는 `openapi.yaml`을 먼저 고치고(사람 확인) 그다음 코드와 테스트를 고친다. 명세를 바꿔야 하면 혼자 바꾸지 않는다. 프론트와의 계약이라 [결정 대기](../docs/decisions/open.md)에 쓰고 묻는다.
 - 주소는 `/api`(`server.servlet.context-path`)이고 버전은 붙이지 않는다.
 
@@ -18,10 +18,10 @@ Spring Boot 4.1 · Java 21 · Gradle(Kotlin DSL). 루트 `CLAUDE.md`와 [협업 
 
 ## 오류
 
-- 모든 4xx·5xx는 `{ code, message, latest? }`. `code`는 `ErrorCode` enum(명세의 16개)만 쓴다. 목록과 경우별 message는 [api.md 오류 코드](../docs/plan/api.md#오류-코드).
+- 모든 4xx·5xx는 `{ code, message }`. 409 중 일부만 `latest`를 더하고, 그 타입은 operation마다 명세에 있다(`ItemConflictResponse` 등). `code`는 `ErrorCode` enum(명세의 16개)만 쓴다. 목록과 경우별 message는 [api.md 오류 코드](../docs/plan/api.md#오류-코드).
 - 멤버가 아닌 방, 남의 개인 짐은 **404**(없는 것과 같은 응답). 보이지만 권한이 없으면 **403**.
 - 동시 수정 충돌은 409와 `latest`. 짐·지출은 `version`(낙관적 락), 참여는 `trip` 행 잠금, 지출 등록은 `Idempotency-Key` UNIQUE.
-- 오류는 `ApiException.of`·`withMessage`·`conflict`로 던진다. DB 제약·락 예외(UNIQUE 위반, `@Version` 충돌)는 `application`에서 `ApiException`으로 바꾼다. 새면 500 `INTERNAL_ERROR`가 된다. 이 예외는 커밋할 때 메서드 밖에서 나므로 try 안에서 `flush`하거나 `version`을 직접 비교한다. PostgreSQL은 제약 위반 뒤 그 트랜잭션에서 다시 읽을 수 없으니, 중복 키는 `INSERT … ON CONFLICT DO NOTHING` 뒤 조회한다. `latest`에는 조립기가 만든 응답 DTO만 넣는다.
+- 오류는 `ApiException.of`·`withMessage`·`conflict`로 던진다. DB 제약·락 예외(UNIQUE 위반, `@Version` 충돌)는 `application`에서 `ApiException`으로 바꾼다. 새면 500 `INTERNAL_ERROR`가 된다. 이 예외는 커밋할 때 메서드 밖에서 나므로 try 안에서 `flush`하거나 `version`을 직접 비교한다. PostgreSQL은 제약 위반 뒤 그 트랜잭션에서 다시 읽을 수 없으니, 중복 키는 `INSERT … ON CONFLICT DO NOTHING` 뒤 조회한다. `latest`에는 조립기가 부른 사람 기준으로 만든 응답 DTO만 넣고, 부른 사람이 볼 수 없는 것(비멤버의 방, 남의 개인 짐: 없는 ID와 같은 404)은 `version` 비교보다 먼저 거른다. 순서가 바뀌면 409의 `latest`로 비공개 짐이 샌다(ADR 0004). 담당자·등록자 같은 역할의 403은 `version` 비교 뒤에 둔다. 공용 짐 체크 경쟁에서 진 사람은 403이 아니라 409와 `latest`를 받아야 한다(api.md 공용 짐).
 
 ## DB
 
