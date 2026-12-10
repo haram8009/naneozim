@@ -44,12 +44,14 @@ const choosingEnd = computed(() => open.value && step.value === 'end' && draftEn
 const lineFull = computed(
   () => shownStart.value !== null && (choosingEnd.value || shownEnd.value !== null),
 )
+/** 오류는 닫혀 있을 때만 보인다. 열어서 다시 고르는 동안에는 빨갛게 두지 않는다. */
+const invalid = computed(() => !!props.error && !open.value)
 /** 출발·종료 칸과 점. 고를 차례인 쪽(active)은 파랗게, 지난 출발일(failed)은 빨갛게. */
 const sides = computed(() =>
   (['출발', '종료'] as const).map((label) => {
     const date = label === '출발' ? shownStart.value : shownEnd.value
     const active = open.value && (label === '출발' ? step.value === 'start' : choosingEnd.value)
-    const failed = label === '출발' && !!props.error
+    const failed = label === '출발' && invalid.value
     const dot = failed
       ? 'border-danger bg-danger'
       : active
@@ -134,7 +136,7 @@ onBeforeUnmount(() => {
     <span :id="`${id}-label`" class="text-14 font-bold text-ink">언제 가나요?</span>
     <div
       class="flex flex-col rounded-md border"
-      :class="error ? 'border-danger' : open ? 'border-brand' : 'border-line-control'"
+      :class="invalid ? 'border-danger' : open ? 'border-brand' : 'border-line-control'"
     >
       <button
         type="button"
@@ -142,6 +144,7 @@ onBeforeUnmount(() => {
         :aria-controls="`${id}-calendar`"
         ref="toggleButton"
         :aria-describedby="error ? `${id}-error` : undefined"
+        :aria-invalid="invalid"
         class="flex h-24.5 items-center px-1.5 text-left"
         @click="open ? hide() : show()"
       >
@@ -250,7 +253,11 @@ onBeforeUnmount(() => {
               />
               <span v-if="picked(date)" class="absolute size-10 rounded-pill bg-brand" />
               <span class="relative">{{ Number(date.slice(8)) }}</span>
-              <span v-if="date === today" class="absolute bottom-1 size-1 rounded-pill bg-brand" />
+              <span
+                v-if="date === today"
+                class="absolute bottom-1 size-1 rounded-pill"
+                :class="picked(date) ? 'bg-on-brand' : 'bg-brand'"
+              />
             </button>
           </template>
         </div>

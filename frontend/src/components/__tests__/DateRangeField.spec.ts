@@ -71,7 +71,7 @@ describe('DateRangeField', () => {
     expect([start.value, end.value]).toEqual(['2026-12-05', '2026-12-05'])
   })
 
-  it('종료일을 고르다 출발일보다 앞선 날을 누르면 그날로 출발일을 다시 고른다', async () => {
+  it('NT02 종료일을 고르다 출발일보다 앞선 날을 누르면 그날로 출발일을 다시 고른다', async () => {
     const { start, end } = await setup()
     await pick('12월 10일 목요일', '12월 4일 금요일')
     expect(isOpen()).toBe(true)
@@ -118,5 +118,17 @@ describe('DateRangeField', () => {
     )
     expect(w.text()).toContain('출발일은 오늘이나 이후여야 해요')
     expect(toggle().attributes('aria-describedby')).toBeDefined()
+    expect(toggle().attributes('aria-invalid')).toBe('true')
+  })
+
+  it('오류가 있어도 달력을 열어 다시 고르는 동안에는 틀렸다고 표시하지 않는다', async () => {
+    await setup({
+      start: '2026-11-28',
+      end: '2026-12-03',
+      error: '출발일은 오늘이나 이후여야 해요',
+    })
+    await day('12월 5일 토요일').trigger('click')
+    expect(toggle().attributes('aria-invalid')).toBe('false')
+    expect(toggle().find('.text-danger').exists()).toBe(false)
   })
 })
