@@ -3,10 +3,14 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia } from 'pinia'
 import { createMemoryHistory } from 'vue-router'
 import { delay, http, HttpResponse } from 'msw'
+import type { components } from '@/api/schema'
 import App from '@/App.vue'
 import { createAppRouter } from '@/router'
 import { server } from '@/mocks/server'
 import { goToLogin } from '@/router/goToLogin'
+
+type ErrorCode = components['schemas']['ErrorCode']
+type ErrorResponse = components['schemas']['ErrorResponse']
 
 vi.mock('@/router/goToLogin', () => ({ goToLogin: vi.fn<(path: string) => void>() }))
 
@@ -25,9 +29,11 @@ async function open(path: string) {
   return { router, wrapper }
 }
 
-function homeFails(status: number, code: string, message: string) {
+function homeFails(status: number, code: ErrorCode, message: string) {
   server.use(
-    http.get('*/api/trips/:tripId', () => HttpResponse.json({ code, message }, { status })),
+    http.get('*/api/trips/:tripId', () =>
+      HttpResponse.json({ code, message } satisfies ErrorResponse, { status }),
+    ),
   )
 }
 
