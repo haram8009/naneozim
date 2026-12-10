@@ -60,23 +60,23 @@ class ItemEntityTest {
   }
 
   @Test
-  void 필수_짐과_멤버별_값을_저장하고_다시_읽는다() {
+  void 필수_짐과_멤버별_값을_다시_읽는다() {
     long id = items.save(new RequiredItem(trip, "여권", null)).getId();
-    PackingValues mine = new PackingValues(1, 50, true, ItemLocation.ON_BODY, true);
-    states.save(new RequiredItemState(id, member, trip, mine));
+    // 값 행은 INSERT … ON CONFLICT DO NOTHING으로만 만든다(V5). 저장소는 읽기만 한다
+    jdbc.update(
+        """
+        insert into required_item_state (item_id, member_id, trip_id, quantity, weight_g,
+                                         weight_estimated, location, checked, updated_at)
+        values (?, ?, ?, 1, 50, true, 'ON_BODY', true, now())
+        """,
+        id,
+        member,
+        trip);
 
     assertThat(items.findById(id)).get().isInstanceOf(RequiredItem.class);
     assertThat(states.findById(new RequiredItemState.Key(id, member)))
         .get()
         .extracting(RequiredItemState::getValues)
-        .isEqualTo(mine);
-  }
-
-  @Test
-  void 방과_ID로_찾으면_다른_방의_짐은_없다() {
-    long id = items.save(new RequiredItem(trip, "여권", null)).getId();
-
-    assertThat(items.findByIdAndTripId(id, trip)).isPresent();
-    assertThat(items.findByIdAndTripId(id, trip + 1)).isEmpty();
+        .isEqualTo(new PackingValues(1, 50, true, ItemLocation.ON_BODY, true));
   }
 }

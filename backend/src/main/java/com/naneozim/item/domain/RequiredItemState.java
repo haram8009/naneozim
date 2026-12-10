@@ -27,13 +27,6 @@ public class RequiredItemState {
 
   protected RequiredItemState() {}
 
-  public RequiredItemState(long itemId, long memberId, long tripId, PackingValues values) {
-    this.id = new Key(itemId, memberId);
-    this.tripId = tripId;
-    this.values = values;
-    this.updatedAt = Instant.now();
-  }
-
   @PreUpdate
   void touch() {
     updatedAt = Instant.now();
