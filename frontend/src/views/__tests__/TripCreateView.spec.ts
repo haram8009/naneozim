@@ -84,6 +84,13 @@ describe('여행방 만들기', () => {
     expect(submit(w).attributes('disabled')).toBeDefined()
   })
 
+  it('국내·국제는 화살표로 오갈 수 있게 한 라디오 묶음이다', async () => {
+    const { w } = await open()
+    const name = radio(w, '국내').attributes('name')
+    expect(name).toBeTruthy()
+    expect(radio(w, '국제').attributes('name')).toBe(name)
+  })
+
   it('NT01 모두 넣고 만들면 다듬은 값을 보내고 만든 방의 홈으로 간다', async () => {
     const bodies = capturePost()
     const { router, w } = await open()

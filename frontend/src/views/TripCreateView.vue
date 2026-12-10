@@ -100,9 +100,13 @@ const field =
             :key="option.value"
             class="flex flex-1 cursor-pointer items-center justify-center rounded-sm text-16 font-medium text-muted has-checked:bg-paper has-checked:font-bold has-checked:text-ink has-focus-visible:outline-2 has-focus-visible:outline-brand"
           >
-            <input v-model="form.route" type="radio" :value="option.value" class="sr-only" />{{
-              option.label
-            }}
+            <input
+              v-model="form.route"
+              type="radio"
+              :name="`${id}-route`"
+              :value="option.value"
+              class="sr-only"
+            />{{ option.label }}
           </label>
         </div>
         <p class="text-14 text-muted">짐 목록과 반입 기준이 달라져요.</p>
