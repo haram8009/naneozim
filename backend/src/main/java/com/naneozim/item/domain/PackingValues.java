@@ -15,4 +15,22 @@ public record PackingValues(
     @Column(name = "weight_g") Integer weightG,
     @Column(name = "weight_estimated") boolean weightEstimated,
     @Enumerated(EnumType.STRING) @Column(name = "location", length = 20) ItemLocation location,
-    @Column(name = "checked") boolean checked) {}
+    @Column(name = "checked") boolean checked) {
+
+  /** 새 품목의 예상 무게로 바꾼다. 맞는 품목이 없으면(null) 비운다. 직접 넣은 무게는 그대로(log 12/10 짐 이름 바꾸기). */
+  public PackingValues withEstimate(Integer estimateG) {
+    return weightG != null && !weightEstimated
+        ? this
+        : new PackingValues(quantity, estimateG, estimateG != null, location, checked);
+  }
+
+  /** null이 아닌 값만 바꾼다. 무게를 넣으면 예상 무게가 아니다. */
+  public PackingValues with(Integer quantity, Integer weightG, ItemLocation location) {
+    return new PackingValues(
+        quantity != null ? quantity : this.quantity,
+        weightG != null ? weightG : this.weightG,
+        weightG == null && weightEstimated,
+        location != null ? location : this.location,
+        checked);
+  }
+}

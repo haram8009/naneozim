@@ -39,12 +39,20 @@ public class SharedItem extends Item {
     return ItemCategory.SHARED;
   }
 
+  public void changeValues(PackingValues values) {
+    this.values = values;
+  }
+
   public PackingValues getValues() {
     return values;
   }
 
   public Long getAssigneeMemberId() {
     return assigneeMemberId;
+  }
+
+  public void changeNeedsPurchase(boolean needsPurchase) {
+    this.needsPurchase = needsPurchase;
   }
 
   public boolean isNeedsPurchase() {
