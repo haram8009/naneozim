@@ -6,7 +6,7 @@ import brandMark from '@/assets/brand-mark.svg'
 <template>
   <header class="flex h-14 items-center px-5">
     <p class="flex items-center gap-2 text-20 font-bold text-ink">
-      <img :src="brandMark" alt="" width="34" height="22" />
+      <img :src="brandMark" alt="" width="28" height="28" />
       나너짐
     </p>
   </header>
