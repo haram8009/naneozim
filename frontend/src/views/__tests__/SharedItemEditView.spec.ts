@@ -200,6 +200,16 @@ describe('내 짐에서 연 공용 짐 수정', () => {
     expect(router.currentRoute.value.fullPath).toBe('/trips/42/my-items')
   })
 
+  it('저장하는 사이 지워진 짐이면 토스트를 띄우고 내 짐으로 돌아간다', async () => {
+    patchFails(404, { code: 'ITEM_NOT_FOUND', message: '짐을 찾을 수 없어요.' })
+    const { router, wrapper } = await open(fromMyItems)
+    await field(wrapper, '무엇을 가져가나요?').setValue('드라이기')
+    await button(wrapper, '저장하기')!.trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[role="status"]').text()).toBe('짐을 찾을 수 없어요.')
+    expect(router.currentRoute.value.fullPath).toBe('/trips/42/my-items')
+  })
+
   it('짐을 찾을 수 없으면 토스트를 띄우고 내 짐으로 돌아간다', async () => {
     const { router, wrapper } = await open('/trips/42/shared-items/999?from=my-items')
     expect(wrapper.get('[role="status"]').text()).toBe('짐을 찾을 수 없어요.')
@@ -210,7 +220,10 @@ describe('내 짐에서 연 공용 짐 수정', () => {
 describe('공용 짐 위치 칸', () => {
   it('평소에는 기내와 위탁 두 칸이다', async () => {
     const { wrapper } = await open()
-    expect(wrapper.findAll('label').map((l) => l.text())).not.toContain('몸에 지님')
+    const place = wrapper
+      .findAll('fieldset')
+      .find((f) => f.get('legend').text() === '어디에 넣나요?')!
+    expect(place.findAll('label').map((l) => l.text())).toEqual(['기내', '위탁'])
   })
 
   it('지금 위치가 몸에 지님이면 셋째 칸으로 고른 채 보인다', async () => {

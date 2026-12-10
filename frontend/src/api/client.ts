@@ -73,6 +73,7 @@ export async function call<T>(
 /**
  * 짐 버전 충돌(409 `ITEM_VERSION_CONFLICT`)의 최신 짐. 아니면 null.
  * `latest`는 operation마다 모양이 달라 unknown으로 받으므로 짐 충돌의 타입으로 좁히는 곳을 여기 하나로 둔다.
+ * 이 code는 명세의 `ItemConflict` 응답(짐 수정·체크·담당, 짐을 단 지출 등록)에만 오고 그때 `latest`는 짐이다.
  */
 export function itemConflictLatest(error: unknown): ItemConflictLatest | null {
   if (!(error instanceof ApiError) || error.code !== 'ITEM_VERSION_CONFLICT') return null
