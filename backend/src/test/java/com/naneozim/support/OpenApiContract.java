@@ -12,6 +12,7 @@ import io.swagger.v3.parser.OpenAPIV3Parser;
 import io.swagger.v3.parser.core.models.ParseOptions;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -28,7 +29,8 @@ import org.springframework.test.web.servlet.ResultMatcher;
  *   <li>모든 operation에 공통인 오류(CSRF 403, 없는 주소·메서드 404·405, 500)는 operation마다 적지 않으므로(log 12/09) 본문이
  *       {@code ErrorResponse}인지만 본다.
  *   <li>명세에 없는 주소: 오류(401·403·404·405)만 되고 본문은 {@code ErrorResponse}다. 성공하면 틀림.
- *   <li>{@code /test-}로 시작하는 주소는 테스트에서만 쓰는 컨트롤러라 보지 않는다.
+ *   <li>{@code /test-}로 시작하는 주소는 테스트에서만 쓰는 컨트롤러라 보지 않는다. 운영 주소 {@code GET /actuator/health}의
+ *       200·503도 명세 밖이라 보지 않는다.
  * </ul>
  *
  * <p>요청은 보지 않는다. 일부러 잘못된 요청(400, CSRF 없음)을 보내는 테스트가 있고, 지키려는 것은 서버의 응답이기 때문이다.
@@ -37,6 +39,15 @@ public final class OpenApiContract implements ResultMatcher {
 
   private static final String SPEC = "openapi.yaml";
   private static final String TEST_ONLY_PREFIX = "/test-";
+
+  /**
+   * 명세에 없는 운영 주소(프론트가 부르지 않는다): 배포 뒤 확인용 헬스 체크. GET의 200(UP)·503(DOWN)만 Actuator 본문 그대로 두고, 그 밖의
+   * 응답은 명세에 없는 주소처럼 본다.
+   */
+  private static final String HEALTH_PATH = "/actuator/health";
+
+  private static final Set<Integer> HEALTH_STATUSES = Set.of(200, 503);
+
   private static final Set<Integer> COMMON_ERRORS = Set.of(403, 404, 405, 500);
   private static final Set<Integer> UNKNOWN_PATH_ERRORS = Set.of(401, 403, 404, 405);
 
@@ -60,10 +71,15 @@ public final class OpenApiContract implements ResultMatcher {
     MockHttpServletRequest request = result.getRequest();
     MockHttpServletResponse response = result.getResponse();
     String path = request.getRequestURI().substring(request.getContextPath().length());
+    int status = response.getStatus();
     if (path.startsWith(TEST_ONLY_PREFIX)) {
       return;
     }
-    int status = response.getStatus();
+    if (path.equals(HEALTH_PATH)
+        && request.getMethod().equals("GET")
+        && HEALTH_STATUSES.contains(status)) {
+      return;
+    }
     String body = body(response);
     Request.Method method = Request.Method.valueOf(request.getMethod());
 
@@ -139,10 +155,43 @@ public final class OpenApiContract implements ResultMatcher {
             .formatted(method, path, status, reason, body));
   }
 
+  /**
+   * 명세를 읽어 {@code $ref}와 {@code allOf}를 모두 풀어 합친다(409 본문처럼 {@code allOf}로 이은 스키마를 한 덩어리로 봐야 추가 속성을
+   * 막을 수 있다). 합칠 때 {@code nullable: true} + {@code allOf: [$ref]}로 적은 필드의 {@code nullable}이
+   * 사라지므로(#65), 합치기 전 명세에서 그런 필드를 찾아 되살린다.
+   */
   private static OpenAPI parse() {
+    OpenAPI api = read(true);
+    OpenAPI raw = read(false);
+    for (Map.Entry<String, Schema> component : raw.getComponents().getSchemas().entrySet()) {
+      Map<String, Schema> properties = component.getValue().getProperties();
+      if (properties == null) {
+        continue;
+      }
+      for (Map.Entry<String, Schema> property : properties.entrySet()) {
+        Schema<?> field = property.getValue();
+        if (Boolean.TRUE.equals(field.getNullable()) && field.getAllOf() != null) {
+          property(api, component.getKey(), property.getKey()).setNullable(true);
+        }
+      }
+    }
+    return api;
+  }
+
+  private static Schema<?> property(OpenAPI api, String schema, String field) {
+    Schema<?> merged = api.getComponents().getSchemas().get(schema);
+    if (merged == null
+        || merged.getProperties() == null
+        || !merged.getProperties().containsKey(field)) {
+      throw new IllegalStateException(schema + "." + field + "를 합친 명세에서 찾을 수 없다");
+    }
+    return merged.getProperties().get(field);
+  }
+
+  private static OpenAPI read(boolean mergeAllOf) {
     ParseOptions options = new ParseOptions();
     options.setResolve(true);
-    options.setResolveFully(true);
+    options.setResolveFully(mergeAllOf);
     OpenAPI api = new OpenAPIV3Parser().read(SPEC, null, options);
     if (api == null) {
       throw new IllegalStateException(SPEC + "를 읽을 수 없다");
