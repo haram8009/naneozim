@@ -67,6 +67,22 @@ describe('사이트 진입', () => {
     )
   })
 
+  it('NT81 로그인 실패로 돌아왔어도 이미 로그인돼 있으면 마지막 방 홈을 열고 토스트를 띄운다', async () => {
+    meResponds({ lastTripId: 42 })
+    const { router, wrapper } = await open('/?loginError')
+    expect(router.currentRoute.value.fullPath).toBe('/trips/42')
+    expect(wrapper.get('[role="status"]').text()).toBe(
+      '카카오 로그인에 실패했어요. 다시 시도해 주세요.',
+    )
+  })
+
+  it('네트워크가 끊기면 다시 시도 안내를 띄우고 만들기 처음 화면을 연다', async () => {
+    server.use(http.get('*/api/me', () => HttpResponse.error()))
+    const { router, wrapper } = await open('/')
+    expect(router.currentRoute.value.fullPath).toBe('/trips/new')
+    expect(wrapper.get('[role="status"]').text()).toBe('잠시 후 다시 시도해 주세요.')
+  })
+
   it('내 정보를 못 불러오면 서버 문구를 토스트로 띄우고 만들기 처음 화면을 연다', async () => {
     meResponds({ code: 'INTERNAL_ERROR', message: '잠시 후 다시 시도해 주세요.' }, 500)
     const { router, wrapper } = await open('/')
