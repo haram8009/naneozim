@@ -52,6 +52,11 @@ function homesByTrip(failTripId?: number) {
   )
 }
 
+/** 공용 짐 칸에서 이름으로 줄을 찾는다. */
+function row(w: VueWrapper, name: string) {
+  return w.findAll('li').find((li) => li.text().includes(name))
+}
+
 describe('여행방 홈', () => {
   it('여행 이름, 날짜와 인원, D-day를 보여 준다', async () => {
     const { wrapper } = await open('/trips/42')
@@ -59,6 +64,51 @@ describe('여행방 홈', () => {
     expect(hero).toContain('도쿄 여행')
     expect(hero).toContain('12월 13일 – 16일 · 4명')
     expect(hero).toContain('D-3')
+  })
+
+  it('공용 짐 머리글에 챙긴 수를 보여 준다', async () => {
+    const { wrapper } = await open('/trips/42')
+    expect(wrapper.get('h2').text()).toBe('공용 짐')
+    expect(wrapper.text()).toContain('3/8 챙김')
+  })
+
+  it('안 챙긴 공용 짐은 가져가는 사람에 따라 다르게 보인다', async () => {
+    const { wrapper } = await open('/trips/42')
+    expect(row(wrapper, '멀티탭')!.text()).toContain('예상 0.4 kg')
+    expect(row(wrapper, '멀티탭')!.text()).toContain('가져갈 사람 없음')
+    expect(row(wrapper, '110V 어댑터')!.text()).toContain('0.1 kg')
+    expect(row(wrapper, '110V 어댑터')!.text()).toContain('나')
+    expect(row(wrapper, '헤어드라이어')!.text()).toContain('0.6 kg · 아직 안 챙김')
+    expect(row(wrapper, '헤어드라이어')!.text()).toContain('하람')
+  })
+
+  it('챙긴 공용 짐은 접혀 있다가 누르면 펼쳐진다', async () => {
+    const { wrapper } = await open('/trips/42')
+    const toggle = wrapper.findAll('button').find((b) => b.text().startsWith('챙긴 짐'))!
+    expect(toggle.text()).toContain('3')
+    expect(toggle.attributes('aria-expanded')).toBe('false')
+    expect(row(wrapper, '포켓 와이파이')).toBeUndefined()
+
+    await toggle.trigger('click')
+
+    expect(toggle.attributes('aria-expanded')).toBe('true')
+    expect(row(wrapper, '포켓 와이파이')!.text()).toContain('0.2 kg')
+    expect(row(wrapper, '세면도구')!.text()).toContain('0.8 kg · 챙김')
+  })
+
+  it('무게를 모르는 짐은 무게 없이 보여 준다', async () => {
+    server.use(
+      http.get('*/api/trips/:tripId', async ({ params }) => {
+        const { mockTripHome } = await import('@/mocks/handlers')
+        const home = mockTripHome(Number(params.tripId))
+        home.sharedItems[3] = { ...home.sharedItems[3]!, weightG: null }
+        return HttpResponse.json(home)
+      }),
+    )
+    const { wrapper } = await open('/trips/42')
+    const text = row(wrapper, '헤어드라이어')!.text()
+    expect(text).toContain('아직 안 챙김')
+    expect(text).not.toContain('kg')
   })
 
   it('출발한 날부터는 D-day를 보여 주지 않는다', async () => {
@@ -83,6 +133,7 @@ describe('여행방 홈', () => {
     )
     const { wrapper } = await open('/trips/42')
     expect(wrapper.text()).not.toContain('도쿄 여행')
+    expect(wrapper.find('h2').exists()).toBe(false)
     expect(wrapper.get('nav').text()).toContain('여행방')
   })
 

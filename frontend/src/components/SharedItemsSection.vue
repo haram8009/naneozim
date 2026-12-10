@@ -1,0 +1,95 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import type { components } from '@/api/schema'
+import chevronRight from '@/assets/icons/chevron-right.svg'
+import AppIcon from './AppIcon.vue'
+import MemberAvatar from './MemberAvatar.vue'
+import SharedItemRow, { type SharedItemOwner } from './SharedItemRow.vue'
+
+type Home = components['schemas']['TripHomeResponse']
+type Item = components['schemas']['ItemResponse']
+
+/** 홈의 공용 짐 칸(Figma 여행방 홈 1127:6040, 챙긴 짐 펼침 1127:6334). */
+const props = defineProps<{
+  items: Item[]
+  progress: Home['sharedProgress']
+  members: Home['members']
+  myMemberId: number
+}>()
+
+const expanded = ref(false)
+
+const unchecked = computed(() => props.items.filter((item) => !item.checked))
+const checked = computed(() => props.items.filter((item) => item.checked))
+const percent = computed(() =>
+  props.progress.totalCount === 0
+    ? 0
+    : Math.round((props.progress.checkedCount / props.progress.totalCount) * 100),
+)
+
+function member(memberId: number) {
+  const index = props.members.findIndex((m) => m.memberId === memberId)
+  return index === -1 ? null : { name: props.members[index]!.name, colorIndex: index }
+}
+
+function ownerOf(item: Item): SharedItemOwner {
+  const found = item.assigneeMemberId === null ? null : member(item.assigneeMemberId)
+  if (!found) return { kind: 'none' }
+  return { kind: item.assigneeMemberId === props.myMemberId ? 'me' : 'other', ...found }
+}
+
+/** 챙긴 짐을 가져간 사람들. 한 번씩만. */
+const checkedOwners = computed(() => {
+  const ids = [...new Set(checked.value.map((item) => item.assigneeMemberId))]
+  return ids.flatMap((id) => (id === null ? [] : (member(id) ?? [])))
+})
+</script>
+
+<template>
+  <section aria-labelledby="shared-items-title">
+    <div class="flex items-center justify-between gap-3 pb-3">
+      <h2 id="shared-items-title" class="text-20 font-bold text-ink">공용 짐</h2>
+      <span class="text-14 font-medium text-ink-2">
+        {{ progress.checkedCount }}/{{ progress.totalCount }} 챙김
+      </span>
+    </div>
+    <div class="h-1.5 overflow-hidden rounded-pill bg-surface">
+      <div class="h-full rounded-pill bg-brand" :style="{ width: `${percent}%` }" />
+    </div>
+    <ul class="mt-1.5">
+      <SharedItemRow v-for="item in unchecked" :key="item.id" :item="item" :owner="ownerOf(item)" />
+    </ul>
+    <template v-if="checked.length > 0">
+      <button
+        type="button"
+        class="mt-6.5 flex h-13 w-full items-center gap-2.5 rounded-md border border-line bg-paper px-3.5"
+        :aria-expanded="expanded"
+        aria-controls="shared-items-checked"
+        @click="expanded = !expanded"
+      >
+        <span class="text-16 font-bold text-ink">챙긴 짐</span>
+        <span class="text-16 font-bold text-muted">{{ checked.length }}</span>
+        <span class="flex flex-1 justify-end -space-x-1.5">
+          <MemberAvatar
+            v-for="owner in checkedOwners"
+            :key="owner.colorIndex"
+            :name="owner.name"
+            :color-index="owner.colorIndex"
+            class="ring-2 ring-paper"
+          />
+        </span>
+        <AppIcon :src="chevronRight" class="size-4.5 rotate-90 text-muted" />
+      </button>
+      <ul v-show="expanded" id="shared-items-checked" class="mt-1.5">
+        <template v-if="expanded">
+          <SharedItemRow
+            v-for="item in checked"
+            :key="item.id"
+            :item="item"
+            :owner="ownerOf(item)"
+          />
+        </template>
+      </ul>
+    </template>
+  </section>
+</template>
