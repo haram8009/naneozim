@@ -11,7 +11,7 @@
 - **지우기:** 짐과 지출은 행을 지운다. 멤버는 지우지 않고 `left_at`만 적는다(지출과 정산에 남아야 하므로).
 - **단위:** 무게는 g 정수, 금액은 원 정수(`bigint`), 날짜는 `date`, 시각은 `timestamptz`.
 - **ID:** `bigint`. 테이블마다 시퀀스를 두고 증가 폭을 JPA `allocationSize`(50)와 맞춘다. 배치 insert를 쓰기 위해서다([ADR 0002](../decisions/adr/0002-postgresql.md)). `user`는 PostgreSQL 예약어라 `app_user`로 쓴다.
-- **동시 요청:** 참여·나가기·방장 넘기기는 `trip` 행을 잠근다. `item`과 `expense`는 `version`으로 낙관적 락을 건다.
+- **동시 요청:** 참여·나가기·방장 넘기기와 필수 짐의 멤버별 값 행 만들기(필수 짐 추가, 개인→필수, 참여)는 `trip` 행을 잠근다. `item`과 `expense`는 `version`으로 낙관적 락을 건다.
 
 ## ERD
 

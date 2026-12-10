@@ -1,0 +1,115 @@
+package com.naneozim.item.application;
+
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * 기본 목록 만들기(S5, NT14). 노선과 박 수로 기본 목록 틀(packing_template)을 골라 짐을 만든다. 방 만들기(#22)와 참여(#24)가 부른다.
+ *
+ * <p>수량은 base + 박당 × 박 수이고 0이면 만들지 않는다(당일치기). 무게는 품목의 예상 무게, 위치는 위탁이다. 위탁 허용량이 0이면 기내(#28), 위험 품목이면
+ * 위치를 비우는 것(#30)은 뒤 이슈에서 덧붙인다.
+ */
+@Service
+public class DefaultItemList {
+
+  /** 이 방의 노선과 박 수에 맞는 틀. :category로 분류를 고른다. 12/18에는 숙소 유형별 틀을 쓰지 않는다(log 12/02 숙소 유형 입력). */
+  private static final String TEMPLATE =
+      """
+      from packing_template t
+      join catalog_item c on c.id = t.catalog_item_id
+      join trip tr on tr.id = :tripId
+      where t.category = :category
+        and (t.route is null or t.route = tr.route)
+        and t.lodging_type is null
+        and t.base_quantity + t.per_night_quantity * (tr.end_date - tr.start_date) > 0
+      """;
+
+  private final JdbcClient jdbc;
+
+  DefaultItemList(JdbcClient jdbc) {
+    this.jdbc = jdbc;
+  }
+
+  /** 방을 만들 때: 공용 짐과 필수 짐은 방에 하나씩, 방장에게는 필수 짐 값과 개인 짐. */
+  @Transactional
+  public void createForTrip(long tripId, long hostMemberId) {
+    jdbc.sql(
+            """
+            insert into item (trip_id, category, name, catalog_item_id, quantity, weight_g,
+                              weight_estimated, location, needs_purchase, checked, version,
+                              created_at, updated_at)
+            select :tripId, 'SHARED', c.name, c.id,
+                   t.base_quantity + t.per_night_quantity * (tr.end_date - tr.start_date),
+                   c.default_weight_g, true, 'CHECKED', false, false, 0, now(), now()
+            """
+                + TEMPLATE
+                + " order by t.sort_order")
+        .param("tripId", tripId)
+        .param("category", "SHARED")
+        .update();
+    jdbc.sql(
+            """
+            insert into item (trip_id, category, name, catalog_item_id, version, created_at, updated_at)
+            select :tripId, 'REQUIRED', c.name, c.id, 0, now(), now()
+            """
+                + TEMPLATE
+                + " order by t.sort_order")
+        .param("tripId", tripId)
+        .param("category", "REQUIRED")
+        .update();
+    createForNewMember(tripId, hostMemberId);
+  }
+
+  /**
+   * 멤버가 처음 참여할 때: 모든 필수 짐의 값과 개인 짐 기본 목록. 다시 참여한 멤버에게 부르면 개인 짐이 두 벌 생기므로 그때는 {@link
+   * #createRequiredStates}만 부른다. 참여 트랜잭션 안에서만 부른다(값 행을 만들 때 trip 행을 잠근다).
+   */
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void createForNewMember(long tripId, long memberId) {
+    createRequiredStates(tripId, memberId);
+    jdbc.sql(
+            """
+            insert into item (trip_id, category, name, catalog_item_id, owner_member_id, quantity,
+                              weight_g, weight_estimated, location, visible, checked, version,
+                              created_at, updated_at)
+            select :tripId, 'PERSONAL', c.name, c.id, :memberId,
+                   t.base_quantity + t.per_night_quantity * (tr.end_date - tr.start_date),
+                   c.default_weight_g, true, 'CHECKED', false, false, 0, now(), now()
+            """
+                + TEMPLATE
+                + " order by t.sort_order")
+        .param("tripId", tripId)
+        .param("memberId", memberId)
+        .param("category", "PERSONAL")
+        .update();
+  }
+
+  /**
+   * 그 멤버에게 이 방 모든 필수 짐의 값 행을 만든다. 이미 있는 행과 체크는 덮어쓰지 않는다(data-model required_item_state). 새 값은 수량 1,
+   * 품목의 예상 무게(품목이 없으면 비움), 위탁, 체크 안 함. 트랜잭션 안에서만 부르고, 필수 짐 추가와 겹치지 않게 trip 행을 잠근다.
+   */
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void createRequiredStates(long tripId, long memberId) {
+    // 필수 짐 추가와 같은 trip 행 잠금으로 순서를 정한다. 잠그지 않으면 서로의 커밋 전 행을 못 봐 값 행이 빠진다
+    jdbc.sql("select id from trip where id = :tripId for update")
+        .param("tripId", tripId)
+        .query(Long.class)
+        .single();
+    jdbc.sql(
+            """
+            insert into required_item_state (item_id, member_id, trip_id, quantity, weight_g,
+                                             weight_estimated, location, checked, updated_at)
+            select i.id, :memberId, i.trip_id, 1, c.default_weight_g, c.id is not null,
+                   'CHECKED', false, now()
+            from item i
+            left join catalog_item c on c.id = i.catalog_item_id
+            where i.trip_id = :tripId and i.category = 'REQUIRED'
+            on conflict (item_id, member_id) do nothing
+            """)
+        .param("tripId", tripId)
+        .param("memberId", memberId)
+        .update();
+  }
+}
