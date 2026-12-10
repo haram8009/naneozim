@@ -1,12 +1,7 @@
 name: Frontend
 
 on:
-  pull_request:
-    paths:
-      - 'frontend/**'
-      - 'backend/openapi.yaml'
-      - '.github/workflows/frontend.yml'
-      - '.gitattributes'
+  workflow_call:
   push:
     branches: [main]
     paths:
