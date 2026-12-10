@@ -13,7 +13,7 @@ tools: Read, Grep, Glob, Bash
 ## 계약
 
 1. **생성 타입:** 요청·응답 타입을 `frontend/src/api/schema.d.ts`의 `components['schemas'][…]`·`paths[…]`에서 가져오는가. 같은 모양을 손으로 다시 정의하거나 `any`·`as`로 넘기지 않았나. `schema.d.ts`를 손으로 고치지 않았나.
-2. **명세 변경:** `backend/openapi.yaml`이 바뀌었으면 이슈나 log.md에 근거가 있고 `schema.d.ts`를 다시 생성해 같이 커밋했나. 근거 없는 변경은 지적한다(백엔드와의 계약).
+2. **명세 변경:** `backend/openapi.yaml`이 바뀌었으면 이슈나 log.md에 근거가 있나. `schema.d.ts`는 커밋하지 않는다(CI·로컬에서 생성). 근거 없는 변경은 지적한다(백엔드와의 계약).
 3. **호출:** 경로는 `/api/...` 상대 경로. 메서드, 경로 변수, 쿼리, 본문 필드가 명세의 operation과 같은가. 목록은 `{ items: [...] }`로 받는가. 날짜는 `YYYY-MM-DD`, 시각은 오프셋 포함, 금액은 원 정수, 무게는 `weightG` 그램 정수로 보내고 kg 변환은 화면에서만 하는가.
 4. **보는 사람 기준:** 서버가 주지 않는 값(남의 비공개 짐 이름, 남의 `checked`, 남의 반입 판정)을 화면이 기대하거나 다른 응답에서 짜 맞추지 않는가([ADR 0004](../../docs/decisions/adr/0004-viewer-scoped-responses.md)).
 

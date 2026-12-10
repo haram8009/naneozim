@@ -29,6 +29,9 @@ coverage
 
 *.tsbuildinfo
 
+# backend/openapi.yaml에서 생성한다 (pnpm api:generate)
+src/api/schema.d.ts
+
 .eslintcache
 
 # Cypress

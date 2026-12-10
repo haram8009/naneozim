@@ -58,7 +58,7 @@ gh issue view <번호> --json number,title,body,milestone,labels
 - 가짜 응답: handlers.ts에 더할 operation과 예시 데이터
 - 토큰: 새로 필요한 Figma 변수 → @theme 이름
 - 테스트: 화면 상태·계산·상호작용 · NT 번호 · 오류 경우
-- PR 나누기: PR마다 범위와 예상 줄 수 (400줄 이하, schema.d.ts·잠금 파일 제외). 앞 PR은 `Refs #<번호>`, 마지막 PR이 `Closes #<번호>`
+- PR 나누기: PR마다 범위와 예상 줄 수 (400줄 이하, 잠금 파일 제외). 앞 PR은 `Refs #<번호>`, 마지막 PR이 `Closes #<번호>`
 - 근거만 적고 넘어간 것: 항목 — 근거(log 12/03 …)
 - 확인 필요 (Figma를 못 본 경우): 항목
 ```
