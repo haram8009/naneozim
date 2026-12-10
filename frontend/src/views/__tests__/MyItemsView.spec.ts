@@ -5,6 +5,7 @@ import { createMemoryHistory } from 'vue-router'
 import { delay, http, HttpResponse } from 'msw'
 import type { components } from '@/api/schema'
 import App from '@/App.vue'
+import ProgressBar from '@/components/ProgressBar.vue'
 import { createAppRouter } from '@/router'
 import { mockMyItems } from '@/mocks/handlers'
 import { server } from '@/mocks/server'
@@ -212,6 +213,21 @@ describe('내 짐 · 내 가방 칸', () => {
     expect(text).toContain('16.2 / 15 kg')
     expect(text).toContain('1.2 kg 넘음')
     expect(text.match(/넘음/g)).toHaveLength(1)
+  })
+
+  it('허용량을 넘은 줄의 막대는 끝까지 채워 넘음으로 칠한다', async () => {
+    const body: MyItemsResponse = mockMyItems()
+    body.bag = { cabinTotalG: 600, checkedTotalG: 16200, cabinOverG: 0, checkedOverG: 1200 }
+    myItemsAre(body)
+    const { wrapper } = await open()
+    const bars = wrapper
+      .findAllComponents(ProgressBar)
+      .filter((bar) => bagCard(wrapper).element.contains(bar.element))
+      .map((bar) => ({ value: bar.props('value'), tone: bar.props('tone') }))
+    expect(bars).toEqual([
+      { value: expect.closeTo(8.57, 2), tone: 'brand' },
+      { value: 100, tone: 'danger' },
+    ])
   })
 
   it('허용량을 넣지 않았으면 허용량 넣기 안내를 보여 준다', async () => {
