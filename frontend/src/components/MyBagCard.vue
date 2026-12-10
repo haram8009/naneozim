@@ -8,6 +8,7 @@ type Schemas = components['schemas']
 /**
  * 내 짐 맨 위 '내 가방' 칸(Figma 1127:4922, 허용량 없음 1122:8361).
  * '허용량 수정 ›'·'허용량 넣기'는 S18에서 누르게 한다(log 12/10 '내 짐 화면 범위').
+ * 그때 `RouterLink`로 바꾸고, 한 줄 글자인 '허용량 수정 ›'에는 `min-h-11`로 44px 누르는 영역을 준다.
  */
 const props = defineProps<{
   baggage: Schemas['BaggageResponse'] | null
@@ -17,29 +18,27 @@ const props = defineProps<{
 const rows = computed(() => {
   const { baggage, bag } = props
   if (!baggage || baggage.noFlight) return []
-  return [
+  const lines = [
     {
       label: '기내',
       totalG: bag.cabinTotalG,
-      limitG: baggage.cabinAllowanceG ?? 0,
+      limitG: baggage.cabinAllowanceG,
       overG: bag.cabinOverG,
     },
     {
       label: '위탁',
       totalG: bag.checkedTotalG,
-      limitG: baggage.checkedAllowanceG ?? 0,
+      limitG: baggage.checkedAllowanceG,
       overG: bag.checkedOverG,
     },
-  ].map((row) => ({
-    ...row,
+  ]
+  // 항공편이 있으면 허용량은 둘 다 온다(api.md). 비어 온 줄은 그리지 않는다.
+  return lines.flatMap(({ limitG, ...line }) => {
+    if (limitG === null) return []
     // 허용량이 0kg인 줄은 짐이 있으면 가득, 없으면 빈 막대.
-    percent:
-      row.limitG === 0
-        ? row.totalG > 0
-          ? 100
-          : 0
-        : Math.min(100, (row.totalG / row.limitG) * 100),
-  }))
+    const ratio = limitG === 0 ? Number(line.totalG > 0) : line.totalG / limitG
+    return [{ ...line, limitG, percent: Math.min(100, ratio * 100) }]
+  })
 })
 </script>
 

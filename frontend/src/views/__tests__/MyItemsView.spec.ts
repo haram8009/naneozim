@@ -145,7 +145,7 @@ describe('내 짐 · 종류별', () => {
 describe('내 짐 · 맨 위 요약', () => {
   it('챙긴 짐 수와 퍼센트(소수점 버림), 확정 전 칩을 보여 준다', async () => {
     const { wrapper } = await open()
-    const summary = wrapper.get('[aria-labelledby="my-items-progress"]')
+    const summary = wrapper.get('[aria-labelledby="packing-progress"]')
     expect(summary.text()).toContain('챙긴 짐 · 55%')
     expect(summary.text()).toContain('5 / 9')
     expect(summary.text()).toContain('확정 전')
@@ -157,7 +157,7 @@ describe('내 짐 · 맨 위 요약', () => {
     body.confirmedAt = '2026-12-10T09:00:00Z'
     myItemsAre(body)
     const { wrapper } = await open()
-    const text = wrapper.get('[aria-labelledby="my-items-progress"]').text()
+    const text = wrapper.get('[aria-labelledby="packing-progress"]').text()
     expect(text).toContain('확정함')
     expect(text).not.toContain('확정 전')
   })
@@ -167,7 +167,7 @@ describe('내 짐 · 맨 위 요약', () => {
     body.items = []
     myItemsAre(body)
     const { wrapper } = await open()
-    const text = wrapper.get('[aria-labelledby="my-items-progress"]').text()
+    const text = wrapper.get('[aria-labelledby="packing-progress"]').text()
     expect(text).toContain('0 / 0')
     expect(text).not.toContain('%')
   })
@@ -212,6 +212,21 @@ describe('내 짐 · 내 가방 칸', () => {
     expect(text).toContain("비행기를 안 타면 '허용량 넣기'에서 '항공편 없음'을 골라요.")
     expect(text).not.toContain('허용량 수정')
     expect(text).not.toContain('기내')
+  })
+
+  it('허용량이 비어 온 줄은 그리지 않는다', async () => {
+    const body: MyItemsResponse = mockMyItems()
+    body.baggage = {
+      noFlight: false,
+      cabinAllowanceG: null,
+      checkedAllowanceG: 15000,
+      bagWeightG: 0,
+    }
+    myItemsAre(body)
+    const { wrapper } = await open()
+    const text = bagCard(wrapper).text()
+    expect(text).not.toContain('기내')
+    expect(text).toContain('3.5 / 15 kg')
   })
 
   it('항공편 없음이면 막대 대신 한 줄을 보여 준다', async () => {

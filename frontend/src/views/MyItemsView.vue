@@ -57,8 +57,8 @@ const sections = computed(() => {
       </RouterLink>
     </div>
     <template v-if="myItems">
-      <section aria-labelledby="my-items-progress" class="flex flex-col gap-2">
-        <p id="my-items-progress" class="text-14 text-muted">
+      <section aria-labelledby="packing-progress" class="flex flex-col gap-2">
+        <p id="packing-progress" class="text-14 text-muted">
           챙긴 짐<template v-if="progress.total > 0"> · {{ progress.percent }}%</template>
         </p>
         <div class="flex items-end justify-between gap-3">
