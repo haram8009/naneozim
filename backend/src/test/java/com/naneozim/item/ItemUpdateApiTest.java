@@ -93,6 +93,7 @@ class ItemUpdateApiTest {
   void 공용_짐_규칙() throws Exception {
     long shared = create(kakaoMinji, "{\"category\":\"SHARED\",\"name\":\"멀티탭\"}");
     long personal = create(kakaoHaram, "{\"category\":\"PERSONAL\",\"name\":\"양말\"}");
+    long required = create(kakaoHaram, "{\"category\":\"REQUIRED\",\"name\":\"여권\"}");
 
     expect400(shared, "{\"version\":0,\"category\":\"PERSONAL\"}", "공용 짐은 분류를 바꿀 수 없어요.");
     expect400(personal, "{\"version\":0,\"category\":\"SHARED\"}", "공용 짐은 분류를 바꿀 수 없어요.");
@@ -100,8 +101,110 @@ class ItemUpdateApiTest {
     expect400(personal, "{\"version\":0,\"needsPurchase\":true}", "공용 짐에서만 할 수 있어요.");
     expect400(shared, "{\"version\":0,\"location\":\"ON_BODY\"}", "입력한 내용을 다시 확인해 주세요.");
     expect400(personal, "{\"version\":0,\"name\":\"  \"}", "입력한 내용을 다시 확인해 주세요.");
+    expect400(required, "{\"version\":0,\"visible\":true}", "입력한 내용을 다시 확인해 주세요.");
     expect400(personal, "{\"name\":\"양말\"}", "입력한 내용을 다시 확인해 주세요.");
     expect400(personal, "{\"version\":0,\"quantity\":0}", "입력한 내용을 다시 확인해 주세요.");
+  }
+
+  @Test
+  @DisplayName("NT15 필수 짐의 내 값을 바꾸면 내 값만 바뀌고 version은 그대로다")
+  void 필수_짐_내_값() throws Exception {
+    long id = create(kakaoMinji, "{\"category\":\"REQUIRED\",\"name\":\"여권\"}");
+
+    update(kakaoHaram, id, "{\"version\":0,\"quantity\":2,\"weightG\":30,\"location\":\"ON_BODY\"}")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.quantity").value(2))
+        .andExpect(jsonPath("$.weightG").value(30))
+        .andExpect(jsonPath("$.weightEstimated").value(false))
+        .andExpect(jsonPath("$.location").value("ON_BODY"))
+        .andExpect(jsonPath("$.version").value(0));
+
+    assertThat(states(id)).containsExactly(haram + " 2 30 f ON_BODY", minji + " 1 50 t CHECKED");
+  }
+
+  @Test
+  void 필수_짐의_409_latest는_부른_사람의_값이다() throws Exception {
+    long id = create(kakaoMinji, "{\"category\":\"REQUIRED\",\"name\":\"여권\",\"quantity\":3}");
+    update(kakaoMinji, id, "{\"version\":0,\"name\":\"신분증\"}").andExpect(status().isOk());
+
+    update(kakaoHaram, id, "{\"version\":0,\"quantity\":2}")
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.latest.name").value("신분증"))
+        .andExpect(jsonPath("$.latest.quantity").value(1))
+        .andExpect(jsonPath("$.latest.weightG").value(20));
+  }
+
+  @Test
+  void 다른_방의_짐은_고칠_수_없다() throws Exception {
+    TripFixtures fixtures = new TripFixtures(jdbc);
+    long otherTrip = fixtures.trip();
+    long kakaoOther = 50_000 + trip * 10 + 8;
+    fixtures.member(otherTrip, fixtures.user(kakaoOther), "준호", null);
+    long others =
+        jdbc.queryForObject(
+            """
+            insert into item (trip_id, category, name, quantity, weight_estimated, checked,
+                              needs_purchase, version, created_at, updated_at)
+            values (?, 'SHARED', '텐트', 1, false, false, false, 0, now(), now()) returning id
+            """,
+            Long.class,
+            otherTrip);
+
+    update(kakaoHaram, others, "{\"version\":0,\"name\":\"내꺼\"}")
+        .andExpect(status().isNotFound())
+        .andExpect(jsonPath("$.code").value("ITEM_NOT_FOUND"));
+    assertThat(jdbc.queryForObject("select name from item where id = ?", String.class, others))
+        .isEqualTo("텐트");
+  }
+
+  @Test
+  @DisplayName("NT15 민지가 필수 짐 이름을 바꾸면 모두에게 바뀌고 예상 무게만 새 품목을 따른다")
+  void 필수_짐_이름() throws Exception {
+    long id = create(kakaoMinji, "{\"category\":\"REQUIRED\",\"name\":\"여권\"}");
+    update(kakaoHaram, id, "{\"version\":0,\"weightG\":45}").andExpect(status().isOk());
+
+    update(kakaoMinji, id, "{\"version\":0,\"name\":\"신분증\"}")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.name").value("신분증"))
+        .andExpect(jsonPath("$.weightG").value(20))
+        .andExpect(jsonPath("$.version").value(1));
+
+    assertThat(states(id)).containsExactly(haram + " 1 45 f CHECKED", minji + " 1 20 t CHECKED");
+  }
+
+  @Test
+  @DisplayName("NT15 개인 짐을 필수 짐으로 바꾸면 내 값은 그대로 옮기고 다른 멤버에게 기본값이 생긴다")
+  void 개인에서_필수로() throws Exception {
+    long id =
+        create(kakaoHaram, "{\"category\":\"PERSONAL\",\"name\":\"여권\",\"location\":\"ON_BODY\"}");
+
+    update(kakaoHaram, id, "{\"version\":0,\"category\":\"REQUIRED\",\"quantity\":2}")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.category").value("REQUIRED"))
+        .andExpect(jsonPath("$.quantity").value(2))
+        .andExpect(jsonPath("$.location").value("ON_BODY"))
+        .andExpect(jsonPath("$.visible").isEmpty())
+        .andExpect(jsonPath("$.version").value(1));
+
+    assertThat(states(id)).containsExactly(haram + " 2 50 t ON_BODY", minji + " 1 50 t CHECKED");
+    update(kakaoMinji, id, "{\"version\":1,\"quantity\":3}").andExpect(status().isOk());
+  }
+
+  @Test
+  @DisplayName("NT15 필수 짐을 개인 짐으로 바꾸면 내 값으로 내 비공개 짐이 되고 다른 멤버의 값은 사라진다")
+  void 필수에서_개인으로() throws Exception {
+    long id = create(kakaoMinji, "{\"category\":\"REQUIRED\",\"name\":\"여권\"}");
+    update(kakaoHaram, id, "{\"version\":0,\"quantity\":2}").andExpect(status().isOk());
+
+    update(kakaoHaram, id, "{\"version\":0,\"category\":\"PERSONAL\"}")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.category").value("PERSONAL"))
+        .andExpect(jsonPath("$.quantity").value(2))
+        .andExpect(jsonPath("$.visible").value(false))
+        .andExpect(jsonPath("$.version").value(1));
+
+    assertThat(states(id)).isEmpty();
+    update(kakaoMinji, id, "{\"version\":1,\"quantity\":3}").andExpect(status().isNotFound());
   }
 
   @Test
@@ -158,5 +261,15 @@ class ItemUpdateApiTest {
             .with(csrf())
             .contentType(MediaType.APPLICATION_JSON)
             .content(body));
+  }
+
+  private java.util.List<String> states(long id) {
+    return jdbc.queryForList(
+        """
+        select concat_ws(' ', member_id, quantity, weight_g, weight_estimated, location)
+        from required_item_state where item_id = ? order by member_id
+        """,
+        String.class,
+        id);
   }
 }
