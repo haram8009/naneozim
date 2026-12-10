@@ -63,7 +63,11 @@ const sub = computed(() => {
       <span class="sr-only">가져갈 사람 없음</span>
     </span>
     <span v-else class="flex shrink-0 items-center gap-1.5">
-      <span class="text-14 font-bold" :class="assignee.kind === 'me' ? 'text-ink-2' : 'text-muted'">
+      <!-- 이름은 최대 10자라 360px에서 짐 이름 칸을 밀지 않게 줄인다. -->
+      <span
+        class="max-w-24 truncate text-14 font-bold"
+        :class="assignee.kind === 'me' ? 'text-ink-2' : 'text-muted'"
+      >
         {{ assignee.kind === 'me' ? '나' : assignee.name }}
       </span>
       <MemberAvatar :name="assignee.name" :color-index="assignee.colorIndex" />
