@@ -1,14 +1,26 @@
-import type { Meta, StoryObj } from '@storybook/vue3-vite'
+import type { Decorator, Meta, StoryObj } from '@storybook/vue3-vite'
+import { useRouter } from 'vue-router'
 import TripTabBar from './TripTabBar.vue'
+
+/** Storybook 라우터를 그 탭의 주소로 옮겨 켜진 탭을 보여 준다. */
+function at(path: string): Decorator {
+  return () => ({
+    setup() {
+      void useRouter().replace(path)
+    },
+    template: '<story />',
+  })
+}
 
 const meta = {
   title: 'Components/TripTabBar',
   component: TripTabBar,
-  parameters: { layout: 'fullscreen' },
+  args: { tripId: 42 },
 } satisfies Meta<typeof TripTabBar>
 
 export default meta
 type Story = StoryObj<typeof meta>
 
-/** 지금 화면의 탭이 파랗다. Storybook 라우터는 / 에 있어 어느 탭도 켜지지 않는다. */
-export const Default: Story = { args: { tripId: 42 } }
+export const Home: Story = { decorators: [at('/trips/42')] }
+export const MyItems: Story = { decorators: [at('/trips/42/my-items')] }
+export const Expenses: Story = { decorators: [at('/trips/42/expenses')] }
