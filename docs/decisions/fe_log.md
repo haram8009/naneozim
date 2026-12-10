@@ -17,4 +17,4 @@
 | 글꼴 | Noto Sans KR 400·500·700을 Google Fonts에서 불러온다 | `frontend/index.html` |
 | API 호출 | `openapi-fetch`로 생성 타입(`paths`)을 건 호출을 쓰고 `call()`로 본문을 꺼낸다. 실패는 `ApiError(status, code, message, latest)`로 던지고, 오류 형식이 아니거나 네트워크가 끊기면 `INTERNAL_ERROR`와 api.md의 문구를 쓴다 | `frontend/src/api/client.ts` |
 | 라우트 | `/`는 화면 없이 `GET /me`로 보낼 곳을 고른다(방 있음 → `/trips/:tripId`, 없음·401 → `/trips/new`). 그 밖의 오류는 서버 message를 토스트로 띄우고 만들기 처음 화면으로 보낸다. 초대는 `/invites/:token`, 모르는 주소는 `/`로 보낸다 | `frontend/src/router/` |
-| 토스트 | 한 번에 하나, 4초. 새 문구가 오면 바꾸고 시간을 다시 센다. 알림 영역(`role="status"`)은 비어 있어도 늘 둔다 | `frontend/src/stores/useToastStore.ts`, `frontend/src/components/AppToast.vue` |
+| 토스트 | 한 번에 하나, 4초. 새 문구가 오면 바꾸고 시간을 다시 센다. 알림 영역(`role="status"`)은 비어 있어도 늘 둔다. 로그인 실패로 돌아온 진입에서는 다른 오류 문구로 덮지 않는다. 폭은 Figma 토스트를 읽기 전까지 Tailwind 기본 `max-w-md`(28rem)로 둔다 | `frontend/src/stores/useToastStore.ts`, `frontend/src/components/AppToast.vue` |

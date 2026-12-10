@@ -58,6 +58,15 @@ describe('사이트 진입', () => {
     expect(router.currentRoute.value.query).not.toHaveProperty('loginError')
   })
 
+  it('NT81 로그인 실패로 돌아온 뒤 내 정보까지 못 불러와도 로그인 실패 문구를 남긴다', async () => {
+    meResponds({ code: 'INTERNAL_ERROR', message: '잠시 후 다시 시도해 주세요.' }, 500)
+    const { router, wrapper } = await open('/?loginError')
+    expect(router.currentRoute.value.fullPath).toBe('/trips/new')
+    expect(wrapper.get('[role="status"]').text()).toBe(
+      '카카오 로그인에 실패했어요. 다시 시도해 주세요.',
+    )
+  })
+
   it('내 정보를 못 불러오면 서버 문구를 토스트로 띄우고 만들기 처음 화면을 연다', async () => {
     meResponds({ code: 'INTERNAL_ERROR', message: '잠시 후 다시 시도해 주세요.' }, 500)
     const { router, wrapper } = await open('/')

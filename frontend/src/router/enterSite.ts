@@ -11,7 +11,8 @@ export const LOGIN_ERROR_MESSAGE = '카카오 로그인에 실패했어요. 다�
  */
 export async function enterSite(to: RouteLocationNormalized): Promise<RouteLocationRaw> {
   const toast = useToastStore()
-  if ('loginError' in to.query) toast.show(LOGIN_ERROR_MESSAGE)
+  const loginFailed = 'loginError' in to.query
+  if (loginFailed) toast.show(LOGIN_ERROR_MESSAGE)
 
   try {
     const { lastTripId } = await call(api.GET('/me'))
@@ -20,7 +21,8 @@ export async function enterSite(to: RouteLocationNormalized): Promise<RouteLocat
     }
   } catch (error) {
     if (!(error instanceof ApiError)) throw error
-    if (error.code !== 'UNAUTHENTICATED') toast.show(error.message)
+    // 토스트는 하나뿐이라, 로그인 실패 안내를 서버 오류 문구로 덮지 않는다.
+    if (error.code !== 'UNAUTHENTICATED' && !loginFailed) toast.show(error.message)
   }
   return { name: 'trip-create' }
 }
