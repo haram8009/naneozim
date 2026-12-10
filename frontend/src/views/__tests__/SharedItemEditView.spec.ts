@@ -11,6 +11,7 @@ import { server } from '@/mocks/server'
 
 type Item = components['schemas']['ItemResponse']
 type UpdateItemRequest = components['schemas']['UpdateItemRequest']
+type TripHomeResponse = components['schemas']['TripHomeResponse']
 
 vi.mock('@/router/goToLogin', () => ({ goToLogin: vi.fn<(path: string) => void>() }))
 
@@ -24,6 +25,12 @@ async function open(path = '/trips/42/shared-items/4') {
   await router.isReady()
   await flushPromises()
   return { router, wrapper }
+}
+
+function homeIs(change: (home: TripHomeResponse) => void) {
+  const home: TripHomeResponse = mockTripHome(42)
+  change(home)
+  server.use(http.get('*/api/trips/:tripId', () => HttpResponse.json(home)))
 }
 
 function field(w: VueWrapper, label: string) {
@@ -156,5 +163,48 @@ describe('공용 짐 수정', () => {
     const { router, wrapper } = await open('/trips/42/shared-items/999')
     expect(wrapper.get('[role="status"]').text()).toBe('짐을 찾을 수 없어요.')
     expect(router.currentRoute.value.fullPath).toBe('/trips/42')
+  })
+})
+
+describe('공용 짐 삭제', () => {
+  it('가져갈 사람이 있으면 시트에 담당자를 알리고, 지우면 홈으로 돌아간다', async () => {
+    const deleted: string[] = []
+    server.use(
+      http.delete('*/api/trips/:tripId/items/:itemId', ({ params }) => {
+        deleted.push(String(params.itemId))
+        return new HttpResponse(null, { status: 204 })
+      }),
+    )
+    const { router, wrapper } = await open()
+    await button(wrapper, '공용 짐 삭제')!.trigger('click')
+    const sheet = wrapper.get('[role="dialog"]')
+    expect(sheet.text()).toContain('헤어드라이어를 지울까요?')
+    expect(sheet.text()).toContain('모두의 목록에서 사라져요. 담당자는 하람이에요.')
+    await button(wrapper, '지우기')!.trigger('click')
+    await flushPromises()
+    expect(deleted).toEqual(['4'])
+    expect(router.currentRoute.value.fullPath).toBe('/trips/42')
+  })
+
+  it('가져갈 사람이 없으면 담당자를 말하지 않는다', async () => {
+    const { wrapper } = await open('/trips/42/shared-items/1')
+    await button(wrapper, '공용 짐 삭제')!.trigger('click')
+    const text = wrapper.get('[role="dialog"]').text()
+    expect(text).toContain('모두의 목록에서 사라져요.')
+    expect(text).not.toContain('담당자')
+  })
+
+  it('구매 지출이 있는 짐은 공용 짐 삭제가 없다', async () => {
+    homeIs((home) => {
+      home.sharedItems[3]!.purchaseExpense = {
+        expenseId: 1,
+        payerName: '하람',
+        amountWon: 30000,
+        canDelete: true,
+      }
+    })
+    const { wrapper } = await open()
+    expect(button(wrapper, '저장하기')).toBeDefined()
+    expect(button(wrapper, '공용 짐 삭제')).toBeUndefined()
   })
 })
