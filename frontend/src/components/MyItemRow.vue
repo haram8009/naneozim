@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import type { components } from '@/api/schema'
 import { formatItemWeight } from '@/utils/format'
-import PackCheckBox from './PackCheckBox.vue'
+import ItemCheckBox from './ItemCheckBox.vue'
 
 type Item = components['schemas']['ItemResponse']
 
@@ -12,7 +12,7 @@ const locationLabel: Record<NonNullable<Item['location']>, string> = {
   ON_BODY: '몸에 지님',
 }
 
-/** 내 짐 목록의 한 줄. 상자 · 이름 · '위치 · 무게'. 체크(S8)와 수정(S7)은 그 이슈에서 붙인다. */
+/** 내 짐 목록의 한 줄. 상자 · 이름 · '위치 · 무게'. 체크는 S8, 눌러서 수정하기는 내 짐 수정 PR에서 붙인다. */
 const props = defineProps<{ item: Item }>()
 
 const sub = computed(() => {
@@ -26,7 +26,7 @@ const sub = computed(() => {
 
 <template>
   <li class="flex min-h-16 items-center gap-3 py-2">
-    <PackCheckBox :checked="item.checked" />
+    <ItemCheckBox :checked="item.checked" />
     <span class="flex min-w-0 flex-1 flex-col">
       <span
         class="text-16 font-bold wrap-break-word"

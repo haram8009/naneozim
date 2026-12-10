@@ -1,14 +1,14 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { mockMyItems } from '@/mocks/handlers'
-import PackRow from './PackRow.vue'
+import MyItemRow from './MyItemRow.vue'
 
 const items = mockMyItems().items.map(({ item }) => item)
 
 const meta = {
-  title: 'Components/PackRow',
-  component: PackRow,
+  title: 'Components/MyItemRow',
+  component: MyItemRow,
   decorators: [() => ({ template: '<ul class="px-5"><story /></ul>' })],
-} satisfies Meta<typeof PackRow>
+} satisfies Meta<typeof MyItemRow>
 
 export default meta
 type Story = StoryObj<typeof meta>

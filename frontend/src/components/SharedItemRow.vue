@@ -5,7 +5,7 @@ import { formatItemWeight } from '@/utils/format'
 import plus from '@/assets/icons/plus.svg'
 import AppIcon from './AppIcon.vue'
 import MemberAvatar from './MemberAvatar.vue'
-import PackCheckBox from './PackCheckBox.vue'
+import ItemCheckBox from './ItemCheckBox.vue'
 
 export type SharedItemOwner =
   | { kind: 'none' }
@@ -30,7 +30,7 @@ const sub = computed(() => {
 <template>
   <li class="flex min-h-16 items-center gap-3 py-2">
     <!-- 남의 짐은 상자를 숨기되 자리는 남겨 이름 줄을 맞춘다. -->
-    <PackCheckBox :checked="item.checked" :class="owner.kind === 'other' && 'invisible'" />
+    <ItemCheckBox :checked="item.checked" :class="owner.kind === 'other' && 'invisible'" />
     <span class="flex min-w-0 flex-1 flex-col">
       <span
         class="text-16 font-bold wrap-break-word"
