@@ -187,9 +187,9 @@ SQL로 직접 고친다. 처음 데이터는 Flyway로 넣는다.
 | 테이블 | 컬럼 | 비고 |
 |---|---|---|
 | `catalog_item` | id, name, default_weight_g | 품목. 반입 규칙이 없는 품목은 '검사 불필요' |
-| `catalog_alias` | alias(UNIQUE, 정규화한 이름), catalog_item_id | 짐 이름을 품목과 맞출 때 쓴다 |
+| `catalog_alias` | alias(UNIQUE, 정규화한 이름), catalog_item_id | 짐 이름을 품목과 맞출 때 쓴다. 정규화는 NFC, 공백을 모두 지움, 영문 소문자. 품목 이름도 별칭으로 넣는다 |
 | `carriage_rule` | id, catalog_item_id, route(NULL = 둘 다), location, verdict(`ALLOWED` / `FORBIDDEN` / `LIMITED`), max_quantity, volume_dependent, note, source_url, effective_date | 세부는 SP3 결과에 맞춘다. 12/18에는 `volume_dependent` 규칙이 있는 품목을 '확인 필요'로 판정한다 |
-| `packing_template` | id, route(NULL = 둘 다), lodging_type(NULL = 모두), category, catalog_item_id, base_quantity, per_night_quantity, sort_order | 12/18에는 노선으로만 고른다 |
+| `packing_template` | id, route(NULL = 둘 다), lodging_type(NULL = 모두), category, catalog_item_id, base_quantity, per_night_quantity, sort_order | 12/18에는 노선으로만 고른다. 수량은 `base_quantity + per_night_quantity × 박 수`이고, 0이면 그 품목을 만들지 않는다(당일치기) |
 
 **반입 검사 판정**(계산): 짐이 품목과 맞지 않으면 '확인 필요'. 품목에 규칙이 없으면 '검사 불필요'. 규칙이 있으면 위치·노선으로 판정하고, 개수 제한은 같은 품목(별칭 포함)의 수량을 멤버 단위로 합쳐 본다. 항공편 없음인 멤버는 검사하지 않는다.
 
