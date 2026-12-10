@@ -242,6 +242,9 @@ naneozim에서 정한 것을 날짜순으로 모은 곳이다. **제품·화면 
 | 로그인 없는 요청의 CSRF | 로그인이 없으면 CSRF 토큰이 없거나 틀려도 401 `UNAUTHENTICATED`. CSRF 403은 로그인한 요청에만 | [api.md](../plan/api.md) |
 | `GET /me`의 연 적 없는 방 | `last_opened_at`이 NULL인 방은 연 적이 있는 방보다 뒤에 두고, 그끼리는 나중에 참여한(`joined_at`) 방을 먼저 준다. 만들기·참여가 `last_opened_at`을 채우므로 NULL은 드물다 | [api.md](../plan/api.md) |
 | API 명세 방식 | `openapi.yaml`은 프론트와 맞춘 계약 문서. 프론트 타입은 여기서 생성하고, 백엔드 컨트롤러·DTO는 손으로 쓴다. 백엔드가 명세와 맞는지는 MockMvc 계약 테스트(요청·응답을 명세와 대조)가 check에서 잡는다. 테스트는 모든 응답을 대조하고 요청은 대조하지 않는다(일부러 잘못된 요청을 보내는 테스트가 있다) | [tech-stack.md](../plan/tech-stack.md), [conventions.md](../plan/conventions.md) 5장, [agent-harness.md](../plan/agent-harness.md), `backend/CLAUDE.md`, `backend/README.md`, `.claude/` be 스킬·검토자·hook |
+| SP1 HTTPS 앞단 | Cloudflare Tunnel 빠른 터널(cloudflared)을 서버에서 따로 띄우지 않고 compose의 `tunnel` profile로 둔다. Nginx는 서버 밖으로 포트를 열지 않는다. 주소는 `.env`의 `PUBLIC_ORIGIN` 하나로 다루고 카카오 Redirect URI도 여기서 만든다 | [infra/README.md](../../infra/README.md) |
+| 백엔드 배포 순서 | main의 `backend-ci`(check)가 통과하면 `backend-deploy`가 이미지를 GHCR(`latest`, 커밋 SHA)에 올리고 EC2에서 backend만 다시 띄운 뒤 헬스 체크를 기다린다. 테스트는 다시 돌리지 않는다. 헬스 체크(`/api/actuator/health`)만 로그인 없이 열고 세부와 다른 actuator 주소는 막는다 | [infra/README.md](../../infra/README.md), [api.md](../plan/api.md), `backend/CLAUDE.md` |
+| 프론트 이미지 자리 | compose의 `frontend`는 FE(#15)가 만들 이미지(80번 포트 정적 파일)의 자리만 두고 profile로 꺼 둔다. Nginx가 `/api` 밖을 그쪽으로 넘긴다 | [infra/README.md](../../infra/README.md) |
 
 ## 2026-12-10
 
@@ -250,6 +253,7 @@ naneozim에서 정한 것을 날짜순으로 모은 곳이다. **제품·화면 
 | main 머지 검사 | `CI Required`가 모든 PR의 결과를 보고한다. 코어 변경에 해당하는 프론트·백엔드 검사만 필요하고 문서만 바꾸면 빌드 없이 통과한다. OpenAPI 명세와 공통 CI 설정을 바꾸면 양쪽을 검사한다. 워크플로 머지와 검증 후 GitHub에서 `CI Required`를 main 필수 검사로 등록한다 | [ci-required.yml](../../.github/workflows/ci-required.yml) |
 | 로그인 없이 사이트 열기 | 초대 링크 없이 사이트를 연 사람이 로그인하지 않았으면(`GET /me` 401) 여행방 만들기 처음 화면을 보여 준다. '만들기'를 누를 때 카카오 로그인으로 보내고, 입력한 값은 브라우저 탭 저장소(sessionStorage)에 두었다가 돌아오면 다시 채운다. 열자마자 카카오로 보내지 않는다(로그인을 취소하면 다시 카카오로 가는 반복이 생긴다) | S3, flows, test-scenarios NT80 |
 | 로그인 실패 알림 | `/?loginError`로 돌아오면 그 화면에 토스트 '카카오 로그인에 실패했어요. 다시 시도해 주세요.'를 띄우고 주소에서 `loginError`를 지운다. 따로 화면을 두지 않는다 | S3, test-scenarios NT81 |
+| 배포 서버 | SSAFY EC2 대신 이미 있는 OCI 서버(Ampere A1, arm64, Ubuntu 26.04)에 올린다. 백엔드 이미지는 arm 러너(`ubuntu-24.04-arm`)에서 arm64로 빌드한다. 배포 secrets 이름은 `EC2_*` 대신 `DEPLOY_*` | [tech-stack.md](../plan/tech-stack.md), [infra/README.md](../../infra/README.md), [conventions.md](../plan/conventions.md), `backend-deploy.yml` |
 | 사이트 진입 대기 | 사이트 주소를 열고 `GET /me` 응답을 기다리는 동안은 흰 화면으로 둔다. 불러오는 중 표시를 두지 않는다. 느린 망에서 문제가 되면 그때 정한다 | flows |
 
 ## 기술 결정 (ADR)

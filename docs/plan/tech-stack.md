@@ -33,7 +33,7 @@
 - **백엔드:** Testcontainers로 실제 PostgreSQL을 띄워 테스트한다. 필수는 PRD의 반드시 지킬 기준이다(담당자 중복 없음, 비공개 정보 미노출, 정산 차액 합계 0, 지출 중복 등록 없음).
 - **프론트:** Vitest와 Vue Test Utils로 계산 로직과 화면 상태를 테스트한다. E2E(Playwright)는 12/18 이후로 미룬다.
 - **CI:** PR마다 GitHub Actions가 `paths` 필터로 바뀐 쪽만 테스트한다.
-- **배포:** main에 머지하면 바뀐 쪽의 이미지만 GHCR에 올리고, EC2에서 해당 서비스만 다시 띄운다(`docker compose pull <service> && up -d <service>`).
+- **배포:** main에 머지하면 바뀐 쪽의 이미지만 GHCR에 올리고, 배포 서버에서 해당 서비스만 다시 띄운다(`docker compose pull <service> && up -d <service>`).
 
 | 바뀐 곳 | 테스트 | 배포 |
 |---|---|---|
@@ -46,7 +46,7 @@
 
 ## 운영
 
-- **배포 환경:** SSAFY EC2 한 대에 Docker Compose로 Nginx, Spring, PostgreSQL을 올린다. 프론트와 API는 같은 도메인을 쓴다.
+- **배포 환경:** OCI 서버(Ampere A1, arm64) 한 대에 Docker Compose로 Nginx, Spring, PostgreSQL을 올린다. 프론트와 API는 같은 도메인을 쓴다. 구성과 서버 준비는 [infra/README.md](../../infra/README.md).
 - **도메인과 HTTPS:** 아직 정하지 않았다. 도메인은 환경변수 하나로만 다룬다. 실제 폰 테스트(SP1)와 베타는 Cloudflare Tunnel 임시 주소로 한다. 임시 주소가 바뀔 때마다 카카오 콘솔을 고쳐야 하므로 **12/11까지 도메인을 정한다.** 도메인이 정해지면 Let's Encrypt로 인증서를 받는다.
 - **백업:** 하루 한 번 `pg_dump`를 서버 밖으로 옮기고 7일치를 보관한다. 복원도 한 번 실제로 해 본다. 보관 위치는 SSAFY에서 S3를 쓸 수 있는지 확인한 뒤 정한다.
 - **모니터링:** Actuator health, JSON 로그(`docker logs`), 5xx와 정산 차액 오류는 Sentry 무료 플랜으로 알린다.
