@@ -59,19 +59,35 @@ class CatalogTest {
   }
 
   @Test
-  void 국제_기본_목록은_18개이고_여권이_필수다() {
+  void 국제_기본_목록은_19개이고_여권이_필수다() {
     assertThat(template("INTERNATIONAL"))
-        .hasSize(18)
+        .hasSize(19)
         .contains("REQUIRED 여권", "SHARED 멀티 어댑터")
         .doesNotContain("REQUIRED 신분증");
   }
 
   @Test
-  void 국내_기본_목록은_17개이고_신분증이_필수다() {
+  void 국내_기본_목록은_18개이고_신분증이_필수다() {
     assertThat(template("DOMESTIC"))
-        .hasSize(17)
+        .hasSize(18)
         .contains("REQUIRED 신분증", "SHARED 상비약", "PERSONAL 속옷")
         .doesNotContain("REQUIRED 여권", "SHARED 멀티 어댑터");
+  }
+
+  @Test
+  void 당일치기에도_기본_목록은_15개_이상이다() {
+    // 수량이 기본 + 박당 × 0 = 0인 품목은 만들지 않는다(log 12/10 당일치기 기본 목록). S5·NT14는 15~20개
+    for (String route : List.of("DOMESTIC", "INTERNATIONAL")) {
+      Integer dayTrip =
+          jdbc.queryForObject(
+              """
+              select count(*) from packing_template
+              where (route is null or route = ?) and base_quantity > 0
+              """,
+              Integer.class,
+              route);
+      assertThat(dayTrip).as(route).isBetween(15, 20);
+    }
   }
 
   private List<String> template(String route) {

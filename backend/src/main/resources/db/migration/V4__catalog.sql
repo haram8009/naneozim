@@ -124,7 +124,7 @@ FROM (VALUES
 ) AS a (alias, item_name)
 JOIN catalog_item c ON c.name = a.item_name;
 
--- 기본 목록(log 12/10 기본 목록 품목): 국제 18개, 국내 17개
+-- 기본 목록(log 12/10 기본 목록 품목): 국제 19개, 국내 18개. 당일치기는 상의·속옷·양말이 빠져 16개, 15개
 INSERT INTO packing_template (route, category, catalog_item_id, base_quantity, per_night_quantity, sort_order)
 SELECT t.route, t.category, c.id, t.base_quantity, t.per_night_quantity, t.sort_order
 FROM (VALUES
@@ -146,6 +146,7 @@ FROM (VALUES
     (NULL,            'PERSONAL', '스킨케어',      1, 0, 270),
     (NULL,            'PERSONAL', '선크림',        1, 0, 280),
     (NULL,            'PERSONAL', '보조배터리',    1, 0, 290),
-    (NULL,            'PERSONAL', '우산',          1, 0, 300)
+    (NULL,            'PERSONAL', '우산',          1, 0, 300),
+    (NULL,            'PERSONAL', '이어폰',        1, 0, 310)
 ) AS t (route, category, item_name, base_quantity, per_night_quantity, sort_order)
 JOIN catalog_item c ON c.name = t.item_name;

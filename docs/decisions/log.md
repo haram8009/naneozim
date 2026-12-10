@@ -256,10 +256,10 @@ naneozim에서 정한 것을 날짜순으로 모은 곳이다. **제품·화면 
 | 배포를 건너뛰는 조건 | 배포 워크플로는 그 커밋 뒤 main에 자기 CI가 보는 경로가 또 바뀌었을 때만 건너뛴다(그 커밋의 배포가 돈다). 끝 커밋이 아니라는 이유만으로 건너뛰면, 뒤에 다른 영역만 바꾼 커밋이 들어왔을 때 배포가 빠진다 | `backend-deploy.yml`, `frontend-deploy.yml`, [infra/README.md](../../infra/README.md) |
 | 사이트 진입 대기 | 사이트 주소를 열고 `GET /me` 응답을 기다리는 동안은 흰 화면으로 둔다. 불러오는 중 표시를 두지 않는다. 느린 망에서 문제가 되면 그때 정한다 | flows |
 | 409 응답의 `latest` 타입 | 공통 `ErrorResponse`는 `code`·`message`만 둔다. 409는 operation마다 응답을 나눈다: 짐(`updateItem`·`checkItem`·`assignItem`·`createExpense`)은 `ItemConflictResponse`(`latest?: Item`), 지출 수정은 `ExpenseConflictResponse`(`latest?: Expense`), 확정은 `ConfirmationBlockedResponse`(`latest: ConfirmIssue[]` 필수), 참여는 `latest` 없음. 확정 막힘도 필드 이름은 `latest`(명세·서버를 따름). 공용 짐 체크의 `SHARED_ITEM_ASSIGNEE_CONFLICT`와 구매 지출 등록의 `ITEM_VERSION_CONFLICT`도 `latest`에 최신 짐을 준다(#55) | [openapi.yaml](../../backend/openapi.yaml), [api.md](../plan/api.md), [conventions.md](../plan/conventions.md) §5, `backend/CLAUDE.md` |
-| 기본 목록 품목 | 국제 18개·국내 17개. 공용(방에 하나): 상비약·멀티탭·물티슈·지퍼백, 국제는 멀티 어댑터. 필수: 휴대폰 충전기·지갑, 국제는 여권, 국내는 신분증. 개인: 상의·속옷·양말(하룻밤에 1개씩), 하의·잠옷·세면도구·스킨케어·선크림·보조배터리·우산(1개) | S5, NT14, `V4__catalog.sql` |
-| 기준 데이터 품목 | 기본 목록 밖에도 여행 짐으로 흔한 품목 100개 안팎을 예상 무게(1개당 g)와 별칭(띄어 쓴 이름, 다른 이름, 영어)으로 넣는다. 에이전트가 일반적인 값으로 어림해 만들고 SQL로 고친다. 이름으로 무게를 찾아 주는 기능(무게 자동 검색)은 12/18 이후 그대로 | S5, S19, [data-model.md](../plan/data-model.md), `V4__catalog.sql` |
-| 당일치기 기본 목록 | 수량이 기본 + 박당 × 박 수로 0이 되는 품목(상의·속옷·양말)은 만들지 않는다 | S5, [data-model.md](../plan/data-model.md) |
-| 짐 이름 바꾸기 | 품목을 새 이름으로 다시 찾는다. 무게가 예상 무게면 새 품목의 예상 무게로 바꾸고, 맞는 품목이 없으면 비운다. 직접 넣은 무게는 그대로. 필수 짐은 멤버마다 같은 규칙 | S5, S19, [api.md](../plan/api.md) |
+| 기본 목록 품목 | 국제 19개·국내 18개(당일치기는 16개·15개). 공용(방에 하나): 상비약·멀티탭·물티슈·지퍼백, 국제는 멀티 어댑터. 필수: 휴대폰 충전기·지갑, 국제는 여권, 국내는 신분증. 개인: 상의·속옷·양말(하룻밤에 1개씩), 하의·잠옷·세면도구·스킨케어·선크림·보조배터리·우산·이어폰(1개). 이어폰은 당일치기 국내 목록도 S5의 15개를 넘도록 더했다 | `V4__catalog.sql` |
+| 기준 데이터 품목 | 기본 목록 밖에도 여행 짐으로 흔한 품목 100개 안팎을 예상 무게(1개당 g)와 별칭(띄어 쓴 이름, 다른 이름, 영어)으로 넣는다. 에이전트가 일반적인 값으로 어림해 만들고 SQL로 고친다. 이름으로 무게를 찾아 주는 기능(무게 자동 검색)은 12/18 이후 그대로 | [data-model.md](../plan/data-model.md), `V4__catalog.sql` |
+| 당일치기 기본 목록 | 수량이 기본 + 박당 × 박 수로 0이 되는 품목(상의·속옷·양말)은 만들지 않는다 | [data-model.md](../plan/data-model.md) |
+| 짐 이름 바꾸기 | 품목을 새 이름으로 다시 찾는다. 무게가 예상 무게면 새 품목의 예상 무게로 바꾸고, 맞는 품목이 없으면 비운다. 직접 넣은 무게는 그대로. 필수 짐은 멤버마다 같은 규칙 | [api.md](../plan/api.md) |
 | 품목 이름 정규화 | NFC로 맞추고, 공백을 모두 지우고, 영문을 소문자로 바꾼 뒤 `catalog_alias.alias`와 같은지 본다. 품목 이름 자신도 별칭으로 넣는다 | [data-model.md](../plan/data-model.md), [api.md](../plan/api.md) |
 
 ## 기술 결정 (ADR)
