@@ -73,7 +73,7 @@ describe('여행방 홈', () => {
     expect(wrapper.get('nav').text()).toContain('여행방')
   })
 
-  it('멤버가 아닌 여행방이면 토스트를 띄우고 사이트 입구로 보낸다', async () => {
+  it('NT08 멤버가 아닌 여행방이면 토스트를 띄우고 사이트 입구로 보낸다', async () => {
     homeFails(404, 'TRIP_NOT_FOUND', '여행방을 찾을 수 없어요.')
     const { router, wrapper } = await open('/trips/42')
     expect(wrapper.get('[role="status"]').text()).toBe('여행방을 찾을 수 없어요.')
@@ -81,7 +81,7 @@ describe('여행방 홈', () => {
     await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/trips/new'))
   })
 
-  it('로그인이 끊겼으면 이 화면으로 돌아오게 로그인으로 보낸다', async () => {
+  it('NT08 로그인이 끊겼으면 이 화면으로 돌아오게 로그인으로 보낸다', async () => {
     homeFails(401, 'UNAUTHENTICATED', '로그인이 필요해요.')
     await open('/trips/42')
     expect(goToLogin).toHaveBeenCalledWith('/trips/42')
