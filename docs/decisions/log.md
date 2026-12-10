@@ -216,7 +216,7 @@ naneozim에서 정한 것을 날짜순으로 모은 곳이다. **제품·화면 
 | 필수 API 테스트 | 반드시 지킬 기준을 API 테스트로 옮겼다. 새 시나리오 NT76~79 | [api.md](../plan/api.md), test-scenarios |
 | 12/18 API 설계 | 6개 묶음과 구조 검토를 마쳤다 | [api.md](../plan/api.md) |
 | 오류 code 줄이기 | 프론트가 분기하지 않는 code 11개를 `INVALID_INPUT`(400)·`FORBIDDEN`(403)으로 합치고 message는 경우마다 구체적으로 둔다. 남는 code 14개 | [api.md](../plan/api.md) |
-| API 명세 방식 | 명세 먼저. `backend/openapi.yaml`이 원본이고 백엔드 인터페이스·DTO(openapi-generator spring, 레코드)와 프론트 타입이 같은 파일에서 생성된다. springdoc은 쓰지 않는다 | [tech-stack.md](../plan/tech-stack.md), [conventions.md](../plan/conventions.md), [api.md](../plan/api.md) |
+| API 명세 방식 | 명세 먼저. `backend/openapi.yaml`이 원본이고 백엔드 인터페이스·DTO(openapi-generator spring, 레코드)와 프론트 타입이 같은 파일에서 생성된다. springdoc은 쓰지 않는다 | [tech-stack.md](../plan/tech-stack.md), [conventions.md](../plan/conventions.md), [api.md](../plan/api.md) | → 12/10에 바뀜
 | 이슈 관리 | 스프린트 표 한 줄마다 스토리 이슈 하나를 두고, 하위 이슈로 `[BE]`·`[FE]`를 나눈다. PR은 하위 이슈를 닫는다. 주차별 마일스톤 3개, 1주 차에서 넘어온 기반·기본 목록은 2주 마일스톤 | conventions 4장, `.github/ISSUE_TEMPLATE/story.md` |
 | 12/09 일정 점검 | 1주 차 기반·기본 목록이 밀렸지만 범위와 출시일은 그대로 둔다. 줄일 후보(송금 목록, 위험 품목 5개)는 12/14 점검에서 정한다 | [sprint-plan](../plan/sprint-plan.md) 2·3·4장, open.md |
 | API 주소 접두어 | `/api`만 쓰고 버전(`v1`)은 붙이지 않는다. 클라이언트가 같은 도메인의 웹앱 하나뿐이라 버전을 나눌 일이 없다. 머지된 명세에 컨벤션을 맞춘다 | [conventions.md](../plan/conventions.md) 5장 |
@@ -240,6 +240,7 @@ naneozim에서 정한 것을 날짜순으로 모은 곳이다. **제품·화면 
 |---|---|---|
 | 로그인 없는 요청의 CSRF | 로그인이 없으면 CSRF 토큰이 없거나 틀려도 401 `UNAUTHENTICATED`. CSRF 403은 로그인한 요청에만 | [api.md](../plan/api.md) |
 | `GET /me`의 연 적 없는 방 | `last_opened_at`이 NULL인 방은 연 적이 있는 방보다 뒤에 두고, 그끼리는 나중에 참여한(`joined_at`) 방을 먼저 준다. 만들기·참여가 `last_opened_at`을 채우므로 NULL은 드물다 | [api.md](../plan/api.md) |
+| API 명세 방식 | `openapi.yaml`은 프론트와 맞춘 계약 문서. 프론트 타입은 여기서 생성하고, 백엔드 컨트롤러·DTO는 손으로 쓴다. 백엔드가 명세와 맞는지는 MockMvc 계약 테스트(요청·응답을 명세와 대조)가 check에서 잡는다. 테스트는 모든 응답을 대조하고 요청은 대조하지 않는다(일부러 잘못된 요청을 보내는 테스트가 있다) | [tech-stack.md](../plan/tech-stack.md), [conventions.md](../plan/conventions.md) 5장, [agent-harness.md](../plan/agent-harness.md), `backend/CLAUDE.md`, `backend/README.md`, `.claude/` be 스킬·검토자·hook |
 
 ## 기술 결정 (ADR)
 

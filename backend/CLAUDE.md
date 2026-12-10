@@ -4,9 +4,9 @@ Spring Boot 4.1 · Java 21 · Gradle(Kotlin DSL). 루트 `CLAUDE.md`와 [협업 
 
 ## 계약
 
-- **`openapi.yaml`이 API 계약이다.** 인터페이스·DTO는 빌드할 때 `build/generated/openapi`에 생성된다(`com.naneozim.openapi`, `…openapi.model`). 생성 코드는 고치지 않고 커밋하지 않는다.
-- 컨트롤러는 생성된 `XxxApi` 인터페이스를 구현한다. 아직 구현하지 않은 메서드는 기본 구현(501)으로 남는다.
-- 명세를 바꿔야 하면 혼자 바꾸지 않는다. 프론트와의 계약이라 [결정 대기](../docs/decisions/open.md)에 쓰고 묻는다.
+- **`openapi.yaml`이 API 계약이다.** 프론트는 여기서 타입을 생성하고, 백엔드 컨트롤러·DTO는 손으로 쓴다. DTO는 그 패키지의 `api` 계층(공용 오류는 `common.error`)에 명세 스키마 이름 그대로 레코드로 둔다. 로그인 사용자는 `@AuthenticationPrincipal LoginUser`로 받는다.
+- 코드가 명세와 맞는지는 계약 검사가 본다: `IntegrationTest`의 MockMvc가 모든 응답의 상태 코드와 본문을 `openapi.yaml`과 대조하고, 다르면 `./gradlew check`가 실패한다(`support/OpenApiContract`). 테스트에서만 쓰는 컨트롤러는 `/test-`로 시작하는 주소에 둔다. 구현하지 않은 주소는 404 `NOT_FOUND`다.
+- API를 바꿀 때는 `openapi.yaml`을 먼저 고치고(사람 확인) 그다음 코드와 테스트를 고친다. 명세를 바꿔야 하면 혼자 바꾸지 않는다. 프론트와의 계약이라 [결정 대기](../docs/decisions/open.md)에 쓰고 묻는다.
 - 주소는 `/api`(`server.servlet.context-path`)이고 버전은 붙이지 않는다.
 
 ## 구조
@@ -38,13 +38,13 @@ Spring Boot 4.1 · Java 21 · Gradle(Kotlin DSL). 루트 `CLAUDE.md`와 [협업 
 ## 커밋·PR
 
 - 브랜치 `<종류>/<스토리>-<설명>`(예: `feat/s5-item-api`), 커밋 `feat(be): …` 한국어 50자 안, 한 커밋에 한 이유. 포맷 변경과 기능 변경을 섞지 않는다.
-- PR은 400줄 이하(생성 코드·마이그레이션 데이터 제외). **PR은 사람이 읽고 올린다.** 에이전트는 초안까지 만들고 멈춘다.
+- PR은 400줄 이하(마이그레이션 데이터 제외). **PR은 사람이 읽고 올린다.** 에이전트는 초안까지 만들고 멈춘다.
 - 처음 만드는 엔티티의 영어 이름은 [GLOSSARY](../GLOSSARY.md)에 함께 적는다.
 
 ## 명령
 
 ```bash
-./gradlew compileJava   # openapi.yaml에서 코드 생성 + 컴파일
-./gradlew test
+./gradlew compileJava
+./gradlew check         # 테스트(계약 검사 포함) + spotlessCheck
 ./gradlew bootRun       # http://localhost:8080/api
 ```

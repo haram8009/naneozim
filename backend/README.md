@@ -1,14 +1,14 @@
 # naneozim backend
 
-Spring Boot 4.1 · Java 21 · Gradle(Kotlin DSL). API 계약은 [`openapi.yaml`](openapi.yaml)이고, 인터페이스와 DTO는 빌드할 때 여기서 생성된다.
+Spring Boot 4.1 · Java 21 · Gradle(Kotlin DSL). API 계약은 [`openapi.yaml`](openapi.yaml)이다. 컨트롤러·DTO는 손으로 쓰고, 테스트의 MockMvc가 모든 응답을 이 명세와 대조한다(계약 검사).
 
 ## 실행
 
 로컬에 JDK 21이 없어도 Gradle이 받아 온다(foojay).
 
 ```bash
-./gradlew compileJava   # openapi.yaml → build/generated/openapi 생성 + 컴파일
-./gradlew check         # 테스트(Testcontainers, Docker 필요) + spotlessCheck
+./gradlew compileJava
+./gradlew check         # 테스트(Testcontainers, Docker 필요, 계약 검사 포함) + spotlessCheck
 ./gradlew spotlessApply # 포맷 맞추기(google-java-format)
 ./gradlew bootRun       # http://localhost:8080/api
 ```
@@ -21,7 +21,7 @@ docker run -d --name naneozim-pg -p 5432:5432 \
   postgres:17-alpine
 ```
 
-다른 DB를 쓰면 `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` 환경 변수로 바꾼다. 아직 구현하지 않은 API는 501을 돌려준다(컨트롤러 껍데기).
+다른 DB를 쓰면 `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` 환경 변수로 바꾼다. 아직 구현하지 않은 API는 404 `NOT_FOUND`다(로그인이 없으면 401이 먼저).
 
 ### 카카오 로그인 환경 변수
 
@@ -80,7 +80,7 @@ Claude Code에서 `[BE]` 이슈 번호 하나로 계획부터 PR 초안까지 �
 - **멈추는 곳:** ①에서 정할 것이 있을 때, ⑤ PR 초안. PR은 사람이 읽고 올린다.
 - **단계만 따로:** 직접 짠 코드에 `/be-review`나 `/be-verify`만 돌려도 된다.
 - **맡기기:** 흐름 전체를 Orca 워커에 맡길 수 있다("#20 맡겨"). 워커는 ①에서 막히면 묻고, ⑤에서 초안을 보고하고 끝난다. 하위 에이전트로는 맡기지 않는다(검토 에이전트를 못 만든다).
-- **자동으로 막는 것:** 생성 코드 수정, `main`에 있는 마이그레이션 수정, `main`에 직접 push, `.env`·비밀 커밋([be-guard.py](../.claude/hooks/be-guard.py)). 패키지 의존 방향(ArchUnit)과 포맷(Spotless)은 #19에서 `./gradlew check`에 더한다.
+- **자동으로 막는 것:** `main`에 있는 마이그레이션 수정, `main`에 직접 push, `.env`·비밀 커밋([be-guard.py](../.claude/hooks/be-guard.py)). 패키지 의존 방향(ArchUnit)과 포맷(Spotless)은 #19에서 `./gradlew check`에 더한다.
 
 | 파일 | 내용 |
 |---|---|
