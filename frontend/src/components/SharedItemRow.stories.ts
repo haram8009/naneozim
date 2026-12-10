@@ -50,3 +50,11 @@ export const NoWeight: Story = {
     owner: { kind: 'other', name: '하람', colorIndex: 1 },
   },
 }
+
+/** 띄어쓰기 없는 긴 이름(최대 20자)과 긴 멤버 이름(최대 10자) */
+export const LongNames: Story = {
+  args: {
+    item: { ...items[3]!, name: 'PortableBatteryPackX' },
+    owner: { kind: 'other', name: '가나다라마바사아자차', colorIndex: 1 },
+  },
+}

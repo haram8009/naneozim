@@ -45,7 +45,10 @@ const sub = computed(() => {
       <AppIcon v-if="item.checked" :src="check" class="size-4" />
     </span>
     <span class="flex min-w-0 flex-1 flex-col">
-      <span class="text-16 font-bold" :class="item.checked ? 'text-muted' : 'text-ink'">
+      <span
+        class="text-16 font-bold wrap-break-word"
+        :class="item.checked ? 'text-muted' : 'text-ink'"
+      >
         {{ item.name }}
       </span>
       <span v-if="sub" class="text-14 text-muted">{{ sub }}</span>
