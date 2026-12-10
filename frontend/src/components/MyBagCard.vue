@@ -1,0 +1,94 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import type { components } from '@/api/schema'
+import { formatKg, formatKgOf } from '@/utils/format'
+
+type Schemas = components['schemas']
+
+/**
+ * 내 짐 맨 위 '내 가방' 칸(Figma 1127:4922, 허용량 없음 1122:8361).
+ * '허용량 수정 ›'·'허용량 넣기'는 S18에서 누르게 한다(log 12/10 '내 짐 화면 범위').
+ */
+const props = defineProps<{
+  baggage: Schemas['BaggageResponse'] | null
+  bag: Schemas['BagSummary']
+}>()
+
+const rows = computed(() => {
+  const { baggage, bag } = props
+  if (!baggage || baggage.noFlight) return []
+  return [
+    {
+      label: '기내',
+      totalG: bag.cabinTotalG,
+      limitG: baggage.cabinAllowanceG ?? 0,
+      overG: bag.cabinOverG,
+    },
+    {
+      label: '위탁',
+      totalG: bag.checkedTotalG,
+      limitG: baggage.checkedAllowanceG ?? 0,
+      overG: bag.checkedOverG,
+    },
+  ].map((row) => ({
+    ...row,
+    // 허용량이 0kg인 줄은 짐이 있으면 가득, 없으면 빈 막대.
+    percent:
+      row.limitG === 0
+        ? row.totalG > 0
+          ? 100
+          : 0
+        : Math.min(100, (row.totalG / row.limitG) * 100),
+  }))
+})
+</script>
+
+<template>
+  <section
+    v-if="baggage"
+    aria-labelledby="my-bag-title"
+    class="flex flex-col gap-2.5 rounded-md bg-surface px-4 py-3.5"
+  >
+    <div class="flex items-center justify-between gap-3">
+      <h2 id="my-bag-title" class="text-14 font-bold text-ink">내 가방</h2>
+      <span class="text-14 font-bold text-brand">허용량 수정 ›</span>
+    </div>
+    <p v-if="baggage.noFlight" class="text-14 text-muted">항공편 없음 · 무게 제한 없이 챙겨요</p>
+    <div v-for="row in rows" :key="row.label" class="flex items-center gap-3 text-14">
+      <span class="w-8 shrink-0 text-muted">{{ row.label }}</span>
+      <div class="h-1.5 flex-1 overflow-hidden rounded-pill bg-line" aria-hidden="true">
+        <div
+          class="h-full rounded-pill"
+          :class="row.overG > 0 ? 'bg-danger' : 'bg-brand'"
+          :style="{ width: `${row.overG > 0 ? 100 : row.percent}%` }"
+        />
+      </div>
+      <span
+        class="shrink-0 tabular-nums"
+        :class="row.overG > 0 ? 'font-bold text-danger' : 'text-ink-2'"
+      >
+        {{ formatKgOf(row.totalG, row.limitG) }}
+        <template v-if="row.overG > 0"> · {{ formatKg(row.overG) }} 넘음</template>
+      </span>
+    </div>
+  </section>
+  <section
+    v-else
+    aria-labelledby="my-bag-title"
+    class="flex flex-col gap-3 rounded-md border border-line bg-paper px-4 py-4"
+  >
+    <div class="flex flex-col gap-1">
+      <h2 id="my-bag-title" class="text-14 font-bold text-ink">내 가방</h2>
+      <p class="text-14 text-muted">
+        비행기를 타면 수하물 허용량을 넣어 주세요.<br />
+        가방이 얼마나 찼는지 보이고, 넣어야 확정할 수 있어요.
+      </p>
+    </div>
+    <span
+      class="flex h-13 items-center justify-center rounded-md bg-surface text-16 font-bold text-ink"
+    >
+      허용량 넣기
+    </span>
+    <p class="text-14 text-muted">비행기를 안 타면 '허용량 넣기'에서 '항공편 없음'을 골라요.</p>
+  </section>
+</template>

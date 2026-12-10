@@ -5,6 +5,16 @@ export function formatKg(weightG: number): string {
   return `${kg.format(weightG / 1000)} kg`
 }
 
+/** 합계와 허용량을 '0.6 / 7 kg'로. */
+export function formatKgOf(totalG: number, limitG: number): string {
+  return `${kg.format(totalG / 1000)} / ${formatKg(limitG)}`
+}
+
+/** 퍼센트. 소수점을 버리고, 전체가 0이면 0이다(S8). */
+export function floorPercent(count: number, total: number): number {
+  return total === 0 ? 0 : Math.floor((count / total) * 100)
+}
+
 /** 짐 무게 글자. 모르면 null, 어림값이면 '예상 '을 붙인다. */
 export function formatItemWeight(item: {
   weightG: number | null

@@ -12,6 +12,7 @@ import { goToLogin } from '@/router/goToLogin'
 
 type ErrorCode = components['schemas']['ErrorCode']
 type ErrorResponse = components['schemas']['ErrorResponse']
+type MyItemsResponse = components['schemas']['MyItemsResponse']
 
 vi.mock('@/router/goToLogin', () => ({ goToLogin: vi.fn<(path: string) => void>() }))
 
@@ -30,7 +31,7 @@ async function open(path = '/trips/42/my-items') {
   return { router, wrapper }
 }
 
-function myItemsAre(body: ReturnType<typeof mockMyItems>) {
+function myItemsAre(body: MyItemsResponse) {
   server.use(http.get('*/api/trips/:tripId/me/items', () => HttpResponse.json(body)))
 }
 
@@ -42,6 +43,11 @@ function myItemsFail(status: number, code: ErrorCode, message: string) {
   )
 }
 
+/** 공용·필수·개인 묶음 제목. */
+function groupHeadings(w: VueWrapper) {
+  return w.findAll('section[aria-labelledby^="my-items-"] h2')
+}
+
 /** 이름으로 짐 줄을 찾는다. */
 function row(w: VueWrapper, name: string) {
   return w.findAll('li').find((li) => li.text().includes(name))
@@ -51,7 +57,11 @@ describe('내 짐 · 종류별', () => {
   it('짐 수와 공용·필수·개인 묶음을 차례로 보여 준다', async () => {
     const { wrapper } = await open()
     expect(wrapper.text()).toContain('짐 9개')
-    expect(wrapper.findAll('h2').map((h) => h.text())).toEqual(['공용 2개', '필수 3개', '개인 4개'])
+    expect(groupHeadings(wrapper).map((h) => h.text())).toEqual([
+      '공용 2개',
+      '필수 3개',
+      '개인 4개',
+    ])
   })
 
   it('짐 줄 보조 글씨에 위치와 무게를 보여 준다', async () => {
@@ -62,7 +72,7 @@ describe('내 짐 · 종류별', () => {
   })
 
   it('무게를 모르는 짐은 위치만 보여 준다', async () => {
-    const body = mockMyItems()
+    const body: MyItemsResponse = mockMyItems()
     body.items[3]!.item.weightG = null
     myItemsAre(body)
     const { wrapper } = await open()
@@ -72,7 +82,7 @@ describe('내 짐 · 종류별', () => {
   })
 
   it('위치를 아직 고르지 않은 위험 품목은 무게만 보여 준다', async () => {
-    const body = mockMyItems()
+    const body: MyItemsResponse = mockMyItems()
     body.items[5]!.item.location = null
     myItemsAre(body)
     const { wrapper } = await open()
@@ -90,12 +100,12 @@ describe('내 짐 · 종류별', () => {
   })
 
   it('짐이 없는 묶음은 보여 주지 않는다', async () => {
-    const body = mockMyItems()
+    const body: MyItemsResponse = mockMyItems()
     body.items = body.items.filter(({ item }) => item.category !== 'PERSONAL')
     myItemsAre(body)
     const { wrapper } = await open()
     expect(wrapper.text()).toContain('짐 5개')
-    expect(wrapper.findAll('h2').map((h) => h.text())).toEqual(['공용 2개', '필수 3개'])
+    expect(groupHeadings(wrapper).map((h) => h.text())).toEqual(['공용 2개', '필수 3개'])
   })
 
   it('불러오는 동안은 내용 없이 아래 탭만 보인다', async () => {
@@ -129,5 +139,89 @@ describe('내 짐 · 종류별', () => {
     const { router, wrapper } = await open()
     expect(wrapper.get('[role="status"]').text()).toBe('잠시 후 다시 시도해 주세요.')
     expect(router.currentRoute.value.fullPath).toBe('/trips/42/my-items')
+  })
+})
+
+describe('내 짐 · 맨 위 요약', () => {
+  it('챙긴 짐 수와 퍼센트(소수점 버림), 확정 전 칩을 보여 준다', async () => {
+    const { wrapper } = await open()
+    const summary = wrapper.get('[aria-labelledby="my-items-progress"]')
+    expect(summary.text()).toContain('챙긴 짐 · 55%')
+    expect(summary.text()).toContain('5 / 9')
+    expect(summary.text()).toContain('확정 전')
+    expect(summary.get('[role="progressbar"]').attributes('aria-valuenow')).toBe('55')
+  })
+
+  it('목록을 확정했으면 확정함 칩을 보여 준다', async () => {
+    const body: MyItemsResponse = mockMyItems()
+    body.confirmedAt = '2026-12-10T09:00:00Z'
+    myItemsAre(body)
+    const { wrapper } = await open()
+    const text = wrapper.get('[aria-labelledby="my-items-progress"]').text()
+    expect(text).toContain('확정함')
+    expect(text).not.toContain('확정 전')
+  })
+
+  it('짐이 없으면 0 / 0만 보이고 퍼센트는 없다', async () => {
+    const body: MyItemsResponse = mockMyItems()
+    body.items = []
+    myItemsAre(body)
+    const { wrapper } = await open()
+    const text = wrapper.get('[aria-labelledby="my-items-progress"]').text()
+    expect(text).toContain('0 / 0')
+    expect(text).not.toContain('%')
+  })
+})
+
+describe('내 짐 · 내 가방 칸', () => {
+  function bagCard(w: VueWrapper) {
+    return w.get('[aria-labelledby="my-bag-title"]')
+  }
+
+  it('기내·위탁 합계와 허용량을 보여 준다', async () => {
+    const { wrapper } = await open()
+    const text = bagCard(wrapper).text()
+    expect(text).toContain('내 가방')
+    expect(text).toContain('허용량 수정')
+    expect(text).toContain('기내')
+    expect(text).toContain('0.6 / 7 kg')
+    expect(text).toContain('위탁')
+    expect(text).toContain('3.5 / 15 kg')
+    expect(text).not.toContain('넘음')
+  })
+
+  it('허용량을 넘은 줄에 넘은 무게를 붙인다', async () => {
+    const body: MyItemsResponse = mockMyItems()
+    body.bag = { cabinTotalG: 600, checkedTotalG: 16200, cabinOverG: 0, checkedOverG: 1200 }
+    myItemsAre(body)
+    const { wrapper } = await open()
+    const text = bagCard(wrapper).text()
+    expect(text).toContain('16.2 / 15 kg')
+    expect(text).toContain('1.2 kg 넘음')
+    expect(text.match(/넘음/g)).toHaveLength(1)
+  })
+
+  it('허용량을 넣지 않았으면 허용량 넣기 안내를 보여 준다', async () => {
+    const body: MyItemsResponse = mockMyItems()
+    body.baggage = null
+    myItemsAre(body)
+    const { wrapper } = await open()
+    const text = bagCard(wrapper).text()
+    expect(text).toContain('비행기를 타면 수하물 허용량을 넣어 주세요.')
+    expect(text).toContain('허용량 넣기')
+    expect(text).toContain("비행기를 안 타면 '허용량 넣기'에서 '항공편 없음'을 골라요.")
+    expect(text).not.toContain('허용량 수정')
+    expect(text).not.toContain('기내')
+  })
+
+  it('항공편 없음이면 막대 대신 한 줄을 보여 준다', async () => {
+    const body: MyItemsResponse = mockMyItems()
+    body.baggage = { noFlight: true, cabinAllowanceG: null, checkedAllowanceG: null, bagWeightG: 0 }
+    myItemsAre(body)
+    const { wrapper } = await open()
+    const text = bagCard(wrapper).text()
+    expect(text).toContain('항공편 없음 · 무게 제한 없이 챙겨요')
+    expect(text).toContain('허용량 수정')
+    expect(text).not.toContain('기내')
   })
 })
