@@ -1,0 +1,88 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" role="img" aria-labelledby="slide-title">
+  <title id="slide-title">4. 구매 지출과 정산</title>
+  <rect width="1600" height="900" fill="#FFFFFF" />
+  <text x="54" y="73" fill="#172C3B" font-family="Nanum Gothic, Apple SD Gothic Neo, Malgun Gothic, sans-serif" font-size="42" font-weight="700">4. 구매 지출과 정산</text>
+  <line x1="54" x2="1546" y1="99" y2="99" stroke="#CBD9E2" stroke-width="2" />
+  <g transform="translate(46.000 70.024) scale(1.59915)">
+    <defs />
+    <g font-family="sans-serif" lengthAdjust="spacing">
+      <g class="cluster" data-qualified-name="..." id="ent0004" data-source-line="218">
+        <rect x="7" y="272.8" width="922" height="107.81" fill="#F6FAFC" style="stroke:#7895A7;stroke-width:1;" rx="2.5" ry="2.5" />
+        <text x="448.26" y="292.68" fill="#172C3B" font-size="14" textLength="39.48" font-weight="700" font-family="Nanum Gothic, Apple SD Gothic Neo, Malgun Gothic, sans-serif">나눠짐</text>
+      </g>
+      <g class="entity" data-qualified-name="....MarkPurchase" id="ent0005" data-source-line="219">
+        <ellipse cx="116.005" cy="341.196" rx="92.755" ry="23.406" fill="#FFF" style="stroke:#567A90;stroke-width:0.5;" />
+        <text x="35.785" y="344.643" fill="#172C3B" font-size="14" textLength="160.44" font-family="Nanum Gothic, Apple SD Gothic Neo, Malgun Gothic, sans-serif">공용 짐 구매 필요 표시하기</text>
+        <text x="106.341" y="357.983" fill="#172C3B" font-size="11" textLength="19.327" font-family="Nanum Gothic, Apple SD Gothic Neo, Malgun Gothic, sans-serif">S21</text>
+      </g>
+      <g class="entity" data-qualified-name="....RecordPurchase" id="ent0006" data-source-line="220">
+        <ellipse cx="318.005" cy="341.196" rx="92.755" ry="23.406" fill="#FFF" style="stroke:#567A90;stroke-width:0.5;" />
+        <text x="237.785" y="344.643" fill="#172C3B" font-size="14" textLength="160.44" font-family="Nanum Gothic, Apple SD Gothic Neo, Malgun Gothic, sans-serif">공용 짐 구매 지출 등록하기</text>
+        <text x="308.341" y="357.983" fill="#172C3B" font-size="11" textLength="19.327" font-family="Nanum Gothic, Apple SD Gothic Neo, Malgun Gothic, sans-serif">S21</text>
+      </g>
+      <g class="entity" data-qualified-name="....AddExpense" id="ent0007" data-source-line="221">
+        <ellipse cx="510.003" cy="341.198" rx="83.563" ry="23.338" fill="#FFF" style="stroke:#567A90;stroke-width:0.5;" />
+        <text x="438.253" y="344.548" fill="#172C3B" font-size="14" textLength="143.5" font-family="Nanum Gothic, Apple SD Gothic Neo, Malgun Gothic, sans-serif">여행 지출 등록·조회하기</text>
+        <text x="500.34" y="357.888" fill="#172C3B" font-size="11" textLength="19.327" font-family="Nanum Gothic, Apple SD Gothic Neo, Malgun Gothic, sans-serif">S11</text>
+      </g>
+      <g class="entity" data-qualified-name="....EditExpense" id="ent0008" data-source-line="222">
+        <ellipse cx="845.999" cy="341.196" rx="67.179" ry="23.176" fill="#FFF" style="stroke:#567A90;stroke-width:0.5;" />
+        <text x="789.369" y="344.303" fill="#172C3B" font-size="14" textLength="113.26" font-family="Nanum Gothic, Apple SD Gothic Neo, Malgun Gothic, sans-serif">지출 수정·삭제하기</text>
+        <text x="836.335" y="357.643" fill="#172C3B" font-size="11" textLength="19.327" font-family="Nanum Gothic, Apple SD Gothic Neo, Malgun Gothic, sans-serif">S12</text>
+      </g>
+      <g class="entity" data-qualified-name="....Settlement" id="ent0009" data-source-line="223">
+        <ellipse cx="686.003" cy="341.204" rx="76.353" ry="23.274" fill="#FFF" style="stroke:#567A90;stroke-width:0.5;" />
+        <text x="620.903" y="344.461" fill="#172C3B" font-size="14" textLength="130.2" font-family="Nanum Gothic, Apple SD Gothic Neo, Malgun Gothic, sans-serif">정산과 송금 목록 보기</text>
+        <text x="676.339" y="357.801" fill="#172C3B" font-size="11" textLength="19.327" font-family="Nanum Gothic, Apple SD Gothic Neo, Malgun Gothic, sans-serif">S13</text>
+      </g>
+      <g class="entity" data-qualified-name="Member" id="ent0001" data-source-line="214">
+        <ellipse cx="598" cy="179.2" rx="8" ry="8" fill="#EDF4F6" style="stroke:#36566C;stroke-width:0.5;" />
+        <path d="M598,187.2 L598,214.2 M585,195.2 L611,195.2 M598,214.2 L585,229.2 M598,214.2 L611,229.2" style="stroke:#36566C;stroke-width:0.5;" fill="none" />
+        <text x="584.84" y="248.58" fill="#172C3B" font-size="14" textLength="26.32" font-family="Nanum Gothic, Apple SD Gothic Neo, Malgun Gothic, sans-serif">멤버</text>
+      </g>
+      <g class="entity" data-qualified-name="Registrant" id="ent0002" data-source-line="215">
+        <ellipse cx="677" cy="61.1" rx="8" ry="8" fill="#EDF4F6" style="stroke:#36566C;stroke-width:0.5;" />
+        <path d="M677,69.1 L677,96.1 M664,77.1 L690,77.1 M677,96.1 L664,111.1 M677,96.1 L690,111.1" style="stroke:#36566C;stroke-width:0.5;" fill="none" />
+        <text x="627.02" y="130.48" fill="#172C3B" font-size="14" textLength="99.96" font-family="Nanum Gothic, Apple SD Gothic Neo, Malgun Gothic, sans-serif">해당 지출 등록자</text>
+      </g>
+      <g class="entity" data-qualified-name="Host" id="ent0003" data-source-line="216">
+        <ellipse cx="806" cy="61.1" rx="8" ry="8" fill="#EDF4F6" style="stroke:#36566C;stroke-width:0.5;" />
+        <path d="M806,69.1 L806,96.1 M793,77.1 L819,77.1 M806,96.1 L793,111.1 M806,96.1 L819,111.1" style="stroke:#36566C;stroke-width:0.5;" fill="none" />
+        <text x="792.84" y="130.48" fill="#172C3B" font-size="14" textLength="26.32" font-family="Nanum Gothic, Apple SD Gothic Neo, Malgun Gothic, sans-serif">방장</text>
+      </g>
+      <g class="link" data-entity-1="ent0001" data-entity-2="ent0005" id="lnk10" data-source-line="226" data-link-type="association">
+        <path d="M579.76,215.92 C513.29,220.38 284.37,237.42 217,264.8 C186.79,277.07 157.53,300.6 138.35,318.13" style="stroke:#637B8C;stroke-width:1;" fill="none" id="Member-MarkPurchase" />
+      </g>
+      <g class="link" data-entity-1="ent0001" data-entity-2="ent0006" id="lnk11" data-source-line="227" data-link-type="association">
+        <path d="M579.56,217.53 C546.03,223.08 473.4,237.44 418,264.8 C389.54,278.85 361.01,301.4 341.76,318.19" style="stroke:#637B8C;stroke-width:1;" fill="none" id="Member-RecordPurchase" />
+      </g>
+      <g class="link" data-entity-1="ent0001" data-entity-2="ent0007" id="lnk12" data-source-line="228" data-link-type="association">
+        <path d="M579.55,241.05 C563.53,263.9 540.58,296.61 525.49,318.13" style="stroke:#637B8C;stroke-width:1;" fill="none" id="Member-AddExpense" />
+      </g>
+      <g class="link" data-entity-1="ent0002" data-entity-2="ent0008" id="lnk13" data-source-line="229" data-link-type="association">
+        <path d="M706.44,139.07 C742.66,191.27 802.78,277.92 830.78,318.27" style="stroke:#637B8C;stroke-width:1;" fill="none" id="Registrant-EditExpense" />
+      </g>
+      <g class="link" data-entity-1="ent0003" data-entity-2="ent0008" id="lnk14" data-source-line="230" data-link-type="association">
+        <path d="M812.97,139.07 C821.5,191 835.62,277.02 842.29,317.64" style="stroke:#637B8C;stroke-width:1;" fill="none" id="Host-EditExpense" />
+      </g>
+      <g class="link" data-entity-1="ent0002" data-entity-2="ent0001" id="lnk15" data-source-line="231" data-link-type="extension">
+        <path d="M648.26,138.89 C637.67,154.45 636.078,156.763 626.638,170.653" style="stroke:#637B8C;stroke-width:1;" fill="none" id="Registrant-to-Member" />
+        <polygon points="616.52,185.54,631.6,174.025,621.675,167.28,616.52,185.54" fill="none" style="stroke:#637B8C;stroke-width:1;stroke-linejoin:miter;stroke-miterlimit:10;" />
+      </g>
+      <g class="link" data-entity-1="ent0003" data-entity-2="ent0001" id="lnk16" data-source-line="232" data-link-type="extension">
+        <path d="M787.49,109.05 C774.4,117.66 756.35,129.25 740,138.7 C696.67,163.74 660.22,182.222 632.81,195.712" style="stroke:#637B8C;stroke-width:1;" fill="none" id="Host-to-Member" />
+        <polygon points="616.66,203.66,635.459,201.095,630.161,190.328,616.66,203.66" fill="none" style="stroke:#637B8C;stroke-width:1;stroke-linejoin:miter;stroke-miterlimit:10;" />
+      </g>
+      <g class="link" data-entity-1="ent0001" data-entity-2="ent0009" id="lnk17" data-source-line="233" data-link-type="association">
+        <path d="M616.45,241.05 C632.47,263.9 655.42,296.61 670.51,318.13" style="stroke:#637B8C;stroke-width:1;" fill="none" id="Member-Settlement" />
+      </g>
+      <g class="legend" data-source-line="235">
+        <rect x="227.917" y="400.61" width="480.166" height="68.3" fill="#F4F7FA" style="stroke:#D0DCE4;stroke-width:1;" rx="7.5" ry="7.5" />
+        <text x="237.917" y="423.49" fill="#172C3B" font-size="14" textLength="372.582" font-family="Nanum Gothic, Apple SD Gothic Neo, Malgun Gothic, sans-serif">지출 수정·삭제는 해당 지출을 등록한 멤버와 방장만 할 수 있다.</text>
+        <text x="237.917" y="439.59" fill="#172C3B" font-size="14" textLength="290.962" font-family="Nanum Gothic, Apple SD Gothic Neo, Malgun Gothic, sans-serif">구매 지출은 결제자가 낸 돈으로 정산에 반영된다.</text>
+        <text x="237.917" y="455.69" fill="#172C3B" font-size="14" textLength="460.166" font-family="Nanum Gothic, Apple SD Gothic Neo, Malgun Gothic, sans-serif">송금 목록에서 보낼 금액을 확인한다. 카카오톡 정산 공유(S14)는 결정 대기다.</text>
+      </g>
+    </g>
+  </g>
+</svg>

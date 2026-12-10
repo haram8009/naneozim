@@ -1,0 +1,241 @@
+@startuml room
+' 출처: PRD 7~8장, 스토리, 결정 기록(12/09 권한)
+' plantuml -charset UTF-8 -tsvg -nometadata use-cases.puml 은 네 패널을 각각 렌더링한다.
+top to bottom direction
+skinparam nodesep 16
+skinparam ranksep 32
+skinparam Padding 5
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName Nanum Gothic
+skinparam defaultFontSize 14
+skinparam defaultFontColor #172C3B
+skinparam shadowing false
+skinparam ArrowColor #637B8C
+skinparam ActorBorderColor #36566C
+skinparam ActorBackgroundColor #EDF4F6
+skinparam ActorFontColor #172C3B
+skinparam usecase {
+  BackgroundColor #FFFFFF
+  BorderColor #567A90
+}
+skinparam rectangle {
+  BackgroundColor #F6FAFC
+  BorderColor #7895A7
+  FontStyle bold
+}
+skinparam legend {
+  BackgroundColor #F4F7FA
+  BorderColor #D0DCE4
+}
+
+title 1. 여행방과 참여
+
+actor "여행방을 만들 사람" as Organizer
+actor "초대받은 사람" as Guest
+actor "멤버" as Member
+actor "방장" as Host
+
+rectangle "나눠짐" {
+  usecase "카카오로 로그인하기\n<size:11>SP1</size>" as Login
+  usecase "여행방 만들기\n<size:11>S1</size>" as CreateTrip
+  usecase "여행 개요 미리보기\n<size:11>S3</size>" as PreviewTrip
+  usecase "여행방에 참여하기\n<size:11>S3, S22</size>" as JoinTrip
+  usecase "초대 링크 공유하기\n<size:11>S2</size>" as Invite
+  usecase "내 이름 바꾸기·방 나가기\n<size:11>S4, S22</size>" as ManageSelf
+  usecase "여행 정보 수정하기\n<size:11>S1</size>" as EditTrip
+  usecase "초대 링크 재발급하기\n<size:11>S2</size>" as RenewInvite
+  usecase "멤버 이름 수정·내보내기\n<size:11>S4</size>" as ManageMembers
+  usecase "방장 넘기기\n<size:11>S22</size>" as TransferHost
+}
+
+actor "카카오\n(인증·공유)" as Kakao <<외부 시스템>>
+
+Organizer -- Login
+Organizer -- CreateTrip
+Guest -- PreviewTrip
+Guest -- JoinTrip
+Login ..> JoinTrip : <<extend>>\n[로그인 필요]
+Login -- Kakao
+Invite -- Kakao
+Member -- Invite
+Member -- ManageSelf
+Host -- EditTrip
+Host -- RenewInvite
+Host -- ManageMembers
+Host -- TransferHost
+Host --|> Member
+
+' 발표 자료에서 여행방 기능을 두 줄에 배치한다.
+EditTrip -[hidden]down-> RenewInvite
+Invite -[hidden]down-> ManageMembers
+ManageSelf -[hidden]down-> TransferHost
+
+legend bottom
+  방을 만든 사람이 첫 방장이 된다. 방장은 멤버의 권한을 함께 가진다.
+  참여 전 미리보기에는 목적지와 여행 날짜만 보인다.
+endlegend
+@enduml
+
+@startuml packing
+top to bottom direction
+skinparam nodesep 16
+skinparam ranksep 32
+skinparam Padding 5
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName Nanum Gothic
+skinparam defaultFontSize 14
+skinparam defaultFontColor #172C3B
+skinparam shadowing false
+skinparam ArrowColor #637B8C
+skinparam ActorBorderColor #36566C
+skinparam ActorBackgroundColor #EDF4F6
+skinparam ActorFontColor #172C3B
+skinparam usecase {
+  BackgroundColor #FFFFFF
+  BorderColor #567A90
+}
+skinparam rectangle {
+  BackgroundColor #F6FAFC
+  BorderColor #7895A7
+  FontStyle bold
+}
+skinparam legend {
+  BackgroundColor #F4F7FA
+  BorderColor #D0DCE4
+}
+
+title 2. 짐 목록과 수하물
+
+actor "멤버" as Member
+
+rectangle "나눠짐" {
+  usecase "기본 짐 목록 받고 편집하기\n<size:11>S5</size>" as EditList
+  usecase "개인 짐 공개 범위 정하기\n<size:11>S17</size>" as Visibility
+  usecase "항공사·수하물 허용량 정하기\n<size:11>S18</size>" as Allowance
+  usecase "짐 무게·반입 검사 결과 확인하기\n<size:11>S10, S19</size>" as CheckBags
+  usecase "내 짐 목록 확정·취소하기\n<size:11>S19</size>" as ConfirmList
+}
+
+Member -- EditList
+Member -- Visibility
+Member -- Allowance
+Member -- CheckBags
+Member -- ConfirmList
+
+legend bottom
+  공용·필수 짐은 멤버가 함께 편집한다.
+  개인 짐 편집과 공개 설정은 본인만 한다.
+  항공편이 없다면 수하물 허용량 입력을 건너뛸 수 있다.
+endlegend
+@enduml
+
+@startuml departure
+top to bottom direction
+skinparam nodesep 16
+skinparam ranksep 32
+skinparam Padding 5
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName Nanum Gothic
+skinparam defaultFontSize 14
+skinparam defaultFontColor #172C3B
+skinparam shadowing false
+skinparam ArrowColor #637B8C
+skinparam ActorBorderColor #36566C
+skinparam ActorBackgroundColor #EDF4F6
+skinparam ActorFontColor #172C3B
+skinparam usecase {
+  BackgroundColor #FFFFFF
+  BorderColor #567A90
+}
+skinparam rectangle {
+  BackgroundColor #F6FAFC
+  BorderColor #7895A7
+  FontStyle bold
+}
+skinparam legend {
+  BackgroundColor #F4F7FA
+  BorderColor #D0DCE4
+}
+
+title 3. 공용 짐 분배와 출발 준비
+
+actor "멤버" as Member
+actor "방장" as Host
+
+rectangle "나눠짐" {
+  usecase "공용 짐 배정·변경·취소하기\n<size:11>S6</size>" as Assign
+  usecase "공용 짐 자동 분배\n미리보고 적용하기\n<size:11>S20</size>" as AutoAssign
+  usecase "내 짐 체크·준비 진행률 보기\n<size:11>S8, S9</size>" as Progress
+  usecase "가방 닫기 전 확인하기\n<size:11>S15</size>" as FinalCheck
+  usecase "준비 현황 공유하기\n<size:11>S16</size>" as ShareProgress
+}
+
+Member -- Assign
+Member -- AutoAssign
+Member -- Progress
+Member -- FinalCheck
+Host -- ShareProgress
+Host --|> Member
+
+legend bottom
+  자동 분배는 전원 확정 뒤 미정인 공용 짐에만 적용한다.
+endlegend
+@enduml
+
+@startuml expenses
+top to bottom direction
+skinparam nodesep 16
+skinparam ranksep 32
+skinparam Padding 5
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName Nanum Gothic
+skinparam defaultFontSize 14
+skinparam defaultFontColor #172C3B
+skinparam shadowing false
+skinparam ArrowColor #637B8C
+skinparam ActorBorderColor #36566C
+skinparam ActorBackgroundColor #EDF4F6
+skinparam ActorFontColor #172C3B
+skinparam usecase {
+  BackgroundColor #FFFFFF
+  BorderColor #567A90
+}
+skinparam rectangle {
+  BackgroundColor #F6FAFC
+  BorderColor #7895A7
+  FontStyle bold
+}
+skinparam legend {
+  BackgroundColor #F4F7FA
+  BorderColor #D0DCE4
+}
+
+title 4. 구매 지출과 정산
+
+actor "멤버" as Member
+actor "해당 지출 등록자" as Registrant
+actor "방장" as Host
+
+rectangle "나눠짐" {
+  usecase "공용 짐 구매 필요 표시하기\n<size:11>S21</size>" as MarkPurchase
+  usecase "공용 짐 구매 지출 등록하기\n<size:11>S21</size>" as RecordPurchase
+  usecase "여행 지출 등록·조회하기\n<size:11>S11</size>" as AddExpense
+  usecase "지출 수정·삭제하기\n<size:11>S12</size>" as EditExpense
+  usecase "정산과 송금 목록 보기\n<size:11>S13</size>" as Settlement
+}
+
+Member -- MarkPurchase
+Member -- RecordPurchase
+Member -- AddExpense
+Registrant -- EditExpense
+Host -- EditExpense
+Registrant --|> Member
+Host --|> Member
+Member -- Settlement
+
+legend bottom
+  지출 수정·삭제는 해당 지출을 등록한 멤버와 방장만 할 수 있다.
+  구매 지출은 결제자가 낸 돈으로 정산에 반영된다.
+  송금 목록에서 보낼 금액을 확인한다. 카카오톡 정산 공유(S14)는 결정 대기다.
+endlegend
+@enduml
