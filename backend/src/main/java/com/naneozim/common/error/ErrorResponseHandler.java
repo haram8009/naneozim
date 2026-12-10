@@ -7,6 +7,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
@@ -20,6 +22,15 @@ class ErrorResponseHandler {
   @ExceptionHandler(ApiException.class)
   ResponseEntity<ErrorResponse> handle(ApiException e) {
     return respond(ErrorCodes.status(e.code()), e.code(), e.getMessage(), e.latest());
+  }
+
+  /**
+   * 컨트롤러 안에서 난 Spring Security 예외는 다시 던져 필터(ExceptionTranslationFilter)가 SecurityErrorResponses로
+   * 401·403을 쓰게 한다. 아래 500 처리로 새지 않게 한다.
+   */
+  @ExceptionHandler({AccessDeniedException.class, AuthenticationException.class})
+  void security(Exception e) throws Exception {
+    throw e;
   }
 
   @ExceptionHandler({

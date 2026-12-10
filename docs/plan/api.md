@@ -7,7 +7,7 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 ## 공통
 
 - **경로:** 모두 `/api`로 시작한다. 아래 표에서는 `/api`를 생략하고, 여행방 ID는 `{t}`로 쓴다. 짐과 지출은 여행방 아래에 둔다(`/trips/{t}/items/{id}`, `/trips/{t}/expenses/{id}`).
-- **인증:** 카카오 로그인 후 세션 쿠키([ADR 0003](../decisions/adr/0003-session-cookie-over-jwt.md)). 로그인이 없으면 401 `UNAUTHENTICATED`. 바꾸는 요청(POST·PUT·PATCH·DELETE)은 `XSRF-TOKEN` 쿠키 값을 `X-XSRF-TOKEN` 헤더로 보낸다. 없거나 틀리면 403 `FORBIDDEN`.
+- **인증:** 카카오 로그인 후 세션 쿠키([ADR 0003](../decisions/adr/0003-session-cookie-over-jwt.md)). 로그인이 없으면 401 `UNAUTHENTICATED`. 바꾸는 요청(POST·PUT·PATCH·DELETE)은 `XSRF-TOKEN` 쿠키 값을 `X-XSRF-TOKEN` 헤더로 보낸다. 로그인한 요청에서 없거나 틀리면 403 `FORBIDDEN`. 로그인이 없으면 CSRF 검사보다 먼저 401 `UNAUTHENTICATED`.
 - **멤버 확인:** 경로의 `{t}`에서 한 번 확인한다. 짐·지출이 그 여행방 것인지도 확인한다.
 - **없음과 권한 없음:**
   - 멤버가 아닌 여행방은 404 `TRIP_NOT_FOUND`
@@ -229,6 +229,7 @@ PRD '반드시 지킬 기준'과 conventions 8장의 머지 전 필수 테스트
 | 담당자가 아닌 사람의 공용 짐 체크 | 403 | 가져가는 사람만 체크할 수 있어요. |
 | 구매 지출이 있는 공용 짐 삭제 | 403 | 구매 지출을 등록한 사람과 방장만 지울 수 있어요. |
 | 남의 지출 수정·삭제 | 403 | 등록한 사람과 방장만 고치거나 지울 수 있어요. |
+| CSRF 토큰이 없거나 틀림 (바꾸는 요청 모두) | 403 | 페이지를 새로 고친 뒤 다시 시도해 주세요. |
 
 ## 12/18 이후 (이름만)
 

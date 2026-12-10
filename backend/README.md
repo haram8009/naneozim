@@ -21,7 +21,40 @@ docker run -d --name naneozim-pg -p 5432:5432 \
   postgres:17-alpine
 ```
 
-다른 DB를 쓰면 `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` 환경 변수로 바꾼다. 아직 구현하지 않은 API는 501을 돌려준다(컨트롤러 껍데기). 로그인한 테스트 세션 만드는 법은 [#19](https://github.com/haram8009/naneozim/issues/19)의 로그인 PR에서 더한다.
+다른 DB를 쓰면 `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` 환경 변수로 바꾼다. 아직 구현하지 않은 API는 501을 돌려준다(컨트롤러 껍데기).
+
+### 카카오 로그인 환경 변수
+
+카카오 개발자 콘솔의 앱에서 받는다. 동의 항목은 따로 켜지 않는다(사용자 ID만 쓴다).
+
+| 변수 | 내용 | 기본값 |
+|---|---|---|
+| `KAKAO_CLIENT_ID` | REST API 키 | 없음 |
+| `KAKAO_CLIENT_SECRET` | 카카오 로그인 Client Secret. 콘솔에서 쓰지 않으면 비워 둔다 | 없음 |
+| `KAKAO_REDIRECT_URI` | 콘솔에 등록한 Redirect URI. `<사이트 주소>/api/auth/kakao/callback` | `http://localhost:5173/api/auth/kakao/callback` (Vite 프록시) |
+
+세션 쿠키 `SESSION`과 CSRF 쿠키 `XSRF-TOKEN`은 `Secure`라서 HTTPS나 `localhost`에서만 브라우저가 저장한다.
+
+### 로그인한 세션 만들기 (카카오 없이)
+
+`bootTestRun`은 테스트 설정으로 띄운다: Testcontainers PostgreSQL(Docker만 있으면 된다)과 가짜 카카오. 가짜 카카오는 인가 코드를 그대로 카카오 사용자 ID로 쓴다(숫자가 아니면 카카오 실패).
+
+```bash
+./gradlew bootTestRun   # http://localhost:8080/api
+
+# 1) 로그인 시작: SESSION 쿠키를 받고, Location의 state를 꺼낸다
+STATE=$(curl -s -c jar -o /dev/null -w '%{redirect_url}' \
+  'http://localhost:8080/api/auth/kakao/login?redirect=/' | sed -E 's/.*state=([^&]+).*/\1/')
+# 2) 콜백: 코드 1001 = 카카오 사용자 1001로 로그인한다. 세션 ID가 바뀐다
+curl -s -b jar -c jar -o /dev/null "http://localhost:8080/api/auth/kakao/callback?code=1001&state=$STATE"
+# 3) 로그인한 요청. 바꾸는 요청은 XSRF-TOKEN 쿠키 값을 X-XSRF-TOKEN 헤더로 보낸다
+curl -s -b jar -c jar http://localhost:8080/api/me
+XSRF=$(awk '$6=="XSRF-TOKEN"{print $7}' jar)
+curl -s -b jar -c jar -H "X-XSRF-TOKEN: $XSRF" -H 'Content-Type: application/json' \
+  -d '{...}' http://localhost:8080/api/trips
+```
+
+다른 사람으로 로그인하려면 다른 쿠키 파일과 다른 코드(예: `code=1002`)를 쓴다.
 
 ## 코드를 쓸 때
 

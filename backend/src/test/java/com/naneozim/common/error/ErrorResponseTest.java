@@ -1,5 +1,8 @@
 package com.naneozim.common.error;
 
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -9,6 +12,7 @@ import com.naneozim.openapi.model.ErrorCode;
 import com.naneozim.support.IntegrationTest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -16,20 +20,32 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.context.WebApplicationContext;
 import org.springframework.web.server.ResponseStatusException;
 
-// 모든 4xx·5xx는 { code, message } 모양이다(api.md 오류 코드)
+// 모든 4xx·5xx는 { code, message } 모양이다(api.md 오류 코드). 로그인과 CSRF는 SecurityTest가 보고, 여기서는 통과시킨다
 @IntegrationTest
 @Import(ErrorResponseTest.TestApi.class)
 class ErrorResponseTest {
 
-  @Autowired MockMvc mvc;
+  @Autowired WebApplicationContext context;
+  MockMvc mvc;
+
+  @BeforeEach
+  void signIn() {
+    mvc =
+        MockMvcBuilders.webAppContextSetup(context)
+            .apply(springSecurity())
+            .defaultRequest(get("/").with(user("tester")).with(csrf()))
+            .build();
+  }
 
   @Test
   void ApiException은_그_code의_상태와_message로_응답한다() throws Exception {
