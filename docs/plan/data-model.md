@@ -125,7 +125,8 @@ erDiagram
 | version | bigint NOT NULL | ● | ● | ● |
 | created_at, updated_at | timestamptz | ● | ● | ● |
 
-- 표의 NULL·NOT NULL 조합은 분류별 `CHECK`로 강제한다.
+- 표의 NULL·NOT NULL 조합은 분류별 `CHECK`로 강제한다. 주인·담당자는 (`member_id`, `trip_id`) FK로 그 방의 멤버만 가리킨다.
+- 무게가 없으면 예상 무게일 수 없다(`weight_estimated`가 true면 `weight_g`가 있다). `required_item_state`도 같다.
 - 공용 짐의 `checked`는 담당자가 챙겼는지다. 담당자가 바뀌면 false로 되돌리고, `location`은 새 담당자의 기본값(위탁, 위탁 허용량이 0이면 기내, 위험 품목이면 NULL)으로 되돌린다.
 - 무게 미입력, 위험 품목의 위치 미선택은 확정할 때 서버가 막는다(DB 제약 아님).
 - 인덱스: `(trip_id, category)`, `owner_member_id`, `assignee_member_id`.
@@ -136,7 +137,9 @@ erDiagram
 | 컬럼 | 타입 | 제약 |
 |---|---|---|
 | item_id | bigint | PK, FK `item`(필수만), 짐을 지우면 함께 지운다 |
-| member_id | bigint | PK, FK |
+| member_id | bigint | PK, FK (`member_id`, `trip_id`) → `member`. 그 짐의 방 멤버만 |
+| trip_id | bigint | NOT NULL. 짐과 멤버가 같은 방인지 FK로 확인하려고 둔다 |
+| item_category | varchar | NOT NULL, 늘 `REQUIRED`. FK (`item_id`, `trip_id`, `item_category`) → `item`으로 같은 방의 필수 짐만 가리킨다. 값 행이 남아 있으면 필수 짐의 분류를 바꿀 수 없다 |
 | quantity | integer | NOT NULL, ≥ 1 |
 | weight_g | integer | NULL 허용 |
 | weight_estimated | boolean | NOT NULL |
