@@ -34,7 +34,7 @@ function cancel() {
       class="w-full rounded-t-sheet bg-paper px-5 pt-7 pb-safe-6"
     >
       <h2 :id="`${id}-title`" class="text-20 font-bold text-ink">{{ title }}</h2>
-      <p :id="`${id}-body`" class="mt-2 text-16 text-ink-2">
+      <p :id="`${id}-body`" class="mt-2 text-16 break-keep text-ink-2">
         <template v-for="(line, index) in body" :key="line"
           ><br v-if="index > 0" />{{ line }}</template
         >

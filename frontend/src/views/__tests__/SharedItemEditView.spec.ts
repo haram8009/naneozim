@@ -8,6 +8,7 @@ import type { components } from '@/api/schema'
 import { createAppRouter } from '@/router'
 import { mockTripHome } from '@/mocks/handlers'
 import { server } from '@/mocks/server'
+import { goToLogin } from '@/router/goToLogin'
 
 type Item = components['schemas']['ItemResponse']
 type UpdateItemRequest = components['schemas']['UpdateItemRequest']
@@ -87,7 +88,7 @@ describe('공용 짐 수정', () => {
     expect(radio(wrapper, '기내').element.checked).toBe(true)
   })
 
-  it('바꾼 칸만 version과 함께 보내고 홈으로 돌아간다', async () => {
+  it('NT15 바꾼 칸만 version과 함께 보내고 홈으로 돌아간다', async () => {
     const bodies = capturePatch()
     const { router, wrapper } = await open()
     await field(wrapper, '무엇을 가져가나요?').setValue('드라이기')
@@ -145,6 +146,15 @@ describe('공용 짐 수정', () => {
     await flushPromises()
     expect(wrapper.get('[role="status"]').text()).toBe('짐을 찾을 수 없어요.')
     expect(router.currentRoute.value.fullPath).toBe('/trips/42')
+  })
+
+  it('로그인이 끊겼으면 이 화면으로 돌아오게 로그인으로 보낸다', async () => {
+    patchFails(401, { code: 'UNAUTHENTICATED', message: '로그인이 필요해요.' })
+    const { wrapper } = await open()
+    await field(wrapper, '무엇을 가져가나요?').setValue('드라이기')
+    await button(wrapper, '저장하기')!.trigger('click')
+    await flushPromises()
+    expect(goToLogin).toHaveBeenCalledWith('/trips/42/shared-items/4')
   })
 
   it('홈에 없는 짐 주소로 열면 토스트를 띄우고 홈으로 보낸다', async () => {
@@ -207,6 +217,22 @@ describe('공용 짐 삭제', () => {
     expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
     expect(wrapper.get('[role="status"]').text()).toBe('짐을 찾을 수 없어요.')
     expect(router.currentRoute.value.fullPath).toBe('/trips/42')
+  })
+
+  it('지울 수 없는 짐이면 서버 문구를 토스트로 띄우고 시트를 닫는다', async () => {
+    const message = '구매 지출을 등록한 사람과 방장만 지울 수 있어요.'
+    server.use(
+      http.delete('*/api/trips/:tripId/items/:itemId', () =>
+        HttpResponse.json({ code: 'FORBIDDEN', message }, { status: 403 }),
+      ),
+    )
+    const { router, wrapper } = await open()
+    await button(wrapper, '공용 짐 삭제')!.trigger('click')
+    await button(wrapper, '지우기')!.trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+    expect(wrapper.get('[role="status"]').text()).toBe(message)
+    expect(router.currentRoute.value.fullPath).toBe('/trips/42/shared-items/4')
   })
 
   it('구매 지출이 있는 짐은 공용 짐 삭제가 없다', async () => {
