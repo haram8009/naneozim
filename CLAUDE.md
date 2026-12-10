@@ -41,13 +41,13 @@
 | 받은 리뷰 지적 반영 | `superpowers:receiving-code-review` |
 | "됐다·통과" 말하기 전, 커밋 전 | `superpowers:verification-before-completion` |
 | PR 초안 | `/fe-pr`·`/be-pr` |
+| 서로 기대지 않는 작업이 셋 이상 | `superpowers:dispatching-parallel-agents`, 계획의 작업을 나눠 맡길 때는 `superpowers:subagent-driven-development`. 둘 이하면 직접 한다 |
 | 스킬·에이전트 만들기, 고치기 | `superpowers:writing-skills` |
 
 쓰지 않는 것:
 
 - `hallmark`, `taste-skill`, `frontend-design`, `ui-ux-pro-max`: 새 미감을 만드는 랜딩·마케팅용이다. 화면은 Figma `[확정]`과 테마 토큰을 따르므로 사람이 이름으로 부를 때만 쓴다.
 - `superpowers:finishing-a-development-branch`, `ship`, `steward`: PR은 사람이 읽고 올린다. `/fe-pr`·`/be-pr` 초안에서 멈춘다.
-- 서브에이전트 스킬(`superpowers:subagent-driven-development`, `superpowers:dispatching-parallel-agents`)은 사람이 맡기라고 할 때만 쓴다. 검토 에이전트는 `fe-review`·`be-review`가 부른다.
 
 ## 메모리와 위키
 
