@@ -5,8 +5,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
+import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
@@ -15,6 +18,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.RequestBuilder;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -92,6 +96,39 @@ class OpenApiContractTest {
     fails(get("/actuator/health").param("as", "teapot"), "명세에 없는 주소");
   }
 
+  @Test
+  void 짐_충돌의_latest가_Item이면_통과한다() {
+    passes(patch("/trips/1/items/2").param("as", "item"));
+    passes(post("/trips/1/items/2/check").param("as", "item"));
+    passes(post("/trips/1/expenses").param("as", "item"));
+  }
+
+  @Test
+  void 짐_충돌의_latest가_Item이_아니면_실패한다() {
+    fails(patch("/trips/1/items/2").param("as", "version-only"), "schema.required");
+  }
+
+  @Test
+  void 짐_충돌이라도_latest_없는_코드는_통과한다() {
+    passes(patch("/trips/1/items/2").param("as", "no-latest"));
+  }
+
+  @Test
+  void 지출_충돌의_latest가_Expense가_아니면_실패한다() {
+    fails(patch("/trips/1/expenses/3").param("as", "item"), "schema");
+  }
+
+  @Test
+  void latest가_없는_409에_latest를_더하면_실패한다() {
+    fails(post("/invites/abc/join").param("as", "item"), "schema.additionalProperties");
+  }
+
+  @Test
+  void 확정_막힘은_latest에_막는_것_목록이_있어야_한다() {
+    passes(post("/trips/1/me/confirmation").param("as", "issues"));
+    fails(post("/trips/1/me/confirmation").param("as", "no-latest"), "schema.required");
+  }
+
   private void passes(RequestBuilder request) {
     assertThatCode(() -> mvc.perform(request).andExpect(matchesSpec())).doesNotThrowAnyException();
   }
@@ -147,6 +184,74 @@ class OpenApiContractTest {
     @PostMapping("/actuator/health")
     ResponseEntity<Object> healthPost() {
       return ResponseEntity.status(403).body(Map.of("error", "no"));
+    }
+
+    // 409 본문: 짐 충돌(Item), 지출 충돌(Expense), 확정 막힘(ConfirmIssue[]), latest 없는 409
+    @PatchMapping("/trips/1/items/2")
+    ResponseEntity<Object> updateItem(@RequestParam String as) {
+      return conflict(as);
+    }
+
+    @PostMapping("/trips/1/items/2/check")
+    ResponseEntity<Object> checkItem(@RequestParam String as) {
+      return conflict(as);
+    }
+
+    @PostMapping("/trips/1/expenses")
+    ResponseEntity<Object> createExpense(@RequestParam String as) {
+      return conflict(as);
+    }
+
+    @PatchMapping("/trips/1/expenses/3")
+    ResponseEntity<Object> updateExpense(@RequestParam String as) {
+      return conflict(as);
+    }
+
+    @PostMapping("/invites/abc/join")
+    ResponseEntity<Object> join(@RequestParam String as) {
+      return conflict(as);
+    }
+
+    @PostMapping("/trips/1/me/confirmation")
+    ResponseEntity<Object> confirm(@RequestParam String as) {
+      return conflict(as);
+    }
+
+    private static ResponseEntity<Object> conflict(String as) {
+      Map<String, Object> body = new HashMap<>();
+      body.put("code", "ITEM_VERSION_CONFLICT");
+      body.put("message", "다른 멤버가 먼저 바꿨어요.");
+      switch (as) {
+        case "item" -> body.put("latest", item());
+        case "version-only" -> body.put("latest", Map.of("version", 3));
+        case "issues" -> {
+          body.put("code", "CONFIRMATION_BLOCKED");
+          body.put("latest", List.of(Map.of("type", "OVERWEIGHT", "itemId", 2)));
+        }
+        case "no-latest" -> body.put("code", "PURCHASE_EXPENSE_EXISTS");
+        default -> throw new IllegalArgumentException(as);
+      }
+      return ResponseEntity.status(HttpStatus.CONFLICT).body(body);
+    }
+
+    private static Map<String, Object> item() {
+      Map<String, Object> item = new HashMap<>();
+      item.put("id", 2);
+      item.put("category", "SHARED");
+      item.put("name", "멀티탭");
+      item.put("quantity", 1);
+      item.put("weightG", null);
+      item.put("weightEstimated", false);
+      item.put("location", "CHECKED");
+      item.put("checked", false);
+      item.put("version", 3);
+      item.put("visible", null);
+      item.put("needsPurchase", false);
+      item.put("assigneeMemberId", 7);
+      item.put(
+          "purchaseExpense",
+          Map.of("expenseId", 5, "payerName", "민지", "amountWon", 12000, "canDelete", true));
+      return item;
     }
 
     @GetMapping("/test-anything")
