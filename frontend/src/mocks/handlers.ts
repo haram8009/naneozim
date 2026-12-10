@@ -183,18 +183,27 @@ export const handlers = [
   http.patch<{ tripId: string; itemId: string }, components['schemas']['UpdateItemRequest']>(
     '*/api/trips/:tripId/items/:itemId',
     async ({ params, request }) => {
-      const found = mockMyItems().items.find(({ item }) => item.id === Number(params.itemId))
+      const found = findMockItem(params.tripId, params.itemId)
       if (!found) return itemNotFound()
       const { version, ...changes } = await request.json()
-      return HttpResponse.json({ ...found.item, ...changes, version: version + 1 } satisfies Item)
+      return HttpResponse.json({ ...found, ...changes, version: version + 1 } satisfies Item)
     },
   ),
   http.delete('*/api/trips/:tripId/items/:itemId', ({ params }) =>
-    mockMyItems().items.some(({ item }) => item.id === Number(params.itemId))
+    findMockItem(String(params.tripId), String(params.itemId))
       ? new HttpResponse(null, { status: 204 })
       : itemNotFound(),
   ),
 ]
+
+/** 내 짐과 홈의 공용 짐(남이 가져가거나 미정인 짐도)에서 찾는다. */
+function findMockItem(tripId: string, itemId: string): Item | undefined {
+  const id = Number(itemId)
+  return (
+    mockMyItems().items.find(({ item }) => item.id === id)?.item ??
+    mockTripHome(Number(tripId)).sharedItems.find((item) => item.id === id)
+  )
+}
 
 function itemNotFound() {
   return HttpResponse.json(

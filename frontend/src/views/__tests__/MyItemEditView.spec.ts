@@ -354,4 +354,10 @@ describe('내 짐 수정 · 그 밖의 경우', () => {
     await button(wrapper, '저장').trigger('click')
     expect(button(wrapper, '짐 삭제').attributes('disabled')).toBeDefined()
   })
+
+  it('공용 짐 줄은 링크가 아니다', async () => {
+    const { wrapper } = await open('/trips/42/my-items')
+    const shared = wrapper.findAll('li').find((li) => li.text().includes('110V 어댑터'))!
+    expect(shared.find('a').exists()).toBe(false)
+  })
 })

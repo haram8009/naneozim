@@ -19,7 +19,7 @@ export const Unchecked: Story = { args: { tripId: 42, item: items[6]! } }
 /** 챙김 · 몸에 지님 */
 export const Checked: Story = { args: { tripId: 42, item: items[2]! } }
 
-/** 공용 짐 · 무게를 아는 짐(예상 없음) · 기내. 누르면 공용 짐 수정 */
+/** 공용 짐 · 무게를 아는 짐(예상 없음) · 기내. 누를 수 없다(공용 짐 수정은 뒤 PR) */
 export const SharedKnownWeight: Story = { args: { tripId: 42, item: items[0]! } }
 
 /** 무게를 모르는 짐 */

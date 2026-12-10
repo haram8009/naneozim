@@ -6,7 +6,7 @@ import { delay, http, HttpResponse } from 'msw'
 import App from '@/App.vue'
 import type { components } from '@/api/schema'
 import { createAppRouter } from '@/router'
-import { mockMyItems, mockTripHome } from '@/mocks/handlers'
+import { mockTripHome } from '@/mocks/handlers'
 import { server } from '@/mocks/server'
 
 type Item = components['schemas']['ItemResponse']
@@ -87,18 +87,6 @@ describe('공용 짐 수정', () => {
     expect(radio(wrapper, '기내').element.checked).toBe(true)
   })
 
-  it('내 짐의 공용 짐 줄을 누르면 공용 짐 수정이 열린다', async () => {
-    const { router, wrapper } = await open('/trips/42/my-items')
-    const id = mockMyItems().items[0]!.item.id
-    await wrapper
-      .findAll('a')
-      .find((a) => a.text().includes('110V 어댑터'))!
-      .trigger('click')
-    await vi.waitFor(() =>
-      expect(router.currentRoute.value.fullPath).toBe(`/trips/42/shared-items/${id}`),
-    )
-  })
-
   it('바꾼 칸만 version과 함께 보내고 홈으로 돌아간다', async () => {
     const bodies = capturePatch()
     const { router, wrapper } = await open()
@@ -133,7 +121,7 @@ describe('공용 짐 수정', () => {
     expect(button(wrapper, '저장하기')!.attributes('disabled')).toBeDefined()
   })
 
-  it('NT16 다른 멤버가 먼저 고쳤으면 토스트를 띄우고 최신 값으로 다시 채운다', async () => {
+  it('다른 멤버가 먼저 고쳤으면 토스트를 띄우고 최신 값으로 다시 채운다', async () => {
     const latest: Item = { ...mockTripHome(42).sharedItems[3]!, name: '고데기', version: 3 }
     patchFails(409, {
       code: 'ITEM_VERSION_CONFLICT',
@@ -167,7 +155,7 @@ describe('공용 짐 수정', () => {
 })
 
 describe('공용 짐 삭제', () => {
-  it('가져갈 사람이 있으면 시트에 담당자를 알리고, 지우면 홈으로 돌아간다', async () => {
+  it('NT15 가져갈 사람이 있으면 시트에 담당자를 알리고, 지우면 홈으로 돌아간다', async () => {
     const deleted: string[] = []
     server.use(
       http.delete('*/api/trips/:tripId/items/:itemId', ({ params }) => {
@@ -192,6 +180,33 @@ describe('공용 짐 삭제', () => {
     const text = wrapper.get('[role="dialog"]').text()
     expect(text).toContain('모두의 목록에서 사라져요.')
     expect(text).not.toContain('담당자')
+  })
+
+  it('취소하면 시트를 닫고 공용 짐 삭제 버튼으로 포커스를 돌려준다', async () => {
+    const { wrapper } = await open()
+    await button(wrapper, '공용 짐 삭제')!.trigger('click')
+    await button(wrapper, '취소')!.trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+    expect(document.activeElement?.textContent?.trim()).toBe('공용 짐 삭제')
+  })
+
+  it('그사이 지워진 짐이면 토스트를 띄우고 홈으로 돌아간다', async () => {
+    server.use(
+      http.delete('*/api/trips/:tripId/items/:itemId', () =>
+        HttpResponse.json(
+          { code: 'ITEM_NOT_FOUND', message: '짐을 찾을 수 없어요.' },
+          { status: 404 },
+        ),
+      ),
+    )
+    const { router, wrapper } = await open()
+    await button(wrapper, '공용 짐 삭제')!.trigger('click')
+    await button(wrapper, '지우기')!.trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+    expect(wrapper.get('[role="status"]').text()).toBe('짐을 찾을 수 없어요.')
+    expect(router.currentRoute.value.fullPath).toBe('/trips/42')
   })
 
   it('구매 지출이 있는 짐은 공용 짐 삭제가 없다', async () => {
