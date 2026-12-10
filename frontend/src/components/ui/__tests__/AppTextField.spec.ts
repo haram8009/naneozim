@@ -57,4 +57,20 @@ describe('AppTextField', () => {
   it('오류가 없으면 잘못됐다고 알리지 않는다', () => {
     expect(field().get('input').attributes('aria-invalid')).toBeUndefined()
   })
+
+  it('오류 문구를 글자 수보다 먼저 읽게 한다', () => {
+    const w = field({ error: '이름을 넣어 주세요', maxLength: 10 })
+    const first = w.get('input').attributes('aria-describedby')!.split(' ')[0]
+    expect(w.get(`#${first}`).text()).toBe('이름을 넣어 주세요')
+  })
+
+  it('배치용 class는 입력칸이 아니라 칸 전체에 붙인다', () => {
+    const w = field({}, { class: 'w-24' })
+    expect(w.classes()).toContain('w-24')
+    expect(w.get('input').classes()).not.toContain('w-24')
+  })
+
+  it('잠긴 칸은 입력을 받지 않는다', () => {
+    expect(field({}, { disabled: '' }).get('input').attributes('disabled')).toBeDefined()
+  })
 })

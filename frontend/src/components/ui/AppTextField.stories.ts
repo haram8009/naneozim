@@ -32,18 +32,19 @@ export const WithSuffix: Story = {
   render: withAttrs('inputmode="decimal"'),
 }
 
-/** 아래 안내 글 */
+/** 아래 안내 글(내 짐 수정 1122:8205의 무게 칸) */
 export const WithHint: Story = {
   args: {
-    label: '무엇을 챙기나요?',
-    modelValue: '보조배터리 10000mAh',
-    hint: '배터리는 용량(mAh)까지 적어 주세요.',
+    label: '무게 (1개)',
+    modelValue: '0.2',
+    suffix: 'kg',
+    hint: '합계 0.2 kg',
   },
 }
 
-/** Input {state=error} */
+/** Input {state=error}. Figma에 오류 문구가 없어 문구는 예시다. */
 export const Error: Story = {
-  args: { label: '어디로 가나요?', modelValue: '', error: '목적지를 넣어 주세요' },
+  args: { label: '어디로 가나요?', modelValue: '', error: '목적지를 넣어 주세요.' },
 }
 
 /** Input {interaction=disabled} */
