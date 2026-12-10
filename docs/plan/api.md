@@ -127,7 +127,7 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 |---|---|---|---|---|---|
 | `PUT /trips/{t}/me/baggage` | 본인 | `{ noFlight, cabinAllowanceG?, checkedAllowanceG?, bagWeightG? }` → 200 `Baggage`. `noFlight`이면 허용량 `null`, 아니면 둘 다 필수(0~100,000g). 가방 무게는 없으면 0(0~100,000g). 값이 실제로 바뀌면 내 확정을 푼다 | 400 `INVALID_INPUT` | 자기 것만 | S18, S19, NT23, NT56, NT57 |
 | `GET /trips/{t}/me/items` (덧붙임) | 본인 | `baggage \| null`, `bag { cabinTotalG, checkedTotalG, cabinOverG, checkedOverG }`, `confirmedAt`, 짐마다 `carriage { CABIN, CHECKED, ON_BODY }`(판정·기준일·출처), `confirmBlockers`, `confirmWarnings` | | | S10, S19, NT20~22, NT24, NT26~29 |
-| `POST /trips/{t}/me/confirmation` | 본인 | → 200 `{ confirmedAt }`. 막는 조건만 다시 검사한다. 이미 확정이면 그대로 200 | 409 `CONFIRMATION_BLOCKED`(+`blockers`) | | S19, NT21, NT27, NT57 |
+| `POST /trips/{t}/me/confirmation` | 본인 | → 200 `{ confirmedAt }`. 막는 조건만 다시 검사한다. 이미 확정이면 그대로 200 | 409 `CONFIRMATION_BLOCKED`(+`latest`: 막는 것 `ConfirmIssue[]`) | | S19, NT21, NT27, NT57 |
 | `DELETE /trips/{t}/me/confirmation` | 본인 | → 204 | | | S19 |
 | `GET /trips/{t}/me/carriage-preview?name=&quantity=&excludeItemId=` | 멤버 | → `{ catalogMatched, estimatedWeightG, restricted, carriage { CABIN, CHECKED, ON_BODY } }`. 개수 제한은 내 다른 짐과 합친다. 고치는 중인 짐은 `excludeItemId`로 뺀다 | | | S10, S19 |
 | 홈 `members[]` (덧붙임) | 멤버 | `progress { checkedCount, totalCount }`, `hasUncheckedRequired`, `confirmed`, `bagRemainingPercent \| null` | | | S8, S18, S19 |
@@ -144,10 +144,10 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 | 메서드·경로 | 누가 | 요청 → 응답 | 오류 | 동시성 | 근거 |
 |---|---|---|---|---|---|
 | `POST /trips/{t}/items/{id}/assignee` | 누구나 | `{ assigneeMemberId \| null, version }` → 200 `Item`. `null`은 미정. 담당자가 바뀌면 `checked = false`, 위치는 새 담당자의 기본값. 확정은 유지하고 다시 계산한다. 같은 사람이면 그대로 200 | 400 `INVALID_INPUT`, 409 `SHARED_ITEM_ASSIGNEE_CONFLICT`(+`latest`) | `item.version` | S6, S19, NT24 |
-| `POST /trips/{t}/items/{id}/check` (공용 짐) | 담당자, 미정이면 누구나 | `{ checked, version }` → 200 `Item`. 미정인 짐을 체크하면 체크한 사람이 담당자가 된다 | 403 `FORBIDDEN`, 409 `SHARED_ITEM_ASSIGNEE_CONFLICT` | `item.version` | S6, log 12/03 |
+| `POST /trips/{t}/items/{id}/check` (공용 짐) | 담당자, 미정이면 누구나 | `{ checked, version }` → 200 `Item`. 미정인 짐을 체크하면 체크한 사람이 담당자가 된다 | 403 `FORBIDDEN`, 409 `SHARED_ITEM_ASSIGNEE_CONFLICT`(+`latest`) | `item.version` | S6, log 12/03 |
 | `PATCH …/items/{id}` `{ needsPurchase }` | 누구나 | 짐 PATCH 그대로 | 409 `PURCHASE_EXPENSE_EXISTS` | `item.version` | S21 |
 | `DELETE …/items/{id}` (구매 지출 있음) | 그 지출의 등록자, 방장 | → 204. 같은 트랜잭션에서 지출부터 지운다 | 403 `FORBIDDEN` | | S21 |
-| `POST /trips/{t}/expenses` + `itemId`, `itemVersion` | 누구나 | 짐이 공용 짐이고 구매 지출이 아직 없어야 한다. 짐 행의 `version`을 확인하며 `needsPurchase`를 함께 켠다 | 400 `INVALID_INPUT`, 409 `PURCHASE_EXPENSE_EXISTS` · `ITEM_VERSION_CONFLICT` | `expense.item_id` UNIQUE, 멱등키, `item.version` | S21, NT64 |
+| `POST /trips/{t}/expenses` + `itemId`, `itemVersion` | 누구나 | 짐이 공용 짐이고 구매 지출이 아직 없어야 한다. 짐 행의 `version`을 확인하며 `needsPurchase`를 함께 켠다 | 400 `INVALID_INPUT`, 409 `PURCHASE_EXPENSE_EXISTS` · `ITEM_VERSION_CONFLICT`(+`latest`: 짐) | `expense.item_id` UNIQUE, 멱등키, `item.version` | S21, NT64 |
 | 홈 (덧붙임) | 멤버 | `sharedItems: Item[]`(짐마다 `purchaseExpense { expenseId, payerName, amountWon, canDelete } \| null`), `sharedProgress { checkedCount, totalCount }`. 공용 짐 수정 화면도 이 값으로 그린다 | | | S3, S6, S21 |
 
 - **보는 사람에 따라 달라지는 것:** `canDelete`는 보는 사람이 그 지출의 등록자나 방장일 때만 `true`.

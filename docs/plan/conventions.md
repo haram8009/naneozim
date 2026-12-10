@@ -75,7 +75,7 @@
 
 - `code`: 대문자 스네이크, 프론트가 분기에 쓴다. 목록은 백엔드의 `ErrorCode` enum 한 곳에 둔다.
 - `message`: 화면에 그대로 보여도 되는 해요체 문장.
-- `latest`: 409일 때만, 최신 값.
+- `latest`: 409일 때만, operation마다 타입이 다르다(명세의 `ItemConflictResponse`·`ExpenseConflictResponse`·`ConfirmationBlockedResponse`). 짐·지출 충돌은 최신 값, 확정 막힘은 막는 것 목록. 중복·가득 참(`MEMBER_NAME_DUPLICATE` · `TRIP_FULL`)과 `PURCHASE_EXPENSE_EXISTS`는 없다.
 - 상태 코드: 400 입력 오류, 401 로그인 필요, 403 권한 없음, 404 없음, 409 동시 수정 충돌·중복, 500 서버 오류.
 
 ## 6. 코드 스타일

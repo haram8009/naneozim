@@ -2,7 +2,8 @@ import createClient, { type Middleware } from 'openapi-fetch'
 import type { components, paths } from './schema'
 
 type ErrorCode = components['schemas']['ErrorCode']
-type ErrorResponse = components['schemas']['ErrorResponse']
+/** 오류 본문. 409는 operation마다 `latest`의 타입이 다르다(`ItemConflictResponse` 등). */
+type ErrorResponse = components['schemas']['ErrorResponse'] & { latest?: unknown }
 
 const RETRY_MESSAGE = '잠시 후 다시 시도해 주세요.'
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS'])
