@@ -43,7 +43,7 @@ PR 범위를 다 구현하면 `frontend/`에서 한 번에 돌린다. CI와 같�
 
 ```bash
 pnpm lint && pnpm format   # 바뀐 것이 있으면 따로 커밋: style 변경과 기능 변경을 섞지 않는다
-pnpm check                 # 생성 타입 일치 · vue-tsc · oxlint/eslint · prettier · vitest
+pnpm check                 # 타입 생성 · vue-tsc · oxlint/eslint · prettier · vitest
 pnpm build
 pnpm build-storybook
 ```

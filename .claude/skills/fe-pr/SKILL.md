@@ -14,9 +14,9 @@ git fetch origin
 git diff --stat origin/main...HEAD -- . ':!frontend/src/api/schema.d.ts' ':!frontend/pnpm-lock.yaml' ':!frontend/public/mockServiceWorker.js'
 ```
 
-- 바뀐 줄이 400줄을 넘으면(생성 타입·잠금 파일·MSW 워커 제외) 멈추고 나눌 곳을 제안한다.
+- 바뀐 줄이 400줄을 넘으면(잠금 파일·MSW 워커 제외) 멈추고 나눌 곳을 제안한다.
 - 커밋이 컨벤션 형식인지(`feat(fe)` 등), 포맷 커밋이 기능 커밋과 섞이지 않았는지 본다.
-- `backend/openapi.yaml`이 바뀌었으면 근거(이슈·log)가 있고 `schema.d.ts`도 다시 생성됐는지 본다.
+- `backend/openapi.yaml`이 바뀌었으면 근거(이슈·log)가 있는지 본다. `schema.d.ts`는 커밋하지 않는다.
 - 새로 정한 것이 있으면 `docs/decisions/log.md`와 반영한 문서가 같은 브랜치에 있는지 본다.
 - 처음 쓴 도메인 영어 이름이 GLOSSARY에 있는지 본다.
 - `fe-verify`의 캡처가 있는지 본다. 없으면 `fe-verify`로 돌아간다.

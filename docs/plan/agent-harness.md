@@ -124,7 +124,7 @@ backend/README.md                     쓰는 법
 | `fe-tdd` | `superpowers:test-driven-development`, `superpowers:systematic-debugging`, Vue 스킬 | Vitest + Vue Test Utils + MSW `server.use`. 폴링은 가짜 타이머 |
 | `fe-review` | (reviewer 에이전트 2개) | |
 | `fe-verify` | `superpowers:verification-before-completion`, 브라우저 도구 | curl 대신 브라우저 캡처. 캡처는 저장소 밖에 두고 커밋하지 않는다 |
-| `fe-pr` | | 줄 수에서 `schema.d.ts`·잠금 파일·MSW 워커 제외. 캡처는 사람이 붙인다 |
+| `fe-pr` | | 줄 수에서 잠금 파일·MSW 워커 제외. 캡처는 사람이 붙인다 |
 
 `superpowers`, `figma`, Vue 스킬, 브라우저 도구는 저장소가 아닌 각자의 Claude Code에 설치한다. 없으면 단계 스킬이 그 부분을 건너뛰지 않고 멈추거나 '확인 필요'로 남긴다.
 

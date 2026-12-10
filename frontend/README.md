@@ -49,9 +49,14 @@ pnpm node --version
 
 ## API 타입과 가짜 응답
 
-`backend/openapi.yaml`이 API 계약 원본입니다. 명세를 수정하면 `pnpm api:generate`로
-`src/api/schema.d.ts`를 다시 생성하고 함께 커밋합니다. 생성 파일은 직접 수정하지 않습니다.
-`pnpm check`는 생성 타입이 명세와 일치하는지도 검사합니다.
+`backend/openapi.yaml`이 API 계약 원본입니다. `src/api/schema.d.ts`는 이 명세에서 생성하는
+파일이라 커밋하지 않고(`.gitignore`) 직접 수정하지도 않습니다. `pnpm install`, `pnpm dev`,
+`pnpm type-check`(`check`·`build`에 포함)를 실행할 때마다 `pnpm api:generate`로 다시 만들어지므로
+명세가 바뀐 브랜치를 받아도 따로 할 일은 없습니다. 에디터의 타입만 바로 갱신하려면
+`pnpm api:generate`를 실행합니다.
+
+CI는 PR에 들어 있는 명세로 타입을 생성해 검사합니다. 그래서 명세만 고친 백엔드 PR도 프론트
+CI를 거치고, 프론트가 쓰는 필드를 지우거나 바꾸면 그 PR에서 실패합니다.
 
 현재 `openapi-typescript` 7.13의 peer 범위는 TypeScript 5여서 앱의 TypeScript 6과
 설치 경고가 발생합니다. 타입 생성·일치 검사·앱 타입 검사는 통과하지만,

@@ -4,7 +4,7 @@ Vue 3 · Vite · TypeScript · Pinia · Tailwind 4 · pnpm. 루트 `CLAUDE.md`�
 
 ## 계약
 
-- **`backend/openapi.yaml`이 API 계약이다.** 타입은 `src/api/schema.d.ts`에 생성한다(`pnpm api:generate`). 생성 파일은 고치지 않는다. 요청·응답 타입은 `components['schemas'][…]`·`paths[…]`에서 가져오고 같은 모양을 손으로 다시 정의하지 않는다.
+- **`backend/openapi.yaml`이 API 계약이다.** 타입은 `src/api/schema.d.ts`에 생성한다(`pnpm api:generate`, `install`·`dev`·`type-check`가 자동으로 실행). 생성 파일은 커밋하지 않고 고치지 않는다. 요청·응답 타입은 `components['schemas'][…]`·`paths[…]`에서 가져오고 같은 모양을 손으로 다시 정의하지 않는다.
 - 명세를 바꿔야 하면 혼자 바꾸지 않는다. 백엔드와의 계약이라 [결정 대기](../docs/decisions/open.md)에 쓰고 묻는다.
 - 주소는 `/api/...` 상대 경로. 목록은 `{ items: [...] }`, 날짜 `YYYY-MM-DD`, 금액 원 정수, 무게 `weightG` 그램 정수(kg는 화면에서만).
 - 응답은 보는 멤버 기준이다([ADR 0004](../docs/decisions/adr/0004-viewer-scoped-responses.md)). 서버가 주지 않는 값(남의 비공개 짐, 남의 `checked`)을 기대하거나 짜 맞추지 않는다.
