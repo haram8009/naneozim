@@ -42,6 +42,31 @@ class SecurityTest {
   }
 
   @Test
+  void 헬스_체크는_로그인_없이_부를_수_있다() throws Exception {
+    mvc.perform(get("/actuator/health"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.status").value("UP"))
+        // 구성 요소(DB 등)의 세부는 내보내지 않는다
+        .andExpect(jsonPath("$.components").doesNotExist());
+  }
+
+  @Test
+  void 헬스_체크_말고_다른_actuator는_공개하지_않는다() throws Exception {
+    mvc.perform(get("/actuator")).andExpect(status().isUnauthorized());
+    mvc.perform(get("/actuator/env")).andExpect(status().isUnauthorized());
+    // 공개는 /actuator/health 하나다. 그 아래 구성 요소(DB 등)는 열지 않는다
+    mvc.perform(get("/actuator/health/db")).andExpect(status().isUnauthorized());
+    Cookie session = Sessions.login(mvc, 5012);
+    // 로그인해도 다른 actuator 주소는 막는다(본문은 ErrorResponse, 계약 검사가 본다)
+    for (String path :
+        new String[] {"/actuator/env", "/actuator/health/db", "/actuator/health/liveness"}) {
+      mvc.perform(get(path).cookie(session))
+          .andExpect(status().isForbidden())
+          .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+    }
+  }
+
+  @Test
   void 초대_미리보기는_로그인_없이_부를_수_있다() throws Exception {
     int status = mvc.perform(get("/invites/some-token")).andReturn().getResponse().getStatus();
     assertThat(status).isNotEqualTo(401);

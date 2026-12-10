@@ -1,0 +1,94 @@
+name: Discord PR notification
+
+on:
+  pull_request:
+    types: [opened]
+  workflow_run:
+    workflows: [Pull Request CI]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: '다시 알릴 PR 번호'
+        required: true
+        type: string
+
+permissions:
+  actions: read
+  pull-requests: read
+
+jobs:
+  notify:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'pull_request' &&
+       github.event.pull_request.head.repo.id == github.event.repository.id &&
+       github.actor != 'dependabot[bot]') ||
+      (github.event_name == 'workflow_run' &&
+       github.event.workflow_run.event == 'pull_request' &&
+       github.event.workflow_run.run_attempt == 1 &&
+       (github.event.workflow_run.head_repository.id != github.event.repository.id ||
+        github.event.workflow_run.actor.login == 'dependabot[bot]'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      # Fork and Dependabot PRs send from the default branch after CI; never execute PR code.
+      - name: Send the new PR to Discord
+        shell: python
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        run: |
+          import json
+          import os
+          import re
+          from urllib.request import Request, urlopen
+
+          with open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8") as event:
+              payload = json.load(event)
+
+          def github_get(path):
+              url = f"{os.environ['GITHUB_API_URL']}/repos/{os.environ['GITHUB_REPOSITORY']}/{path}"
+              request = Request(url, headers={"Authorization": f"Bearer {os.environ['GH_TOKEN']}"})
+              with urlopen(request, timeout=15) as response:
+                  return json.load(response)
+
+          if "pull_request" in payload:
+              pr = payload["pull_request"]
+          elif "workflow_run" in payload:
+              run = github_get(f"actions/runs/{int(payload['workflow_run']['id'])}")
+              match = re.match(r"opened #([1-9][0-9]*) · ", run["display_title"])
+              if run["path"] != ".github/workflows/ci-required.yml" or not match:
+                  print("Skipping CI unrelated to opening a PR.")
+                  raise SystemExit(0)
+              pr = github_get(f"pulls/{match.group(1)}")
+              if (pr["head"]["ref"] != run["head_branch"] or
+                      pr["head"]["repo"]["id"] != run["head_repository"]["id"]):
+                  raise SystemExit("PR head does not match the CI run.")
+          else:
+              number = payload["inputs"]["pr_number"]
+              if not re.fullmatch(r"[1-9][0-9]*", number):
+                  raise SystemExit("Enter a positive PR number.")
+              pr = github_get(f"pulls/{number}")
+
+          webhook = os.environ.get("DISCORD_WEBHOOK_URL")
+          if not webhook:
+              raise SystemExit("Set the DISCORD_WEBHOOK_URL repository secret.")
+
+          message = {
+              "allowed_mentions": {"parse": []},
+              "embeds": [{
+                  "title": f"새 PR #{pr['number']}",
+                  "url": pr["html_url"],
+                  "description": pr["title"],
+                  "author": {"name": pr["user"]["login"]},
+              }],
+          }
+          request = Request(
+              f"{webhook}?wait=true",
+              data=json.dumps(message).encode("utf-8"),
+              headers={"Content-Type": "application/json", "User-Agent": "naneozim-pr-notify"},
+          )
+          with urlopen(request, timeout=15) as response:
+              receipt = json.load(response)
+          print(f"Discord accepted PR #{pr['number']} (message ID {receipt['id']}).")

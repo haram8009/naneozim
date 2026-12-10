@@ -21,7 +21,7 @@ docker run -d --name naneozim-pg -p 5432:5432 \
   postgres:17-alpine
 ```
 
-다른 DB를 쓰면 `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` 환경 변수로 바꾼다. 아직 구현하지 않은 API는 404 `NOT_FOUND`다(로그인이 없으면 401이 먼저).
+다른 DB를 쓰면 `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` 환경 변수로 바꾼다. 이미지(`Dockerfile`)와 배포는 [infra/README.md](../infra/README.md). 아직 구현하지 않은 API는 404 `NOT_FOUND`다(로그인이 없으면 401이 먼저).
 
 ### 카카오 로그인 환경 변수
 
@@ -32,6 +32,16 @@ docker run -d --name naneozim-pg -p 5432:5432 \
 | `KAKAO_CLIENT_ID` | REST API 키 | 없음 |
 | `KAKAO_CLIENT_SECRET` | 카카오 로그인 Client Secret. 콘솔에서 쓰지 않으면 비워 둔다 | 없음 |
 | `KAKAO_REDIRECT_URI` | 콘솔에 등록한 Redirect URI. `<사이트 주소>/api/auth/kakao/callback` | `http://localhost:5173/api/auth/kakao/callback` (Vite 프록시) |
+
+### 로컬 환경 변수
+
+[`.env.example`](.env.example)을 `backend/.env`로 복사해 값을 채운다(`.env`는 커밋하지 않는다). Spring은 이 파일을 자동으로 읽지 않으므로 띄울 때 불러온다.
+
+```bash
+set -a; source .env; set +a; ./gradlew bootRun   # 셸
+```
+
+IntelliJ는 실행 설정의 Environment variables 옆 'Paths to ".env" files'에 `backend/.env`를 지정한다. 값을 넣지 않으면 위 표의 기본값을 쓴다.
 
 세션 쿠키 `SESSION`과 CSRF 쿠키 `XSRF-TOKEN`은 `Secure`라서 HTTPS나 `localhost`에서만 브라우저가 저장한다.
 

@@ -1,0 +1,11 @@
+# frontend/Dockerfile의 빌드 컨텍스트(저장소 루트)에는 프론트 소스와 명세만 넣는다
+*
+!backend/openapi.yaml
+!frontend/
+frontend/node_modules
+frontend/dist
+frontend/storybook-static
+frontend/coverage
+frontend/src/api/schema.d.ts
+frontend/.env
+frontend/.env.*
