@@ -49,6 +49,10 @@ const sub = computed(() => {
         {{ item.name }}
       </span>
       <span v-if="sub" class="text-14 text-muted">{{ sub }}</span>
+      <!-- 상자는 모양으로만 보이므로 상태를 글자로 읽힌다. S8에서 checkbox로 바꾸면 지운다. -->
+      <span v-if="owner.kind !== 'other'" class="sr-only">
+        {{ item.checked ? '챙김' : '아직 안 챙김' }}
+      </span>
     </span>
     <span v-if="owner.kind === 'none'" class="relative size-6.5 shrink-0 text-muted">
       <svg class="size-6.5" viewBox="0 0 26 26" aria-hidden="true">

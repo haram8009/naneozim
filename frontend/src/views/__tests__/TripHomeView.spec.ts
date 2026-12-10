@@ -125,6 +125,15 @@ describe('여행방 홈', () => {
     expect(row(wrapper, '세면도구')!.text()).toContain('0.8 kg · 챙김')
   })
 
+  it('내 짐과 담당 없는 짐도 챙겼는지를 글자로 알린다', async () => {
+    const { wrapper } = await open('/trips/42')
+    expect(row(wrapper, '멀티탭')!.text()).toContain('아직 안 챙김')
+    expect(row(wrapper, '110V 어댑터')!.text()).toContain('아직 안 챙김')
+    await wrapper.findAll('button').find((b) => b.text().startsWith('챙긴 짐'))!.trigger('click')
+    expect(row(wrapper, '포켓 와이파이')!.text()).toContain('챙김')
+    expect(row(wrapper, '포켓 와이파이')!.text()).not.toContain('아직 안 챙김')
+  })
+
   it('무게를 모르는 짐은 무게 없이 보여 준다', async () => {
     server.use(
       http.get('*/api/trips/:tripId', async ({ params }) => {
