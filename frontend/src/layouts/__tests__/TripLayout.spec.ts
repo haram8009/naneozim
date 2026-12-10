@@ -1,0 +1,53 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import { createPinia } from 'pinia'
+import { createMemoryHistory } from 'vue-router'
+import App from '@/App.vue'
+import { createAppRouter } from '@/router'
+
+let wrapper: VueWrapper | undefined
+afterEach(() => wrapper?.unmount())
+
+async function open(path: string) {
+  const router = createAppRouter(createMemoryHistory())
+  wrapper = mount(App, { global: { plugins: [createPinia(), router] }, attachTo: document.body })
+  await router.push(path)
+  await flushPromises()
+  return { router, wrapper }
+}
+
+function tabs(w: VueWrapper) {
+  return w.get('nav[aria-label="여행방 메뉴"]').findAll('a')
+}
+
+describe('여행방 아래 탭', () => {
+  it('여행방 / 내 짐 / 경비로 가는 탭이 있다', async () => {
+    const { wrapper } = await open('/trips/42')
+    expect(tabs(wrapper).map((a) => a.text())).toEqual(['여행방', '내 짐', '경비'])
+    expect(tabs(wrapper).map((a) => a.attributes('href'))).toEqual([
+      '/trips/42',
+      '/trips/42/my-items',
+      '/trips/42/expenses',
+    ])
+  })
+
+  it('지금 화면의 탭만 현재 화면으로 표시한다', async () => {
+    const { wrapper } = await open('/trips/42/my-items')
+    expect(tabs(wrapper).map((a) => a.attributes('aria-current'))).toEqual([
+      undefined,
+      'page',
+      undefined,
+    ])
+  })
+
+  it('탭을 누르면 그 화면으로 간다', async () => {
+    const { router, wrapper } = await open('/trips/42')
+    await tabs(wrapper)[2]!.trigger('click')
+    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('expenses'))
+  })
+
+  it('여행방 만들기처럼 여행방 밖 화면에는 탭이 없다', async () => {
+    const { wrapper } = await open('/trips/new')
+    expect(wrapper.find('nav[aria-label="여행방 메뉴"]').exists()).toBe(false)
+  })
+})
