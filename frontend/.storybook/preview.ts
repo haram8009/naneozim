@@ -10,6 +10,7 @@ const router = createRouter({
     { path: '/', component: empty },
     { path: '/trips/:tripId', name: 'trip-home', component: empty },
     { path: '/trips/:tripId/my-items', name: 'my-items', component: empty },
+    { path: '/trips/:tripId/my-items/:itemId', name: 'my-item-edit', component: empty },
     { path: '/trips/:tripId/expenses', name: 'expenses', component: empty },
   ],
 })

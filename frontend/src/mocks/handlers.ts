@@ -154,4 +154,27 @@ export const handlers = [
     HttpResponse.json(mockTripHome(Number(params.tripId))),
   ),
   http.get('*/api/trips/:tripId/me/items', () => HttpResponse.json(mockMyItems())),
+  // 짐 고치기: 보낸 칸을 덮고 version을 올린다. 가짜 응답은 저장하지 않아 목록은 그대로다.
+  http.patch('*/api/trips/:tripId/items/:itemId', async ({ params, request }) => {
+    const found = mockMyItems().items.find(({ item }) => item.id === Number(params.itemId))
+    if (!found) return itemNotFound()
+    const { version, ...changes } =
+      (await request.json()) as components['schemas']['UpdateItemRequest']
+    return HttpResponse.json({ ...found.item, ...changes, version: version + 1 } satisfies Item)
+  }),
+  http.delete('*/api/trips/:tripId/items/:itemId', ({ params }) =>
+    mockMyItems().items.some(({ item }) => item.id === Number(params.itemId))
+      ? new HttpResponse(null, { status: 204 })
+      : itemNotFound(),
+  ),
 ]
+
+function itemNotFound() {
+  return HttpResponse.json(
+    {
+      code: 'ITEM_NOT_FOUND',
+      message: '짐을 찾을 수 없어요.',
+    } satisfies components['schemas']['ErrorResponse'],
+    { status: 404 },
+  )
+}

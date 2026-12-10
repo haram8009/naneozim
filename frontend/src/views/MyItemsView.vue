@@ -46,7 +46,12 @@ const sections = computed(() => {
         {{ section.label }} {{ section.items.length }}<span class="sr-only">개</span>
       </h2>
       <ul>
-        <MyItemRow v-for="item in section.items" :key="item.id" :item="item" />
+        <MyItemRow
+          v-for="item in section.items"
+          :key="item.id"
+          :item="item"
+          :trip-id="Number(route.params.tripId)"
+        />
       </ul>
     </section>
   </main>
