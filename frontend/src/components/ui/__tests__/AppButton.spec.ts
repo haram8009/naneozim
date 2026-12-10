@@ -1,31 +1,50 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import AppButton from '../AppButton.vue'
 
+function button(props: InstanceType<typeof AppButton>['$props'] = {}) {
+  const onClick = vi.fn<() => void>()
+  const w = mount(AppButton, {
+    props: { ...props, onClick },
+    slots: { default: '저장하기' },
+    attachTo: document.body,
+  })
+  return { w, onClick }
+}
+
 describe('AppButton', () => {
   it('글자를 보이고 폼을 보내지 않는 버튼으로 그린다', () => {
-    const button = mount(AppButton, { slots: { default: '여행방 만들기' } })
-    expect(button.text()).toBe('여행방 만들기')
-    expect(button.attributes('type')).toBe('button')
+    const { w } = button()
+    expect(w.text()).toBe('저장하기')
+    expect(w.attributes('type')).toBe('button')
   })
 
-  it('보내는 중이면 잠그고 화면 읽기 프로그램에 바쁘다고 알린다', () => {
-    const button = mount(AppButton, { props: { busy: true }, slots: { default: '저장하기' } })
-    expect(button.attributes('disabled')).toBeDefined()
-    expect(button.attributes('aria-busy')).toBe('true')
+  it('누르면 알린다', async () => {
+    const { w, onClick } = button()
+    await w.trigger('click')
+    expect(onClick).toHaveBeenCalledOnce()
   })
 
-  it('칸이 다 차서 잠기지 않았어도 보내는 중이면 잠근다', () => {
-    const button = mount(AppButton, {
-      props: { busy: true, disabled: false },
-      slots: { default: '저장하기' },
-    })
-    expect(button.attributes('disabled')).toBeDefined()
+  it('잠기면 눌러도 알리지 않는다', async () => {
+    const { w, onClick } = button({ disabled: true })
+    await w.trigger('click')
+    expect(w.attributes('disabled')).toBeDefined()
+    expect(onClick).not.toHaveBeenCalled()
   })
 
-  it('잠긴 버튼은 눌러도 알리지 않는다', async () => {
-    const button = mount(AppButton, { props: { disabled: true }, slots: { default: '저장하기' } })
-    await button.trigger('click')
-    expect(button.emitted('click')).toBeUndefined()
+  it('보내는 중이면 눌러도 알리지 않고 바쁘다고 알린다', async () => {
+    const { w, onClick } = button({ busy: true })
+    await w.trigger('click')
+    expect(onClick).not.toHaveBeenCalled()
+    expect(w.attributes('aria-busy')).toBe('true')
+    expect(w.attributes('aria-disabled')).toBe('true')
+  })
+
+  it('보내는 중에도 누른 버튼에 포커스가 남는다', async () => {
+    const { w } = button()
+    ;(w.element as HTMLButtonElement).focus()
+    await w.setProps({ busy: true })
+    expect(document.activeElement).toBe(w.element)
+    w.unmount()
   })
 })
