@@ -61,6 +61,19 @@ describe('여행방 홈', () => {
     expect(hero).toContain('D-3')
   })
 
+  it('출발한 날부터는 D-day를 보여 주지 않는다', async () => {
+    server.use(
+      http.get('*/api/trips/:tripId', async ({ params }) => {
+        const { mockTripHome } = await import('@/mocks/handlers')
+        const home = mockTripHome(Number(params.tripId))
+        return HttpResponse.json({ ...home, trip: { ...home.trip, dDay: 0 } })
+      }),
+    )
+    const { wrapper } = await open('/trips/42')
+    expect(wrapper.text()).toContain('도쿄 여행')
+    expect(wrapper.text()).not.toMatch(/D-\d/)
+  })
+
   it('불러오는 동안은 내용 없이 아래 탭만 보인다', async () => {
     server.use(
       http.get('*/api/trips/:tripId', async () => {

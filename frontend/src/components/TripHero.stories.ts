@@ -22,3 +22,6 @@ export const AcrossMonths: Story = {
     memberCount: 2,
   },
 }
+
+/** 출발한 날부터: D-day 배지를 숨긴다. 표시는 S1(#18)에서 정한다. */
+export const Departed: Story = { args: { trip: { ...trip, dDay: 0 }, memberCount: 4 } }
