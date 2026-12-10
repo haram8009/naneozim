@@ -54,6 +54,11 @@ describe('isRedDay', () => {
     expect(isRedDay('2027-02-09')).toBe(true) // 설날 대체공휴일
     expect(isRedDay('2027-10-11')).toBe(true) // 한글날 대체공휴일
   })
+
+  it('토요일 공휴일도 대체공휴일과 함께 빨간 날이다', () => {
+    expect(isRedDay('2026-08-15')).toBe(true) // 광복절
+    expect(isRedDay('2026-10-03')).toBe(true) // 개천절
+  })
 })
 
 describe('날짜 글자', () => {
