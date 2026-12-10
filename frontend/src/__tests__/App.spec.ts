@@ -1,20 +1,79 @@
-import { describe, it, expect } from 'vitest'
-
-import { mount } from '@vue/test-utils'
+import { afterEach, describe, expect, it } from 'vitest'
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import { createPinia } from 'pinia'
+import { createMemoryHistory } from 'vue-router'
+import { http, HttpResponse } from 'msw'
 import App from '../App.vue'
-import { createMemoryHistory, createRouter } from 'vue-router'
-import HomeView from '../views/HomeView.vue'
+import { createAppRouter } from '../router'
+import { server } from '../mocks/server'
+import type { components } from '../api/schema'
 
-describe('App', () => {
-  it('renders the home page through the router', async () => {
-    const router = createRouter({
-      history: createMemoryHistory(),
-      routes: [{ path: '/', component: HomeView }],
-    })
-    await router.push('/')
-    await router.isReady()
-    const wrapper = mount(App, { global: { plugins: [router] } })
-    expect(wrapper.get('h1').text()).toBe('나눠, 짐!')
-    wrapper.unmount()
+type ErrorResponse = components['schemas']['ErrorResponse']
+
+let wrapper: VueWrapper | undefined
+afterEach(() => wrapper?.unmount())
+
+async function open(path: string) {
+  const pinia = createPinia()
+  const router = createAppRouter(createMemoryHistory())
+  wrapper = mount(App, { global: { plugins: [pinia, router] }, attachTo: document.body })
+  await router.push(path)
+  await router.isReady()
+  await flushPromises()
+  return { router, wrapper }
+}
+
+function meResponds(body: components['schemas']['MeResponse'] | ErrorResponse, status = 200) {
+  server.use(http.get('*/api/me', () => HttpResponse.json(body, { status })))
+}
+
+describe('사이트 진입', () => {
+  it('NT75 마지막으로 연 방이 있으면 그 방 홈을 연다', async () => {
+    meResponds({ lastTripId: 42 })
+    const { router } = await open('/')
+    expect(router.currentRoute.value.fullPath).toBe('/trips/42')
+  })
+
+  it('NT75 참여한 방이 없으면 여행방 만들기 처음 화면을 연다', async () => {
+    meResponds({ lastTripId: null })
+    const { router } = await open('/')
+    expect(router.currentRoute.value.fullPath).toBe('/trips/new')
+  })
+
+  it('NT80 로그인하지 않았으면 카카오로 보내지 않고 만들기 처음 화면을 연다', async () => {
+    meResponds({ code: 'UNAUTHENTICATED', message: '로그인이 필요해요.' }, 401)
+    const before = window.location.href
+    const { router, wrapper } = await open('/')
+    expect(router.currentRoute.value.fullPath).toBe('/trips/new')
+    expect(window.location.href).toBe(before)
+    expect(wrapper.get('[role="status"]').text()).toBe('')
+  })
+
+  it('NT81 로그인 실패로 돌아오면 토스트를 띄우고 주소에서 loginError를 지운다', async () => {
+    meResponds({ code: 'UNAUTHENTICATED', message: '로그인이 필요해요.' }, 401)
+    const { router, wrapper } = await open('/?loginError')
+    expect(wrapper.get('[role="status"]').text()).toBe(
+      '카카오 로그인에 실패했어요. 다시 시도해 주세요.',
+    )
+    expect(router.currentRoute.value.query).not.toHaveProperty('loginError')
+  })
+
+  it('내 정보를 못 불러오면 서버 문구를 토스트로 띄우고 만들기 처음 화면을 연다', async () => {
+    meResponds({ code: 'INTERNAL_ERROR', message: '잠시 후 다시 시도해 주세요.' }, 500)
+    const { router, wrapper } = await open('/')
+    expect(router.currentRoute.value.fullPath).toBe('/trips/new')
+    expect(wrapper.get('[role="status"]').text()).toBe('잠시 후 다시 시도해 주세요.')
+  })
+
+  it('없는 주소는 진입으로 보내 다시 고른다', async () => {
+    meResponds({ lastTripId: null })
+    const { router } = await open('/no/such/page')
+    expect(router.currentRoute.value.fullPath).toBe('/trips/new')
+  })
+
+  it('토스트가 없으면 알림 영역을 비워 둔다', async () => {
+    meResponds({ lastTripId: null })
+    const { wrapper } = await open('/')
+    expect(wrapper.get('[role="status"]').text()).toBe('')
   })
 })
