@@ -12,6 +12,7 @@ import io.swagger.v3.parser.OpenAPIV3Parser;
 import io.swagger.v3.parser.core.models.ParseOptions;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -154,10 +155,43 @@ public final class OpenApiContract implements ResultMatcher {
             .formatted(method, path, status, reason, body));
   }
 
+  /**
+   * 명세를 읽어 {@code $ref}와 {@code allOf}를 모두 풀어 합친다(409 본문처럼 {@code allOf}로 이은 스키마를 한 덩어리로 봐야 추가 속성을
+   * 막을 수 있다). 합칠 때 {@code nullable: true} + {@code allOf: [$ref]}로 적은 필드의 {@code nullable}이
+   * 사라지므로(#65), 합치기 전 명세에서 그런 필드를 찾아 되살린다.
+   */
   private static OpenAPI parse() {
+    OpenAPI api = read(true);
+    OpenAPI raw = read(false);
+    for (Map.Entry<String, Schema> component : raw.getComponents().getSchemas().entrySet()) {
+      Map<String, Schema> properties = component.getValue().getProperties();
+      if (properties == null) {
+        continue;
+      }
+      for (Map.Entry<String, Schema> property : properties.entrySet()) {
+        Schema<?> field = property.getValue();
+        if (Boolean.TRUE.equals(field.getNullable()) && field.getAllOf() != null) {
+          property(api, component.getKey(), property.getKey()).setNullable(true);
+        }
+      }
+    }
+    return api;
+  }
+
+  private static Schema<?> property(OpenAPI api, String schema, String field) {
+    Schema<?> merged = api.getComponents().getSchemas().get(schema);
+    if (merged == null
+        || merged.getProperties() == null
+        || !merged.getProperties().containsKey(field)) {
+      throw new IllegalStateException(schema + "." + field + "를 합친 명세에서 찾을 수 없다");
+    }
+    return merged.getProperties().get(field);
+  }
+
+  private static OpenAPI read(boolean mergeAllOf) {
     ParseOptions options = new ParseOptions();
     options.setResolve(true);
-    options.setResolveFully(true);
+    options.setResolveFully(mergeAllOf);
     OpenAPI api = new OpenAPIV3Parser().read(SPEC, null, options);
     if (api == null) {
       throw new IllegalStateException(SPEC + "를 읽을 수 없다");
