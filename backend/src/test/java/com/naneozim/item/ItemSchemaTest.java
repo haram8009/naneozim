@@ -35,11 +35,12 @@ class ItemSchemaTest {
     long required = required();
     jdbc.update(
         """
-        insert into required_item_state (item_id, member_id, quantity, weight_estimated, location, checked, updated_at)
-        values (?, ?, 1, false, 'CHECKED', false, now())
+        insert into required_item_state (item_id, member_id, trip_id, quantity, weight_estimated, location, checked, updated_at)
+        values (?, ?, ?, 1, false, 'CHECKED', false, now())
         """,
         required,
-        member);
+        member,
+        trip);
   }
 
   @Test
@@ -66,6 +67,46 @@ class ItemSchemaTest {
     long stranger = fixtures.member(otherTrip, fixtures.user(9500 + otherTrip), "민지", null);
 
     assertThatThrownBy(() -> personal(stranger, 1, "CHECKED"))
+        .isInstanceOf(DataIntegrityViolationException.class);
+  }
+
+  @Test
+  void 다른_방의_멤버는_공용_짐의_담당자가_될_수_없다() {
+    long otherTrip = fixtures.trip();
+    long stranger = fixtures.member(otherTrip, fixtures.user(9700 + otherTrip), "민지", null);
+    long item = shared(null, 1, "CHECKED");
+
+    assertThatThrownBy(
+            () ->
+                jdbc.update("update item set assignee_member_id = ? where id = ?", stranger, item))
+        .isInstanceOf(DataIntegrityViolationException.class);
+  }
+
+  @Test
+  void 개인_짐에는_새로_사야_해요를_넣을_수_없다() {
+    long item = personal(member, 1, "CHECKED");
+
+    assertThatThrownBy(
+            () -> jdbc.update("update item set needs_purchase = true where id = ?", item))
+        .isInstanceOf(DataIntegrityViolationException.class);
+  }
+
+  @Test
+  void 다른_방의_멤버에게는_필수_짐의_값_행을_만들_수_없다() {
+    long otherTrip = fixtures.trip();
+    long stranger = fixtures.member(otherTrip, fixtures.user(9900 + otherTrip), "민지", null);
+    long required = required();
+
+    assertThatThrownBy(
+            () ->
+                jdbc.update(
+                    """
+                    insert into required_item_state (item_id, member_id, trip_id, quantity, weight_estimated, location, checked, updated_at)
+                    values (?, ?, ?, 1, false, 'CHECKED', false, now())
+                    """,
+                    required,
+                    stranger,
+                    trip))
         .isInstanceOf(DataIntegrityViolationException.class);
   }
 
@@ -111,11 +152,12 @@ class ItemSchemaTest {
             () ->
                 jdbc.update(
                     """
-                    insert into required_item_state (item_id, member_id, quantity, weight_estimated, location, checked, updated_at)
-                    values (?, ?, 1, false, 'CHECKED', false, now())
+                    insert into required_item_state (item_id, member_id, trip_id, quantity, weight_estimated, location, checked, updated_at)
+                    values (?, ?, ?, 1, false, 'CHECKED', false, now())
                     """,
                     personal,
-                    member))
+                    member,
+                    trip))
         .isInstanceOf(DataIntegrityViolationException.class);
   }
 
@@ -124,11 +166,12 @@ class ItemSchemaTest {
     long required = required();
     jdbc.update(
         """
-        insert into required_item_state (item_id, member_id, quantity, weight_estimated, location, checked, updated_at)
-        values (?, ?, 1, false, 'CHECKED', true, now())
+        insert into required_item_state (item_id, member_id, trip_id, quantity, weight_estimated, location, checked, updated_at)
+        values (?, ?, ?, 1, false, 'CHECKED', true, now())
         """,
         required,
-        member);
+        member,
+        trip);
 
     jdbc.update("delete from item where id = ?", required);
 
@@ -145,11 +188,12 @@ class ItemSchemaTest {
     long required = required();
     jdbc.update(
         """
-        insert into required_item_state (item_id, member_id, quantity, weight_estimated, location, checked, updated_at)
-        values (?, ?, 1, false, 'CHECKED', false, now())
+        insert into required_item_state (item_id, member_id, trip_id, quantity, weight_estimated, location, checked, updated_at)
+        values (?, ?, ?, 1, false, 'CHECKED', false, now())
         """,
         required,
-        member);
+        member,
+        trip);
 
     assertThatThrownBy(
             () ->

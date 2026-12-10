@@ -29,8 +29,8 @@ CREATE TABLE item (
     -- 주인과 담당자는 그 방의 멤버여야 한다
     CONSTRAINT item_owner_fk FOREIGN KEY (owner_member_id, trip_id) REFERENCES member (id, trip_id),
     CONSTRAINT item_assignee_fk FOREIGN KEY (assignee_member_id, trip_id) REFERENCES member (id, trip_id),
-    -- required_item_state가 필수 짐만 가리키게 한다
-    CONSTRAINT item_id_category_uk UNIQUE (id, category),
+    -- required_item_state가 같은 방의 필수 짐만 가리키게 한다
+    CONSTRAINT item_id_trip_category_uk UNIQUE (id, trip_id, category),
     CONSTRAINT item_name_ck CHECK (name <> '' AND name = btrim(name)),
     CONSTRAINT item_quantity_ck CHECK (quantity >= 1),
     CONSTRAINT item_weight_ck CHECK (weight_g >= 0),
@@ -61,6 +61,8 @@ CREATE INDEX item_assignee_idx ON item (assignee_member_id);
 CREATE TABLE required_item_state (
     item_id          BIGINT      NOT NULL,
     member_id        BIGINT      NOT NULL,
+    -- 짐과 멤버가 같은 방인지 FK로 확인하려고 둔다
+    trip_id          BIGINT      NOT NULL,
     -- 필수 짐만 가리키게 하는 FK용. 늘 'REQUIRED'
     item_category    VARCHAR(20) NOT NULL DEFAULT 'REQUIRED',
     quantity         INTEGER     NOT NULL,
@@ -71,9 +73,10 @@ CREATE TABLE required_item_state (
     updated_at       TIMESTAMPTZ NOT NULL,
     CONSTRAINT required_item_state_pk PRIMARY KEY (item_id, member_id),
     -- 짐을 지우면 함께 지운다. 값이 남아 있으면 필수 짐의 분류를 바꿀 수 없다
-    CONSTRAINT required_item_state_item_fk FOREIGN KEY (item_id, item_category)
-        REFERENCES item (id, category) ON DELETE CASCADE,
-    CONSTRAINT required_item_state_member_fk FOREIGN KEY (member_id) REFERENCES member (id),
+    CONSTRAINT required_item_state_item_fk FOREIGN KEY (item_id, trip_id, item_category)
+        REFERENCES item (id, trip_id, category) ON DELETE CASCADE,
+    -- 값 행의 멤버는 그 짐의 방 멤버여야 한다
+    CONSTRAINT required_item_state_member_fk FOREIGN KEY (member_id, trip_id) REFERENCES member (id, trip_id),
     CONSTRAINT required_item_state_category_ck CHECK (item_category = 'REQUIRED'),
     CONSTRAINT required_item_state_quantity_ck CHECK (quantity >= 1),
     CONSTRAINT required_item_state_weight_ck CHECK (weight_g >= 0),
