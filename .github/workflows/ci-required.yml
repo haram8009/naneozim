@@ -1,0 +1,108 @@
+name: Pull Request CI
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-ci-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    name: Detect core changes
+    runs-on: ubuntu-latest
+    outputs:
+      frontend: ${{ steps.paths.outputs.frontend }}
+      backend: ${{ steps.paths.outputs.backend }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Select checks for the PR diff
+        id: paths
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          frontend=false
+          backend=false
+          changed_paths="$RUNNER_TEMP/ci-changed-paths"
+          # Check both names on a rename so moving a core file out still requires CI.
+          git diff --no-renames --name-only -z "$BASE_SHA...$HEAD_SHA" > "$changed_paths"
+
+          while IFS= read -r -d '' path; do
+            case "$path" in
+              *.md) ;;
+              backend/openapi.yaml|.github/workflows/ci-required.yml|.gitattributes)
+                frontend=true
+                backend=true
+                ;;
+              frontend/src/*|frontend/public/*|frontend/test/*|frontend/tests/*|frontend/.storybook/*|\
+              frontend/index.html|frontend/env.d.ts|frontend/package.json|frontend/pnpm-*.yaml|\
+              frontend/tsconfig*.json|frontend/*.config.*|frontend/.prettier*|frontend/.oxlintrc.json|\
+              frontend/.nvmrc|frontend/.editorconfig|frontend/.gitattributes|.github/workflows/frontend.yml)
+                frontend=true
+                ;;
+              backend/src/*|backend/gradle/*|backend/gradlew|backend/gradlew.bat|\
+              backend/*.gradle|backend/*.gradle.kts|backend/gradle.properties|\
+              backend/.gitattributes|infra/*|.github/workflows/backend-ci.yml)
+                backend=true
+                ;;
+            esac
+          done < "$changed_paths"
+
+          printf 'frontend=%s\nbackend=%s\n' "$frontend" "$backend" >> "$GITHUB_OUTPUT"
+
+  frontend:
+    name: Frontend
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
+    uses: ./.github/workflows/frontend.yml
+
+  backend:
+    name: Backend
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
+    uses: ./.github/workflows/backend-ci.yml
+
+  required:
+    name: CI Required
+    needs: [changes, frontend, backend]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require success for selected checks
+        shell: bash
+        env:
+          CHANGES_RESULT: ${{ needs.changes.result }}
+          FRONTEND_REQUIRED: ${{ needs.changes.outputs.frontend }}
+          FRONTEND_RESULT: ${{ needs.frontend.result }}
+          BACKEND_REQUIRED: ${{ needs.changes.outputs.backend }}
+          BACKEND_RESULT: ${{ needs.backend.result }}
+        run: |
+          if [[ "$CHANGES_RESULT" != success ]]; then
+            echo "::error::Change detection finished with result: $CHANGES_RESULT"
+            exit 1
+          fi
+
+          require_success() {
+            local name="$1" required="$2" result="$3"
+            case "$required:$result" in
+              true:success|false:skipped) return 0 ;;
+              *)
+                echo "::error::$name finished with result '$result' (required=$required)"
+                return 1
+                ;;
+            esac
+          }
+
+          status=0
+          require_success Frontend "$FRONTEND_REQUIRED" "$FRONTEND_RESULT" || status=1
+          require_success Backend "$BACKEND_REQUIRED" "$BACKEND_RESULT" || status=1
+          exit "$status"

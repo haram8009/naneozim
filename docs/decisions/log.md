@@ -233,6 +233,12 @@ naneozim에서 정한 것을 날짜순으로 모은 곳이다. **제품·화면 
 | SP1 infra 범위 | 에이전트는 백엔드 Dockerfile·docker-compose·배포 워크플로까지 만든다. EC2 설정, 도메인, 카카오 콘솔, 백업 위치(S3) 확인은 사람이 한다 | #19 |
 | 남는 오류 code | 명세 `ErrorCode`에 `NOT_FOUND`(없는 주소 404, 허용하지 않는 메서드 405)와 `INTERNAL_ERROR`(500)를 더한다. 모든 4xx·5xx가 같은 모양을 지키게 한다. code 16개 | `backend/openapi.yaml`, [api.md](../plan/api.md), `backend/CLAUDE.md` |
 
+## 2026-12-10
+
+| 항목 | 결정 | 반영한 곳 |
+|---|---|---|
+| main 머지 검사 | `CI Required`가 모든 PR의 결과를 보고한다. 코어 변경에 해당하는 프론트·백엔드 검사만 필요하고 문서만 바꾸면 빌드 없이 통과한다. OpenAPI 명세와 공통 CI 설정을 바꾸면 양쪽을 검사한다. 워크플로 머지와 검증 후 GitHub에서 `CI Required`를 main 필수 검사로 등록한다 | [ci-required.yml](../../.github/workflows/ci-required.yml) |
+
 ## 기술 결정 (ADR)
 
 | 번호 | 결정 |

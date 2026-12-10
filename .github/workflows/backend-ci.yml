@@ -1,12 +1,7 @@
-# 백엔드 PR 검사: 바뀐 쪽만 돌린다(tech-stack 테스트와 CI/CD)
 name: backend-ci
 
 on:
-  pull_request:
-    paths:
-      - "backend/**"
-      - "infra/**"
-      - ".github/workflows/backend-ci.yml"
+  workflow_call:
   push:
     branches: [main]
     paths:
