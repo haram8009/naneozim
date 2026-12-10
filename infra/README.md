@@ -4,10 +4,11 @@ OCI 서버(Ampere A1, arm64, Ubuntu) 한 대에 Docker Compose로 Nginx · Sprin
 
 | 파일 | 내용 |
 |---|---|
-| [`docker-compose.yml`](docker-compose.yml) | `db`(PostgreSQL 17, 볼륨 `db-data`), `backend`(GHCR 이미지), `nginx`, `frontend`·`tunnel`(profile로 켠다) |
+| [`docker-compose.yml`](docker-compose.yml) | `db`(PostgreSQL 17, 볼륨 `db-data`), `backend`·`frontend`(GHCR 이미지), `nginx`, `tunnel`(profile로 켠다) |
 | [`nginx/default.conf`](nginx/default.conf) | `/api` → backend, 나머지 → frontend |
 | [`.env.example`](.env.example) | 서버의 `.env`에 넣을 이름. `.env`는 커밋하지 않는다 |
 | [`../backend/Dockerfile`](../backend/Dockerfile) | 백엔드 이미지(Gradle 빌드 → JRE 21, root 아닌 사용자) |
+| [`../frontend/Dockerfile`](../frontend/Dockerfile) | 프론트 이미지(Vite 빌드 → Nginx 정적 파일, 화면 주소는 `index.html`로). 저장소 루트에서 빌드한다(`openapi.yaml`로 타입을 만든다) |
 | [`../.github/workflows/backend-deploy.yml`](../.github/workflows/backend-deploy.yml) | 자동 배포 |
 
 ## HTTPS와 도메인
@@ -64,12 +65,16 @@ docker compose logs tunnel | grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' | 
 
 ### 자동
 
-main에 머지되어 `backend-ci`(check)가 통과하면 [`backend-deploy`](../.github/workflows/backend-deploy.yml)가 다음을 한다. `backend-ci`는 `backend/**`·`infra/**`가 바뀔 때 돈다.
+**백엔드:** main에 머지되어 `backend-ci`(check)가 통과하면 [`backend-deploy`](../.github/workflows/backend-deploy.yml)가 다음을 한다. `backend-ci`는 `backend/**`·`infra/**`가 바뀔 때 돈다.
 
 1. `backend/` 이미지를 `ghcr.io/haram8009/naneozim-backend:latest`와 커밋 SHA 태그로 올린다
 2. 서버의 `docker-compose.yml`과 `nginx/default.conf`를 저장소 것으로 맞춘다
 3. `docker compose pull backend && docker compose up -d backend`
 4. backend 헬스 체크가 healthy가 될 때까지 기다린다
+
+**프론트:** main에 머지되어 `Frontend`(check·build)가 통과하면 [`frontend-deploy`](../.github/workflows/frontend-deploy.yml)가 같은 순서로 `ghcr.io/haram8009/naneozim-frontend`를 올리고 frontend만 다시 띄운다. `Frontend`는 `frontend/**`·`backend/openapi.yaml`이 바뀔 때 돈다.
+
+두 워크플로 모두 arm 러너에서 빌드하고(서버가 arm64), CI가 늦게 끝나 옛 이미지로 덮어쓰지 않게 그 커밋 뒤 main에 같은 경로가 또 바뀌었으면 건너뛴다(그 커밋의 배포가 돈다).
 
 Actions 탭에서 손으로 돌릴 수도 있다(workflow_dispatch). `workflow_run`은 main에 있는 워크플로만 돌므로, 이 PR이 머지된 뒤부터 동작한다. nginx나 frontend, tunnel 설정이 바뀌면 서버에서 그 서비스도 다시 띄운다(아래).
 
@@ -77,10 +82,10 @@ Actions 탭에서 손으로 돌릴 수도 있다(workflow_dispatch). `workflow_r
 
 ```bash
 cd ~/naneozim
-docker compose --profile tunnel up -d                  # 처음, 또는 전부 다시 (frontend 이미지가 생기면 --profile frontend도)
-docker compose pull backend && docker compose up -d backend   # backend만
+docker compose --profile tunnel up -d                  # 처음, 또는 전부 다시
+docker compose pull backend && docker compose up -d backend   # backend만 (frontend도 같은 방식)
 docker compose up -d --force-recreate nginx            # nginx 설정을 바꿨을 때
-BACKEND_IMAGE=ghcr.io/haram8009/naneozim-backend:<커밋 SHA> docker compose up -d backend   # 되돌리기
+BACKEND_IMAGE=ghcr.io/haram8009/naneozim-backend:<커밋 SHA> docker compose up -d backend   # 되돌리기 (FRONTEND_IMAGE도 같은 방식)
 ```
 
 ### 확인과 로그
@@ -98,17 +103,17 @@ docker compose logs -f --tail 200 backend              # nginx, db, tunnel도 �
 
 ```bash
 docker build -t naneozim-backend:local backend
+docker build -f frontend/Dockerfile -t naneozim-frontend:local .
 cd infra && cp .env.example .env    # DB_PASSWORD, KAKAO_CLIENT_ID 아무 값, PUBLIC_ORIGIN=http://localhost:8000
-echo BACKEND_IMAGE=naneozim-backend:local >> .env
+printf 'BACKEND_IMAGE=naneozim-backend:local\nFRONTEND_IMAGE=naneozim-frontend:local\n' >> .env
 docker compose up -d && curl -s http://localhost:8000/api/actuator/health
 docker compose down -v               # 볼륨까지 지운다
 ```
 
-frontend 이미지가 없으면 `/`는 502다. `/api`는 그대로 동작한다.
+frontend가 떠 있지 않으면 `/`는 502다. `/api`는 그대로 동작한다.
 
 ## 정해지면 할 일
 
-- **프론트 이미지(FE #15):** `ghcr.io/haram8009/naneozim-frontend`는 80번 포트로 정적 파일을 주는 이미지다. 생기면 `--profile frontend`로 켠다. 그 이미지의 배포 워크플로도 FE가 만든다.
 - **백업:** 하루 한 번 `pg_dump`를 서버 밖으로 옮기고 7일치를 보관한다(tech-stack 운영). 보관 위치(SSAFY S3 사용 가능 여부)가 정해지면 스크립트와 cron을 더하고 복원을 한 번 해 본다. 그 전까지는 필요할 때 손으로 한다.
   ```bash
   docker compose exec -T db pg_dump -U naneozim -Fc naneozim > naneozim-$(date +%F).dump

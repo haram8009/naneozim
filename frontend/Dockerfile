@@ -1,0 +1,22 @@
+# 프론트 이미지(tech-stack 배포). 저장소 루트에서 빌드한다:
+#   docker build -f frontend/Dockerfile -t naneozim-frontend .
+# 타입 생성(api:generate)이 ../backend/openapi.yaml을 읽어서 빌드 컨텍스트가 저장소 루트다.
+# 컨텍스트에 넣는 파일은 Dockerfile.dockerignore가 정한다.
+
+# 1) 빌드: 검사(type-check·lint·테스트)는 CI(Frontend)가 이미 돌렸으므로 정적 파일만 만든다
+FROM node:24.23.0-alpine AS build
+RUN corepack enable
+WORKDIR /repo/frontend
+COPY backend/openapi.yaml /repo/backend/openapi.yaml
+# 의존성 층을 소스와 나눠 캐시한다. fetch는 lockfile만 보고 받는다(스크립트를 돌리지 않는다)
+COPY frontend/package.json frontend/pnpm-lock.yaml frontend/pnpm-workspace.yaml ./
+RUN pnpm fetch
+COPY frontend/ ./
+# install의 postinstall이 api:generate를 돌린다. production 모드라 가짜 응답(MSW)은 꺼진다
+RUN pnpm install --offline --frozen-lockfile && pnpm build-only
+
+# 2) 실행: 정적 파일만 Nginx로
+FROM nginx:1.29-alpine
+COPY frontend/nginx.conf /etc/nginx/conf.d/default.conf
+COPY --from=build /repo/frontend/dist /usr/share/nginx/html
+EXPOSE 80
