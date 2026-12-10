@@ -115,7 +115,7 @@ function myItem(
       checked,
       version: 0,
       visible: category === 'PERSONAL' ? false : null,
-      needsPurchase: false,
+      needsPurchase: category === 'SHARED' ? false : null,
       assigneeMemberId: category === 'SHARED' ? 1 : null,
       purchaseExpense: null,
     },
@@ -125,7 +125,7 @@ function myItem(
 
 /**
  * Figma 내 짐 · 종류별(1127:4922)의 예시: 공용 2 / 필수 3 / 개인 4.
- * 공용 짐은 홈에서 시온이 가져가는 두 개, 무게는 내 가방 칸(기내 0.6 / 7kg, 위탁 3.5 / 15kg)과 맞춘다.
+ * 공용 짐은 홈에서 시온이 가져가는 두 개, 챙긴 짐은 홈의 시온 진행률(5/9)과, 무게는 내 가방 칸(기내 0.6 / 7kg, 위탁 3.5 / 15kg)과 맞춘다.
  */
 export function mockMyItems() {
   return {
@@ -134,11 +134,11 @@ export function mockMyItems() {
       myItem(6, 'SHARED', '포켓 와이파이', 200, 'CABIN', true, false),
       myItem(101, 'REQUIRED', '여권', 100, 'ON_BODY', true),
       myItem(102, 'REQUIRED', '상비약', 200, 'CHECKED'),
-      myItem(103, 'REQUIRED', '충전기', 100, 'CABIN'),
+      myItem(103, 'REQUIRED', '충전기', 100, 'CABIN', true),
       myItem(201, 'PERSONAL', '보조배터리 10000mAh', 200, 'CABIN'),
       myItem(202, 'PERSONAL', '옷', 2000, 'CHECKED'),
-      myItem(203, 'PERSONAL', '세면 파우치', 800, 'CHECKED'),
-      myItem(204, 'PERSONAL', '운동화', 500, 'CHECKED'),
+      myItem(203, 'PERSONAL', '세면 파우치', 800, 'CHECKED', true),
+      myItem(204, 'PERSONAL', '운동화', 500, 'CHECKED', true),
     ],
     baggage: { noFlight: false, cabinAllowanceG: 7000, checkedAllowanceG: 15000, bagWeightG: 0 },
     bag: { cabinTotalG: 600, checkedTotalG: 3500, cabinOverG: 0, checkedOverG: 0 },
