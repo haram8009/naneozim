@@ -1,0 +1,67 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" role="img" aria-labelledby="slide-title">
+  <title id="slide-title">2. 짐 목록과 수하물</title>
+  <rect width="1600" height="900" fill="#FFFFFF" />
+  <text x="54" y="73" fill="#172C3B" font-family="Nanum Gothic, Apple SD Gothic Neo, Malgun Gothic, sans-serif" font-size="42" font-weight="700">2. 짐 목록과 수하물</text>
+  <line x1="54" x2="1546" y1="99" y2="99" stroke="#CBD9E2" stroke-width="2" />
+  <g transform="translate(46.000 198.391) scale(1.42668)">
+    <defs />
+    <g font-family="sans-serif" lengthAdjust="spacing">
+      <g class="cluster" data-qualified-name="..." id="ent0002" data-source-line="110">
+        <rect x="7" y="154.7" width="1036" height="109.09" fill="#F6FAFC" style="stroke:#7895A7;stroke-width:1;" rx="2.5" ry="2.5" />
+        <text x="505.26" y="174.58" fill="#172C3B" font-size="14" textLength="39.48" font-weight="700" font-family="Nanum Gothic, Apple SD Gothic Neo, Malgun Gothic, sans-serif">나눠짐</text>
+      </g>
+      <g class="entity" data-qualified-name="....EditList" id="ent0003" data-source-line="111">
+        <ellipse cx="116.003" cy="223.735" rx="92.663" ry="23.385" fill="#FFF" style="stroke:#567A90;stroke-width:0.5;" />
+        <text x="35.783" y="227.229" fill="#172C3B" font-size="14" textLength="160.44" font-family="Nanum Gothic, Apple SD Gothic Neo, Malgun Gothic, sans-serif">기본 짐 목록 받고 편집하기</text>
+        <text x="109.672" y="240.569" fill="#172C3B" font-size="11" textLength="12.661" font-family="Nanum Gothic, Apple SD Gothic Neo, Malgun Gothic, sans-serif">S5</text>
+      </g>
+      <g class="entity" data-qualified-name="....Visibility" id="ent0004" data-source-line="112">
+        <ellipse cx="310.004" cy="223.744" rx="85.614" ry="23.354" fill="#FFF" style="stroke:#567A90;stroke-width:0.5;" />
+        <text x="236.364" y="227.118" fill="#172C3B" font-size="14" textLength="147.28" font-family="Nanum Gothic, Apple SD Gothic Neo, Malgun Gothic, sans-serif">개인 짐 공개 범위 정하기</text>
+        <text x="300.34" y="240.458" fill="#172C3B" font-size="11" textLength="19.327" font-family="Nanum Gothic, Apple SD Gothic Neo, Malgun Gothic, sans-serif">S17</text>
+      </g>
+      <g class="entity" data-qualified-name="....Allowance" id="ent0005" data-source-line="113">
+        <ellipse cx="508.997" cy="223.739" rx="97.847" ry="23.439" fill="#FFF" style="stroke:#567A90;stroke-width:0.5;" />
+        <text x="424.087" y="227.231" fill="#172C3B" font-size="14" textLength="169.82" font-family="Nanum Gothic, Apple SD Gothic Neo, Malgun Gothic, sans-serif">항공사·수하물 허용량 정하기</text>
+        <text x="499.333" y="240.571" fill="#172C3B" font-size="11" textLength="19.327" font-family="Nanum Gothic, Apple SD Gothic Neo, Malgun Gothic, sans-serif">S18</text>
+      </g>
+      <g class="entity" data-qualified-name="....CheckBags" id="ent0006" data-source-line="114">
+        <ellipse cx="730.997" cy="223.737" rx="108.237" ry="24.047" fill="#FFF" style="stroke:#567A90;stroke-width:0.5;" />
+        <text x="635.587" y="227.457" fill="#172C3B" font-size="14" textLength="190.82" font-family="Nanum Gothic, Apple SD Gothic Neo, Malgun Gothic, sans-serif">짐 무게·반입 검사 결과 확인하기</text>
+        <text x="708.463" y="240.797" fill="#172C3B" font-size="11" textLength="45.067" font-family="Nanum Gothic, Apple SD Gothic Neo, Malgun Gothic, sans-serif">S10, S19</text>
+      </g>
+      <g class="entity" data-qualified-name="....ConfirmList" id="ent0007" data-source-line="115">
+        <ellipse cx="941" cy="223.745" rx="85.69" ry="23.355" fill="#FFF" style="stroke:#567A90;stroke-width:0.5;" />
+        <text x="867.29" y="227.12" fill="#172C3B" font-size="14" textLength="147.42" font-family="Nanum Gothic, Apple SD Gothic Neo, Malgun Gothic, sans-serif">내 짐 목록 확정·취소하기</text>
+        <text x="931.336" y="240.46" fill="#172C3B" font-size="11" textLength="19.327" font-family="Nanum Gothic, Apple SD Gothic Neo, Malgun Gothic, sans-serif">S19</text>
+      </g>
+      <g class="entity" data-qualified-name="Member" id="ent0001" data-source-line="108">
+        <ellipse cx="509" cy="61.1" rx="8" ry="8" fill="#EDF4F6" style="stroke:#36566C;stroke-width:0.5;" />
+        <path d="M509,69.1 L509,96.1 M496,77.1 L522,77.1 M509,96.1 L496,111.1 M509,96.1 L522,111.1" style="stroke:#36566C;stroke-width:0.5;" fill="none" />
+        <text x="495.84" y="130.48" fill="#172C3B" font-size="14" textLength="26.32" font-family="Nanum Gothic, Apple SD Gothic Neo, Malgun Gothic, sans-serif">멤버</text>
+      </g>
+      <g class="link" data-entity-1="ent0001" data-entity-2="ent0003" id="lnk8" data-source-line="118" data-link-type="association">
+        <path d="M490.65,96.79 C443.18,97.78 313.27,104.45 216,146.7 C186.19,159.64 157.21,183.28 138.18,200.78" style="stroke:#637B8C;stroke-width:1;" fill="none" id="Member-EditList" />
+      </g>
+      <g class="link" data-entity-1="ent0001" data-entity-2="ent0004" id="lnk9" data-source-line="119" data-link-type="association">
+        <path d="M490.67,103.69 C468.96,112.4 432.08,128.33 403,146.7 C377.61,162.73 351.36,184.79 333.25,201.02" style="stroke:#637B8C;stroke-width:1;" fill="none" id="Member-Visibility" />
+      </g>
+      <g class="link" data-entity-1="ent0001" data-entity-2="ent0005" id="lnk10" data-source-line="120" data-link-type="association">
+        <path d="M509,138.98 C509,159.45 509,183.18 509,200.15" style="stroke:#637B8C;stroke-width:1;" fill="none" id="Member-Allowance" />
+      </g>
+      <g class="link" data-entity-1="ent0001" data-entity-2="ent0006" id="lnk11" data-source-line="121" data-link-type="association">
+        <path d="M527.39,104.4 C548.84,113.65 585.17,129.98 615,146.7 C644.62,163.29 676.8,184.68 699.74,200.54" style="stroke:#637B8C;stroke-width:1;" fill="none" id="Member-CheckBags" />
+      </g>
+      <g class="link" data-entity-1="ent0001" data-entity-2="ent0007" id="lnk12" data-source-line="122" data-link-type="association">
+        <path d="M527.52,96.05 C580.03,95.04 733.47,96.87 847,146.7 C875.64,159.27 902.78,182.97 920.47,200.58" style="stroke:#637B8C;stroke-width:1;" fill="none" id="Member-ConfirmList" />
+      </g>
+      <g class="legend" data-source-line="124">
+        <rect x="354.399" y="283.79" width="341.202" height="68.3" fill="#F4F7FA" style="stroke:#D0DCE4;stroke-width:1;" rx="7.5" ry="7.5" />
+        <text x="364.399" y="306.67" fill="#172C3B" font-size="14" textLength="221.382" font-family="Nanum Gothic, Apple SD Gothic Neo, Malgun Gothic, sans-serif">공용·필수 짐은 멤버가 함께 편집한다.</text>
+        <text x="364.399" y="322.77" fill="#172C3B" font-size="14" textLength="238.322" font-family="Nanum Gothic, Apple SD Gothic Neo, Malgun Gothic, sans-serif">개인 짐 편집과 공개 설정은 본인만 한다.</text>
+        <text x="364.399" y="338.87" fill="#172C3B" font-size="14" textLength="321.202" font-family="Nanum Gothic, Apple SD Gothic Neo, Malgun Gothic, sans-serif">항공편이 없다면 수하물 허용량 입력을 건너뛸 수 있다.</text>
+      </g>
+    </g>
+  </g>
+</svg>

@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" role="img" aria-labelledby="title">
+<title id="title">짐 목록과 수하물</title>
+<g font-family="Nanum Gothic, Apple SD Gothic Neo, Malgun Gothic, sans-serif">
+<rect x="0" y="0" width="1600" height="900" rx="0" fill="#FFF"/>
+<text x="54" y="81" font-size="49" font-weight="700" fill="#172B3A">짐 목록과 수하물</text>
+<path d="M54 108H1546" stroke="#CBD9E2" stroke-width="2"/>
+<rect x="54" y="132" width="1492" height="228" rx="17" fill="#F4F8FA" stroke="#DAE5EA" stroke-width="2"/>
+<text x="83" y="177" font-size="27" font-weight="700" fill="#172B3A">기본 목록 준비</text>
+<rect x="83.0" y="204" width="334.5" height="83" rx="12" fill="#FFF" stroke="#A4BBC9" stroke-width="2"/>
+<text x="250.25" y="253.0" font-size="22" font-weight="700" fill="#172B3A" text-anchor="middle">여행방 참여</text>
+<path d="M420.5 246H439.5 M433.5 240L439.5 246L433.5 252" fill="none" stroke="#517891" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="449.5" y="204" width="334.5" height="83" rx="12" fill="#FFF" stroke="#A4BBC9" stroke-width="2"/>
+<text x="616.75" y="238.5" font-size="22" font-weight="700" fill="#172B3A" text-anchor="middle">노선·숙소·일수에 맞춘</text>
+<text x="616.75" y="267.5" font-size="22" font-weight="400" fill="#172B3A" text-anchor="middle">기본 짐 목록</text>
+<path d="M787.0 246H806.0 M800.0 240L806.0 246L800.0 252" fill="none" stroke="#517891" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="816.0" y="204" width="334.5" height="83" rx="12" fill="#FFF" stroke="#A4BBC9" stroke-width="2"/>
+<text x="983.25" y="253.0" font-size="22" font-weight="700" fill="#172B3A" text-anchor="middle">공용·필수·개인 짐 편집</text>
+<path d="M1153.5 246H1172.5 M1166.5 240L1172.5 246L1166.5 252" fill="none" stroke="#517891" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="1182.5" y="204" width="334.5" height="83" rx="12" fill="#DAEAF0" stroke="#A4BBC9" stroke-width="2"/>
+<text x="1349.75" y="253.0" font-size="22" font-weight="700" fill="#172B3A" text-anchor="middle">개인 짐 공개 범위 선택</text>
+<text x="84" y="329" font-size="22" font-weight="400" fill="#395469">공용·필수 목록은 함께 편집하고 개인 짐의 편집과 공개 설정은 본인만 한다.</text>
+<rect x="54" y="378" width="1492" height="228" rx="17" fill="#F4F8FA" stroke="#DAE5EA" stroke-width="2"/>
+<text x="83" y="423" font-size="27" font-weight="700" fill="#172B3A">항공편과 허용량</text>
+<rect x="83.0" y="450" width="334.5" height="83" rx="12" fill="#FEF4E5" stroke="#C79252" stroke-width="2"/>
+<text x="250.25" y="499.0" font-size="22" font-weight="700" fill="#172B3A" text-anchor="middle">항공편 여부 선택</text>
+<path d="M420.5 492H439.5 M433.5 486L439.5 492L433.5 498" fill="none" stroke="#517891" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="449.5" y="450" width="334.5" height="83" rx="12" fill="#FFF" stroke="#A4BBC9" stroke-width="2"/>
+<text x="616.75" y="484.5" font-size="22" font-weight="700" fill="#172B3A" text-anchor="middle">항공사 선택</text>
+<text x="616.75" y="513.5" font-size="22" font-weight="400" fill="#172B3A" text-anchor="middle">또는 직접 입력</text>
+<path d="M787.0 492H806.0 M800.0 486L806.0 492L800.0 498" fill="none" stroke="#517891" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="816.0" y="450" width="334.5" height="83" rx="12" fill="#FFF" stroke="#A4BBC9" stroke-width="2"/>
+<text x="983.25" y="484.5" font-size="22" font-weight="700" fill="#172B3A" text-anchor="middle">가는 편 기내·위탁</text>
+<text x="983.25" y="513.5" font-size="22" font-weight="400" fill="#172B3A" text-anchor="middle">허용량 확인·수정</text>
+<path d="M1153.5 492H1172.5 M1166.5 486L1172.5 492L1166.5 498" fill="none" stroke="#517891" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="1182.5" y="450" width="334.5" height="83" rx="12" fill="#DAEAF0" stroke="#A4BBC9" stroke-width="2"/>
+<text x="1349.75" y="484.5" font-size="22" font-weight="700" fill="#172B3A" text-anchor="middle">내 짐의 무게와</text>
+<text x="1349.75" y="513.5" font-size="22" font-weight="400" fill="#172B3A" text-anchor="middle">반입 검사 결과 확인</text>
+<text x="84" y="575" font-size="22" font-weight="400" fill="#395469">항공편이 없으면 허용량 입력과 반입 검사를 건너뛴다.</text>
+<rect x="54" y="624" width="1492" height="228" rx="17" fill="#F4F8FA" stroke="#DAE5EA" stroke-width="2"/>
+<text x="83" y="669" font-size="27" font-weight="700" fill="#172B3A">내 짐 확정</text>
+<rect x="83.0" y="696" width="334.5" height="83" rx="12" fill="#FFF" stroke="#A4BBC9" stroke-width="2"/>
+<text x="250.25" y="745.0" font-size="22" font-weight="700" fill="#172B3A" text-anchor="middle">목록 확정 누르기</text>
+<path d="M420.5 738H439.5 M433.5 732L439.5 738L433.5 744" fill="none" stroke="#517891" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="449.5" y="696" width="334.5" height="83" rx="12" fill="#FEF4E5" stroke="#C79252" stroke-width="2"/>
+<text x="616.75" y="730.5" font-size="22" font-weight="700" fill="#172B3A" text-anchor="middle">무게·위치·허용량 등</text>
+<text x="616.75" y="759.5" font-size="22" font-weight="400" fill="#172B3A" text-anchor="middle">필수 입력 확인</text>
+<path d="M787.0 738H806.0 M800.0 732L806.0 738L800.0 744" fill="none" stroke="#517891" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="816.0" y="696" width="334.5" height="83" rx="12" fill="#FEF4E5" stroke="#C79252" stroke-width="2"/>
+<text x="983.25" y="730.5" font-size="22" font-weight="700" fill="#172B3A" text-anchor="middle">확인할 짐이 있으면</text>
+<text x="983.25" y="759.5" font-size="22" font-weight="400" fill="#172B3A" text-anchor="middle">이름과 이유 확인</text>
+<path d="M1153.5 738H1172.5 M1166.5 732L1172.5 738L1166.5 744" fill="none" stroke="#517891" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="1182.5" y="696" width="334.5" height="83" rx="12" fill="#DAEAF0" stroke="#A4BBC9" stroke-width="2"/>
+<text x="1349.75" y="730.5" font-size="22" font-weight="700" fill="#172B3A" text-anchor="middle">그대로 확정</text>
+<text x="1349.75" y="759.5" font-size="22" font-weight="400" fill="#172B3A" text-anchor="middle">또는 짐 고치기</text>
+<text x="84" y="821" font-size="22" font-weight="400" fill="#395469">필수 입력이 빠지면 보완한다. 경고가 없으면 바로 확정하고, 짐을 고치면 다시 확인한다.</text>
+</g>
+</svg>

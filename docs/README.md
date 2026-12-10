@@ -10,8 +10,11 @@
 | 용어 (공용 짐, 구매 지출, 반입 검사 …) | [GLOSSARY.md](../GLOSSARY.md) |
 | 기능 목록과 12/18 범위 | [product/prd.md](product/prd.md) |
 | 기능별 인수 조건 (S1~S22) | [product/stories.md](product/stories.md) |
+| 1차 전체 목표 유스케이스와 역할 | [전체 다이어그램](product/use-cases.svg) · [PlantUML 원본](product/use-cases.puml) |
+| 발표용 유스케이스 SVG | [여행방과 참여](product/use-cases/room.svg) · [짐 목록과 수하물](product/use-cases/packing.svg) · [공용 짐 분배와 출발 준비](product/use-cases/departure.svg) · [구매 지출과 정산](product/use-cases/expenses.svg) |
 | 12/18 테스트 시나리오 | [product/test-scenarios.md](product/test-scenarios.md) |
 | 일정과 가용량 | [plan/sprint-plan.md](plan/sprint-plan.md) |
+| 12/18 출시 작업 분해와 간트 차트 | [계획 문서](plan/wbs-gantt.md) · [엑셀](plan/wbs-gantt.xlsx) |
 | 할 일과 진행 상황 | [GitHub 마일스톤](https://github.com/haram8009/naneozim/milestones)·이슈 (규칙은 conventions 4장) |
 | 스택, 백엔드 원칙, 분담 | [plan/tech-stack.md](plan/tech-stack.md) |
 | 브랜치, 커밋, PR, API·코드 규칙 | [plan/conventions.md](plan/conventions.md) |
@@ -25,6 +28,8 @@
 | 되돌리기 어려운 기술 결정 | [decisions/adr/](decisions/adr/) |
 | Figma 화면 위치, 상태 표시, 작업 규칙 | [design/figma-map.md](design/figma-map.md) |
 | 12/18 화면 흐름과 빈 단계 | [design/flows.md](design/flows.md) |
+| 제품 전체 목표 흐름 발표용 SVG | [여행방과 참여](design/product-flows/room.svg) · [짐 목록과 수하물](design/product-flows/packing.svg) · [공용 짐 분배와 출발 준비](design/product-flows/departure.svg) · [구매 지출과 정산](design/product-flows/expenses.svg) |
+| 예외 분기를 표시한 발표용 SVG | [모아보기](design/product-flows/branches/) · [여행방과 참여](design/product-flows/branches/room-branches.svg) · [짐 목록과 수하물](design/product-flows/branches/packing-branches.svg) · [공용 짐 분배와 출발 준비](design/product-flows/branches/departure-branches.svg) · [구매 지출과 정산](design/product-flows/branches/expenses-branches.svg) |
 | 화면 점검 기록 | [design/critique/](design/critique/) |
 | 프로토타입 | [design/prototypes/](design/prototypes/) |
 | 로고·앱 아이콘·파비콘 파일 | [design/brand/](design/brand/) |

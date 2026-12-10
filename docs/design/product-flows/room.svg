@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" role="img" aria-labelledby="title">
+<title id="title">여행방과 참여</title>
+<g font-family="Nanum Gothic, Apple SD Gothic Neo, Malgun Gothic, sans-serif">
+<rect x="0" y="0" width="1600" height="900" rx="0" fill="#FFF"/>
+<text x="54" y="81" font-size="49" font-weight="700" fill="#172B3A">여행방과 참여</text>
+<path d="M54 108H1546" stroke="#CBD9E2" stroke-width="2"/>
+<rect x="54" y="132" width="1492" height="228" rx="17" fill="#F4F8FA" stroke="#DAE5EA" stroke-width="2"/>
+<text x="83" y="177" font-size="27" font-weight="700" fill="#172B3A">여행방 만들기</text>
+<rect x="83.0" y="204" width="334.5" height="83" rx="12" fill="#FFF" stroke="#A4BBC9" stroke-width="2"/>
+<text x="250.25" y="253.0" font-size="22" font-weight="700" fill="#172B3A" text-anchor="middle">카카오 로그인</text>
+<path d="M420.5 246H439.5 M433.5 240L439.5 246L433.5 252" fill="none" stroke="#517891" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="449.5" y="204" width="334.5" height="83" rx="12" fill="#FFF" stroke="#A4BBC9" stroke-width="2"/>
+<text x="616.75" y="253.0" font-size="22" font-weight="700" fill="#172B3A" text-anchor="middle">여행 정보·이름 입력</text>
+<path d="M787.0 246H806.0 M800.0 240L806.0 246L800.0 252" fill="none" stroke="#517891" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="816.0" y="204" width="334.5" height="83" rx="12" fill="#FFF" stroke="#A4BBC9" stroke-width="2"/>
+<text x="983.25" y="238.5" font-size="22" font-weight="700" fill="#172B3A" text-anchor="middle">여행방 생성</text>
+<text x="983.25" y="267.5" font-size="22" font-weight="400" fill="#172B3A" text-anchor="middle">첫 방장 지정</text>
+<path d="M1153.5 246H1172.5 M1166.5 240L1172.5 246L1166.5 252" fill="none" stroke="#517891" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="1182.5" y="204" width="334.5" height="83" rx="12" fill="#DAEAF0" stroke="#A4BBC9" stroke-width="2"/>
+<text x="1349.75" y="238.5" font-size="22" font-weight="700" fill="#172B3A" text-anchor="middle">초대 링크 공유</text>
+<text x="1349.75" y="267.5" font-size="22" font-weight="400" fill="#172B3A" text-anchor="middle">카카오톡 또는 복사</text>
+<text x="84" y="329" font-size="22" font-weight="400" fill="#395469">노선은 자동 판별하고 필요하면 수정한다.</text>
+<rect x="54" y="378" width="1492" height="228" rx="17" fill="#F4F8FA" stroke="#DAE5EA" stroke-width="2"/>
+<text x="83" y="423" font-size="27" font-weight="700" fill="#172B3A">초대받아 참여하기</text>
+<rect x="83.0" y="450" width="261.2" height="83" rx="12" fill="#FFF" stroke="#A4BBC9" stroke-width="2"/>
+<text x="213.6" y="499.0" font-size="22" font-weight="700" fill="#172B3A" text-anchor="middle">초대 링크 열기</text>
+<path d="M347.2 492H366.2 M360.2 486L366.2 492L360.2 498" fill="none" stroke="#517891" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="376.2" y="450" width="261.2" height="83" rx="12" fill="#FEF4E5" stroke="#C79252" stroke-width="2"/>
+<text x="506.79999999999995" y="499.0" font-size="22" font-weight="700" fill="#172B3A" text-anchor="middle">여행 개요 미리보기</text>
+<path d="M640.4 492H659.4 M653.4 486L659.4 492L653.4 498" fill="none" stroke="#517891" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="669.4" y="450" width="261.2" height="83" rx="12" fill="#FFF" stroke="#A4BBC9" stroke-width="2"/>
+<text x="800.0" y="484.5" font-size="22" font-weight="700" fill="#172B3A" text-anchor="middle">카카오 로그인</text>
+<text x="800.0" y="513.5" font-size="22" font-weight="400" fill="#172B3A" text-anchor="middle">로그인 상태면 건너뜀</text>
+<path d="M933.5999999999999 492H952.5999999999999 M946.5999999999999 486L952.5999999999999 492L946.5999999999999 498" fill="none" stroke="#517891" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="962.5999999999999" y="450" width="261.2" height="83" rx="12" fill="#FFF" stroke="#A4BBC9" stroke-width="2"/>
+<text x="1093.1999999999998" y="499.0" font-size="22" font-weight="700" fill="#172B3A" text-anchor="middle">방에서 쓸 이름 입력</text>
+<path d="M1226.8 492H1245.8 M1239.8 486L1245.8 492L1239.8 498" fill="none" stroke="#517891" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="1255.8" y="450" width="261.2" height="83" rx="12" fill="#DAEAF0" stroke="#A4BBC9" stroke-width="2"/>
+<text x="1386.3999999999999" y="499.0" font-size="22" font-weight="700" fill="#172B3A" text-anchor="middle">여행방 홈</text>
+<text x="84" y="575" font-size="22" font-weight="400" fill="#395469">열 수 없는 링크나 인원 마감은 안내한다. 이름이 겹치면 다시 입력한다.</text>
+<rect x="54" y="624" width="1492" height="228" rx="17" fill="#F4F8FA" stroke="#DAE5EA" stroke-width="2"/>
+<text x="83" y="669" font-size="27" font-weight="700" fill="#172B3A">여행방 관리</text>
+<rect x="83.0" y="696" width="343.5" height="83" rx="12" fill="#FFF" stroke="#A4BBC9" stroke-width="2"/>
+<text x="254.75" y="730.5" font-size="22" font-weight="700" fill="#172B3A" text-anchor="middle">방장: 여행 정보 수정</text>
+<text x="254.75" y="759.5" font-size="22" font-weight="400" fill="#172B3A" text-anchor="middle">초대 링크 재발급</text>
+<rect x="446.5" y="696" width="343.5" height="83" rx="12" fill="#FFF" stroke="#A4BBC9" stroke-width="2"/>
+<text x="618.25" y="730.5" font-size="22" font-weight="700" fill="#172B3A" text-anchor="middle">방장: 멤버 관리</text>
+<text x="618.25" y="759.5" font-size="22" font-weight="400" fill="#172B3A" text-anchor="middle">이름 수정·내보내기</text>
+<rect x="810.0" y="696" width="343.5" height="83" rx="12" fill="#FFF" stroke="#A4BBC9" stroke-width="2"/>
+<text x="981.75" y="730.5" font-size="22" font-weight="700" fill="#172B3A" text-anchor="middle">방장: 다른 멤버에게</text>
+<text x="981.75" y="759.5" font-size="22" font-weight="400" fill="#172B3A" text-anchor="middle">방장 넘기기</text>
+<rect x="1173.5" y="696" width="343.5" height="83" rx="12" fill="#FFF" stroke="#A4BBC9" stroke-width="2"/>
+<text x="1345.25" y="730.5" font-size="22" font-weight="700" fill="#172B3A" text-anchor="middle">멤버: 내 이름 수정</text>
+<text x="1345.25" y="759.5" font-size="22" font-weight="400" fill="#172B3A" text-anchor="middle">또는 방 나가기</text>
+<text x="84" y="821" font-size="22" font-weight="400" fill="#395469">마지막 멤버가 나가면 방이 닫힌다. 유효한 링크로 다시 참여하면 기존 기록이 이어진다.</text>
+</g>
+</svg>

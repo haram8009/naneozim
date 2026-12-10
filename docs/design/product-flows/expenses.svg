@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" role="img" aria-labelledby="title">
+<title id="title">구매 지출과 정산</title>
+<g font-family="Nanum Gothic, Apple SD Gothic Neo, Malgun Gothic, sans-serif">
+<rect x="0" y="0" width="1600" height="900" rx="0" fill="#FFF"/>
+<text x="54" y="81" font-size="49" font-weight="700" fill="#172B3A">구매 지출과 정산</text>
+<path d="M54 108H1546" stroke="#CBD9E2" stroke-width="2"/>
+<rect x="54" y="132" width="1492" height="228" rx="17" fill="#F4F8FA" stroke="#DAE5EA" stroke-width="2"/>
+<text x="83" y="177" font-size="27" font-weight="700" fill="#172B3A">여행 지출 등록</text>
+<rect x="83.0" y="204" width="334.5" height="83" rx="12" fill="#FFF" stroke="#A4BBC9" stroke-width="2"/>
+<text x="250.25" y="253.0" font-size="22" font-weight="700" fill="#172B3A" text-anchor="middle">경비에서 지출 추가</text>
+<path d="M420.5 246H439.5 M433.5 240L439.5 246L433.5 252" fill="none" stroke="#517891" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="449.5" y="204" width="334.5" height="83" rx="12" fill="#FFF" stroke="#A4BBC9" stroke-width="2"/>
+<text x="616.75" y="253.0" font-size="22" font-weight="700" fill="#172B3A" text-anchor="middle">결제자·금액·항목 입력</text>
+<path d="M787.0 246H806.0 M800.0 240L806.0 246L800.0 252" fill="none" stroke="#517891" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="816.0" y="204" width="334.5" height="83" rx="12" fill="#FFF" stroke="#A4BBC9" stroke-width="2"/>
+<text x="983.25" y="253.0" font-size="22" font-weight="700" fill="#172B3A" text-anchor="middle">함께 낼 멤버 선택</text>
+<path d="M1153.5 246H1172.5 M1166.5 240L1172.5 246L1166.5 252" fill="none" stroke="#517891" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="1182.5" y="204" width="334.5" height="83" rx="12" fill="#DAEAF0" stroke="#A4BBC9" stroke-width="2"/>
+<text x="1349.75" y="253.0" font-size="22" font-weight="700" fill="#172B3A" text-anchor="middle">지출 저장</text>
+<text x="84" y="329" font-size="22" font-weight="400" fill="#395469">수정·삭제는 해당 지출 등록자 또는 방장이 할 수 있다.</text>
+<rect x="54" y="378" width="1492" height="228" rx="17" fill="#F4F8FA" stroke="#DAE5EA" stroke-width="2"/>
+<text x="83" y="423" font-size="27" font-weight="700" fill="#172B3A">공용 짐 구매 지출</text>
+<rect x="83.0" y="450" width="334.5" height="83" rx="12" fill="#FFF" stroke="#A4BBC9" stroke-width="2"/>
+<text x="250.25" y="484.5" font-size="22" font-weight="700" fill="#172B3A" text-anchor="middle">공용 짐에서</text>
+<text x="250.25" y="513.5" font-size="22" font-weight="400" fill="#172B3A" text-anchor="middle">‘샀어요’ 선택</text>
+<path d="M420.5 492H439.5 M433.5 486L439.5 492L433.5 498" fill="none" stroke="#517891" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="449.5" y="450" width="334.5" height="83" rx="12" fill="#FFF" stroke="#A4BBC9" stroke-width="2"/>
+<text x="616.75" y="499.0" font-size="22" font-weight="700" fill="#172B3A" text-anchor="middle">실제 금액·결제자 입력</text>
+<path d="M787.0 492H806.0 M800.0 486L806.0 492L800.0 498" fill="none" stroke="#517891" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="816.0" y="450" width="334.5" height="83" rx="12" fill="#FFF" stroke="#A4BBC9" stroke-width="2"/>
+<text x="983.25" y="484.5" font-size="22" font-weight="700" fill="#172B3A" text-anchor="middle">공용 짐에</text>
+<text x="983.25" y="513.5" font-size="22" font-weight="400" fill="#172B3A" text-anchor="middle">구매 지출 연결</text>
+<path d="M1153.5 492H1172.5 M1166.5 486L1172.5 492L1166.5 498" fill="none" stroke="#517891" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="1182.5" y="450" width="334.5" height="83" rx="12" fill="#DAEAF0" stroke="#A4BBC9" stroke-width="2"/>
+<text x="1349.75" y="484.5" font-size="22" font-weight="700" fill="#172B3A" text-anchor="middle">결제자가 낸 돈으로</text>
+<text x="1349.75" y="513.5" font-size="22" font-weight="400" fill="#172B3A" text-anchor="middle">정산에 반영</text>
+<text x="84" y="575" font-size="22" font-weight="400" fill="#395469">구매 필요 표시 여부와 관계없이 등록할 수 있다. 연결되는 구매 지출은 공용 짐당 한 건이다.</text>
+<rect x="54" y="624" width="1492" height="228" rx="17" fill="#F4F8FA" stroke="#DAE5EA" stroke-width="2"/>
+<text x="83" y="669" font-size="27" font-weight="700" fill="#172B3A">정산 확인</text>
+<rect x="83.0" y="696" width="334.5" height="83" rx="12" fill="#FFF" stroke="#A4BBC9" stroke-width="2"/>
+<text x="250.25" y="745.0" font-size="22" font-weight="700" fill="#172B3A" text-anchor="middle">여행 금액·지출 목록 확인</text>
+<path d="M420.5 738H439.5 M433.5 732L439.5 738L433.5 744" fill="none" stroke="#517891" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="449.5" y="696" width="334.5" height="83" rx="12" fill="#FFF" stroke="#A4BBC9" stroke-width="2"/>
+<text x="616.75" y="745.0" font-size="22" font-weight="700" fill="#172B3A" text-anchor="middle">정산 상세 펼치기</text>
+<path d="M787.0 738H806.0 M800.0 732L806.0 738L800.0 744" fill="none" stroke="#517891" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="816.0" y="696" width="334.5" height="83" rx="12" fill="#FFF" stroke="#A4BBC9" stroke-width="2"/>
+<text x="983.25" y="745.0" font-size="22" font-weight="700" fill="#172B3A" text-anchor="middle">낸 돈·내 몫·차액 확인</text>
+<path d="M1153.5 738H1172.5 M1166.5 732L1172.5 738L1166.5 744" fill="none" stroke="#517891" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="1182.5" y="696" width="334.5" height="83" rx="12" fill="#DAEAF0" stroke="#A4BBC9" stroke-width="2"/>
+<text x="1349.75" y="730.5" font-size="22" font-weight="700" fill="#172B3A" text-anchor="middle">누구에게 얼마를</text>
+<text x="1349.75" y="759.5" font-size="22" font-weight="400" fill="#172B3A" text-anchor="middle">보낼지 확인</text>
+<text x="84" y="821" font-size="22" font-weight="400" fill="#395469">송금 목록은 각 멤버가 받을 돈과 보낼 돈을 보여준다.</text>
+</g>
+</svg>

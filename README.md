@@ -18,6 +18,7 @@
 - [GLOSSARY.md](GLOSSARY.md): 용어 (공용 짐, 구매 지출, 반입 검사 …)
 - [협업 컨벤션](docs/plan/conventions.md): 브랜치, 커밋, PR, API·코드 규칙
 - [결정 기록](docs/decisions/log.md): 정한 것
+- [예외 분기를 포함한 발표용 플로우 SVG](docs/design/product-flows/branches/)
 - 할 일과 진행: [마일스톤](https://github.com/haram8009/naneozim/milestones) · [이슈](https://github.com/haram8009/naneozim/issues)
 
 ## 스택

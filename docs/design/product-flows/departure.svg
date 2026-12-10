@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" role="img" aria-labelledby="title">
+<title id="title">공용 짐 분배와 출발 준비</title>
+<g font-family="Nanum Gothic, Apple SD Gothic Neo, Malgun Gothic, sans-serif">
+<rect x="0" y="0" width="1600" height="900" rx="0" fill="#FFF"/>
+<text x="54" y="81" font-size="49" font-weight="700" fill="#172B3A">공용 짐 분배와 출발 준비</text>
+<path d="M54 108H1546" stroke="#CBD9E2" stroke-width="2"/>
+<rect x="54" y="132" width="1492" height="228" rx="17" fill="#F4F8FA" stroke="#DAE5EA" stroke-width="2"/>
+<text x="83" y="177" font-size="27" font-weight="700" fill="#172B3A">직접 분배</text>
+<rect x="83.0" y="204" width="456.6666666666667" height="83" rx="12" fill="#FFF" stroke="#A4BBC9" stroke-width="2"/>
+<text x="311.33333333333337" y="253.0" font-size="22" font-weight="700" fill="#172B3A" text-anchor="middle">공용 짐 선택</text>
+<path d="M542.6666666666667 246H561.6666666666667 M555.6666666666667 240L561.6666666666667 246L555.6666666666667 252" fill="none" stroke="#517891" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="571.6666666666667" y="204" width="456.6666666666667" height="83" rx="12" fill="#FFF" stroke="#A4BBC9" stroke-width="2"/>
+<text x="800.0000000000001" y="253.0" font-size="22" font-weight="700" fill="#172B3A" text-anchor="middle">담당자 선택·변경·취소</text>
+<path d="M1031.3333333333335 246H1050.3333333333335 M1044.3333333333335 240L1050.3333333333335 246L1044.3333333333335 252" fill="none" stroke="#517891" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="1060.3333333333335" y="204" width="456.6666666666667" height="83" rx="12" fill="#DAEAF0" stroke="#A4BBC9" stroke-width="2"/>
+<text x="1288.6666666666667" y="253.0" font-size="22" font-weight="700" fill="#172B3A" text-anchor="middle">담당자의 내 짐에 반영</text>
+<text x="84" y="329" font-size="22" font-weight="400" fill="#395469">멤버 누구나 배정할 수 있으며, 공용 짐의 담당자는 한 명이다.</text>
+<rect x="54" y="378" width="1492" height="228" rx="17" fill="#F4F8FA" stroke="#DAE5EA" stroke-width="2"/>
+<text x="83" y="423" font-size="27" font-weight="700" fill="#172B3A">자동 분배</text>
+<rect x="83.0" y="450" width="261.2" height="83" rx="12" fill="#FFF" stroke="#A4BBC9" stroke-width="2"/>
+<text x="213.6" y="499.0" font-size="22" font-weight="700" fill="#172B3A" text-anchor="middle">자동 분배 요청</text>
+<path d="M347.2 492H366.2 M360.2 486L366.2 492L360.2 498" fill="none" stroke="#517891" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="376.2" y="450" width="261.2" height="83" rx="12" fill="#FEF4E5" stroke="#C79252" stroke-width="2"/>
+<text x="506.79999999999995" y="484.5" font-size="22" font-weight="700" fill="#172B3A" text-anchor="middle">전원 확정 및</text>
+<text x="506.79999999999995" y="513.5" font-size="22" font-weight="400" fill="#172B3A" text-anchor="middle">공용 짐 무게 확인</text>
+<path d="M640.4 492H659.4 M653.4 486L659.4 492L653.4 498" fill="none" stroke="#517891" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="669.4" y="450" width="261.2" height="83" rx="12" fill="#FFF" stroke="#A4BBC9" stroke-width="2"/>
+<text x="800.0" y="484.5" font-size="22" font-weight="700" fill="#172B3A" text-anchor="middle">미정인 짐만</text>
+<text x="800.0" y="513.5" font-size="22" font-weight="400" fill="#172B3A" text-anchor="middle">분배 결과 미리보기</text>
+<path d="M933.5999999999999 492H952.5999999999999 M946.5999999999999 486L952.5999999999999 492L946.5999999999999 498" fill="none" stroke="#517891" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="962.5999999999999" y="450" width="261.2" height="83" rx="12" fill="#FFF" stroke="#A4BBC9" stroke-width="2"/>
+<text x="1093.1999999999998" y="499.0" font-size="22" font-weight="700" fill="#172B3A" text-anchor="middle">결과 적용</text>
+<path d="M1226.8 492H1245.8 M1239.8 486L1245.8 492L1239.8 498" fill="none" stroke="#517891" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="1255.8" y="450" width="261.2" height="83" rx="12" fill="#DAEAF0" stroke="#A4BBC9" stroke-width="2"/>
+<text x="1386.3999999999999" y="499.0" font-size="22" font-weight="700" fill="#172B3A" text-anchor="middle">담당자·가방 위치 반영</text>
+<text x="84" y="575" font-size="22" font-weight="400" fill="#395469">조건이 부족하면 목록을 보완한다. 미리보기 뒤 배정이 바뀌면 다시 계산한다.</text>
+<rect x="54" y="624" width="1492" height="228" rx="17" fill="#F4F8FA" stroke="#DAE5EA" stroke-width="2"/>
+<text x="83" y="669" font-size="27" font-weight="700" fill="#172B3A">출발 전 확인</text>
+<rect x="83.0" y="696" width="456.6666666666667" height="83" rx="12" fill="#FFF" stroke="#A4BBC9" stroke-width="2"/>
+<text x="311.33333333333337" y="745.0" font-size="22" font-weight="700" fill="#172B3A" text-anchor="middle">내 짐 체크</text>
+<path d="M542.6666666666667 738H561.6666666666667 M555.6666666666667 732L561.6666666666667 738L555.6666666666667 744" fill="none" stroke="#517891" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="571.6666666666667" y="696" width="456.6666666666667" height="83" rx="12" fill="#FFF" stroke="#A4BBC9" stroke-width="2"/>
+<text x="800.0000000000001" y="730.5" font-size="22" font-weight="700" fill="#172B3A" text-anchor="middle">멤버 진행률과</text>
+<text x="800.0000000000001" y="759.5" font-size="22" font-weight="400" fill="#172B3A" text-anchor="middle">공용 짐 체크 확인</text>
+<path d="M1031.3333333333335 738H1050.3333333333335 M1044.3333333333335 732L1050.3333333333335 738L1044.3333333333335 744" fill="none" stroke="#517891" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="1060.3333333333335" y="696" width="456.6666666666667" height="83" rx="12" fill="#DAEAF0" stroke="#A4BBC9" stroke-width="2"/>
+<text x="1288.6666666666667" y="730.5" font-size="22" font-weight="700" fill="#172B3A" text-anchor="middle">가방 닫기 전</text>
+<text x="1288.6666666666667" y="759.5" font-size="22" font-weight="400" fill="#172B3A" text-anchor="middle">남은 짐·경고 점검</text>
+<text x="84" y="821" font-size="22" font-weight="400" fill="#395469">방장은 준비 현황과 여행방 링크를 동행자에게 공유할 수 있다.</text>
+</g>
+</svg>
