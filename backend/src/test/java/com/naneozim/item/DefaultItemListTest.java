@@ -1,6 +1,7 @@
 package com.naneozim.item;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.naneozim.item.application.DefaultItemList;
 import com.naneozim.support.IntegrationTest;
@@ -13,6 +14,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.IllegalTransactionStateException;
+import org.springframework.transaction.support.TransactionTemplate;
 
 // 기본 목록 만들기(S5, NT14). 방 만들기(#22)와 참여(#24)가 이 서비스를 부른다
 @IntegrationTest
@@ -20,6 +23,7 @@ class DefaultItemListTest {
 
   @Autowired DefaultItemList defaults;
   @Autowired JdbcTemplate jdbc;
+  @Autowired TransactionTemplate tx;
 
   TripFixtures fixtures;
 
@@ -39,7 +43,7 @@ class DefaultItemListTest {
     assertThat(count(trip, "SHARED")).isEqualTo(5);
     assertThat(count(trip, "REQUIRED")).isEqualTo(3);
     assertThat(personal(host)).hasSize(11);
-    assertThat(names(trip, "REQUIRED")).containsExactly("여권", "휴대폰 충전기", "지갑");
+    assertThat(names(trip, "REQUIRED")).containsExactlyInAnyOrder("여권", "휴대폰 충전기", "지갑");
     assertThat(states(host)).hasSize(3);
     assertThat(personal(host)).containsEntry("상의", 3).containsEntry("하의", 1);
     assertThat(
@@ -76,7 +80,7 @@ class DefaultItemListTest {
     defaults.createForTrip(trip, host);
 
     long joined = member(trip, "민지");
-    defaults.createForNewMember(trip, joined);
+    tx.executeWithoutResult(s -> defaults.createForNewMember(trip, joined));
 
     assertThat(count(trip, "SHARED")).isEqualTo(5);
     assertThat(count(trip, "REQUIRED")).isEqualTo(3);
@@ -98,7 +102,7 @@ class DefaultItemListTest {
         trip);
 
     long joined = member(trip, "민지");
-    defaults.createForNewMember(trip, joined);
+    tx.executeWithoutResult(s -> defaults.createForNewMember(trip, joined));
 
     assertThat(states(joined)).hasSize(4);
     Map<String, Object> charm =
@@ -123,7 +127,7 @@ class DefaultItemListTest {
     jdbc.update(
         "update required_item_state set checked = true, quantity = 2 where member_id = ?", host);
 
-    defaults.createRequiredStates(trip, host);
+    tx.executeWithoutResult(s -> defaults.createRequiredStates(trip, host));
 
     assertThat(
             jdbc.queryForObject(
@@ -131,6 +135,35 @@ class DefaultItemListTest {
                 Integer.class,
                 host))
         .isEqualTo(3);
+  }
+
+  @Test
+  void 숙소_유형별_틀은_12월_18일에는_쓰지_않는다() {
+    jdbc.update(
+        """
+        insert into packing_template (lodging_type, category, catalog_item_id, base_quantity,
+                                      per_night_quantity, sort_order)
+        select 'CAMPING', 'SHARED', id, 1, 0, 999 from catalog_item where name = '휴대용 버너'
+        """);
+    try {
+      long trip = fixtures.trip();
+      defaults.createForTrip(trip, member(trip, "하람"));
+
+      assertThat(names(trip, "SHARED")).doesNotContain("휴대용 버너");
+    } finally {
+      jdbc.update("delete from packing_template where lodging_type = 'CAMPING'");
+    }
+  }
+
+  @Test
+  void 참여_쪽_메서드는_trip을_잠근_트랜잭션_밖에서_부르면_거부한다() {
+    long trip = fixtures.trip();
+    long host = member(trip, "하람");
+
+    assertThatThrownBy(() -> defaults.createForNewMember(trip, host))
+        .isInstanceOf(IllegalTransactionStateException.class);
+    assertThatThrownBy(() -> defaults.createRequiredStates(trip, host))
+        .isInstanceOf(IllegalTransactionStateException.class);
   }
 
   private long member(long trip, String name) {

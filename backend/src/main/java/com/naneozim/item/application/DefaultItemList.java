@@ -2,6 +2,7 @@ package com.naneozim.item.application;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -13,7 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class DefaultItemList {
 
-  /** 이 방의 노선과 박 수에 맞는 틀. :category로 분류를 고른다. */
+  /** 이 방의 노선과 박 수에 맞는 틀. :category로 분류를 고른다. 12/18에는 숙소 유형별 틀을 쓰지 않는다(log 12/02 숙소 유형 입력). */
   private static final String TEMPLATE =
       """
       from packing_template t
@@ -21,6 +22,7 @@ public class DefaultItemList {
       join trip tr on tr.id = :tripId
       where t.category = :category
         and (t.route is null or t.route = tr.route)
+        and t.lodging_type is null
         and t.base_quantity + t.per_night_quantity * (tr.end_date - tr.start_date) > 0
       """;
 
@@ -60,8 +62,11 @@ public class DefaultItemList {
     createForNewMember(tripId, hostMemberId);
   }
 
-  /** 멤버가 처음 참여할 때: 모든 필수 짐의 값과 개인 짐 기본 목록. */
-  @Transactional
+  /**
+   * 멤버가 처음 참여할 때: 모든 필수 짐의 값과 개인 짐 기본 목록. 다시 참여한 멤버에게 부르면 개인 짐이 두 벌 생기므로 그때는 {@link
+   * #createRequiredStates}만 부른다. 필수 짐 추가와 겹쳐 값 행이 빠지지 않도록 trip 행을 잠근 트랜잭션 안에서만 부른다.
+   */
+  @Transactional(propagation = Propagation.MANDATORY)
   public void createForNewMember(long tripId, long memberId) {
     createRequiredStates(tripId, memberId);
     jdbc.sql(
@@ -83,9 +88,9 @@ public class DefaultItemList {
 
   /**
    * 그 멤버에게 이 방 모든 필수 짐의 값 행을 만든다. 이미 있는 행과 체크는 덮어쓰지 않는다(data-model required_item_state). 새 값은 수량 1,
-   * 품목의 예상 무게(품목이 없으면 비움), 위탁, 체크 안 함.
+   * 품목의 예상 무게(품목이 없으면 비움), 위탁, 체크 안 함. trip 행을 잠근 트랜잭션 안에서만 부른다.
    */
-  @Transactional
+  @Transactional(propagation = Propagation.MANDATORY)
   public void createRequiredStates(long tripId, long memberId) {
     jdbc.sql(
             """
