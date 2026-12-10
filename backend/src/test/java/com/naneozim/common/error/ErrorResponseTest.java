@@ -1,5 +1,6 @@
 package com.naneozim.common.error;
 
+import static com.naneozim.support.OpenApiContract.matchesSpec;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
@@ -8,7 +9,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.naneozim.openapi.model.ErrorCode;
 import com.naneozim.support.IntegrationTest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -44,6 +44,7 @@ class ErrorResponseTest {
         MockMvcBuilders.webAppContextSetup(context)
             .apply(springSecurity())
             .defaultRequest(get("/").with(user("tester")).with(csrf()))
+            .alwaysExpect(matchesSpec())
             .build();
   }
 

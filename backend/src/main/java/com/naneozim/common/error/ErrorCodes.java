@@ -1,6 +1,5 @@
 package com.naneozim.common.error;
 
-import com.naneozim.openapi.model.ErrorCode;
 import org.springframework.http.HttpStatus;
 
 /** code마다 상태와 기본 message. 목록은 api.md 오류 코드 표를 그대로 옮긴다. */

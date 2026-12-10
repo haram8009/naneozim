@@ -1,7 +1,5 @@
 package com.naneozim.common.error;
 
-import com.naneozim.openapi.model.ErrorCode;
-import com.naneozim.openapi.model.ErrorResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;

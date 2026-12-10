@@ -1,6 +1,5 @@
 package com.naneozim.common.error;
 
-import com.naneozim.openapi.model.ErrorCode;
 import java.util.List;
 
 /** 응답으로 내보낼 오류. code의 상태와 기본 message는 {@link ErrorCodes}가 정한다. */

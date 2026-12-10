@@ -1,27 +1,23 @@
 package com.naneozim.member.api;
 
-import com.naneozim.common.security.CurrentUser;
+import com.naneozim.common.security.LoginUser;
 import com.naneozim.member.application.MeService;
-import com.naneozim.openapi.MemberApi;
-import com.naneozim.openapi.model.MeResponse;
-import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-// 구현하지 않은 메서드는 생성된 MemberApi의 기본 구현(501)을 그대로 쓴다
 @RestController
-public class MemberController implements MemberApi {
+public class MemberController {
 
   private final MeService me;
-  private final CurrentUser currentUser;
 
-  MemberController(MeService me, CurrentUser currentUser) {
+  MemberController(MeService me) {
     this.me = me;
-    this.currentUser = currentUser;
   }
 
-  @Override
-  public ResponseEntity<MeResponse> getMe() {
-    Long lastTripId = me.lastTripId(currentUser.get().userId()).orElse(null);
-    return ResponseEntity.ok(new MeResponse(lastTripId));
+  /** 사이트를 열면 보낼 방(S3, NT75). */
+  @GetMapping("/me")
+  MeResponse getMe(@AuthenticationPrincipal LoginUser user) {
+    return new MeResponse(me.lastTripId(user.userId()).orElse(null));
   }
 }

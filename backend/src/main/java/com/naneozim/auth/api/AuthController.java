@@ -4,7 +4,6 @@ import com.naneozim.auth.application.KakaoLoginService;
 import com.naneozim.auth.infra.KakaoLoginException;
 import com.naneozim.common.security.CsrfTokenRotation;
 import com.naneozim.common.security.LoginUser;
-import com.naneozim.openapi.AuthApi;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import java.net.URI;
@@ -20,11 +19,13 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /** 카카오 로그인(api.md 여행방·초대·참여). state와 돌아갈 주소는 로그인 전 세션에 둔다(PENDING). */
 @RestController
-public class AuthController implements AuthApi {
+public class AuthController {
 
   private static final Logger log = LoggerFactory.getLogger(AuthController.class);
 
@@ -48,8 +49,8 @@ public class AuthController implements AuthApi {
     this.csrfTokenRotation = csrfTokenRotation;
   }
 
-  @Override
-  public ResponseEntity<Void> loginWithKakao(String redirect) {
+  @GetMapping("/auth/kakao/login")
+  ResponseEntity<Void> loginWithKakao(@RequestParam(required = false) String redirect) {
     String state = newState();
     HttpSession session = request.getSession();
     // 초대 링크를 두 탭에서 열어 로그인을 두 번 시작해도 둘 다 마칠 수 있게 state마다 속성을 따로 둔다.
@@ -65,8 +66,11 @@ public class AuthController implements AuthApi {
     return found(kakaoLogin.authorizeUri(state).toString());
   }
 
-  @Override
-  public ResponseEntity<Void> kakaoCallback(String code, String state, String error) {
+  @GetMapping("/auth/kakao/callback")
+  ResponseEntity<Void> kakaoCallback(
+      @RequestParam(required = false) String code,
+      @RequestParam(required = false) String state,
+      @RequestParam(required = false) String error) {
     HttpSession session = request.getSession(false);
     String redirect = null;
     if (session != null && state != null) {

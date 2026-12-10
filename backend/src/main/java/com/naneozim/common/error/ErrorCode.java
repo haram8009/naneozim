@@ -1,0 +1,21 @@
+package com.naneozim.common.error;
+
+/** 오류 code(openapi.yaml ErrorCode). 상태 코드와 기본 message는 {@link ErrorCodes}. */
+public enum ErrorCode {
+  UNAUTHENTICATED,
+  INVALID_INPUT,
+  FORBIDDEN,
+  TRIP_NOT_FOUND,
+  INVITE_NOT_FOUND,
+  ITEM_NOT_FOUND,
+  EXPENSE_NOT_FOUND,
+  MEMBER_NAME_DUPLICATE,
+  TRIP_FULL,
+  ITEM_VERSION_CONFLICT,
+  SHARED_ITEM_ASSIGNEE_CONFLICT,
+  EXPENSE_VERSION_CONFLICT,
+  PURCHASE_EXPENSE_EXISTS,
+  CONFIRMATION_BLOCKED,
+  NOT_FOUND,
+  INTERNAL_ERROR
+}

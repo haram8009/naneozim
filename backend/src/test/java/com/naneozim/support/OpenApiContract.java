@@ -1,0 +1,152 @@
+package com.naneozim.support;
+
+import com.atlassian.oai.validator.OpenApiInteractionValidator;
+import com.atlassian.oai.validator.model.Request;
+import com.atlassian.oai.validator.model.SimpleResponse;
+import com.atlassian.oai.validator.report.MessageResolver;
+import com.atlassian.oai.validator.report.ValidationReport;
+import com.atlassian.oai.validator.schema.SchemaValidator;
+import io.swagger.v3.oas.models.OpenAPI;
+import io.swagger.v3.oas.models.media.Schema;
+import io.swagger.v3.parser.OpenAPIV3Parser;
+import io.swagger.v3.parser.core.models.ParseOptions;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.ResultMatcher;
+
+/**
+ * 계약 테스트: MockMvc 응답이 {@code openapi.yaml}과 맞는지 본다(log 12/10 API 명세 방식). {@link IntegrationTest}의
+ * MockMvc가 모든 응답에 건다.
+ *
+ * <ul>
+ *   <li>명세에 있는 주소: 상태 코드가 그 operation에 있어야 하고, 본문이 그 스키마와 맞아야 한다(명세에 없는 필드도 틀림).
+ *   <li>모든 operation에 공통인 오류(CSRF 403, 없는 주소·메서드 404·405, 500)는 operation마다 적지 않으므로(log 12/09) 본문이
+ *       {@code ErrorResponse}인지만 본다.
+ *   <li>명세에 없는 주소: 오류(401·403·404·405)만 되고 본문은 {@code ErrorResponse}다. 성공하면 틀림.
+ *   <li>{@code /test-}로 시작하는 주소는 테스트에서만 쓰는 컨트롤러라 보지 않는다.
+ * </ul>
+ *
+ * <p>요청은 보지 않는다. 일부러 잘못된 요청(400, CSRF 없음)을 보내는 테스트가 있고, 지키려는 것은 서버의 응답이기 때문이다.
+ */
+public final class OpenApiContract implements ResultMatcher {
+
+  private static final String SPEC = "openapi.yaml";
+  private static final String TEST_ONLY_PREFIX = "/test-";
+  private static final Set<Integer> COMMON_ERRORS = Set.of(403, 404, 405, 500);
+  private static final Set<Integer> UNKNOWN_PATH_ERRORS = Set.of(401, 403, 404, 405);
+
+  private static final OpenAPI API = parse();
+  private static final OpenApiInteractionValidator VALIDATOR =
+      OpenApiInteractionValidator.createFor(API).withBasePathOverride("/").build();
+  private static final SchemaValidator SCHEMAS = new SchemaValidator(API, new MessageResolver());
+  private static final Schema<?> ERROR_RESPONSE =
+      API.getComponents().getSchemas().get("ErrorResponse");
+
+  private static final OpenApiContract INSTANCE = new OpenApiContract();
+
+  private OpenApiContract() {}
+
+  public static OpenApiContract matchesSpec() {
+    return INSTANCE;
+  }
+
+  @Override
+  public void match(MvcResult result) {
+    MockHttpServletRequest request = result.getRequest();
+    MockHttpServletResponse response = result.getResponse();
+    String path = request.getRequestURI().substring(request.getContextPath().length());
+    if (path.startsWith(TEST_ONLY_PREFIX)) {
+      return;
+    }
+    int status = response.getStatus();
+    String body = body(response);
+    Request.Method method = Request.Method.valueOf(request.getMethod());
+
+    ValidationReport report =
+        VALIDATOR.validateResponse(path, method, simple(status, body, response));
+    List<ValidationReport.Message> errors = errors(report);
+    if (errors.isEmpty()) {
+      return;
+    }
+    if (only(errors, "validation.request.path.missing")) {
+      if (!UNKNOWN_PATH_ERRORS.contains(status)) {
+        fail(method, path, status, "명세에 없는 주소가 " + status + "으로 응답했다", body);
+      }
+      expectErrorResponse(method, path, status, body);
+      return;
+    }
+    if ((only(errors, "validation.response.status.unknown")
+            || only(errors, "validation.request.operation.notAllowed"))
+        && COMMON_ERRORS.contains(status)) {
+      expectErrorResponse(method, path, status, body);
+      return;
+    }
+    fail(method, path, status, describe(errors), body);
+  }
+
+  private static void expectErrorResponse(
+      Request.Method method, String path, int status, String body) {
+    List<ValidationReport.Message> errors =
+        errors(SCHEMAS.validate(body, ERROR_RESPONSE, "response.body"));
+    if (!errors.isEmpty()) {
+      fail(method, path, status, "본문이 ErrorResponse가 아니다: " + describe(errors), body);
+    }
+  }
+
+  private static SimpleResponse simple(int status, String body, MockHttpServletResponse response) {
+    SimpleResponse.Builder builder = new SimpleResponse.Builder(status);
+    if (!body.isEmpty()) {
+      builder.withBody(body);
+    }
+    for (String name : response.getHeaderNames()) {
+      builder.withHeader(name, response.getHeaders(name));
+    }
+    if (response.getContentType() != null) {
+      builder.withContentType(response.getContentType());
+    }
+    return builder.build();
+  }
+
+  private static String body(MockHttpServletResponse response) {
+    return new String(response.getContentAsByteArray(), StandardCharsets.UTF_8);
+  }
+
+  private static List<ValidationReport.Message> errors(ValidationReport report) {
+    return report.getMessages().stream()
+        .filter(m -> m.getLevel() == ValidationReport.Level.ERROR)
+        .toList();
+  }
+
+  private static boolean only(List<ValidationReport.Message> errors, String key) {
+    return errors.stream().allMatch(m -> m.getKey().equals(key));
+  }
+
+  private static String describe(List<ValidationReport.Message> errors) {
+    return errors.stream()
+        .map(m -> "[" + m.getKey() + "] " + m.getMessage())
+        .collect(Collectors.joining("\n  "));
+  }
+
+  private static void fail(
+      Request.Method method, String path, int status, String reason, String body) {
+    throw new AssertionError(
+        "openapi.yaml과 다른 응답: %s %s → %d\n  %s\n  본문: %s"
+            .formatted(method, path, status, reason, body));
+  }
+
+  private static OpenAPI parse() {
+    ParseOptions options = new ParseOptions();
+    options.setResolve(true);
+    options.setResolveFully(true);
+    OpenAPI api = new OpenAPIV3Parser().read(SPEC, null, options);
+    if (api == null) {
+      throw new IllegalStateException(SPEC + "를 읽을 수 없다");
+    }
+    return api;
+  }
+}

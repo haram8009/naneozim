@@ -34,8 +34,6 @@ def repo_root(cwd: str) -> str | None:
 
 def check_edit(path: str, cwd: str) -> None:
     norm = path.replace("\\", "/")
-    if "/backend/build/" in norm:
-        block("생성 코드(backend/build/**)는 고치지 않는다. backend/openapi.yaml을 고치고 다시 빌드한다 (컨벤션 5장).")
     if re.search(r"/db/migration/V[^/]*\.sql$", norm):
         root = repo_root(os.path.dirname(path) if os.path.isdir(os.path.dirname(path)) else cwd)
         if root:

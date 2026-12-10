@@ -17,7 +17,7 @@ tools: Read, Grep, Glob, Bash
 3. **오류:** 응답의 `code`가 `ErrorCode` enum과 [api.md 오류 코드](../../docs/plan/api.md#오류-코드)의 경우별 규칙대로인가. 비멤버·남의 개인 짐은 404, 보이지만 권한 없음은 403, 충돌은 409와 `latest`. message는 해요체 문장인가.
 4. **이슈 범위:** 이슈의 BE 체크리스트 중 빠진 operation, 이슈에 없는데 더한 범위.
 5. **용어:** 새 엔티티·필드의 영어 이름이 [GLOSSARY](../../GLOSSARY.md)에 있고 같은 이름을 쓰는가.
-6. **생성 코드:** `build/generated/**`를 고치거나 생성 클래스를 손으로 복사하지 않았나.
+6. **계약 테스트:** 바뀐 operation마다 `IntegrationTest`(MockMvc) 테스트가 정상과 명세의 오류 응답을 실제로 불러 계약 검사(`support/OpenApiContract`)를 거치는가. DTO 이름이 명세 스키마 이름과 같은가. 계약 검사를 끄거나 피해 가는 코드(명세 주소를 `/test-`로 옮기기, 검사 예외 추가)가 없는가.
 
 ## 돌려줄 것
 
