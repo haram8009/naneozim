@@ -28,12 +28,19 @@ public class ItemService {
   private final ItemRepository items;
   private final Membership membership;
   private final Catalog catalog;
+  private final RequiredStates requiredStates;
   private final JdbcClient jdbc;
 
-  ItemService(ItemRepository items, Membership membership, Catalog catalog, JdbcClient jdbc) {
+  ItemService(
+      ItemRepository items,
+      Membership membership,
+      Catalog catalog,
+      RequiredStates requiredStates,
+      JdbcClient jdbc) {
     this.items = items;
     this.membership = membership;
     this.catalog = catalog;
+    this.requiredStates = requiredStates;
     this.jdbc = jdbc;
   }
 
@@ -91,46 +98,12 @@ public class ItemService {
     }
   }
 
-  /**
-   * 필수 짐과 나가지 않은 모든 멤버의 값 행. 참여와 겹쳐 값 행이 빠지지 않도록 trip 행을 잠근다(log 12/10 필수 짐 값 행과 잠금). 다른 멤버의 값은 수량
-   * 1, 품목의 예상 무게, 위탁, 체크 안 함.
-   */
+  /** 필수 짐과 나가지 않은 모든 멤버의 값 행. trip 행을 먼저 잠근다(log 12/10 필수 짐 값 행과 잠금). */
   private Item createRequired(
       long tripId, long me, String name, Long catalogId, PackingValues mine) {
-    jdbc.sql("select id from trip where id = :tripId for update")
-        .param("tripId", tripId)
-        .query(Long.class)
-        .single();
+    requiredStates.lockTrip(tripId);
     Item item = items.saveAndFlush(new RequiredItem(tripId, name, catalogId));
-    jdbc.sql(
-            """
-            insert into required_item_state (item_id, member_id, trip_id, quantity, weight_g,
-                                             weight_estimated, location, checked, updated_at)
-            values (:itemId, :memberId, :tripId, :quantity, :weightG, :estimated, :location, false, now())
-            """)
-        .param("itemId", item.getId())
-        .param("memberId", me)
-        .param("tripId", tripId)
-        .param("quantity", mine.quantity())
-        .param("weightG", mine.weightG(), java.sql.Types.INTEGER)
-        .param("estimated", mine.weightEstimated())
-        .param("location", mine.location().name())
-        .update();
-    jdbc.sql(
-            """
-            insert into required_item_state (item_id, member_id, trip_id, quantity, weight_g,
-                                             weight_estimated, location, checked, updated_at)
-            select :itemId, m.id, m.trip_id, 1, c.default_weight_g, c.id is not null, 'CHECKED',
-                   false, now()
-            from member m
-            left join catalog_item c on c.id = :catalogId
-            where m.trip_id = :tripId and m.left_at is null
-            on conflict (item_id, member_id) do nothing
-            """)
-        .param("itemId", item.getId())
-        .param("catalogId", catalogId, java.sql.Types.BIGINT)
-        .param("tripId", tripId)
-        .update();
+    requiredStates.create(item.getId(), tripId, me, catalogId, mine);
     return item;
   }
 

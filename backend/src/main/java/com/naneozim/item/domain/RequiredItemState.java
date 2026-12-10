@@ -36,6 +36,10 @@ public class RequiredItemState {
     return id;
   }
 
+  public void changeValues(PackingValues values) {
+    this.values = values;
+  }
+
   public PackingValues getValues() {
     return values;
   }
