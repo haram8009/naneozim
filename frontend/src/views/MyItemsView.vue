@@ -40,6 +40,7 @@ const sections = computed(() => {
       <h1 class="text-26 font-bold text-ink">내 짐</h1>
       <RouterLink
         :to="{ name: 'my-item-create', params: { tripId: route.params.tripId } }"
+        aria-label="짐 추가"
         class="flex min-h-11 items-center gap-1 px-2 text-16 font-bold text-brand"
       >
         <AppIcon :src="plus" class="size-5" />

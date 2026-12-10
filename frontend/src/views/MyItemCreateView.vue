@@ -5,6 +5,7 @@ import { api, call } from '@/api/client'
 import type { components } from '@/api/schema'
 import ItemForm, { type ItemFormValue } from '@/components/ItemForm.vue'
 import PageHeader from '@/components/PageHeader.vue'
+import { useMyItems } from '@/composables/useMyItems'
 import { useTripErrorHandler } from '@/composables/useTripErrorHandler'
 import { isValidItemForm } from '@/utils/itemForm'
 import { gramsFromKgInput } from '@/utils/format'
@@ -21,6 +22,8 @@ const router = useRouter()
 const handleError = useTripErrorHandler()
 
 const tripId = computed(() => Number(route.params.tripId))
+// 넣기 전에 멤버인지 확인한다. 아니면 토스트와 사이트 입구로(log 12/10 '없는 여행방').
+useMyItems(tripId)
 const form = ref<ItemFormValue>({
   name: '',
   quantity: 1,

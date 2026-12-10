@@ -70,7 +70,7 @@ function createFails(status: number, code: ErrorCode, message: string) {
 describe('내 짐 추가', () => {
   it('내 짐의 추가를 누르면 빈 내 짐 추가 화면이 열린다', async () => {
     const { router, wrapper } = await open('/trips/42/my-items')
-    await wrapper.get('a[href="/trips/42/my-items/new"]').trigger('click')
+    await wrapper.get('a[aria-label="짐 추가"]').trigger('click')
     await vi.waitFor(() =>
       expect(router.currentRoute.value.fullPath).toBe('/trips/42/my-items/new'),
     )
@@ -92,7 +92,7 @@ describe('내 짐 추가', () => {
     expect(router.currentRoute.value.fullPath).toBe('/trips/42/my-items')
   })
 
-  it('NT15 넣은 무게·수량·위치와 필수 분류를 함께 보낸다', async () => {
+  it('넣은 무게·수량·위치와 필수 분류를 함께 보낸다', async () => {
     const bodies = capturePost()
     const { wrapper } = await open()
     await field(wrapper, '이름').setValue('여행자 보험 증서')
@@ -171,6 +171,20 @@ describe('내 짐 추가', () => {
     await field(wrapper, '이름').setValue('카메라')
     await button(wrapper, '추가').trigger('click')
     await flushPromises()
+    expect(wrapper.get('[role="status"]').text()).toBe('여행방을 찾을 수 없어요.')
+    await vi.waitFor(() => expect(router.currentRoute.value.name).not.toBe('my-item-create'))
+  })
+
+  it('NT08 멤버가 아닌 여행방 주소로 열면 넣기 전에 토스트를 띄우고 사이트 입구로 보낸다', async () => {
+    server.use(
+      http.get('*/api/trips/:tripId/me/items', () =>
+        HttpResponse.json(
+          { code: 'TRIP_NOT_FOUND', message: '여행방을 찾을 수 없어요.' },
+          { status: 404 },
+        ),
+      ),
+    )
+    const { router, wrapper } = await open()
     expect(wrapper.get('[role="status"]').text()).toBe('여행방을 찾을 수 없어요.')
     await vi.waitFor(() => expect(router.currentRoute.value.name).not.toBe('my-item-create'))
   })
