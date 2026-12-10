@@ -93,6 +93,11 @@
   padding-bottom: calc(--spacing(--value(number)) + env(safe-area-inset-bottom));
 }
 
+/* Figma 입력칸·칩·스테퍼의 1.5px 테두리. Tailwind의 border-<n>은 정수만 받는다. */
+@utility border-control {
+  border-width: 1.5px;
+}
+
 @utility inset-x-safe-4 {
   left: calc(--spacing(4) + env(safe-area-inset-left));
   right: calc(--spacing(4) + env(safe-area-inset-right));
