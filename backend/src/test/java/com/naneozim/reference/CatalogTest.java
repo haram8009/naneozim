@@ -40,6 +40,17 @@ class CatalogTest {
   }
 
   @Test
+  void 목폴라는_상의다() {
+    assertThat(catalog.match("목폴라")).isEqualTo(catalog.match("상의")).isPresent();
+  }
+
+  @Test
+  void 뜻이_여럿인_가스는_어느_품목과도_맞추지_않는다() {
+    // 부탄가스에 맞추면 반입 규칙(#30)이 다른 가스도 같은 판정을 받는다. 맞지 않으면 '확인 필요'
+    assertThat(catalog.match("가스")).isEmpty();
+  }
+
+  @Test
   void 맞는_품목이_없으면_비어_있다() {
     assertThat(catalog.match("할머니가 주신 부적")).isEmpty();
   }
