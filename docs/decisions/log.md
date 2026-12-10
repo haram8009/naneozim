@@ -240,6 +240,7 @@ naneozim에서 정한 것을 날짜순으로 모은 곳이다. **제품·화면 
 | 항목 | 결정 | 반영한 곳 |
 |---|---|---|
 | 로그인 없는 요청의 CSRF | 로그인이 없으면 CSRF 토큰이 없거나 틀려도 401 `UNAUTHENTICATED`. CSRF 403은 로그인한 요청에만 | [api.md](../plan/api.md) |
+| `GET /me`의 연 적 없는 방 | `last_opened_at`이 NULL인 방은 연 적이 있는 방보다 뒤에 두고, 그끼리는 나중에 참여한(`joined_at`) 방을 먼저 준다. 만들기·참여가 `last_opened_at`을 채우므로 NULL은 드물다 | [api.md](../plan/api.md) |
 
 ## 2026-12-10
 
