@@ -50,6 +50,10 @@
   --radius-sheet: 24px;
   --radius-pill: 999px;
 
+  /* Figma shadow-segment: 세그먼트에서 고른 칸 */
+  --shadow-*: initial;
+  --shadow-segment: 0 1px 1.5px 0 #16191e1f;
+
   --font-sans: 'Noto Sans KR', system-ui, sans-serif;
 
   /* 불러오는 굵기(400·500·700)만 둔다 */
