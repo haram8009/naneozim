@@ -22,6 +22,7 @@
 | 테이블, 제약, ERD | [plan/data-model.md](plan/data-model.md) |
 | API 엔드포인트, 권한, 오류 코드 | [plan/api.md](plan/api.md) |
 | API 계약 (OpenAPI 명세) | [backend/openapi.yaml](../backend/openapi.yaml) |
+| 배포 (compose, 서버 준비, 배포·로그 명령) | [infra/README.md](../infra/README.md) |
 | **정한 것 (제품·화면)** | [decisions/log.md](decisions/log.md) |
 | 정한 것 (프론트 개발 환경·빌드·CI) | [decisions/fe_log.md](decisions/fe_log.md) |
 | **아직 정하지 않은 것** | [decisions/open.md](decisions/open.md) |

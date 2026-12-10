@@ -1,0 +1,8 @@
+# 빌드 컨텍스트에는 Gradle 설정과 src만 넣는다
+*
+!gradlew
+!gradle/
+!settings.gradle.kts
+!build.gradle.kts
+!src/
+src/test/

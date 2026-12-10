@@ -21,7 +21,7 @@ docker run -d --name naneozim-pg -p 5432:5432 \
   postgres:17-alpine
 ```
 
-다른 DB를 쓰면 `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` 환경 변수로 바꾼다. 아직 구현하지 않은 API는 404 `NOT_FOUND`다(로그인이 없으면 401이 먼저).
+다른 DB를 쓰면 `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` 환경 변수로 바꾼다. 이미지(`Dockerfile`)와 배포는 [infra/README.md](../infra/README.md). 아직 구현하지 않은 API는 404 `NOT_FOUND`다(로그인이 없으면 401이 먼저).
 
 ### 카카오 로그인 환경 변수
 

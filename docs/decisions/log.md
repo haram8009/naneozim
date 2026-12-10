@@ -242,6 +242,9 @@ naneozim에서 정한 것을 날짜순으로 모은 곳이다. **제품·화면 
 | 로그인 없는 요청의 CSRF | 로그인이 없으면 CSRF 토큰이 없거나 틀려도 401 `UNAUTHENTICATED`. CSRF 403은 로그인한 요청에만 | [api.md](../plan/api.md) |
 | `GET /me`의 연 적 없는 방 | `last_opened_at`이 NULL인 방은 연 적이 있는 방보다 뒤에 두고, 그끼리는 나중에 참여한(`joined_at`) 방을 먼저 준다. 만들기·참여가 `last_opened_at`을 채우므로 NULL은 드물다 | [api.md](../plan/api.md) |
 | API 명세 방식 | `openapi.yaml`은 프론트와 맞춘 계약 문서. 프론트 타입은 여기서 생성하고, 백엔드 컨트롤러·DTO는 손으로 쓴다. 백엔드가 명세와 맞는지는 MockMvc 계약 테스트(요청·응답을 명세와 대조)가 check에서 잡는다. 테스트는 모든 응답을 대조하고 요청은 대조하지 않는다(일부러 잘못된 요청을 보내는 테스트가 있다) | [tech-stack.md](../plan/tech-stack.md), [conventions.md](../plan/conventions.md) 5장, [agent-harness.md](../plan/agent-harness.md), `backend/CLAUDE.md`, `backend/README.md`, `.claude/` be 스킬·검토자·hook |
+| SP1 HTTPS 앞단 | Cloudflare Tunnel 빠른 터널(cloudflared)을 서버에서 따로 띄우지 않고 compose의 `tunnel` profile로 둔다. Nginx는 서버 밖으로 포트를 열지 않는다. 주소는 `.env`의 `PUBLIC_ORIGIN` 하나로 다루고 카카오 Redirect URI도 여기서 만든다 | [infra/README.md](../../infra/README.md) |
+| 백엔드 배포 순서 | main의 `backend-ci`(check)가 통과하면 `backend-deploy`가 이미지를 GHCR(`latest`, 커밋 SHA)에 올리고 EC2에서 backend만 다시 띄운 뒤 헬스 체크를 기다린다. 테스트는 다시 돌리지 않는다. 헬스 체크(`/api/actuator/health`)만 로그인 없이 열고 세부는 내보내지 않는다 | [infra/README.md](../../infra/README.md), `backend/CLAUDE.md` |
+| 프론트 이미지 자리 | compose의 `frontend`는 FE(#15)가 만들 이미지(80번 포트 정적 파일)의 자리만 두고 profile로 꺼 둔다. Nginx가 `/api` 밖을 그쪽으로 넘긴다 | [infra/README.md](../../infra/README.md) |
 
 ## 2026-12-10
 
