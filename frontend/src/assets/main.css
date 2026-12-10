@@ -1,11 +1,83 @@
 @import 'tailwindcss';
 
-:root {
-  font-family: 'Pretendard', 'Noto Sans KR', system-ui, sans-serif;
-  color: #0f172a;
-  background: #f8fafc;
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+/*
+ * 디자인 토큰: Figma 'UXUI' 파일의 변수(나너짐 / color, 나너짐 / size)와 글자 스타일 '글자 단계 A'.
+ * - 색: 변수 이름의 마지막 부분을 쓴다. brand/brand-soft → bg-brand-soft, status/danger → text-danger
+ * - 반경: radius/md → rounded-md
+ * - 간격: space/1~7(4~28px)은 Tailwind 기본 단위(4px)와 같아 p-1~p-7을 쓴다. space/8(40px)은 p-10
+ * - 글자: 글자 단계 A/16 Bold → text-16 font-bold
+ * Tailwind 기본 팔레트·반경·글자 크기는 지워 토큰 밖의 값을 쓰지 못하게 한다.
+ */
+@theme {
+  --color-*: initial;
+  --color-paper: #ffffff;
+  --color-surface: #f4f6f8;
+  --color-line: #e5e8ec;
+  --color-line-strong: #d4d8de;
+  --color-line-control: #868d97;
+  --color-ink: #16191e;
+  --color-ink-2: #3b414a;
+  --color-muted: #646b76;
+  --color-brand: #0b679c;
+  --color-on-brand: #ffffff;
+  --color-brand-press: #09587f;
+  --color-brand-soft: #e6f2f9;
+  --color-brand-soft-press: #cfe5f2;
+  --color-brand-ink: #063e5e;
+  --color-sky: #22b5e6;
+  --color-warn: #a44a07;
+  --color-warn-bg: #fff4e0;
+  --color-warn-ink: #5c2a00;
+  --color-danger: #b42318;
+  --color-danger-bg: #fdecea;
+  --color-ok: #1a7f44;
+  --color-ok-bg: #e7f6ec;
+  --color-member-1: #a3266b;
+  --color-member-2: #0b679c;
+  --color-member-3: #6b4fa8;
+  --color-member-4: #1a7f44;
+  --color-member-5: #a44a07;
+  --color-member-6: #4a5568;
+  --color-on-member: #ffffff;
+  --color-toast: #16191e;
+  --color-on-toast: #ffffff;
+  --color-scrim: #0e11166b;
+
+  --radius-*: initial;
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --radius-sheet: 24px;
+  --radius-pill: 999px;
+
+  --font-sans: 'Noto Sans KR', system-ui, sans-serif;
+
+  --text-*: initial;
+  --text-12: 0.75rem;
+  --text-12--line-height: 1rem;
+  --text-14: 0.875rem;
+  --text-14--line-height: 1.25rem;
+  --text-16: 1rem;
+  --text-16--line-height: 1.5rem;
+  --text-20: 1.25rem;
+  --text-20--line-height: 1.75rem;
+  --text-20--letter-spacing: -0.02em;
+  --text-26: 1.625rem;
+  --text-26--line-height: 2.125rem;
+  --text-26--letter-spacing: -0.02em;
+  --text-40: 2.5rem;
+  --text-40--line-height: 3rem;
+  --text-40--letter-spacing: -0.03em;
+}
+
+@layer base {
+  :root {
+    color: var(--color-ink);
+    background: var(--color-paper);
+    font-family: var(--font-sans);
+    font-synthesis: none;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
 }
