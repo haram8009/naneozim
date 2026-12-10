@@ -1,0 +1,132 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import { createPinia } from 'pinia'
+import { createMemoryHistory } from 'vue-router'
+import { delay, http, HttpResponse } from 'msw'
+import App from '@/App.vue'
+import { createAppRouter } from '@/router'
+import { server } from '@/mocks/server'
+import { goToLogin } from '@/router/goToLogin'
+
+vi.mock('@/router/goToLogin', () => ({ goToLogin: vi.fn<(path: string) => void>() }))
+
+let wrapper: VueWrapper | undefined
+afterEach(() => {
+  wrapper?.unmount()
+  vi.mocked(goToLogin).mockClear()
+})
+
+async function open(path: string) {
+  const router = createAppRouter(createMemoryHistory())
+  wrapper = mount(App, { global: { plugins: [createPinia(), router] }, attachTo: document.body })
+  await router.push(path)
+  await router.isReady()
+  await flushPromises()
+  return { router, wrapper }
+}
+
+function homeFails(status: number, code: string, message: string) {
+  server.use(
+    http.get('*/api/trips/:tripId', () => HttpResponse.json({ code, message }, { status })),
+  )
+}
+
+/** 방마다 목적지가 다른 홈 응답. 1번 방은 늦게 온다. */
+function homesByTrip(failTripId?: number) {
+  server.use(
+    http.get('*/api/trips/:tripId', async ({ params }) => {
+      const id = Number(params.tripId)
+      if (id === failTripId)
+        return HttpResponse.json(
+          { code: 'INTERNAL_ERROR', message: '잠시 후 다시 시도해 주세요.' },
+          { status: 500 },
+        )
+      if (id === 1) await delay(30)
+      const { mockTripHome } = await import('@/mocks/handlers')
+      const home = mockTripHome(id)
+      return HttpResponse.json({
+        ...home,
+        trip: { ...home.trip, destination: id === 1 ? '오사카' : '도쿄' },
+      })
+    }),
+  )
+}
+
+describe('여행방 홈', () => {
+  it('여행 이름, 날짜와 인원, D-day를 보여 준다', async () => {
+    const { wrapper } = await open('/trips/42')
+    const hero = wrapper.text()
+    expect(hero).toContain('도쿄 여행')
+    expect(hero).toContain('12월 13일 – 16일 · 4명')
+    expect(hero).toContain('D-3')
+  })
+
+  it('출발한 날부터는 D-day를 보여 주지 않는다', async () => {
+    server.use(
+      http.get('*/api/trips/:tripId', async ({ params }) => {
+        const { mockTripHome } = await import('@/mocks/handlers')
+        const home = mockTripHome(Number(params.tripId))
+        return HttpResponse.json({ ...home, trip: { ...home.trip, dDay: 0 } })
+      }),
+    )
+    const { wrapper } = await open('/trips/42')
+    expect(wrapper.text()).toContain('도쿄 여행')
+    expect(wrapper.text()).not.toMatch(/D-\d/)
+  })
+
+  it('불러오는 동안은 내용 없이 아래 탭만 보인다', async () => {
+    server.use(
+      http.get('*/api/trips/:tripId', async () => {
+        await delay('infinite')
+        return HttpResponse.json({})
+      }),
+    )
+    const { wrapper } = await open('/trips/42')
+    expect(wrapper.text()).not.toContain('도쿄 여행')
+    expect(wrapper.get('nav').text()).toContain('여행방')
+  })
+
+  it('NT08 멤버가 아닌 여행방이면 토스트를 띄우고 사이트 입구로 보낸다', async () => {
+    homeFails(404, 'TRIP_NOT_FOUND', '여행방을 찾을 수 없어요.')
+    const { router, wrapper } = await open('/trips/42')
+    expect(wrapper.get('[role="status"]').text()).toBe('여행방을 찾을 수 없어요.')
+    // 사이트 입구가 GET /me로 보낼 곳을 고른다
+    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/trips/new'))
+  })
+
+  it('NT08 로그인이 끊겼으면 이 화면으로 돌아오게 로그인으로 보낸다', async () => {
+    homeFails(401, 'UNAUTHENTICATED', '로그인이 필요해요.')
+    await open('/trips/42')
+    expect(goToLogin).toHaveBeenCalledWith('/trips/42')
+  })
+
+  it('그 밖의 오류는 서버 문구를 토스트로 띄운다', async () => {
+    homeFails(500, 'INTERNAL_ERROR', '잠시 후 다시 시도해 주세요.')
+    const { wrapper, router } = await open('/trips/42')
+    expect(wrapper.get('[role="status"]').text()).toBe('잠시 후 다시 시도해 주세요.')
+    expect(router.currentRoute.value.fullPath).toBe('/trips/42')
+  })
+
+  it('다른 방으로 옮기면 앞 방 응답이 늦게 와도 지금 방을 보여 준다', async () => {
+    homesByTrip()
+    const router = createAppRouter(createMemoryHistory())
+    wrapper = mount(App, { global: { plugins: [createPinia(), router] }, attachTo: document.body })
+    void router.push('/trips/1')
+    await router.isReady()
+    await router.push('/trips/2')
+    await new Promise((r) => setTimeout(r, 60))
+    await flushPromises()
+    expect(wrapper.text()).toContain('도쿄 여행')
+    expect(wrapper.text()).not.toContain('오사카 여행')
+  })
+
+  it('다른 방을 불러오다 실패하면 앞 방 카드를 남기지 않는다', async () => {
+    homesByTrip(2)
+    const { router, wrapper } = await open('/trips/1')
+    await vi.waitFor(() => expect(wrapper.text()).toContain('오사카 여행'))
+    await router.push('/trips/2')
+    await flushPromises()
+    expect(wrapper.get('[role="status"]').text()).toBe('잠시 후 다시 시도해 주세요.')
+    expect(wrapper.text()).not.toContain('오사카 여행')
+  })
+})
