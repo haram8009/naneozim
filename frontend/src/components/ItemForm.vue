@@ -16,9 +16,14 @@ export interface ItemFormValue {
 /**
  * 짐 추가·수정의 이름·수량·무게·분류·위치 칸(Figma 내 짐 수정 1122:8205 · 1122:8282).
  * 공개(S17)·반입 경고(S19·S10)는 그 이슈에서 더한다(log 12/10 '짐 화면 나눠 만들기').
- * categories가 비면 분류 칸을 두지 않는다(공용 짐).
+ * categories가 비면 분류 칸을 두지 않는다. shared는 공용 짐 추가·수정(Figma 1114:14377 · 1122:7344):
+ * 이름 칸 제목이 '무엇을 가져가나요?'이고 수량 칸과 '몸에 지님'이 없다(log 12/10 '공용 짐 수량').
  */
-const props = defineProps<{ categories: Item['category'][]; nameHint?: string[] }>()
+const props = defineProps<{
+  categories: Item['category'][]
+  nameHint?: string[]
+  shared?: boolean
+}>()
 const form = defineModel<ItemFormValue>({ required: true })
 
 const categoryLabel: Record<Item['category'], string> = {
@@ -26,11 +31,14 @@ const categoryLabel: Record<Item['category'], string> = {
   REQUIRED: '필수',
   PERSONAL: '개인',
 }
-const locations: { value: NonNullable<Item['location']>; label: string }[] = [
+const allLocations: { value: NonNullable<Item['location']>; label: string }[] = [
   { value: 'CABIN', label: '기내' },
   { value: 'CHECKED', label: '위탁' },
   { value: 'ON_BODY', label: '몸에 지님' },
 ]
+const locations = props.shared
+  ? allLocations.filter(({ value }) => value !== 'ON_BODY')
+  : allLocations
 
 const id = useId()
 const chip =
@@ -40,7 +48,9 @@ const chip =
 <template>
   <div class="flex flex-col gap-6">
     <div class="flex flex-col gap-2">
-      <label :for="`${id}-name`" class="text-14 font-bold text-ink-2">이름</label>
+      <label :for="`${id}-name`" class="text-14 font-bold text-ink-2">
+        {{ props.shared ? '무엇을 가져가나요?' : '이름' }}
+      </label>
       <input
         :id="`${id}-name`"
         v-model="form.name"
@@ -65,7 +75,7 @@ const chip =
           class="h-12 w-full rounded-md border border-line-strong px-4 text-16 text-ink focus:border-brand focus:outline-none"
         />
       </div>
-      <div class="flex w-24 flex-col gap-2">
+      <div v-if="!props.shared" class="flex w-24 flex-col gap-2">
         <label :for="`${id}-quantity`" class="text-14 font-bold text-ink-2">수량</label>
         <input
           :id="`${id}-quantity`"

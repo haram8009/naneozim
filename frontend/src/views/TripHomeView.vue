@@ -8,7 +8,7 @@ import { useTripHome } from '@/composables/useTripHome'
 
 /**
  * 여행방 홈(Figma 1127:6040). 불러오는 동안은 비워 둔다(log 12/10).
- * 초대(S2), 공용 짐 추가, 멤버 카드·여행 금액은 아직 없다.
+ * 초대(S2), 멤버 카드·여행 금액은 아직 없다.
  */
 const route = useRoute()
 const { home } = useTripHome(computed(() => Number(route.params.tripId)))
@@ -30,6 +30,7 @@ const { home } = useTripHome(computed(() => Number(route.params.tripId)))
         :progress="home.sharedProgress"
         :members="home.members"
         :my-member-id="home.me.memberId"
+        :trip-id="home.trip.id"
       />
     </template>
   </main>

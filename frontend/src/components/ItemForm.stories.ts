@@ -50,3 +50,18 @@ export const NoLocation: Story = {
     categories: ['PERSONAL', 'REQUIRED'],
   },
 }
+
+/** 공용 짐 추가·수정: 이름 칸 제목이 다르고 수량·분류·몸에 지님이 없다 */
+export const Shared: Story = {
+  args: {
+    modelValue: {
+      ...personal,
+      name: '전기포트',
+      weightKg: '0.9',
+      category: 'SHARED',
+      location: 'CHECKED',
+    },
+    categories: [],
+    shared: true,
+  },
+}

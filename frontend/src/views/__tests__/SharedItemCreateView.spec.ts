@@ -1,0 +1,183 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import { createPinia } from 'pinia'
+import { createMemoryHistory } from 'vue-router'
+import { delay, http, HttpResponse } from 'msw'
+import App from '@/App.vue'
+import type { components } from '@/api/schema'
+import { createAppRouter } from '@/router'
+import { mockTripHome } from '@/mocks/handlers'
+import { server } from '@/mocks/server'
+import { goToLogin } from '@/router/goToLogin'
+
+type ErrorCode = components['schemas']['ErrorCode']
+type CreateItemRequest = components['schemas']['CreateItemRequest']
+
+vi.mock('@/router/goToLogin', () => ({ goToLogin: vi.fn<(path: string) => void>() }))
+
+let wrapper: VueWrapper | undefined
+afterEach(() => {
+  wrapper?.unmount()
+  vi.mocked(goToLogin).mockClear()
+})
+
+async function open(path = '/trips/42/shared-items/new') {
+  const router = createAppRouter(createMemoryHistory())
+  wrapper = mount(App, { global: { plugins: [createPinia(), router] }, attachTo: document.body })
+  await router.push(path)
+  await router.isReady()
+  await flushPromises()
+  return { router, wrapper }
+}
+
+function field(w: VueWrapper, label: string) {
+  const id = w
+    .findAll('label')
+    .find((l) => l.text() === label)!
+    .attributes('for')
+  return w.get<HTMLInputElement>(`#${id}`)
+}
+
+function radio(w: VueWrapper, label: string) {
+  return w
+    .findAll('label')
+    .find((l) => l.text() === label)!
+    .get<HTMLInputElement>('input')
+}
+
+function button(w: VueWrapper, text: string) {
+  return w.findAll('button').find((b) => b.text() === text)!
+}
+
+/** POST 본문을 받아 둔다. */
+function capturePost() {
+  const bodies: CreateItemRequest[] = []
+  server.use(
+    http.post('*/api/trips/:tripId/items', async ({ request }) => {
+      bodies.push((await request.json()) as CreateItemRequest)
+      return HttpResponse.json(mockTripHome(42).sharedItems[0]!, { status: 201 })
+    }),
+  )
+  return bodies
+}
+
+function createFails(status: number, code: ErrorCode, message: string) {
+  server.use(
+    http.post('*/api/trips/:tripId/items', () => HttpResponse.json({ code, message }, { status })),
+  )
+}
+
+describe('공용 짐 추가', () => {
+  it('홈의 추가를 누르면 빈 공용 짐 추가 화면이 열린다', async () => {
+    const { router, wrapper } = await open('/trips/42')
+    await wrapper.get('a[aria-label="공용 짐 추가"]').trigger('click')
+    await vi.waitFor(() =>
+      expect(router.currentRoute.value.fullPath).toBe('/trips/42/shared-items/new'),
+    )
+    await flushPromises()
+    expect(wrapper.get('h1').text()).toBe('공용 짐 추가')
+    expect(field(wrapper, '무엇을 가져가나요?').element.value).toBe('')
+    expect(field(wrapper, '무게 (kg)').element.value).toBe('')
+    expect(['기내', '위탁'].some((l) => radio(wrapper, l).element.checked)).toBe(false)
+  })
+
+  it('수량·분류 칸과 몸에 지님은 없다', async () => {
+    const { wrapper } = await open()
+    // 칸이 없으면 field가 던진다.
+    field(wrapper, '무엇을 가져가나요?')
+    const labels = wrapper.findAll('label').map((l) => l.text())
+    expect(labels).not.toContain('수량')
+    expect(labels).not.toContain('몸에 지님')
+    expect(wrapper.text()).not.toContain('분류')
+  })
+
+  it('이름만 넣으면 공용 짐으로 보내고 수량·무게·위치는 서버에 맡긴 뒤 홈으로 돌아간다', async () => {
+    const bodies = capturePost()
+    const { router, wrapper } = await open()
+    await field(wrapper, '무엇을 가져가나요?').setValue('  전기포트 ')
+    await button(wrapper, '공용 짐 추가').trigger('click')
+    await flushPromises()
+    expect(bodies).toEqual([{ category: 'SHARED', name: '전기포트' }])
+    expect(router.currentRoute.value.fullPath).toBe('/trips/42')
+  })
+
+  it('NT15 넣은 무게와 위치를 함께 보낸다', async () => {
+    const bodies = capturePost()
+    const { wrapper } = await open()
+    await field(wrapper, '무엇을 가져가나요?').setValue('전기포트')
+    await field(wrapper, '무게 (kg)').setValue('0.9')
+    await radio(wrapper, '위탁').setValue(true)
+    await button(wrapper, '공용 짐 추가').trigger('click')
+    await flushPromises()
+    expect(bodies).toEqual([
+      { category: 'SHARED', name: '전기포트', weightG: 900, location: 'CHECKED' },
+    ])
+  })
+
+  it('이름이 비었거나 무게가 숫자가 아니면 추가할 수 없다', async () => {
+    const { wrapper } = await open()
+    expect(button(wrapper, '공용 짐 추가').attributes('disabled')).toBeDefined()
+    await field(wrapper, '무엇을 가져가나요?').setValue('전기포트')
+    expect(button(wrapper, '공용 짐 추가').attributes('disabled')).toBeUndefined()
+    await field(wrapper, '무게 (kg)').setValue('abc')
+    expect(button(wrapper, '공용 짐 추가').attributes('disabled')).toBeDefined()
+  })
+
+  it('보내는 동안 추가 버튼을 잠근다', async () => {
+    server.use(
+      http.post('*/api/trips/:tripId/items', async () => {
+        await delay('infinite')
+        return HttpResponse.json({})
+      }),
+    )
+    const { wrapper } = await open()
+    await field(wrapper, '무엇을 가져가나요?').setValue('전기포트')
+    await button(wrapper, '공용 짐 추가').trigger('click')
+    await flushPromises()
+    expect(button(wrapper, '공용 짐 추가').attributes('disabled')).toBeDefined()
+  })
+
+  it('서버가 입력을 거부하면 문구를 토스트로 띄우고 넣은 값을 그대로 둔다', async () => {
+    createFails(400, 'INVALID_INPUT', '입력값을 확인해 주세요.')
+    const { router, wrapper } = await open()
+    await field(wrapper, '무엇을 가져가나요?').setValue('전기포트')
+    await button(wrapper, '공용 짐 추가').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[role="status"]').text()).toBe('입력값을 확인해 주세요.')
+    expect(field(wrapper, '무엇을 가져가나요?').element.value).toBe('전기포트')
+    expect(router.currentRoute.value.fullPath).toBe('/trips/42/shared-items/new')
+  })
+
+  it('로그인이 끊겼으면 이 화면으로 돌아오게 로그인으로 보낸다', async () => {
+    createFails(401, 'UNAUTHENTICATED', '로그인이 필요해요.')
+    const { wrapper } = await open()
+    await field(wrapper, '무엇을 가져가나요?').setValue('전기포트')
+    await button(wrapper, '공용 짐 추가').trigger('click')
+    await flushPromises()
+    expect(goToLogin).toHaveBeenCalledWith('/trips/42/shared-items/new')
+  })
+
+  it('NT08 멤버가 아닌 여행방 주소로 열면 넣기 전에 토스트를 띄우고 사이트 입구로 보낸다', async () => {
+    server.use(
+      http.get('*/api/trips/:tripId', () =>
+        HttpResponse.json(
+          { code: 'TRIP_NOT_FOUND', message: '여행방을 찾을 수 없어요.' },
+          { status: 404 },
+        ),
+      ),
+    )
+    const { router, wrapper } = await open()
+    expect(wrapper.get('[role="status"]').text()).toBe('여행방을 찾을 수 없어요.')
+    await vi.waitFor(() => expect(router.currentRoute.value.name).not.toBe('shared-item-create'))
+  })
+
+  it('뒤로를 누르면 보내지 않고 홈으로 돌아간다', async () => {
+    const bodies = capturePost()
+    const { router, wrapper } = await open()
+    await field(wrapper, '무엇을 가져가나요?').setValue('전기포트')
+    await wrapper.get('a[aria-label="뒤로"]').trigger('click')
+    await flushPromises()
+    expect(bodies).toEqual([])
+    expect(router.currentRoute.value.fullPath).toBe('/trips/42')
+  })
+})

@@ -20,6 +20,7 @@ export const Default: Story = {
     progress: home.sharedProgress,
     members: home.members,
     myMemberId: home.me.memberId,
+    tripId: home.trip.id,
   },
 }
 
@@ -30,5 +31,6 @@ export const NothingChecked: Story = {
     progress: { checkedCount: 0, totalCount: 5 },
     members: home.members,
     myMemberId: home.me.memberId,
+    tripId: home.trip.id,
   },
 }
