@@ -7,7 +7,7 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 ## 공통
 
 - **경로:** 모두 `/api`로 시작한다. 아래 표에서는 `/api`를 생략하고, 여행방 ID는 `{t}`로 쓴다. 짐과 지출은 여행방 아래에 둔다(`/trips/{t}/items/{id}`, `/trips/{t}/expenses/{id}`).
-- **인증:** 카카오 로그인 후 세션 쿠키([ADR 0003](../decisions/adr/0003-session-cookie-over-jwt.md)). 로그인이 없으면 401 `UNAUTHENTICATED`.
+- **인증:** 카카오 로그인 후 세션 쿠키([ADR 0003](../decisions/adr/0003-session-cookie-over-jwt.md)). 로그인이 없으면 401 `UNAUTHENTICATED`. 바꾸는 요청(POST·PUT·PATCH·DELETE)은 `XSRF-TOKEN` 쿠키 값을 `X-XSRF-TOKEN` 헤더로 보낸다. 없거나 틀리면 403 `FORBIDDEN`.
 - **멤버 확인:** 경로의 `{t}`에서 한 번 확인한다. 짐·지출이 그 여행방 것인지도 확인한다.
 - **없음과 권한 없음:**
   - 멤버가 아닌 여행방은 404 `TRIP_NOT_FOUND`
@@ -211,6 +211,8 @@ PRD '반드시 지킬 기준'과 conventions 8장의 머지 전 필수 테스트
 | `EXPENSE_VERSION_CONFLICT` | 409 | 다른 사람이 먼저 수정했어요. |
 | `PURCHASE_EXPENSE_EXISTS` | 409 | 이미 구매 지출이 있어요. 지출을 지우면 바꿀 수 있어요. |
 | `CONFIRMATION_BLOCKED` | 409 | 확정하기 전에 고칠 짐이 있어요. |
+| `NOT_FOUND` | 404·405 | 요청 주소를 다시 확인해 주세요. 없는 주소나 허용하지 않는 메서드 |
+| `INTERNAL_ERROR` | 500 | 잠시 후 다시 시도해 주세요. |
 
 **`INVALID_INPUT` · `FORBIDDEN`의 message**
 

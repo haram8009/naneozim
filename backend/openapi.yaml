@@ -402,7 +402,7 @@ components:
       description: '`FORBIDDEN`'
       content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } }
     NotFound:
-      description: '`TRIP_NOT_FOUND` · `INVITE_NOT_FOUND` · `ITEM_NOT_FOUND` · `EXPENSE_NOT_FOUND`'
+      description: '`TRIP_NOT_FOUND` · `INVITE_NOT_FOUND` · `ITEM_NOT_FOUND` · `EXPENSE_NOT_FOUND`. 없는 주소는 `NOT_FOUND`(허용하지 않는 메서드도 405와 `NOT_FOUND`), 서버 오류는 500과 `INTERNAL_ERROR`'
       content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } }
     Conflict:
       description: 충돌·중복. 동시 수정이면 `latest`에 최신 값
@@ -427,6 +427,8 @@ components:
         - EXPENSE_VERSION_CONFLICT
         - PURCHASE_EXPENSE_EXISTS
         - CONFIRMATION_BLOCKED
+        - NOT_FOUND
+        - INTERNAL_ERROR
     ErrorResponse:
       type: object
       required: [code, message]

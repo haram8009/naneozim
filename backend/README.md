@@ -8,11 +8,20 @@ Spring Boot 4.1 · Java 21 · Gradle(Kotlin DSL). API 계약은 [`openapi.yaml`]
 
 ```bash
 ./gradlew compileJava   # openapi.yaml → build/generated/openapi 생성 + 컴파일
-./gradlew test
+./gradlew check         # 테스트(Testcontainers, Docker 필요) + spotlessCheck
+./gradlew spotlessApply # 포맷 맞추기(google-java-format)
 ./gradlew bootRun       # http://localhost:8080/api
 ```
 
-지금은 DB 없이 뜨고, 모든 API가 501을 돌려준다(컨트롤러 껍데기). PostgreSQL(Docker), 환경 변수, 로그인한 테스트 세션 만드는 법은 [#19 기반](https://github.com/haram8009/naneozim/issues/19)에서 이 절에 더한다.
+`bootRun`에는 PostgreSQL 17이 필요하다. 기본값(`localhost:5432`, DB·사용자·비밀번호 모두 `naneozim`)으로 띄우려면:
+
+```bash
+docker run -d --name naneozim-pg -p 5432:5432 \
+  -e POSTGRES_DB=naneozim -e POSTGRES_USER=naneozim -e POSTGRES_PASSWORD=naneozim \
+  postgres:17-alpine
+```
+
+다른 DB를 쓰면 `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` 환경 변수로 바꾼다. 아직 구현하지 않은 API는 501을 돌려준다(컨트롤러 껍데기). 로그인한 테스트 세션 만드는 법은 [#19](https://github.com/haram8009/naneozim/issues/19)의 로그인 PR에서 더한다.
 
 ## 코드를 쓸 때
 
