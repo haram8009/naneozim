@@ -75,7 +75,7 @@
 
 - `code`: 대문자 스네이크, 프론트가 분기에 쓴다. 목록은 백엔드의 `ErrorCode` enum 한 곳에 둔다.
 - `message`: 화면에 그대로 보여도 되는 해요체 문장.
-- `latest`: 409일 때만, 최신 값.
+- `latest`: 409일 때만, operation마다 타입이 다르다(명세의 `ItemConflictResponse`·`ExpenseConflictResponse`·`ConfirmationBlockedResponse`). 짐·지출 충돌은 최신 값, 확정 막힘은 막는 것 목록. 중복·가득 참(`MEMBER_NAME_DUPLICATE` · `TRIP_FULL`)과 `PURCHASE_EXPENSE_EXISTS`는 없다.
 - 상태 코드: 400 입력 오류, 401 로그인 필요, 403 권한 없음, 404 없음, 409 동시 수정 충돌·중복, 500 서버 오류.
 
 ## 6. 코드 스타일
@@ -108,7 +108,7 @@
 ## 9. 비밀과 환경 변수
 
 - 키, 비밀번호, 카카오 시크릿은 커밋하지 않는다. `.env`는 `.gitignore`에 두고, 필요한 이름만 `.env.example`에 적는다.
-- 운영 값은 GitHub Secrets와 EC2의 `.env`에만 둔다. 메신저에 값을 붙이지 않는다.
+- 운영 값은 GitHub Secrets와 배포 서버의 `.env`에만 둔다. 메신저에 값을 붙이지 않는다.
 - 실수로 올렸으면 커밋을 지우는 것보다 **키를 먼저 바꾼다.**
 
 ## 10. AI 에이전트를 쓸 때

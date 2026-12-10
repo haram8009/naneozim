@@ -5,6 +5,8 @@ import type { components } from '../schema'
 import { api, ApiError, call, loginUrl } from '../client'
 
 type ErrorResponse = components['schemas']['ErrorResponse']
+type ItemConflictResponse = components['schemas']['ItemConflictResponse']
+type ItemResponse = components['schemas']['ItemResponse']
 
 function setCookie(value: string) {
   document.cookie = value
@@ -38,16 +40,29 @@ describe('call', () => {
   })
 
   it('409의 latest를 그대로 넘긴다', async () => {
-    const latest = { name: '멀티탭', version: 3 }
+    const latest: ItemResponse = {
+      id: 2,
+      category: 'SHARED',
+      name: '멀티탭',
+      quantity: 1,
+      weightG: null,
+      weightEstimated: false,
+      location: null,
+      checked: false,
+      version: 3,
+      visible: null,
+      needsPurchase: false,
+      assigneeMemberId: 7,
+      purchaseExpense: null,
+    }
     server.use(
       http.get('*/api/me', () =>
         HttpResponse.json(
           {
             code: 'ITEM_VERSION_CONFLICT',
             message: '다른 멤버가 먼저 바꿨어요.',
-            // 명세의 latest는 속성 없는 object라 생성 타입이 빈 객체만 받는다
-            latest: latest as unknown as ErrorResponse['latest'],
-          } satisfies ErrorResponse,
+            latest,
+          } satisfies ItemConflictResponse,
           { status: 409 },
         ),
       ),
