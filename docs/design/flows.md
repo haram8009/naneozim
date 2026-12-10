@@ -23,6 +23,12 @@
 - [초대 미리보기 · 열 수 없는 링크](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-6420) `[확정]` → (메인 화면으로 가기) [여행방 만들기 · 처음 진입](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-5481) `[확정]` (S2)
 - [이름 입력 · 처음](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-5444) `[확정]` → (이미 있는 이름) [이름 입력 · 중복 오류](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-6435) `[확정]` (S3)
 
+## 여행방 안 공통
+
+- 여행방 홈·내 짐을 처음 불러오는 동안은 내용 자리가 비어 있고 아래 탭만 보인다.
+- 멤버가 아닌 여행방 주소를 열면 토스트 '여행방을 찾을 수 없어요.'와 함께 사이트 입구로 간다(다시 들어오기).
+- 짐 수정·삭제 중 그 짐이 이미 지워졌으면 토스트 '짐을 찾을 수 없어요.'와 함께 연 목록으로 돌아간다.
+
 ## 공용 짐 (홈에서)
 
 - [여행방 홈](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1127-6040) `[확정]` → (+ 추가) [공용 짐 추가](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1114-14377) `[확정]` (S5)

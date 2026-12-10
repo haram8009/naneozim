@@ -1,12 +1,14 @@
 <script setup lang="ts">
-defineProps<{ message: string | null }>()
+/** aboveTabBar: 아래 탭(높이 88)이 있는 화면에서는 탭 위 24에 띄운다. */
+defineProps<{ message: string | null; aboveTabBar?: boolean }>()
 </script>
 
 <template>
   <!-- 알림 영역은 늘 두어야 스크린 리더가 새 문구를 읽는다. -->
   <div
     role="status"
-    class="pointer-events-none fixed inset-x-safe-4 bottom-safe-6 flex justify-center"
+    class="pointer-events-none fixed inset-x-safe-4 flex justify-center"
+    :class="aboveTabBar ? 'bottom-safe-28' : 'bottom-safe-6'"
   >
     <!-- Figma Toast: 나타날 땐 280ms ease-out으로 8px 올라오고, 사라질 땐 180ms. -->
     <Transition

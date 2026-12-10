@@ -1,5 +1,4 @@
 name: Pull Request CI
-run-name: '${{ github.event.action }} #${{ github.event.number }} · ${{ github.event.pull_request.title }}'
 
 on:
   pull_request:

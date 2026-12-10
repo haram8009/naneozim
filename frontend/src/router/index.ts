@@ -1,6 +1,13 @@
 import { createRouter, createWebHistory, type RouterHistory } from 'vue-router'
 import { enterSite } from './enterSite'
 
+declare module 'vue-router' {
+  interface RouteMeta {
+    /** 아래 탭이 있는 화면. 토스트를 탭 위로 올린다. */
+    tabBar?: boolean
+  }
+}
+
 export function createAppRouter(history: RouterHistory) {
   return createRouter({
     history,
@@ -19,8 +26,21 @@ export function createAppRouter(history: RouterHistory) {
       },
       {
         path: '/trips/:tripId(\\d+)',
-        name: 'trip-home',
-        component: () => import('@/views/TripHomeView.vue'),
+        component: () => import('@/layouts/TripLayout.vue'),
+        meta: { tabBar: true },
+        children: [
+          { path: '', name: 'trip-home', component: () => import('@/views/TripHomeView.vue') },
+          {
+            path: 'my-items',
+            name: 'my-items',
+            component: () => import('@/views/MyItemsView.vue'),
+          },
+          {
+            path: 'expenses',
+            name: 'expenses',
+            component: () => import('@/views/ExpensesView.vue'),
+          },
+        ],
       },
       {
         path: '/invites/:token',

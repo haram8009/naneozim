@@ -1,0 +1,43 @@
+<script setup lang="ts">
+import { RouterLink } from 'vue-router'
+import bag from '@/assets/icons/bag.svg'
+import coins from '@/assets/icons/coins.svg'
+import users from '@/assets/icons/users.svg'
+import AppIcon from './AppIcon.vue'
+
+/** Figma TabBar. 여행방 / 내 짐 / 경비. */
+defineProps<{ tripId: number }>()
+
+const tabs = [
+  { name: 'trip-home', label: '여행방', icon: users },
+  { name: 'my-items', label: '내 짐', icon: bag },
+  { name: 'expenses', label: '경비', icon: coins },
+] as const
+</script>
+
+<template>
+  <nav
+    aria-label="여행방 메뉴"
+    class="fixed inset-x-0 bottom-0 flex border-t border-line bg-paper px-2 pt-1.5 pb-safe-3.5"
+  >
+    <RouterLink
+      v-for="tab in tabs"
+      :key="tab.name"
+      v-slot="{ href, navigate, isExactActive }"
+      :to="{ name: tab.name, params: { tripId } }"
+      custom
+    >
+      <a
+        :href="href"
+        :aria-current="isExactActive ? 'page' : undefined"
+        class="flex min-h-16.75 flex-1 flex-col items-center gap-0.5 pt-1.5"
+        :class="isExactActive ? 'text-brand' : 'text-ink-2'"
+        @click="navigate"
+      >
+        <AppIcon :src="tab.icon" class="size-6.5" />
+        <span class="text-12 font-medium">{{ tab.label }}</span>
+        <span v-if="isExactActive" class="h-0.75 w-11 rounded-pill bg-brand" />
+      </a>
+    </RouterLink>
+  </nav>
+</template>

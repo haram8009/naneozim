@@ -1,6 +1,157 @@
 import { http, HttpResponse } from 'msw'
 import type { components } from '../api/schema'
 
+type Item = components['schemas']['ItemResponse']
+
 export const mockMe = { lastTripId: null } satisfies components['schemas']['MeResponse']
 
-export const handlers = [http.get('*/api/me', () => HttpResponse.json(mockMe))]
+/** 공용 짐 한 줄. 쓰지 않는 필드는 null(api.md 짐). */
+function sharedItem(
+  id: number,
+  name: string,
+  weightG: number | null,
+  assigneeMemberId: number | null,
+  checked = false,
+  weightEstimated = false,
+): Item {
+  return {
+    id,
+    category: 'SHARED',
+    name,
+    quantity: 1,
+    weightG,
+    weightEstimated,
+    location: 'CABIN',
+    checked,
+    version: 0,
+    visible: null,
+    needsPurchase: false,
+    assigneeMemberId,
+    purchaseExpense: null,
+  }
+}
+
+/** 홈의 멤버 카드 하나. 시온(1)이 방장이다. */
+function homeMember(
+  memberId: number,
+  name: string,
+  [checkedCount, totalCount]: [number, number],
+  bagRemainingPercent: number,
+  confirmed = false,
+): components['schemas']['HomeMember'] {
+  return {
+    memberId,
+    name,
+    isHost: memberId === 1,
+    progress: { checkedCount, totalCount },
+    hasUncheckedRequired: !confirmed,
+    confirmed,
+    bagRemainingPercent,
+  }
+}
+
+/**
+ * Figma 여행방 홈(1127:6040)과 챙긴 짐 펼침(1127:6334)의 예시. 보는 사람은 시온(1).
+ * 날짜는 Figma(12/3–6)와 달리 D-3과 맞게 12/10 기준으로 둔다.
+ */
+export function mockTripHome(tripId: number) {
+  return {
+    trip: {
+      id: tripId,
+      destination: '도쿄',
+      route: 'INTERNATIONAL',
+      startDate: '2026-12-13',
+      endDate: '2026-12-16',
+      dDay: 3,
+    },
+    me: { memberId: 1, isHost: true },
+    members: [
+      homeMember(1, '시온', [5, 9], 74),
+      homeMember(2, '하람', [8, 25], 63),
+      homeMember(3, '민지', [7, 9], 59, true),
+      homeMember(4, '준호', [4, 23], 84),
+    ],
+    sharedItems: [
+      sharedItem(1, '멀티탭', 400, null, false, true),
+      sharedItem(2, '구급상자', 600, null, false, true),
+      sharedItem(3, '110V 어댑터', 100, 1),
+      sharedItem(4, '헤어드라이어', 600, 2),
+      sharedItem(5, '블루투스 스피커', 500, 4),
+      sharedItem(6, '포켓 와이파이', 200, 1, true),
+      sharedItem(7, '세면도구', 800, 3, true),
+      sharedItem(8, '우산', 400, 3, true),
+    ],
+    sharedProgress: { checkedCount: 3, totalCount: 8 },
+    tripAmountWon: 1284000,
+  } satisfies components['schemas']['TripHomeResponse']
+}
+
+/** 세 위치 모두 실을 수 있는 반입 판정. 화면은 아직 판정을 그리지 않는다(S10·S19). */
+const allowedEverywhere: components['schemas']['CarriageByLocation'] = {
+  CABIN: { result: 'ALLOWED', note: null, sourceUrl: null, effectiveDate: null },
+  CHECKED: { result: 'ALLOWED', note: null, sourceUrl: null, effectiveDate: null },
+  ON_BODY: { result: 'ALLOWED', note: null, sourceUrl: null, effectiveDate: null },
+}
+
+/** 내 짐 한 줄. 공용 짐은 내가 가져가는 것(시온, 1)만 온다. */
+function myItem(
+  id: number,
+  category: Item['category'],
+  name: string,
+  weightG: number | null,
+  location: Item['location'],
+  checked = false,
+  weightEstimated = true,
+): components['schemas']['MyItem'] {
+  return {
+    item: {
+      id,
+      category,
+      name,
+      quantity: 1,
+      weightG,
+      weightEstimated,
+      location,
+      checked,
+      version: 0,
+      visible: category === 'PERSONAL' ? false : null,
+      needsPurchase: category === 'SHARED' ? false : null,
+      assigneeMemberId: category === 'SHARED' ? 1 : null,
+      purchaseExpense: null,
+    },
+    carriage: allowedEverywhere,
+  }
+}
+
+/**
+ * Figma 내 짐 · 종류별(1127:4922)의 예시: 공용 2 / 필수 3 / 개인 4.
+ * 공용 짐은 홈에서 시온이 가져가는 두 개, 챙긴 짐은 홈의 시온 진행률(5/9)과, 무게는 내 가방 칸(기내 0.6 / 7kg, 위탁 3.5 / 15kg)과 맞춘다.
+ */
+export function mockMyItems() {
+  return {
+    items: [
+      myItem(3, 'SHARED', '110V 어댑터', 100, 'CABIN', false, false),
+      myItem(6, 'SHARED', '포켓 와이파이', 200, 'CABIN', true, false),
+      myItem(101, 'REQUIRED', '여권', 100, 'ON_BODY', true),
+      myItem(102, 'REQUIRED', '상비약', 200, 'CHECKED'),
+      myItem(103, 'REQUIRED', '충전기', 100, 'CABIN', true),
+      myItem(201, 'PERSONAL', '보조배터리 10000mAh', 200, 'CABIN'),
+      myItem(202, 'PERSONAL', '옷', 2000, 'CHECKED'),
+      myItem(203, 'PERSONAL', '세면 파우치', 800, 'CHECKED', true),
+      myItem(204, 'PERSONAL', '운동화', 500, 'CHECKED', true),
+    ],
+    baggage: { noFlight: false, cabinAllowanceG: 7000, checkedAllowanceG: 15000, bagWeightG: 0 },
+    bag: { cabinTotalG: 600, checkedTotalG: 3500, cabinOverG: 0, checkedOverG: 0 },
+    confirmedAt: null,
+    confirmBlockers: [],
+    confirmWarnings: [],
+  } satisfies components['schemas']['MyItemsResponse']
+}
+
+export const handlers = [
+  http.get('*/api/me', () => HttpResponse.json(mockMe)),
+  http.get('*/api/trips/:tripId', ({ params }) =>
+    HttpResponse.json(mockTripHome(Number(params.tripId))),
+  ),
+  http.get('*/api/trips/:tripId/me/items', () => HttpResponse.json(mockMyItems())),
+]
