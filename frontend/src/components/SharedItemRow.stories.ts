@@ -15,39 +15,39 @@ type Story = StoryObj<typeof meta>
 
 /** 담당 없음 · 체크 가능 · 점선 + */
 export const Unassigned: Story = {
-  args: { item: items[0]!, owner: { kind: 'none' } },
+  args: { item: items[0]!, assignee: { kind: 'none' } },
 }
 
 /** 담당 없음 · 챙김 (펼친 '챙긴 짐' 안) */
 export const UnassignedChecked: Story = {
-  args: { item: { ...items[0]!, checked: true }, owner: { kind: 'none' } },
+  args: { item: { ...items[0]!, checked: true }, assignee: { kind: 'none' } },
 }
 
 /** 내가 가져감 · 안 챙김 */
 export const MineUnchecked: Story = {
-  args: { item: items[2]!, owner: { kind: 'me', name: '시온', colorIndex: 0 } },
+  args: { item: items[2]!, assignee: { kind: 'me', name: '시온', colorIndex: 0 } },
 }
 
 /** 내가 가져감 · 챙김 */
 export const MineChecked: Story = {
-  args: { item: items[5]!, owner: { kind: 'me', name: '시온', colorIndex: 0 } },
+  args: { item: items[5]!, assignee: { kind: 'me', name: '시온', colorIndex: 0 } },
 }
 
 /** 남의 짐 · 상태 글자 · 안 챙김 */
 export const OtherUnchecked: Story = {
-  args: { item: items[3]!, owner: { kind: 'other', name: '하람', colorIndex: 1 } },
+  args: { item: items[3]!, assignee: { kind: 'other', name: '하람', colorIndex: 1 } },
 }
 
 /** 남의 짐 · 상태 글자 · 챙김 */
 export const OtherChecked: Story = {
-  args: { item: items[6]!, owner: { kind: 'other', name: '민지', colorIndex: 2 } },
+  args: { item: items[6]!, assignee: { kind: 'other', name: '민지', colorIndex: 2 } },
 }
 
 /** 무게를 모르는 짐 */
 export const NoWeight: Story = {
   args: {
     item: { ...items[3]!, weightG: null },
-    owner: { kind: 'other', name: '하람', colorIndex: 1 },
+    assignee: { kind: 'other', name: '하람', colorIndex: 1 },
   },
 }
 
@@ -55,6 +55,6 @@ export const NoWeight: Story = {
 export const LongNames: Story = {
   args: {
     item: { ...items[3]!, name: 'PortableBatteryPackX' },
-    owner: { kind: 'other', name: '가나다라마바사아자차', colorIndex: 1 },
+    assignee: { kind: 'other', name: '가나다라마바사아자차', colorIndex: 1 },
   },
 }
