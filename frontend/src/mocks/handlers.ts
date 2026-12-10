@@ -154,6 +154,25 @@ export const handlers = [
     HttpResponse.json(mockTripHome(Number(params.tripId))),
   ),
   http.get('*/api/trips/:tripId/me/items', () => HttpResponse.json(mockMyItems())),
+  // 짐 만들기: 보낸 칸으로 새 짐을 돌려준다. 가짜 응답은 저장하지 않아 목록은 그대로다.
+  http.post('*/api/trips/:tripId/items', async ({ request }) => {
+    const body = (await request.json()) as components['schemas']['CreateItemRequest']
+    const base = mockMyItems().items.find(({ item }) => item.category === body.category)!.item
+    return HttpResponse.json(
+      {
+        ...base,
+        id: 900,
+        name: body.name,
+        quantity: body.quantity ?? 1,
+        weightG: body.weightG ?? null,
+        weightEstimated: false,
+        location: body.location ?? 'CHECKED',
+        checked: false,
+        version: 0,
+      } satisfies Item,
+      { status: 201 },
+    )
+  }),
   // 짐 고치기: 보낸 칸을 덮고 version을 올린다. 가짜 응답은 저장하지 않아 목록은 그대로다.
   http.patch('*/api/trips/:tripId/items/:itemId', async ({ params, request }) => {
     const found = mockMyItems().items.find(({ item }) => item.id === Number(params.itemId))
