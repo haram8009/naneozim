@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import type { components } from '@/api/schema'
-import PackRow from '@/components/PackRow.vue'
+import MyItemRow from '@/components/MyItemRow.vue'
 import { useMyItems } from '@/composables/useMyItems'
 
 type Category = components['schemas']['ItemResponse']['category']
@@ -34,20 +34,19 @@ const sections = computed(() => {
 
 <template>
   <main class="flex flex-col gap-6 px-5 pt-4 pb-6">
-    <div class="flex items-baseline gap-2">
-      <h1 class="text-26 font-bold text-ink">내 짐</h1>
-      <span v-if="myItems" class="text-14 text-muted">짐 {{ myItems.items.length }}개</span>
-    </div>
+    <h1 class="text-26 font-bold text-ink">내 짐</h1>
+    <!-- 목록 바로 위. 오른쪽의 종류별/가방별 칩은 S19에서 붙인다. -->
+    <p v-if="myItems" class="text-16 font-bold text-ink">짐 {{ myItems.items.length }}개</p>
     <section
       v-for="section in sections"
       :key="section.category"
       :aria-labelledby="`my-items-${section.category}`"
     >
       <h2 :id="`my-items-${section.category}`" class="text-14 font-bold text-ink-2">
-        {{ section.label }} {{ section.items.length }}
+        {{ section.label }} {{ section.items.length }}<span class="sr-only">개</span>
       </h2>
       <ul>
-        <PackRow v-for="item in section.items" :key="item.id" :item="item" />
+        <MyItemRow v-for="item in section.items" :key="item.id" :item="item" />
       </ul>
     </section>
   </main>

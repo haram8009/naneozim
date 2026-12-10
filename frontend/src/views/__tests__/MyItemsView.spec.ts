@@ -47,7 +47,7 @@ describe('내 짐 · 종류별', () => {
   it('짐 수와 공용·필수·개인 묶음을 차례로 보여 준다', async () => {
     const { wrapper } = await open()
     expect(wrapper.text()).toContain('짐 9개')
-    expect(wrapper.findAll('h2').map((h) => h.text())).toEqual(['공용 2', '필수 3', '개인 4'])
+    expect(wrapper.findAll('h2').map((h) => h.text())).toEqual(['공용 2개', '필수 3개', '개인 4개'])
   })
 
   it('짐 줄 보조 글씨에 위치와 무게를 보여 준다', async () => {
@@ -91,7 +91,7 @@ describe('내 짐 · 종류별', () => {
     myItemsAre(body)
     const { wrapper } = await open()
     expect(wrapper.text()).toContain('짐 5개')
-    expect(wrapper.findAll('h2').map((h) => h.text())).toEqual(['공용 2', '필수 3'])
+    expect(wrapper.findAll('h2').map((h) => h.text())).toEqual(['공용 2개', '필수 3개'])
   })
 
   it('불러오는 동안은 내용 없이 아래 탭만 보인다', async () => {
