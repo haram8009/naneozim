@@ -87,6 +87,11 @@ describe('formatKgOf', () => {
 })
 
 describe('floorPercent', () => {
+  it('NT35 32개 중 12개면 37%, 짐이 없으면 0%', () => {
+    expect(floorPercent(12, 32)).toBe(37)
+    expect(floorPercent(0, 0)).toBe(0)
+  })
+
   it('소수점을 버린다', () => {
     expect(floorPercent(5, 9)).toBe(55)
     expect(floorPercent(9, 9)).toBe(100)
