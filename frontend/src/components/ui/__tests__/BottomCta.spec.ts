@@ -14,6 +14,11 @@ describe('BottomCta', () => {
 
   it('안내 글이 없으면 버튼만 둔다', () => {
     const cta = mount(BottomCta, { slots: { default: '<button>여행방 만들기</button>' } })
-    expect(cta.findAll('p')).toHaveLength(0)
+    expect(cta.text()).toBe('여행방 만들기')
+  })
+
+  it('화면마다 바닥글 랜드마크를 만들지 않는다', () => {
+    const cta = mount(BottomCta, { slots: { default: '<button>여행방 만들기</button>' } })
+    expect(cta.find('footer').exists()).toBe(false)
   })
 })
