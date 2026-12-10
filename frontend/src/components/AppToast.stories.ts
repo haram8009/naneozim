@@ -17,6 +17,11 @@ export const Short: Story = {
   args: { message: '저장했어요.' },
 }
 
+/** 아래 탭이 있는 화면: 탭 위로 띄운다. */
+export const AboveTabBar: Story = {
+  args: { message: '여행방을 찾을 수 없어요.', aboveTabBar: true },
+}
+
 export const Empty: Story = {
   args: { message: null },
 }

@@ -77,11 +77,16 @@
 }
 
 /*
- * 기기의 홈 막대·둥근 모서리(safe area)만큼 더 띄운다. 화면 아래·옆에 붙는 것(토스트 등)에 쓴다.
- * index.html의 viewport-fit=cover가 있어야 env() 값이 생기고, safe area가 없는 기기에서는 0이라 bottom-6·inset-x-4와 같다.
+ * 기기의 홈 막대·둥근 모서리(safe area)만큼 더 띄운다. 화면 아래·옆에 붙는 것(토스트, 아래 탭 등)에 쓴다.
+ * index.html의 viewport-fit=cover가 있어야 env() 값이 생기고, safe area가 없는 기기에서는 0이라
+ * bottom-safe-6은 bottom-6, pb-safe-3.5는 pb-3.5, inset-x-safe-4는 inset-x-4와 같다.
  */
-@utility bottom-safe-6 {
-  bottom: calc(--spacing(6) + env(safe-area-inset-bottom));
+@utility bottom-safe-* {
+  bottom: calc(--spacing(--value(number)) + env(safe-area-inset-bottom));
+}
+
+@utility pb-safe-* {
+  padding-bottom: calc(--spacing(--value(number)) + env(safe-area-inset-bottom));
 }
 
 @utility inset-x-safe-4 {
