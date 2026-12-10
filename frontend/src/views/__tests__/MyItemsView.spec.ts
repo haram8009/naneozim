@@ -3,11 +3,15 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia } from 'pinia'
 import { createMemoryHistory } from 'vue-router'
 import { delay, http, HttpResponse } from 'msw'
+import type { components } from '@/api/schema'
 import App from '@/App.vue'
 import { createAppRouter } from '@/router'
 import { mockMyItems } from '@/mocks/handlers'
 import { server } from '@/mocks/server'
 import { goToLogin } from '@/router/goToLogin'
+
+type ErrorCode = components['schemas']['ErrorCode']
+type ErrorResponse = components['schemas']['ErrorResponse']
 
 vi.mock('@/router/goToLogin', () => ({ goToLogin: vi.fn<(path: string) => void>() }))
 
@@ -30,10 +34,10 @@ function myItemsAre(body: ReturnType<typeof mockMyItems>) {
   server.use(http.get('*/api/trips/:tripId/me/items', () => HttpResponse.json(body)))
 }
 
-function myItemsFail(status: number, code: string, message: string) {
+function myItemsFail(status: number, code: ErrorCode, message: string) {
   server.use(
     http.get('*/api/trips/:tripId/me/items', () =>
-      HttpResponse.json({ code, message }, { status }),
+      HttpResponse.json({ code, message } satisfies ErrorResponse, { status }),
     ),
   )
 }
