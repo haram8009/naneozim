@@ -22,6 +22,7 @@ Vue 3 · Vite · TypeScript · Pinia · Tailwind 4 · pnpm. 루트 `CLAUDE.md`�
 - **`[확정]` 화면만 구현한다.** 화면 위치와 상태는 [flows.md](../docs/design/flows.md)·[figma-map.md](../docs/design/figma-map.md). `⚠`·`[대기]` 단계는 만들지 않고 묻는다.
 - 색·간격·반경·글자는 Tailwind 테마 토큰만 쓴다. 토큰은 Figma 변수 이름 그대로 `src/assets/main.css`의 `@theme`에 둔다. 임의 값(`-[#…]`, `-[13px]`)과 기본 팔레트(`slate-…`)를 새로 쓰지 않는다.
 - Figma에서 컴포넌트인 것(`List/Shared check row` 등)은 코드에서도 컴포넌트 하나로, variant는 props로. 새 컴포넌트는 옆에 `*.stories.ts`를 두고 variant마다 이야기를 둔다.
+- 버튼·입력칸·세그먼트·아래 버튼은 직접 짜지 않고 `src/components/ui/`의 `AppButton`·`AppTextField`·`AppSegment`·`BottomCta`를 쓴다. 기본 컴포넌트는 Figma 컴포넌트의 모양·상태를 따르고 글자는 단계 A로 쓴다.
 - 문구는 해요체, 용어는 [GLOSSARY](../GLOSSARY.md). Figma·stories에 문구가 있으면 그대로 쓴다.
 - 누르는 것은 `button`·`a`, 이름이 있고, 누르는 영역 44px 이상. 입력에는 `label`. 360px 폭에서 넘치지 않는다.
 

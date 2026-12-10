@@ -22,3 +22,10 @@
 | 화면 가장자리 (safe area) | 화면이 기기 끝까지 그려지게 하고(`viewport-fit=cover`), 화면 아래·옆에 붙는 것은 홈 막대·노치만큼 더 띄운다(`bottom-safe-6`, `inset-x-safe-4`). safe area가 없는 기기에서는 원래 여백과 같다. 토스트가 먼저 쓴다 | `frontend/index.html`, `frontend/src/assets/main.css`, `frontend/src/components/AppToast.vue` |
 | 아래 탭 화면 | 아래 탭이 있는 여행방 화면(홈 `/trips/:tripId`, 내 짐 `…/my-items`, 경비 `…/expenses`)은 `src/layouts/TripLayout.vue` 아래 자식 라우트로 둔다. 탭 높이만큼 본문 아래를 비우고(`pb-safe-22`), 토스트는 탭 위 24에 띄운다(`bottom-safe-28`, 라우트 `meta.tabBar`). safe area 유틸리티는 `bottom-safe-*`·`pb-safe-*`로 숫자를 받는다 | `frontend/src/router/index.ts`, `frontend/src/layouts/`, `frontend/src/App.vue`, `frontend/src/assets/main.css` |
 | 아이콘 | Figma 아이콘을 SVG 파일(`src/assets/icons/`)로 내보내고, `AppIcon`이 마스크로 글자색에 맞춰 칠한다. 크기는 `size-…`, 색은 `text-…` | `frontend/src/components/AppIcon.vue` |
+
+## 2026-12-11
+
+| 항목 | 결정 | 반영한 곳 |
+|---|---|---|
+| 컴포넌트 폴더 | 아토믹 단계(atoms·molecules…)는 쓰지 않는다. Figma 묶음에 맞춰 기본 컴포넌트(Figma 기본·Forms·Controls·Layout)는 `components/ui/`에 `App…` 이름으로, 화면 부품은 도메인 폴더(`trip/`, `item/`, `member/` …)에 둔다. 이미 있는 컴포넌트는 열린 PR(#92~#95)이 머지된 뒤 옮긴다 | `frontend/src/components/ui/`, `frontend/CLAUDE.md`, GitHub #96 |
+| 기본 컴포넌트 | 화면은 버튼·입력칸·세그먼트·아래 버튼을 직접 짜지 않고 `AppButton`(Button primary·quiet), `AppTextField`(Input + Forms/Text field), `AppSegment`(Segment option + Controls/Segment + Forms/Segment field), `BottomCta`(Layout/Bottom CTA)를 쓴다. 높이·테두리·반경·눌림·focus·error 모양은 Figma 컴포넌트를 따르고, 글자는 컴포넌트의 옛 '나너짐' 스타일(15·17) 대신 `[확정]` 화면의 단계 A(14·16)를 쓴다. 칩·스테퍼·스위치 등 나머지는 쓰는 화면의 이슈에서 만든다 | `frontend/src/components/ui/`, `frontend/CLAUDE.md`, GitHub #96 |
