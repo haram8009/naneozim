@@ -31,8 +31,8 @@ function homeFails(status: number, code: string, message: string) {
   )
 }
 
-/** 방마다 목적지가 다른 홈 응답. 1번 방은 늦게 온다. */
-function homesByTrip(failTripId?: number) {
+/** 방마다 목적지가 다른 홈 응답(1번 오사카, 그 밖 도쿄). holdFirst를 주면 1번 방 응답 전에 기다린다. */
+function homesByTrip(failTripId?: number, holdFirst?: () => Promise<void>) {
   server.use(
     http.get('*/api/trips/:tripId', async ({ params }) => {
       const id = Number(params.tripId)
@@ -41,7 +41,7 @@ function homesByTrip(failTripId?: number) {
           { code: 'INTERNAL_ERROR', message: '잠시 후 다시 시도해 주세요.' },
           { status: 500 },
         )
-      if (id === 1) await delay(30)
+      if (id === 1 && holdFirst) await holdFirst()
       const { mockTripHome } = await import('@/mocks/handlers')
       const home = mockTripHome(id)
       return HttpResponse.json({
@@ -50,6 +50,13 @@ function homesByTrip(failTripId?: number) {
       })
     }),
   )
+}
+
+/** 테스트가 직접 푸는 약속. */
+function deferred() {
+  let resolve!: () => void
+  const promise = new Promise<void>((r) => (resolve = r))
+  return { promise, resolve }
 }
 
 /** 공용 짐 칸에서 이름으로 줄을 찾는다. */
@@ -200,14 +207,21 @@ describe('여행방 홈', () => {
   })
 
   it('다른 방으로 옮기면 앞 방 응답이 늦게 와도 지금 방을 보여 준다', async () => {
-    homesByTrip()
-    const router = createAppRouter(createMemoryHistory())
-    wrapper = mount(App, { global: { plugins: [createPinia(), router] }, attachTo: document.body })
-    void router.push('/trips/1')
-    await router.isReady()
+    // 1번 방 응답은 테스트가 풀어 줄 때까지 붙잡아 둔다. 시간에 기대지 않는다.
+    const firstRequested = deferred()
+    const releaseFirst = deferred()
+    homesByTrip(undefined, async () => {
+      firstRequested.resolve()
+      await releaseFirst.promise
+    })
+    const { router, wrapper } = await open('/trips/1')
+    await firstRequested.promise
+
     await router.push('/trips/2')
-    await new Promise((r) => setTimeout(r, 60))
+    await vi.waitFor(() => expect(wrapper.text()).toContain('도쿄 여행'))
+    releaseFirst.resolve()
     await flushPromises()
+
     expect(wrapper.text()).toContain('도쿄 여행')
     expect(wrapper.text()).not.toContain('오사카 여행')
   })
