@@ -72,12 +72,41 @@ describe('여행방 홈', () => {
     expect(wrapper.text()).toContain('3/8 챙김')
   })
 
+  it('챙긴 비율을 막대로 보여 준다', async () => {
+    const { wrapper } = await open('/trips/42')
+    const bar = wrapper.get('[role="progressbar"]')
+    expect(bar.attributes('aria-label')).toBe('공용 짐 챙김')
+    expect(bar.attributes('aria-valuenow')).toBe('38')
+  })
+
+  it('공용 짐이 없으면 0/0 챙김과 빈 막대만 보인다', async () => {
+    server.use(
+      http.get('*/api/trips/:tripId', async ({ params }) => {
+        const { mockTripHome } = await import('@/mocks/handlers')
+        const home = mockTripHome(Number(params.tripId))
+        return HttpResponse.json({
+          ...home,
+          sharedItems: [],
+          sharedProgress: { checkedCount: 0, totalCount: 0 },
+        })
+      }),
+    )
+    const { wrapper } = await open('/trips/42')
+    expect(wrapper.text()).toContain('0/0 챙김')
+    expect(wrapper.get('[role="progressbar"]').attributes('aria-valuenow')).toBe('0')
+    expect(wrapper.findAll('button').some((b) => b.text().startsWith('챙긴 짐'))).toBe(false)
+  })
+
   it('안 챙긴 공용 짐은 가져가는 사람에 따라 다르게 보인다', async () => {
     const { wrapper } = await open('/trips/42')
     expect(row(wrapper, '멀티탭')!.text()).toContain('예상 0.4 kg')
     expect(row(wrapper, '멀티탭')!.text()).toContain('가져갈 사람 없음')
     expect(row(wrapper, '110V 어댑터')!.text()).toContain('0.1 kg')
-    expect(row(wrapper, '110V 어댑터')!.text()).toContain('나')
+    expect(
+      row(wrapper, '110V 어댑터')!
+        .findAll('span')
+        .some((s) => s.text() === '나'),
+    ).toBe(true)
     expect(row(wrapper, '헤어드라이어')!.text()).toContain('0.6 kg · 아직 안 챙김')
     expect(row(wrapper, '헤어드라이어')!.text()).toContain('하람')
   })

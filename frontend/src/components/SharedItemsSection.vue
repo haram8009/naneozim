@@ -53,7 +53,14 @@ const checkedOwners = computed(() => {
         {{ progress.checkedCount }}/{{ progress.totalCount }} 챙김
       </span>
     </div>
-    <div class="h-1.5 overflow-hidden rounded-pill bg-surface">
+    <div
+      role="progressbar"
+      aria-label="공용 짐 챙김"
+      aria-valuemin="0"
+      aria-valuemax="100"
+      :aria-valuenow="percent"
+      class="h-1.5 overflow-hidden rounded-pill bg-surface"
+    >
       <div class="h-full rounded-pill bg-brand" :style="{ width: `${percent}%` }" />
     </div>
     <ul class="mt-1.5">
