@@ -47,7 +47,7 @@
 ## 운영
 
 - **배포 환경:** OCI 서버(Ampere A1, arm64) 한 대에 Docker Compose로 Nginx, Spring, PostgreSQL을 올린다. 프론트와 API는 같은 도메인을 쓴다. 구성과 서버 준비는 [infra/README.md](../../infra/README.md).
-- **도메인과 HTTPS:** 아직 정하지 않았다. 도메인은 환경변수 하나로만 다룬다. 실제 폰 테스트(SP1)와 베타는 Cloudflare Tunnel 임시 주소로 한다. 임시 주소가 바뀔 때마다 카카오 콘솔을 고쳐야 하므로 **12/11까지 도메인을 정한다.** 도메인이 정해지면 Let's Encrypt로 인증서를 받는다.
+- **도메인과 HTTPS:** 주소는 환경변수(`PUBLIC_ORIGIN`) 하나로만 다룬다. 개발 단계는 도메인 없이 Cloudflare 빠른 터널 임시 주소로 연다. 주소를 고정해야 할 때 DuckDNS 서브도메인과 Let's Encrypt 인증서로 바꾼다([#58](https://github.com/haram8009/naneozim/issues/58)).
 - **백업:** 하루 한 번 `pg_dump`를 서버 밖으로 옮기고 7일치를 보관한다. 복원도 한 번 실제로 해 본다. 보관 위치는 SSAFY에서 S3를 쓸 수 있는지 확인한 뒤 정한다.
 - **모니터링:** Actuator health, JSON 로그(`docker logs`), 5xx와 정산 차액 오류는 Sentry 무료 플랜으로 알린다.
 
@@ -57,5 +57,4 @@ A는 프론트, B는 백엔드와 인프라를 맡는다. B가 `backend/openapi.
 
 ## 남은 확인
 
-- [ ] 도메인 (12/11까지)
-- [ ] SSAFY에서 S3를 쓸 수 있는지 (백업 보관 위치)
+- [ ] 백업 보관 위치 (서버를 OCI로 옮겨 SSAFY S3 대신 다시 정한다)

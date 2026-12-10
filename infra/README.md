@@ -17,7 +17,7 @@ OCI 서버(Ampere A1, arm64, Ubuntu) 한 대에 Docker Compose로 Nginx · Sprin
 - **지금(SP1 폰 테스트·베타):** compose의 `tunnel` profile이 cloudflared 빠른 터널을 띄운다. 계정·도메인 없이 `https://….trycloudflare.com` 임시 주소가 생긴다.
   - 서버에서 따로 띄우지 않고 compose에 둔 것은 같은 네트워크의 `nginx`로 바로 넘기고, 스택과 함께 다시 뜨게 하려는 것이다
   - 임시 주소는 `tunnel` 컨테이너를 다시 띄울 때마다 바뀐다. 바뀌면 아래 '주소가 바뀌면'을 한다
-- **도메인이 정해지면(12/11까지):** 주소는 `.env`의 `PUBLIC_ORIGIN` 하나만 바꾼다. 도메인을 Cloudflare에 두면 이름 있는 터널(`cloudflared tunnel run --token …`)로 바꿔 주소를 고정한다. 그렇지 않으면 Nginx에 Let's Encrypt 인증서를 붙인다. 어느 쪽인지는 도메인을 정할 때 함께 정한다.
+- **주소를 고정할 때:** DuckDNS 서브도메인과 Nginx의 Let's Encrypt 인증서로 바꾼다([#58](https://github.com/haram8009/naneozim/issues/58)). 주소는 `.env`의 `PUBLIC_ORIGIN` 하나만 바꾼다.
 
 ## 서버 처음 준비 (사람이 할 일)
 
@@ -38,7 +38,7 @@ OCI 서버(Ampere A1, arm64, Ubuntu) 한 대에 Docker Compose로 Nginx · Sprin
 6. **카카오 콘솔:** 터널 주소(또는 도메인)로 `PUBLIC_ORIGIN`을 정하고 다음을 등록한다.
    - Redirect URI: `${PUBLIC_ORIGIN}/api/auth/kakao/callback`
    - 사이트 도메인: `${PUBLIC_ORIGIN}`
-7. **도메인:** 12/11까지 정한다(위 'HTTPS와 도메인').
+7. **도메인:** 개발 단계는 빠른 터널 주소를 쓴다. 고정은 #58(위 'HTTPS와 도메인').
 
 ### 주소가 바뀌면 (빠른 터널)
 
@@ -47,6 +47,17 @@ cd ~/naneozim
 docker compose logs tunnel | grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' | tail -1   # 새 주소
 # .env의 PUBLIC_ORIGIN을 새 주소로 바꾸고, 카카오 콘솔의 Redirect URI·사이트 도메인도 바꾼다
 docker compose up -d backend
+```
+
+### 터널이 주소를 못 받으면 (429)
+
+빠른 터널은 Cloudflare가 요청 수를 제한한다. 로그에 `status 429`나 `failed to parse quick Tunnel ID`(옛 cloudflared가 429를 이렇게 찍는다)가 나오며 `tunnel`이 다시 시작하기를 되풀이하면, 다시 시작할 때마다 요청이 늘어 제한이 길어진다. 멈추고 1~2분 기다린 뒤 한 번만 띄운다.
+
+```bash
+docker compose --profile tunnel stop tunnel
+# 1~2분 뒤
+docker compose --profile tunnel up -d tunnel
+docker compose logs tunnel | grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' | tail -1
 ```
 
 ## 배포
