@@ -5,6 +5,7 @@ import {
   WEEKDAY_LETTERS,
   addMonths,
   dayLabel,
+  isHoliday,
   isRedDay,
   monthCells,
   monthOf,
@@ -28,6 +29,7 @@ const CLOSE_DELAY_MS = 600
 
 const id = useId()
 const root = useTemplateRef<HTMLElement>('root')
+const toggleButton = useTemplateRef<HTMLButtonElement>('toggleButton')
 const open = ref(false)
 const step = ref<'start' | 'end'>('start')
 const draftStart = ref<string | null>(null)
@@ -72,10 +74,12 @@ function show() {
   announcement.value = '출발일을 골라 주세요'
 }
 
-function hide() {
+/** 다 고르거나 Esc로 닫으면 포커스를 칸으로 돌려준다(프로토타입 date-picker). */
+function hide(refocus = false) {
   clearTimeout(closeTimer)
   closeTimer = undefined
   open.value = false
+  if (refocus) toggleButton.value?.focus()
 }
 
 function pick(date: string) {
@@ -91,13 +95,20 @@ function pick(date: string) {
   startDate.value = draftStart.value
   endDate.value = date
   announcement.value = '날짜를 정했어요'
-  closeTimer = setTimeout(hide, CLOSE_DELAY_MS)
+  closeTimer = setTimeout(() => hide(true), CLOSE_DELAY_MS)
 }
 
 const picked = (date: string) => date === draftStart.value || date === draftEnd.value
+const cellLabel = (date: string) =>
+  dayLabel(date) + (date === props.today ? ', 오늘' : isHoliday(date) ? ', 공휴일' : '')
 
-const inRange = (date: string) =>
-  !!draftStart.value && !!draftEnd.value && date > draftStart.value && date < draftEnd.value
+/** 고른 범위의 띠. 출발·종료 칸은 동그라미 안쪽 절반까지(Figma 완료 1122:6069). */
+function band(date: string) {
+  const s = draftStart.value
+  const e = draftEnd.value
+  if (!s || !e || s === e || date < s || date > e) return null
+  return date === s ? 'left-1/2 right-0' : date === e ? 'left-0 right-1/2' : 'inset-x-0'
+}
 
 function onOutside(event: PointerEvent) {
   if (root.value && !event.composedPath().includes(root.value)) hide()
@@ -118,7 +129,7 @@ onBeforeUnmount(() => {
     role="group"
     :aria-labelledby="`${id}-label`"
     class="flex flex-col gap-1.5"
-    @keydown.esc="hide"
+    @keydown.esc="hide(true)"
   >
     <span :id="`${id}-label`" class="text-14 font-bold text-ink">언제 가나요?</span>
     <div
@@ -129,6 +140,7 @@ onBeforeUnmount(() => {
         type="button"
         :aria-expanded="open"
         :aria-controls="`${id}-calendar`"
+        ref="toggleButton"
         :aria-describedby="error ? `${id}-error` : undefined"
         class="flex h-24.5 items-center px-1.5 text-left"
         @click="open ? hide() : show()"
@@ -217,21 +229,25 @@ onBeforeUnmount(() => {
             <button
               v-else
               type="button"
-              :aria-label="dayLabel(date)"
+              :aria-label="cellLabel(date)"
               :aria-pressed="picked(date)"
               :data-red="isRedDay(date) || undefined"
               :disabled="date < today"
               class="relative flex h-11 items-center justify-center text-16 font-medium disabled:opacity-40"
-              :class="[
-                inRange(date) && 'bg-brand-soft',
+              :class="
                 picked(date)
                   ? 'font-bold text-on-brand'
                   : isRedDay(date)
                     ? 'text-danger'
-                    : 'text-ink',
-              ]"
+                    : 'text-ink'
+              "
               @click="pick(date)"
             >
+              <span
+                v-if="band(date)"
+                class="absolute inset-y-0.75 bg-brand-soft"
+                :class="band(date)"
+              />
               <span v-if="picked(date)" class="absolute size-10 rounded-pill bg-brand" />
               <span class="relative">{{ Number(date.slice(8)) }}</span>
               <span v-if="date === today" class="absolute bottom-1 size-1 rounded-pill bg-brand" />

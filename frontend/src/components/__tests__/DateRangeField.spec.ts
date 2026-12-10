@@ -52,15 +52,16 @@ describe('DateRangeField', () => {
   it('NT54 오늘보다 앞선 날과 그 앞 달은 고를 수 없다', async () => {
     await setup()
     expect(day('12월 2일 수요일').attributes('disabled')).toBeDefined()
-    expect(day('12월 3일 목요일').attributes('disabled')).toBeUndefined()
+    expect(day('12월 3일 목요일, 오늘').attributes('disabled')).toBeUndefined()
     expect(w.get('button[aria-label="이전 달"]').attributes('disabled')).toBeDefined()
   })
 
   it('출발일과 종료일을 차례로 누르면 두 날짜를 넣고 달력을 닫는다', async () => {
     const { start, end } = await setup()
-    await pick('12월 3일 목요일', '12월 6일 일요일')
+    await pick('12월 3일 목요일, 오늘', '12월 6일 일요일')
     expect([start.value, end.value]).toEqual(['2026-12-03', '2026-12-06'])
     expect(isOpen()).toBe(false)
+    expect(document.activeElement).toBe(toggle().element)
     expect(toggle().text()).toMatch(/12\/3\s*목요일.*12\/6\s*일요일/)
   })
 
@@ -95,15 +96,18 @@ describe('DateRangeField', () => {
     expect(toggle().text()).toContain('12/10')
   })
 
-  it('Esc를 누르면 닫힌다', async () => {
+  it('Esc를 누르면 닫히고 포커스가 칸으로 돌아온다', async () => {
     await setup()
-    await w.get('[role="group"]').trigger('keydown', { key: 'Escape' })
+    ;(day('12월 4일 금요일').element as HTMLElement).focus()
+    await day('12월 4일 금요일').trigger('keydown', { key: 'Escape' })
     expect(isOpen()).toBe(false)
+    expect(document.activeElement).toBe(toggle().element)
   })
 
-  it('일요일과 공휴일은 빨간 날로 표시한다', async () => {
+  it('공휴일과 오늘은 날짜 이름에도 알린다', async () => {
     await setup()
-    expect(day('12월 25일 금요일').attributes('data-red')).toBe('true')
+    expect(day('12월 25일 금요일, 공휴일').attributes('data-red')).toBe('true')
+    expect(day('12월 3일 목요일, 오늘').text()).toBe('3')
     expect(day('12월 24일 목요일').attributes('data-red')).toBeUndefined()
   })
 

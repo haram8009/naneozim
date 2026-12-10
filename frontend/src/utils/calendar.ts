@@ -76,9 +76,14 @@ export function monthCells(month: string): (string | null)[] {
   return [...blanks, ...Array.from({ length: days }, (_, i) => `${month}-${pad(i + 1)}`)]
 }
 
+/** 공휴일(대체공휴일 포함). */
+export function isHoliday(date: string): boolean {
+  return HOLIDAYS.has(date)
+}
+
 /** 일요일이나 공휴일. */
 export function isRedDay(date: string): boolean {
-  return toUtc(date).getUTCDay() === 0 || HOLIDAYS.has(date)
+  return toUtc(date).getUTCDay() === 0 || isHoliday(date)
 }
 
 /** '12/3'. */
