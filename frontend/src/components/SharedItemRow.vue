@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { components } from '@/api/schema'
-import { formatKg } from '@/utils/format'
-import check from '@/assets/icons/check.svg'
+import { formatItemWeight } from '@/utils/format'
 import plus from '@/assets/icons/plus.svg'
 import AppIcon from './AppIcon.vue'
 import MemberAvatar from './MemberAvatar.vue'
+import PackCheckBox from './PackCheckBox.vue'
 
 export type SharedItemOwner =
   | { kind: 'none' }
@@ -18,11 +18,7 @@ export type SharedItemOwner =
  */
 const props = defineProps<{ item: components['schemas']['ItemResponse']; owner: SharedItemOwner }>()
 
-const weight = computed(() => {
-  const { weightG, weightEstimated } = props.item
-  if (weightG === null) return null
-  return weightEstimated ? `예상 ${formatKg(weightG)}` : formatKg(weightG)
-})
+const weight = computed(() => formatItemWeight(props.item))
 
 const sub = computed(() => {
   if (props.owner.kind !== 'other') return weight.value
@@ -34,16 +30,7 @@ const sub = computed(() => {
 <template>
   <li class="flex min-h-16 items-center gap-3 py-2">
     <!-- 남의 짐은 상자를 숨기되 자리는 남겨 이름 줄을 맞춘다. -->
-    <span
-      aria-hidden="true"
-      class="flex size-7 shrink-0 items-center justify-center rounded-sm"
-      :class="[
-        item.checked ? 'bg-brand text-on-brand' : 'border-2 border-line-control',
-        owner.kind === 'other' && 'invisible',
-      ]"
-    >
-      <AppIcon v-if="item.checked" :src="check" class="size-4" />
-    </span>
+    <PackCheckBox :checked="item.checked" :class="owner.kind === 'other' && 'invisible'" />
     <span class="flex min-w-0 flex-1 flex-col">
       <span
         class="text-16 font-bold wrap-break-word"

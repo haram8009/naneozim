@@ -5,6 +5,15 @@ export function formatKg(weightG: number): string {
   return `${kg.format(weightG / 1000)} kg`
 }
 
+/** 짐 무게 글자. 모르면 null, 어림값이면 '예상 '을 붙인다. */
+export function formatItemWeight(item: {
+  weightG: number | null
+  weightEstimated: boolean
+}): string | null {
+  if (item.weightG === null) return null
+  return item.weightEstimated ? `예상 ${formatKg(item.weightG)}` : formatKg(item.weightG)
+}
+
 function parts(date: string) {
   const [, month, day] = date.split('-').map(Number)
   return { month: month!, day: day! }
