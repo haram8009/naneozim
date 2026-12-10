@@ -1,0 +1,363 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import { createPinia } from 'pinia'
+import { createMemoryHistory } from 'vue-router'
+import { delay, http, HttpResponse } from 'msw'
+import App from '@/App.vue'
+import type { components } from '@/api/schema'
+import { createAppRouter } from '@/router'
+import { mockMyItems } from '@/mocks/handlers'
+import { server } from '@/mocks/server'
+import { goToLogin } from '@/router/goToLogin'
+
+type ErrorCode = components['schemas']['ErrorCode']
+type UpdateItemRequest = components['schemas']['UpdateItemRequest']
+
+vi.mock('@/router/goToLogin', () => ({ goToLogin: vi.fn<(path: string) => void>() }))
+
+let wrapper: VueWrapper | undefined
+afterEach(() => {
+  wrapper?.unmount()
+  vi.mocked(goToLogin).mockClear()
+})
+
+/** 201 보조배터리 10000mAh(개인), 101 여권(필수). */
+async function open(path = '/trips/42/my-items/201') {
+  const router = createAppRouter(createMemoryHistory())
+  wrapper = mount(App, { global: { plugins: [createPinia(), router] }, attachTo: document.body })
+  await router.push(path)
+  await router.isReady()
+  await flushPromises()
+  return { router, wrapper }
+}
+
+function field(w: VueWrapper, label: string) {
+  const id = w
+    .findAll('label')
+    .find((l) => l.text() === label)!
+    .attributes('for')
+  return w.get<HTMLInputElement>(`#${id}`)
+}
+
+function radio(w: VueWrapper, label: string) {
+  return w
+    .findAll('label')
+    .find((l) => l.text() === label)!
+    .get<HTMLInputElement>('input')
+}
+
+function button(w: VueWrapper, text: string) {
+  return w.findAll('button').find((b) => b.text() === text)!
+}
+
+/** PATCH 본문을 받아 둔다. */
+function capturePatch() {
+  const bodies: UpdateItemRequest[] = []
+  server.use(
+    http.patch('*/api/trips/:tripId/items/:itemId', async ({ request }) => {
+      bodies.push((await request.json()) as UpdateItemRequest)
+      return HttpResponse.json(mockMyItems().items[5]!.item)
+    }),
+  )
+  return bodies
+}
+
+function itemFails(
+  method: 'patch' | 'delete',
+  status: number,
+  code: ErrorCode,
+  message: string,
+  latest?: unknown,
+) {
+  server.use(
+    http[method]('*/api/trips/:tripId/items/:itemId', () =>
+      HttpResponse.json({ code, message, latest }, { status }),
+    ),
+  )
+}
+
+describe('내 짐 수정', () => {
+  it('내 짐 줄을 누르면 지금 값이 채워진 수정 화면이 열린다', async () => {
+    const { router, wrapper } = await open('/trips/42/my-items')
+    await wrapper
+      .findAll('a')
+      .find((a) => a.text().includes('보조배터리 10000mAh'))!
+      .trigger('click')
+    await vi.waitFor(() =>
+      expect(router.currentRoute.value.fullPath).toBe('/trips/42/my-items/201'),
+    )
+    await flushPromises()
+    expect(field(wrapper, '이름').element.value).toBe('보조배터리 10000mAh')
+    expect(field(wrapper, '수량').element.value).toBe('1')
+    expect(field(wrapper, '무게 (kg)').element.value).toBe('0.2')
+    expect(radio(wrapper, '개인').element.checked).toBe(true)
+    expect(radio(wrapper, '기내').element.checked).toBe(true)
+  })
+
+  it('바꾼 칸만 받아 둔 version과 함께 보내고 내 짐으로 돌아간다', async () => {
+    const bodies = capturePatch()
+    const { router, wrapper } = await open()
+    await field(wrapper, '이름').setValue('보조배터리 20000mAh')
+    await radio(wrapper, '위탁').setValue(true)
+    await button(wrapper, '저장').trigger('click')
+    await flushPromises()
+    expect(bodies).toEqual([{ version: 0, name: '보조배터리 20000mAh', location: 'CHECKED' }])
+    expect(router.currentRoute.value.fullPath).toBe('/trips/42/my-items')
+  })
+
+  it('무게 칸을 비우고 저장하면 무게를 보내지 않는다', async () => {
+    const bodies = capturePatch()
+    const { wrapper } = await open()
+    await field(wrapper, '무게 (kg)').setValue('')
+    await field(wrapper, '수량').setValue('2')
+    await button(wrapper, '저장').trigger('click')
+    await flushPromises()
+    expect(bodies).toEqual([{ version: 0, quantity: 2 }])
+  })
+
+  it('kg로 넣은 무게를 그램으로 보낸다', async () => {
+    const bodies = capturePatch()
+    const { wrapper } = await open()
+    await field(wrapper, '무게 (kg)').setValue('0.35')
+    await button(wrapper, '저장').trigger('click')
+    await flushPromises()
+    expect(bodies).toEqual([{ version: 0, weightG: 350 }])
+  })
+
+  it('이름이 비었거나 무게가 숫자가 아니면 저장할 수 없다', async () => {
+    const { wrapper } = await open()
+    await field(wrapper, '이름').setValue('  ')
+    expect(button(wrapper, '저장').attributes('disabled')).toBeDefined()
+    await field(wrapper, '이름').setValue('보조배터리')
+    await field(wrapper, '무게 (kg)').setValue('-1')
+    expect(button(wrapper, '저장').attributes('disabled')).toBeDefined()
+  })
+
+  it('저장하는 동안 저장 버튼을 잠근다', async () => {
+    server.use(
+      http.patch('*/api/trips/:tripId/items/:itemId', async () => {
+        await delay('infinite')
+        return HttpResponse.json({})
+      }),
+    )
+    const { wrapper } = await open()
+    await field(wrapper, '수량').setValue('3')
+    await button(wrapper, '저장').trigger('click')
+    await flushPromises()
+    expect(button(wrapper, '저장').attributes('disabled')).toBeDefined()
+  })
+
+  it('개인 짐을 필수로 바꾸면 분류를 보낸다', async () => {
+    const bodies = capturePatch()
+    const { wrapper } = await open()
+    await radio(wrapper, '필수').setValue(true)
+    await button(wrapper, '저장').trigger('click')
+    await flushPromises()
+    expect(bodies).toEqual([{ version: 0, category: 'REQUIRED' }])
+  })
+
+  it('필수 짐에는 이름이 모두에게 바뀐다는 안내와 개인으로 바꿀 때의 안내를 보여 준다', async () => {
+    const { wrapper } = await open('/trips/42/my-items/101')
+    expect(wrapper.text()).toContain('이름을 바꾸면 모두의 목록에서 바뀌어요.')
+    expect(wrapper.text()).toContain('개인으로 바꾸면 다른 멤버 목록에서 빠져요.')
+  })
+
+  it('개인 짐에는 필수 짐 안내를 보여 주지 않는다', async () => {
+    const { wrapper } = await open()
+    expect(wrapper.text()).not.toContain('이름을 바꾸면 모두의 목록에서 바뀌어요.')
+    expect(wrapper.text()).not.toContain('개인으로 바꾸면')
+  })
+
+  it('다른 멤버가 먼저 바꿨으면 토스트를 띄우고 최신 값과 version으로 다시 채운다', async () => {
+    const latest = { ...mockMyItems().items[5]!.item, name: '보조배터리', quantity: 2, version: 3 }
+    itemFails('patch', 409, 'ITEM_VERSION_CONFLICT', '다른 멤버가 먼저 바꿨어요.', latest)
+    const { router, wrapper } = await open()
+    await field(wrapper, '수량').setValue('4')
+    await button(wrapper, '저장').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[role="status"]').text()).toBe('다른 멤버가 먼저 바꿨어요.')
+    expect(field(wrapper, '이름').element.value).toBe('보조배터리')
+    expect(field(wrapper, '수량').element.value).toBe('2')
+    expect(router.currentRoute.value.fullPath).toBe('/trips/42/my-items/201')
+
+    const bodies = capturePatch()
+    await field(wrapper, '수량').setValue('4')
+    await button(wrapper, '저장').trigger('click')
+    await flushPromises()
+    expect(bodies).toEqual([{ version: 3, quantity: 4 }])
+  })
+
+  it('NT16 이미 지워졌거나 고칠 수 없는 짐이면 토스트를 띄우고 내 짐으로 돌아간다', async () => {
+    itemFails('patch', 404, 'ITEM_NOT_FOUND', '짐을 찾을 수 없어요.')
+    const { router, wrapper } = await open()
+    await field(wrapper, '수량').setValue('2')
+    await button(wrapper, '저장').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[role="status"]').text()).toBe('짐을 찾을 수 없어요.')
+    expect(router.currentRoute.value.fullPath).toBe('/trips/42/my-items')
+  })
+
+  it('저장하다 로그인이 끊겼으면 이 화면으로 돌아오게 로그인으로 보낸다', async () => {
+    itemFails('patch', 401, 'UNAUTHENTICATED', '로그인이 필요해요.')
+    const { wrapper } = await open()
+    await field(wrapper, '수량').setValue('2')
+    await button(wrapper, '저장').trigger('click')
+    await flushPromises()
+    expect(goToLogin).toHaveBeenCalledWith('/trips/42/my-items/201')
+  })
+
+  it('내 짐에 없는 짐 주소를 열면 토스트를 띄우고 내 짐으로 돌아간다', async () => {
+    const { router, wrapper } = await open('/trips/42/my-items/999')
+    expect(wrapper.get('[role="status"]').text()).toBe('짐을 찾을 수 없어요.')
+    expect(router.currentRoute.value.fullPath).toBe('/trips/42/my-items')
+  })
+
+  it('뒤로를 누르면 저장하지 않고 내 짐으로 돌아간다', async () => {
+    const bodies = capturePatch()
+    const { router, wrapper } = await open()
+    await field(wrapper, '수량').setValue('2')
+    await wrapper.get('a[aria-label="뒤로"]').trigger('click')
+    await flushPromises()
+    expect(bodies).toEqual([])
+    expect(router.currentRoute.value.fullPath).toBe('/trips/42/my-items')
+  })
+})
+
+describe('내 짐 삭제', () => {
+  function captureDelete() {
+    const paths: string[] = []
+    server.use(
+      http.delete('*/api/trips/:tripId/items/:itemId', ({ request }) => {
+        paths.push(new URL(request.url).pathname)
+        return new HttpResponse(null, { status: 204 })
+      }),
+    )
+    return paths
+  }
+
+  it('개인 짐을 지우기 전에 확정이 풀린다고 묻고, 지우면 내 짐으로 돌아간다', async () => {
+    const paths = captureDelete()
+    const { router, wrapper } = await open()
+    await button(wrapper, '짐 삭제').trigger('click')
+    const dialog = wrapper.get('[role="dialog"]')
+    expect(dialog.text()).toContain('보조배터리 10000mAh를 지울까요?')
+    expect(dialog.text()).toContain('내 짐에서 사라져요. 목록을 확정했다면 확정이 풀려요.')
+    await button(wrapper, '지우기').trigger('click')
+    await flushPromises()
+    expect(paths).toEqual(['/api/trips/42/items/201'])
+    expect(router.currentRoute.value.fullPath).toBe('/trips/42/my-items')
+  })
+
+  it('NT15 필수 짐을 지우기 전에 다른 멤버의 체크도 사라진다고 알린다', async () => {
+    const { wrapper } = await open('/trips/42/my-items/101')
+    await button(wrapper, '짐 삭제').trigger('click')
+    const dialog = wrapper.get('[role="dialog"]')
+    expect(dialog.text()).toContain('여권을 지울까요?')
+    expect(dialog.text()).toContain('모두의 필수 목록에서 사라져요.')
+    expect(dialog.text()).toContain('다른 멤버가 이미 체크했어도 함께 사라져요.')
+  })
+
+  it('취소하면 지우지 않고 수정 화면에 남는다', async () => {
+    const paths = captureDelete()
+    const { router, wrapper } = await open()
+    await button(wrapper, '짐 삭제').trigger('click')
+    await button(wrapper, '취소').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+    expect(paths).toEqual([])
+    expect(router.currentRoute.value.fullPath).toBe('/trips/42/my-items/201')
+  })
+
+  it('NT16 이미 지워졌거나 지울 수 없는 짐이면 토스트를 띄우고 내 짐으로 돌아간다', async () => {
+    itemFails('delete', 404, 'ITEM_NOT_FOUND', '짐을 찾을 수 없어요.')
+    const { router, wrapper } = await open()
+    await button(wrapper, '짐 삭제').trigger('click')
+    await button(wrapper, '지우기').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[role="status"]').text()).toBe('짐을 찾을 수 없어요.')
+    expect(router.currentRoute.value.fullPath).toBe('/trips/42/my-items')
+  })
+
+  it('시트는 제목과 함께 본문을 읽힌다', async () => {
+    const { wrapper } = await open('/trips/42/my-items/101')
+    await button(wrapper, '짐 삭제').trigger('click')
+    const dialog = wrapper.get('[role="dialog"]')
+    const body = wrapper.get(`#${dialog.attributes('aria-describedby')}`)
+    expect(body.text()).toContain('다른 멤버가 이미 체크했어도 함께 사라져요.')
+  })
+
+  it('지울 권한이 없으면 문구를 토스트로 띄우고 수정 화면에 남는다', async () => {
+    itemFails('delete', 403, 'FORBIDDEN', '권한이 없어요.')
+    const { router, wrapper } = await open()
+    await button(wrapper, '짐 삭제').trigger('click')
+    await button(wrapper, '지우기').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[role="status"]').text()).toBe('권한이 없어요.')
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+    expect(router.currentRoute.value.fullPath).toBe('/trips/42/my-items/201')
+  })
+
+  it('시트를 닫으면 포커스를 짐 삭제 버튼으로 돌려준다', async () => {
+    const { wrapper } = await open()
+    await button(wrapper, '짐 삭제').trigger('click')
+    expect(document.activeElement?.textContent?.trim()).toBe('취소')
+    await button(wrapper, '취소').trigger('click')
+    await flushPromises()
+    expect(document.activeElement?.textContent?.trim()).toBe('짐 삭제')
+  })
+
+  it('시트가 열린 동안 뒤 화면은 누르거나 옮겨 갈 수 없다', async () => {
+    const { wrapper } = await open()
+    await button(wrapper, '짐 삭제').trigger('click')
+    expect(wrapper.get('main').attributes('inert')).toBeDefined()
+    expect(wrapper.get('header').attributes('inert')).toBeDefined()
+  })
+
+  it('지우는 동안은 시트를 닫을 수 없다', async () => {
+    server.use(
+      http.delete('*/api/trips/:tripId/items/:itemId', async () => {
+        await delay('infinite')
+        return new HttpResponse(null, { status: 204 })
+      }),
+    )
+    const { wrapper } = await open()
+    await button(wrapper, '짐 삭제').trigger('click')
+    await button(wrapper, '지우기').trigger('click')
+    await button(wrapper, '취소').trigger('click')
+    await wrapper.get('[role="dialog"]').trigger('keydown', { key: 'Escape' })
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(true)
+    expect(button(wrapper, '취소').attributes('disabled')).toBeDefined()
+  })
+})
+
+describe('내 짐 수정 · 그 밖의 경우', () => {
+  it('서버가 입력을 거부하면 문구를 토스트로 띄우고 고치던 값을 그대로 둔다', async () => {
+    itemFails('patch', 400, 'INVALID_INPUT', '입력값을 확인해 주세요.')
+    const { router, wrapper } = await open()
+    await field(wrapper, '수량').setValue('5')
+    await button(wrapper, '저장').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[role="status"]').text()).toBe('입력값을 확인해 주세요.')
+    expect(field(wrapper, '수량').element.value).toBe('5')
+    expect(router.currentRoute.value.fullPath).toBe('/trips/42/my-items/201')
+  })
+
+  it('저장하는 동안은 짐 삭제를 누를 수 없다', async () => {
+    server.use(
+      http.patch('*/api/trips/:tripId/items/:itemId', async () => {
+        await delay('infinite')
+        return HttpResponse.json({})
+      }),
+    )
+    const { wrapper } = await open()
+    await field(wrapper, '수량').setValue('3')
+    await button(wrapper, '저장').trigger('click')
+    expect(button(wrapper, '짐 삭제').attributes('disabled')).toBeDefined()
+  })
+
+  it('공용 짐 줄은 링크가 아니다', async () => {
+    const { wrapper } = await open('/trips/42/my-items')
+    const shared = wrapper.findAll('li').find((li) => li.text().includes('110V 어댑터'))!
+    expect(shared.find('a').exists()).toBe(false)
+  })
+})
