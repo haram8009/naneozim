@@ -14,7 +14,7 @@ import org.springframework.security.web.csrf.CsrfTokenRepository;
 
 /**
  * 로그인 확인과 CSRF(ADR 0003, log 12/09). 세션 쿠키로 로그인하고, 바꾸는 요청은 XSRF-TOKEN 쿠키 값을 X-XSRF-TOKEN 헤더로 받는다.
- * openapi의 security: []인 operation만 로그인 없이 연다.
+ * openapi의 security: []인 operation과 헬스 체크(/actuator/health)만 로그인 없이 연다.
  */
 @Configuration
 class SecurityConfig {
@@ -28,6 +28,9 @@ class SecurityConfig {
                 auth.requestMatchers(GET, "/auth/kakao/login", "/auth/kakao/callback")
                     .permitAll()
                     .requestMatchers(GET, "/invites/*")
+                    .permitAll()
+                    // 배포 뒤 확인용. 명세에 없는 운영 주소
+                    .requestMatchers(GET, "/actuator/health")
                     .permitAll()
                     .requestMatchers("/error")
                     .permitAll()

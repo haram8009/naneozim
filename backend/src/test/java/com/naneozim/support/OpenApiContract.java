@@ -28,7 +28,8 @@ import org.springframework.test.web.servlet.ResultMatcher;
  *   <li>모든 operation에 공통인 오류(CSRF 403, 없는 주소·메서드 404·405, 500)는 operation마다 적지 않으므로(log 12/09) 본문이
  *       {@code ErrorResponse}인지만 본다.
  *   <li>명세에 없는 주소: 오류(401·403·404·405)만 되고 본문은 {@code ErrorResponse}다. 성공하면 틀림.
- *   <li>{@code /test-}로 시작하는 주소는 테스트에서만 쓰는 컨트롤러라 보지 않는다.
+ *   <li>{@code /test-}로 시작하는 주소는 테스트에서만 쓰는 컨트롤러라 보지 않는다. 운영 주소 {@code /actuator/health}도 명세 밖이라 보지
+ *       않는다.
  * </ul>
  *
  * <p>요청은 보지 않는다. 일부러 잘못된 요청(400, CSRF 없음)을 보내는 테스트가 있고, 지키려는 것은 서버의 응답이기 때문이다.
@@ -37,6 +38,10 @@ public final class OpenApiContract implements ResultMatcher {
 
   private static final String SPEC = "openapi.yaml";
   private static final String TEST_ONLY_PREFIX = "/test-";
+
+  /** 명세에 없는 운영 주소(프론트가 부르지 않는다). 배포 뒤 확인용 헬스 체크. */
+  private static final Set<String> OPERATIONAL_PATHS = Set.of("/actuator/health");
+
   private static final Set<Integer> COMMON_ERRORS = Set.of(403, 404, 405, 500);
   private static final Set<Integer> UNKNOWN_PATH_ERRORS = Set.of(401, 403, 404, 405);
 
@@ -60,7 +65,7 @@ public final class OpenApiContract implements ResultMatcher {
     MockHttpServletRequest request = result.getRequest();
     MockHttpServletResponse response = result.getResponse();
     String path = request.getRequestURI().substring(request.getContextPath().length());
-    if (path.startsWith(TEST_ONLY_PREFIX)) {
+    if (path.startsWith(TEST_ONLY_PREFIX) || OPERATIONAL_PATHS.contains(path)) {
       return;
     }
     int status = response.getStatus();
