@@ -8,7 +8,6 @@ import './assets/main.css'
 const app = createApp(App)
 
 app.use(createPinia())
-app.use(router)
 
 async function bootstrap() {
   if (import.meta.env.DEV && import.meta.env.VITE_API_MOCKING === 'true') {
@@ -20,6 +19,8 @@ async function bootstrap() {
       },
     })
   }
+  // 라우터는 붙이는 순간 첫 이동을 시작하고, 사이트 진입이 GET /me를 부른다. 가짜 응답이 먼저 떠 있어야 한다.
+  app.use(router)
   app.mount('#app')
 }
 
