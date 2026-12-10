@@ -18,6 +18,11 @@ export const Unassigned: Story = {
   args: { item: items[0]!, owner: { kind: 'none' } },
 }
 
+/** 담당 없음 · 챙김 (펼친 '챙긴 짐' 안) */
+export const UnassignedChecked: Story = {
+  args: { item: { ...items[0]!, checked: true }, owner: { kind: 'none' } },
+}
+
 /** 내가 가져감 · 안 챙김 */
 export const MineUnchecked: Story = {
   args: { item: items[2]!, owner: { kind: 'me', name: '시온', colorIndex: 0 } },
