@@ -2,7 +2,6 @@ plugins {
 	java
 	id("org.springframework.boot") version "4.1.3"
 	id("io.spring.dependency-management") version "1.1.7"
-	id("org.openapi.generator") version "7.28.0"
 	id("com.diffplug.spotless") version "7.0.2"
 }
 
@@ -41,38 +40,11 @@ dependencies {
 	testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 
-// openapi.yaml이 계약의 원본이다. 인터페이스와 DTO는 빌드할 때마다 여기서 만든다
-val generatedDir = layout.buildDirectory.dir("generated/openapi")
-
-openApiGenerate {
-	generatorName.set("spring")
-	inputSpec.set("$projectDir/openapi.yaml")
-	outputDir.set(generatedDir.get().asFile.path)
-	apiPackage.set("com.naneozim.openapi")
-	modelPackage.set("com.naneozim.openapi.model")
-	configOptions.set(mapOf(
-		"useSpringBoot4" to "true",
-		"useJackson3" to "true",
-		"interfaceOnly" to "true",
-		"useTags" to "true",
-		"useRecords" to "true",
-		"requestMappingMode" to "none",
-		"documentationProvider" to "none",
-		"annotationLibrary" to "none",
-		"openApiNullable" to "false",
-		"dateLibrary" to "java8",
-	))
-}
-
-sourceSets["main"].java.srcDir(generatedDir.map { it.dir("src/main/java") })
-
-tasks.compileJava { dependsOn(tasks.openApiGenerate) }
-
 tasks.withType<Test> {
 	useJUnitPlatform()
 }
 
-// 포맷은 도구로만 맞춘다(conventions 7장). 생성 코드는 build/ 아래라 대상이 아니다
+// 포맷은 도구로만 맞춘다(conventions 7장)
 spotless {
 	java {
 		target("src/**/*.java")

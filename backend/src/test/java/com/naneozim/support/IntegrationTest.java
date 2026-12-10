@@ -8,10 +8,14 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 
-// API 통합 테스트: 전체 컨텍스트 + Testcontainers PostgreSQL + MockMvc + 가짜 카카오
+// API 통합 테스트: 전체 컨텍스트 + Testcontainers PostgreSQL + MockMvc(모든 응답을 openapi.yaml과 대조) + 가짜 카카오
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)
 @SpringBootTest
 @AutoConfigureMockMvc
-@Import({TestcontainersConfiguration.class, FakeKakaoConfiguration.class})
+@Import({
+  TestcontainersConfiguration.class,
+  FakeKakaoConfiguration.class,
+  ContractConfiguration.class
+})
 public @interface IntegrationTest {}
