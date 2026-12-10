@@ -258,6 +258,16 @@ describe('내 짐 · 내 가방 칸', () => {
     expect(text).toContain('3.5 / 15 kg')
   })
 
+  it('위탁 허용량이 0kg이면 위탁 줄을 그리지 않는다', async () => {
+    const body: MyItemsResponse = mockMyItems()
+    body.baggage = { noFlight: false, cabinAllowanceG: 7000, checkedAllowanceG: 0, bagWeightG: 0 }
+    myItemsAre(body)
+    const { wrapper } = await open()
+    const text = bagCard(wrapper).text()
+    expect(text).toContain('0.6 / 7 kg')
+    expect(text).not.toContain('위탁')
+  })
+
   it('항공편 없음이면 막대 대신 한 줄을 보여 준다', async () => {
     const body: MyItemsResponse = mockMyItems()
     body.baggage = { noFlight: true, cabinAllowanceG: null, checkedAllowanceG: null, bagWeightG: 0 }

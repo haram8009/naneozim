@@ -22,7 +22,7 @@ export const Overweight: Story = {
   args: { bag: { cabinTotalG: 600, checkedTotalG: 16200, cabinOverG: 0, checkedOverG: 1200 } },
 }
 
-/** 위탁 허용량 0kg: 위탁 줄은 짐이 없어 빈 막대 */
+/** 위탁 허용량 0kg: 위탁 줄을 그리지 않는다 */
 export const ZeroCheckedAllowance: Story = {
   args: {
     baggage: { noFlight: false, cabinAllowanceG: 10000, checkedAllowanceG: 0, bagWeightG: 0 },

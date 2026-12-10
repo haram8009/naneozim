@@ -33,9 +33,9 @@ const rows = computed(() => {
       overG: bag.checkedOverG,
     },
   ]
-  // 항공편이 있으면 허용량은 둘 다 온다(api.md). 비어 온 줄은 그리지 않는다.
+  // 항공편이 있으면 허용량은 둘 다 온다(api.md). 비어 온 줄과 0kg인 줄(그 가방 없음)은 그리지 않는다.
   return lines.flatMap(({ limitG, ...line }) => {
-    if (limitG === null) return []
+    if (limitG === null || limitG === 0) return []
     return [{ ...line, limitG, percent: barPercent(line.totalG, limitG) }]
   })
 })
