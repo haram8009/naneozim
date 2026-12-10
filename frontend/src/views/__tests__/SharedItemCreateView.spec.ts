@@ -101,7 +101,7 @@ describe('공용 짐 추가', () => {
     expect(router.currentRoute.value.fullPath).toBe('/trips/42')
   })
 
-  it('NT15 넣은 무게와 위치를 함께 보낸다', async () => {
+  it('넣은 무게와 위치를 함께 보낸다', async () => {
     const bodies = capturePost()
     const { wrapper } = await open()
     await field(wrapper, '무엇을 가져가나요?').setValue('전기포트')
@@ -155,6 +155,16 @@ describe('공용 짐 추가', () => {
     await button(wrapper, '공용 짐 추가').trigger('click')
     await flushPromises()
     expect(goToLogin).toHaveBeenCalledWith('/trips/42/shared-items/new')
+  })
+
+  it('NT08 보내는 사이 방에서 나가졌으면 토스트를 띄우고 사이트 입구로 보낸다', async () => {
+    createFails(404, 'TRIP_NOT_FOUND', '여행방을 찾을 수 없어요.')
+    const { router, wrapper } = await open()
+    await field(wrapper, '무엇을 가져가나요?').setValue('전기포트')
+    await button(wrapper, '공용 짐 추가').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[role="status"]').text()).toBe('여행방을 찾을 수 없어요.')
+    await vi.waitFor(() => expect(router.currentRoute.value.name).not.toBe('shared-item-create'))
   })
 
   it('NT08 멤버가 아닌 여행방 주소로 열면 넣기 전에 토스트를 띄우고 사이트 입구로 보낸다', async () => {
