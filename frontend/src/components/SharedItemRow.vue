@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { RouterLink } from 'vue-router'
 import type { components } from '@/api/schema'
 import { formatItemWeight } from '@/utils/format'
 import plus from '@/assets/icons/plus.svg'
@@ -14,11 +15,13 @@ export type SharedItemAssignee =
 
 /**
  * 홈의 공용 짐 한 줄. Figma `List/Shared check row`(가져갈 사람 없음 · 내가 가져감)와
- * `List/Shared check row · 남의 짐`(상태 글자). 체크(S8)와 담당자 시트(S6)는 그 이슈에서 붙인다.
+ * `List/Shared check row · 남의 짐`(상태 글자). 이름을 누르면 공용 짐 수정이 열린다(log 12/03 '홈의 공용 짐').
+ * 체크(S8)와 담당자 시트(S6)는 그 이슈에서 붙인다.
  */
 const props = defineProps<{
   item: components['schemas']['ItemResponse']
   assignee: SharedItemAssignee
+  tripId: number
 }>()
 
 const weight = computed(() => formatItemWeight(props.item))
@@ -34,7 +37,10 @@ const sub = computed(() => {
   <li class="flex min-h-16 items-center gap-3 py-2">
     <!-- 남의 짐은 상자를 숨기되 자리는 남겨 이름 줄을 맞춘다. -->
     <ItemCheckBox :checked="item.checked" :class="assignee.kind === 'other' && 'invisible'" />
-    <span class="flex min-w-0 flex-1 flex-col">
+    <RouterLink
+      :to="{ name: 'shared-item-edit', params: { tripId, itemId: item.id } }"
+      class="flex min-h-11 min-w-0 flex-1 flex-col justify-center"
+    >
       <span
         class="text-16 font-bold wrap-break-word"
         :class="item.checked ? 'text-muted' : 'text-ink'"
@@ -46,7 +52,7 @@ const sub = computed(() => {
       <span v-if="assignee.kind !== 'other'" class="sr-only">
         {{ item.checked ? '챙김' : '아직 안 챙김' }}
       </span>
-    </span>
+    </RouterLink>
     <span v-if="assignee.kind === 'none'" class="relative size-6.5 shrink-0 text-muted">
       <svg class="size-6.5" viewBox="0 0 26 26" aria-hidden="true">
         <circle

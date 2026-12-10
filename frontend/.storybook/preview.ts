@@ -13,6 +13,7 @@ const router = createRouter({
     { path: '/trips/:tripId/my-items/:itemId', name: 'my-item-edit', component: empty },
     { path: '/trips/:tripId/expenses', name: 'expenses', component: empty },
     { path: '/trips/:tripId/shared-items/new', name: 'shared-item-create', component: empty },
+    { path: '/trips/:tripId/shared-items/:itemId', name: 'shared-item-edit', component: empty },
   ],
 })
 

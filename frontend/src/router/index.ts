@@ -58,6 +58,11 @@ export function createAppRouter(history: RouterHistory) {
         component: () => import('@/views/SharedItemCreateView.vue'),
       },
       {
+        path: '/trips/:tripId(\\d+)/shared-items/:itemId(\\d+)',
+        name: 'shared-item-edit',
+        component: () => import('@/views/SharedItemEditView.vue'),
+      },
+      {
         path: '/invites/:token',
         name: 'invite-preview',
         component: () => import('@/views/InvitePreviewView.vue'),
