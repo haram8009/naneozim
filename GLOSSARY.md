@@ -83,6 +83,11 @@ _Avoid_: 항목, 물품, 아이템
 _English_: `CatalogItem` (별칭 `CatalogAlias`)
 _Avoid_: 물품, 카테고리
 
+**기본 목록**:
+여행방을 만들거나 멤버가 참여할 때 노선(국내/국제)과 박 수에 맞춰 만들어 주는 **짐**들. 틀은 기준 데이터로 둔다.
+_English_: `PackingTemplate` (틀 한 줄)
+_Avoid_: 템플릿, 추천 목록
+
 **분류**:
 **짐**이 누구의 몫인지를 나타내는 값. **공용 짐**, **필수 짐**, **개인 짐** 중 하나다.
 _English_: `category` (`SHARED` / `REQUIRED` / `PERSONAL`)
