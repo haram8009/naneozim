@@ -2,6 +2,7 @@
 
 naneozim에서 정한 것을 날짜순으로 모은 곳이다. **제품·화면 결정의 원본은 이 문서 하나다.** PRD, 스토리, 테스트, Figma 작업 지도는 결정을 다시 적지 않고 여기를 가리킨다.
 
+- 프론트 안에서 끝나는 결정(개발 환경, 빌드, CI, 코드 구조)은 [프론트 결정 기록](fe_log.md)에 쓴다.
 - 되돌리기 어렵고 이유가 길게 필요한 결정은 [ADR](adr/)로 쓰고, 여기에는 한 줄과 링크만 남긴다.
 - 새 결정은 해당 날짜 표에 한 줄 추가한다. 날짜 표가 없으면 맨 아래에 만든다.
 - 결정이 바뀌면 옛 줄은 지우지 않고 끝에 `→ MM/DD에 바뀜`을 붙이고, 새 날짜 표에 새 줄을 쓴다. 취소선은 쓰지 않는다.
@@ -221,9 +222,13 @@ naneozim에서 정한 것을 날짜순으로 모은 곳이다. **제품·화면 
 | API 주소 접두어 | `/api`만 쓰고 버전(`v1`)은 붙이지 않는다. 클라이언트가 같은 도메인의 웹앱 하나뿐이라 버전을 나눌 일이 없다. 머지된 명세에 컨벤션을 맞춘다 | [conventions.md](../plan/conventions.md) 5장 |
 | 하네스 검토 지적 | 검증된 지적은 에이전트가 자동으로 고치고 최대 2번까지 한다. 그래도 남으면 PR 본문에 적는다 | [agent-harness.md](../plan/agent-harness.md) |
 | 하네스 동시 실행 | 처음엔 이슈 하나씩 돌린다. 흐름이 안정되면 Orca orchestration으로 여러 이슈를 worktree마다 돌린다 | [agent-harness.md](../plan/agent-harness.md) |
-| 하네스 범위 | 백엔드용으로 `backend/` 아래에 둔다. 프론트는 필요하면 이를 참고해 따로 만든다 | [agent-harness.md](../plan/agent-harness.md) |
-| 하네스 검토자 | 명세 reviewer와 권한·동시성 reviewer 두 개로 둔다. 권한과 동시성은 둘 다 필수 API 테스트를 보는 일이라 하나로 합친다. 나머지 구성(planner, implementer)은 그대로 | [agent-harness.md](../plan/agent-harness.md) |
 | 로고 | B안 ㄴ+ㄴ=짐: 나·너의 ㄴ 두 개(ink·sky)가 맞물려 상자 하나. 앱 바는 마크 + '나너짐', 앱 아이콘·파비콘은 brand 바탕에 paper·sky. 지금 임시 로고(알약 두 개)와 A·C·D·E안은 쓰지 않는다 | figma-map 컴포넌트, `docs/design/brand/` |
+| 하네스 범위 | 백엔드용으로 `backend/` 아래에 둔다. 프론트는 필요하면 이를 참고해 따로 만든다 | [agent-harness.md](../plan/agent-harness.md) | → 12/09에 바뀜
+| 하네스 검토자 | 명세 reviewer와 권한·동시성 reviewer 두 개로 둔다. 권한과 동시성은 둘 다 필수 API 테스트를 보는 일이라 하나로 합친다. 나머지 구성(planner, implementer)은 그대로 | [agent-harness.md](../plan/agent-harness.md) | → 12/09에 바뀜
+| 하네스 구성 | 규칙 파일(`backend/CLAUDE.md`) + 단계 스킬 다섯 개(be-plan, be-tdd, be-review, be-verify, be-pr) + 이를 순서대로 부르는 묶음 스킬 `/issue`. 단계 스킬은 메인 세션에서 돌고 따로도 쓴다. 검토만 하위 에이전트 2개(명세 / 권한과 동시성)로 둔다. planner·implementer 에이전트는 두지 않는다 | [agent-harness.md](../plan/agent-harness.md) |
+| 하네스 맡기기 | 흐름 전체를 다른 세션 하나(Orca 워커나 `claude -p`, worktree마다)에 맡길 수 있다. 정할 것이 없으면 PR 초안까지 멈추지 않는다. 하위 에이전트로는 맡기지 않는다(검토 에이전트를 못 만든다) | [agent-harness.md](../plan/agent-harness.md) |
+| 하네스 위치 | 규칙(`backend/CLAUDE.md`)과 쓰는 법(`backend/README.md`)은 `backend/`에, 스킬·에이전트·hook은 루트 `.claude/`에 `be-` 접두어로(묶음은 `/be-issue`). 하위 폴더의 `.claude/`는 그 폴더에서 열 때만 읽혀 루트 세션과 Orca 워커가 못 찾는다(12/09 확인) | [agent-harness.md](../plan/agent-harness.md), [backend/README.md](../../backend/README.md) |
+| 프론트 하네스 | 백엔드와 같은 모양으로 만든다. 규칙 `frontend/CLAUDE.md`, 루트 `.claude/`에 `fe-` 접두어로 단계 스킬 다섯 개(fe-plan, fe-tdd, fe-review, fe-verify, fe-pr)와 묶음 `/fe-issue`, `/fe-next`, 검토 에이전트 2개(`fe-reviewer-contract` API 계약 / `fe-reviewer-ui` 화면), hook `fe-guard.mjs`(Node). 짝 [BE] 이슈는 선행이 아니고 MSW로 먼저 만든다. `[확정]`이 아닌 화면은 만들지 않고 멈춘다. 확인은 360px 브라우저 캡처로 하고 캡처는 커밋하지 않는다 | [agent-harness.md](../plan/agent-harness.md#프론트), [frontend/README.md](../../frontend/README.md) |
 
 ## 기술 결정 (ADR)
 

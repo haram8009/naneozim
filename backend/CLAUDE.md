@@ -1,0 +1,49 @@
+# backend
+
+Spring Boot 4.1 · Java 21 · Gradle(Kotlin DSL). 루트 `CLAUDE.md`와 [협업 컨벤션](../docs/plan/conventions.md)을 함께 따른다. 여기에는 백엔드 코드를 쓸 때 매번 필요한 것만 둔다. 이슈 작업 흐름은 [에이전트 하네스](../docs/plan/agent-harness.md)(`/be-issue <번호>`)를 따른다.
+
+## 계약
+
+- **`openapi.yaml`이 API 계약이다.** 인터페이스·DTO는 빌드할 때 `build/generated/openapi`에 생성된다(`com.naneozim.openapi`, `…openapi.model`). 생성 코드는 고치지 않고 커밋하지 않는다.
+- 컨트롤러는 생성된 `XxxApi` 인터페이스를 구현한다. 아직 구현하지 않은 메서드는 기본 구현(501)으로 남는다.
+- 명세를 바꿔야 하면 혼자 바꾸지 않는다. 프론트와의 계약이라 [결정 대기](../docs/decisions/open.md)에 쓰고 묻는다.
+- 주소는 `/api`(`server.servlet.context-path`)이고 버전은 붙이지 않는다.
+
+## 구조
+
+- 패키지는 도메인별, 안에 `api` / `application` / `domain` / `infra`. 의존 방향은 [ADR 0007](../docs/decisions/adr/0007-package-dependency-direction.md)을 따른다.
+- 엔티티를 응답으로 내보내지 않는다. 응답은 보는 멤버 기준으로 `view`의 조립기에서 만든다([ADR 0004](../docs/decisions/adr/0004-viewer-scoped-responses.md)). 남의 비공개 짐은 쿼리 단계에서 합계만 가져온다.
+- `@Transactional`은 `application` 계층에만 둔다. 컨트롤러에 붙이지 않는다.
+- 짐은 분류와 관계없이 `item` 테이블 하나다([ADR 0006](../docs/decisions/adr/0006-single-item-table.md)).
+
+## 오류
+
+- 모든 4xx·5xx는 `{ code, message, latest? }`. `code`는 `ErrorCode` enum(명세의 14개)만 쓴다. 목록과 경우별 message는 [api.md 오류 코드](../docs/plan/api.md#오류-코드).
+- 멤버가 아닌 방, 남의 개인 짐은 **404**(없는 것과 같은 응답). 보이지만 권한이 없으면 **403**.
+- 동시 수정 충돌은 409와 `latest`. 짐·지출은 `version`(낙관적 락), 참여는 `trip` 행 잠금, 지출 등록은 `Idempotency-Key` UNIQUE.
+
+## DB
+
+- 스키마는 Flyway로만 바꾼다. `V<번호>__<설명>.sql`. **`main`에 들어간 마이그레이션은 고치지 않고** 새 번호로 덧붙인다.
+- 테이블·컬럼은 snake_case 단수형. 제약과 컬럼은 [데이터 모델](../docs/plan/data-model.md).
+- 무게는 g 정수, 금액은 원 단위 `long`, 날짜는 `DATE`, 시각은 `timestamptz`, 오늘은 Asia/Seoul.
+
+## 테스트
+
+- Testcontainers PostgreSQL로 돌린다. 반드시 지킬 기준(담당자 중복 없음, 비공개 정보 0건, 정산 차액 합계 0, 지출 중복 없음)을 건드리면 [필수 API 테스트](../docs/plan/api.md#필수-api-테스트)가 있어야 한다.
+- 테스트 이름은 한국어로 결과를 쓴다: `담당자를_동시에_정하면_한_명만_성공한다()`. 시나리오가 있으면 `@DisplayName("NT33 …")`.
+- 버그를 고치면 재현 테스트를 같이 넣는다.
+
+## 커밋·PR
+
+- 브랜치 `<종류>/<스토리>-<설명>`(예: `feat/s5-item-api`), 커밋 `feat(be): …` 한국어 50자 안, 한 커밋에 한 이유. 포맷 변경과 기능 변경을 섞지 않는다.
+- PR은 400줄 이하(생성 코드·마이그레이션 데이터 제외). **PR은 사람이 읽고 올린다.** 에이전트는 초안까지 만들고 멈춘다.
+- 처음 만드는 엔티티의 영어 이름은 [GLOSSARY](../GLOSSARY.md)에 함께 적는다.
+
+## 명령
+
+```bash
+./gradlew compileJava   # openapi.yaml에서 코드 생성 + 컴파일
+./gradlew test
+./gradlew bootRun       # http://localhost:8080/api
+```
