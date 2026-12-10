@@ -18,10 +18,10 @@ Spring Boot 4.1 · Java 21 · Gradle(Kotlin DSL). 루트 `CLAUDE.md`와 [협업 
 
 ## 오류
 
-- 모든 4xx·5xx는 `{ code, message, latest? }`. `latest`의 타입은 409 operation마다 명세에 있다(`ItemConflictResponse` 등). `code`는 `ErrorCode` enum(명세의 16개)만 쓴다. 목록과 경우별 message는 [api.md 오류 코드](../docs/plan/api.md#오류-코드).
+- 모든 4xx·5xx는 `{ code, message }`. 409 중 일부만 `latest`를 더하고, 그 타입은 operation마다 명세에 있다(`ItemConflictResponse` 등). `code`는 `ErrorCode` enum(명세의 16개)만 쓴다. 목록과 경우별 message는 [api.md 오류 코드](../docs/plan/api.md#오류-코드).
 - 멤버가 아닌 방, 남의 개인 짐은 **404**(없는 것과 같은 응답). 보이지만 권한이 없으면 **403**.
 - 동시 수정 충돌은 409와 `latest`. 짐·지출은 `version`(낙관적 락), 참여는 `trip` 행 잠금, 지출 등록은 `Idempotency-Key` UNIQUE.
-- 오류는 `ApiException.of`·`withMessage`·`conflict`로 던진다. DB 제약·락 예외(UNIQUE 위반, `@Version` 충돌)는 `application`에서 `ApiException`으로 바꾼다. 새면 500 `INTERNAL_ERROR`가 된다. 이 예외는 커밋할 때 메서드 밖에서 나므로 try 안에서 `flush`하거나 `version`을 직접 비교한다. PostgreSQL은 제약 위반 뒤 그 트랜잭션에서 다시 읽을 수 없으니, 중복 키는 `INSERT … ON CONFLICT DO NOTHING` 뒤 조회한다. `latest`에는 조립기가 만든 응답 DTO만 넣는다.
+- 오류는 `ApiException.of`·`withMessage`·`conflict`로 던진다. DB 제약·락 예외(UNIQUE 위반, `@Version` 충돌)는 `application`에서 `ApiException`으로 바꾼다. 새면 500 `INTERNAL_ERROR`가 된다. 이 예외는 커밋할 때 메서드 밖에서 나므로 try 안에서 `flush`하거나 `version`을 직접 비교한다. PostgreSQL은 제약 위반 뒤 그 트랜잭션에서 다시 읽을 수 없으니, 중복 키는 `INSERT … ON CONFLICT DO NOTHING` 뒤 조회한다. `latest`에는 조립기가 부른 사람 기준으로 만든 응답 DTO만 넣고, 권한 검사(남의 짐·비멤버 404, 담당자 아님 403) 뒤에 `version`을 비교한다. 순서가 바뀌면 409의 `latest`로 비공개 짐이 샌다(ADR 0004).
 
 ## DB
 
