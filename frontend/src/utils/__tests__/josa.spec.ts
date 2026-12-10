@@ -1,0 +1,20 @@
+import { describe, expect, it } from 'vitest'
+import { withObjectParticle } from '../josa'
+
+describe('withObjectParticle', () => {
+  it('받침이 있으면 을, 없으면 를을 붙인다', () => {
+    expect(withObjectParticle('여권')).toBe('여권을')
+    expect(withObjectParticle('우산')).toBe('우산을')
+    expect(withObjectParticle('헤어드라이어')).toBe('헤어드라이어를')
+  })
+
+  it('숫자와 영문으로 끝나면 읽는 소리로 고른다', () => {
+    expect(withObjectParticle('보조배터리 10000mAh')).toBe('보조배터리 10000mAh를')
+    expect(withObjectParticle('110V')).toBe('110V를')
+    expect(withObjectParticle('충전기 1')).toBe('충전기 1을')
+    expect(withObjectParticle('충전기 2')).toBe('충전기 2를')
+    expect(withObjectParticle('USB-C 케이블')).toBe('USB-C 케이블을')
+    expect(withObjectParticle('충전기 USB')).toBe('충전기 USB를')
+    expect(withObjectParticle('HDMI 케이블 1m')).toBe('HDMI 케이블 1m을')
+  })
+})

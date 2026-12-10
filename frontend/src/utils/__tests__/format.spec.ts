@@ -1,5 +1,36 @@
 import { describe, expect, it } from 'vitest'
-import { formatItemWeight, formatKg, formatTripDates } from '../format'
+import { formatItemWeight, formatKg, formatTripDates, gramsFromKgInput, kgInput } from '../format'
+
+describe('kgInput', () => {
+  it('그램을 무게 칸에 넣을 kg 글자로 바꾼다', () => {
+    expect(kgInput(200)).toBe('0.2')
+    expect(kgInput(2000)).toBe('2')
+    expect(kgInput(1250)).toBe('1.25')
+  })
+
+  it('무게를 모르면 빈칸이다', () => {
+    expect(kgInput(null)).toBe('')
+  })
+})
+
+describe('gramsFromKgInput', () => {
+  it('kg 글자를 그램 정수로 바꾼다', () => {
+    expect(gramsFromKgInput('0.2')).toBe(200)
+    expect(gramsFromKgInput(' 1.25 ')).toBe(1250)
+    expect(gramsFromKgInput('0')).toBe(0)
+    expect(gramsFromKgInput('0.0005')).toBe(1)
+  })
+
+  it('빈칸은 null이다', () => {
+    expect(gramsFromKgInput('')).toBeNull()
+    expect(gramsFromKgInput('  ')).toBeNull()
+  })
+
+  it('숫자가 아니거나 0보다 작으면 NaN이다', () => {
+    expect(gramsFromKgInput('abc')).toBeNaN()
+    expect(gramsFromKgInput('-1')).toBeNaN()
+  })
+})
 
 describe('formatKg', () => {
   it('그램을 소수 한 자리 kg로 바꾼다', () => {
