@@ -27,6 +27,7 @@
 | 12/18 화면 흐름과 빈 단계 | [design/flows.md](design/flows.md) |
 | 화면 점검 기록 | [design/critique/](design/critique/) |
 | 프로토타입 | [design/prototypes/](design/prototypes/) |
+| 로고·앱 아이콘·파비콘 파일 | [design/brand/](design/brand/) |
 | 지난 분석·백업 (읽기만) | [archive/](archive/) |
 
 `PRODUCT.md`와 `GLOSSARY.md`는 impeccable·domain-modeling 스킬이 저장소 루트에서 찾으므로 루트에 둔다.
