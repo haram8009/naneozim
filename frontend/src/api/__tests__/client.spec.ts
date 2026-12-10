@@ -30,7 +30,11 @@ describe('call', () => {
     )
     const error = await call(api.GET('/me')).catch((e: unknown) => e)
     expect(error).toBeInstanceOf(ApiError)
-    expect(error).toMatchObject({ status: 401, code: 'UNAUTHENTICATED', message: '로그인이 필요해요.' })
+    expect(error).toMatchObject({
+      status: 401,
+      code: 'UNAUTHENTICATED',
+      message: '로그인이 필요해요.',
+    })
   })
 
   it('409의 latest를 그대로 넘긴다', async () => {
@@ -38,7 +42,12 @@ describe('call', () => {
     server.use(
       http.get('*/api/me', () =>
         HttpResponse.json(
-          { code: 'ITEM_VERSION_CONFLICT', message: '다른 멤버가 먼저 바꿨어요.', latest } satisfies ErrorResponse,
+          {
+            code: 'ITEM_VERSION_CONFLICT',
+            message: '다른 멤버가 먼저 바꿨어요.',
+            // 명세의 latest는 속성 없는 object라 생성 타입이 빈 객체만 받는다
+            latest: latest as unknown as ErrorResponse['latest'],
+          } satisfies ErrorResponse,
           { status: 409 },
         ),
       ),
@@ -60,7 +69,11 @@ describe('call', () => {
   it('네트워크가 끊기면 INTERNAL_ERROR와 다시 시도 안내를 준다', async () => {
     server.use(http.get('*/api/me', () => HttpResponse.error()))
     const error = await call(api.GET('/me')).catch((e: unknown) => e)
-    expect(error).toMatchObject({ status: 0, code: 'INTERNAL_ERROR', message: '잠시 후 다시 시도해 주세요.' })
+    expect(error).toMatchObject({
+      status: 0,
+      code: 'INTERNAL_ERROR',
+      message: '잠시 후 다시 시도해 주세요.',
+    })
   })
 })
 
@@ -94,6 +107,8 @@ describe('CSRF 헤더', () => {
 
 describe('loginUrl', () => {
   it('돌아올 경로를 redirect로 담은 카카오 로그인 주소를 만든다', () => {
-    expect(loginUrl('/invites/abc?x=1')).toBe('/api/auth/kakao/login?redirect=%2Finvites%2Fabc%3Fx%3D1')
+    expect(loginUrl('/invites/abc?x=1')).toBe(
+      '/api/auth/kakao/login?redirect=%2Finvites%2Fabc%3Fx%3D1',
+    )
   })
 })
