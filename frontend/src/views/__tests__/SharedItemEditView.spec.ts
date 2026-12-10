@@ -222,6 +222,30 @@ describe('공용 짐 위치 칸', () => {
     await radio(wrapper, '위탁').setValue(true)
     expect(radio(wrapper, '몸에 지님').element.checked).toBe(false)
   })
+
+  it('몸에 지님 짐을 위탁으로 바꿔 저장하면 위치만 보낸다', async () => {
+    homeIs((home) => {
+      home.sharedItems[3]!.location = 'ON_BODY'
+    })
+    const bodies = capturePatch()
+    const { wrapper } = await open()
+    await radio(wrapper, '위탁').setValue(true)
+    await button(wrapper, '저장하기')!.trigger('click')
+    await flushPromises()
+    expect(bodies).toEqual([{ version: 0, location: 'CHECKED' }])
+  })
+
+  it('몸에 지님 짐의 무게만 바꾸면 위치는 보내지 않는다', async () => {
+    homeIs((home) => {
+      home.sharedItems[3]!.location = 'ON_BODY'
+    })
+    const bodies = capturePatch()
+    const { wrapper } = await open()
+    await field(wrapper, '무게 (kg)').setValue('1')
+    await button(wrapper, '저장하기')!.trigger('click')
+    await flushPromises()
+    expect(bodies).toEqual([{ version: 0, weightG: 1000 }])
+  })
 })
 
 describe('공용 짐 삭제', () => {
