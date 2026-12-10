@@ -261,6 +261,7 @@ naneozim에서 정한 것을 날짜순으로 모은 곳이다. **제품·화면 
 | 없는 여행방 | 멤버가 아닌 여행방(404 `TRIP_NOT_FOUND`)을 열면 서버 문구를 토스트로 띄우고 사이트 입구(`/`)로 보낸다 | flows |
 | 이미 지워진 짐 | 짐을 고치거나 지울 때 404 `ITEM_NOT_FOUND`면 서버 문구를 토스트로 띄우고 연 목록(홈이나 내 짐)으로 돌아간다 | flows |
 | 409 응답의 `latest` 타입 | 공통 `ErrorResponse`는 `code`·`message`만 둔다. 409는 operation마다 응답을 나눈다: 짐(`updateItem`·`checkItem`·`assignItem`·`createExpense`)은 `ItemConflictResponse`(`latest?: Item`), 지출 수정은 `ExpenseConflictResponse`(`latest?: Expense`), 확정은 `ConfirmationBlockedResponse`(`latest: ConfirmIssue[]` 필수), 참여는 `latest` 없음. 확정 막힘도 필드 이름은 `latest`(명세·서버를 따름). 공용 짐 체크의 `SHARED_ITEM_ASSIGNEE_CONFLICT`와 구매 지출 등록의 `ITEM_VERSION_CONFLICT`도 `latest`에 최신 짐을 준다(#55) | [openapi.yaml](../../backend/openapi.yaml), [api.md](../plan/api.md), [conventions.md](../plan/conventions.md) §5, `backend/CLAUDE.md` |
+| 내 짐 화면 범위 | S5의 내 짐 · 종류별은 '내 가방' 칸(막대, 허용량 없음 칸)을 응답의 `bag`·`baggage`로 그리고, '허용량 수정 ›'·'허용량 넣기'는 S18에서 누르게 한다. '확정 전'·'확정함' 칩은 `confirmedAt`으로 그린다. 종류별/가방별 칩과 '목록 확정' 버튼은 S19에서 붙인다 | GitHub #16 |
 
 ## 기술 결정 (ADR)
 

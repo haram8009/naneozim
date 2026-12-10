@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatKg, formatTripDates } from '../format'
+import { formatItemWeight, formatKg, formatTripDates } from '../format'
 
 describe('formatKg', () => {
   it('그램을 소수 한 자리 kg로 바꾼다', () => {
@@ -11,6 +11,17 @@ describe('formatKg', () => {
   it('딱 떨어지면 소수점을 쓰지 않는다', () => {
     expect(formatKg(1000)).toBe('1 kg')
     expect(formatKg(0)).toBe('0 kg')
+  })
+})
+
+describe('formatItemWeight', () => {
+  it('어림값이면 앞에 예상을 붙인다', () => {
+    expect(formatItemWeight({ weightG: 1400, weightEstimated: true })).toBe('예상 1.4 kg')
+    expect(formatItemWeight({ weightG: 1400, weightEstimated: false })).toBe('1.4 kg')
+  })
+
+  it('무게를 모르면 null이다', () => {
+    expect(formatItemWeight({ weightG: null, weightEstimated: true })).toBeNull()
   })
 })
 
