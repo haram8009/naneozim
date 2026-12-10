@@ -31,6 +31,27 @@ function homeFails(status: number, code: string, message: string) {
   )
 }
 
+/** 방마다 목적지가 다른 홈 응답. 1번 방은 늦게 온다. */
+function homesByTrip(failTripId?: number) {
+  server.use(
+    http.get('*/api/trips/:tripId', async ({ params }) => {
+      const id = Number(params.tripId)
+      if (id === failTripId)
+        return HttpResponse.json(
+          { code: 'INTERNAL_ERROR', message: '잠시 후 다시 시도해 주세요.' },
+          { status: 500 },
+        )
+      if (id === 1) await delay(30)
+      const { mockTripHome } = await import('@/mocks/handlers')
+      const home = mockTripHome(id)
+      return HttpResponse.json({
+        ...home,
+        trip: { ...home.trip, destination: id === 1 ? '오사카' : '도쿄' },
+      })
+    }),
+  )
+}
+
 describe('여행방 홈', () => {
   it('여행 이름, 날짜와 인원, D-day를 보여 준다', async () => {
     const { wrapper } = await open('/trips/42')
@@ -71,5 +92,28 @@ describe('여행방 홈', () => {
     const { wrapper, router } = await open('/trips/42')
     expect(wrapper.get('[role="status"]').text()).toBe('잠시 후 다시 시도해 주세요.')
     expect(router.currentRoute.value.fullPath).toBe('/trips/42')
+  })
+
+  it('다른 방으로 옮기면 앞 방 응답이 늦게 와도 지금 방을 보여 준다', async () => {
+    homesByTrip()
+    const router = createAppRouter(createMemoryHistory())
+    wrapper = mount(App, { global: { plugins: [createPinia(), router] }, attachTo: document.body })
+    void router.push('/trips/1')
+    await router.isReady()
+    await router.push('/trips/2')
+    await new Promise((r) => setTimeout(r, 60))
+    await flushPromises()
+    expect(wrapper.text()).toContain('도쿄 여행')
+    expect(wrapper.text()).not.toContain('오사카 여행')
+  })
+
+  it('다른 방을 불러오다 실패하면 앞 방 카드를 남기지 않는다', async () => {
+    homesByTrip(2)
+    const { router, wrapper } = await open('/trips/1')
+    await vi.waitFor(() => expect(wrapper.text()).toContain('오사카 여행'))
+    await router.push('/trips/2')
+    await flushPromises()
+    expect(wrapper.get('[role="status"]').text()).toBe('잠시 후 다시 시도해 주세요.')
+    expect(wrapper.text()).not.toContain('오사카 여행')
   })
 })
