@@ -32,6 +32,9 @@ class SecurityConfig {
                     // 배포 뒤 확인용. 명세에 없는 운영 주소
                     .requestMatchers(GET, "/actuator/health")
                     .permitAll()
+                    // 그 밖의 actuator(구성 요소별 health 포함)는 로그인해도 막는다
+                    .requestMatchers("/actuator/**")
+                    .denyAll()
                     .requestMatchers("/error")
                     .permitAll()
                     .anyRequest()
