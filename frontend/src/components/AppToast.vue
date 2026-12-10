@@ -4,9 +4,23 @@ defineProps<{ message: string | null }>()
 
 <template>
   <!-- 알림 영역은 늘 두어야 스크린 리더가 새 문구를 읽는다. -->
-  <div role="status" class="pointer-events-none fixed inset-x-0 bottom-6 flex justify-center px-4">
-    <p v-if="message" class="max-w-md rounded-md bg-toast px-4 py-3 text-14 text-on-toast">
-      {{ message }}
-    </p>
+  <div
+    role="status"
+    class="pointer-events-none fixed inset-x-safe-4 bottom-safe-6 flex justify-center"
+  >
+    <!-- Figma Toast: 나타날 땐 280ms ease-out으로 8px 올라오고, 사라질 땐 180ms. -->
+    <Transition
+      enter-active-class="transition duration-280 ease-out motion-reduce:transition-none"
+      enter-from-class="translate-y-2 opacity-0"
+      leave-active-class="transition duration-180 ease-in motion-reduce:transition-none"
+      leave-to-class="opacity-0"
+    >
+      <p
+        v-if="message"
+        class="flex min-h-12 w-full max-w-md items-center rounded-md bg-toast px-4 py-3.5 text-14 font-medium text-on-toast"
+      >
+        {{ message }}
+      </p>
+    </Transition>
   </div>
 </template>

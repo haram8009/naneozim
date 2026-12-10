@@ -9,6 +9,15 @@ describe('useToastStore', () => {
   })
   afterEach(() => vi.useRealTimers())
 
+  it('Figma Toast대로 2.2초 동안 보인다', () => {
+    const toast = useToastStore()
+    toast.show('저장했어요.')
+    vi.advanceTimersByTime(2199)
+    expect(toast.message).toBe('저장했어요.')
+    vi.advanceTimersByTime(1)
+    expect(toast.message).toBeNull()
+  })
+
   it('문구를 띄웠다가 정한 시간이 지나면 지운다', () => {
     const toast = useToastStore()
     toast.show('저장했어요.')

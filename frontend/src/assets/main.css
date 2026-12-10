@@ -76,6 +76,19 @@
   --text-40--letter-spacing: -0.03em;
 }
 
+/*
+ * 기기의 홈 막대·둥근 모서리(safe area)만큼 더 띄운다. 화면 아래·옆에 붙는 것(토스트 등)에 쓴다.
+ * index.html의 viewport-fit=cover가 있어야 env() 값이 생기고, safe area가 없는 기기에서는 0이라 bottom-6·inset-x-4와 같다.
+ */
+@utility bottom-safe-6 {
+  bottom: calc(--spacing(6) + env(safe-area-inset-bottom));
+}
+
+@utility inset-x-safe-4 {
+  left: calc(--spacing(4) + env(safe-area-inset-left));
+  right: calc(--spacing(4) + env(safe-area-inset-right));
+}
+
 @layer base {
   :root {
     color: var(--color-ink);
