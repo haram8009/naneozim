@@ -10,6 +10,8 @@ import { server } from '@/mocks/server'
 import { goToLogin } from '@/router/goToLogin'
 
 type CreateTripRequest = components['schemas']['CreateTripRequest']
+type CreateTripResponse = components['schemas']['CreateTripResponse']
+type ErrorResponse = components['schemas']['ErrorResponse']
 
 vi.mock('@/router/goToLogin', () => ({ goToLogin: vi.fn<(path: string) => void>() }))
 
@@ -62,7 +64,9 @@ async function fill(w: VueWrapper) {
   await input(w, '여행방에서 쓸 내 이름').setValue(' 시온')
 }
 
-function capturePost(respond = () => HttpResponse.json({ tripId: 7 }, { status: 201 })) {
+function capturePost(
+  respond = () => HttpResponse.json({ tripId: 7 } satisfies CreateTripResponse, { status: 201 }),
+) {
   const bodies: CreateTripRequest[] = []
   server.use(
     http.post('*/api/trips', async ({ request }) => {
@@ -159,7 +163,7 @@ describe('여행방 만들기', () => {
       http.post('*/api/trips', async ({ request }) => {
         bodies.push((await request.json()) as CreateTripRequest)
         await delay(50)
-        return HttpResponse.json({ tripId: 7 }, { status: 201 })
+        return HttpResponse.json({ tripId: 7 } satisfies CreateTripResponse, { status: 201 })
       }),
     )
     const { w } = await open()
@@ -173,7 +177,10 @@ describe('여행방 만들기', () => {
   it('서버가 입력을 거절하면 문구를 토스트로 띄우고 다시 누를 수 있다', async () => {
     capturePost(() =>
       HttpResponse.json(
-        { code: 'INVALID_INPUT', message: '지난 날짜는 출발일로 고를 수 없어요.' },
+        {
+          code: 'INVALID_INPUT',
+          message: '지난 날짜는 출발일로 고를 수 없어요.',
+        } satisfies ErrorResponse,
         { status: 400 },
       ),
     )
@@ -188,7 +195,10 @@ describe('여행방 만들기', () => {
 
   it('로그인하지 않았으면 이 화면으로 돌아오게 로그인으로 보낸다', async () => {
     capturePost(() =>
-      HttpResponse.json({ code: 'UNAUTHENTICATED', message: '로그인해 주세요.' }, { status: 401 }),
+      HttpResponse.json(
+        { code: 'UNAUTHENTICATED', message: '로그인해 주세요.' } satisfies ErrorResponse,
+        { status: 401 },
+      ),
     )
     const { w } = await open()
     await fill(w)
