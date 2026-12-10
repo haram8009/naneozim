@@ -49,7 +49,11 @@ describe('AppSegment', () => {
 
   it('안내 글이 있으면 칸 아래에 보인다', () => {
     const w = mount(AppSegment, {
-      props: { label: '국내와 국제 중 어디인가요?', options, hint: '짐 목록과 반입 기준이 달라져요.' },
+      props: {
+        label: '국내와 국제 중 어디인가요?',
+        options,
+        hint: '짐 목록과 반입 기준이 달라져요.',
+      },
     })
     expect(w.text()).toContain('짐 목록과 반입 기준이 달라져요.')
   })

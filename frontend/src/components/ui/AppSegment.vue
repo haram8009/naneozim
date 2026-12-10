@@ -24,13 +24,9 @@ const name = useId()
         :key="option.value"
         class="flex h-11 min-w-0 flex-1 cursor-pointer items-center justify-center rounded-sm text-16 font-bold text-ink-2 active:bg-line has-checked:bg-paper has-checked:text-ink has-checked:shadow-segment has-checked:active:bg-surface has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand has-disabled:cursor-default has-disabled:text-muted"
       >
-        <input
-          v-model="model"
-          type="radio"
-          :name="name"
-          :value="option.value"
-          class="sr-only"
-        />{{ option.label }}
+        <input v-model="model" type="radio" :name="name" :value="option.value" class="sr-only" />{{
+          option.label
+        }}
       </label>
     </div>
     <p v-if="hint" class="pt-2 text-14 text-muted">{{ hint }}</p>
