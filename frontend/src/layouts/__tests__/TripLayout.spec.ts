@@ -3,6 +3,7 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia } from 'pinia'
 import { createMemoryHistory } from 'vue-router'
 import App from '@/App.vue'
+import AppToast from '@/components/AppToast.vue'
 import { createAppRouter } from '@/router'
 
 let wrapper: VueWrapper | undefined
@@ -49,5 +50,13 @@ describe('여행방 아래 탭', () => {
   it('여행방 만들기처럼 여행방 밖 화면에는 탭이 없다', async () => {
     const { wrapper } = await open('/trips/new')
     expect(wrapper.find('nav[aria-label="여행방 메뉴"]').exists()).toBe(false)
+  })
+
+  it('탭이 있는 화면에서는 토스트를 탭 위로 올리고, 밖에서는 화면 아래에 둔다', async () => {
+    const { router, wrapper } = await open('/trips/42/my-items')
+    expect(wrapper.getComponent(AppToast).props('aboveTabBar')).toBe(true)
+    await router.push('/trips/new')
+    await flushPromises()
+    expect(wrapper.getComponent(AppToast).props('aboveTabBar')).toBe(false)
   })
 })
