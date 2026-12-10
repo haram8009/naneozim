@@ -1,6 +1,6 @@
 # infra
 
-EC2 한 대에 Docker Compose로 Nginx · Spring · PostgreSQL을 올린다([tech-stack 운영](../docs/plan/tech-stack.md#운영)). 프론트와 API는 같은 주소를 쓰고, Nginx가 `/api`는 backend로, 나머지는 frontend로 넘긴다([ADR 0003](../docs/decisions/adr/0003-session-cookie-over-jwt.md)).
+OCI 서버(Ampere A1, arm64, Ubuntu) 한 대에 Docker Compose로 Nginx · Spring · PostgreSQL을 올린다([tech-stack 운영](../docs/plan/tech-stack.md#운영)). 프론트와 API는 같은 주소를 쓰고, Nginx가 `/api`는 backend로, 나머지는 frontend로 넘긴다([ADR 0003](../docs/decisions/adr/0003-session-cookie-over-jwt.md)).
 
 | 파일 | 내용 |
 |---|---|
@@ -21,17 +21,17 @@ EC2 한 대에 Docker Compose로 Nginx · Spring · PostgreSQL을 올린다([tec
 
 ## 서버 처음 준비 (사람이 할 일)
 
-1. **EC2에 Docker 설치:** Docker Engine과 Compose 플러그인. 배포 사용자를 `docker` 그룹에 넣는다.
+1. **서버에 Docker 설치:** Docker Engine과 Compose 플러그인. 배포 사용자를 `docker` 그룹에 넣는다(`sudo usermod -aG docker <사용자>` 뒤 다시 로그인). 서버가 arm64라 이미지는 arm64로 빌드한다(배포 워크플로가 arm 러너를 쓴다).
 2. **폴더와 `.env`:** 배포 사용자의 홈에 `naneozim/`을 만들고(다른 곳이면 GitHub 변수 `DEPLOY_DIR`), [`.env.example`](.env.example)을 `naneozim/.env`로 복사해 값을 채운다. 비밀번호는 새로 만든다.
 3. **GHCR 로그인(한 번):** 이미지가 비공개이면 `read:packages` 권한의 토큰으로 `docker login ghcr.io -u <GitHub 사용자>`를 한다. 패키지를 공개로 바꾸면 필요 없다.
 4. **GitHub secrets**(저장소 Settings → Secrets and variables → Actions):
 
    | 이름 | 값 |
    |---|---|
-   | `EC2_HOST` | 서버 주소 |
-   | `EC2_USER` | 배포 사용자 |
-   | `EC2_SSH_KEY` | 그 사용자로 들어가는 개인 키(배포 전용으로 새로 만든다) |
-   | `EC2_KNOWN_HOSTS` | `ssh-keyscan <EC2_HOST>`의 출력 |
+   | `DEPLOY_HOST` | 서버 주소 |
+   | `DEPLOY_USER` | 배포 사용자 |
+   | `DEPLOY_SSH_KEY` | 그 사용자로 들어가는 개인 키(배포 전용으로 새로 만든다) |
+   | `DEPLOY_KNOWN_HOSTS` | `ssh-keyscan <DEPLOY_HOST>`의 출력 |
    | 변수 `DEPLOY_DIR` (선택) | 서버의 compose 폴더. 없으면 `naneozim` |
 
 5. **처음 띄우기:** `infra/docker-compose.yml`과 `infra/nginx/`를 `naneozim/`에 복사한 뒤 '수동 배포'의 첫 명령을 한다. 자동 배포가 한 번 돌면 이 두 파일은 워크플로가 맞춘다.

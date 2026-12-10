@@ -253,6 +253,7 @@ naneozim에서 정한 것을 날짜순으로 모은 곳이다. **제품·화면 
 | main 머지 검사 | `CI Required`가 모든 PR의 결과를 보고한다. 코어 변경에 해당하는 프론트·백엔드 검사만 필요하고 문서만 바꾸면 빌드 없이 통과한다. OpenAPI 명세와 공통 CI 설정을 바꾸면 양쪽을 검사한다. 워크플로 머지와 검증 후 GitHub에서 `CI Required`를 main 필수 검사로 등록한다 | [ci-required.yml](../../.github/workflows/ci-required.yml) |
 | 로그인 없이 사이트 열기 | 초대 링크 없이 사이트를 연 사람이 로그인하지 않았으면(`GET /me` 401) 여행방 만들기 처음 화면을 보여 준다. '만들기'를 누를 때 카카오 로그인으로 보내고, 입력한 값은 브라우저 탭 저장소(sessionStorage)에 두었다가 돌아오면 다시 채운다. 열자마자 카카오로 보내지 않는다(로그인을 취소하면 다시 카카오로 가는 반복이 생긴다) | S3, flows, test-scenarios NT80 |
 | 로그인 실패 알림 | `/?loginError`로 돌아오면 그 화면에 토스트 '카카오 로그인에 실패했어요. 다시 시도해 주세요.'를 띄우고 주소에서 `loginError`를 지운다. 따로 화면을 두지 않는다 | S3, test-scenarios NT81 |
+| 배포 서버 | SSAFY EC2 대신 이미 있는 OCI 서버(Ampere A1, arm64, Ubuntu 26.04)에 올린다. 백엔드 이미지는 arm 러너(`ubuntu-24.04-arm`)에서 arm64로 빌드한다. 배포 secrets 이름은 `EC2_*` 대신 `DEPLOY_*` | [tech-stack.md](../plan/tech-stack.md), [infra/README.md](../../infra/README.md), [conventions.md](../plan/conventions.md), `backend-deploy.yml` |
 | 사이트 진입 대기 | 사이트 주소를 열고 `GET /me` 응답을 기다리는 동안은 흰 화면으로 둔다. 불러오는 중 표시를 두지 않는다. 느린 망에서 문제가 되면 그때 정한다 | flows |
 
 ## 기술 결정 (ADR)

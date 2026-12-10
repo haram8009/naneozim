@@ -1,4 +1,4 @@
-# 백엔드 배포: main의 backend-ci(check)가 통과하면 이미지를 GHCR에 올리고 EC2에서 backend만 다시 띄운다
+# 백엔드 배포: main의 backend-ci(check)가 통과하면 이미지를 GHCR에 올리고 배포 서버(OCI Ampere A1, arm64)에서 backend만 다시 띄운다
 # (tech-stack 테스트와 CI/CD). 테스트는 backend-ci가 맡고 여기서는 다시 돌리지 않는다.
 # secrets는 infra/README.md '자동 배포' 절
 name: backend-deploy
@@ -20,7 +20,8 @@ jobs:
     if: >-
       github.event_name == 'workflow_dispatch' ||
       (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
-    runs-on: ubuntu-latest
+    # 서버가 arm64라 arm 러너에서 바로 빌드한다(public 저장소는 무료, QEMU보다 빠르다)
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 20
     permissions:
       contents: read
@@ -70,18 +71,18 @@ jobs:
       - name: SSH 준비
         if: steps.latest.outputs.deploy == 'true'
         env:
-          EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
-          EC2_KNOWN_HOSTS: ${{ secrets.EC2_KNOWN_HOSTS }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
         run: |
           install -m 700 -d ~/.ssh
-          printf '%s\n' "$EC2_SSH_KEY" > ~/.ssh/id_deploy
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/id_deploy
           chmod 600 ~/.ssh/id_deploy
-          printf '%s\n' "$EC2_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
 
       - name: compose 파일 올리기, backend만 다시 띄우기, 헬스 체크
         if: steps.latest.outputs.deploy == 'true'
         env:
-          TARGET: ${{ secrets.EC2_USER }}@${{ secrets.EC2_HOST }}
+          TARGET: ${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}
           DEPLOY_DIR: ${{ vars.DEPLOY_DIR || 'naneozim' }}
         run: |
           ssh_cmd() { ssh -i ~/.ssh/id_deploy -o BatchMode=yes "$TARGET" "$@"; }
