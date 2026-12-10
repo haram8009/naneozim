@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import type { components } from '@/api/schema'
 import { barPercent, formatKg, formatKgOf } from '@/utils/format'
+import ProgressBar from './ProgressBar.vue'
 
 type Schemas = components['schemas']
 
@@ -53,13 +54,11 @@ const rows = computed(() => {
     <p v-if="baggage.noFlight" class="text-14 text-muted">항공편 없음 · 무게 제한 없이 챙겨요</p>
     <div v-for="row in rows" :key="row.label" class="flex items-center gap-3 text-14">
       <span class="w-8 shrink-0 text-muted">{{ row.label }}</span>
-      <div class="h-1.5 flex-1 overflow-hidden rounded-pill bg-line" aria-hidden="true">
-        <div
-          class="h-full rounded-pill"
-          :class="row.overG > 0 ? 'bg-danger' : 'bg-brand'"
-          :style="{ width: `${row.overG > 0 ? 100 : row.percent}%` }"
-        />
-      </div>
+      <ProgressBar
+        class="flex-1"
+        :value="row.overG > 0 ? 100 : row.percent"
+        :tone="row.overG > 0 ? 'danger' : 'brand'"
+      />
       <span
         class="shrink-0 tabular-nums"
         :class="row.overG > 0 ? 'font-bold text-danger' : 'text-ink-2'"

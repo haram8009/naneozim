@@ -43,9 +43,26 @@ function myItemsFail(status: number, code: ErrorCode, message: string) {
   )
 }
 
+/** 이름이 붙은 칸(region)과 그 이름. 이름은 aria-labelledby가 가리키는 글자다. */
+function regions(w: VueWrapper) {
+  return w.findAll('section[aria-labelledby]').map((el) => {
+    const id = el.attributes('aria-labelledby')
+    return { name: w.get(`[id="${id}"]`).text(), el }
+  })
+}
+
+/** 이름이 name으로 시작하는 칸. */
+function region(w: VueWrapper, name: string) {
+  const found = regions(w).find((r) => r.name.startsWith(name))
+  if (!found) throw new Error(`'${name}' 칸이 없어요`)
+  return found.el
+}
+
 /** 공용·필수·개인 묶음 제목. */
 function groupHeadings(w: VueWrapper) {
-  return w.findAll('section[aria-labelledby^="my-items-"] h2')
+  return regions(w)
+    .map((r) => r.name)
+    .filter((name) => /^(공용|필수|개인) /.test(name))
 }
 
 /** 이름으로 짐 줄을 찾는다. */
@@ -57,11 +74,7 @@ describe('내 짐 · 종류별', () => {
   it('짐 수와 공용·필수·개인 묶음을 차례로 보여 준다', async () => {
     const { wrapper } = await open()
     expect(wrapper.text()).toContain('짐 9개')
-    expect(groupHeadings(wrapper).map((h) => h.text())).toEqual([
-      '공용 2개',
-      '필수 3개',
-      '개인 4개',
-    ])
+    expect(groupHeadings(wrapper)).toEqual(['공용 2개', '필수 3개', '개인 4개'])
   })
 
   it('짐 줄 보조 글씨에 위치와 무게를 보여 준다', async () => {
@@ -105,7 +118,7 @@ describe('내 짐 · 종류별', () => {
     myItemsAre(body)
     const { wrapper } = await open()
     expect(wrapper.text()).toContain('짐 5개')
-    expect(groupHeadings(wrapper).map((h) => h.text())).toEqual(['공용 2개', '필수 3개'])
+    expect(groupHeadings(wrapper)).toEqual(['공용 2개', '필수 3개'])
   })
 
   it('불러오는 동안은 내용 없이 아래 탭만 보인다', async () => {
@@ -145,7 +158,7 @@ describe('내 짐 · 종류별', () => {
 describe('내 짐 · 맨 위 요약', () => {
   it('챙긴 짐 수와 퍼센트(소수점 버림), 확정 전 칩을 보여 준다', async () => {
     const { wrapper } = await open()
-    const summary = wrapper.get('[aria-labelledby="packing-progress"]')
+    const summary = region(wrapper, '챙긴 짐')
     expect(summary.text()).toContain('챙긴 짐 · 55%')
     expect(summary.text()).toContain('5 / 9')
     expect(summary.text()).toContain('확정 전')
@@ -157,7 +170,7 @@ describe('내 짐 · 맨 위 요약', () => {
     body.confirmedAt = '2026-12-10T09:00:00Z'
     myItemsAre(body)
     const { wrapper } = await open()
-    const text = wrapper.get('[aria-labelledby="packing-progress"]').text()
+    const text = region(wrapper, '챙긴 짐').text()
     expect(text).toContain('확정함')
     expect(text).not.toContain('확정 전')
   })
@@ -167,7 +180,7 @@ describe('내 짐 · 맨 위 요약', () => {
     body.items = []
     myItemsAre(body)
     const { wrapper } = await open()
-    const text = wrapper.get('[aria-labelledby="packing-progress"]').text()
+    const text = region(wrapper, '챙긴 짐').text()
     expect(text).toContain('0 / 0')
     expect(text).not.toContain('%')
   })
@@ -175,7 +188,7 @@ describe('내 짐 · 맨 위 요약', () => {
 
 describe('내 짐 · 내 가방 칸', () => {
   function bagCard(w: VueWrapper) {
-    return w.get('[aria-labelledby="my-bag-title"]')
+    return region(w, '내 가방')
   }
 
   it('기내·위탁 합계와 허용량을 보여 준다', async () => {

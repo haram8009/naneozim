@@ -6,6 +6,7 @@ import AppIcon from '@/components/AppIcon.vue'
 import type { components } from '@/api/schema'
 import MyBagCard from '@/components/MyBagCard.vue'
 import MyItemRow from '@/components/MyItemRow.vue'
+import ProgressBar from '@/components/ProgressBar.vue'
 import { useMyItems } from '@/composables/useMyItems'
 import { floorPercent } from '@/utils/format'
 
@@ -70,16 +71,7 @@ const sections = computed(() => {
             {{ myItems.confirmedAt ? '확정함' : '확정 전' }}
           </span>
         </div>
-        <div
-          role="progressbar"
-          aria-label="챙긴 짐"
-          aria-valuemin="0"
-          aria-valuemax="100"
-          :aria-valuenow="progress.percent"
-          class="h-1.5 overflow-hidden rounded-pill bg-line"
-        >
-          <div class="h-full rounded-pill bg-brand" :style="{ width: `${progress.percent}%` }" />
-        </div>
+        <ProgressBar :value="progress.percent" label="챙긴 짐" />
       </section>
       <MyBagCard :baggage="myItems.baggage" :bag="myItems.bag" />
     </template>
