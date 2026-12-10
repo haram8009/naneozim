@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
+import type { components } from '@/api/schema'
 import TripHero from '../TripHero.vue'
 
 beforeEach(() => {
@@ -12,11 +13,11 @@ function badge(dDay: number, startDate: string, endDate: string) {
   const trip = {
     id: 1,
     destination: '도쿄',
-    route: 'INTERNATIONAL' as const,
+    route: 'INTERNATIONAL',
     startDate,
     endDate,
     dDay,
-  }
+  } satisfies components['schemas']['TripSummary']
   return mount(TripHero, { props: { trip, memberCount: 2 } }).text()
 }
 
