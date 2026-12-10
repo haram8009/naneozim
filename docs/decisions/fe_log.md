@@ -13,3 +13,6 @@
 |---|---|---|
 | 생성 API 타입 | `frontend/src/api/schema.d.ts`는 커밋하지 않는다. `pnpm install`(postinstall), `dev`, `type-check`가 `backend/openapi.yaml`에서 매번 생성한다. `api:check`(커밋한 파일과 명세 비교)는 없앤다. 명세를 고친 백엔드 PR이 프론트 폴더까지 고쳐야 했던 문제(PR #46) 때문이다 | `frontend/package.json`, `frontend/.gitignore`, [frontend/README.md](../../frontend/README.md), [conventions.md](../plan/conventions.md) 5장, fe 스킬·에이전트 |
 | 명세만 바뀐 PR의 프론트 CI | 건너뛰지 않는다. 그 PR의 명세로 타입을 생성해 타입 검사·테스트·빌드를 돌리므로, 프론트가 쓰는 필드를 지우거나 바꾸면 그 PR에서 실패한다. 일부러 호환되지 않게 바꿀 때는 같은 PR에서 프론트도 고치거나 프론트 담당자와 반영 순서를 맞춘다 | `.github/workflows/frontend.yml`(경로 조건 유지), [frontend/README.md](../../frontend/README.md) |
+| 디자인 토큰 이름 | 색은 Figma 변수 이름의 마지막 부분(`brand/brand-soft` → `bg-brand-soft`, `status/danger` → `text-danger`), 반경은 `radius/md` → `rounded-md`, 글자는 단계 A의 크기(`text-16`)에 굵기를 따로 붙인다(`font-bold`). 간격은 space/1~7이 Tailwind 기본 4px 단위와 같아 `p-1`~`p-7`을, space/8(40px)은 `p-10`을 쓴다. Tailwind 기본 팔레트·반경·글자 크기는 지운다 | `frontend/src/assets/main.css` |
+| 글꼴 | Noto Sans KR 400·500·700을 Google Fonts에서 불러온다 | `frontend/index.html` |
+| API 호출 | `openapi-fetch`로 생성 타입(`paths`)을 건 호출을 쓰고 `call()`로 본문을 꺼낸다. 실패는 `ApiError(status, code, message, latest)`로 던지고, 오류 형식이 아니거나 네트워크가 끊기면 `INTERNAL_ERROR`와 api.md의 문구를 쓴다 | `frontend/src/api/client.ts` |
