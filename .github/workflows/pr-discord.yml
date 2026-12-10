@@ -1,0 +1,46 @@
+name: Discord PR notification
+
+on:
+  pull_request_target:
+    types: [opened]
+
+permissions: {}
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      # Read only the GitHub event. This job has a webhook secret and must not run PR code.
+      - name: Send the new PR to Discord
+        shell: python
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        run: |
+          import json
+          import os
+          from urllib.request import Request, urlopen
+
+          webhook = os.environ.get("DISCORD_WEBHOOK_URL")
+          if not webhook:
+              raise SystemExit("Set the DISCORD_WEBHOOK_URL repository secret.")
+
+          with open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8") as event:
+              pr = json.load(event)["pull_request"]
+
+          message = {
+              "allowed_mentions": {"parse": []},
+              "embeds": [{
+                  "title": f"새 PR #{pr['number']}",
+                  "url": pr["html_url"],
+                  "description": pr["title"],
+                  "author": {"name": pr["user"]["login"]},
+              }],
+          }
+          request = Request(
+              f"{webhook}?wait=true",
+              data=json.dumps(message).encode("utf-8"),
+              headers={"Content-Type": "application/json", "User-Agent": "naneozim-pr-notify"},
+          )
+          with urlopen(request, timeout=15):
+              pass
