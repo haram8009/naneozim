@@ -164,6 +164,66 @@ describe('공용 짐 수정', () => {
   })
 })
 
+describe('내 짐에서 연 공용 짐 수정', () => {
+  const fromMyItems = '/trips/42/shared-items/3?from=my-items'
+
+  it('내 짐의 공용 짐 줄을 누르면 공용 짐 수정이 열린다', async () => {
+    const { router, wrapper } = await open('/trips/42/my-items')
+    await wrapper
+      .findAll('a')
+      .find((a) => a.text().includes('110V 어댑터'))!
+      .trigger('click')
+    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe(fromMyItems))
+    await flushPromises()
+    expect(field(wrapper, '무엇을 가져가나요?').element.value).toBe('110V 어댑터')
+  })
+
+  it('저장하면 내 짐으로 돌아간다', async () => {
+    capturePatch()
+    const { router, wrapper } = await open(fromMyItems)
+    await field(wrapper, '무엇을 가져가나요?').setValue('돼지코')
+    await button(wrapper, '저장하기')!.trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.fullPath).toBe('/trips/42/my-items')
+  })
+
+  it('뒤로는 내 짐으로 간다', async () => {
+    const { wrapper } = await open(fromMyItems)
+    expect(wrapper.get('a[aria-label="뒤로"]').attributes('href')).toBe('/trips/42/my-items')
+  })
+
+  it('지우면 내 짐으로 돌아간다', async () => {
+    const { router, wrapper } = await open(fromMyItems)
+    await button(wrapper, '공용 짐 삭제')!.trigger('click')
+    await button(wrapper, '지우기')!.trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.fullPath).toBe('/trips/42/my-items')
+  })
+
+  it('짐을 찾을 수 없으면 토스트를 띄우고 내 짐으로 돌아간다', async () => {
+    const { router, wrapper } = await open('/trips/42/shared-items/999?from=my-items')
+    expect(wrapper.get('[role="status"]').text()).toBe('짐을 찾을 수 없어요.')
+    expect(router.currentRoute.value.fullPath).toBe('/trips/42/my-items')
+  })
+})
+
+describe('공용 짐 위치 칸', () => {
+  it('평소에는 기내와 위탁 두 칸이다', async () => {
+    const { wrapper } = await open()
+    expect(wrapper.findAll('label').map((l) => l.text())).not.toContain('몸에 지님')
+  })
+
+  it('지금 위치가 몸에 지님이면 셋째 칸으로 고른 채 보인다', async () => {
+    homeIs((home) => {
+      home.sharedItems[3]!.location = 'ON_BODY'
+    })
+    const { wrapper } = await open()
+    expect(radio(wrapper, '몸에 지님').element.checked).toBe(true)
+    await radio(wrapper, '위탁').setValue(true)
+    expect(radio(wrapper, '몸에 지님').element.checked).toBe(false)
+  })
+})
+
 describe('공용 짐 삭제', () => {
   it('NT15 가져갈 사람이 있으면 시트에 담당자를 알리고, 지우면 홈으로 돌아간다', async () => {
     const deleted: string[] = []

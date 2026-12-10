@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ApiError, api, call } from '@/api/client'
+import { ApiError, api, call, itemConflictLatest } from '@/api/client'
 import type { components } from '@/api/schema'
 import ConfirmSheet from '@/components/ConfirmSheet.vue'
 import ItemForm, { type ItemFormValue } from '@/components/ItemForm.vue'
@@ -15,8 +15,6 @@ import { withCopula, withObjectParticle } from '@/utils/josa'
 
 type Item = components['schemas']['ItemResponse']
 type UpdateItemRequest = components['schemas']['UpdateItemRequest']
-/** ApiError.latest는 operation마다 달라 unknown이다. updateItem의 409는 이 모양이다. */
-type ItemConflictResponse = components['schemas']['ItemConflictResponse']
 
 /**
  * 공용 짐 수정 · 지출 없음(Figma 1122:7344)과 삭제 확인(1122:7605).
@@ -31,6 +29,11 @@ const handleError = useTripErrorHandler()
 const tripId = computed(() => Number(route.params.tripId))
 const itemId = computed(() => Number(route.params.itemId))
 const { home } = useTripHome(tripId)
+/** 연 목록. 내 짐에서 열었으면 내 짐으로, 아니면 홈으로 돌아간다(log 12/10 '내 짐의 공용 짐 줄'). */
+const list = computed(() => ({
+  name: route.query.from === 'my-items' ? 'my-items' : 'trip-home',
+  params: { tripId: tripId.value },
+}))
 
 const item = ref<Item | null>(null)
 const form = ref<ItemFormValue>({
@@ -61,9 +64,9 @@ function fill(next: Item) {
   }
 }
 
-function backToHome(message?: string) {
+function backToList(message?: string) {
   if (message) toast.show(message)
-  return router.replace({ name: 'trip-home', params: { tripId: tripId.value } })
+  return router.replace(list.value)
 }
 
 // 처음 한 번만 채운다. 새로고침(S8)이 붙어도 고치던 칸을 덮지 않는다(ADR 0005).
@@ -71,7 +74,7 @@ watch(home, (response) => {
   if (!response || item.value) return
   const found = response.sharedItems.find(({ id }) => id === itemId.value)
   if (found) fill(found)
-  else void backToHome('짐을 찾을 수 없어요.')
+  else void backToList('짐을 찾을 수 없어요.')
 })
 
 /** 바꾼 칸만. 수량은 보내지 않고(log 12/10 '공용 짐 수량'), 무게 칸이 비면 보내지 않는다. */
@@ -90,11 +93,12 @@ const changes = computed<Omit<UpdateItemRequest, 'version'>>(() => {
 const valid = computed(() => isValidItemForm(form.value))
 
 function handleItemError(error: unknown) {
-  if (error instanceof ApiError && error.code === 'ITEM_VERSION_CONFLICT' && error.latest) {
+  const latest = itemConflictLatest(error)
+  if (error instanceof ApiError && latest) {
     toast.show(error.message)
-    fill(error.latest as NonNullable<ItemConflictResponse['latest']>)
+    fill(latest)
   } else if (error instanceof ApiError && error.code === 'ITEM_NOT_FOUND') {
-    void backToHome(error.message)
+    void backToList(error.message)
   } else {
     handleError(error)
   }
@@ -102,7 +106,7 @@ function handleItemError(error: unknown) {
 
 async function save() {
   if (!item.value || !valid.value) return
-  if (Object.keys(changes.value).length === 0) return backToHome()
+  if (Object.keys(changes.value).length === 0) return backToList()
   saving.value = true
   try {
     await call(
@@ -111,7 +115,7 @@ async function save() {
         body: { version: item.value.version, ...changes.value },
       }),
     )
-    await backToHome()
+    await backToList()
   } catch (error) {
     handleItemError(error)
   } finally {
@@ -128,7 +132,7 @@ async function remove() {
         params: { path: { tripId: tripId.value, itemId: item.value.id } },
       }),
     )
-    await backToHome()
+    await backToList()
   } catch (error) {
     confirmingDelete.value = false
     handleItemError(error)
@@ -146,11 +150,7 @@ const deleteBody = computed(() => {
 </script>
 
 <template>
-  <PageHeader
-    title="공용 짐 수정"
-    :back="{ name: 'trip-home', params: { tripId } }"
-    :inert="confirmingDelete"
-  />
+  <PageHeader title="공용 짐 수정" :back="list" :inert="confirmingDelete" />
   <main v-if="item" class="flex flex-col gap-6 px-5 pt-4 pb-safe-6" :inert="confirmingDelete">
     <ItemForm v-model="form" :categories="[]" shared />
     <div class="flex gap-3">
