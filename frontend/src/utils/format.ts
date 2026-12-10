@@ -14,6 +14,19 @@ export function formatItemWeight(item: {
   return item.weightEstimated ? `예상 ${formatKg(item.weightG)}` : formatKg(item.weightG)
 }
 
+/** 그램을 무게 칸에 넣을 kg 글자로. 모르면 빈칸. */
+export function kgInput(weightG: number | null): string {
+  return weightG === null ? '' : String(weightG / 1000)
+}
+
+/** 무게 칸의 kg 글자를 그램 정수로. 빈칸은 null, 숫자가 아니거나 음수면 NaN. */
+export function gramsFromKgInput(text: string): number | null {
+  const trimmed = text.trim()
+  if (trimmed === '') return null
+  const value = Number(trimmed)
+  return Number.isFinite(value) && value >= 0 ? Math.round(value * 1000) : NaN
+}
+
 function parts(date: string) {
   const [, month, day] = date.split('-').map(Number)
   return { month: month!, day: day! }
