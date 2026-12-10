@@ -129,6 +129,25 @@ class OpenApiContractTest {
     fails(post("/trips/1/me/confirmation").param("as", "no-latest"), "schema.required");
   }
 
+  @Test
+  void nullable_allOf_필드가_null이면_통과한다() {
+    // location: 위험 품목의 위치 미선택, purchaseExpense: 구매 지출이 없는 공용 짐
+    passes(patch("/trips/1/items/2").param("as", "null-location-expense"));
+    // 409의 latest 안(allOf로 합친 응답 안)에서도 같다
+    passes(post("/trips/1/items/2/check").param("as", "item-with-nulls"));
+  }
+
+  @Test
+  void nullable이_아닌_필드가_null이면_실패한다() {
+    fails(patch("/trips/1/items/2").param("as", "null-name"), "schema.type");
+  }
+
+  @Test
+  void nullable_allOf_필드라도_값이_있으면_그_스키마를_따라야_한다() {
+    fails(patch("/trips/1/items/2").param("as", "bad-location"), "schema.enum");
+    fails(patch("/trips/1/items/2").param("as", "bad-expense"), "schema.required");
+  }
+
   private void passes(RequestBuilder request) {
     assertThatCode(() -> mvc.perform(request).andExpect(matchesSpec())).doesNotThrowAnyException();
   }
@@ -187,9 +206,23 @@ class OpenApiContractTest {
     }
 
     // 409 본문: 짐 충돌(Item), 지출 충돌(Expense), 확정 막힘(ConfirmIssue[]), latest 없는 409
+    // 200 본문: ItemResponse의 null 필드
     @PatchMapping("/trips/1/items/2")
     ResponseEntity<Object> updateItem(@RequestParam String as) {
-      return conflict(as);
+      Map<String, Object> item = item();
+      switch (as) {
+        case "null-location-expense" -> {
+          item.put("location", null);
+          item.put("purchaseExpense", null);
+        }
+        case "null-name" -> item.put("name", null);
+        case "bad-location" -> item.put("location", "POCKET");
+        case "bad-expense" -> item.put("purchaseExpense", Map.of("expenseId", 5));
+        default -> {
+          return conflict(as);
+        }
+      }
+      return ResponseEntity.ok(item);
     }
 
     @PostMapping("/trips/1/items/2/check")
@@ -223,6 +256,12 @@ class OpenApiContractTest {
       body.put("message", "다른 멤버가 먼저 바꿨어요.");
       switch (as) {
         case "item" -> body.put("latest", item());
+        case "item-with-nulls" -> {
+          Map<String, Object> item = item();
+          item.put("location", null);
+          item.put("purchaseExpense", null);
+          body.put("latest", item);
+        }
         case "version-only" -> body.put("latest", Map.of("version", 3));
         case "issues" -> {
           body.put("code", "CONFIRMATION_BLOCKED");
