@@ -30,7 +30,7 @@ const tabs = [
       <a
         :href="href"
         :aria-current="isExactActive ? 'page' : undefined"
-        class="flex min-h-16 flex-1 flex-col items-center gap-0.5 pt-1.5"
+        class="flex min-h-16.75 flex-1 flex-col items-center gap-0.5 pt-1.5"
         :class="isExactActive ? 'text-brand' : 'text-ink-2'"
         @click="navigate"
       >
