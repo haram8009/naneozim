@@ -5,7 +5,9 @@ import BottomCta from './BottomCta.vue'
 const meta = {
   title: 'UI/BottomCta',
   component: BottomCta,
-  decorators: [() => ({ template: '<div class="flex min-h-dvh flex-col justify-end"><story /></div>' })],
+  decorators: [
+    () => ({ template: '<div class="flex min-h-dvh flex-col justify-end"><story /></div>' }),
+  ],
 } satisfies Meta<typeof BottomCta>
 
 export default meta
