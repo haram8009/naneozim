@@ -64,7 +64,7 @@ public class DefaultItemList {
 
   /**
    * 멤버가 처음 참여할 때: 모든 필수 짐의 값과 개인 짐 기본 목록. 다시 참여한 멤버에게 부르면 개인 짐이 두 벌 생기므로 그때는 {@link
-   * #createRequiredStates}만 부른다. 필수 짐 추가와 겹쳐 값 행이 빠지지 않도록 trip 행을 잠근 트랜잭션 안에서만 부른다.
+   * #createRequiredStates}만 부른다. 참여 트랜잭션 안에서만 부른다(값 행을 만들 때 trip 행을 잠근다).
    */
   @Transactional(propagation = Propagation.MANDATORY)
   public void createForNewMember(long tripId, long memberId) {
@@ -88,10 +88,15 @@ public class DefaultItemList {
 
   /**
    * 그 멤버에게 이 방 모든 필수 짐의 값 행을 만든다. 이미 있는 행과 체크는 덮어쓰지 않는다(data-model required_item_state). 새 값은 수량 1,
-   * 품목의 예상 무게(품목이 없으면 비움), 위탁, 체크 안 함. trip 행을 잠근 트랜잭션 안에서만 부른다.
+   * 품목의 예상 무게(품목이 없으면 비움), 위탁, 체크 안 함. 트랜잭션 안에서만 부르고, 필수 짐 추가와 겹치지 않게 trip 행을 잠근다.
    */
   @Transactional(propagation = Propagation.MANDATORY)
   public void createRequiredStates(long tripId, long memberId) {
+    // 필수 짐 추가와 같은 trip 행 잠금으로 순서를 정한다. 잠그지 않으면 서로의 커밋 전 행을 못 봐 값 행이 빠진다
+    jdbc.sql("select id from trip where id = :tripId for update")
+        .param("tripId", tripId)
+        .query(Long.class)
+        .single();
     jdbc.sql(
             """
             insert into required_item_state (item_id, member_id, trip_id, quantity, weight_g,

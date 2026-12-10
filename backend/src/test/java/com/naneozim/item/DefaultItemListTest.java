@@ -156,6 +156,53 @@ class DefaultItemListTest {
   }
 
   @Test
+  void 필수_짐_값을_만들_때는_trip_행을_잠가_다른_잠금이_끝날_때까지_기다린다() throws Exception {
+    long trip = fixtures.trip();
+    long host = member(trip, "하람");
+    defaults.createForTrip(trip, host);
+    long joined = member(trip, "민지");
+    java.util.concurrent.CountDownLatch locked = new java.util.concurrent.CountDownLatch(1);
+    java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
+    java.util.concurrent.ExecutorService pool =
+        java.util.concurrent.Executors.newFixedThreadPool(2);
+    try {
+      // 다른 요청(예: 필수 짐 추가)이 trip 행을 잠그고 있다
+      java.util.concurrent.Future<?> holder =
+          pool.submit(
+              () ->
+                  tx.executeWithoutResult(
+                      s -> {
+                        jdbc.queryForObject(
+                            "select id from trip where id = ? for update", Long.class, trip);
+                        locked.countDown();
+                        await(release);
+                      }));
+      locked.await();
+      java.util.concurrent.Future<?> join =
+          pool.submit(
+              () -> tx.executeWithoutResult(s -> defaults.createRequiredStates(trip, joined)));
+
+      Thread.sleep(500);
+      assertThat(join.isDone()).as("잠금이 풀리기 전에는 끝나지 않는다").isFalse();
+      release.countDown();
+      holder.get(10, java.util.concurrent.TimeUnit.SECONDS);
+      join.get(10, java.util.concurrent.TimeUnit.SECONDS);
+      assertThat(states(joined)).hasSize(3);
+    } finally {
+      release.countDown();
+      pool.shutdownNow();
+    }
+  }
+
+  private static void await(java.util.concurrent.CountDownLatch latch) {
+    try {
+      latch.await();
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+    }
+  }
+
+  @Test
   void 참여_쪽_메서드는_trip을_잠근_트랜잭션_밖에서_부르면_거부한다() {
     long trip = fixtures.trip();
     long host = member(trip, "하람");
