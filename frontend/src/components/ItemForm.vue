@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useId } from 'vue'
+import { computed, useId } from 'vue'
 import type { components } from '@/api/schema'
 
 type Item = components['schemas']['ItemResponse']
@@ -36,9 +36,9 @@ const allLocations: { value: NonNullable<Item['location']>; label: string }[] = 
   { value: 'CHECKED', label: '위탁' },
   { value: 'ON_BODY', label: '몸에 지님' },
 ]
-const locations = props.shared
-  ? allLocations.filter(({ value }) => value !== 'ON_BODY')
-  : allLocations
+const locations = computed(() =>
+  props.shared ? allLocations.filter(({ value }) => value !== 'ON_BODY') : allLocations,
+)
 
 const id = useId()
 const chip =
