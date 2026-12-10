@@ -4,7 +4,10 @@ defineProps<{ message: string | null }>()
 
 <template>
   <!-- 알림 영역은 늘 두어야 스크린 리더가 새 문구를 읽는다. -->
-  <div role="status" class="pointer-events-none fixed inset-x-4 bottom-6 flex justify-center">
+  <div
+    role="status"
+    class="pointer-events-none fixed inset-x-safe-4 bottom-safe-6 flex justify-center"
+  >
     <!-- Figma Toast: 나타날 땐 280ms ease-out으로 8px 올라오고, 사라질 땐 180ms. -->
     <Transition
       enter-active-class="transition duration-280 ease-out motion-reduce:transition-none"
