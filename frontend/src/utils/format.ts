@@ -10,6 +10,12 @@ export function formatKgOf(totalG: number, limitG: number): string {
   return `${kg.format(totalG / 1000)} / ${formatKg(limitG)}`
 }
 
+/** 가방 막대 폭(%). 100을 넘지 않고, 허용량이 0kg이면 짐이 있을 때 가득, 없을 때 비어 있다. */
+export function barPercent(totalG: number, limitG: number): number {
+  if (limitG === 0) return totalG > 0 ? 100 : 0
+  return Math.min(100, (totalG / limitG) * 100)
+}
+
 /** 퍼센트. 소수점을 버리고, 전체가 0이면 0이다(S8). */
 export function floorPercent(count: number, total: number): number {
   return total === 0 ? 0 : Math.floor((count / total) * 100)

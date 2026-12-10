@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { components } from '@/api/schema'
-import { formatKg, formatKgOf } from '@/utils/format'
+import { barPercent, formatKg, formatKgOf } from '@/utils/format'
 
 type Schemas = components['schemas']
 
@@ -35,9 +35,7 @@ const rows = computed(() => {
   // 항공편이 있으면 허용량은 둘 다 온다(api.md). 비어 온 줄은 그리지 않는다.
   return lines.flatMap(({ limitG, ...line }) => {
     if (limitG === null) return []
-    // 허용량이 0kg인 줄은 짐이 있으면 가득, 없으면 빈 막대.
-    const ratio = limitG === 0 ? Number(line.totalG > 0) : line.totalG / limitG
-    return [{ ...line, limitG, percent: Math.min(100, ratio * 100) }]
+    return [{ ...line, limitG, percent: barPercent(line.totalG, limitG) }]
   })
 })
 </script>
@@ -74,7 +72,7 @@ const rows = computed(() => {
   <section
     v-else
     aria-labelledby="my-bag-title"
-    class="flex flex-col gap-3 rounded-md border border-line bg-paper px-4 py-4"
+    class="flex flex-col gap-3 rounded-md border border-line bg-paper px-4 py-4 break-keep"
   >
     <div class="flex flex-col gap-1">
       <h2 id="my-bag-title" class="text-14 font-bold text-ink">내 가방</h2>

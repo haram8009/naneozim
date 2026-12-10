@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  barPercent,
   floorPercent,
   formatItemWeight,
   formatKg,
@@ -93,5 +94,17 @@ describe('floorPercent', () => {
 
   it('전체가 0이면 0이다', () => {
     expect(floorPercent(0, 0)).toBe(0)
+  })
+})
+
+describe('barPercent', () => {
+  it('허용량에 대한 비율이고 100을 넘지 않는다', () => {
+    expect(barPercent(600, 7000)).toBeCloseTo(8.57, 1)
+    expect(barPercent(16200, 15000)).toBe(100)
+  })
+
+  it('허용량이 0kg이면 짐이 있을 때 가득, 없을 때 비어 있다', () => {
+    expect(barPercent(100, 0)).toBe(100)
+    expect(barPercent(0, 0)).toBe(0)
   })
 })
