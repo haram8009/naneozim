@@ -50,15 +50,18 @@ function homeMember(
   }
 }
 
-/** Figma 여행방 홈(1127:6040)과 챙긴 짐 펼침(1127:6334)의 예시. 보는 사람은 시온(1). */
+/**
+ * Figma 여행방 홈(1127:6040)과 챙긴 짐 펼침(1127:6334)의 예시. 보는 사람은 시온(1).
+ * 날짜는 Figma(12/3–6)와 달리 D-3과 맞게 12/10 기준으로 둔다.
+ */
 export function mockTripHome(tripId: number) {
   return {
     trip: {
       id: tripId,
       destination: '도쿄',
       route: 'INTERNATIONAL',
-      startDate: '2026-12-03',
-      endDate: '2026-12-06',
+      startDate: '2026-12-13',
+      endDate: '2026-12-16',
       dDay: 3,
     },
     me: { memberId: 1, isHost: true },

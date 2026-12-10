@@ -57,7 +57,7 @@ describe('여행방 홈', () => {
     const { wrapper } = await open('/trips/42')
     const hero = wrapper.text()
     expect(hero).toContain('도쿄 여행')
-    expect(hero).toContain('12월 3일 – 6일 · 4명')
+    expect(hero).toContain('12월 13일 – 16일 · 4명')
     expect(hero).toContain('D-3')
   })
 
