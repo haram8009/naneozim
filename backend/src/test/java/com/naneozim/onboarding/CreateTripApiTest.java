@@ -92,7 +92,9 @@ class CreateTripApiTest {
   void 필수_값이_없으면_거부한다() throws Exception {
     String valid = body("부산", "DOMESTIC", TODAY, TODAY, "민지");
     for (String key : new String[] {"destination", "route", "startDate", "endDate", "hostName"}) {
-      rejected(valid.replaceFirst("\"" + key + "\":\"[^\"]*\",?", ""), "입력한 내용을 다시 확인해 주세요.");
+      // 맨 끝 키를 지울 때 남는 쉼표도 지워 올바른 JSON에서 키만 빠지게 한다
+      String missing = valid.replaceFirst("\"" + key + "\":\"[^\"]*\",?", "").replace(",}", "}");
+      rejected(missing, "입력한 내용을 다시 확인해 주세요.");
     }
     rejected(body("   ", "DOMESTIC", TODAY, TODAY, "민지"), "입력한 내용을 다시 확인해 주세요.");
     rejected(body("가".repeat(21), "DOMESTIC", TODAY, TODAY, "민지"), "입력한 내용을 다시 확인해 주세요.");
