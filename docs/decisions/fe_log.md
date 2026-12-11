@@ -28,3 +28,4 @@
 | 항목 | 결정 | 반영한 곳 |
 |---|---|---|
 | 기본 UI 부품 | 여러 화면에 반복되는 버튼·입력 칸·칩은 `src/components/ui/<이름>/`에 shadcn처럼 둔다. 모양 차이는 `class-variance-authority`(cva)의 `variant`·`size` 속성으로 정의한다(`buttonVariants`). 폴더가 접두어 역할을 해서 한 단어 이름(`Button`)을 쓰고, 이 폴더만 `vue/multi-word-component-names`를 끈다. 사용자 정의 토큰(`text-16` 크기와 `text-on-brand` 색)을 같은 종류로 잘못 묶을 수 있어 `tailwind-merge`는 쓰지 않는다 | `frontend/src/components/ui/`, `frontend/eslint.config.ts`, `frontend/package.json`, [frontend/CLAUDE.md](../../frontend/CLAUDE.md) |
+| 컴파운드 UI 부품 | 여러 조각으로 이뤄진 부품은 부모가 provide/inject로 id·v-model을 나눠 주는 컴파운드 컴포넌트로 만든다. 입력 칸은 `Field`·`FieldLabel`·`FieldInput`·`FieldHint`(이름표가 칸을 가리키고, 안내 글은 칸의 `aria-describedby`로 이어진다), 하나 고르는 칩은 `ChipGroup`·`Chip`(Figma `Forms/Select chip` single)이다. 조각을 부모 밖에 두면 오류를 낸다 | `frontend/src/components/ui/field/`, `frontend/src/components/ui/chip-group/`, [frontend/CLAUDE.md](../../frontend/CLAUDE.md) |
