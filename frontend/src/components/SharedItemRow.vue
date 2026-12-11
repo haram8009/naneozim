@@ -23,8 +23,8 @@ const props = defineProps<{
   assignee: SharedItemAssignee
   tripId: number
 }>()
-/** 누른 버튼을 함께 알린다. 시트가 닫히면 그 버튼으로 포커스를 돌려준다(Safari는 누른 버튼에 포커스를 주지 않는다). */
-const emit = defineEmits<{ assign: [opener: HTMLElement] }>()
+/** 시트가 닫히면 연 쪽이 `data-assign-item`으로 이 버튼을 다시 찾아 포커스를 돌려준다. */
+const emit = defineEmits<{ assign: [] }>()
 
 /** 담당자 버튼 이름. 보이는 글자는 이름 하나라 무엇을 하는 버튼인지 붙여 읽힌다. */
 const assignLabel = computed(() => {
@@ -67,8 +67,9 @@ const sub = computed(() => {
       v-if="assignee.kind === 'none'"
       type="button"
       :aria-label="assignLabel"
+      :data-assign-item="item.id"
       class="-mr-2 flex size-11 shrink-0 items-center justify-center text-muted"
-      @click="emit('assign', $event.currentTarget as HTMLElement)"
+      @click="emit('assign')"
     >
       <span class="relative size-6.5">
         <svg class="size-6.5" viewBox="0 0 26 26" aria-hidden="true">
@@ -89,8 +90,9 @@ const sub = computed(() => {
       v-else
       type="button"
       :aria-label="assignLabel"
+      :data-assign-item="item.id"
       class="-mr-2 flex min-h-11 shrink-0 items-center gap-1.5 pr-2 pl-1"
-      @click="emit('assign', $event.currentTarget as HTMLElement)"
+      @click="emit('assign')"
     >
       <!-- 이름은 최대 10자라 360px에서 짐 이름 칸을 밀지 않게 줄인다. -->
       <span

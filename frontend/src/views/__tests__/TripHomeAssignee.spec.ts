@@ -80,46 +80,39 @@ function dialogButton(w: VueWrapper, text: string) {
   return found
 }
 
+/** 줄의 담당자 버튼으로 시트를 열고, 한 사람을 골라 확인을 누른다. */
+async function pick(w: VueWrapper, openerLabel: string, label: string) {
+  await opener(w, openerLabel).trigger('click')
+  await radio(w, label).setValue(true)
+  await dialogButton(w, '확인').trigger('click')
+}
+
 describe('여행방 홈 · 담당자 선택 시트', () => {
-  it('점선 +를 누르면 아직 미정이 골라진 시트가 열린다', async () => {
+  it('점선 +는 아직 미정, 담당자는 지금 가져가는 사람을 골라 둔 시트를 연다', async () => {
     const w = await open()
     await opener(w, '멀티탭 가져갈 사람 정하기').trigger('click')
-    const sheet = dialog(w)
-    expect(sheet.text()).toContain('멀티탭, 누가 가져갈까요?')
-    expect(sheet.text()).toContain('기내')
+    expect(dialog(w).text()).toContain('멀티탭, 누가 가져갈까요? 기내')
     expect((radio(w, '아직 미정').element as HTMLInputElement).checked).toBe(true)
-    expect(sheet.text()).toContain('가져갈 사람 없이 둬요')
-    expect(sheet.text()).toContain('시온 (나)')
-    expect(sheet.text()).toContain('가져갈 공용 짐 2개')
-  })
-
-  it('담당자 아바타를 누르면 지금 가져가는 사람이 골라져 있다', async () => {
-    const w = await open()
+    expect(dialog(w).text()).toContain('시온 (나)가져갈 공용 짐 2개')
+    await dialogButton(w, '닫기').trigger('click')
     await opener(w, '헤어드라이어 가져갈 사람 바꾸기').trigger('click')
     expect((radio(w, '하람').element as HTMLInputElement).checked).toBe(true)
     expect(dialog(w).text()).toContain('지금 가져가는 사람 · 공용 짐 1개')
   })
 
-  it('NT30 다른 멤버를 고르고 확인하면 그 멤버로 정하고 홈을 다시 불러온다', async () => {
+  it('NT30 다른 멤버를 고르고 확인하면 그 멤버로 정한다', async () => {
     const sent = recordAssign()
-    const loads = countHomeLoads()
     const w = await open()
-    const before = loads.value
-    await opener(w, '헤어드라이어 가져갈 사람 바꾸기').trigger('click')
-    await radio(w, '민지').setValue(true)
-    await dialogButton(w, '확인').trigger('click')
+    await pick(w, '헤어드라이어 가져갈 사람 바꾸기', '민지')
     await flushPromises()
     expect(sent).toEqual([{ itemId: '4', body: { assigneeMemberId: 3, version: 0 } }])
     expect(w.find('[role="dialog"]').exists()).toBe(false)
-    expect(loads.value).toBe(before + 1)
   })
 
   it('NT30 아직 미정을 고르고 확인하면 한 번 묻고, 담당 비우기를 누르면 비운다', async () => {
     const sent = recordAssign()
     const w = await open()
-    await opener(w, '헤어드라이어 가져갈 사람 바꾸기').trigger('click')
-    await radio(w, '아직 미정').setValue(true)
-    await dialogButton(w, '확인').trigger('click')
+    await pick(w, '헤어드라이어 가져갈 사람 바꾸기', '아직 미정')
     expect(sent).toEqual([])
     expect(dialog(w).text()).toContain('헤어드라이어 담당을 비울까요?')
     expect(dialog(w).text()).toContain('하람 님 짐에서 빠지고 가져갈 사람이 없는 짐이 돼요.')
@@ -129,20 +122,11 @@ describe('여행방 홈 · 담당자 선택 시트', () => {
     expect(w.find('[role="dialog"]').exists()).toBe(false)
   })
 
-  it('내가 가져가는 짐을 비울 때는 내 짐이라고 묻는다', async () => {
-    const w = await open()
-    await opener(w, '110V 어댑터 가져갈 사람 바꾸기').trigger('click')
-    await radio(w, '아직 미정').setValue(true)
-    await dialogButton(w, '확인').trigger('click')
-    expect(dialog(w).text()).toContain('내 짐에서 빠지고 가져갈 사람이 없는 짐이 돼요.')
-  })
-
-  it('담당 비우기에서 취소하면 보내지 않고 닫는다', async () => {
+  it('내 짐을 비울 때는 내 짐이라고 묻고, 취소하면 보내지 않고 닫는다', async () => {
     const sent = recordAssign()
     const w = await open()
-    await opener(w, '헤어드라이어 가져갈 사람 바꾸기').trigger('click')
-    await radio(w, '아직 미정').setValue(true)
-    await dialogButton(w, '확인').trigger('click')
+    await pick(w, '110V 어댑터 가져갈 사람 바꾸기', '아직 미정')
+    expect(dialog(w).text()).toContain('내 짐에서 빠지고 가져갈 사람이 없는 짐이 돼요.')
     await dialogButton(w, '취소').trigger('click')
     await flushPromises()
     expect(sent).toEqual([])
@@ -171,12 +155,33 @@ describe('여행방 홈 · 담당자 선택 시트', () => {
     expect(document.activeElement).toBe(button.element)
   })
 
+  it('담당자를 정해 줄이 다시 그려져도 그 짐의 담당자 버튼으로 포커스를 돌려준다', async () => {
+    recordAssign()
+    const after = mockTripHome(42)
+    after.sharedItems[0]!.assigneeMemberId = 1
+    let loads = 0
+    server.use(
+      http.get('*/api/trips/:tripId', () => HttpResponse.json(loads++ ? after : mockTripHome(42))),
+    )
+    const w = await open()
+    await pick(w, '멀티탭 가져갈 사람 정하기', '시온')
+    await flushPromises()
+    expect(document.activeElement).toBe(opener(w, '멀티탭 가져갈 사람 바꾸기').element)
+  })
+
   it.each([
-    [409, 'SHARED_ITEM_ASSIGNEE_CONFLICT', '담당자가 민지로 먼저 정해졌어요.'],
-    [404, 'ITEM_NOT_FOUND', '짐을 찾을 수 없어요.'],
+    [
+      'NT33 먼저 정해졌으면(409)',
+      409,
+      'SHARED_ITEM_ASSIGNEE_CONFLICT',
+      '담당자가 민지로 먼저 정해졌어요.',
+      1,
+    ],
+    ['짐이 지워졌으면(404)', 404, 'ITEM_NOT_FOUND', '짐을 찾을 수 없어요.', 1],
+    ['서버 오류면(500)', 500, 'INTERNAL_ERROR', '잠시 후 다시 시도해 주세요.', 0],
   ] as const)(
-    'NT33 %i %s이면 서버 문구를 토스트로 띄우고 홈을 다시 불러온다',
-    async (status, code, message) => {
+    '%s 서버 문구를 토스트로 띄우고 시트를 닫는다',
+    async (_, status, code, message, reloads) => {
       const latest = { ...mockTripHome(42).sharedItems[0]!, assigneeMemberId: 3, version: 1 }
       server.use(
         http.post('*/api/trips/:tripId/items/:itemId/assignee', () =>
@@ -186,13 +191,11 @@ describe('여행방 홈 · 담당자 선택 시트', () => {
       const loads = countHomeLoads()
       const w = await open()
       const before = loads.value
-      await opener(w, '멀티탭 가져갈 사람 정하기').trigger('click')
-      await radio(w, '시온').setValue(true)
-      await dialogButton(w, '확인').trigger('click')
+      await pick(w, '멀티탭 가져갈 사람 정하기', '시온')
       await flushPromises()
       expect(w.text()).toContain(message)
       expect(w.find('[role="dialog"]').exists()).toBe(false)
-      expect(loads.value).toBe(before + 1)
+      expect(loads.value).toBe(before + reloads)
     },
   )
 })

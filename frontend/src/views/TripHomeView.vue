@@ -31,7 +31,6 @@ const { home, reload } = useTripHome(tripId)
 /** 담당자를 고르는 짐. 'pick'은 담당자 선택 시트, 'clear'는 담당 비우기 확인 시트. */
 const assigning = ref<{ item: Item; step: 'pick' | 'clear' } | null>(null)
 const sending = ref(false)
-let opener: HTMLElement | null = null
 
 const options = computed(() => {
   if (!home.value || !assigning.value) return []
@@ -46,31 +45,30 @@ const clearBody = computed(() => {
   return [clearAssigneeBody(member.name, member.memberId === home.value?.me.memberId)]
 })
 
-function openAssign(item: Item, from: HTMLElement) {
-  opener = from
+function openAssign(item: Item) {
   assigning.value = { item, step: 'pick' }
 }
 
-function closeAssign() {
+/** 닫고 그 짐의 담당자 버튼으로 포커스를 돌려준다. 담당자가 바뀌면 버튼이 새로 그려지므로 다시 찾는다. */
+async function closeAssign(reloading?: Promise<void>) {
+  const id = assigning.value?.item.id
   assigning.value = null
-  void nextTick(() => opener?.focus())
+  await reloading
+  await nextTick()
+  document.querySelector<HTMLElement>(`[data-assign-item="${id}"]`)?.focus()
 }
 
 function pick(memberId: number | null) {
   const target = assigning.value
   if (!target) return
-  if (memberId === target.item.assigneeMemberId) return closeAssign()
+  if (memberId === target.item.assigneeMemberId) return void closeAssign()
   // 비울 때만 한 번 더 묻는다(log 12/06 '담당 비우기').
   if (memberId === null) assigning.value = { ...target, step: 'clear' }
   else void assign(memberId)
 }
 
 /** 먼저 정해졌거나(409) 이미 지워졌으면(404) 서버 문구를 띄우고 최신 홈으로 바꾼다(S6). */
-const RELOAD_ON: ReadonlySet<string> = new Set([
-  'SHARED_ITEM_ASSIGNEE_CONFLICT',
-  'ITEM_VERSION_CONFLICT',
-  'ITEM_NOT_FOUND',
-])
+const RELOAD_ON: ReadonlySet<string> = new Set(['SHARED_ITEM_ASSIGNEE_CONFLICT', 'ITEM_NOT_FOUND'])
 
 async function assign(memberId: number | null) {
   const target = assigning.value
@@ -84,13 +82,16 @@ async function assign(memberId: number | null) {
       }),
     )
   } catch (error) {
-    if (!(error instanceof ApiError) || !RELOAD_ON.has(error.code)) return handleError(error)
+    // 그 밖의 오류도 시트를 닫는다. 토스트가 시트 아래에 깔리지 않게 한다.
+    if (!(error instanceof ApiError) || !RELOAD_ON.has(error.code)) {
+      void closeAssign()
+      return handleError(error)
+    }
     toast.show(error.message)
   } finally {
     sending.value = false
   }
-  closeAssign()
-  await reload()
+  await closeAssign(reload())
 }
 </script>
 
@@ -124,7 +125,7 @@ async function assign(memberId: number | null) {
     :current-id="assigning.item.assigneeMemberId"
     :busy="sending"
     @confirm="pick"
-    @close="closeAssign"
+    @close="closeAssign()"
   />
   <ConfirmSheet
     v-if="assigning?.step === 'clear'"
@@ -133,6 +134,6 @@ async function assign(memberId: number | null) {
     confirm-label="담당 비우기"
     :busy="sending"
     @confirm="assign(null)"
-    @cancel="closeAssign"
+    @cancel="closeAssign()"
   />
 </template>
