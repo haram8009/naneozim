@@ -115,7 +115,7 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 | `GET /trips/{t}/me/items` | 멤버 | → `{ items: Item[] }`. 내 개인 짐, 필수 짐(내 값), 내가 가져가는 공용 짐 | 404 | | S8 |
 | `GET /trips/{t}/members/{memberId}/items` | 멤버 | → `{ sharedItems: [{ name, quantity, weightG, checked, … }], visibleItems: [{ name, quantity, weightG }], privateWeightG, uncheckedRequiredItemNames }`. 자기 `memberId`도 같은 규칙 | 404 `TRIP_NOT_FOUND`, 404 `NOT_FOUND`(그 방의 나가지 않은 멤버가 아닌 `memberId`) | | S8, S17, NT17, NT18 |
 
-- **보는 사람에 따라 빠지는 것:** 다른 멤버의 짐에서 비공개 짐은 쿼리 단계에서 `SUM`만 가져온다(이름·수량·물품별 무게 없음). 공개 짐과 필수 짐의 체크 여부는 담지 않는다. 공용 짐의 체크는 모두에게 공개한다.
+- **보는 사람에 따라 빠지는 것:** 다른 멤버의 짐에서 비공개 짐은 쿼리 단계에서 `SUM`만 가져온다(이름·수량·물품별 무게 없음). 합계가 int 범위를 넘으면 int 최댓값으로 자른다. 공개 짐과 필수 짐의 체크 여부는 담지 않는다. 공용 짐의 체크는 모두에게 공개한다.
 - **충돌:** 짐 행마다 `version` 하나. 409를 받으면 프론트는 "다른 멤버가 먼저 바꿨어요" 토스트를 띄우고 `latest`로 폼을 다시 채운다.
 - **분류 바꾸기:** 필수↔개인만. 공용이 들어가는 변경은 400.
 - **확정이 풀리는 경우 (S19):** 본인의 짐·수량·무게·위치 변경과 개인 짐 삭제는 그 사람만. 필수 짐 추가와 개인→필수는 모두. 공용 짐 변경, 필수 짐 이름 변경·삭제, 필수→개인(다른 멤버에게는 삭제와 같음)은 풀지 않고 다시 계산한다. 체크와 공개 변경은 풀지 않는다.
