@@ -48,6 +48,11 @@ export function createAppRouter(history: RouterHistory) {
         component: () => import('@/views/MyItemCreateView.vue'),
       },
       {
+        path: '/trips/:tripId(\\d+)/my-items/baggage',
+        name: 'baggage',
+        component: () => import('@/views/BaggageView.vue'),
+      },
+      {
         path: '/trips/:tripId(\\d+)/my-items/:itemId(\\d+)',
         name: 'my-item-edit',
         component: () => import('@/views/MyItemEditView.vue'),

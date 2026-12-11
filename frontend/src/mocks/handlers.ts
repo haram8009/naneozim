@@ -195,6 +195,19 @@ export const handlers = [
       return HttpResponse.json({ ...found, ...changes, version: version + 1 } satisfies Item)
     },
   ),
+  // 허용량 저장: 보낸 값을 돌려준다. 항공편 없음이면 허용량은 null, 가방 무게는 없으면 0.
+  http.put<{ tripId: string }, components['schemas']['UpdateBaggageRequest']>(
+    '*/api/trips/:tripId/me/baggage',
+    async ({ request }) => {
+      const body = await request.json()
+      return HttpResponse.json({
+        noFlight: body.noFlight,
+        cabinAllowanceG: body.noFlight ? null : (body.cabinAllowanceG ?? null),
+        checkedAllowanceG: body.noFlight ? null : (body.checkedAllowanceG ?? null),
+        bagWeightG: body.noFlight ? 0 : (body.bagWeightG ?? 0),
+      } satisfies components['schemas']['BaggageResponse'])
+    },
+  ),
   http.delete('*/api/trips/:tripId/items/:itemId', ({ params }) =>
     findMockItem(String(params.tripId), String(params.itemId))
       ? new HttpResponse(null, { status: 204 })
