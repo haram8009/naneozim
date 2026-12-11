@@ -23,3 +23,10 @@
 | 아래 탭 화면 | 아래 탭이 있는 여행방 화면(홈 `/trips/:tripId`, 내 짐 `…/my-items`, 경비 `…/expenses`)은 `src/layouts/TripLayout.vue` 아래 자식 라우트로 둔다. 탭 높이만큼 본문 아래를 비우고(`pb-safe-22`), 토스트는 탭 위 24에 띄운다(`bottom-safe-28`, 라우트 `meta.tabBar`). safe area 유틸리티는 `bottom-safe-*`·`pb-safe-*`로 숫자를 받는다 | `frontend/src/router/index.ts`, `frontend/src/layouts/`, `frontend/src/App.vue`, `frontend/src/assets/main.css` |
 | 아이콘 | Figma 아이콘을 SVG 파일(`src/assets/icons/`)로 내보내고, `AppIcon`이 마스크로 글자색에 맞춰 칠한다. 크기는 `size-…`, 색은 `text-…` | `frontend/src/components/AppIcon.vue` |
 | 진행 막대 | 홈 공용 짐, 내 짐 맨 위 요약, 내 가방 칸의 막대는 `ProgressBar` 컴포넌트 하나로 그린다(값 %, 넘음 variant는 `danger`). 바탕은 `bg-line`이다. 내 가방 칸처럼 `bg-surface` 칸 안에 놓여도 빈 부분이 보이게 하려고 홈 막대의 `bg-surface`도 바꾼다. 퍼센트는 모두 소수점을 버린다(`floorPercent`, S8) | `frontend/src/components/ProgressBar.vue`, `SharedItemsSection.vue`, `MyItemsView.vue`, `MyBagCard.vue` |
+
+## 2026-12-11
+
+| 항목 | 결정 | 반영한 곳 |
+|---|---|---|
+| 좁은 화면 중단점 | Figma 화면 폭 390px를 `@theme`의 `--breakpoint-xs`로 두고, 360px에서 깨지는 곳만 `xs:` 밖(좁을 때)과 안(390 이상)을 나눠 놓는다. Tailwind 기본 중단점(640 이상)으로는 360·390을 가를 수 없다 | `frontend/src/assets/main.css`, `MemberCard.vue` |
+| 진행 막대 색 | `ProgressBar`에 `tone="ink"`를 더해 홈 멤버 카드의 가방 남은 정도(Figma Display/Meter tone=bag)를 그린다 | `frontend/src/components/ProgressBar.vue` |
