@@ -10,6 +10,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.naneozim.support.IntegrationTest;
 import com.naneozim.support.Sessions;
 import com.naneozim.support.TripFixtures;
+import jakarta.servlet.http.Cookie;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -18,6 +26,7 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.transaction.support.TransactionTemplate;
 
 // 짐 수정 (api.md 짐, S5, NT15, NT16, NT19). 모든 응답은 계약 검사가 openapi.yaml과 대조한다
 @IntegrationTest
@@ -25,6 +34,7 @@ class ItemUpdateApiTest {
 
   @Autowired MockMvc mvc;
   @Autowired JdbcTemplate jdbc;
+  @Autowired TransactionTemplate tx;
 
   long trip;
   long haram;
@@ -222,6 +232,106 @@ class ItemUpdateApiTest {
     update(stranger, id, "{\"version\":0}")
         .andExpect(status().isNotFound())
         .andExpect(jsonPath("$.code").value("TRIP_NOT_FOUND"));
+  }
+
+  @Test
+  void 같은_version으로_동시에_고치면_한_건만_성공하고_나머지는_409다() throws Exception {
+    long id = create(kakaoHaram, "{\"category\":\"SHARED\",\"name\":\"멀티탭\"}");
+    Cookie[] logins = {Sessions.login(mvc, kakaoHaram), Sessions.login(mvc, kakaoMinji)};
+    int requests = 10;
+    CountDownLatch start = new CountDownLatch(1);
+    ExecutorService pool = Executors.newFixedThreadPool(requests);
+    try {
+      List<Future<Integer>> results = new ArrayList<>();
+      for (int i = 0; i < requests; i++) {
+        Cookie login = logins[i % 2];
+        int quantity = i + 1;
+        results.add(
+            pool.submit(
+                () -> {
+                  start.await();
+                  return mvc.perform(
+                          patch("/trips/{t}/items/{id}", trip, id)
+                              .cookie(login)
+                              .with(csrf())
+                              .contentType(MediaType.APPLICATION_JSON)
+                              .content("{\"version\":0,\"quantity\":" + quantity + "}"))
+                      .andReturn()
+                      .getResponse()
+                      .getStatus();
+                }));
+      }
+      start.countDown();
+      List<Integer> statuses = new ArrayList<>();
+      for (Future<Integer> result : results) {
+        statuses.add(result.get(20, TimeUnit.SECONDS));
+      }
+
+      assertThat(statuses).filteredOn(code -> code == 200).hasSize(1);
+      assertThat(statuses).filteredOn(code -> code == 409).hasSize(requests - 1);
+      assertThat(jdbc.queryForObject("select version from item where id = ?", Long.class, id))
+          .isEqualTo(1L);
+    } finally {
+      pool.shutdownNow();
+    }
+  }
+
+  @Test
+  void 개인을_필수로_바꿀_때는_trip_행을_잠가_참여가_끝난_뒤_그_멤버의_값도_만든다() throws Exception {
+    long id = create(kakaoHaram, "{\"category\":\"PERSONAL\",\"name\":\"여권\"}");
+    Cookie haramLogin = Sessions.login(mvc, kakaoHaram);
+    TripFixtures fixtures = new TripFixtures(jdbc);
+    long kakaoJunho = kakaoHaram + 2;
+    long junhoUser = fixtures.user(kakaoJunho);
+    long[] junho = new long[1];
+    CountDownLatch locked = new CountDownLatch(1);
+    CountDownLatch release = new CountDownLatch(1);
+    ExecutorService pool = Executors.newFixedThreadPool(2);
+    try {
+      // 준호가 참여하는 중이다: trip 행을 잠그고 멤버 행을 만들었지만 아직 커밋하지 않았다
+      Future<?> join =
+          pool.submit(
+              () ->
+                  tx.executeWithoutResult(
+                      s -> {
+                        jdbc.queryForObject(
+                            "select id from trip where id = ? for update", Long.class, trip);
+                        junho[0] = fixtures.member(trip, junhoUser, "준호", null);
+                        locked.countDown();
+                        await(release);
+                      }));
+      locked.await();
+      Future<Integer> change =
+          pool.submit(
+              () ->
+                  mvc.perform(
+                          patch("/trips/{t}/items/{id}", trip, id)
+                              .cookie(haramLogin)
+                              .with(csrf())
+                              .contentType(MediaType.APPLICATION_JSON)
+                              .content("{\"version\":0,\"category\":\"REQUIRED\"}"))
+                      .andReturn()
+                      .getResponse()
+                      .getStatus());
+
+      Thread.sleep(500);
+      assertThat(change.isDone()).as("참여의 잠금이 풀리기 전에는 바꾸지 않는다").isFalse();
+      release.countDown();
+      join.get(10, TimeUnit.SECONDS);
+      assertThat(change.get(10, TimeUnit.SECONDS)).isEqualTo(200);
+      assertThat(states(id)).hasSize(3).anyMatch(row -> row.startsWith(junho[0] + " "));
+    } finally {
+      release.countDown();
+      pool.shutdownNow();
+    }
+  }
+
+  private static void await(CountDownLatch latch) {
+    try {
+      latch.await();
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+    }
   }
 
   private String notFound(long id) throws Exception {
