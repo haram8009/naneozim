@@ -113,7 +113,7 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 | `DELETE /trips/{t}/items/{id}` | 공용·필수는 누구나, 개인은 주인만 | → 204. 필수 짐은 모든 멤버의 값 행을 함께 지운다 | 404 | | S5, NT15, NT16 |
 | `POST /trips/{t}/items/{id}/check` | 개인은 주인, 필수는 각자 자기 값 | `{ checked }` → 200 `Item` | 404 | 자기 것만 바꾼다 | S8 |
 | `GET /trips/{t}/me/items` | 멤버 | → `{ items: Item[] }`. 내 개인 짐, 필수 짐(내 값), 내가 가져가는 공용 짐 | 404 | | S8 |
-| `GET /trips/{t}/members/{memberId}/items` | 멤버 | → `{ sharedItems: [{ name, quantity, weightG, checked, … }], visibleItems: [{ name, quantity, weightG }], privateWeightG, uncheckedRequiredItemNames }` | 404 | | S8, S17, NT17, NT18 |
+| `GET /trips/{t}/members/{memberId}/items` | 멤버 | → `{ sharedItems: [{ name, quantity, weightG, checked, … }], visibleItems: [{ name, quantity, weightG }], privateWeightG, uncheckedRequiredItemNames }`. 자기 `memberId`도 같은 규칙 | 404 `TRIP_NOT_FOUND`, 404 `NOT_FOUND`(그 방의 나가지 않은 멤버가 아닌 `memberId`) | | S8, S17, NT17, NT18 |
 
 - **보는 사람에 따라 빠지는 것:** 다른 멤버의 짐에서 비공개 짐은 쿼리 단계에서 `SUM`만 가져온다(이름·수량·물품별 무게 없음). 공개 짐과 필수 짐의 체크 여부는 담지 않는다. 공용 짐의 체크는 모두에게 공개한다.
 - **충돌:** 짐 행마다 `version` 하나. 409를 받으면 프론트는 "다른 멤버가 먼저 바꿨어요" 토스트를 띄우고 `latest`로 폼을 다시 채운다.
