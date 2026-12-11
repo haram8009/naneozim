@@ -8,13 +8,20 @@ import type { components } from '@/api/schema'
 import { createAppRouter } from '@/router'
 import { mockMyItems } from '@/mocks/handlers'
 import { server } from '@/mocks/server'
+import { goToLogin } from '@/router/goToLogin'
 
 type MyItems = components['schemas']['MyItemsResponse']
 type UpdateBaggageRequest = components['schemas']['UpdateBaggageRequest']
 type BaggageResponse = components['schemas']['BaggageResponse']
+type ErrorCode = components['schemas']['ErrorCode']
+
+vi.mock('@/router/goToLogin', () => ({ goToLogin: vi.fn<(path: string) => void>() }))
 
 let wrapper: VueWrapper | undefined
-afterEach(() => wrapper?.unmount())
+afterEach(() => {
+  wrapper?.unmount()
+  vi.mocked(goToLogin).mockClear()
+})
 
 const NOT_SET = { baggage: null }
 const NO_FLIGHT = {
@@ -198,6 +205,31 @@ describe('수하물 허용량', () => {
     expect(wrapper.text()).toContain('허용량은 0~100kg으로 넣어 주세요.')
     expect(router.currentRoute.value.fullPath).toBe('/trips/42/my-items/baggage')
     expect(saveButton(wrapper).attributes('disabled')).toBeUndefined()
+  })
+
+  function putFails(status: number, code: ErrorCode, message: string) {
+    server.use(
+      http.put('*/api/trips/:tripId/me/baggage', () =>
+        HttpResponse.json({ code, message }, { status }),
+      ),
+    )
+  }
+
+  it('저장하다 로그인이 풀리면 이 화면으로 돌아오게 로그인으로 보낸다', async () => {
+    putFails(401, 'UNAUTHENTICATED', '다시 로그인해 주세요.')
+    const { wrapper } = await open()
+    await saveButton(wrapper).trigger('click')
+    await flushPromises()
+    expect(goToLogin).toHaveBeenCalledWith('/trips/42/my-items/baggage')
+  })
+
+  it('멤버가 아닌 여행방이면 토스트를 띄우고 사이트 입구로 간다', async () => {
+    putFails(404, 'TRIP_NOT_FOUND', '여행방을 찾을 수 없어요.')
+    const { router, wrapper } = await open()
+    await saveButton(wrapper).trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain('여행방을 찾을 수 없어요.')
+    await vi.waitFor(() => expect(router.currentRoute.value.name).not.toBe('baggage'))
   })
 
   it('닫기를 누르면 저장하지 않고 내 짐으로 간다', async () => {
