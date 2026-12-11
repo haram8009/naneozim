@@ -21,6 +21,17 @@ export function useTripHome(tripId: Ref<number>) {
     }
   }
 
+  /** 보이는 내용을 두고 다시 부른다. 실패하면 앞 응답을 그대로 둔다. */
+  async function reload() {
+    const id = tripId.value
+    try {
+      const response = await call(api.GET('/trips/{tripId}', { params: { path: { tripId: id } } }))
+      if (id === tripId.value) home.value = response
+    } catch (error) {
+      if (id === tripId.value) handleError(error)
+    }
+  }
+
   watch(tripId, (id) => load(id), { immediate: true })
-  return { home }
+  return { home, reload }
 }

@@ -21,6 +21,8 @@ const props = defineProps<{
   myMemberId: number
   tripId: number
 }>()
+/** 담당자 시트를 열 짐과, 닫힌 뒤 포커스를 돌려줄 버튼. */
+const emit = defineEmits<{ assign: [item: Item, opener: HTMLElement] }>()
 
 const expanded = ref(false)
 
@@ -72,6 +74,7 @@ const checkedAssignees = computed(() => {
         :item="item"
         :assignee="assigneeOf(item)"
         :trip-id="tripId"
+        @assign="(opener) => emit('assign', item, opener)"
       />
     </ul>
     <template v-if="checked.length > 0">
@@ -103,6 +106,7 @@ const checkedAssignees = computed(() => {
             :item="item"
             :assignee="assigneeOf(item)"
             :trip-id="tripId"
+            @assign="(opener) => emit('assign', item, opener)"
           />
         </template>
       </ul>
