@@ -23,3 +23,9 @@
 | 아래 탭 화면 | 아래 탭이 있는 여행방 화면(홈 `/trips/:tripId`, 내 짐 `…/my-items`, 경비 `…/expenses`)은 `src/layouts/TripLayout.vue` 아래 자식 라우트로 둔다. 탭 높이만큼 본문 아래를 비우고(`pb-safe-22`), 토스트는 탭 위 24에 띄운다(`bottom-safe-28`, 라우트 `meta.tabBar`). safe area 유틸리티는 `bottom-safe-*`·`pb-safe-*`로 숫자를 받는다 | `frontend/src/router/index.ts`, `frontend/src/layouts/`, `frontend/src/App.vue`, `frontend/src/assets/main.css` |
 | 아이콘 | Figma 아이콘을 SVG 파일(`src/assets/icons/`)로 내보내고, `AppIcon`이 마스크로 글자색에 맞춰 칠한다. 크기는 `size-…`, 색은 `text-…` | `frontend/src/components/AppIcon.vue` |
 | 진행 막대 | 홈 공용 짐, 내 짐 맨 위 요약, 내 가방 칸의 막대는 `ProgressBar` 컴포넌트 하나로 그린다(값 %, 넘음 variant는 `danger`). 바탕은 `bg-line`이다. 내 가방 칸처럼 `bg-surface` 칸 안에 놓여도 빈 부분이 보이게 하려고 홈 막대의 `bg-surface`도 바꾼다. 퍼센트는 모두 소수점을 버린다(`floorPercent`, S8) | `frontend/src/components/ProgressBar.vue`, `SharedItemsSection.vue`, `MyItemsView.vue`, `MyBagCard.vue` |
+
+## 2026-12-11
+
+| 항목 | 결정 | 반영한 곳 |
+|---|---|---|
+| 기본 UI 부품 | 여러 화면에 반복되는 버튼·입력 칸·칩은 `src/components/ui/<이름>/`에 shadcn처럼 둔다. 모양 차이는 `class-variance-authority`(cva)의 `variant`·`size` 속성으로 정의한다(`buttonVariants`). 폴더가 접두어 역할을 해서 한 단어 이름(`Button`)을 쓰고, 이 폴더만 `vue/multi-word-component-names`를 끈다. 사용자 정의 토큰(`text-16` 크기와 `text-on-brand` 색)을 같은 종류로 잘못 묶을 수 있어 `tailwind-merge`는 쓰지 않는다 | `frontend/src/components/ui/`, `frontend/eslint.config.ts`, `frontend/package.json`, [frontend/CLAUDE.md](../../frontend/CLAUDE.md) |
