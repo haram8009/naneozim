@@ -11,6 +11,7 @@ import { server } from '@/mocks/server'
 
 type MyItems = components['schemas']['MyItemsResponse']
 type UpdateBaggageRequest = components['schemas']['UpdateBaggageRequest']
+type BaggageResponse = components['schemas']['BaggageResponse']
 
 let wrapper: VueWrapper | undefined
 afterEach(() => wrapper?.unmount())
@@ -62,16 +63,19 @@ function saveButton(w: VueWrapper) {
 function capturePut() {
   const bodies: UpdateBaggageRequest[] = []
   server.use(
-    http.put('*/api/trips/:tripId/me/baggage', async ({ request }) => {
-      const body = (await request.json()) as UpdateBaggageRequest
-      bodies.push(body)
-      return HttpResponse.json({
-        noFlight: body.noFlight,
-        cabinAllowanceG: body.cabinAllowanceG ?? null,
-        checkedAllowanceG: body.checkedAllowanceG ?? null,
-        bagWeightG: body.bagWeightG ?? 0,
-      })
-    }),
+    http.put<{ tripId: string }, UpdateBaggageRequest>(
+      '*/api/trips/:tripId/me/baggage',
+      async ({ request }) => {
+        const body = await request.json()
+        bodies.push(body)
+        return HttpResponse.json({
+          noFlight: body.noFlight,
+          cabinAllowanceG: body.cabinAllowanceG ?? null,
+          checkedAllowanceG: body.checkedAllowanceG ?? null,
+          bagWeightG: body.bagWeightG ?? 0,
+        } satisfies BaggageResponse)
+      },
+    ),
   )
   return bodies
 }
@@ -142,7 +146,7 @@ describe('수하물 허용량', () => {
     expect(hasField(wrapper, '기내 허용 무게')).toBe(false)
     expect(hasField(wrapper, '위탁 허용 무게')).toBe(false)
     expect(wrapper.text()).toContain('허용량을 넣지 않아도 목록을 확정할 수 있어요.')
-    expect(wrapper.text()).toContain('위험 물품 검사와 가방 막대는 보이지 않아요.')
+    expect(wrapper.text()).toContain('반입 검사와 가방 막대는 보이지 않아요.')
 
     await saveButton(wrapper).trigger('click')
     await flushPromises()
@@ -154,7 +158,7 @@ describe('수하물 허용량', () => {
     expect(radio(wrapper, '항공편 없음').element.checked).toBe(true)
   })
 
-  it('NT71 목록을 확정했으면 바꿔서 저장하면 확정이 풀린다고 알린다', async () => {
+  it('NT71 안내: 목록을 확정했으면 바꿔서 저장하면 확정이 풀린다고 알린다', async () => {
     const { wrapper } = await open({ ...NO_FLIGHT, ...CONFIRMED })
     expect(wrapper.text()).toContain('바꿔서 저장하면 목록 확정이 풀려요.')
     await radio(wrapper, '비행기 타요').setValue(true)

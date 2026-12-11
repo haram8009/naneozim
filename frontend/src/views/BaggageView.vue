@@ -75,7 +75,7 @@ async function save() {
     <p class="text-14 text-muted break-keep">
       <template v-if="form.noFlight">
         허용량을 넣지 않아도 목록을 확정할 수 있어요.<br />
-        위험 물품 검사와 가방 막대는 보이지 않아요.
+        반입 검사와 가방 막대는 보이지 않아요.
       </template>
       <template v-else>
         가는 편 기준이에요. 운임마다 다르니 항공권을 확인하세요.<br />
