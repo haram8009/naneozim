@@ -1,5 +1,7 @@
-<script lang="ts">
+<script setup lang="ts">
 import type { components } from '@/api/schema'
+import { Chip, ChipGroup } from '@/components/ui/chip-group'
+import { Field, FieldHint, FieldInput, FieldLabel } from '@/components/ui/field'
 
 type Item = components['schemas']['ItemResponse']
 
@@ -11,16 +13,6 @@ export interface ItemFormValue {
   category: Item['category']
   location: Item['location']
 }
-
-/** 짐 추가의 처음 값이자 짐 수정이 응답을 받기 전의 값. 수량 1, 개인, 위치는 고르지 않음. */
-export function emptyItemForm(): ItemFormValue {
-  return { name: '', quantity: 1, weightKg: '', category: 'PERSONAL', location: null }
-}
-</script>
-
-<script setup lang="ts">
-import { Chip, ChipGroup } from '@/components/ui/chip-group'
-import { Field, FieldHint, FieldInput, FieldLabel } from '@/components/ui/field'
 
 /**
  * 짐 추가·수정의 이름·수량·무게·분류·위치 칸(Figma 내 짐 수정 1122:8205 · 1122:8282).

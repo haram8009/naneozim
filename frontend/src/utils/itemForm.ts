@@ -1,4 +1,10 @@
+import type { ItemFormValue } from '@/components/ItemForm.vue'
 import { gramsFromKgInput } from './format'
+
+/** 짐 추가의 처음 값이자 짐 수정이 응답을 받기 전의 값. 수량 1, 개인, 위치는 고르지 않음. */
+export function emptyItemForm(): ItemFormValue {
+  return { name: '', quantity: 1, weightKg: '', category: 'PERSONAL', location: null }
+}
 
 /**
  * 짐 추가·수정 칸을 보낼 수 있는지. 서버 규칙과 같다(api.md 짐 '입력 규칙'):
