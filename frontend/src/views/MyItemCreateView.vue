@@ -8,7 +8,7 @@ import PageHeader from '@/components/PageHeader.vue'
 import { Button } from '@/components/ui/button'
 import { useMyItems } from '@/composables/useMyItems'
 import { useTripErrorHandler } from '@/composables/useTripErrorHandler'
-import { isValidItemForm } from '@/utils/itemForm'
+import { emptyItemForm, isValidItemForm } from '@/utils/itemForm'
 import { gramsFromKgInput } from '@/utils/format'
 
 type CreateItemRequest = components['schemas']['CreateItemRequest']
@@ -25,13 +25,7 @@ const handleError = useTripErrorHandler()
 const tripId = computed(() => Number(route.params.tripId))
 // 넣기 전에 멤버인지 확인한다. 아니면 토스트와 사이트 입구로(log 12/10 '없는 여행방').
 useMyItems(tripId)
-const form = ref<ItemFormValue>({
-  name: '',
-  quantity: 1,
-  weightKg: '',
-  category: 'PERSONAL',
-  location: null,
-})
+const form = ref<ItemFormValue>(emptyItemForm())
 const sending = ref(false)
 
 const body = computed<CreateItemRequest>(() => {
