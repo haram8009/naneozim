@@ -2,8 +2,10 @@
 import { computed, ref } from 'vue'
 import type { components } from '@/api/schema'
 import chevronRight from '@/assets/icons/chevron-right.svg'
+import { floorPercent } from '@/utils/format'
 import AppIcon from './AppIcon.vue'
 import MemberAvatar from './MemberAvatar.vue'
+import ProgressBar from './ProgressBar.vue'
 import SharedItemRow, { type SharedItemAssignee } from './SharedItemRow.vue'
 
 type Home = components['schemas']['TripHomeResponse']
@@ -21,11 +23,7 @@ const expanded = ref(false)
 
 const unchecked = computed(() => props.items.filter((item) => !item.checked))
 const checked = computed(() => props.items.filter((item) => item.checked))
-const percent = computed(() =>
-  props.progress.totalCount === 0
-    ? 0
-    : Math.round((props.progress.checkedCount / props.progress.totalCount) * 100),
-)
+const percent = computed(() => floorPercent(props.progress.checkedCount, props.progress.totalCount))
 
 function member(memberId: number) {
   const index = props.members.findIndex((m) => m.memberId === memberId)
@@ -53,16 +51,7 @@ const checkedAssignees = computed(() => {
         {{ progress.checkedCount }}/{{ progress.totalCount }} 챙김
       </span>
     </div>
-    <div
-      role="progressbar"
-      aria-label="공용 짐 챙김"
-      aria-valuemin="0"
-      aria-valuemax="100"
-      :aria-valuenow="percent"
-      class="h-1.5 overflow-hidden rounded-pill bg-surface"
-    >
-      <div class="h-full rounded-pill bg-brand" :style="{ width: `${percent}%` }" />
-    </div>
+    <ProgressBar :value="percent" label="공용 짐 챙김" />
     <ul class="mt-1.5">
       <SharedItemRow
         v-for="item in unchecked"

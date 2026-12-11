@@ -4,8 +4,11 @@ import { RouterLink, useRoute } from 'vue-router'
 import plus from '@/assets/icons/plus.svg'
 import AppIcon from '@/components/AppIcon.vue'
 import type { components } from '@/api/schema'
+import MyBagCard from '@/components/MyBagCard.vue'
 import MyItemRow from '@/components/MyItemRow.vue'
+import ProgressBar from '@/components/ProgressBar.vue'
 import { useMyItems } from '@/composables/useMyItems'
+import { floorPercent } from '@/utils/format'
 
 type Category = components['schemas']['ItemResponse']['category']
 
@@ -17,10 +20,17 @@ const groups: { category: Category; label: string }[] = [
 
 /**
  * 내 짐 · 종류별(Figma 1127:4922). 불러오는 동안은 비워 둔다(log 12/10).
- * '내 가방' 칸과 '확정 전' 칩은 다음 PR, 종류별/가방별 칩과 '목록 확정'은 S19.
+ * 종류별/가방별 칩과 '목록 확정'은 S19, 체크를 누르는 동작은 S8(log 12/10).
  */
 const route = useRoute()
 const { myItems } = useMyItems(computed(() => Number(route.params.tripId)))
+
+/** 챙긴 짐 수. 분모는 내 짐 전체(공용·필수·개인)다(S8). */
+const progress = computed(() => {
+  const items = myItems.value?.items ?? []
+  const checked = items.filter(({ item }) => item.checked).length
+  return { checked, total: items.length, percent: floorPercent(checked, items.length) }
+})
 
 /** 짐이 있는 묶음만 공용 · 필수 · 개인 차례로. */
 const sections = computed(() => {
@@ -47,6 +57,24 @@ const sections = computed(() => {
         추가
       </RouterLink>
     </div>
+    <template v-if="myItems">
+      <section aria-labelledby="packing-progress" class="flex flex-col gap-2">
+        <p id="packing-progress" class="text-14 text-muted">
+          챙긴 짐<template v-if="progress.total > 0"> · {{ progress.percent }}%</template>
+        </p>
+        <div class="flex items-end justify-between gap-3">
+          <p class="text-20 text-muted">
+            <span class="text-40 font-bold text-ink">{{ progress.checked }}</span>
+            / {{ progress.total }}
+          </p>
+          <span class="rounded-pill bg-surface px-2.5 py-1 text-12 font-bold text-ink-2">
+            {{ myItems.confirmedAt ? '확정함' : '확정 전' }}
+          </span>
+        </div>
+        <ProgressBar :value="progress.percent" label="챙긴 짐" />
+      </section>
+      <MyBagCard :baggage="myItems.baggage" :bag="myItems.bag" />
+    </template>
     <!-- 목록 바로 위. 오른쪽의 종류별/가방별 칩은 S19에서 붙인다. -->
     <p v-if="myItems" class="text-16 font-bold text-ink">짐 {{ myItems.items.length }}개</p>
     <section
