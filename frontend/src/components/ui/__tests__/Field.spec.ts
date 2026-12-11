@@ -56,4 +56,24 @@ describe('Field', () => {
     expect(wrapper.vm.name).toBe('카메라')
     expect(wrapper.vm.quantity).toBe(3)
   })
+
+  it('단위를 주면 칸 오른쪽에 보이고, 칸의 설명에도 이어진다', async () => {
+    const wrapper = mount(
+      defineComponent({
+        components: { Field, FieldLabel, FieldInput },
+        setup: () => ({ kg: ref('') }),
+        template: `
+          <Field>
+            <FieldLabel>기내 허용 무게</FieldLabel>
+            <FieldInput v-model="kg" unit="kg" placeholder="예: 7" />
+          </Field>`,
+      }),
+    )
+    await nextTick()
+    const input = field(wrapper, '기내 허용 무게')
+    const unit = wrapper.findAll('span').find((s) => s.text() === 'kg')!
+
+    expect(input.attributes('placeholder')).toBe('예: 7')
+    expect(input.attributes('aria-describedby')).toBe(unit.attributes('id'))
+  })
 })

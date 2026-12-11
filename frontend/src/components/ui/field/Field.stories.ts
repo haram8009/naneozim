@@ -36,3 +36,16 @@ export const WithHint: Story = {
       </Field></div>`,
   }),
 }
+
+/** 칸 안 오른쪽 단위: 수하물 허용량(1122:7825)의 무게 칸 */
+export const WithUnit: Story = {
+  render: () => ({
+    components: { Field, FieldLabel, FieldInput },
+    setup: () => ({ kg: ref('') }),
+    template: `
+      <div class="p-5"><Field>
+        <FieldLabel>기내 허용 무게</FieldLabel>
+        <FieldInput v-model="kg" unit="kg" inputmode="decimal" placeholder="예: 7" />
+      </Field></div>`,
+  }),
+}
