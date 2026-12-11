@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button'
 import { useMyItems } from '@/composables/useMyItems'
 import { useTripErrorHandler } from '@/composables/useTripErrorHandler'
 import { useToastStore } from '@/stores/useToastStore'
-import { isValidItemForm } from '@/utils/itemForm'
+import { emptyItemForm, isValidItemForm } from '@/utils/itemForm'
 import { gramsFromKgInput, kgInput } from '@/utils/format'
 import { withObjectParticle } from '@/utils/josa'
 
@@ -33,13 +33,7 @@ const itemId = computed(() => Number(route.params.itemId))
 const { myItems } = useMyItems(tripId)
 
 const item = ref<Item | null>(null)
-const form = ref<ItemFormValue>({
-  name: '',
-  quantity: 1,
-  weightKg: '',
-  category: 'PERSONAL',
-  location: null,
-})
+const form = ref<ItemFormValue>(emptyItemForm())
 const saving = ref(false)
 const deleting = ref(false)
 const confirmingDelete = ref(false)
