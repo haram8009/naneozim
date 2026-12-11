@@ -21,3 +21,6 @@ export const OnSurface: Story = {
   args: { value: 9 },
   decorators: [() => ({ template: '<div class="rounded-md bg-surface p-4"><story /></div>' })],
 }
+
+/** 홈 멤버 카드의 가방 남은 정도(Figma Display/Meter tone=bag) */
+export const Ink: Story = { args: { value: 74, tone: 'ink' } }
