@@ -284,7 +284,7 @@ describe('내 짐 · 내 가방 칸', () => {
     const link = bagCard(wrapper)
       .findAll('a')
       .find((a) => a.text().includes('허용량 수정'))
-    expect(link).toBeDefined()
+    expect(link?.attributes('href')).toBe('/trips/42/my-items/baggage')
     await link!.trigger('click')
     await vi.waitFor(() =>
       expect(router.currentRoute.value.fullPath).toBe('/trips/42/my-items/baggage'),
@@ -299,7 +299,7 @@ describe('내 짐 · 내 가방 칸', () => {
     const link = bagCard(wrapper)
       .findAll('a')
       .find((a) => a.text() === '허용량 넣기')
-    expect(link).toBeDefined()
+    expect(link?.attributes('href')).toBe('/trips/42/my-items/baggage')
     await link!.trigger('click')
     await vi.waitFor(() =>
       expect(router.currentRoute.value.fullPath).toBe('/trips/42/my-items/baggage'),
