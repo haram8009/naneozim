@@ -42,16 +42,14 @@ function recordAssign() {
   return sent
 }
 
-/** 홈을 몇 번 불렀는지 센다. */
-function countHomeLoads() {
-  const count = { value: 0 }
+/** 처음에는 기본 홈을, 다시 부르면 멀티탭을 member(기본 민지)가 가져가는 홈을 준다. */
+function homeAfterReload(memberId = 3) {
+  const after = mockTripHome(42)
+  after.sharedItems[0]!.assigneeMemberId = memberId
+  let loads = 0
   server.use(
-    http.get('*/api/trips/:tripId', () => {
-      count.value += 1
-      return HttpResponse.json(mockTripHome(42))
-    }),
+    http.get('*/api/trips/:tripId', () => HttpResponse.json(loads++ ? after : mockTripHome(42))),
   )
-  return count
 }
 
 function opener(w: VueWrapper, label: string) {
@@ -156,13 +154,7 @@ describe('여행방 홈 · 담당자 선택 시트', () => {
   })
 
   it('담당자를 정해 줄이 다시 그려져도 그 짐의 담당자 버튼으로 포커스를 돌려준다', async () => {
-    recordAssign()
-    const after = mockTripHome(42)
-    after.sharedItems[0]!.assigneeMemberId = 1
-    let loads = 0
-    server.use(
-      http.get('*/api/trips/:tripId', () => HttpResponse.json(loads++ ? after : mockTripHome(42))),
-    )
+    homeAfterReload(1)
     const w = await open()
     await pick(w, '멀티탭 가져갈 사람 정하기', '시온')
     await flushPromises()
@@ -175,27 +167,33 @@ describe('여행방 홈 · 담당자 선택 시트', () => {
       409,
       'SHARED_ITEM_ASSIGNEE_CONFLICT',
       '담당자가 민지로 먼저 정해졌어요.',
-      1,
+      '지금 민지',
     ],
-    ['짐이 지워졌으면(404)', 404, 'ITEM_NOT_FOUND', '짐을 찾을 수 없어요.', 1],
-    ['서버 오류면(500)', 500, 'INTERNAL_ERROR', '잠시 후 다시 시도해 주세요.', 0],
+    [
+      '짐이 먼저 바뀌었으면(409)',
+      409,
+      'ITEM_VERSION_CONFLICT',
+      '다른 멤버가 먼저 바꿨어요.',
+      '지금 민지',
+    ],
+    ['짐이 지워졌으면(404)', 404, 'ITEM_NOT_FOUND', '짐을 찾을 수 없어요.', '지금 민지'],
+    ['서버 오류면(500)', 500, 'INTERNAL_ERROR', '잠시 후 다시 시도해 주세요.', '아직 미정'],
   ] as const)(
-    '%s 서버 문구를 토스트로 띄우고 시트를 닫는다',
-    async (_, status, code, message, reloads) => {
+    '%s 서버 문구를 토스트로 띄우고 시트를 닫은 뒤 최신 홈을 보인다',
+    async (_, status, code, message, row) => {
       const latest = { ...mockTripHome(42).sharedItems[0]!, assigneeMemberId: 3, version: 1 }
       server.use(
         http.post('*/api/trips/:tripId/items/:itemId/assignee', () =>
           HttpResponse.json({ code, message, ...(status === 409 && { latest }) }, { status }),
         ),
       )
-      const loads = countHomeLoads()
+      homeAfterReload()
       const w = await open()
-      const before = loads.value
       await pick(w, '멀티탭 가져갈 사람 정하기', '시온')
       await flushPromises()
       expect(w.text()).toContain(message)
       expect(w.find('[role="dialog"]').exists()).toBe(false)
-      expect(loads.value).toBe(before + reloads)
+      expect(w.find(`button[aria-label^="멀티탭"][aria-label$="${row}"]`).exists()).toBe(true)
     },
   )
 })

@@ -68,7 +68,11 @@ function pick(memberId: number | null) {
 }
 
 /** 먼저 정해졌거나(409) 이미 지워졌으면(404) 서버 문구를 띄우고 최신 홈으로 바꾼다(S6). */
-const RELOAD_ON: ReadonlySet<string> = new Set(['SHARED_ITEM_ASSIGNEE_CONFLICT', 'ITEM_NOT_FOUND'])
+const RELOAD_ON: ReadonlySet<string> = new Set([
+  'SHARED_ITEM_ASSIGNEE_CONFLICT',
+  'ITEM_VERSION_CONFLICT', // openapi ItemConflict: 담당자 정하기의 409는 둘 다 올 수 있다
+  'ITEM_NOT_FOUND',
+])
 
 async function assign(memberId: number | null) {
   const target = assigning.value
