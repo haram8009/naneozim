@@ -114,7 +114,7 @@ backend/README.md                     쓰는 법
  │             자동 검사: pnpm check(생성 타입 일치·vue-tsc·lint·prettier·vitest) · build · build-storybook
  ③ fe-review   reviewer 2개 동시 → 지적 검증 → 고침 (최대 2번)
  ④ fe-verify   pnpm dev:mock을 띄워 360px 브라우저로 화면·상태마다 캡처 (짝 BE가 닫혔으면 실제 API로도)
- ⑤ fe-pr       캡처 자리를 둔 본문 → 멈춤 ── 사람이 "올려" → push, PR, 캡처 붙이기
+ ⑤ fe-pr       캡처 자리를 둔 본문 → 멈춤 ── 사람이 "올려" → push, 캡처를 pr-assets에, PR
 ```
 
 | 단계 스킬 | 안에서 쓰는 스킬 | 백엔드와 다른 점 |
@@ -123,8 +123,8 @@ backend/README.md                     쓰는 법
 | `fe-plan` | `figma:figma-design-to-code` (있으면) | 화면이 `[확정]`인지 확인. 계획에 컴포넌트·토큰·가짜 응답을 적는다 |
 | `fe-tdd` | `superpowers:test-driven-development`, `superpowers:systematic-debugging`, Vue 스킬 | Vitest + Vue Test Utils + MSW `server.use`. 폴링은 가짜 타이머 |
 | `fe-review` | (reviewer 에이전트 2개) | |
-| `fe-verify` | `superpowers:verification-before-completion`, 브라우저 도구 | curl 대신 브라우저 캡처. 캡처는 저장소 밖에 두고 커밋하지 않는다 |
-| `fe-pr` | | 줄 수에서 잠금 파일·MSW 워커 제외. 캡처는 사람이 붙인다 |
+| `fe-verify` | `superpowers:verification-before-completion`, 브라우저 도구 | curl 대신 브라우저 캡처. 캡처는 저장소 밖에 두고 작업 브랜치에 커밋하지 않는다 |
+| `fe-pr` | | 줄 수에서 잠금 파일·MSW 워커 제외. 캡처는 `pr-assets` 브랜치에 올리고 커밋 고정 raw 주소로 본문에 넣는다 |
 
 `superpowers`, `figma`, Vue 스킬, 브라우저 도구는 저장소가 아닌 각자의 Claude Code에 설치한다. 없으면 단계 스킬이 그 부분을 건너뛰지 않고 멈추거나 '확인 필요'로 남긴다.
 

@@ -34,7 +34,7 @@ pnpm check && pnpm build && pnpm build-storybook
 - Figma 도구를 쓸 수 있으면 같은 프레임의 그림과 나란히 비교한다. 다르면 표의 '비고'에 적고 `fe-tdd`로 돌아갈지 판단한다.
 - 접근성: Tab으로 순서대로 이동되는지, 포커스가 보이는지 본다. 쓸 수 있으면 `chrome-devtools-mcp:a11y-debugging`이나 `accessibility-engineering`의 검사를 그 화면에 돌린다.
 
-캡처는 저장소 밖에 둔다: `$TMPDIR/naneozim-verify/<브랜치>/<화면>-<상태>.png`. 커밋하지 않는다. PR에는 사람이 끌어다 붙인다.
+캡처는 저장소 밖에 둔다: `$TMPDIR/naneozim-verify/<브랜치>/<화면>-<상태>.png`. 작업 브랜치에는 커밋하지 않는다. PR에는 `fe-pr`이 `pr-assets` 브랜치에 올려 붙인다.
 
 ## 4. 정리
 
