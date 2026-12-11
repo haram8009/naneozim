@@ -111,7 +111,7 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 | `POST /trips/{t}/items` | 멤버 | `{ category, name, quantity?, weightG?, location?, visible?, needsPurchase?, assigneeMemberId? }` → 201 `Item`. 개인 짐은 부른 사람이 주인. 필수 짐은 부른 사람의 값 행과 다른 멤버의 기본값 행을 만들고 모두의 확정을 푼다. 무게가 없으면 품목과 맞춰 예상 무게를 채운다 | 400 `INVALID_INPUT` | 멱등키 없음, 버튼 잠금 | S5, S19, NT15, NT25 |
 | `PATCH /trips/{t}/items/{id}` | 공용·필수는 누구나, 개인은 주인만 | `{ version, name?, quantity?, weightG?, location?, visible?, needsPurchase?, category? }` → 200 `Item`. 필수 짐의 `name`은 모두에게, 나머지는 부른 사람의 값만 바뀐다 | 404 `ITEM_NOT_FOUND`, 409 `ITEM_VERSION_CONFLICT`(+`latest`), 400 `INVALID_INPUT` | `item.version`. 필수 짐의 내 값은 `version`을 올리지 않는다 | S5, S17, S19, NT15, NT16, NT19, NT23 |
 | `DELETE /trips/{t}/items/{id}` | 공용·필수는 누구나, 개인은 주인만 | → 204. 필수 짐은 모든 멤버의 값 행을 함께 지운다 | 404 | | S5, NT15, NT16 |
-| `POST /trips/{t}/items/{id}/check` | 개인은 주인, 필수는 각자 자기 값 | `{ checked }` → 200 `Item` | 400 `INVALID_INPUT`, 404 | 자기 것만 바꾼다 | S8 |
+| `POST /trips/{t}/items/{id}/check` | 개인은 주인, 필수는 각자 자기 값 | `{ checked }` → 200 `Item` | 400 `INVALID_INPUT`, 404 | 자기 것만 바꾼다. 개인 짐과 필수 짐의 내 값은 `version`을 올리지 않는다 | S8 |
 | `GET /trips/{t}/me/items` | 멤버 | → `{ items: Item[] }`. 내 개인 짐, 필수 짐(내 값), 내가 가져가는 공용 짐 | 404 | | S8 |
 | `GET /trips/{t}/members/{memberId}/items` | 멤버 | → `{ sharedItems: [{ name, quantity, weightG, checked, … }], visibleItems: [{ name, quantity, weightG }], privateWeightG, uncheckedRequiredItemNames }` | 404 | | S8, S17, NT17, NT18 |
 

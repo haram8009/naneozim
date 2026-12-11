@@ -2,6 +2,7 @@ package com.naneozim.item;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -56,6 +57,23 @@ class ItemCheckApiTest {
   }
 
   @Test
+  void 개인_짐을_체크해도_version은_그대로라_열어_둔_수정이_409가_되지_않는다() throws Exception {
+    long id = create(kakaoHaram, "{\"category\":\"PERSONAL\",\"name\":\"충전기\"}");
+
+    check(kakaoHaram, id, "{\"checked\":true}").andExpect(jsonPath("$.version").value(0));
+
+    mvc.perform(
+            patch("/trips/{t}/items/{id}", trip, id)
+                .cookie(Sessions.login(mvc, kakaoHaram))
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"version\":0,\"quantity\":2}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.checked").value(true))
+        .andExpect(jsonPath("$.quantity").value(2));
+  }
+
+  @Test
   void 필수_짐은_내_값만_체크되고_version은_그대로다() throws Exception {
     long id = create(kakaoHaram, "{\"category\":\"REQUIRED\",\"name\":\"여권\"}");
 
@@ -78,7 +96,9 @@ class ItemCheckApiTest {
     String missing = body(check(kakaoHaram, Long.MAX_VALUE, "{\"checked\":true}"));
 
     for (long id : new long[] {hidden, shown}) {
-      assertThat(body(check(kakaoHaram, id, "{\"checked\":true}"))).isEqualTo(missing);
+      ResultActions result =
+          check(kakaoHaram, id, "{\"checked\":true}").andExpect(status().isNotFound());
+      assertThat(body(result)).isEqualTo(missing);
     }
     assertThat(missing).contains("ITEM_NOT_FOUND");
     assertThat(

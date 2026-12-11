@@ -293,6 +293,7 @@ naneozim에서 정한 것을 날짜순으로 모은 곳이다. **제품·화면 
 | 홈 멤버 카드 준비 줄 · 360px | '확정 전'·'확정함'을 이름 아래로 옮기고, 체크 수와 퍼센트를 한 줄에 '8/25 · 32%'로 쓴다 | GitHub #27 |
 | 항공편 없음 안내 문구 | 수하물 허용량(1122:7804)의 '위험 물품 검사와 가방 막대는 보이지 않아요.'를 GLOSSARY에 맞춰 '반입 검사와 가방 막대는 보이지 않아요.'로 쓴다 | `BaggageView.vue` |
 | 짐 체크 400 | `checkItem`에 400 `INVALID_INPUT`을 더한다. `checked`가 없거나 형식이 틀리면, 공용 짐인데 `version`이 없으면 400이다. 다른 짐 operation과 같다 | [openapi.yaml](../../backend/openapi.yaml), [api.md](../plan/api.md), GitHub #32 |
+| 개인 짐 체크와 version | 개인 짐 체크는 필수 짐의 내 값처럼 `version`을 올리지 않고 `checked`만 바꾼다. 수정은 `checked`를 바꾸지 않아 잃는 값이 없고, 열어 둔 수정 화면이 자기 체크 때문에 409가 되지 않게 한다. 공용 짐 체크는 담당 경쟁을 막으려고 `version`을 올린다 | [api.md](../plan/api.md), GitHub #32 |
 
 ## 기술 결정 (ADR)
 

@@ -16,8 +16,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * 짐 체크(api.md 짐 check, S8). 개인 짐은 주인만(남의 것은 없는 짐과 같은 404, NT37), 필수 짐은 부른 사람의 값만 바꾸고 version을 올리지
- * 않는다. 체크는 확정을 풀지 않는다(S19).
+ * 짐 체크(api.md 짐 check, S8). 개인 짐은 주인만(남의 것은 없는 짐과 같은 404, NT37), 필수 짐은 부른 사람의 값만 바꾼다. 둘 다 version을
+ * 올리지 않는다(log 12/11). 체크는 확정을 풀지 않는다(S19).
  */
 @Service
 public class ItemChecker {
@@ -60,9 +60,12 @@ public class ItemChecker {
       return checkShared(shared, me, checked, version, view);
     }
     if (item instanceof PersonalItem personal) {
-      personal.changeValues(withChecked(personal.getValues(), checked));
-      items.flush();
-      return new OwnItem(personal, personal.getValues());
+      // 엔티티를 바꾸면 @Version이 오른다. 체크는 version을 올리지 않으니 checked만 SQL로 바꾼다(log 12/11 개인 짐 체크)
+      jdbc.sql("update item set checked = :checked, updated_at = now() where id = :id")
+          .param("checked", checked)
+          .param("id", itemId)
+          .update();
+      return new OwnItem(personal, withChecked(personal.getValues(), checked));
     }
     RequiredItemState mine =
         states
