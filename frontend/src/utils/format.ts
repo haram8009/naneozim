@@ -1,4 +1,12 @@
+import type { components } from '@/api/schema'
 const kg = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 1 })
+
+/** 짐 위치의 화면 이름(GLOSSARY). */
+export const LOCATION_LABELS = {
+  CABIN: '기내',
+  CHECKED: '위탁',
+  ON_BODY: '몸에 지님',
+} as const satisfies Record<components['schemas']['ItemLocation'], string>
 
 /** 그램(`weightG`)을 화면의 kg로. 소수 한 자리, 딱 떨어지면 정수. */
 export function formatKg(weightG: number): string {
