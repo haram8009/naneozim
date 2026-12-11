@@ -56,7 +56,7 @@ const baggageRoute = computed(() => ({ name: 'baggage', params: { tripId: props.
         :to="baggageRoute"
         class="-my-3 flex min-h-11 items-center text-14 font-bold text-brand"
       >
-        허용량 수정 ›
+        허용량 수정&nbsp;<span aria-hidden="true">›</span>
       </RouterLink>
     </div>
     <p v-if="baggage.noFlight" class="text-14 text-muted">항공편 없음 · 무게 제한 없이 챙겨요</p>

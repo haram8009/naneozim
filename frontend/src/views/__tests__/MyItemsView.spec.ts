@@ -275,8 +275,19 @@ describe('내 짐 · 내 가방 칸', () => {
     const { wrapper } = await open()
     const text = bagCard(wrapper).text()
     expect(text).toContain('항공편 없음 · 무게 제한 없이 챙겨요')
-    expect(text).toContain('허용량 수정')
     expect(text).not.toContain('기내')
+    const link = bagCard(wrapper)
+      .findAll('a')
+      .find((a) => a.text().includes('허용량 수정'))
+    expect(link?.attributes('href')).toBe('/trips/42/my-items/baggage')
+  })
+
+  it('허용량 수정 링크의 이름에는 꺾쇠 기호를 읽히지 않는다', async () => {
+    const { wrapper } = await open()
+    const link = bagCard(wrapper)
+      .findAll('a')
+      .find((a) => a.text().includes('허용량 수정'))
+    expect(link?.get('[aria-hidden="true"]').text()).toBe('›')
   })
 
   it('허용량 수정을 누르면 수하물 허용량 화면이 열린다', async () => {
