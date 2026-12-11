@@ -28,5 +28,10 @@ export const PrimaryDisabled: Story = { args: { default: '추가', disabled: tru
 /** 확인 시트의 '취소' */
 export const Secondary: Story = { args: { default: '취소', variant: 'secondary' } }
 
+/** 확인 시트의 '취소' · 삭제를 보내는 중 */
+export const SecondaryDisabled: Story = {
+  args: { default: '취소', variant: 'secondary', disabled: true },
+}
+
 /** 짐 수정의 '짐 삭제' */
 export const Ghost: Story = { args: { default: '짐 삭제', variant: 'ghost', size: 'md' } }
