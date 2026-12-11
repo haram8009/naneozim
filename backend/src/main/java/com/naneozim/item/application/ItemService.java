@@ -78,10 +78,14 @@ public class ItemService {
   /**
    * 공용·필수 짐은 누구나, 개인 짐은 주인만. 남의 개인 짐은 없는 짐과 같은 404(NT16). 필수 짐의 값 행은 FK로 함께 지워진다. 같은 짐을 동시에 지우면 늦은
    * 쪽은 지운 행이 없어 404다(엔티티 삭제는 @Version 충돌로 500이 된다).
+   *
+   * <p>필수 짐인지는 지우기 전에 알 수 없어 늘 trip 행을 먼저 잠근다. 참여가 값 행을 만드는 중에 그 필수 짐을 지우면 참여의 FK 검사가 실패해 참여가 500이
+   * 된다(log 12/10 필수 짐 값 행과 잠금).
    */
   @Transactional
   public void delete(long tripId, long userId, long itemId) {
     long me = membership.requireMemberId(tripId, userId);
+    requiredStates.lockTrip(tripId);
     int deleted =
         jdbc.sql(
                 """
