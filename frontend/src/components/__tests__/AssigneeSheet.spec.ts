@@ -52,7 +52,9 @@ describe('담당자 선택 시트', () => {
     const w = sheet(2)
     await radio(w, '민지').setValue(true)
     await button(w, '확인').trigger('click')
-    expect(w.emitted('confirm')).toEqual([[3]])
+    await radio(w, '아직 미정').setValue(true)
+    await button(w, '확인').trigger('click')
+    expect(w.emitted('confirm')).toEqual([[3], [null]])
   })
 
   it('닫기, Esc, 바깥을 누르면 닫는다', async () => {
@@ -68,5 +70,6 @@ describe('담당자 선택 시트', () => {
     await w.get('[role="dialog"]').trigger('keydown', { key: 'Escape' })
     expect(w.emitted('close')).toBeUndefined()
     expect(button(w, '확인').attributes('disabled')).toBeDefined()
+    expect(radio(w, '민지').element.matches(':disabled')).toBe(true)
   })
 })
