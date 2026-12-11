@@ -1,6 +1,7 @@
 package com.naneozim.member.domain;
 
 import java.util.List;
+import java.util.Optional;
 import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -16,4 +17,10 @@ public interface MemberRepository extends JpaRepository<Member, Long> {
       order by m.lastOpenedAt desc nulls last, m.joinedAt desc, m.id desc
       """)
   List<Long> findOpenTripIdsByLastOpened(long userId, Limit limit);
+
+  @Query(
+      "select m.id from Member m where m.tripId = :tripId and m.userId = :userId and m.leftAt is null")
+  Optional<Long> findActiveMemberId(long tripId, long userId);
+
+  boolean existsByIdAndTripIdAndLeftAtIsNull(long id, long tripId);
 }
