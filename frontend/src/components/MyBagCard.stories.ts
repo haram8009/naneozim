@@ -5,6 +5,7 @@ const meta = {
   title: 'Components/MyBagCard',
   component: MyBagCard,
   args: {
+    tripId: 42,
     baggage: { noFlight: false, cabinAllowanceG: 7000, checkedAllowanceG: 15000, bagWeightG: 0 },
     bag: { cabinTotalG: 600, checkedTotalG: 3500, cabinOverG: 0, checkedOverG: 0 },
   },
