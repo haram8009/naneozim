@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, useId, useTemplateRef } from 'vue'
+import { Button } from '@/components/ui/button'
 
 /**
  * 아래에서 올라오는 확인 시트(Figma 개인 짐 삭제 확인 1122:8561, 필수 짐 삭제 확인 1122:9019).
@@ -40,23 +41,18 @@ function cancel() {
         >
       </p>
       <div class="mt-7 flex gap-2">
-        <button
+        <Button
           ref="cancel-button"
-          type="button"
+          variant="secondary"
+          class="flex-1"
           :disabled="busy"
-          class="h-13 flex-1 rounded-md bg-surface text-16 font-bold text-ink-2"
           @click="cancel()"
         >
           취소
-        </button>
-        <button
-          type="button"
-          class="h-13 flex-1 rounded-md bg-brand text-16 font-bold text-on-brand disabled:opacity-50"
-          :disabled="busy"
-          @click="emit('confirm')"
-        >
+        </Button>
+        <Button class="flex-1" :disabled="busy" @click="emit('confirm')">
           {{ confirmLabel }}
-        </button>
+        </Button>
       </div>
     </div>
   </div>

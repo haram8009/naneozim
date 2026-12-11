@@ -6,6 +6,7 @@ import type { components } from '@/api/schema'
 import ConfirmSheet from '@/components/ConfirmSheet.vue'
 import ItemForm, { type ItemFormValue } from '@/components/ItemForm.vue'
 import PageHeader from '@/components/PageHeader.vue'
+import { Button } from '@/components/ui/button'
 import { useMyItems } from '@/composables/useMyItems'
 import { useTripErrorHandler } from '@/composables/useTripErrorHandler'
 import { useToastStore } from '@/stores/useToastStore'
@@ -165,23 +166,16 @@ const deleteBody = computed(() =>
       "
     />
     <div class="flex flex-col gap-3">
-      <button
-        type="button"
-        class="h-13 rounded-md bg-brand text-16 font-bold text-on-brand disabled:opacity-50"
-        :disabled="!valid || saving"
-        @click="save"
-      >
-        저장
-      </button>
-      <button
-        type="button"
-        class="h-11 text-14 font-bold text-muted disabled:opacity-50"
+      <Button :disabled="!valid || saving" @click="save">저장</Button>
+      <Button
         ref="delete-button"
+        variant="ghost"
+        size="md"
         :disabled="saving"
         @click="confirmingDelete = true"
       >
         짐 삭제
-      </button>
+      </Button>
       <p v-if="required" class="text-center text-12 text-muted">
         개인으로 바꾸면 다른 멤버 목록에서 빠져요.
       </p>
