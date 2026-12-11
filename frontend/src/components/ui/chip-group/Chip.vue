@@ -2,7 +2,7 @@
 import { useChipGroup } from '.'
 
 /** 칩 하나. 누르는 영역은 높이 44 이상이고, 고르면 brand 채움 + on-brand 글자. */
-const { value } = defineProps<{ value: string }>()
+const { value } = defineProps<{ value: string | number }>()
 const { model, name } = useChipGroup()
 </script>
 

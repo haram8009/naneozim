@@ -41,7 +41,7 @@ describe('Field', () => {
   it('안내 글이 칸의 설명으로 이어진다', async () => {
     const wrapper = mount(Form)
     await nextTick()
-    const hint = wrapper.get('p')
+    const hint = wrapper.findAll('p').find((p) => p.text() === '안내')!
 
     expect(field(wrapper, '이름').attributes('aria-describedby')).toBe(hint.attributes('id'))
     expect(field(wrapper, '수량').attributes('aria-describedby')).toBeUndefined()

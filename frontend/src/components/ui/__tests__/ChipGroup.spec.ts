@@ -39,4 +39,23 @@ describe('ChipGroup', () => {
     expect(wrapper.vm.location).toBe('CABIN')
     expect(radio(wrapper, '위탁').element.checked).toBe(false)
   })
+
+  it('숫자 값도 고르고, 고른 칩만 칠해진다', async () => {
+    const Payers = defineComponent({
+      components: { ChipGroup, Chip },
+      setup: () => ({ payer: ref<number>(1) }),
+      template: `
+        <ChipGroup v-model="payer" legend="누가 냈나요?">
+          <Chip :value="1">시온</Chip>
+          <Chip :value="2">하람</Chip>
+        </ChipGroup>`,
+    })
+    const wrapper = mount(Payers)
+
+    expect(radio(wrapper, '시온').element.checked).toBe(true)
+    await radio(wrapper, '하람').setValue(true)
+
+    expect(wrapper.vm.payer).toBe(2)
+    expect(radio(wrapper, '시온').element.checked).toBe(false)
+  })
 })
