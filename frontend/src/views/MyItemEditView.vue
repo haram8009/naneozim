@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ApiError, api, call } from '@/api/client'
+import { ApiError, api, call, itemConflictLatest } from '@/api/client'
 import type { components } from '@/api/schema'
 import ConfirmSheet from '@/components/ConfirmSheet.vue'
 import ItemForm, { type ItemFormValue } from '@/components/ItemForm.vue'
@@ -16,8 +16,6 @@ import { withObjectParticle } from '@/utils/josa'
 
 type Item = components['schemas']['ItemResponse']
 type UpdateItemRequest = components['schemas']['UpdateItemRequest']
-/** ApiError.latest는 operation마다 달라 unknown이다. updateItem의 409는 이 모양이다. */
-type ItemConflictResponse = components['schemas']['ItemConflictResponse']
 
 /**
  * 내 짐 수정 · 개인/필수(Figma 1122:8205 · 1122:8282)와 삭제 확인(1122:8561 · 1122:9019).
@@ -88,9 +86,10 @@ const changes = computed<Omit<UpdateItemRequest, 'version'>>(() => {
 const valid = computed(() => isValidItemForm(form.value))
 
 function handleItemError(error: unknown) {
-  if (error instanceof ApiError && error.code === 'ITEM_VERSION_CONFLICT' && error.latest) {
+  const latest = itemConflictLatest(error)
+  if (error instanceof ApiError && latest) {
     toast.show(error.message)
-    fill(error.latest as NonNullable<ItemConflictResponse['latest']>)
+    fill(latest)
   } else if (error instanceof ApiError && error.code === 'ITEM_NOT_FOUND') {
     void backToList(error.message)
   } else {

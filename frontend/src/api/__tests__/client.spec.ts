@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { http, HttpResponse } from 'msw'
 import { server } from '../../mocks/server'
 import type { components } from '../schema'
-import { api, ApiError, call, loginUrl } from '../client'
+import { api, ApiError, call, itemConflictLatest, loginUrl } from '../client'
 
 type ErrorResponse = components['schemas']['ErrorResponse']
 type ItemConflictResponse = components['schemas']['ItemConflictResponse']
@@ -125,5 +125,20 @@ describe('loginUrl', () => {
     expect(loginUrl('/invites/abc?x=1')).toBe(
       '/api/auth/kakao/login?redirect=%2Finvites%2Fabc%3Fx%3D1',
     )
+  })
+})
+
+describe('itemConflictLatest', () => {
+  const latest = { id: 4, name: '고데기', version: 3 }
+
+  it('짐 버전 충돌이면 최신 짐을 돌려준다', () => {
+    const error = new ApiError(409, 'ITEM_VERSION_CONFLICT', '다른 멤버가 먼저 바꿨어요.', latest)
+    expect(itemConflictLatest(error)).toBe(latest)
+  })
+
+  it('다른 오류이거나 최신 짐이 없으면 null이다', () => {
+    expect(itemConflictLatest(new ApiError(409, 'ITEM_VERSION_CONFLICT', '충돌'))).toBeNull()
+    expect(itemConflictLatest(new ApiError(404, 'ITEM_NOT_FOUND', '없음', latest))).toBeNull()
+    expect(itemConflictLatest(new Error('x'))).toBeNull()
   })
 })

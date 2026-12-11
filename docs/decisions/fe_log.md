@@ -22,7 +22,8 @@
 | 화면 가장자리 (safe area) | 화면이 기기 끝까지 그려지게 하고(`viewport-fit=cover`), 화면 아래·옆에 붙는 것은 홈 막대·노치만큼 더 띄운다(`bottom-safe-6`, `inset-x-safe-4`). safe area가 없는 기기에서는 원래 여백과 같다. 토스트가 먼저 쓴다 | `frontend/index.html`, `frontend/src/assets/main.css`, `frontend/src/components/AppToast.vue` |
 | 아래 탭 화면 | 아래 탭이 있는 여행방 화면(홈 `/trips/:tripId`, 내 짐 `…/my-items`, 경비 `…/expenses`)은 `src/layouts/TripLayout.vue` 아래 자식 라우트로 둔다. 탭 높이만큼 본문 아래를 비우고(`pb-safe-22`), 토스트는 탭 위 24에 띄운다(`bottom-safe-28`, 라우트 `meta.tabBar`). safe area 유틸리티는 `bottom-safe-*`·`pb-safe-*`로 숫자를 받는다 | `frontend/src/router/index.ts`, `frontend/src/layouts/`, `frontend/src/App.vue`, `frontend/src/assets/main.css` |
 | 아이콘 | Figma 아이콘을 SVG 파일(`src/assets/icons/`)로 내보내고, `AppIcon`이 마스크로 글자색에 맞춰 칠한다. 크기는 `size-…`, 색은 `text-…` | `frontend/src/components/AppIcon.vue` |
-| 진행 막대 | 홈 공용 짐, 내 짐 맨 위 요약, 내 가방 칸의 막대는 `ProgressBar` 컴포넌트 하나로 그린다(값 %, 넘음 variant는 `danger`). 바탕은 `bg-line`이다. 내 가방 칸처럼 `bg-surface` 칸 안에 놓여도 빈 부분이 보이게 하려고 홈 막대의 `bg-surface`도 바꾼다. 퍼센트는 모두 소수점을 버린다(`floorPercent`, S8) | `frontend/src/components/ProgressBar.vue`, `SharedItemsSection.vue`, `MyItemsView.vue`, `MyBagCard.vue` |
+| 409 `latest` 꺼내기 | `ApiError.latest`(unknown)를 operation마다 `as`로 좁히지 않고 `api/client.ts`의 도우미(`itemConflictLatest(error)`처럼 409 응답 타입을 돌려주는 함수)로 모은다. 짐 수정·공용 짐 수정이 먼저 쓴다 | `frontend/src/api/client.ts`, `MyItemEditView.vue`, `SharedItemEditView.vue` |
+| 화면 칸 찾는 테스트 | 화면 안의 칸(section)은 `aria-labelledby` id 대신 역할과 이름(`region` + 제목 글자)으로 찾는다. id 이름을 바꿔도 테스트가 깨지지 않게 하려고서다 | `frontend/src/views/__tests__/` |
 
 ## 2026-12-11
 

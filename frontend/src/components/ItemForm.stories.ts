@@ -51,7 +51,7 @@ export const NoLocation: Story = {
   },
 }
 
-/** 공용 짐 추가·수정: 이름 칸 제목이 다르고 수량·분류·몸에 지님이 없다 */
+/** 공용 짐 추가·수정: 이름 칸 제목이 다르고 수량·분류가 없다. 위치는 기내·위탁 두 칸 */
 export const Shared: Story = {
   args: {
     modelValue: {
@@ -60,6 +60,21 @@ export const Shared: Story = {
       weightKg: '0.9',
       category: 'SHARED',
       location: 'CHECKED',
+    },
+    categories: [],
+    shared: true,
+  },
+}
+
+/** 지금 위치가 몸에 지님인 공용 짐: 셋째 칸으로 고른 채 보인다 */
+export const SharedOnBody: Story = {
+  args: {
+    modelValue: {
+      ...personal,
+      name: '여권 지갑',
+      weightKg: '0.1',
+      category: 'SHARED',
+      location: 'ON_BODY',
     },
     categories: [],
     shared: true,
