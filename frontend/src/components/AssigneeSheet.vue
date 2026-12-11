@@ -46,7 +46,7 @@ function close() {
         {{ itemName }}, 누가 가져갈까요?
       </h2>
       <p v-if="sub" class="mt-1 text-14 text-muted">{{ sub }}</p>
-      <fieldset :disabled="busy" class="mt-4 min-h-0 min-w-0 overflow-y-auto">
+      <fieldset :disabled="busy" class="mt-4 -mx-1 min-h-0 min-w-0 overflow-y-auto px-1">
         <AssigneeOptions v-model="selected" :options="options" :labelledby="`${id}-title`" />
       </fieldset>
       <div class="mt-5 flex gap-2">
