@@ -22,5 +22,8 @@ public interface MemberRepository extends JpaRepository<Member, Long> {
       "select m.id from Member m where m.tripId = :tripId and m.userId = :userId and m.leftAt is null")
   Optional<Long> findActiveMemberId(long tripId, long userId);
 
+  /** 나가지 않은 멤버. 참여한 순서(방장이 먼저)다. */
+  List<Member> findByTripIdAndLeftAtIsNullOrderByJoinedAtAscIdAsc(long tripId);
+
   boolean existsByIdAndTripIdAndLeftAtIsNull(long id, long tripId);
 }
