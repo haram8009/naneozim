@@ -90,12 +90,15 @@ public class MemberItemsAssembler {
         .list();
   }
 
-  /** 비공개 짐은 무게 합계만(무게가 없는 짐은 0). 진행률의 분모는 그 멤버가 가져가는 공용 짐, 개인 짐, 필수 짐(그 멤버의 값) 전체다(S8). */
+  /**
+   * 비공개 짐은 무게 합계만(무게가 없는 짐은 0). 합계는 bigint로 세고 int 범위를 넘으면 최댓값으로 자른다(입력 상한은 open.md). 진행률의 분모는 그
+   * 멤버가 가져가는 공용 짐, 개인 짐, 필수 짐(그 멤버의 값) 전체다(S8).
+   */
   private Summary summary(long tripId, long memberId) {
     return jdbc.sql(
             """
             select
-              (select coalesce(sum(weight_g::bigint * quantity), 0)::int from item
+              (select least(coalesce(sum(weight_g::bigint * quantity), 0), 2147483647)::int from item
                where trip_id = :tripId and category = 'PERSONAL'
                  and owner_member_id = :memberId and not visible) as private_weight_g,
               count(*) filter (where checked) as checked_count,

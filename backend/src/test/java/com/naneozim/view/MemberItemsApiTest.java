@@ -88,6 +88,13 @@ class MemberItemsApiTest {
   }
 
   @Test
+  void 비공개_무게_합계가_int_범위를_넘으면_최댓값으로_자른다() throws Exception {
+    personal(kakaoMinji, "벽돌", 1_000_000, 3_000, false);
+
+    memberItems(kakaoJunho, minji).andExpect(jsonPath("$.privateWeightG").value(Integer.MAX_VALUE));
+  }
+
+  @Test
   @DisplayName("NT18 준호 계정으로 본 민지의 짐 응답에 비공개 짐의 이름·수량·물품별 무게가 없다")
   void 비공개_짐의_이름_수량_물품별_무게가_본인_것을_봐도_응답에_없다() throws Exception {
     personal(kakaoMinji, SECRET, 4321, 7, false);
