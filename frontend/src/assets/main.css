@@ -74,6 +74,30 @@
   --text-40: 2.5rem;
   --text-40--line-height: 3rem;
   --text-40--letter-spacing: -0.03em;
+
+  /* 날짜 범위 칸: 출발일을 고르면 선이 종료 쪽으로 차오르고, 고를 차례인 점이 퍼진다(log '날짜 선택 방식') */
+  --animate-line-fill: line-fill 400ms ease-out both;
+  --animate-dot-pulse: dot-pulse 600ms ease-out;
+
+  @keyframes line-fill {
+    from {
+      transform: scaleX(0);
+    }
+    to {
+      transform: scaleX(1);
+    }
+  }
+
+  @keyframes dot-pulse {
+    from {
+      transform: scale(0.4);
+      opacity: 0;
+    }
+    to {
+      transform: scale(1);
+      opacity: 0.22;
+    }
+  }
 }
 
 /*
