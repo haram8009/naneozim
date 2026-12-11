@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { RouterLink } from 'vue-router'
 import type { components } from '@/api/schema'
 import chevronRight from '@/assets/icons/chevron-right.svg'
+import plus from '@/assets/icons/plus.svg'
 import { floorPercent } from '@/utils/format'
 import AppIcon from './AppIcon.vue'
 import MemberAvatar from './MemberAvatar.vue'
@@ -17,6 +19,7 @@ const props = defineProps<{
   progress: Home['sharedProgress']
   members: Home['members']
   myMemberId: number
+  tripId: number
 }>()
 
 const expanded = ref(false)
@@ -47,8 +50,18 @@ const checkedAssignees = computed(() => {
   <section aria-labelledby="shared-items-title">
     <div class="flex items-center justify-between gap-3 pb-3">
       <h2 id="shared-items-title" class="text-20 font-bold text-ink">공용 짐</h2>
-      <span class="text-14 font-medium text-ink-2">
-        {{ progress.checkedCount }}/{{ progress.totalCount }} 챙김
+      <span class="flex items-center gap-1">
+        <span class="text-14 font-medium text-ink-2">
+          {{ progress.checkedCount }}/{{ progress.totalCount }} 챙김
+        </span>
+        <RouterLink
+          :to="{ name: 'shared-item-create', params: { tripId } }"
+          aria-label="공용 짐 추가"
+          class="flex min-h-11 items-center gap-1 px-2 text-16 font-bold text-ink"
+        >
+          <AppIcon :src="plus" class="size-5" />
+          추가
+        </RouterLink>
       </span>
     </div>
     <ProgressBar :value="percent" label="공용 짐 챙김" />
