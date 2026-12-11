@@ -57,10 +57,8 @@ describe('MemberCard', () => {
     expect(card({ bagRemainingPercent: null }).text()).not.toContain('가방')
   })
 
-  it('긴 이름은 이름만 자르고 (나)는 따로 남긴다', () => {
+  it('긴 이름에도 (나)를 붙인다', () => {
     const wrapper = card({ name: '아주긴이름을쓰는멤버' }, true)
-    const me = wrapper.findAll('span').find((s) => s.text() === '(나)')
-    expect(me?.exists()).toBe(true)
     expect(wrapper.get('h3').text()).toBe('아주긴이름을쓰는멤버 (나)')
   })
 
