@@ -77,6 +77,15 @@ public class Member {
     return leftAt != null;
   }
 
+  public boolean isConfirmed() {
+    return confirmedAt != null;
+  }
+
+  /** 방에 들어갈 때 한 번(POST /trips/{t}/visits, S3). */
+  public void markOpened() {
+    this.lastOpenedAt = Instant.now();
+  }
+
   public Instant getLastOpenedAt() {
     return lastOpenedAt;
   }
