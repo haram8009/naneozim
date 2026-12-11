@@ -8,7 +8,10 @@ import com.naneozim.item.domain.PackingValues;
 import com.naneozim.item.domain.PersonalItem;
 import com.naneozim.item.domain.SharedItem;
 
-/** openapi ItemResponse. 짐을 바꾼 사람에게 돌려줄 때만 쓰고, 다른 멤버의 짐은 view의 조립기가 만든다(ADR 0004). */
+/**
+ * openapi ItemResponse. 짐을 바꾼 사람에게 돌려줄 때와 다른 멤버의 짐(view)의 공용 짐에 쓴다(ADR 0004). 보는 사람에 따라 달라지는 값(구매
+ * 지출의 canDelete)을 채울 때는 view 경로도 보는 사람 기준으로 바꾼다.
+ */
 public record ItemResponse(
     long id,
     ItemCategory category,

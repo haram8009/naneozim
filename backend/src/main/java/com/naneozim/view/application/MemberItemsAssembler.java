@@ -9,6 +9,7 @@ import jakarta.persistence.EntityManager;
 import java.util.List;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -28,8 +29,11 @@ public class MemberItemsAssembler {
     this.em = em;
   }
 
-  /** 멤버가 아닌 방은 404 TRIP_NOT_FOUND, 그 방의 나가지 않은 멤버가 아닌 memberId는 404 NOT_FOUND. */
-  @Transactional(readOnly = true)
+  /**
+   * 멤버가 아닌 방은 404 TRIP_NOT_FOUND, 그 방의 나가지 않은 멤버가 아닌 memberId는 404 NOT_FOUND. 여러 쿼리를 한 스냅샷에서 읽어 공개를
+   * 바꾸는 중에도 같은 짐이 공개 목록과 비공개 합계에 함께 잡히지 않게 한다.
+   */
+  @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
   public MemberItems assemble(long tripId, long userId, long memberId) {
     membership.requireMemberId(tripId, userId);
     if (!membership.isActiveMember(memberId, tripId)) {
