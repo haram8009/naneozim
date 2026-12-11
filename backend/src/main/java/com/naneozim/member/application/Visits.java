@@ -1,6 +1,7 @@
 package com.naneozim.member.application;
 
 import com.naneozim.member.domain.MemberRepository;
+import java.time.Instant;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -18,6 +19,6 @@ public class Visits {
 
   @Transactional
   public void record(long tripId, long userId) {
-    members.getReferenceById(membership.requireMemberId(tripId, userId)).markOpened();
+    members.markOpened(membership.requireMemberId(tripId, userId), Instant.now());
   }
 }
