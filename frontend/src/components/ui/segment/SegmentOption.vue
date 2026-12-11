@@ -8,7 +8,7 @@ const { model, name } = useSegment()
 
 <template>
   <label
-    class="flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-md px-3 text-16 font-bold text-ink-2 has-checked:bg-paper has-checked:text-ink has-checked:shadow-sm has-focus-visible:outline-2 has-focus-visible:outline-brand"
+    class="flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-sm px-3 text-16 font-bold text-ink-2 has-checked:bg-paper has-checked:text-ink has-focus-visible:outline-2 has-focus-visible:outline-brand"
   >
     <input
       type="radio"
