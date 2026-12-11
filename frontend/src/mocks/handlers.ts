@@ -170,6 +170,8 @@ export const handlers = [
           weightG: body.weightG ?? base.weightG,
           weightEstimated: body.weightG === undefined,
           location: body.location ?? 'CHECKED',
+          // 담당자를 고르지 않은 공용 짐은 미정이다.
+          assigneeMemberId: body.assigneeMemberId ?? null,
           checked: false,
           version: 0,
         } satisfies Item,

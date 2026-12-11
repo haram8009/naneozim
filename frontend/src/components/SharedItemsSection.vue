@@ -1,9 +1,13 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { RouterLink } from 'vue-router'
 import type { components } from '@/api/schema'
 import chevronRight from '@/assets/icons/chevron-right.svg'
+import plus from '@/assets/icons/plus.svg'
+import { floorPercent } from '@/utils/format'
 import AppIcon from './AppIcon.vue'
 import MemberAvatar from './MemberAvatar.vue'
+import ProgressBar from './ProgressBar.vue'
 import SharedItemRow, { type SharedItemAssignee } from './SharedItemRow.vue'
 
 type Home = components['schemas']['TripHomeResponse']
@@ -15,17 +19,14 @@ const props = defineProps<{
   progress: Home['sharedProgress']
   members: Home['members']
   myMemberId: number
+  tripId: number
 }>()
 
 const expanded = ref(false)
 
 const unchecked = computed(() => props.items.filter((item) => !item.checked))
 const checked = computed(() => props.items.filter((item) => item.checked))
-const percent = computed(() =>
-  props.progress.totalCount === 0
-    ? 0
-    : Math.round((props.progress.checkedCount / props.progress.totalCount) * 100),
-)
+const percent = computed(() => floorPercent(props.progress.checkedCount, props.progress.totalCount))
 
 function member(memberId: number) {
   const index = props.members.findIndex((m) => m.memberId === memberId)
@@ -49,20 +50,21 @@ const checkedAssignees = computed(() => {
   <section aria-labelledby="shared-items-title">
     <div class="flex items-center justify-between gap-3 pb-3">
       <h2 id="shared-items-title" class="text-20 font-bold text-ink">공용 짐</h2>
-      <span class="text-14 font-medium text-ink-2">
-        {{ progress.checkedCount }}/{{ progress.totalCount }} 챙김
+      <span class="flex items-center gap-1">
+        <span class="text-14 font-medium text-ink-2">
+          {{ progress.checkedCount }}/{{ progress.totalCount }} 챙김
+        </span>
+        <RouterLink
+          :to="{ name: 'shared-item-create', params: { tripId } }"
+          aria-label="공용 짐 추가"
+          class="flex min-h-11 items-center gap-1 px-2 text-16 font-bold text-ink"
+        >
+          <AppIcon :src="plus" class="size-5" />
+          추가
+        </RouterLink>
       </span>
     </div>
-    <div
-      role="progressbar"
-      aria-label="공용 짐 챙김"
-      aria-valuemin="0"
-      aria-valuemax="100"
-      :aria-valuenow="percent"
-      class="h-1.5 overflow-hidden rounded-pill bg-surface"
-    >
-      <div class="h-full rounded-pill bg-brand" :style="{ width: `${percent}%` }" />
-    </div>
+    <ProgressBar :value="percent" label="공용 짐 챙김" />
     <ul class="mt-1.5">
       <SharedItemRow
         v-for="item in unchecked"
