@@ -21,6 +21,7 @@
 
 ## 기술
 
+- [ ] 짐의 `weightG`·`quantity`에 상한을 둘지. 지금은 최소값만 있어 비공개 짐 무게 합계(`privateWeightG`, int32)가 int 범위를 넘으면 다른 멤버의 짐 조회가 500이 된다 (S5, S17, #26)
 - [ ] 프론트 페이지 폴더 이름: 컨벤션 6장은 `pages/`, 지금 코드는 `views/`. 정할 때까지 `views/`를 쓴다 (conventions, frontend/CLAUDE.md)
 
 12/18 이후 화면은 Figma에 `[이후]`로 남아 있다.
