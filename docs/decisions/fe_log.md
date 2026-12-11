@@ -8,7 +8,6 @@
 - 되돌리기 어려운 기술 결정은 [ADR](adr/)로 쓰고 log.md의 ADR 표에 한 줄 추가한다.
 
 ## 2026-12-10
-
 | 항목 | 결정 | 반영한 곳 |
 |---|---|---|
 | 생성 API 타입 | `frontend/src/api/schema.d.ts`는 커밋하지 않는다. `pnpm install`(postinstall), `dev`, `type-check`가 `backend/openapi.yaml`에서 매번 생성한다. `api:check`(커밋한 파일과 명세 비교)는 없앤다. 명세를 고친 백엔드 PR이 프론트 폴더까지 고쳐야 했던 문제(PR #46) 때문이다 | `frontend/package.json`, `frontend/.gitignore`, [frontend/README.md](../../frontend/README.md), [conventions.md](../plan/conventions.md) 5장, fe 스킬·에이전트 |
@@ -22,3 +21,14 @@
 | 화면 가장자리 (safe area) | 화면이 기기 끝까지 그려지게 하고(`viewport-fit=cover`), 화면 아래·옆에 붙는 것은 홈 막대·노치만큼 더 띄운다(`bottom-safe-6`, `inset-x-safe-4`). safe area가 없는 기기에서는 원래 여백과 같다. 토스트가 먼저 쓴다 | `frontend/index.html`, `frontend/src/assets/main.css`, `frontend/src/components/AppToast.vue` |
 | 아래 탭 화면 | 아래 탭이 있는 여행방 화면(홈 `/trips/:tripId`, 내 짐 `…/my-items`, 경비 `…/expenses`)은 `src/layouts/TripLayout.vue` 아래 자식 라우트로 둔다. 탭 높이만큼 본문 아래를 비우고(`pb-safe-22`), 토스트는 탭 위 24에 띄운다(`bottom-safe-28`, 라우트 `meta.tabBar`). safe area 유틸리티는 `bottom-safe-*`·`pb-safe-*`로 숫자를 받는다 | `frontend/src/router/index.ts`, `frontend/src/layouts/`, `frontend/src/App.vue`, `frontend/src/assets/main.css` |
 | 아이콘 | Figma 아이콘을 SVG 파일(`src/assets/icons/`)로 내보내고, `AppIcon`이 마스크로 글자색에 맞춰 칠한다. 크기는 `size-…`, 색은 `text-…` | `frontend/src/components/AppIcon.vue` |
+| 409 `latest` 꺼내기 | `ApiError.latest`(unknown)를 operation마다 `as`로 좁히지 않고 `api/client.ts`의 도우미(`itemConflictLatest(error)`처럼 409 응답 타입을 돌려주는 함수)로 모은다. 짐 수정·공용 짐 수정이 먼저 쓴다 | `frontend/src/api/client.ts`, `MyItemEditView.vue`, `SharedItemEditView.vue` |
+| 화면 칸 찾는 테스트 | 화면 안의 칸(section)은 `aria-labelledby` id 대신 역할과 이름(`region` + 제목 글자)으로 찾는다. id 이름을 바꿔도 테스트가 깨지지 않게 하려고서다 | `frontend/src/views/__tests__/` |
+
+## 2026-12-11
+| 항목 | 결정 | 반영한 곳 |
+|---|---|---|
+| 기본 UI 부품 | 여러 화면에 반복되는 버튼·입력 칸·칩은 `src/components/ui/<이름>/`에 shadcn처럼 둔다. 모양 차이는 `class-variance-authority`(cva)의 `variant`·`size` 속성으로 정의한다(`buttonVariants`). 폴더가 접두어 역할을 해서 한 단어 이름(`Button`)을 쓰고, 이 폴더만 `vue/multi-word-component-names`를 끈다. 사용자 정의 토큰(`text-16` 크기와 `text-on-brand` 색)을 같은 종류로 잘못 묶을 수 있어 `tailwind-merge`는 쓰지 않는다 | `frontend/src/components/ui/`, `frontend/eslint.config.ts`, `frontend/package.json`, [frontend/CLAUDE.md](../../frontend/CLAUDE.md) |
+| 컴파운드 UI 부품 | 여러 조각으로 이뤄진 부품은 부모가 provide/inject로 id·v-model을 나눠 주는 컴파운드 컴포넌트로 만든다. 입력 칸은 `Field`·`FieldLabel`·`FieldInput`·`FieldHint`(이름표가 칸을 가리키고, 안내 글은 칸의 `aria-describedby`로 이어진다), 하나 고르는 칩은 `ChipGroup`·`Chip`(Figma `Forms/Select chip` single)이다. 조각을 부모 밖에 두면 오류를 낸다 | `frontend/src/components/ui/field/`, `frontend/src/components/ui/chip-group/`, [frontend/CLAUDE.md](../../frontend/CLAUDE.md) |
+| 좁은 화면 중단점 | Figma 화면 폭 390px를 `@theme`의 `--breakpoint-xs`로 두고, 360px에서 깨지는 곳만 `xs:` 밖(좁을 때)과 안(390 이상)을 나눠 놓는다. Tailwind 기본 중단점(640 이상)으로는 360·390을 가를 수 없다 | `frontend/src/assets/main.css`, `MemberCard.vue` |
+| 진행 막대 색 | `ProgressBar`에 `tone="ink"`를 더해 홈 멤버 카드의 가방 남은 정도(Figma Display/Meter tone=bag)를 그린다 | `frontend/src/components/ProgressBar.vue` |
+| 기본 UI 부품 고르기 | 같은 날 두 갈래로 만든 기본 부품 중 cva `Button`·컴파운드 `Field`(#99·#100)를 쓴다. `AppButton`·`AppTextField`·`AppSegment`·`BottomCta`(#97·#98)는 쓰지 않는다. 세그먼트는 S18에서 같은 방식의 컴파운드 `Segment`·`SegmentOption`으로 더한다 | `frontend/src/components/ui/`, GitHub #27 |

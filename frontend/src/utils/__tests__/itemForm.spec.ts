@@ -1,0 +1,27 @@
+import { describe, expect, it } from 'vitest'
+import { isValidItemForm } from '../itemForm'
+
+const valid = { name: '카메라', quantity: 1, weightKg: '' } as const
+
+describe('isValidItemForm', () => {
+  it('이름 1~20자, 수량 1 이상 정수, 무게는 비었거나 0 이상이면 맞다', () => {
+    expect(isValidItemForm(valid)).toBe(true)
+    expect(isValidItemForm({ ...valid, name: '가'.repeat(20), weightKg: '0' })).toBe(true)
+  })
+
+  it('앞뒤 공백을 뺀 이름이 비었거나 20자를 넘으면 틀리다', () => {
+    expect(isValidItemForm({ ...valid, name: '   ' })).toBe(false)
+    expect(isValidItemForm({ ...valid, name: '가'.repeat(21) })).toBe(false)
+  })
+
+  it('수량이 비었거나 1보다 작거나 정수가 아니면 틀리다', () => {
+    expect(isValidItemForm({ ...valid, quantity: '' })).toBe(false)
+    expect(isValidItemForm({ ...valid, quantity: 0 })).toBe(false)
+    expect(isValidItemForm({ ...valid, quantity: 1.5 })).toBe(false)
+  })
+
+  it('무게가 숫자가 아니거나 음수면 틀리다', () => {
+    expect(isValidItemForm({ ...valid, weightKg: '0,2' })).toBe(false)
+    expect(isValidItemForm({ ...valid, weightKg: '-1' })).toBe(false)
+  })
+})

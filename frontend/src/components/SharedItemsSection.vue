@@ -1,10 +1,14 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { RouterLink } from 'vue-router'
 import type { components } from '@/api/schema'
 import chevronRight from '@/assets/icons/chevron-right.svg'
+import plus from '@/assets/icons/plus.svg'
+import { floorPercent } from '@/utils/format'
 import AppIcon from './AppIcon.vue'
 import MemberAvatar from './MemberAvatar.vue'
-import SharedItemRow, { type SharedItemOwner } from './SharedItemRow.vue'
+import ProgressBar from './ProgressBar.vue'
+import SharedItemRow, { type SharedItemAssignee } from './SharedItemRow.vue'
 
 type Home = components['schemas']['TripHomeResponse']
 type Item = components['schemas']['ItemResponse']
@@ -15,31 +19,28 @@ const props = defineProps<{
   progress: Home['sharedProgress']
   members: Home['members']
   myMemberId: number
+  tripId: number
 }>()
 
 const expanded = ref(false)
 
 const unchecked = computed(() => props.items.filter((item) => !item.checked))
 const checked = computed(() => props.items.filter((item) => item.checked))
-const percent = computed(() =>
-  props.progress.totalCount === 0
-    ? 0
-    : Math.round((props.progress.checkedCount / props.progress.totalCount) * 100),
-)
+const percent = computed(() => floorPercent(props.progress.checkedCount, props.progress.totalCount))
 
 function member(memberId: number) {
   const index = props.members.findIndex((m) => m.memberId === memberId)
   return index === -1 ? null : { name: props.members[index]!.name, colorIndex: index }
 }
 
-function ownerOf(item: Item): SharedItemOwner {
+function assigneeOf(item: Item): SharedItemAssignee {
   const found = item.assigneeMemberId === null ? null : member(item.assigneeMemberId)
   if (!found) return { kind: 'none' }
   return { kind: item.assigneeMemberId === props.myMemberId ? 'me' : 'other', ...found }
 }
 
 /** 챙긴 짐을 가져간 사람들. 한 번씩만. */
-const checkedOwners = computed(() => {
+const checkedAssignees = computed(() => {
   const ids = [...new Set(checked.value.map((item) => item.assigneeMemberId))]
   return ids.flatMap((id) => (id === null ? [] : (member(id) ?? [])))
 })
@@ -49,22 +50,29 @@ const checkedOwners = computed(() => {
   <section aria-labelledby="shared-items-title">
     <div class="flex items-center justify-between gap-3 pb-3">
       <h2 id="shared-items-title" class="text-20 font-bold text-ink">공용 짐</h2>
-      <span class="text-14 font-medium text-ink-2">
-        {{ progress.checkedCount }}/{{ progress.totalCount }} 챙김
+      <span class="flex items-center gap-1">
+        <span class="text-14 font-medium text-ink-2">
+          {{ progress.checkedCount }}/{{ progress.totalCount }} 챙김
+        </span>
+        <RouterLink
+          :to="{ name: 'shared-item-create', params: { tripId } }"
+          aria-label="공용 짐 추가"
+          class="flex min-h-11 items-center gap-1 px-2 text-16 font-bold text-ink"
+        >
+          <AppIcon :src="plus" class="size-5" />
+          추가
+        </RouterLink>
       </span>
     </div>
-    <div
-      role="progressbar"
-      aria-label="공용 짐 챙김"
-      aria-valuemin="0"
-      aria-valuemax="100"
-      :aria-valuenow="percent"
-      class="h-1.5 overflow-hidden rounded-pill bg-surface"
-    >
-      <div class="h-full rounded-pill bg-brand" :style="{ width: `${percent}%` }" />
-    </div>
+    <ProgressBar :value="percent" label="공용 짐 챙김" />
     <ul class="mt-1.5">
-      <SharedItemRow v-for="item in unchecked" :key="item.id" :item="item" :owner="ownerOf(item)" />
+      <SharedItemRow
+        v-for="item in unchecked"
+        :key="item.id"
+        :item="item"
+        :assignee="assigneeOf(item)"
+        :trip-id="tripId"
+      />
     </ul>
     <template v-if="checked.length > 0">
       <button
@@ -78,10 +86,10 @@ const checkedOwners = computed(() => {
         <span class="text-16 font-bold text-muted">{{ checked.length }}</span>
         <span class="flex flex-1 justify-end -space-x-1.5">
           <MemberAvatar
-            v-for="owner in checkedOwners"
-            :key="owner.colorIndex"
-            :name="owner.name"
-            :color-index="owner.colorIndex"
+            v-for="assignee in checkedAssignees"
+            :key="assignee.colorIndex"
+            :name="assignee.name"
+            :color-index="assignee.colorIndex"
             class="ring-2 ring-paper"
           />
         </span>
@@ -93,7 +101,8 @@ const checkedOwners = computed(() => {
             v-for="item in checked"
             :key="item.id"
             :item="item"
-            :owner="ownerOf(item)"
+            :assignee="assigneeOf(item)"
+            :trip-id="tripId"
           />
         </template>
       </ul>

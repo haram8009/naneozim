@@ -14,16 +14,18 @@ export default meta
 type Story = StoryObj<typeof meta>
 
 /** 안 챙김 · 위탁 · 예상 무게 */
-export const Unchecked: Story = { args: { item: items[6]! } }
+export const Unchecked: Story = { args: { tripId: 42, item: items[6]! } }
 
 /** 챙김 · 몸에 지님 */
-export const Checked: Story = { args: { item: items[2]! } }
+export const Checked: Story = { args: { tripId: 42, item: items[2]! } }
 
-/** 무게를 아는 짐(예상 없음) · 기내 */
-export const KnownWeight: Story = { args: { item: items[0]! } }
+/** 공용 짐 · 무게를 아는 짐(예상 없음) · 기내. 누르면 공용 짐 수정 */
+export const SharedKnownWeight: Story = { args: { tripId: 42, item: items[0]! } }
 
 /** 무게를 모르는 짐 */
-export const NoWeight: Story = { args: { item: { ...items[3]!, weightG: null } } }
+export const NoWeight: Story = { args: { tripId: 42, item: { ...items[3]!, weightG: null } } }
 
 /** 띄어쓰기 없는 긴 이름(최대 20자) */
-export const LongName: Story = { args: { item: { ...items[5]!, name: 'PortableBatteryPackX' } } }
+export const LongName: Story = {
+  args: { tripId: 42, item: { ...items[5]!, name: 'PortableBatteryPackX' } },
+}

@@ -27,7 +27,7 @@ Vue 3 · Vite · TypeScript · Pinia · Tailwind 4 · pnpm. 루트 `CLAUDE.md`�
 
 ## 구조와 이름
 
-- `src/views/` 페이지(컨벤션 6장의 `pages/`, [결정 대기](../docs/decisions/open.md)), `src/components/`, `src/stores/`, `src/composables/`, `src/api/`(생성 타입과 호출), `src/mocks/`(MSW).
+- `src/views/` 페이지(컨벤션 6장의 `pages/`, [결정 대기](../docs/decisions/open.md)), `src/components/`(버튼·입력 칸·칩 같은 기본 부품은 `src/components/ui/`, 모양은 cva `variant`·`size` 속성으로, 여러 조각은 `Field`·`FieldLabel`처럼 컴파운드 컴포넌트로, [fe_log 12/11](../docs/decisions/fe_log.md)), `src/stores/`, `src/composables/`, `src/api/`(생성 타입과 호출), `src/mocks/`(MSW).
 - 컴포넌트 파일 PascalCase, 컴포저블 `useXxx.ts`, 스토어 `useXxxStore`. 도메인 이름은 GLOSSARY의 영어 이름(`SharedItem`, `assignee` …). `any` 금지.
 
 ## 가짜 응답과 테스트

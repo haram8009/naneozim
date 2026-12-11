@@ -36,7 +36,7 @@ function homeMember(
   memberId: number,
   name: string,
   [checkedCount, totalCount]: [number, number],
-  bagRemainingPercent: number,
+  bagRemainingPercent: number | null,
   confirmed = false,
 ): components['schemas']['HomeMember'] {
   return {
@@ -150,8 +150,86 @@ export function mockMyItems() {
 
 export const handlers = [
   http.get('*/api/me', () => HttpResponse.json(mockMe)),
+  // 여행방 만들기: 언제나 42번 방을 만든 것처럼 돌려준다. 그 홈은 아래 GET이 그린다.
+  http.post('*/api/trips', () =>
+    HttpResponse.json({ tripId: 42 } satisfies components['schemas']['CreateTripResponse'], {
+      status: 201,
+    }),
+  ),
   http.get('*/api/trips/:tripId', ({ params }) =>
     HttpResponse.json(mockTripHome(Number(params.tripId))),
   ),
   http.get('*/api/trips/:tripId/me/items', () => HttpResponse.json(mockMyItems())),
+  // 짐 만들기: 보낸 칸으로 새 짐을 돌려준다. 가짜 응답은 저장하지 않아 목록은 그대로다.
+  http.post<{ tripId: string }, components['schemas']['CreateItemRequest']>(
+    '*/api/trips/:tripId/items',
+    async ({ request }) => {
+      const body = await request.json()
+      const base = mockMyItems().items.find(({ item }) => item.category === body.category)!.item
+      return HttpResponse.json(
+        {
+          ...base,
+          id: 900,
+          name: body.name,
+          quantity: body.quantity ?? 1,
+          // 무게를 비우면 서버처럼 예상 무게를 채운다.
+          weightG: body.weightG ?? base.weightG,
+          weightEstimated: body.weightG === undefined,
+          location: body.location ?? 'CHECKED',
+          // 담당자를 고르지 않은 공용 짐은 미정이다.
+          assigneeMemberId: body.assigneeMemberId ?? null,
+          checked: false,
+          version: 0,
+        } satisfies Item,
+        { status: 201 },
+      )
+    },
+  ),
+  // 짐 고치기: 보낸 칸을 덮고 version을 올린다. 가짜 응답은 저장하지 않아 목록은 그대로다.
+  http.patch<{ tripId: string; itemId: string }, components['schemas']['UpdateItemRequest']>(
+    '*/api/trips/:tripId/items/:itemId',
+    async ({ params, request }) => {
+      const found = findMockItem(params.tripId, params.itemId)
+      if (!found) return itemNotFound()
+      const { version, ...changes } = await request.json()
+      return HttpResponse.json({ ...found, ...changes, version: version + 1 } satisfies Item)
+    },
+  ),
+  // 허용량 저장: 보낸 값을 돌려준다. 항공편 없음이면 허용량은 null, 가방 무게는 없으면 0.
+  http.put<{ tripId: string }, components['schemas']['UpdateBaggageRequest']>(
+    '*/api/trips/:tripId/me/baggage',
+    async ({ request }) => {
+      const body = await request.json()
+      return HttpResponse.json({
+        noFlight: body.noFlight,
+        cabinAllowanceG: body.noFlight ? null : (body.cabinAllowanceG ?? null),
+        checkedAllowanceG: body.noFlight ? null : (body.checkedAllowanceG ?? null),
+        bagWeightG: body.noFlight ? 0 : (body.bagWeightG ?? 0),
+      } satisfies components['schemas']['BaggageResponse'])
+    },
+  ),
+  http.delete('*/api/trips/:tripId/items/:itemId', ({ params }) =>
+    findMockItem(String(params.tripId), String(params.itemId))
+      ? new HttpResponse(null, { status: 204 })
+      : itemNotFound(),
+  ),
 ]
+
+/** 내 짐과 홈의 공용 짐(남이 가져가거나 미정인 짐도)에서 찾는다. */
+function findMockItem(tripId: string, itemId: string): Item | undefined {
+  const id = Number(itemId)
+  return (
+    mockMyItems().items.find(({ item }) => item.id === id)?.item ??
+    mockTripHome(Number(tripId)).sharedItems.find((item) => item.id === id)
+  )
+}
+
+function itemNotFound() {
+  return HttpResponse.json(
+    {
+      code: 'ITEM_NOT_FOUND',
+      message: '짐을 찾을 수 없어요.',
+    } satisfies components['schemas']['ErrorResponse'],
+    { status: 404 },
+  )
+}

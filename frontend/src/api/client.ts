@@ -2,6 +2,7 @@ import createClient, { type Middleware } from 'openapi-fetch'
 import type { components, paths } from './schema'
 
 type ErrorCode = components['schemas']['ErrorCode']
+type ItemConflictLatest = NonNullable<components['schemas']['ItemConflictResponse']['latest']>
 /** 오류 본문. 409는 operation마다 `latest`의 타입이 다르다(`ItemConflictResponse` 등). */
 type ErrorResponse = components['schemas']['ErrorResponse'] & { latest?: unknown }
 
@@ -67,6 +68,16 @@ export async function call<T>(
     throw new ApiError(response.status, error.code, error.message, error.latest ?? undefined)
   }
   throw new ApiError(response.status, 'INTERNAL_ERROR', RETRY_MESSAGE)
+}
+
+/**
+ * 짐 버전 충돌(409 `ITEM_VERSION_CONFLICT`)의 최신 짐. 아니면 null.
+ * `latest`는 operation마다 모양이 달라 unknown으로 받으므로 짐 충돌의 타입으로 좁히는 곳을 여기 하나로 둔다.
+ * 이 code는 명세의 `ItemConflict` 응답(짐 수정·체크·담당, 짐을 단 지출 등록)에만 오고 그때 `latest`는 짐이다.
+ */
+export function itemConflictLatest(error: unknown): ItemConflictLatest | null {
+  if (!(error instanceof ApiError) || error.code !== 'ITEM_VERSION_CONFLICT') return null
+  return (error.latest as ItemConflictLatest | undefined) ?? null
 }
 
 /** 카카오 로그인으로 보내는 주소. 로그인 뒤 `redirect`(같은 사이트의 경로)로 돌아온다. */

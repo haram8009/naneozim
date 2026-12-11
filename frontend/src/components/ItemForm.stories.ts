@@ -1,0 +1,82 @@
+import type { Meta, StoryObj } from '@storybook/vue3-vite'
+import { ref } from 'vue'
+import ItemForm, { type ItemFormValue } from './ItemForm.vue'
+
+const meta = {
+  title: 'Components/ItemForm',
+  component: ItemForm,
+  render: (args) => ({
+    components: { ItemForm },
+    setup: () => ({ args, form: ref<ItemFormValue>({ ...args.modelValue }) }),
+    template: '<div class="p-5"><ItemForm v-bind="args" v-model="form" /></div>',
+  }),
+} satisfies Meta<typeof ItemForm>
+
+export default meta
+type Story = StoryObj<typeof meta>
+
+const personal: ItemFormValue = {
+  name: '보조배터리 10000mAh',
+  quantity: 1,
+  weightKg: '0.2',
+  category: 'PERSONAL',
+  location: 'CABIN',
+}
+
+/** 내 짐 수정 · 개인 */
+export const Personal: Story = {
+  args: { modelValue: personal, categories: ['PERSONAL', 'REQUIRED'] },
+}
+
+/** 내 짐 수정 · 필수: 이름 칸 아래 안내 */
+export const Required: Story = {
+  args: {
+    modelValue: {
+      ...personal,
+      name: '여권',
+      weightKg: '0.1',
+      category: 'REQUIRED',
+      location: 'ON_BODY',
+    },
+    categories: ['PERSONAL', 'REQUIRED'],
+    nameHint: ['이름을 바꾸면 모두의 목록에서 바뀌어요.', '수량과 무게는 내 것만 바뀌어요.'],
+  },
+}
+
+/** 위치를 아직 고르지 않은 위험 품목, 무게 모름 */
+export const NoLocation: Story = {
+  args: {
+    modelValue: { ...personal, weightKg: '', location: null },
+    categories: ['PERSONAL', 'REQUIRED'],
+  },
+}
+
+/** 공용 짐 추가·수정: 이름 칸 제목이 다르고 수량·분류가 없다. 위치는 기내·위탁 두 칸 */
+export const Shared: Story = {
+  args: {
+    modelValue: {
+      ...personal,
+      name: '전기포트',
+      weightKg: '0.9',
+      category: 'SHARED',
+      location: 'CHECKED',
+    },
+    categories: [],
+    shared: true,
+  },
+}
+
+/** 지금 위치가 몸에 지님인 공용 짐: 셋째 칸으로 고른 채 보인다 */
+export const SharedOnBody: Story = {
+  args: {
+    modelValue: {
+      ...personal,
+      name: '여권 지갑',
+      weightKg: '0.1',
+      category: 'SHARED',
+      location: 'ON_BODY',
+    },
+    categories: [],
+    shared: true,
+  },
+}

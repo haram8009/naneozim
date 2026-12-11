@@ -3,10 +3,14 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia } from 'pinia'
 import { createMemoryHistory } from 'vue-router'
 import { delay, http, HttpResponse } from 'msw'
+import type { components } from '@/api/schema'
 import App from '@/App.vue'
 import { createAppRouter } from '@/router'
 import { server } from '@/mocks/server'
 import { goToLogin } from '@/router/goToLogin'
+
+type ErrorCode = components['schemas']['ErrorCode']
+type ErrorResponse = components['schemas']['ErrorResponse']
 
 vi.mock('@/router/goToLogin', () => ({ goToLogin: vi.fn<(path: string) => void>() }))
 
@@ -25,9 +29,11 @@ async function open(path: string) {
   return { router, wrapper }
 }
 
-function homeFails(status: number, code: string, message: string) {
+function homeFails(status: number, code: ErrorCode, message: string) {
   server.use(
-    http.get('*/api/trips/:tripId', () => HttpResponse.json({ code, message }, { status })),
+    http.get('*/api/trips/:tripId', () =>
+      HttpResponse.json({ code, message } satisfies ErrorResponse, { status }),
+    ),
   )
 }
 
@@ -79,11 +85,11 @@ describe('여행방 홈', () => {
     expect(wrapper.text()).toContain('3/8 챙김')
   })
 
-  it('챙긴 비율을 막대로 보여 준다', async () => {
+  it('챙긴 비율을 소수점을 버려 막대로 보여 준다', async () => {
     const { wrapper } = await open('/trips/42')
     const bar = wrapper.get('[role="progressbar"]')
     expect(bar.attributes('aria-label')).toBe('공용 짐 챙김')
-    expect(bar.attributes('aria-valuenow')).toBe('38')
+    expect(bar.attributes('aria-valuenow')).toBe('37')
   })
 
   it('공용 짐이 없으면 0/0 챙김과 빈 막대만 보인다', async () => {

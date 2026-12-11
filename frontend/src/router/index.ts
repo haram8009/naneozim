@@ -43,6 +43,31 @@ export function createAppRouter(history: RouterHistory) {
         ],
       },
       {
+        path: '/trips/:tripId(\\d+)/my-items/new',
+        name: 'my-item-create',
+        component: () => import('@/views/MyItemCreateView.vue'),
+      },
+      {
+        path: '/trips/:tripId(\\d+)/my-items/baggage',
+        name: 'baggage',
+        component: () => import('@/views/BaggageView.vue'),
+      },
+      {
+        path: '/trips/:tripId(\\d+)/my-items/:itemId(\\d+)',
+        name: 'my-item-edit',
+        component: () => import('@/views/MyItemEditView.vue'),
+      },
+      {
+        path: '/trips/:tripId(\\d+)/shared-items/new',
+        name: 'shared-item-create',
+        component: () => import('@/views/SharedItemCreateView.vue'),
+      },
+      {
+        path: '/trips/:tripId(\\d+)/shared-items/:itemId(\\d+)',
+        name: 'shared-item-edit',
+        component: () => import('@/views/SharedItemEditView.vue'),
+      },
+      {
         path: '/invites/:token',
         name: 'invite-preview',
         component: () => import('@/views/InvitePreviewView.vue'),
