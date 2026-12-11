@@ -16,7 +16,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** 지출 등록(api.md 경비·정산, S11). 조회는 #36의 다음 PR에서 덧붙인다. */
+/** 지출 등록과 조회(api.md 경비·정산, S11, S12). */
 @Service
 public class ExpenseService {
 
@@ -26,6 +26,7 @@ public class ExpenseService {
   private final TripRepository trips;
   private final ItemRepository items;
   private final JdbcClient jdbc;
+  private final ExpenseQuery query;
 
   ExpenseService(
       ExpenseRepository expenses,
@@ -33,13 +34,15 @@ public class ExpenseService {
       Membership membership,
       TripRepository trips,
       ItemRepository items,
-      JdbcClient jdbc) {
+      JdbcClient jdbc,
+      ExpenseQuery query) {
     this.expenses = expenses;
     this.rules = rules;
     this.membership = membership;
     this.trips = trips;
     this.items = items;
     this.jdbc = jdbc;
+    this.query = query;
   }
 
   /** 등록 결과. created가 false면 같은 멱등키로 이미 만든 지출이다. */
@@ -93,6 +96,21 @@ public class ExpenseService {
     }
     insertShares(id, tripId, shares);
     return new Created(detail(expenses.findById(id).orElseThrow(), me, hostOf(tripId)), true);
+  }
+
+  @Transactional(readOnly = true)
+  public ExpenseDetail get(long tripId, long userId, long expenseId) {
+    long me = membership.requireMemberId(tripId, userId);
+    return detail(find(tripId, expenseId), me, hostOf(tripId));
+  }
+
+  /** 경비 목록(최근 것부터)과 여행 금액. 지출과 정산은 모든 멤버에게 보인다. 여행 금액은 홈과 같은 {@link ExpenseQuery}로 센다. */
+  @Transactional(readOnly = true)
+  public ExpenseList list(long tripId, long userId) {
+    membership.requireMemberId(tripId, userId);
+    return new ExpenseList(
+        expenses.findAllInTrip(tripId).stream().map(ExpenseList.Row::of).toList(),
+        query.tripAmountWon(tripId));
   }
 
   Expense find(long tripId, long expenseId) {
