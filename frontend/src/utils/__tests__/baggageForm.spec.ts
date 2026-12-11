@@ -19,7 +19,12 @@ describe('baggageForm', () => {
 
   it('항공편 없음이면 칸은 비우고 항공편 없음을 고른다', () => {
     expect(
-      baggageForm({ noFlight: true, cabinAllowanceG: null, checkedAllowanceG: null, bagWeightG: 0 }),
+      baggageForm({
+        noFlight: true,
+        cabinAllowanceG: null,
+        checkedAllowanceG: null,
+        bagWeightG: 0,
+      }),
     ).toEqual({ noFlight: true, cabinKg: '', checkedKg: '', bagWeightKg: '' })
   })
 })
