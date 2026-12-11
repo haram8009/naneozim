@@ -11,6 +11,11 @@ import com.naneozim.support.IntegrationTest;
 import com.naneozim.support.Sessions;
 import com.naneozim.support.TripFixtures;
 import jakarta.servlet.http.Cookie;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -19,6 +24,7 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.transaction.support.TransactionTemplate;
 
 // 짐 추가·삭제 (api.md 짐, S5, NT15, NT16). 모든 응답은 계약 검사가 openapi.yaml과 대조한다
 @IntegrationTest
@@ -26,6 +32,7 @@ class ItemApiTest {
 
   @Autowired MockMvc mvc;
   @Autowired JdbcTemplate jdbc;
+  @Autowired TransactionTemplate tx;
 
   long trip;
   long haram;
@@ -247,6 +254,54 @@ class ItemApiTest {
         .andExpect(status().isNotFound())
         .andExpect(jsonPath("$.code").value("TRIP_NOT_FOUND"));
     assertThat(exists(id)).isTrue();
+  }
+
+  @Test
+  void 짐을_지울_때는_trip_행을_잠가_참여가_값_행을_만드는_동안_기다린다() throws Exception {
+    long id = createdId(kakaoHaram, "{\"category\":\"REQUIRED\",\"name\":\"여권\"}");
+    Cookie minjiLogin = login(kakaoMinji);
+    CountDownLatch locked = new CountDownLatch(1);
+    CountDownLatch release = new CountDownLatch(1);
+    ExecutorService pool = Executors.newFixedThreadPool(2);
+    try {
+      // 참여(DefaultItemList.createRequiredStates)가 trip 행을 잠그고 필수 짐의 값 행을 만드는 중이다
+      Future<?> join =
+          pool.submit(
+              () ->
+                  tx.executeWithoutResult(
+                      s -> {
+                        jdbc.queryForObject(
+                            "select id from trip where id = ? for update", Long.class, trip);
+                        locked.countDown();
+                        await(release);
+                      }));
+      locked.await();
+      Future<Integer> removal =
+          pool.submit(
+              () ->
+                  mvc.perform(
+                          delete("/trips/{t}/items/{id}", trip, id).cookie(minjiLogin).with(csrf()))
+                      .andReturn()
+                      .getResponse()
+                      .getStatus());
+
+      Thread.sleep(500);
+      assertThat(removal.isDone()).as("참여의 잠금이 풀리기 전에는 지우지 않는다").isFalse();
+      release.countDown();
+      join.get(10, TimeUnit.SECONDS);
+      assertThat(removal.get(10, TimeUnit.SECONDS)).isEqualTo(204);
+    } finally {
+      release.countDown();
+      pool.shutdownNow();
+    }
+  }
+
+  private static void await(CountDownLatch latch) {
+    try {
+      latch.await();
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+    }
   }
 
   private ResultActions create(long kakaoUserId, String body) throws Exception {

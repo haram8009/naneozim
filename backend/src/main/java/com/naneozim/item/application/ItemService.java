@@ -28,12 +28,19 @@ public class ItemService {
   private final ItemRepository items;
   private final Membership membership;
   private final Catalog catalog;
+  private final RequiredStates requiredStates;
   private final JdbcClient jdbc;
 
-  ItemService(ItemRepository items, Membership membership, Catalog catalog, JdbcClient jdbc) {
+  ItemService(
+      ItemRepository items,
+      Membership membership,
+      Catalog catalog,
+      RequiredStates requiredStates,
+      JdbcClient jdbc) {
     this.items = items;
     this.membership = membership;
     this.catalog = catalog;
+    this.requiredStates = requiredStates;
     this.jdbc = jdbc;
   }
 
@@ -71,10 +78,14 @@ public class ItemService {
   /**
    * 공용·필수 짐은 누구나, 개인 짐은 주인만. 남의 개인 짐은 없는 짐과 같은 404(NT16). 필수 짐의 값 행은 FK로 함께 지워진다. 같은 짐을 동시에 지우면 늦은
    * 쪽은 지운 행이 없어 404다(엔티티 삭제는 @Version 충돌로 500이 된다).
+   *
+   * <p>필수 짐인지는 지우기 전에 알 수 없어 늘 trip 행을 먼저 잠근다. 참여가 값 행을 만드는 중에 그 필수 짐을 지우면 참여의 FK 검사가 실패해 참여가 500이
+   * 된다(log 12/10 필수 짐 값 행과 잠금).
    */
   @Transactional
   public void delete(long tripId, long userId, long itemId) {
     long me = membership.requireMemberId(tripId, userId);
+    requiredStates.lockTrip(tripId);
     int deleted =
         jdbc.sql(
                 """
@@ -91,46 +102,12 @@ public class ItemService {
     }
   }
 
-  /**
-   * 필수 짐과 나가지 않은 모든 멤버의 값 행. 참여와 겹쳐 값 행이 빠지지 않도록 trip 행을 잠근다(log 12/10 필수 짐 값 행과 잠금). 다른 멤버의 값은 수량
-   * 1, 품목의 예상 무게, 위탁, 체크 안 함.
-   */
+  /** 필수 짐과 나가지 않은 모든 멤버의 값 행. trip 행을 먼저 잠근다(log 12/10 필수 짐 값 행과 잠금). */
   private Item createRequired(
       long tripId, long me, String name, Long catalogId, PackingValues mine) {
-    jdbc.sql("select id from trip where id = :tripId for update")
-        .param("tripId", tripId)
-        .query(Long.class)
-        .single();
+    requiredStates.lockTrip(tripId);
     Item item = items.saveAndFlush(new RequiredItem(tripId, name, catalogId));
-    jdbc.sql(
-            """
-            insert into required_item_state (item_id, member_id, trip_id, quantity, weight_g,
-                                             weight_estimated, location, checked, updated_at)
-            values (:itemId, :memberId, :tripId, :quantity, :weightG, :estimated, :location, false, now())
-            """)
-        .param("itemId", item.getId())
-        .param("memberId", me)
-        .param("tripId", tripId)
-        .param("quantity", mine.quantity())
-        .param("weightG", mine.weightG(), java.sql.Types.INTEGER)
-        .param("estimated", mine.weightEstimated())
-        .param("location", mine.location().name())
-        .update();
-    jdbc.sql(
-            """
-            insert into required_item_state (item_id, member_id, trip_id, quantity, weight_g,
-                                             weight_estimated, location, checked, updated_at)
-            select :itemId, m.id, m.trip_id, 1, c.default_weight_g, c.id is not null, 'CHECKED',
-                   false, now()
-            from member m
-            left join catalog_item c on c.id = :catalogId
-            where m.trip_id = :tripId and m.left_at is null
-            on conflict (item_id, member_id) do nothing
-            """)
-        .param("itemId", item.getId())
-        .param("catalogId", catalogId, java.sql.Types.BIGINT)
-        .param("tripId", tripId)
-        .update();
+    requiredStates.create(item.getId(), tripId, me, catalogId, mine);
     return item;
   }
 
