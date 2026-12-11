@@ -62,6 +62,15 @@ describe('baggageRequest', () => {
     expect(baggageRequest({ ...form, ...change })).toBeNull()
   })
 
+  it('NT67 기내와 위탁을 모두 0kg으로 보낼 수 있다', () => {
+    expect(baggageRequest({ ...form, cabinKg: '0', checkedKg: '0' })).toEqual({
+      noFlight: false,
+      cabinAllowanceG: 0,
+      checkedAllowanceG: 0,
+      bagWeightG: 0,
+    })
+  })
+
   it('0kg과 100kg은 보낼 수 있다', () => {
     expect(baggageRequest({ ...form, cabinKg: '0', checkedKg: '100' })).not.toBeNull()
   })
