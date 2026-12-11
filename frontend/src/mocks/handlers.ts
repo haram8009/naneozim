@@ -150,6 +150,12 @@ export function mockMyItems() {
 
 export const handlers = [
   http.get('*/api/me', () => HttpResponse.json(mockMe)),
+  // 여행방 만들기: 언제나 42번 방을 만든 것처럼 돌려준다. 그 홈은 아래 GET이 그린다.
+  http.post('*/api/trips', () =>
+    HttpResponse.json({ tripId: 42 } satisfies components['schemas']['CreateTripResponse'], {
+      status: 201,
+    }),
+  ),
   http.get('*/api/trips/:tripId', ({ params }) =>
     HttpResponse.json(mockTripHome(Number(params.tripId))),
   ),
