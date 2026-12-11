@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { ref } from 'vue'
 import { Segment, SegmentOption } from '.'
 
-const meta = { title: 'ui/Segment', component: Segment } satisfies Meta<typeof Segment>
+const meta = { title: 'UI/Segment', component: Segment } satisfies Meta<typeof Segment>
 export default meta
 
 function story(noFlight: boolean): StoryObj<typeof meta> {
