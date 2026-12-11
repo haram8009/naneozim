@@ -99,7 +99,12 @@ describe('수하물 허용량', () => {
 
   it('정해 둔 허용량과 가방 무게를 채워 연다', async () => {
     const { wrapper } = await open({
-      baggage: { noFlight: false, cabinAllowanceG: 10000, checkedAllowanceG: 23000, bagWeightG: 3500 },
+      baggage: {
+        noFlight: false,
+        cabinAllowanceG: 10000,
+        checkedAllowanceG: 23000,
+        bagWeightG: 3500,
+      },
     })
     expect(field(wrapper, '기내 허용 무게').element.value).toBe('10')
     expect(field(wrapper, '위탁 허용 무게').element.value).toBe('23')
