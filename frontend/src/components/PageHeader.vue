@@ -1,21 +1,29 @@
 <script setup lang="ts">
 import { RouterLink, type RouteLocationRaw } from 'vue-router'
 import chevronRight from '@/assets/icons/chevron-right.svg'
+import x from '@/assets/icons/x.svg'
 import AppIcon from './AppIcon.vue'
 
-/** 아래 탭이 없는 화면(짐 추가·수정)의 앱 바. 뒤로 + 제목. */
-defineProps<{ title: string; back: RouteLocationRaw }>()
+/**
+ * 아래 탭이 없는 화면의 앱 바. 기본은 뒤로 + 제목(짐 추가·수정).
+ * `close`면 닫기(X) + 가운데 제목이다(수하물 허용량 1122:7825).
+ */
+defineProps<{ title: string; back: RouteLocationRaw; close?: boolean }>()
 </script>
 
 <template>
-  <header class="flex h-14 items-center gap-1 px-2">
+  <header class="relative flex h-14 items-center gap-1 px-2">
     <RouterLink
       :to="back"
-      aria-label="뒤로"
+      :aria-label="close ? '닫기' : '뒤로'"
       class="flex size-11 items-center justify-center text-ink"
     >
-      <AppIcon :src="chevronRight" class="size-6 rotate-180" />
+      <AppIcon v-if="close" :src="x" class="size-6" />
+      <AppIcon v-else :src="chevronRight" class="size-6 rotate-180" />
     </RouterLink>
-    <h1 class="text-20 font-bold text-ink">{{ title }}</h1>
+    <h1 v-if="close" class="absolute inset-x-14 text-center text-16 font-bold text-ink">
+      {{ title }}
+    </h1>
+    <h1 v-else class="text-20 font-bold text-ink">{{ title }}</h1>
   </header>
 </template>
