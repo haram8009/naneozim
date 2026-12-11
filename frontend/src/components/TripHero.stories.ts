@@ -23,5 +23,21 @@ export const AcrossMonths: Story = {
   },
 }
 
-/** 출발한 날부터: D-day 배지를 숨긴다. 표시는 S1(#18)에서 정한다. */
-export const Departed: Story = { args: { trip: { ...trip, dDay: 0 }, memberCount: 4 } }
+/** 출발 당일 */
+export const DDay: Story = { args: { trip: { ...trip, dDay: 0 }, memberCount: 4 } }
+
+/** 출발 다음 날부터 종료일까지 (종료일을 먼 뒤로 두어 언제 열어도 여행 중) */
+export const Traveling: Story = {
+  args: {
+    trip: { ...trip, startDate: '2026-12-01', endDate: '2099-12-31', dDay: -1 },
+    memberCount: 4,
+  },
+}
+
+/** 종료일이 지나면 배지를 숨긴다 */
+export const Ended: Story = {
+  args: {
+    trip: { ...trip, startDate: '2000-01-01', endDate: '2000-01-03', dDay: -9000 },
+    memberCount: 4,
+  },
+}

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   addMonths,
   dayLabel,
+  isHoliday,
   isRedDay,
   monthCells,
   monthOf,
@@ -53,6 +54,11 @@ describe('isRedDay', () => {
     expect(isRedDay('2026-12-25')).toBe(true)
     expect(isRedDay('2027-02-09')).toBe(true) // 설날 대체공휴일
     expect(isRedDay('2027-10-11')).toBe(true) // 한글날 대체공휴일
+  })
+
+  it('일요일과 달리 공휴일만 공휴일로 가린다', () => {
+    expect(isHoliday('2026-12-25')).toBe(true)
+    expect(isHoliday('2026-12-06')).toBe(false)
   })
 
   it('토요일 공휴일도 대체공휴일과 함께 빨간 날이다', () => {

@@ -1,0 +1,251 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import { createPinia } from 'pinia'
+import { createMemoryHistory } from 'vue-router'
+import { delay, http, HttpResponse } from 'msw'
+import App from '@/App.vue'
+import type { components } from '@/api/schema'
+import { createAppRouter } from '@/router'
+import { mockTripHome } from '@/mocks/handlers'
+import { server } from '@/mocks/server'
+import { goToLogin } from '@/router/goToLogin'
+
+type Item = components['schemas']['ItemResponse']
+type UpdateItemRequest = components['schemas']['UpdateItemRequest']
+type TripHomeResponse = components['schemas']['TripHomeResponse']
+
+vi.mock('@/router/goToLogin', () => ({ goToLogin: vi.fn<(path: string) => void>() }))
+
+let wrapper: VueWrapper | undefined
+afterEach(() => wrapper?.unmount())
+
+async function open(path = '/trips/42/shared-items/4') {
+  const router = createAppRouter(createMemoryHistory())
+  wrapper = mount(App, { global: { plugins: [createPinia(), router] }, attachTo: document.body })
+  await router.push(path)
+  await router.isReady()
+  await flushPromises()
+  return { router, wrapper }
+}
+
+function homeIs(change: (home: TripHomeResponse) => void) {
+  const home: TripHomeResponse = mockTripHome(42)
+  change(home)
+  server.use(http.get('*/api/trips/:tripId', () => HttpResponse.json(home)))
+}
+
+function field(w: VueWrapper, label: string) {
+  const id = w
+    .findAll('label')
+    .find((l) => l.text() === label)!
+    .attributes('for')
+  return w.get<HTMLInputElement>(`#${id}`)
+}
+
+function radio(w: VueWrapper, label: string) {
+  return w
+    .findAll('label')
+    .find((l) => l.text() === label)!
+    .get<HTMLInputElement>('input')
+}
+
+function button(w: VueWrapper, text: string) {
+  return w.findAll('button').find((b) => b.text() === text)
+}
+
+/** PATCH 본문을 받아 둔다. */
+function capturePatch() {
+  const bodies: UpdateItemRequest[] = []
+  server.use(
+    http.patch('*/api/trips/:tripId/items/:itemId', async ({ request }) => {
+      bodies.push((await request.json()) as UpdateItemRequest)
+      return HttpResponse.json(mockTripHome(42).sharedItems[3]!)
+    }),
+  )
+  return bodies
+}
+
+function patchFails(status: number, body: object) {
+  server.use(
+    http.patch('*/api/trips/:tripId/items/:itemId', () => HttpResponse.json(body, { status })),
+  )
+}
+
+describe('공용 짐 수정', () => {
+  it('홈의 공용 짐 줄을 누르면 그 짐으로 채운 공용 짐 수정이 열린다', async () => {
+    const { router, wrapper } = await open('/trips/42')
+    await wrapper
+      .findAll('a')
+      .find((a) => a.text().includes('헤어드라이어'))!
+      .trigger('click')
+    await vi.waitFor(() =>
+      expect(router.currentRoute.value.fullPath).toBe('/trips/42/shared-items/4'),
+    )
+    await flushPromises()
+    expect(wrapper.get('h1').text()).toBe('공용 짐 수정')
+    expect(field(wrapper, '무엇을 가져가나요?').element.value).toBe('헤어드라이어')
+    expect(field(wrapper, '무게 (kg)').element.value).toBe('0.6')
+    expect(radio(wrapper, '기내').element.checked).toBe(true)
+  })
+
+  it('NT15 바꾼 칸만 version과 함께 보내고 홈으로 돌아간다', async () => {
+    const bodies = capturePatch()
+    const { router, wrapper } = await open()
+    await field(wrapper, '무엇을 가져가나요?').setValue('드라이기')
+    await radio(wrapper, '위탁').setValue(true)
+    await button(wrapper, '저장하기')!.trigger('click')
+    await flushPromises()
+    expect(bodies).toEqual([{ version: 0, name: '드라이기', location: 'CHECKED' }])
+    expect(router.currentRoute.value.fullPath).toBe('/trips/42')
+  })
+
+  it('바꾼 것이 없으면 보내지 않고 홈으로 돌아간다', async () => {
+    const bodies = capturePatch()
+    const { router, wrapper } = await open()
+    await button(wrapper, '저장하기')!.trigger('click')
+    await flushPromises()
+    expect(bodies).toEqual([])
+    expect(router.currentRoute.value.fullPath).toBe('/trips/42')
+  })
+
+  it('저장하는 동안 저장하기를 잠근다', async () => {
+    server.use(
+      http.patch('*/api/trips/:tripId/items/:itemId', async () => {
+        await delay('infinite')
+        return HttpResponse.json({})
+      }),
+    )
+    const { wrapper } = await open()
+    await field(wrapper, '무엇을 가져가나요?').setValue('드라이기')
+    await button(wrapper, '저장하기')!.trigger('click')
+    await flushPromises()
+    expect(button(wrapper, '저장하기')!.attributes('disabled')).toBeDefined()
+  })
+
+  it('다른 멤버가 먼저 고쳤으면 토스트를 띄우고 최신 값으로 다시 채운다', async () => {
+    const latest: Item = { ...mockTripHome(42).sharedItems[3]!, name: '고데기', version: 3 }
+    patchFails(409, {
+      code: 'ITEM_VERSION_CONFLICT',
+      message: '다른 멤버가 먼저 바꿨어요.',
+      latest,
+    })
+    const { router, wrapper } = await open()
+    await field(wrapper, '무엇을 가져가나요?').setValue('드라이기')
+    await button(wrapper, '저장하기')!.trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[role="status"]').text()).toBe('다른 멤버가 먼저 바꿨어요.')
+    expect(field(wrapper, '무엇을 가져가나요?').element.value).toBe('고데기')
+    expect(router.currentRoute.value.fullPath).toBe('/trips/42/shared-items/4')
+  })
+
+  it('그사이 지워진 짐이면 토스트를 띄우고 홈으로 돌아간다', async () => {
+    patchFails(404, { code: 'ITEM_NOT_FOUND', message: '짐을 찾을 수 없어요.' })
+    const { router, wrapper } = await open()
+    await field(wrapper, '무엇을 가져가나요?').setValue('드라이기')
+    await button(wrapper, '저장하기')!.trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[role="status"]').text()).toBe('짐을 찾을 수 없어요.')
+    expect(router.currentRoute.value.fullPath).toBe('/trips/42')
+  })
+
+  it('로그인이 끊겼으면 이 화면으로 돌아오게 로그인으로 보낸다', async () => {
+    patchFails(401, { code: 'UNAUTHENTICATED', message: '로그인이 필요해요.' })
+    const { wrapper } = await open()
+    await field(wrapper, '무엇을 가져가나요?').setValue('드라이기')
+    await button(wrapper, '저장하기')!.trigger('click')
+    await flushPromises()
+    expect(goToLogin).toHaveBeenCalledWith('/trips/42/shared-items/4')
+  })
+
+  it('홈에 없는 짐 주소로 열면 토스트를 띄우고 홈으로 보낸다', async () => {
+    const { router, wrapper } = await open('/trips/42/shared-items/999')
+    expect(wrapper.get('[role="status"]').text()).toBe('짐을 찾을 수 없어요.')
+    expect(router.currentRoute.value.fullPath).toBe('/trips/42')
+  })
+})
+
+describe('공용 짐 삭제', () => {
+  it('NT15 가져갈 사람이 있으면 시트에 담당자를 알리고, 지우면 홈으로 돌아간다', async () => {
+    const deleted: string[] = []
+    server.use(
+      http.delete('*/api/trips/:tripId/items/:itemId', ({ params }) => {
+        deleted.push(String(params.itemId))
+        return new HttpResponse(null, { status: 204 })
+      }),
+    )
+    const { router, wrapper } = await open()
+    await button(wrapper, '공용 짐 삭제')!.trigger('click')
+    const sheet = wrapper.get('[role="dialog"]')
+    expect(sheet.text()).toContain('헤어드라이어를 지울까요?')
+    expect(sheet.text()).toContain('모두의 목록에서 사라져요. 담당자는 하람이에요.')
+    await button(wrapper, '지우기')!.trigger('click')
+    await flushPromises()
+    expect(deleted).toEqual(['4'])
+    expect(router.currentRoute.value.fullPath).toBe('/trips/42')
+  })
+
+  it('가져갈 사람이 없으면 담당자를 말하지 않는다', async () => {
+    const { wrapper } = await open('/trips/42/shared-items/1')
+    await button(wrapper, '공용 짐 삭제')!.trigger('click')
+    const text = wrapper.get('[role="dialog"]').text()
+    expect(text).toContain('모두의 목록에서 사라져요.')
+    expect(text).not.toContain('담당자')
+  })
+
+  it('취소하면 시트를 닫고 공용 짐 삭제 버튼으로 포커스를 돌려준다', async () => {
+    const { wrapper } = await open()
+    await button(wrapper, '공용 짐 삭제')!.trigger('click')
+    await button(wrapper, '취소')!.trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+    expect(document.activeElement?.textContent?.trim()).toBe('공용 짐 삭제')
+  })
+
+  it('그사이 지워진 짐이면 토스트를 띄우고 홈으로 돌아간다', async () => {
+    server.use(
+      http.delete('*/api/trips/:tripId/items/:itemId', () =>
+        HttpResponse.json(
+          { code: 'ITEM_NOT_FOUND', message: '짐을 찾을 수 없어요.' },
+          { status: 404 },
+        ),
+      ),
+    )
+    const { router, wrapper } = await open()
+    await button(wrapper, '공용 짐 삭제')!.trigger('click')
+    await button(wrapper, '지우기')!.trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+    expect(wrapper.get('[role="status"]').text()).toBe('짐을 찾을 수 없어요.')
+    expect(router.currentRoute.value.fullPath).toBe('/trips/42')
+  })
+
+  it('지울 수 없는 짐이면 서버 문구를 토스트로 띄우고 시트를 닫는다', async () => {
+    const message = '구매 지출을 등록한 사람과 방장만 지울 수 있어요.'
+    server.use(
+      http.delete('*/api/trips/:tripId/items/:itemId', () =>
+        HttpResponse.json({ code: 'FORBIDDEN', message }, { status: 403 }),
+      ),
+    )
+    const { router, wrapper } = await open()
+    await button(wrapper, '공용 짐 삭제')!.trigger('click')
+    await button(wrapper, '지우기')!.trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+    expect(wrapper.get('[role="status"]').text()).toBe(message)
+    expect(router.currentRoute.value.fullPath).toBe('/trips/42/shared-items/4')
+  })
+
+  it('구매 지출이 있는 짐은 공용 짐 삭제가 없다', async () => {
+    homeIs((home) => {
+      home.sharedItems[3]!.purchaseExpense = {
+        expenseId: 1,
+        payerName: '하람',
+        amountWon: 30000,
+        canDelete: true,
+      }
+    })
+    const { wrapper } = await open()
+    expect(button(wrapper, '저장하기')).toBeDefined()
+    expect(button(wrapper, '공용 짐 삭제')).toBeUndefined()
+  })
+})

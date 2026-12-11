@@ -5,6 +5,7 @@ import { api, call } from '@/api/client'
 import type { components } from '@/api/schema'
 import ItemForm, { type ItemFormValue } from '@/components/ItemForm.vue'
 import PageHeader from '@/components/PageHeader.vue'
+import { Button } from '@/components/ui/button'
 import { useMyItems } from '@/composables/useMyItems'
 import { useTripErrorHandler } from '@/composables/useTripErrorHandler'
 import { isValidItemForm } from '@/utils/itemForm'
@@ -72,14 +73,7 @@ async function create() {
   <main class="flex flex-col gap-6 px-5 pt-4 pb-safe-6">
     <ItemForm v-model="form" :categories="['PERSONAL', 'REQUIRED']" />
     <div class="flex flex-col gap-3">
-      <button
-        type="button"
-        class="h-13 rounded-md bg-brand text-16 font-bold text-on-brand disabled:opacity-50"
-        :disabled="!valid || sending"
-        @click="create"
-      >
-        추가
-      </button>
+      <Button :disabled="!valid || sending" @click="create">추가</Button>
       <p v-if="form.category === 'REQUIRED'" class="text-center text-12 text-muted">
         필수 짐은 모두의 목록에 생기고, 모두의 확정이 풀려요
       </p>
