@@ -20,8 +20,8 @@ public class PackedWeights {
     this.jdbc = jdbc;
   }
 
-  /** 기내·위탁 짐 합계(g). 가방 무게 제외. */
-  public record BagTotals(long cabinTotalG, long checkedTotalG) {}
+  /** 기내·위탁 짐 합계(g). 가방 무게 제외. 수량·무게에 상한이 없어 bigint로 세고 int 최댓값에서 자른다. */
+  public record BagTotals(int cabinTotalG, int checkedTotalG) {}
 
   /** 여행방의 나가지 않은 멤버마다 합계. 짐이 없는 멤버는 0. */
   @Transactional(readOnly = true)
@@ -30,10 +30,10 @@ public class PackedWeights {
         .sql(
             """
             select m.id as member_id,
-              coalesce(sum(w.weight_g::bigint * w.quantity) filter (where w.location = 'CABIN'), 0)
-                as cabin,
-              coalesce(sum(w.weight_g::bigint * w.quantity) filter (where w.location = 'CHECKED'), 0)
-                as checked
+              least(coalesce(sum(w.weight_g::bigint * w.quantity)
+                filter (where w.location = 'CABIN'), 0), 2147483647)::int as cabin,
+              least(coalesce(sum(w.weight_g::bigint * w.quantity)
+                filter (where w.location = 'CHECKED'), 0), 2147483647)::int as checked
             from member m
             left join (
               select owner_member_id as member_id, location, weight_g, quantity
@@ -53,7 +53,7 @@ public class PackedWeights {
             (rs, i) ->
                 Map.entry(
                     rs.getLong("member_id"),
-                    new BagTotals(rs.getLong("cabin"), rs.getLong("checked"))))
+                    new BagTotals(rs.getInt("cabin"), rs.getInt("checked"))))
         .list()
         .stream()
         .collect(Collectors.toUnmodifiableMap(Map.Entry::getKey, Map.Entry::getValue));

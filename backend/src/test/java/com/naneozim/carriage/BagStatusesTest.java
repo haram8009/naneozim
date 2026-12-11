@@ -58,6 +58,16 @@ class BagStatusesTest {
   }
 
   @Test
+  void 합계는_bigint로_세고_int_최댓값에서_자른다() {
+    personal(haram, Integer.MAX_VALUE, 2, "CHECKED");
+    personal(haram, 1_000_000, 3_000, "CABIN");
+    personal(haram, 1_000, 1, "CABIN");
+
+    assertThat(weights.byMember(trip))
+        .containsEntry(haram, new BagTotals(Integer.MAX_VALUE, Integer.MAX_VALUE));
+  }
+
+  @Test
   void 짐이_없는_멤버는_0이고_나간_멤버와_다른_방은_담지_않는다() {
     long left =
         fixtures.member(

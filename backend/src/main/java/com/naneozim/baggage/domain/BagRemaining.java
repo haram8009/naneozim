@@ -10,19 +10,19 @@ public final class BagRemaining {
 
   /**
    * @param cabinTotalG 기내 짐 합계(가방 무게 제외)
-   * @param checkedTotalG 위탁 짐 합계(가방 무게 제외)
+   * @param checkedTotalG 위탁 짐 합계(가방 무게 제외). 가방 무게를 더할 때는 long으로 세어 넘치지 않는다
    */
-  public static Integer percent(BaggageValues baggage, long cabinTotalG, long checkedTotalG) {
+  public static Integer percent(BaggageValues baggage, int cabinTotalG, int checkedTotalG) {
     if (baggage == null || baggage.noFlight()) {
       return null;
     }
     int checked = baggage.checkedAllowanceG();
     if (checked > 0) {
-      return percent(checked, baggage.bagWeightG() + checkedTotalG);
+      return percent(checked, (long) baggage.bagWeightG() + checkedTotalG);
     }
     int cabin = baggage.cabinAllowanceG();
     if (cabin > 0) {
-      return percent(cabin, baggage.bagWeightG() + cabinTotalG);
+      return percent(cabin, (long) baggage.bagWeightG() + cabinTotalG);
     }
     return null;
   }

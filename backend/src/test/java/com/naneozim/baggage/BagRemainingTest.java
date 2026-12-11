@@ -42,6 +42,14 @@ class BagRemainingTest {
     assertThat(BagRemaining.percent(null, 0, 0)).isNull();
   }
 
+  @Test
+  void 합계가_int_최댓값이어도_가방_무게를_더하다_넘치지_않고_0이다() {
+    assertThat(BagRemaining.percent(allowance(7_000, 15_000, 100_000), 0, Integer.MAX_VALUE))
+        .isEqualTo(0);
+    assertThat(BagRemaining.percent(allowance(7_000, 0, 100_000), Integer.MAX_VALUE, 0))
+        .isEqualTo(0);
+  }
+
   private static BaggageValues allowance(int cabin, int checked, int bag) {
     return BaggageValues.flight(cabin, checked, bag);
   }
