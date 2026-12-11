@@ -30,7 +30,15 @@ export const Me: Story = {}
 /** 민지: 확정함, 뱃지 없음 */
 export const Confirmed: Story = {
   args: {
-    member: { ...base, memberId: 3, name: '민지', progress: { checkedCount: 7, totalCount: 9 }, hasUncheckedRequired: false, confirmed: true, bagRemainingPercent: 59 },
+    member: {
+      ...base,
+      memberId: 3,
+      name: '민지',
+      progress: { checkedCount: 7, totalCount: 9 },
+      hasUncheckedRequired: false,
+      confirmed: true,
+      bagRemainingPercent: 59,
+    },
     colorIndex: 2,
     isMe: false,
   },

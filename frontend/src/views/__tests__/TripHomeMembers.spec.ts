@@ -16,7 +16,9 @@ describe('여행방 홈 · 멤버별 준비', () => {
     await router.isReady()
     await flushPromises()
 
-    const section = wrapper.findAll('section').find((s) => s.find('h2').exists() && s.find('h2').text() === '멤버별 준비')!
+    const section = wrapper
+      .findAll('section')
+      .find((s) => s.find('h2').exists() && s.find('h2').text() === '멤버별 준비')!
     const names = section.findAll('h3').map((h) => h.text())
     expect(names).toEqual(['시온 (나)', '하람', '민지', '준호'])
     expect(section.text()).toContain('가방 74% 남음')
