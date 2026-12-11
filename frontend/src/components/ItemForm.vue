@@ -1,5 +1,4 @@
-<script setup lang="ts">
-import { useId } from 'vue'
+<script lang="ts">
 import type { components } from '@/api/schema'
 
 type Item = components['schemas']['ItemResponse']
@@ -12,6 +11,16 @@ export interface ItemFormValue {
   category: Item['category']
   location: Item['location']
 }
+
+/** 짐 추가의 처음 값이자 짐 수정이 응답을 받기 전의 값. 수량 1, 개인, 위치는 고르지 않음. */
+export function emptyItemForm(): ItemFormValue {
+  return { name: '', quantity: 1, weightKg: '', category: 'PERSONAL', location: null }
+}
+</script>
+
+<script setup lang="ts">
+import { Chip, ChipGroup } from '@/components/ui/chip-group'
+import { Field, FieldHint, FieldInput, FieldLabel } from '@/components/ui/field'
 
 /**
  * 짐 추가·수정의 이름·수량·무게·분류·위치 칸(Figma 내 짐 수정 1122:8205 · 1122:8282).
@@ -31,79 +40,38 @@ const locations: { value: NonNullable<Item['location']>; label: string }[] = [
   { value: 'CHECKED', label: '위탁' },
   { value: 'ON_BODY', label: '몸에 지님' },
 ]
-
-const id = useId()
-const chip =
-  'flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-pill border px-3 text-14 font-bold has-checked:border-brand has-checked:bg-brand has-checked:text-on-brand has-focus-visible:outline-2 has-focus-visible:outline-brand'
 </script>
 
 <template>
   <div class="flex flex-col gap-6">
-    <div class="flex flex-col gap-2">
-      <label :for="`${id}-name`" class="text-14 font-bold text-ink-2">이름</label>
-      <input
-        :id="`${id}-name`"
-        v-model="form.name"
-        maxlength="20"
-        autocomplete="off"
-        class="h-12 rounded-md border border-line-strong px-4 text-16 text-ink focus:border-brand focus:outline-none"
-      />
-      <p v-if="props.nameHint" class="text-12 text-muted">
+    <Field>
+      <FieldLabel>이름</FieldLabel>
+      <FieldInput v-model="form.name" maxlength="20" autocomplete="off" />
+      <FieldHint v-if="props.nameHint">
         <template v-for="(line, index) in props.nameHint" :key="line">
           <br v-if="index > 0" />{{ line }}
         </template>
-      </p>
-    </div>
+      </FieldHint>
+    </Field>
     <div class="flex gap-3">
-      <div class="flex min-w-0 flex-1 flex-col gap-2">
-        <label :for="`${id}-weight`" class="text-14 font-bold text-ink-2">무게 (kg)</label>
-        <input
-          :id="`${id}-weight`"
-          v-model="form.weightKg"
-          inputmode="decimal"
-          autocomplete="off"
-          class="h-12 w-full rounded-md border border-line-strong px-4 text-16 text-ink focus:border-brand focus:outline-none"
-        />
-      </div>
-      <div class="flex w-24 flex-col gap-2">
-        <label :for="`${id}-quantity`" class="text-14 font-bold text-ink-2">수량</label>
-        <input
-          :id="`${id}-quantity`"
-          v-model.number="form.quantity"
-          type="number"
-          min="1"
-          inputmode="numeric"
-          class="h-12 w-full rounded-md border border-line-strong px-4 text-16 text-ink focus:border-brand focus:outline-none"
-        />
-      </div>
+      <Field class="min-w-0 flex-1">
+        <FieldLabel>무게 (kg)</FieldLabel>
+        <FieldInput v-model="form.weightKg" inputmode="decimal" autocomplete="off" />
+      </Field>
+      <Field class="w-24">
+        <FieldLabel>수량</FieldLabel>
+        <FieldInput v-model.number="form.quantity" type="number" min="1" inputmode="numeric" />
+      </Field>
     </div>
-    <fieldset v-if="props.categories.length > 0" class="flex flex-col gap-2">
-      <legend class="pb-2 text-14 font-bold text-ink-2">분류</legend>
-      <div class="flex gap-2">
-        <label
-          v-for="category in props.categories"
-          :key="category"
-          :class="chip"
-          class="border-line-strong text-ink-2"
-        >
-          <input v-model="form.category" type="radio" :value="category" class="sr-only" />
-          {{ categoryLabel[category] }}
-        </label>
-      </div>
-    </fieldset>
-    <fieldset class="flex flex-col gap-2">
-      <legend class="pb-2 text-14 font-bold text-ink-2">어디에 넣나요?</legend>
-      <div class="flex gap-2">
-        <label
-          v-for="location in locations"
-          :key="location.value"
-          :class="chip"
-          class="border-line-strong text-ink-2"
-        >
-          <input v-model="form.location" type="radio" :value="location.value" class="sr-only" />
-          {{ location.label }}
-        </label>
-      </div>
-    </fieldset>
+    <ChipGroup v-if="props.categories.length > 0" v-model="form.category" legend="분류">
+      <Chip v-for="category in props.categories" :key="category" :value="category">
+        {{ categoryLabel[category] }}
+      </Chip>
+    </ChipGroup>
+    <ChipGroup v-model="form.location" legend="어디에 넣나요?">
+      <Chip v-for="location in locations" :key="location.value" :value="location.value">
+        {{ location.label }}
+      </Chip>
+    </ChipGroup>
   </div>
 </template>
