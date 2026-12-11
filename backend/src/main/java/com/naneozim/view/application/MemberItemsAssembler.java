@@ -39,15 +39,15 @@ public class MemberItemsAssembler {
     if (!membership.isActiveMember(memberId, tripId)) {
       throw ApiException.of(ErrorCode.NOT_FOUND);
     }
-    Progress progress = progress(tripId, memberId);
+    Summary summary = summary(tripId, memberId);
     return new MemberItems(
         sharedItems(tripId, memberId),
         visibleItems(tripId, memberId),
-        privateWeightG(tripId, memberId),
+        summary.privateWeightG(),
         uncheckedRequiredItemNames(tripId, memberId),
-        progress.checkedCount(),
-        progress.totalCount(),
-        confirmed(memberId));
+        summary.checkedCount(),
+        summary.totalCount(),
+        summary.confirmed());
   }
 
   /** 그 멤버가 가져가는 공용 짐. 공용 짐의 체크는 모두에게 공개한다(log 12/09 공용 짐 체크 공개). */
@@ -73,27 +73,8 @@ public class MemberItemsAssembler {
             """)
         .param("tripId", tripId)
         .param("memberId", memberId)
-        .query(
-            (rs, i) ->
-                new MemberItems.Visible(
-                    rs.getString("name"),
-                    rs.getInt("quantity"),
-                    rs.getObject("weight_g", Integer.class)))
+        .query(MemberItems.Visible.class)
         .list();
-  }
-
-  /** 비공개 짐은 합계만. 무게가 없는 짐은 0으로 센다. */
-  private int privateWeightG(long tripId, long memberId) {
-    return jdbc.sql(
-            """
-            select coalesce(sum(weight_g::bigint * quantity), 0)::int from item
-            where trip_id = :tripId and category = 'PERSONAL'
-              and owner_member_id = :memberId and not visible
-            """)
-        .param("tripId", tripId)
-        .param("memberId", memberId)
-        .query(Integer.class)
-        .single();
   }
 
   private List<String> uncheckedRequiredItemNames(long tripId, long memberId) {
@@ -109,11 +90,17 @@ public class MemberItemsAssembler {
         .list();
   }
 
-  /** 분모는 그 멤버가 가져가는 공용 짐, 개인 짐, 필수 짐(그 멤버의 값) 전체다(S8). */
-  private Progress progress(long tripId, long memberId) {
+  /** 비공개 짐은 무게 합계만(무게가 없는 짐은 0). 진행률의 분모는 그 멤버가 가져가는 공용 짐, 개인 짐, 필수 짐(그 멤버의 값) 전체다(S8). */
+  private Summary summary(long tripId, long memberId) {
     return jdbc.sql(
             """
-            select count(*) filter (where checked) as checked_count, count(*) as total_count
+            select
+              (select coalesce(sum(weight_g::bigint * quantity), 0)::int from item
+               where trip_id = :tripId and category = 'PERSONAL'
+                 and owner_member_id = :memberId and not visible) as private_weight_g,
+              count(*) filter (where checked) as checked_count,
+              count(*) as total_count,
+              (select confirmed_at is not null from member where id = :memberId) as confirmed
             from (
               select checked from item
               where trip_id = :tripId
@@ -126,16 +113,9 @@ public class MemberItemsAssembler {
             """)
         .param("tripId", tripId)
         .param("memberId", memberId)
-        .query((rs, i) -> new Progress(rs.getInt("checked_count"), rs.getInt("total_count")))
+        .query(Summary.class)
         .single();
   }
 
-  private boolean confirmed(long memberId) {
-    return jdbc.sql("select confirmed_at is not null from member where id = :id")
-        .param("id", memberId)
-        .query(Boolean.class)
-        .single();
-  }
-
-  private record Progress(int checkedCount, int totalCount) {}
+  record Summary(int privateWeightG, int checkedCount, int totalCount, boolean confirmed) {}
 }
