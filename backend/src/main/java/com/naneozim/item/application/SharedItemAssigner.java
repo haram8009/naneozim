@@ -13,8 +13,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * 공용 짐 담당자 정하기(api.md 담당·구매, S6). 짐 행을 잠근 뒤 version을 비교해 담당자가 늘 한 명이게 하고(NT33), 경쟁에서 진 사람은 409와
- * latest를 받는다. 남의 개인 짐은 version을 보기 전에 404로 거른다(ADR 0004). 확정 다시 계산은 #30에서 덧붙인다.
+ * 공용 짐 담당자 정하기와 공용 짐 체크(api.md 담당·구매, S6). 짐 행을 잠근 뒤 version을 비교해 담당자가 늘 한 명이게 하고(NT33, NT76,
+ * NT77), 경쟁에서 진 사람은 409와 latest를 받는다. 남의 개인 짐은 version을 보기 전에 404로 거르고(ADR 0004), 담당자가 아닌 사람의
+ * 체크(403)는 version 비교 뒤에 둔다. 확정 다시 계산은 #30에서 덧붙인다.
  */
 @Service
 public class SharedItemAssigner {
@@ -50,6 +51,40 @@ public class SharedItemAssigner {
     }
     requireVersion(item, version, view);
     item.assign(assignee);
+    items.flush();
+    return own(item);
+  }
+
+  /**
+   * 공용 짐 체크. 담당자만 체크하고, 미정인 짐을 체크하면 체크한 사람이 담당자가 된다(log 12/03 담당 없는 공용 짐의 체크). 체크 주소(checkItem)는
+   * 개인·필수 짐 체크와 함께 #32가 만들고, 공용 짐이면 이 메서드를 부른다. 공용 짐이 아니면 404 ITEM_NOT_FOUND.
+   */
+  @Transactional
+  public OwnItem check(
+      long tripId,
+      long userId,
+      long itemId,
+      boolean checked,
+      Long version,
+      Function<OwnItem, ? extends Record> view) {
+    long me = membership.requireMemberId(tripId, userId);
+    if (!(lock(tripId, itemId, me) instanceof SharedItem item)) {
+      throw ApiException.of(ErrorCode.ITEM_NOT_FOUND);
+    }
+    if (version == null) {
+      throw ApiException.of(ErrorCode.INVALID_INPUT);
+    }
+    requireVersion(item, version, view);
+    Long assignee = item.getAssigneeMemberId();
+    if (assignee == null) {
+      if (!checked) {
+        return own(item);
+      }
+      item.assign(me);
+    } else if (assignee != me) {
+      throw ApiException.withMessage(ErrorCode.FORBIDDEN, "가져가는 사람만 체크할 수 있어요.");
+    }
+    item.check(checked);
     items.flush();
     return own(item);
   }
