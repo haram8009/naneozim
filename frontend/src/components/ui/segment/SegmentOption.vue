@@ -1,0 +1,23 @@
+<script setup lang="ts">
+import { useSegment } from '.'
+
+/** Segment의 칸 하나. 높이 44, 고르면 paper 바탕 + ink 글자. */
+const { value } = defineProps<{ value: string | number | boolean }>()
+const { model, name } = useSegment()
+</script>
+
+<template>
+  <label
+    class="flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-md px-3 text-16 font-bold text-ink-2 has-checked:bg-paper has-checked:text-ink has-checked:shadow-sm has-focus-visible:outline-2 has-focus-visible:outline-brand"
+  >
+    <input
+      type="radio"
+      class="sr-only"
+      :name="name"
+      :value="value"
+      :checked="model === value"
+      @change="model = value"
+    />
+    <slot />
+  </label>
+</template>
