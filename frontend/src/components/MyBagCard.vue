@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { RouterLink } from 'vue-router'
 import type { components } from '@/api/schema'
 import { barPercent, formatKg, formatKgOf } from '@/utils/format'
 import ProgressBar from './ProgressBar.vue'
@@ -8,10 +9,10 @@ type Schemas = components['schemas']
 
 /**
  * 내 짐 맨 위 '내 가방' 칸(Figma 1127:4922, 허용량 없음 1122:8361).
- * '허용량 수정 ›'·'허용량 넣기'는 S18에서 누르게 한다(log 12/10 '내 짐 화면 범위').
- * 그때 `RouterLink`로 바꾸고, 한 줄 글자인 '허용량 수정 ›'에는 `min-h-11`로 44px 누르는 영역을 준다.
+ * '허용량 수정 ›'·'허용량 넣기'는 수하물 허용량 화면을 연다(log '수하물 허용량 진입').
  */
 const props = defineProps<{
+  tripId: number
   baggage: Schemas['BaggageResponse'] | null
   bag: Schemas['BagSummary']
 }>()
@@ -39,6 +40,8 @@ const rows = computed(() => {
     return [{ ...line, limitG, percent: barPercent(line.totalG, limitG) }]
   })
 })
+
+const baggageRoute = computed(() => ({ name: 'baggage', params: { tripId: props.tripId } }))
 </script>
 
 <template>
@@ -49,7 +52,12 @@ const rows = computed(() => {
   >
     <div class="flex items-center justify-between gap-3">
       <h2 id="my-bag-title" class="text-14 font-bold text-ink">내 가방</h2>
-      <span class="text-14 font-bold text-brand">허용량 수정 ›</span>
+      <RouterLink
+        :to="baggageRoute"
+        class="-my-3 flex min-h-11 items-center text-14 font-bold text-brand"
+      >
+        허용량 수정 ›
+      </RouterLink>
     </div>
     <p v-if="baggage.noFlight" class="text-14 text-muted">항공편 없음 · 무게 제한 없이 챙겨요</p>
     <div v-for="row in rows" :key="row.label" class="flex items-center gap-3 text-14">
@@ -80,11 +88,12 @@ const rows = computed(() => {
         가방이 얼마나 찼는지 보이고, 넣어야 확정할 수 있어요.
       </p>
     </div>
-    <span
+    <RouterLink
+      :to="baggageRoute"
       class="flex h-13 items-center justify-center rounded-md bg-surface text-16 font-bold text-ink"
     >
       허용량 넣기
-    </span>
+    </RouterLink>
     <p class="text-14 text-muted">비행기를 안 타면 '허용량 넣기'에서 '항공편 없음'을 골라요.</p>
   </section>
 </template>

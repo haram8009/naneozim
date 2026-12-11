@@ -278,4 +278,31 @@ describe('내 짐 · 내 가방 칸', () => {
     expect(text).toContain('허용량 수정')
     expect(text).not.toContain('기내')
   })
+
+  it('허용량 수정을 누르면 수하물 허용량 화면이 열린다', async () => {
+    const { router, wrapper } = await open()
+    const link = bagCard(wrapper)
+      .findAll('a')
+      .find((a) => a.text().includes('허용량 수정'))
+    expect(link).toBeDefined()
+    await link!.trigger('click')
+    await vi.waitFor(() =>
+      expect(router.currentRoute.value.fullPath).toBe('/trips/42/my-items/baggage'),
+    )
+  })
+
+  it('허용량이 없으면 허용량 넣기를 눌러 수하물 허용량 화면이 열린다', async () => {
+    const body: MyItemsResponse = mockMyItems()
+    body.baggage = null
+    myItemsAre(body)
+    const { router, wrapper } = await open()
+    const link = bagCard(wrapper)
+      .findAll('a')
+      .find((a) => a.text() === '허용량 넣기')
+    expect(link).toBeDefined()
+    await link!.trigger('click')
+    await vi.waitFor(() =>
+      expect(router.currentRoute.value.fullPath).toBe('/trips/42/my-items/baggage'),
+    )
+  })
 })
