@@ -2,6 +2,7 @@ package com.naneozim.item;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -19,7 +20,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
-// 짐 추가 (api.md 짐, S5, NT15). 모든 응답은 계약 검사가 openapi.yaml과 대조한다
+// 짐 추가·삭제 (api.md 짐, S5, NT15, NT16). 모든 응답은 계약 검사가 openapi.yaml과 대조한다
 @IntegrationTest
 class ItemApiTest {
 
@@ -77,6 +78,43 @@ class ItemApiTest {
   }
 
   @Test
+  @DisplayName("NT15 민지가 필수 짐을 추가하면 모든 멤버에게 체크 안 한 값이 생기고 응답은 민지의 값이다")
+  void 필수_짐_추가() throws Exception {
+    create(kakaoMinji, "{\"category\":\"REQUIRED\",\"name\":\"여권\",\"location\":\"ON_BODY\"}")
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.category").value("REQUIRED"))
+        .andExpect(jsonPath("$.location").value("ON_BODY"))
+        .andExpect(jsonPath("$.weightG").value(50))
+        .andExpect(jsonPath("$.checked").value(false));
+
+    assertThat(
+            jdbc.queryForList(
+                """
+                select concat_ws(' ', s.member_id, s.quantity, s.weight_g, s.weight_estimated,
+                                 s.location, s.checked) from required_item_state s
+                join item i on i.id = s.item_id where i.trip_id = ? order by s.member_id
+                """,
+                String.class,
+                trip))
+        .containsExactly(haram + " 1 50 t CHECKED f", minji + " 1 50 t ON_BODY f");
+  }
+
+  @Test
+  void 나간_멤버에게는_값이_없고_품목에_없는_이름이면_무게가_비어_있다() throws Exception {
+    jdbc.update("update member set left_at = now() where id = ?", haram);
+
+    create(kakaoMinji, "{\"category\":\"REQUIRED\",\"name\":\"가족사진\"}")
+        .andExpect(status().isCreated());
+
+    assertThat(
+            jdbc.queryForList(
+                "select concat_ws(' ', member_id, weight_g, weight_estimated) from required_item_state where trip_id = ?",
+                String.class,
+                trip))
+        .containsExactly(minji + " f");
+  }
+
+  @Test
   void 이름이_공백뿐이거나_20자를_넘거나_수량이_0이면_400이다() throws Exception {
     for (String body :
         new String[] {
@@ -126,6 +164,91 @@ class ItemApiTest {
         .andExpect(jsonPath("$.code").value("TRIP_NOT_FOUND"));
   }
 
+  @Test
+  void 내_개인_짐을_지우면_204다() throws Exception {
+    long id = createdId(kakaoHaram, "{\"category\":\"PERSONAL\",\"name\":\"양말\"}");
+
+    remove(kakaoHaram, id).andExpect(status().isNoContent());
+
+    assertThat(exists(id)).isFalse();
+  }
+
+  @Test
+  @DisplayName("NT16 준호가 민지의 개인 짐을 지우면 없는 ID와 같은 404이고 짐은 그대로다")
+  void 남의_개인_짐_삭제는_404() throws Exception {
+    long minjis =
+        createdId(kakaoMinji, "{\"category\":\"PERSONAL\",\"name\":\"일기장\",\"visible\":true}");
+
+    String others =
+        remove(kakaoHaram, minjis)
+            .andExpect(status().isNotFound())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    String missing =
+        remove(kakaoHaram, 987_654_321L)
+            .andExpect(status().isNotFound())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+
+    assertThat(others).isEqualTo(missing).contains("ITEM_NOT_FOUND");
+    assertThat(exists(minjis)).isTrue();
+  }
+
+  @Test
+  @DisplayName("NT15 민지가 필수 짐을 지우면 하람이 체크한 값도 함께 사라진다")
+  void 필수_짐_삭제() throws Exception {
+    long id = createdId(kakaoHaram, "{\"category\":\"REQUIRED\",\"name\":\"여권\"}");
+    jdbc.update("update required_item_state set checked = true where item_id = ?", id);
+
+    remove(kakaoMinji, id).andExpect(status().isNoContent());
+
+    assertThat(exists(id)).isFalse();
+    assertThat(
+            jdbc.queryForObject(
+                "select count(*) from required_item_state where item_id = ?", Integer.class, id))
+        .isZero();
+  }
+
+  @Test
+  @DisplayName("NT15 공용 짐은 만든 사람이 아니어도 지운다")
+  void 공용_짐_삭제() throws Exception {
+    long id = createdId(kakaoHaram, "{\"category\":\"SHARED\",\"name\":\"멀티탭\"}");
+
+    remove(kakaoMinji, id).andExpect(status().isNoContent());
+
+    assertThat(exists(id)).isFalse();
+  }
+
+  @Test
+  void 다른_방의_짐은_지울_수_없다() throws Exception {
+    long id = createdId(kakaoHaram, "{\"category\":\"SHARED\",\"name\":\"멀티탭\"}");
+    TripFixtures fixtures = new TripFixtures(jdbc);
+    long otherTrip = fixtures.trip();
+    fixtures.member(otherTrip, fixtures.user(kakaoHaram), "하람", null);
+
+    mvc.perform(
+            delete("/trips/{t}/items/{id}", otherTrip, id).cookie(login(kakaoHaram)).with(csrf()))
+        .andExpect(status().isNotFound())
+        .andExpect(jsonPath("$.code").value("ITEM_NOT_FOUND"));
+    assertThat(exists(id)).isTrue();
+  }
+
+  @Test
+  void 삭제도_로그인하지_않으면_401_멤버가_아니면_404다() throws Exception {
+    long id = createdId(kakaoHaram, "{\"category\":\"SHARED\",\"name\":\"멀티탭\"}");
+    mvc.perform(delete("/trips/{t}/items/{id}", trip, id).with(csrf()))
+        .andExpect(status().isUnauthorized());
+    long stranger = 40_000 + trip * 10 + 9;
+    new TripFixtures(jdbc).user(stranger);
+
+    remove(stranger, id)
+        .andExpect(status().isNotFound())
+        .andExpect(jsonPath("$.code").value("TRIP_NOT_FOUND"));
+    assertThat(exists(id)).isTrue();
+  }
+
   private ResultActions create(long kakaoUserId, String body) throws Exception {
     return mvc.perform(
         post("/trips/{t}/items", trip)
@@ -135,6 +258,21 @@ class ItemApiTest {
             .content(body));
   }
 
+  private long createdId(long kakaoUserId, String body) throws Exception {
+    String json =
+        create(kakaoUserId, body)
+            .andExpect(status().isCreated())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    return Long.parseLong(json.replaceAll("(?s).*\"id\":(\\d+).*", "$1"));
+  }
+
+  private ResultActions remove(long kakaoUserId, long itemId) throws Exception {
+    return mvc.perform(
+        delete("/trips/{t}/items/{id}", trip, itemId).cookie(login(kakaoUserId)).with(csrf()));
+  }
+
   private Cookie login(long kakaoUserId) throws Exception {
     return Sessions.login(mvc, kakaoUserId);
   }
@@ -142,5 +280,9 @@ class ItemApiTest {
   private long owner(String name) {
     return jdbc.queryForObject(
         "select owner_member_id from item where trip_id = ? and name = ?", Long.class, trip, name);
+  }
+
+  private boolean exists(long id) {
+    return jdbc.queryForObject("select count(*) from item where id = ?", Integer.class, id) == 1;
   }
 }
