@@ -143,10 +143,13 @@ class ItemCheckApiTest {
   }
 
   @Test
-  void checked가_없으면_400이다() throws Exception {
+  void checked가_없거나_형식이_틀리면_400이다() throws Exception {
     long id = create(kakaoHaram, "{\"category\":\"PERSONAL\",\"name\":\"충전기\"}");
 
     check(kakaoHaram, id, "{}")
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+    check(kakaoHaram, id, "{\"checked\":\"yes\"}")
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
   }
@@ -165,6 +168,7 @@ class ItemCheckApiTest {
         .andExpect(jsonPath("$.assigneeMemberId").value(haram));
     check(kakaoMinji, mine, "{\"checked\":false,\"version\":1}")
         .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.code").value("FORBIDDEN"))
         .andExpect(jsonPath("$.message").value("가져가는 사람만 체크할 수 있어요."));
   }
 

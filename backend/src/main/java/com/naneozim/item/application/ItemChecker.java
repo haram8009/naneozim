@@ -47,6 +47,7 @@ public class ItemChecker {
       Long version,
       Function<OwnItem, Record> view) {
     long me = membership.requireMemberId(tripId, userId);
+    // ItemUpdater도 같은 행을 먼저 잠근다. 그래서 수정이 checked를 옛 값으로 덮어쓰지 않는다(개인 짐 체크는 version을 올리지 않는다)
     jdbc.sql("select id from item where id = :id and trip_id = :tripId for no key update")
         .param("id", itemId)
         .param("tripId", tripId)
