@@ -1,0 +1,162 @@
+package com.naneozim.item;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.naneozim.support.IntegrationTest;
+import com.naneozim.support.Sessions;
+import com.naneozim.support.TripFixtures;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+
+// 짐 수정 (api.md 짐, S5, NT15, NT16, NT19). 모든 응답은 계약 검사가 openapi.yaml과 대조한다
+@IntegrationTest
+class ItemUpdateApiTest {
+
+  @Autowired MockMvc mvc;
+  @Autowired JdbcTemplate jdbc;
+
+  long trip;
+  long haram;
+  long minji;
+  long kakaoHaram;
+  long kakaoMinji;
+
+  @BeforeEach
+  void setUp() {
+    TripFixtures fixtures = new TripFixtures(jdbc);
+    trip = fixtures.trip();
+    kakaoHaram = 50_000 + trip * 10 + 1;
+    kakaoMinji = kakaoHaram + 1;
+    haram = fixtures.member(trip, fixtures.user(kakaoHaram), "하람", null);
+    minji = fixtures.member(trip, fixtures.user(kakaoMinji), "민지", null);
+  }
+
+  @Test
+  void 이름을_바꾸면_직접_넣지_않은_무게만_새_품목을_따르고_version이_오른다() throws Exception {
+    long id = create(kakaoHaram, "{\"category\":\"PERSONAL\",\"name\":\"보조배터리\"}");
+
+    update(kakaoHaram, id, "{\"version\":0,\"name\":\" 카메라 \",\"quantity\":2,\"visible\":true}")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.name").value("카메라"))
+        .andExpect(jsonPath("$.weightG").value(500))
+        .andExpect(jsonPath("$.weightEstimated").value(true))
+        .andExpect(jsonPath("$.quantity").value(2))
+        .andExpect(jsonPath("$.visible").value(true))
+        .andExpect(jsonPath("$.version").value(1));
+    update(kakaoHaram, id, "{\"version\":1,\"name\":\"가족사진\"}")
+        .andExpect(jsonPath("$.weightG").isEmpty())
+        .andExpect(jsonPath("$.weightEstimated").value(false));
+    long byHand = create(kakaoHaram, "{\"category\":\"PERSONAL\",\"name\":\"부적\",\"weightG\":7}");
+    update(kakaoHaram, byHand, "{\"version\":0,\"name\":\"카메라\"}")
+        .andExpect(jsonPath("$.weightG").value(7))
+        .andExpect(jsonPath("$.weightEstimated").value(false));
+  }
+
+  @Test
+  void 오래된_version이면_409와_부른_사람_기준의_최신_짐이다() throws Exception {
+    long id = create(kakaoMinji, "{\"category\":\"SHARED\",\"name\":\"멀티탭\"}");
+    update(kakaoMinji, id, "{\"version\":0,\"quantity\":2}").andExpect(status().isOk());
+
+    update(kakaoHaram, id, "{\"version\":0,\"name\":\"우산\"}")
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("ITEM_VERSION_CONFLICT"))
+        .andExpect(jsonPath("$.message").value("다른 멤버가 먼저 바꿨어요."))
+        .andExpect(jsonPath("$.latest.name").value("멀티탭"))
+        .andExpect(jsonPath("$.latest.quantity").value(2))
+        .andExpect(jsonPath("$.latest.version").value(1));
+  }
+
+  @Test
+  @DisplayName("NT16 준호가 민지의 공개한 개인 짐을 고치면 version이 틀려도 없는 ID와 같은 404다")
+  void 남의_개인_짐_수정은_404() throws Exception {
+    long minjis =
+        create(kakaoMinji, "{\"category\":\"PERSONAL\",\"name\":\"일기장\",\"visible\":true}");
+
+    assertThat(notFound(minjis)).isEqualTo(notFound(987_654_321L)).contains("ITEM_NOT_FOUND");
+    assertThat(jdbc.queryForObject("select name from item where id = ?", String.class, minjis))
+        .isEqualTo("일기장");
+  }
+
+  @Test
+  @DisplayName("NT15·NT19 공용 짐의 분류를 바꾸거나 비공개로 하거나 다른 짐에 구매를 넣으면 400이다")
+  void 공용_짐_규칙() throws Exception {
+    long shared = create(kakaoMinji, "{\"category\":\"SHARED\",\"name\":\"멀티탭\"}");
+    long personal = create(kakaoHaram, "{\"category\":\"PERSONAL\",\"name\":\"양말\"}");
+
+    expect400(shared, "{\"version\":0,\"category\":\"PERSONAL\"}", "공용 짐은 분류를 바꿀 수 없어요.");
+    expect400(personal, "{\"version\":0,\"category\":\"SHARED\"}", "공용 짐은 분류를 바꿀 수 없어요.");
+    expect400(shared, "{\"version\":0,\"visible\":false}", "공용 짐은 늘 공개돼요.");
+    expect400(personal, "{\"version\":0,\"needsPurchase\":true}", "공용 짐에서만 할 수 있어요.");
+    expect400(shared, "{\"version\":0,\"location\":\"ON_BODY\"}", "입력한 내용을 다시 확인해 주세요.");
+    expect400(personal, "{\"version\":0,\"name\":\"  \"}", "입력한 내용을 다시 확인해 주세요.");
+    expect400(personal, "{\"name\":\"양말\"}", "입력한 내용을 다시 확인해 주세요.");
+    expect400(personal, "{\"version\":0,\"quantity\":0}", "입력한 내용을 다시 확인해 주세요.");
+  }
+
+  @Test
+  void 로그인하지_않으면_401_멤버가_아니면_404다() throws Exception {
+    long id = create(kakaoHaram, "{\"category\":\"SHARED\",\"name\":\"멀티탭\"}");
+    mvc.perform(
+            patch("/trips/{t}/items/{id}", trip, id)
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"version\":0}"))
+        .andExpect(status().isUnauthorized());
+    long stranger = 50_000 + trip * 10 + 9;
+    new TripFixtures(jdbc).user(stranger);
+
+    update(stranger, id, "{\"version\":0}")
+        .andExpect(status().isNotFound())
+        .andExpect(jsonPath("$.code").value("TRIP_NOT_FOUND"));
+  }
+
+  private String notFound(long id) throws Exception {
+    return update(kakaoHaram, id, "{\"version\":9,\"name\":\"내꺼\"}")
+        .andExpect(status().isNotFound())
+        .andReturn()
+        .getResponse()
+        .getContentAsString();
+  }
+
+  private void expect400(long id, String body, String message) throws Exception {
+    update(kakaoHaram, id, body)
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+        .andExpect(jsonPath("$.message").value(message));
+  }
+
+  private long create(long kakaoUserId, String body) throws Exception {
+    String json =
+        mvc.perform(
+                post("/trips/{t}/items", trip)
+                    .cookie(Sessions.login(mvc, kakaoUserId))
+                    .with(csrf())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(body))
+            .andExpect(status().isCreated())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    return Long.parseLong(json.replaceAll("(?s).*\"id\":(\\d+).*", "$1"));
+  }
+
+  private ResultActions update(long kakaoUserId, long id, String body) throws Exception {
+    return mvc.perform(
+        patch("/trips/{t}/items/{id}", trip, id)
+            .cookie(Sessions.login(mvc, kakaoUserId))
+            .with(csrf())
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(body));
+  }
+}

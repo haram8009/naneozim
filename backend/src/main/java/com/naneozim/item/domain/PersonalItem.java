@@ -42,8 +42,16 @@ public class PersonalItem extends Item {
     return ownerMemberId;
   }
 
+  public void changeValues(PackingValues values) {
+    this.values = values;
+  }
+
   public PackingValues getValues() {
     return values;
+  }
+
+  public void changeVisible(boolean visible) {
+    this.visible = visible;
   }
 
   public boolean isVisible() {
