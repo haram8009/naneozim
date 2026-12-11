@@ -40,7 +40,7 @@ describe('ChipGroup', () => {
     expect(radio(wrapper, '위탁').element.checked).toBe(false)
   })
 
-  it('숫자 값도 고르고, 고른 칩만 칠해진다', async () => {
+  it('숫자 값도 고르고, 고른 칩 하나만 골라진 상태다', async () => {
     const Payers = defineComponent({
       components: { ChipGroup, Chip },
       setup: () => ({ payer: ref<number>(1) }),

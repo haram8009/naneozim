@@ -2,17 +2,12 @@
 import type { components } from '@/api/schema'
 import { Chip, ChipGroup } from '@/components/ui/chip-group'
 import { Field, FieldHint, FieldInput, FieldLabel } from '@/components/ui/field'
+import type { ItemFormValue } from '@/utils/itemForm'
+
+/** 화면들이 ItemForm과 함께 가져다 쓰도록 다시 내보낸다. 정의는 utils/itemForm. */
+export type { ItemFormValue }
 
 type Item = components['schemas']['ItemResponse']
-
-/** 짐 추가·수정 화면의 칸. 무게는 kg 글자, 수량은 숫자(비면 ''). */
-export interface ItemFormValue {
-  name: string
-  quantity: number | ''
-  weightKg: string
-  category: Item['category']
-  location: Item['location']
-}
 
 /**
  * 짐 추가·수정의 이름·수량·무게·분류·위치 칸(Figma 내 짐 수정 1122:8205 · 1122:8282).
