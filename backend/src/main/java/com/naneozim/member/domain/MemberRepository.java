@@ -24,9 +24,10 @@ public interface MemberRepository extends JpaRepository<Member, Long> {
       "select m.id from Member m where m.tripId = :tripId and m.userId = :userId and m.leftAt is null")
   Optional<Long> findActiveMemberId(long tripId, long userId);
 
-  /** 마지막으로 연 때만 고친다. 엔티티로 고치면 행 전체를 다시 써서 그 사이 커밋된 확정·나가기를 덮는다. */
+  /** 마지막으로 연 때만 고친다. 엔티티로 고치면 행 전체를 다시 써서 그 사이 커밋된 확정·나가기를 덮는다. 그 사이 나갔으면 고치지 않는다. */
   @Modifying
-  @Query("update Member m set m.lastOpenedAt = :openedAt where m.id = :memberId")
+  @Query(
+      "update Member m set m.lastOpenedAt = :openedAt where m.id = :memberId and m.leftAt is null")
   void markOpened(long memberId, Instant openedAt);
 
   /** 나가지 않은 멤버. 참여한 순서(방장이 먼저)다. */

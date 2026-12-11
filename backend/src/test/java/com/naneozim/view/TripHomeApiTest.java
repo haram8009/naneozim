@@ -63,7 +63,7 @@ class TripHomeApiTest {
   }
 
   @Test
-  @DisplayName("NT01 방을 만든 방장의 홈에 여행 정보, D-day, 방장 표시, 공용 짐이 보인다")
+  @DisplayName("NT01 방을 만든 방장의 홈에 여행 정보, D-day, 방장 표시가 보인다(공용 짐은 아직 비어 있다)")
   void 방장의_홈() throws Exception {
     home(kakaoHost)
         .andExpect(status().isOk())
@@ -106,25 +106,39 @@ class TripHomeApiTest {
         """
         insert into item (trip_id, category, name, owner_member_id, quantity, weight_g,
                           weight_estimated, location, visible, checked, version, created_at, updated_at)
-        values (?, 'PERSONAL', 'NT18-표식', ?, 1, 300, false, 'CHECKED', false, false, 0, now(), now())
+        values (?, 'PERSONAL', 'NT18-표식', ?, 77, 7777, false, 'CHECKED', false, false, 0, now(), now())
         """,
         tripId,
         minji);
 
     String json =
         home(kakaoHost).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-    assertThat(json).doesNotContain("NT18-표식");
+    assertThat(json).doesNotContain("NT18-표식", "7777");
   }
 
   @Test
-  @DisplayName("NT08 참여하지 않은 계정은 없는 방과 같은 404, 비로그인은 401")
+  @DisplayName("NT08 참여하지 않은 계정과 나간 멤버는 없는 방과 같은 404, 비로그인은 401")
   void 비멤버와_비로그인은_홈을_볼_수_없다() throws Exception {
-    home(KAKAO_IDS.incrementAndGet())
-        .andExpect(status().isNotFound())
-        .andExpect(jsonPath("$.code").value("TRIP_NOT_FOUND"));
-    mvc.perform(get("/trips/{t}", Long.MAX_VALUE).cookie(Sessions.login(mvc, kakaoHost)))
-        .andExpect(status().isNotFound())
-        .andExpect(jsonPath("$.code").value("TRIP_NOT_FOUND"));
+    String missing =
+        mvc.perform(get("/trips/{t}", Long.MAX_VALUE).cookie(Sessions.login(mvc, kakaoHost)))
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.code").value("TRIP_NOT_FOUND"))
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    long kakaoLeft = KAKAO_IDS.incrementAndGet();
+    fixtures.member(tripId, fixtures.user(kakaoLeft), "준호", null, Instant.now());
+    // 비멤버와 나간 멤버는 없는 방과 본문까지 같다(존재 숨김)
+    for (long kakao : new long[] {KAKAO_IDS.incrementAndGet(), kakaoLeft}) {
+      String body =
+          home(kakao)
+              .andExpect(status().isNotFound())
+              .andReturn()
+              .getResponse()
+              .getContentAsString();
+      assertThat(body).isEqualTo(missing);
+      visit(kakao).andExpect(status().isNotFound());
+    }
     mvc.perform(get("/trips/{t}", tripId))
         .andExpect(status().isUnauthorized())
         .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
