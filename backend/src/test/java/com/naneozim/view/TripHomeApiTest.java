@@ -65,11 +65,6 @@ class TripHomeApiTest {
   @Test
   @DisplayName("NT01 방을 만든 방장의 홈에 여행 정보, D-day, 방장 표시, 공용 짐이 보인다")
   void 방장의_홈() throws Exception {
-    int shared =
-        jdbc.queryForObject(
-            "select count(*) from item where trip_id = ? and category = 'SHARED'",
-            Integer.class,
-            tripId);
     home(kakaoHost)
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.trip.id").value(tripId))
@@ -82,10 +77,9 @@ class TripHomeApiTest {
         .andExpect(jsonPath("$.members.length()").value(1))
         .andExpect(jsonPath("$.members[0].name").value("하람"))
         .andExpect(jsonPath("$.members[0].isHost").value(true))
-        .andExpect(jsonPath("$.sharedItems.length()").value(shared))
-        .andExpect(jsonPath("$.sharedItems[0].category").value("SHARED"))
-        .andExpect(jsonPath("$.sharedProgress.totalCount").value(shared))
-        .andExpect(jsonPath("$.sharedProgress.checkedCount").value(0));
+        // 공용 짐·진행률·여행 금액은 담당·구매(#21·#34), 경비(#36) 묶음에서 채운다
+        .andExpect(jsonPath("$.sharedItems.length()").value(0))
+        .andExpect(jsonPath("$.tripAmountWon").value(0));
   }
 
   @Test
@@ -102,6 +96,24 @@ class TripHomeApiTest {
         .andExpect(jsonPath("$.members[0].memberId").value(hostId))
         .andExpect(jsonPath("$.members[1].name").value("민지"))
         .andExpect(jsonPath("$.members[1].isHost").value(false));
+  }
+
+  @Test
+  @DisplayName("NT18 다른 멤버의 비공개 짐 이름은 홈 응답 어디에도 없다")
+  void 홈에는_남의_비공개_짐이_없다() throws Exception {
+    long minji = fixtures.member(tripId, fixtures.user(KAKAO_IDS.incrementAndGet()), "민지", null);
+    jdbc.update(
+        """
+        insert into item (trip_id, category, name, owner_member_id, quantity, weight_g,
+                          weight_estimated, location, visible, checked, version, created_at, updated_at)
+        values (?, 'PERSONAL', 'NT18-표식', ?, 1, 300, false, 'CHECKED', false, false, 0, now(), now())
+        """,
+        tripId,
+        minji);
+
+    String json =
+        home(kakaoHost).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+    assertThat(json).doesNotContain("NT18-표식");
   }
 
   @Test
@@ -136,7 +148,8 @@ class TripHomeApiTest {
         .andExpect(status().isNotFound())
         .andExpect(jsonPath("$.code").value("TRIP_NOT_FOUND"));
     mvc.perform(post("/trips/{t}/visits", tripId).with(csrf()))
-        .andExpect(status().isUnauthorized());
+        .andExpect(status().isUnauthorized())
+        .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
   }
 
   private org.springframework.test.web.servlet.ResultActions home(long kakao) throws Exception {
