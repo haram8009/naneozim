@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import com.naneozim.common.error.ApiException;
 import com.naneozim.item.application.OwnItem;
 import com.naneozim.item.application.SharedItemAssigner;
+import com.naneozim.item.application.SharedItems;
 import com.naneozim.item.domain.SharedItem;
 import com.naneozim.support.IntegrationTest;
 import com.naneozim.support.Sessions;
@@ -24,7 +25,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
-// 공용 짐 체크 (api.md 담당·구매, S6). 체크 주소(checkItem)는 #32가 만들므로 서비스를 직접 부른다.
+// 공용 짐 체크와 공용 짐 목록 (api.md 담당·구매, S6). 체크 주소(checkItem)는 #32가 만들므로 서비스를 직접 부른다.
 // 담당자 정하기는 실제 주소로 보낸다
 @IntegrationTest
 class SharedItemCheckTest {
@@ -32,6 +33,7 @@ class SharedItemCheckTest {
   @Autowired MockMvc mvc;
   @Autowired JdbcTemplate jdbc;
   @Autowired SharedItemAssigner assigner;
+  @Autowired SharedItems sharedItems;
 
   long trip;
   long haram;
@@ -139,6 +141,24 @@ class SharedItemCheckTest {
       assertThat(jdbc.queryForObject("select version from item where id = ?", Long.class, id))
           .isEqualTo(1L);
     }
+  }
+
+  @Test
+  @DisplayName("NT32 공용 짐 4개 중 3개를 챙기면 3 / 4 챙김이다")
+  void 공용_짐_목록과_챙긴_수를_돌려준다() {
+    List<Long> ids =
+        List.of(sharedItem(null), sharedItem(null), sharedItem(null), sharedItem(null));
+    for (long id : ids.subList(0, 3)) {
+      check(haramUser, id, true, 0L);
+    }
+
+    SharedItems.Summary summary = sharedItems.of(trip);
+
+    assertThat(summary.items())
+        .extracting(own -> own.item().getId())
+        .containsExactlyElementsOf(ids);
+    assertThat(summary.checkedCount()).isEqualTo(3);
+    assertThat(summary.totalCount()).isEqualTo(4);
   }
 
   private Outcome check(long userId, long id, boolean checked, Long version) {

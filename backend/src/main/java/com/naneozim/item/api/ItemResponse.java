@@ -28,6 +28,7 @@ public record ItemResponse(
   public record PurchaseExpenseSummary(
       long expenseId, String payerName, long amountWon, boolean canDelete) {}
 
+  /** 홈 조립기(view)도 공용 짐 목록을 이것으로 만든다. */
   public static ItemResponse of(OwnItem own) {
     Item item = own.item();
     PackingValues v = own.values();
