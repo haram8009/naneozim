@@ -53,3 +53,14 @@ export const NoBag: Story = {
 export const BagFull: Story = {
   args: { member: { ...base, bagRemainingPercent: 0 }, isMe: false },
 }
+
+/** 긴 이름과 두 자리 체크 수: 이름만 줄이고 (나)를 남기며, 준비 줄은 넘치지 않고 꺾인다 */
+export const LongText: Story = {
+  args: {
+    member: {
+      ...base,
+      name: '아주긴이름을쓰는멤버',
+      progress: { checkedCount: 10, totalCount: 10 },
+    },
+  },
+}

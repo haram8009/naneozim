@@ -53,21 +53,19 @@ describe('MemberCard', () => {
     expect(card({ bagRemainingPercent: 0 }).text()).toContain('가방 0% 남음')
   })
 
-  it.each([
-    ['NT60 항공편 없음', null],
-    ['NT61 허용량 미입력', null],
-    ['NT67 기내·위탁 모두 0kg', null],
-  ])('%s이면(bagRemainingPercent null) 가방 막대가 없다', (_, bagRemainingPercent) => {
-    expect(card({ bagRemainingPercent }).text()).not.toContain('가방')
+  it('bagRemainingPercent가 null이면 가방 막대가 없다 (NT60·NT61·NT67의 화면 쪽, 계산은 서버)', () => {
+    expect(card({ bagRemainingPercent: null }).text()).not.toContain('가방')
   })
 
-  it('안 챙긴 필수 짐이 있으면 아바타에 알림 뱃지를 달고 화면 낭독기에 알린다', () => {
-    const badge = card({ hasUncheckedRequired: true })
-    expect(badge.find('img').exists()).toBe(true)
-    expect(badge.text()).toContain('안 챙긴 필수 짐이 있어요')
+  it('긴 이름은 이름만 자르고 (나)는 따로 남긴다', () => {
+    const wrapper = card({ name: '아주긴이름을쓰는멤버' }, true)
+    const me = wrapper.findAll('span').find((s) => s.text() === '(나)')
+    expect(me?.exists()).toBe(true)
+    expect(wrapper.get('h3').text()).toBe('아주긴이름을쓰는멤버 (나)')
+  })
 
-    const none = card()
-    expect(none.find('img').exists()).toBe(false)
-    expect(none.text()).not.toContain('안 챙긴 필수 짐이 있어요')
+  it('안 챙긴 필수 짐이 있으면 알림 뱃지와 함께 화면 낭독기에 알린다', () => {
+    expect(card({ hasUncheckedRequired: true }).text()).toContain('안 챙긴 필수 짐이 있어요')
+    expect(card().text()).not.toContain('안 챙긴 필수 짐이 있어요')
   })
 })

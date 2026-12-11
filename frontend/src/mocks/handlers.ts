@@ -36,7 +36,7 @@ function homeMember(
   memberId: number,
   name: string,
   [checkedCount, totalCount]: [number, number],
-  bagRemainingPercent: number,
+  bagRemainingPercent: number | null,
   confirmed = false,
 ): components['schemas']['HomeMember'] {
   return {

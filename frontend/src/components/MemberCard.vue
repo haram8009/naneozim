@@ -19,7 +19,6 @@ const props = defineProps<{
   isMe: boolean
 }>()
 
-const name = computed(() => (props.isMe ? `${props.member.name} (나)` : props.member.name))
 const count = computed(
   () => `${props.member.progress.checkedCount}/${props.member.progress.totalCount}`,
 )
@@ -44,17 +43,22 @@ const status = computed(() => (props.member.confirmed ? '확정함' : '확정 �
         />
       </span>
       <div class="flex min-w-0 flex-col">
-        <h3 class="truncate text-16 font-bold text-ink">{{ name }}</h3>
+        <!-- 이름만 줄이고 '(나)'는 남긴다. 어느 카드가 내 것인지는 이 글자로만 알린다. -->
+        <h3 class="flex min-w-0 gap-1 text-16 font-bold text-ink">
+          <span class="truncate">{{ member.name }}</span
+          >{{ isMe ? ' ' : '' }}<span v-if="isMe" class="shrink-0">(나)</span>
+        </h3>
         <p class="text-14 text-muted xs:hidden">{{ status }}</p>
       </div>
       <span v-if="member.hasUncheckedRequired" class="sr-only">안 챙긴 필수 짐이 있어요</span>
     </div>
     <div class="flex flex-col gap-1">
-      <p class="flex items-baseline justify-between gap-2 whitespace-nowrap">
-        <span class="text-14 text-muted">
+      <!-- '10/10 · 확정 전'처럼 길면 넘치지 않고 왼쪽 글자가 줄을 바꾼다. -->
+      <p class="flex items-baseline justify-between gap-2">
+        <span class="min-w-0 text-14 text-muted">
           {{ count }}<span class="hidden xs:inline"> · {{ status }}</span>
         </span>
-        <span class="text-16 font-bold text-ink tabular-nums">{{ percent }}%</span>
+        <span class="shrink-0 text-16 font-bold text-ink tabular-nums">{{ percent }}%</span>
       </p>
       <ProgressBar :value="percent" />
       <template v-if="member.bagRemainingPercent !== null">
