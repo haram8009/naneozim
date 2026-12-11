@@ -32,6 +32,7 @@ backend/README.md                     쓰는 법
     be-reviewer-access-concurrency.md
   hooks/
     be-guard.py   막는 규칙
+    test_be_guard.py  be-guard 테스트 (python3 -m unittest discover -s .claude/hooks -p 'test_*.py')
 ```
 
 - `be-next`는 흐름 밖에서 다음에 할 이슈를 고른다. 열린 `[BE]` 이슈, 마일스톤 마감, 선행 관계(ADR 0007), 진행 중인 브랜치와 리뷰 대기 PR을 보고 하나를 추천하고, `/be-issue <번호>`로 이어진다.
@@ -88,7 +89,7 @@ backend/README.md                     쓰는 법
 | 계약 검사 (`./gradlew check`) | MockMvc 응답(상태 코드, 본문)이 `openapi.yaml`과 다름 | 컨벤션 5장 |
 | hook: 마이그레이션 | `main`에 있는 `V*.sql` 수정 | 컨벤션 7장 |
 | hook: 비밀 | `.env`, 키 패턴 커밋 | 컨벤션 9장 |
-| hook: 브랜치 | `main`에 직접 push | 컨벤션 1장 |
+| hook: 브랜치 | `main`에 직접 push: `main`으로 가는 refspec, 또는 refspec 없이 `main` 브랜치에서 push. 브랜치는 `cd`·`git -C`로 옮긴 폴더에서 본다(다른 worktree에서 일할 때) | 컨벤션 1장 |
 
 ## 컨벤션 대응
 

@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shlex
 import subprocess
 import sys
 
@@ -47,33 +48,86 @@ def is_env_file(name: str) -> bool:
     return base == ".env" or (base.startswith(".env.") and base != ".env.example")
 
 
+def git_commands(cmd: str, cwd: str) -> list[tuple[str, str, list[str]]]:
+    """명령을 &&·;·|·줄바꿈으로 나눠 git 호출마다 (대상 폴더, 하위 명령, 인자)를 돌려준다.
+
+    대상 폴더는 앞의 `cd <폴더>`와 `git -C <폴더>`를 따른다. 세션 폴더와 다른 worktree에서 일할 때 그 worktree를 본다.
+    """
+    found = []
+    where = cwd
+    for seg in re.split(r"&&|\|\||[;|\n]", cmd):
+        try:
+            toks = shlex.split(seg)
+        except ValueError:
+            toks = seg.split()
+        if not toks:
+            continue
+        if toks[0] == "cd" and len(toks) > 1:
+            where = os.path.normpath(os.path.join(where, os.path.expanduser(toks[1])))
+            continue
+        if toks[0] != "git":
+            continue
+        target, i = where, 1
+        while i < len(toks) and toks[i].startswith("-"):
+            if toks[i] == "-C" and i + 1 < len(toks):
+                target = os.path.normpath(os.path.join(target, os.path.expanduser(toks[i + 1])))
+                i += 2
+            elif toks[i] == "-c" and i + 1 < len(toks):
+                i += 2
+            else:
+                i += 1
+        if i < len(toks):
+            found.append((target, toks[i], toks[i + 1:]))
+    return found
+
+
+def push_targets_main(args: list[str], target: str) -> bool:
+    """push가 main 브랜치를 바꾸는지. refspec이 없거나 HEAD면 대상 폴더의 지금 브랜치로 본다."""
+    positional, skip = [], False
+    for a in args:
+        if skip:
+            skip = False
+        elif a in ("-o", "--push-option", "--repo", "--receive-pack", "--exec"):
+            skip = True
+        elif not a.startswith("-"):
+            positional.append(a)
+    current = git("branch", "--show-current", cwd=target).stdout.strip()
+    refspecs = positional[1:]
+    if not refspecs:
+        return current == "main"
+    for spec in refspecs:
+        dst = spec.lstrip("+").split(":")[-1].removeprefix("refs/heads/")
+        if dst == "main" or (dst == "HEAD" and current == "main"):
+            return True
+    return False
+
+
 def check_bash(cmd: str, cwd: str) -> None:
-    # main에 직접 push (문서만 바꾼 경우는 사람이 직접 한다)
-    if re.search(r"\bgit\s+push\b", cmd):
-        if re.search(r"(\s|:)main(\s|$)", cmd):
+    for target, sub, args in git_commands(cmd, cwd):
+        # main에 직접 push (문서만 바꾼 경우는 사람이 직접 한다)
+        if sub == "push" and push_targets_main(args, target):
             block("main에 직접 push하지 않는다. 브랜치를 만들어 PR로 올린다 (컨벤션 1장).")
-        if git("branch", "--show-current", cwd=cwd).stdout.strip() == "main":
-            block("지금 브랜치가 main이다. 브랜치를 만들어 PR로 올린다 (컨벤션 1장).")
+        # .env를 스테이징
+        if sub == "add":
+            for a in args:
+                if is_env_file(a):
+                    block(f"{a}는 커밋하지 않는다. 필요한 이름만 .env.example에 적는다 (컨벤션 9장).")
+        if sub == "commit":
+            check_staged(target)
 
-    # .env를 스테이징
-    if re.search(r"\bgit\s+add\b", cmd):
-        for tok in cmd.split():
-            if is_env_file(tok):
-                block(f"{tok}는 커밋하지 않는다. 필요한 이름만 .env.example에 적는다 (컨벤션 9장).")
 
-    # 커밋할 때 스테이징된 비밀
-    if re.search(r"\bgit\s+commit\b", cmd):
-        names = git("diff", "--cached", "--name-only", cwd=cwd).stdout.split()
-        for n in names:
-            if is_env_file(n):
-                block(f"{n}가 스테이징돼 있다. git restore --staged {n} 후 커밋한다 (컨벤션 9장).")
-        diff = git("diff", "--cached", "-U0", cwd=cwd).stdout
-        for line in diff.splitlines():
-            if line.startswith("+") and not line.startswith("+++"):
-                for p in SECRET_PATTERNS:
-                    if p.search(line):
-                        block("스테이징된 변경에 비밀처럼 보이는 값이 있다. 환경 변수로 빼고 다시 커밋한다 (컨벤션 9장). "
-                              "비밀이 아니면 사람이 직접 커밋한다.")
+def check_staged(cwd: str) -> None:
+    """커밋할 때 스테이징된 .env와 비밀."""
+    for n in git("diff", "--cached", "--name-only", cwd=cwd).stdout.split():
+        if is_env_file(n):
+            block(f"{n}가 스테이징돼 있다. git restore --staged {n} 후 커밋한다 (컨벤션 9장).")
+    diff = git("diff", "--cached", "-U0", cwd=cwd).stdout
+    for line in diff.splitlines():
+        if line.startswith("+") and not line.startswith("+++"):
+            for p in SECRET_PATTERNS:
+                if p.search(line):
+                    block("스테이징된 변경에 비밀처럼 보이는 값이 있다. 환경 변수로 빼고 다시 커밋한다 (컨벤션 9장). "
+                          "비밀이 아니면 사람이 직접 커밋한다.")
 
 
 def main() -> None:
