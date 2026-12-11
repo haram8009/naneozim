@@ -3,10 +3,7 @@ import { useId } from 'vue'
 import type { AssigneeOption } from '@/utils/assignee'
 import MemberAvatar from './MemberAvatar.vue'
 
-/**
- * '누가 가져갈까요?' 줄 묶음(Figma Assignee option, 담당자 선택 1127:6500 · 공용 짐 수정 1122:7344).
- * 라디오 하나를 고른다. 이름은 `labelledby`가 가리키는 제목에서 온다.
- */
+/** '누가 가져갈까요?' 라디오 묶음(Figma Assignee option, 1127:6500 · 1122:7344). 이름은 `labelledby`의 제목. */
 defineProps<{ options: AssigneeOption[]; labelledby: string }>()
 const selected = defineModel<number | null>({ required: true })
 
