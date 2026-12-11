@@ -6,7 +6,9 @@ import com.naneozim.common.error.ErrorCode;
 import com.naneozim.member.application.Membership;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -92,6 +94,20 @@ public class BaggageService {
         .param("member", memberId)
         .query((rs, i) -> values(rs))
         .optional();
+  }
+
+  /** 여행방의 나가지 않은 멤버별 허용량. 정하지 않은 멤버는 담지 않는다. */
+  public Map<Long, BaggageValues> findByTrip(long tripId) {
+    return jdbc
+        .sql(
+            SELECT
+                + " b join member m on m.id = b.member_id"
+                + " where m.trip_id = :trip and m.left_at is null")
+        .param("trip", tripId)
+        .query((rs, i) -> Map.entry(rs.getLong("member_id"), values(rs)))
+        .list()
+        .stream()
+        .collect(Collectors.toUnmodifiableMap(Map.Entry::getKey, Map.Entry::getValue));
   }
 
   private static BaggageValues values(ResultSet rs) throws SQLException {
