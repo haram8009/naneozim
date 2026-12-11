@@ -15,3 +15,8 @@ function endsWithFinalConsonant(word: string): boolean {
 export function withObjectParticle(word: string): string {
   return `${word}${endsWithFinalConsonant(word) ? '을' : '를'}`
 }
+
+/** 이름 뒤에 이에요/예요를 붙인다. '담당자는 시온이에요.', '담당자는 민지예요.' */
+export function withCopula(word: string): string {
+  return `${word}${endsWithFinalConsonant(word) ? '이에요' : '예요'}`
+}

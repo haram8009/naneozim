@@ -71,6 +71,7 @@ const checkedAssignees = computed(() => {
         :key="item.id"
         :item="item"
         :assignee="assigneeOf(item)"
+        :trip-id="tripId"
       />
     </ul>
     <template v-if="checked.length > 0">
@@ -101,6 +102,7 @@ const checkedAssignees = computed(() => {
             :key="item.id"
             :item="item"
             :assignee="assigneeOf(item)"
+            :trip-id="tripId"
           />
         </template>
       </ul>
