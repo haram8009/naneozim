@@ -195,6 +195,22 @@ export const handlers = [
       return HttpResponse.json({ ...found, ...changes, version: version + 1 } satisfies Item)
     },
   ),
+  // 담당자 정하기: 담당자를 바꾸고 체크를 풀고 version을 올린다. 가짜 응답은 저장하지 않아 홈은 그대로다.
+  http.post<{ tripId: string; itemId: string }, components['schemas']['AssignItemRequest']>(
+    '*/api/trips/:tripId/items/:itemId/assignee',
+    async ({ params, request }) => {
+      const found = findMockItem(params.tripId, params.itemId)
+      if (!found) return itemNotFound()
+      const { assigneeMemberId, version } = await request.json()
+      const changed = assigneeMemberId !== found.assigneeMemberId
+      return HttpResponse.json({
+        ...found,
+        assigneeMemberId,
+        checked: changed ? false : found.checked,
+        version: version + 1,
+      } satisfies Item)
+    },
+  ),
   // 허용량 저장: 보낸 값을 돌려준다. 항공편 없음이면 허용량은 null, 가방 무게는 없으면 0.
   http.put<{ tripId: string }, components['schemas']['UpdateBaggageRequest']>(
     '*/api/trips/:tripId/me/baggage',
