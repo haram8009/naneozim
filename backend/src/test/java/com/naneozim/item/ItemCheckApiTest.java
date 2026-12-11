@@ -1,0 +1,203 @@
+package com.naneozim.item;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.naneozim.support.IntegrationTest;
+import com.naneozim.support.Sessions;
+import com.naneozim.support.TripFixtures;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+
+// 짐 체크 (api.md 짐, S8, NT37). 공용 짐 체크는 #21이 채운다. 모든 응답은 계약 검사가 openapi.yaml과 대조한다
+@IntegrationTest
+class ItemCheckApiTest {
+
+  @Autowired MockMvc mvc;
+  @Autowired JdbcTemplate jdbc;
+
+  long trip;
+  long haram;
+  long minji;
+  long kakaoHaram;
+  long kakaoMinji;
+
+  @BeforeEach
+  void setUp() {
+    TripFixtures fixtures = new TripFixtures(jdbc);
+    trip = fixtures.trip();
+    kakaoHaram = 60_000 + trip * 10 + 1;
+    kakaoMinji = kakaoHaram + 1;
+    haram = fixtures.member(trip, fixtures.user(kakaoHaram), "하람", null);
+    minji = fixtures.member(trip, fixtures.user(kakaoMinji), "민지", null);
+  }
+
+  @Test
+  void 내_개인_짐을_체크하고_해제한다() throws Exception {
+    long id = create(kakaoHaram, "{\"category\":\"PERSONAL\",\"name\":\"충전기\"}");
+
+    check(kakaoHaram, id, "{\"checked\":true}")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.id").value(id))
+        .andExpect(jsonPath("$.checked").value(true))
+        .andExpect(jsonPath("$.visible").value(false));
+    check(kakaoHaram, id, "{\"checked\":false}")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.checked").value(false));
+  }
+
+  @Test
+  void 필수_짐은_내_값만_체크되고_version은_그대로다() throws Exception {
+    long id = create(kakaoHaram, "{\"category\":\"REQUIRED\",\"name\":\"여권\"}");
+
+    check(kakaoMinji, id, "{\"checked\":true}")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.category").value("REQUIRED"))
+        .andExpect(jsonPath("$.checked").value(true))
+        .andExpect(jsonPath("$.version").value(0));
+
+    assertThat(stateChecked(id, minji)).isTrue();
+    assertThat(stateChecked(id, haram)).isFalse();
+  }
+
+  @Test
+  @DisplayName("NT37 남의 개인 짐을 체크하면 공개 여부와 관계없이 없는 짐과 같은 404이고 바뀌지 않는다")
+  void 남의_개인_짐_체크는_없는_짐과_같은_404다() throws Exception {
+    long hidden = create(kakaoMinji, "{\"category\":\"PERSONAL\",\"name\":\"일기장\"}");
+    long shown =
+        create(kakaoMinji, "{\"category\":\"PERSONAL\",\"name\":\"카메라\",\"visible\":true}");
+    String missing = body(check(kakaoHaram, Long.MAX_VALUE, "{\"checked\":true}"));
+
+    for (long id : new long[] {hidden, shown}) {
+      assertThat(body(check(kakaoHaram, id, "{\"checked\":true}"))).isEqualTo(missing);
+    }
+    assertThat(missing).contains("ITEM_NOT_FOUND");
+    assertThat(
+            jdbc.queryForObject(
+                "select count(*) from item where owner_member_id = ? and checked",
+                Integer.class,
+                minji))
+        .isZero();
+  }
+
+  @Test
+  void 다른_여행방의_짐이면_404다() throws Exception {
+    long id = create(kakaoHaram, "{\"category\":\"PERSONAL\",\"name\":\"충전기\"}");
+    TripFixtures fixtures = new TripFixtures(jdbc);
+    long other = fixtures.trip();
+    fixtures.member(other, fixtures.user(kakaoHaram), "하람", null);
+
+    mvc.perform(
+            post("/trips/{t}/items/{id}/check", other, id)
+                .cookie(Sessions.login(mvc, kakaoHaram))
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"checked\":true}"))
+        .andExpect(status().isNotFound())
+        .andExpect(jsonPath("$.code").value("ITEM_NOT_FOUND"));
+  }
+
+  @Test
+  void 멤버가_아니면_404_로그인이_없으면_401이다() throws Exception {
+    long id = create(kakaoHaram, "{\"category\":\"PERSONAL\",\"name\":\"충전기\"}");
+    long stranger = kakaoHaram + 5;
+    new TripFixtures(jdbc).user(stranger);
+
+    check(stranger, id, "{\"checked\":true}")
+        .andExpect(status().isNotFound())
+        .andExpect(jsonPath("$.code").value("TRIP_NOT_FOUND"));
+    mvc.perform(
+            post("/trips/{t}/items/{id}/check", trip, id)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"checked\":true}"))
+        .andExpect(status().isUnauthorized());
+  }
+
+  @Test
+  void checked가_없으면_400이다() throws Exception {
+    long id = create(kakaoHaram, "{\"category\":\"PERSONAL\",\"name\":\"충전기\"}");
+
+    check(kakaoHaram, id, "{}")
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+  }
+
+  // 공용 짐 체크의 임시 구현(#21이 바꾼다): 담당자 본인만, version을 먼저 비교한다
+  @Test
+  void 공용_짐은_담당자만_체크하고_아니면_403이다() throws Exception {
+    long mine =
+        create(
+            kakaoHaram,
+            "{\"category\":\"SHARED\",\"name\":\"멀티탭\",\"assigneeMemberId\":" + haram + "}");
+
+    check(kakaoHaram, mine, "{\"checked\":true,\"version\":0}")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.checked").value(true))
+        .andExpect(jsonPath("$.assigneeMemberId").value(haram));
+    check(kakaoMinji, mine, "{\"checked\":false,\"version\":1}")
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.message").value("가져가는 사람만 체크할 수 있어요."));
+  }
+
+  @Test
+  void 공용_짐을_오래된_version으로_체크하면_409와_최신_짐이다() throws Exception {
+    long id =
+        create(
+            kakaoHaram,
+            "{\"category\":\"SHARED\",\"name\":\"멀티탭\",\"assigneeMemberId\":" + haram + "}");
+    check(kakaoHaram, id, "{\"checked\":true,\"version\":0}").andExpect(status().isOk());
+
+    check(kakaoHaram, id, "{\"checked\":false,\"version\":0}")
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("SHARED_ITEM_ASSIGNEE_CONFLICT"))
+        .andExpect(jsonPath("$.latest.checked").value(true));
+    check(kakaoHaram, id, "{\"checked\":false}")
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+  }
+
+  private boolean stateChecked(long itemId, long memberId) {
+    return jdbc.queryForObject(
+        "select checked from required_item_state where item_id = ? and member_id = ?",
+        Boolean.class,
+        itemId,
+        memberId);
+  }
+
+  private static String body(ResultActions result) throws Exception {
+    return result.andReturn().getResponse().getContentAsString();
+  }
+
+  private long create(long kakaoUserId, String body) throws Exception {
+    String json =
+        mvc.perform(
+                post("/trips/{t}/items", trip)
+                    .cookie(Sessions.login(mvc, kakaoUserId))
+                    .with(csrf())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(body))
+            .andExpect(status().isCreated())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    return Long.parseLong(json.replaceAll(".*\"id\":(\\d+).*", "$1"));
+  }
+
+  private ResultActions check(long kakaoUserId, long id, String body) throws Exception {
+    return mvc.perform(
+        post("/trips/{t}/items/{id}/check", trip, id)
+            .cookie(Sessions.login(mvc, kakaoUserId))
+            .with(csrf())
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(body));
+  }
+}
