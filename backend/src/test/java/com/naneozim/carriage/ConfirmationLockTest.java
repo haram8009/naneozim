@@ -1,19 +1,16 @@
-package com.naneozim.view;
+package com.naneozim.carriage;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.doAnswer;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
 import com.naneozim.carriage.application.MyBagCheck;
-import com.naneozim.carriage.application.PackedWeights;
 import com.naneozim.support.IntegrationTest;
 import com.naneozim.support.Sessions;
 import com.naneozim.support.TripFixtures;
@@ -27,59 +24,14 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-// 내 짐 응답은 목록, 무게 합계, 확정 시각을 한 스냅샷에서 읽고, 확정은 검사하는 동안 짐 목록을 바꾸는 분류 바꾸기를 막는다 (GitHub #154).
+// 확정은 검사하는 동안 짐 목록을 바꾸는 분류 바꾸기를 멤버 행 잠금으로 기다리게 한다 (Confirmation, GitHub #154).
 // 모든 응답은 계약 검사가 openapi.yaml과 대조한다
 @IntegrationTest
-class MyItemsSnapshotTest {
+class ConfirmationLockTest {
 
   @Autowired MockMvc mvc;
   @Autowired JdbcTemplate jdbc;
-  @MockitoSpyBean PackedWeights weights;
   @MockitoSpyBean MyBagCheck bagCheck;
-
-  @Test
-  void 목록을_읽은_뒤_다른_요청이_무게를_바꿔도_목록과_합계가_같은_상태다() throws Exception {
-    TripFixtures fixtures = new TripFixtures(jdbc);
-    long trip = fixtures.trip();
-    long kakao = 1_400_900_000L + trip;
-    fixtures.member(trip, fixtures.user(kakao), "하람", null);
-    Cookie haram = Sessions.login(mvc, kakao);
-    String created =
-        mvc.perform(
-                post("/trips/{t}/items", trip)
-                    .cookie(haram)
-                    .with(csrf())
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .content(
-                        "{\"category\":\"PERSONAL\",\"name\":\"하의\",\"weightG\":300,"
-                            + "\"location\":\"CHECKED\"}"))
-            .andExpect(status().isCreated())
-            .andReturn()
-            .getResponse()
-            .getContentAsString();
-    long id = ((Number) JsonPath.read(created, "$.id")).longValue();
-
-    // 목록을 읽은 뒤 합계를 읽기 직전에 다른 트랜잭션이 무게를 바꾸고 확정하고 커밋한다
-    doAnswer(
-            call -> {
-              CompletableFuture.runAsync(
-                      () -> {
-                        jdbc.update("update item set weight_g = 900 where id = ?", id);
-                        jdbc.update(
-                            "update member set confirmed_at = now() where trip_id = ?", trip);
-                      })
-                  .join();
-              return call.callRealMethod();
-            })
-        .when(weights)
-        .byMember(anyLong());
-
-    mvc.perform(get("/trips/{t}/me/items", trip).cookie(haram))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.items[?(@.item.id == " + id + ")].item.weightG").value(300))
-        .andExpect(jsonPath("$.bag.checkedTotalG").value(300))
-        .andExpect(jsonPath("$.confirmedAt").isEmpty());
-  }
 
   @Test
   void 확정이_검사하는_동안_필수_짐을_개인_짐으로_바꾸는_요청은_확정이_끝난_뒤_반영된다() throws Exception {
