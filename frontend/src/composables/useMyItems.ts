@@ -20,8 +20,11 @@ export function useMyItems(tripId: Ref<number>, { poll = false } = {}) {
   onScopeDispose(() => {
     latest += 1
   })
+  /** 끝나지 않은 조회 수. 체크 뒤 다시 부르는 동안 5초 새로고침이 그 응답을 버리지 않게 한다. */
+  let loading = 0
   async function load(id: number, keep = false) {
     const request = ++latest
+    loading += 1
     if (!keep) myItems.value = null
     try {
       const response = await call(
@@ -30,10 +33,12 @@ export function useMyItems(tripId: Ref<number>, { poll = false } = {}) {
       if (request === latest && id === tripId.value) myItems.value = response
     } catch (error) {
       if (request === latest && id === tripId.value) handleError(error)
+    } finally {
+      loading -= 1
     }
   }
 
   watch(tripId, (id) => load(id), { immediate: true })
-  if (poll) usePolling(() => load(tripId.value, true))
-  return { myItems }
+  if (poll) usePolling(() => load(tripId.value, true), { busy: () => loading > 0 })
+  return { myItems, reload: () => load(tripId.value, true) }
 }

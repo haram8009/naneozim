@@ -8,8 +8,15 @@ export const POLL_INTERVAL_MS = 5000
  * 부른 뒤 이어 간다. 화면을 떠나면(scope가 끝나면) 멈춘다. 첫 조회는 부르는 쪽이 한다.
  * 앞 조회가 아직 끝나지 않았으면 5초 차례는 건너뛴다. 부르는 쪽이 마지막 조회의 응답만 쓰므로,
  * 느린 망에서 매번 새 조회가 앞 조회를 버려 화면이 멈춰 있지 않게 한다.
+ * busy가 참이면(부르는 쪽이 따로 다시 부르는 중) 5초 차례를 건너뛴다. 탭 복귀 조회는 건너뛰지 않는다.
  */
-export function usePolling(load: () => unknown, intervalMs = POLL_INTERVAL_MS) {
+export function usePolling(
+  load: () => unknown,
+  {
+    intervalMs = POLL_INTERVAL_MS,
+    busy = () => false,
+  }: { intervalMs?: number; busy?: () => boolean } = {},
+) {
   let timer: ReturnType<typeof setInterval> | undefined
   /** 끝나지 않은 조회 수. 탭 복귀 조회는 앞 조회와 겹칠 수 있다. */
   let pending = 0
@@ -31,7 +38,7 @@ export function usePolling(load: () => unknown, intervalMs = POLL_INTERVAL_MS) {
   function start() {
     stop()
     timer = setInterval(() => {
-      if (pending === 0) run()
+      if (pending === 0 && !busy()) run()
     }, intervalMs)
   }
   function onVisibilityChange() {

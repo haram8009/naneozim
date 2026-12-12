@@ -21,8 +21,11 @@ export function useTripHome(tripId: Ref<number>, { recordVisit = false, poll = f
   onScopeDispose(() => {
     latest += 1
   })
+  /** 끝나지 않은 조회 수. 체크 뒤 다시 부르는 동안 5초 새로고침이 그 응답을 버리지 않게 한다. */
+  let loading = 0
   async function load(id: number, keep = false) {
     const request = ++latest
+    loading += 1
     if (!keep) home.value = null
     const params = { path: { tripId: id } }
     try {
@@ -35,10 +38,12 @@ export function useTripHome(tripId: Ref<number>, { recordVisit = false, poll = f
       }
     } catch (error) {
       if (request === latest && id === tripId.value) handleError(error)
+    } finally {
+      loading -= 1
     }
   }
 
   watch(tripId, (id) => load(id), { immediate: true })
-  if (poll) usePolling(() => load(tripId.value, true))
+  if (poll) usePolling(() => load(tripId.value, true), { busy: () => loading > 0 })
   return { home, reload: () => load(tripId.value, true) }
 }

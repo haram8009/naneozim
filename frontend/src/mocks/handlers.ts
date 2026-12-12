@@ -256,6 +256,31 @@ export const handlers = [
       } satisfies Item)
     },
   ),
+  // 체크: 보낸 값으로 바꿔 돌려준다. 미정인 공용 짐을 체크하면 나(1)가 가져가고, 공용 짐은 version을 올린다.
+  // 가짜 응답은 저장하지 않아 목록은 그대로다.
+  http.post<{ tripId: string; itemId: string }, components['schemas']['CheckItemRequest']>(
+    '*/api/trips/:tripId/items/:itemId/check',
+    async ({ params, request }) => {
+      const found = findMockItem(params.tripId, params.itemId)
+      if (!found) return itemNotFound()
+      const { checked, version } = await request.json()
+      const shared = found.category === 'SHARED'
+      if (shared && version === undefined)
+        return HttpResponse.json(
+          {
+            code: 'INVALID_INPUT',
+            message: '입력값을 확인해 주세요.',
+          } satisfies components['schemas']['ErrorResponse'],
+          { status: 400 },
+        )
+      return HttpResponse.json({
+        ...found,
+        checked,
+        ...(shared && checked && found.assigneeMemberId === null && { assigneeMemberId: 1 }),
+        ...(shared && { version: (version ?? found.version) + 1 }),
+      } satisfies Item)
+    },
+  ),
   // 허용량 저장: 보낸 값을 돌려준다. 항공편 없음이면 허용량은 null, 가방 무게는 없으면 0.
   http.put<{ tripId: string }, components['schemas']['UpdateBaggageRequest']>(
     '*/api/trips/:tripId/me/baggage',
