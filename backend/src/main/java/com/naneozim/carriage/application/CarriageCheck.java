@@ -17,6 +17,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -55,6 +56,23 @@ public class CarriageCheck {
       Integer estimatedWeightG,
       boolean restricted,
       Map<ItemLocation, Verdict> carriage) {}
+
+  /** 한 멤버의 짐마다 세 위치 판정(짐 ID → 위치 → 판정). items는 그 멤버의 짐 전부여야 개수 합계가 맞다. */
+  @Transactional(readOnly = true)
+  public Map<Long, Map<ItemLocation, Verdict>> judge(long tripId, List<OwnItem> items) {
+    Map<Long, Long> totals = quantities(items, null);
+    Map<Long, Map<ItemLocation, Rule>> found =
+        rules.forCatalogItems(totals.keySet(), route(tripId));
+    return items.stream()
+        .collect(
+            Collectors.toMap(
+                o -> o.item().getId(),
+                o -> {
+                  Long catalogId = o.item().getCatalogItemId();
+                  return CarriageRules.judge(
+                      catalogId, found.get(catalogId), totals.getOrDefault(catalogId, 0L));
+                }));
+  }
 
   /** 새 이름의 예상 무게와 판정(api.md carriage-preview). 고치는 중인 짐(excludeItemId)은 개수 합계에서 뺀다. 멤버가 아니면 404. */
   @Transactional(readOnly = true)
