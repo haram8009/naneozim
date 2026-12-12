@@ -165,7 +165,8 @@ describe.each(screens)('$name 5초 새로고침', (screen) => {
     const requests = serve(screen)
     const { router } = await open(screen.path)
 
-    await router.push('/trips/42/expenses')
+    // 아무것도 부르지 않는 화면으로 떠난다. 경비 화면은 홈도 부른다(#35).
+    await router.push('/trips/new')
     await flushPromises()
     await tick()
     setVisibility('hidden')
