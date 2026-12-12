@@ -171,7 +171,7 @@ public class ItemService {
   }
 
   /** 앞뒤 공백을 지운 1~20자(코드 포인트). */
-  static String validName(String name) {
+  public static String validName(String name) {
     String stripped = name == null ? "" : name.strip();
     int length = stripped.codePointCount(0, stripped.length());
     if (length < 1 || length > 20) {

@@ -3,6 +3,7 @@ package com.naneozim.carriage.application;
 import com.naneozim.baggage.application.BaggageService;
 import com.naneozim.baggage.domain.BaggageValues;
 import com.naneozim.carriage.application.CarriageRules.Rule;
+import com.naneozim.item.application.ItemService;
 import com.naneozim.item.application.MyItems;
 import com.naneozim.item.application.OwnItem;
 import com.naneozim.item.domain.ItemLocation;
@@ -74,12 +75,16 @@ public class CarriageCheck {
                 }));
   }
 
-  /** 새 이름의 예상 무게와 판정(api.md carriage-preview). 고치는 중인 짐(excludeItemId)은 개수 합계에서 뺀다. 멤버가 아니면 404. */
+  /**
+   * 새 이름의 예상 무게와 판정(api.md carriage-preview). 고치는 중인 짐(excludeItemId)은 개수 합계에서 뺀다. 이름이 짐 이름 규칙(앞뒤
+   * 공백을 지운 1~20자)에 맞지 않으면 400 INVALID_INPUT, 멤버가 아니면 404.
+   */
   @Transactional(readOnly = true)
   public Preview preview(long tripId, long userId, String name, int quantity, Long excludeItemId) {
+    String stripped = ItemService.validName(name);
     List<OwnItem> mine = myItems.list(tripId, userId);
     long me = membership.requireMemberId(tripId, userId);
-    Optional<CatalogMatch> match = catalog.match(name.strip());
+    Optional<CatalogMatch> match = catalog.match(stripped);
     boolean noFlight = baggage.find(me).map(BaggageValues::noFlight).orElse(false);
     Map<ItemLocation, Verdict> carriage = null;
     if (!noFlight) {
