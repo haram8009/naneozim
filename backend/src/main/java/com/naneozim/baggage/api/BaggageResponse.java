@@ -6,7 +6,7 @@ import com.naneozim.baggage.domain.BaggageValues;
 public record BaggageResponse(
     boolean noFlight, Integer cabinAllowanceG, Integer checkedAllowanceG, int bagWeightG) {
 
-  static BaggageResponse of(BaggageValues values) {
+  public static BaggageResponse of(BaggageValues values) {
     return new BaggageResponse(
         values.noFlight(),
         values.cabinAllowanceG(),

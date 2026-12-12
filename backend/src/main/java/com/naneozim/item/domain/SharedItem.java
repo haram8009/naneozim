@@ -47,16 +47,12 @@ public class SharedItem extends Item {
     return values;
   }
 
-  /** 담당자를 바꾸고 체크를 풀고 위치를 새 담당자의 기본값(위탁)으로. 0kg이면 기내(#28)·위험 품목이면 비우기(#30)는 뒤 이슈. */
-  public void assign(Long memberId) {
+  /** 담당자를 바꾸고 체크를 풀고 위치를 새 담당자의 기본값으로(위험 품목이면 null). */
+  public void assign(Long memberId, ItemLocation location) {
     assigneeMemberId = memberId;
     values =
         new PackingValues(
-            values.quantity(),
-            values.weightG(),
-            values.weightEstimated(),
-            ItemLocation.CHECKED,
-            false);
+            values.quantity(), values.weightG(), values.weightEstimated(), location, false);
   }
 
   public void check(boolean checked) {

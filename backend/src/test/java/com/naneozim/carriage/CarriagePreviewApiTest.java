@@ -1,0 +1,152 @@
+package com.naneozim.carriage;
+
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.jayway.jsonpath.JsonPath;
+import com.naneozim.support.IntegrationTest;
+import com.naneozim.support.Sessions;
+import com.naneozim.support.TripFixtures;
+import jakarta.servlet.http.Cookie;
+import java.util.concurrent.atomic.AtomicLong;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+
+// 반입 검사 미리보기 (api.md 수하물·확정·반입 검사 carriage-preview, S10, SP3). 모든 응답은 계약 검사가 openapi.yaml과 대조한다
+@IntegrationTest
+class CarriagePreviewApiTest {
+
+  // 이 작업의 카카오 ID 범위(1_400_000_000~). 여행 ID로 만들지 않는다
+  private static final AtomicLong KAKAO = new AtomicLong(1_400_000_000L);
+
+  @Autowired MockMvc mvc;
+  @Autowired JdbcTemplate jdbc;
+
+  long trip;
+  Cookie haram;
+  Cookie minjiSession;
+
+  @BeforeEach
+  void setUp() throws Exception {
+    TripFixtures fixtures = new TripFixtures(jdbc);
+    trip = fixtures.trip();
+    long kakaoHaram = KAKAO.incrementAndGet();
+    long kakaoMinji = KAKAO.incrementAndGet();
+    fixtures.member(trip, fixtures.user(kakaoHaram), "하람", null);
+    fixtures.member(trip, fixtures.user(kakaoMinji), "민지", null);
+    haram = Sessions.login(mvc, kakaoHaram);
+    minjiSession = Sessions.login(mvc, kakaoMinji);
+  }
+
+  @Test
+  @DisplayName("NT26 보조배터리 위탁은 금지, 3개면 기내도 금지이고 판정에 출처와 기준일이 있다")
+  void 예시_짐을_규칙대로_판정한다() throws Exception {
+    preview("보조배터리", 1, null)
+        .andExpect(jsonPath("$.carriage.CHECKED.result").value("FORBIDDEN"))
+        .andExpect(jsonPath("$.carriage.CHECKED.sourceUrl").isNotEmpty())
+        .andExpect(jsonPath("$.carriage.CHECKED.effectiveDate").value("2026-12-12"))
+        .andExpect(jsonPath("$.carriage.CABIN.result").value("LIMITED"));
+    preview("보조배터리", 3, null).andExpect(jsonPath("$.carriage.CABIN.result").value("FORBIDDEN"));
+  }
+
+  @Test
+  @DisplayName("NT28 규칙에 없는 짐은 '통과' 대신 확인 필요, 품목은 있고 규칙이 없으면 검사 불필요")
+  void 규칙에_없는_짐은_확인_필요다() throws Exception {
+    preview("요가매트", 1, null)
+        .andExpect(jsonPath("$.catalogMatched").value(false))
+        .andExpect(jsonPath("$.estimatedWeightG").isEmpty())
+        .andExpect(jsonPath("$.restricted").value(false))
+        .andExpect(jsonPath("$.carriage.CABIN.result").value("NEEDS_REVIEW"))
+        .andExpect(jsonPath("$.carriage.CHECKED.result").value("NEEDS_REVIEW"))
+        .andExpect(jsonPath("$.carriage.ON_BODY.result").value("NEEDS_REVIEW"));
+    preview("상의", 1, null)
+        .andExpect(jsonPath("$.catalogMatched").value(true))
+        .andExpect(jsonPath("$.restricted").value(false))
+        .andExpect(jsonPath("$.carriage.CHECKED.result").value("NOT_REQUIRED"));
+  }
+
+  @Test
+  @DisplayName("NT29 별칭이 다른 보조배터리는 내 짐과 수량을 합치고, 고치는 중인 짐은 뺀다")
+  void 별칭이_달라도_수량을_합친다() throws Exception {
+    long two = create("배터리팩", 2, "ON_BODY");
+
+    preview("보조 배터리", 1, null)
+        .andExpect(jsonPath("$.catalogMatched").value(true))
+        .andExpect(jsonPath("$.estimatedWeightG").value(200))
+        .andExpect(jsonPath("$.restricted").value(true))
+        .andExpect(jsonPath("$.carriage.CABIN.result").value("FORBIDDEN"));
+    preview("보조배터리", 1, two).andExpect(jsonPath("$.carriage.CABIN.result").value("LIMITED"));
+  }
+
+  @Test
+  void 수량이_1보다_작으면_1로_센다() throws Exception {
+    create("배터리팩", 2, "ON_BODY");
+
+    preview("보조배터리", -1, null).andExpect(jsonPath("$.carriage.CABIN.result").value("FORBIDDEN"));
+  }
+
+  @Test
+  void 항공편_없음이면_검사하지_않는다() throws Exception {
+    mvc.perform(
+            put("/trips/{t}/me/baggage", trip)
+                .cookie(haram)
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"noFlight\":true}"))
+        .andExpect(status().isOk());
+
+    preview("보조배터리", 1, null)
+        .andExpect(jsonPath("$.restricted").value(true))
+        .andExpect(jsonPath("$.carriage").isEmpty());
+  }
+
+  @Test
+  void 미리보기는_멤버가_아니면_404_로그인이_없으면_401이다() throws Exception {
+    long other = new TripFixtures(jdbc).trip();
+    mvc.perform(
+            get("/trips/{t}/me/carriage-preview", other).param("name", "칼").cookie(minjiSession))
+        .andExpect(status().isNotFound())
+        .andExpect(jsonPath("$.code").value("TRIP_NOT_FOUND"));
+    mvc.perform(get("/trips/{t}/me/carriage-preview", trip).param("name", "칼"))
+        .andExpect(status().isUnauthorized());
+  }
+
+  private long create(String name, int quantity, String location) throws Exception {
+    String body =
+        mvc.perform(
+                post("/trips/{t}/items", trip)
+                    .cookie(haram)
+                    .with(csrf())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(
+                        "{\"category\":\"PERSONAL\",\"name\":\"%s\",\"quantity\":%d,\"location\":\"%s\"}"
+                            .formatted(name, quantity, location)))
+            .andExpect(status().isCreated())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    return ((Number) JsonPath.read(body, "$.id")).longValue();
+  }
+
+  private ResultActions preview(String name, int quantity, Long excludeItemId) throws Exception {
+    var request =
+        get("/trips/{t}/me/carriage-preview", trip)
+            .cookie(haram)
+            .param("name", name)
+            .param("quantity", String.valueOf(quantity));
+    if (excludeItemId != null) {
+      request.param("excludeItemId", String.valueOf(excludeItemId));
+    }
+    return mvc.perform(request);
+  }
+}
