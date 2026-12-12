@@ -4,15 +4,21 @@ import com.naneozim.common.error.ApiException;
 import com.naneozim.common.error.ErrorCode;
 import com.naneozim.expense.domain.Expense;
 import com.naneozim.expense.domain.ExpenseRepository;
+import com.naneozim.item.application.OwnItem;
+import com.naneozim.item.application.PurchaseTargets;
 import com.naneozim.item.domain.Item;
 import com.naneozim.item.domain.ItemRepository;
+import com.naneozim.item.domain.SharedItem;
 import com.naneozim.member.application.Membership;
 import com.naneozim.trip.domain.Trip;
 import com.naneozim.trip.domain.TripRepository;
+import java.sql.Types;
 import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Function;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
@@ -29,6 +35,7 @@ public class ExpenseService {
   private final ItemRepository items;
   private final JdbcClient jdbc;
   private final ExpenseQuery query;
+  private final PurchaseTargets targets;
 
   ExpenseService(
       ExpenseRepository expenses,
@@ -37,7 +44,8 @@ public class ExpenseService {
       TripRepository trips,
       ItemRepository items,
       JdbcClient jdbc,
-      ExpenseQuery query) {
+      ExpenseQuery query,
+      PurchaseTargets targets) {
     this.expenses = expenses;
     this.rules = rules;
     this.membership = membership;
@@ -45,6 +53,7 @@ public class ExpenseService {
     this.items = items;
     this.jdbc = jdbc;
     this.query = query;
+    this.targets = targets;
   }
 
   /** 등록 결과. created가 false면 같은 멱등키로 이미 만든 지출이다. */
@@ -53,26 +62,41 @@ public class ExpenseService {
   /**
    * 같은 멱등키는 처음 만든 지출을 돌려준다(NT41). 키가 UNIQUE라 동시에 와도 INSERT … ON CONFLICT DO NOTHING이 먼저 넣은 쪽의 커밋을
    * 기다린 뒤 아무것도 하지 않고, 이어서 그 지출을 읽는다. 다른 방이나 다른 멤버가 쓴 키면 남의 지출을 돌려주지 않고 400이다.
+   *
+   * <p>itemId가 있으면 구매 지출(S21). 짐 행을 먼저 잠가 같은 짐의 '샀어요'와 해제가 하나씩 처리된다. 잠근 뒤 같은 키 → 이미 있는 구매 지출(409
+   * PURCHASE_EXPENSE_EXISTS, NT49) → 짐 version(409, latest는 view로 만든 짐, NT64) 순서로 본다.
    */
   @Transactional
-  public Created create(long tripId, long userId, UUID key, NewExpense in) {
+  public Created create(
+      long tripId, long userId, UUID key, NewExpense in, Function<OwnItem, Record> view) {
     long me = membership.requireMemberId(tripId, userId);
-    if (in.itemId() != null) {
-      // 구매 지출(itemId, itemVersion)은 #34에서 구현한다
-      throw ApiException.of(ErrorCode.INVALID_INPUT);
-    }
+    SharedItem item =
+        in.itemId() == null ? null : targets.lock(tripId, me, in.itemId(), in.itemVersion());
     String title = rules.title(in.title());
     long amount = rules.amount(in.amountWon());
     long payer = rules.payer(tripId, in.payerMemberId());
     Collection<Long> shares = rules.shares(tripId, in.shareMemberIds());
+    if (item != null) {
+      Optional<Long> replay = idByKey(key);
+      if (replay.isPresent()) {
+        return replay(tripId, me, replay);
+      }
+      if (expenses.existsByItemId(item.getId())) {
+        throw ApiException.of(ErrorCode.PURCHASE_EXPENSE_EXISTS);
+      }
+      if (item.getVersion() != in.itemVersion()) {
+        throw ApiException.conflict(
+            ErrorCode.ITEM_VERSION_CONFLICT, view.apply(new OwnItem(item, item.getValues())));
+      }
+    }
 
     Long id =
         jdbc.sql(
                 """
                 insert into expense (trip_id, title, amount_won, payer_member_id,
-                                     registered_by_member_id, idempotency_key, version,
+                                     registered_by_member_id, item_id, idempotency_key, version,
                                      created_at, updated_at)
-                values (:tripId, :title, :amount, :payer, :me, :key, 0, now(), now())
+                values (:tripId, :title, :amount, :payer, :me, :itemId, :key, 0, now(), now())
                 on conflict (idempotency_key) do nothing
                 returning id
                 """)
@@ -81,23 +105,35 @@ public class ExpenseService {
             .param("amount", amount)
             .param("payer", payer)
             .param("me", me)
+            .param("itemId", in.itemId(), Types.BIGINT)
             .param("key", key)
             .query(Long.class)
             .optional()
             .orElse(null);
     if (id == null) {
-      Expense first =
-          jdbc.sql("select id from expense where idempotency_key = :key")
-              .param("key", key)
-              .query(Long.class)
-              .optional()
-              .flatMap(found -> expenses.findByIdAndTripId(found, tripId))
-              .filter(found -> found.getRegisteredByMemberId() == me)
-              .orElseThrow(() -> ApiException.of(ErrorCode.INVALID_INPUT));
-      return new Created(detail(first, me, hostOf(tripId)), false);
+      return replay(tripId, me, idByKey(key));
     }
     insertShares(id, tripId, shares);
+    if (item != null) {
+      targets.markBought(item);
+    }
     return new Created(detail(expenses.findById(id).orElseThrow(), me, hostOf(tripId)), true);
+  }
+
+  private Optional<Long> idByKey(UUID key) {
+    return jdbc.sql("select id from expense where idempotency_key = :key")
+        .param("key", key)
+        .query(Long.class)
+        .optional();
+  }
+
+  /** 같은 키로 이미 만든 지출. 다른 방이나 다른 멤버의 지출이면 400. */
+  private Created replay(long tripId, long me, Optional<Long> id) {
+    Expense first =
+        id.flatMap(found -> expenses.findByIdAndTripId(found, tripId))
+            .filter(found -> found.getRegisteredByMemberId() == me)
+            .orElseThrow(() -> ApiException.of(ErrorCode.INVALID_INPUT));
+    return new Created(detail(first, me, hostOf(tripId)), false);
   }
 
   @Transactional(readOnly = true)

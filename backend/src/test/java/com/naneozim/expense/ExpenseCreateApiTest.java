@@ -119,7 +119,7 @@ class ExpenseCreateApiTest {
   }
 
   @Test
-  void 구매_지출과_멱등키_없는_요청은_이_PR에서_400이다() throws Exception {
+  void 구매_지출에_itemVersion이_없거나_멱등키가_없으면_400이다() throws Exception {
     long item =
         jdbc.queryForObject(
             """
@@ -136,7 +136,7 @@ class ExpenseCreateApiTest {
             + haram
             + "],\"itemId\":"
             + item
-            + ",\"itemVersion\":0}";
+            + "}";
     expect400(purchase, "입력한 내용을 다시 확인해 주세요.");
 
     mvc.perform(

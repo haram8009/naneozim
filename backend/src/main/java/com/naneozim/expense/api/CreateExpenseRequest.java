@@ -14,6 +14,7 @@ public record CreateExpenseRequest(
     Long itemVersion) {
 
   NewExpense toNewExpense() {
-    return new NewExpense(title, Won.of(amountWon), payerMemberId, shareMemberIds, itemId);
+    return new NewExpense(
+        title, Won.of(amountWon), payerMemberId, shareMemberIds, itemId, itemVersion);
   }
 }
