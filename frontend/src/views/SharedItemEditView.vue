@@ -3,6 +3,7 @@ import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ApiError, api, call, itemConflictLatest } from '@/api/client'
 import type { components } from '@/api/schema'
+import AssigneeField from '@/components/AssigneeField.vue'
 import ConfirmSheet from '@/components/ConfirmSheet.vue'
 import ItemForm, { type ItemFormValue } from '@/components/ItemForm.vue'
 import PageHeader from '@/components/PageHeader.vue'
@@ -10,6 +11,7 @@ import { useItemEditTarget } from '@/composables/useItemEditTarget'
 import { useTripHome } from '@/composables/useTripHome'
 import { useTripErrorHandler } from '@/composables/useTripErrorHandler'
 import { useToastStore } from '@/stores/useToastStore'
+import { assigneeOptions } from '@/utils/assignee'
 import { isValidItemForm } from '@/utils/itemForm'
 import { gramsFromKgInput, kgInput } from '@/utils/format'
 import { withCopula, withObjectParticle } from '@/utils/josa'
@@ -19,8 +21,10 @@ type UpdateItemRequest = components['schemas']['UpdateItemRequest']
 
 /**
  * 공용 짐 수정 · 지출 없음(Figma 1122:7344)과 삭제 확인(1122:7605).
- * 짐 하나를 주는 API가 없어 홈 응답에서 찾는다. 준비 방법(S21)과 가져갈 사람(S6)은 그 이슈에서 더하고,
+ * 짐 하나를 주는 API가 없어 홈 응답에서 찾는다. 준비 방법(S21)은 그 이슈에서 더하고,
  * 구매 지출이 있는 짐은 삭제 버튼을 숨긴다(log 12/10 '공용 짐 수정 · 구매 지출 있음').
+ * 가져갈 사람은 다른 칸과 함께 PATCH 한 번으로 저장한다. '아직 미정'도 저장하기가 확인이다
+ * (log 12/11 '공용 짐 수정 · 담당 비우기', 12/12 '공용 짐 수정의 담당자').
  */
 const route = useRoute()
 const router = useRouter()
@@ -43,6 +47,7 @@ const form = ref<ItemFormValue>({
   category: 'SHARED',
   location: null,
 })
+const assigneeId = ref<number | null>(null)
 const saving = ref(false)
 const deleting = ref(false)
 const confirmingDelete = ref(false)
@@ -62,7 +67,15 @@ function fill(next: Item) {
     category: 'SHARED',
     location: next.location,
   }
+  assigneeId.value = next.assigneeMemberId
 }
+
+/** 칸에는 지금 담당자를 고른 채 두고 '지금 가져가는 사람'은 붙이지 않는다(Figma 1122:7344). */
+const options = computed(() => {
+  if (!home.value) return []
+  const { members, sharedItems, me } = home.value
+  return assigneeOptions(members, sharedItems, me.memberId, null)
+})
 
 function backToList(message?: string) {
   if (!isCurrent()) return
@@ -78,7 +91,10 @@ watch(home, (response) => {
   else void backToList('짐을 찾을 수 없어요.')
 })
 
-/** 바꾼 칸만. 수량은 보내지 않고(log 12/10 '공용 짐 수량'), 무게 칸이 비면 보내지 않는다. */
+/**
+ * 바꾼 칸만. 수량은 보내지 않고(log 12/10 '공용 짐 수량'), 무게 칸이 비면 보내지 않는다.
+ * 담당자가 바뀌면 서버가 체크를 풀고 위치를 새 담당자의 기본값으로 둔다(보낸 위치보다 앞선다).
+ */
 const changes = computed<Omit<UpdateItemRequest, 'version'>>(() => {
   const before = item.value
   if (!before) return {}
@@ -88,6 +104,7 @@ const changes = computed<Omit<UpdateItemRequest, 'version'>>(() => {
     ...(name.trim() !== before.name && { name: name.trim() }),
     ...(weightG !== null && weightG !== before.weightG && { weightG }),
     ...(location !== before.location && location !== null && { location }),
+    ...(assigneeId.value !== before.assigneeMemberId && { assigneeMemberId: assigneeId.value }),
   }
 })
 
@@ -155,6 +172,7 @@ const deleteBody = computed(() => {
   <PageHeader title="공용 짐 수정" :back="list" :inert="confirmingDelete" />
   <main v-if="item" class="flex flex-col gap-6 px-5 pt-4 pb-safe-6" :inert="confirmingDelete">
     <ItemForm v-model="form" :categories="[]" shared />
+    <AssigneeField v-model="assigneeId" :options="options" />
     <div class="flex gap-3">
       <button
         v-if="!item.purchaseExpense"
