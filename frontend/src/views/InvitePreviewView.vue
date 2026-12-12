@@ -6,6 +6,7 @@ import type { components } from '@/api/schema'
 import brandMark from '@/assets/brand-mark.svg'
 import TripHero from '@/components/TripHero.vue'
 import { Button } from '@/components/ui/button'
+import { goToLogin } from '@/router/goToLogin'
 import { useToastStore } from '@/stores/useToastStore'
 import { daysUntil, todayInSeoul } from '@/utils/calendar'
 
@@ -64,6 +65,27 @@ async function load(
 }
 
 watch(token, load, { immediate: true })
+
+const checkingLogin = ref(false)
+
+/**
+ * 로그인했으면 이름 입력으로, 아니면 카카오 로그인 뒤 이름 입력으로 돌아오게 보낸다(S3).
+ * 로그인을 취소하면 서버가 이름 입력으로 되돌리고, 이름 입력이 미리보기로 돌려보낸다(NT10).
+ */
+async function startJoin() {
+  const name = { name: 'invite-name', params: { token: token.value } } as const
+  checkingLogin.value = true
+  try {
+    await call(api.GET('/me'))
+    await router.push(name)
+  } catch (error) {
+    if (!(error instanceof ApiError)) throw error
+    if (error.code === 'UNAUTHENTICATED') goToLogin(router.resolve(name).fullPath)
+    else toast.show(error.message)
+  } finally {
+    checkingLogin.value = false
+  }
+}
 </script>
 
 <template>
@@ -95,7 +117,9 @@ watch(token, load, { immediate: true })
         </p>
       </main>
       <footer class="sticky bottom-0 flex flex-col gap-2.5 bg-paper px-5 pt-3 pb-safe-7">
-        <Button class="w-full" :disabled="preview.full">여행 참여</Button>
+        <Button class="w-full" :disabled="preview.full || checkingLogin" @click="startJoin">
+          여행 참여
+        </Button>
         <p v-if="!preview.full" class="text-14 text-muted">
           카카오 로그인 후 이름을 정해요 ·
           <!-- 글자 줄은 그대로 두고 위아래로 누르는 영역만 44px까지 넓힌다 -->

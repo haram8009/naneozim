@@ -8,9 +8,12 @@ import { deferred } from '@/__tests__/deferred'
 import App from '@/App.vue'
 import { createAppRouter } from '@/router'
 import { server } from '@/mocks/server'
+import { goToLogin } from '@/router/goToLogin'
 
 type InvitePreviewResponse = components['schemas']['InvitePreviewResponse']
 type ErrorResponse = components['schemas']['ErrorResponse']
+
+vi.mock('@/router/goToLogin', () => ({ goToLogin: vi.fn<(path: string) => void>() }))
 
 let wrapper: VueWrapper | undefined
 beforeEach(() => {
@@ -20,6 +23,7 @@ beforeEach(() => {
 afterEach(() => {
   wrapper?.unmount()
   vi.useRealTimers()
+  vi.mocked(goToLogin).mockClear()
 })
 
 async function open(path = '/invites/abc') {
@@ -150,5 +154,28 @@ describe('초대 미리보기 (S3, Figma 1122:6316)', () => {
     await link.trigger('click')
     await vi.waitFor(() => expect(w.text()).toContain('준비 중이에요'))
     expect(router.currentRoute.value.path).toBe('/privacy')
+  })
+
+  it('로그인했으면 여행 참여를 누를 때 이름 입력으로 간다', async () => {
+    previewResponds({})
+    const { router, w } = await open()
+    await button(w, '여행 참여')!.trigger('click')
+    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/invites/abc/name'))
+    expect(goToLogin).not.toHaveBeenCalled()
+  })
+
+  it('로그인하지 않았으면 여행 참여를 누를 때 이름 입력으로 돌아오게 카카오 로그인으로 보낸다', async () => {
+    previewResponds({})
+    server.use(
+      http.get('*/api/me', () =>
+        HttpResponse.json(
+          { code: 'UNAUTHENTICATED', message: '로그인이 필요해요.' } satisfies ErrorResponse,
+          { status: 401 },
+        ),
+      ),
+    )
+    const { w } = await open()
+    await button(w, '여행 참여')!.trigger('click')
+    await vi.waitFor(() => expect(goToLogin).toHaveBeenCalledWith('/invites/abc/name'))
   })
 })
