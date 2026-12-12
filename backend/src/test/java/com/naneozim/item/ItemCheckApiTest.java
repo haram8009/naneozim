@@ -14,6 +14,7 @@ import com.naneozim.support.TripFixtures;
 import jakarta.servlet.http.Cookie;
 import java.util.List;
 import java.util.concurrent.Callable;
+import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -26,6 +27,8 @@ import org.springframework.test.web.servlet.ResultActions;
 // 짐 체크 (api.md 짐, S8, NT37). 공용 짐 체크의 담당 규칙은 SharedItemCheckTest. 모든 응답은 계약 검사가 openapi.yaml과 대조한다
 @IntegrationTest
 class ItemCheckApiTest {
+
+  private static final AtomicLong KAKAO = new AtomicLong(1_700_000_000L);
 
   @Autowired MockMvc mvc;
   @Autowired JdbcTemplate jdbc;
@@ -40,7 +43,8 @@ class ItemCheckApiTest {
   void setUp() {
     TripFixtures fixtures = new TripFixtures(jdbc);
     trip = fixtures.trip();
-    kakaoHaram = 60_000 + trip * 10 + 1;
+    // 이 클래스의 카카오 ID 범위(1_700_000_000~). 멤버마다 10칸씩 쓴다
+    kakaoHaram = KAKAO.addAndGet(10) + 1;
     kakaoMinji = kakaoHaram + 1;
     haram = fixtures.member(trip, fixtures.user(kakaoHaram), "하람", null);
     minji = fixtures.member(trip, fixtures.user(kakaoMinji), "민지", null);

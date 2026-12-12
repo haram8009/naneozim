@@ -18,6 +18,11 @@ import jakarta.servlet.http.Cookie;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -28,6 +33,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.transaction.support.TransactionTemplate;
 
 // 목록 확정과 취소 (api.md 수하물·확정·반입 검사, S19). 모든 응답은 계약 검사가 openapi.yaml과 대조한다
 @IntegrationTest
@@ -38,6 +44,7 @@ class ConfirmationApiTest {
 
   @Autowired MockMvc mvc;
   @Autowired JdbcTemplate jdbc;
+  @Autowired TransactionTemplate tx;
 
   long trip;
   long me;
@@ -156,27 +163,88 @@ class ConfirmationApiTest {
     // 항공편 없음이면 확정되고, 허용량을 넣으면 위치를 고르지 않은 보조배터리가 확정을 막는다
     long battery = item("보조배터리", 1, 200, "CABIN");
     jdbc.update("update item set location = null where id = ?", battery);
-    for (int round = 0; round < 10; round++) {
+    // 허용량 저장 하나에 확정 여럿을 겹쳐, 확정이 저장 도중에 옛 허용량을 읽는 순서가 매 라운드 나올 수 있게 한다
+    List<Callable<MockHttpServletResponse>> requests = new ArrayList<>();
+    requests.add(
+        () ->
+            putBaggage("{\"noFlight\":false,\"cabinAllowanceG\":7000,\"checkedAllowanceG\":15000}")
+                .andReturn()
+                .getResponse());
+    for (int i = 0; i < 4; i++) {
+      requests.add(() -> confirm().andReturn().getResponse());
+    }
+    for (int round = 0; round < 20; round++) {
       baggage("{\"noFlight\":true}");
 
-      List<MockHttpServletResponse> responses =
-          Concurrent.atOnce(
-              List.of(
-                  () -> confirm().andReturn().getResponse(),
-                  () ->
-                      putBaggage(
-                              "{\"noFlight\":false,\"cabinAllowanceG\":7000,\"checkedAllowanceG\":15000}")
-                          .andReturn()
-                          .getResponse()));
+      List<MockHttpServletResponse> responses = Concurrent.atOnce(requests);
 
       // 확정이 먼저면 허용량이 바뀌어 풀리고, 허용량이 먼저면 확정이 막힌다. 어느 쪽이든 확정은 남지 않는다
-      assertThat(responses.get(0).getStatus()).as("%d번째 확정", round).isIn(200, 409);
-      assertThat(responses.get(1).getStatus()).isEqualTo(200);
+      assertThat(responses.get(0).getStatus()).isEqualTo(200);
+      assertThat(responses.subList(1, responses.size()))
+          .extracting(MockHttpServletResponse::getStatus)
+          .as("%d번째 확정", round)
+          .allMatch(code -> code == 200 || code == 409);
       assertThat(
               jdbc.queryForObject(
                   "select confirmed_at is null from member where id = ?", Boolean.class, me))
           .as("%d번째", round)
           .isTrue();
+    }
+  }
+
+  @Test
+  @DisplayName("NT23 허용량 저장이 멤버 행을 잡고 있는 동안 온 확정은 저장이 끝난 뒤의 허용량으로 검사한다")
+  void 허용량_저장_중에_온_확정은_바뀐_허용량으로_검사한다() throws Exception {
+    long battery = item("보조배터리", 1, 200, "CABIN");
+    jdbc.update("update item set location = null where id = ?", battery);
+    baggage("{\"noFlight\":true}");
+    CountDownLatch locked = new CountDownLatch(1);
+    CountDownLatch release = new CountDownLatch(1);
+    ExecutorService pool = Executors.newFixedThreadPool(2);
+    try {
+      // 허용량 저장(BaggageService)과 같은 순서: 멤버 행을 잠그고, 허용량을 넣고, 확정을 풀었지만 아직 커밋하지 않았다
+      Future<?> saving =
+          pool.submit(
+              () ->
+                  tx.executeWithoutResult(
+                      s -> {
+                        jdbc.queryForObject(
+                            "select id from member where id = ? for update", Long.class, me);
+                        jdbc.update(
+                            "update member_baggage set no_flight = false, cabin_allowance_g = 7000,"
+                                + " checked_allowance_g = 15000 where member_id = ?",
+                            me);
+                        jdbc.update("update member set confirmed_at = null where id = ?", me);
+                        locked.countDown();
+                        await(release);
+                      }));
+      locked.await();
+      Future<MockHttpServletResponse> confirming =
+          pool.submit(() -> confirm().andReturn().getResponse());
+
+      Thread.sleep(500);
+      assertThat(confirming.isDone()).as("허용량 저장이 끝나기 전에는 확정하지 않는다").isFalse();
+      release.countDown();
+      saving.get(10, TimeUnit.SECONDS);
+      MockHttpServletResponse response = confirming.get(10, TimeUnit.SECONDS);
+      assertThat(response.getStatus()).isEqualTo(409);
+      assertThat((String) JsonPath.read(response.getContentAsString(), "$.latest[0].type"))
+          .isEqualTo("LOCATION_REQUIRED");
+      assertThat(
+              jdbc.queryForObject(
+                  "select confirmed_at is null from member where id = ?", Boolean.class, me))
+          .isTrue();
+    } finally {
+      release.countDown();
+      pool.shutdownNow();
+    }
+  }
+
+  private static void await(CountDownLatch latch) {
+    try {
+      latch.await();
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
     }
   }
 
