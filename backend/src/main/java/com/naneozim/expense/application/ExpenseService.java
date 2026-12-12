@@ -80,7 +80,7 @@ public class ExpenseService {
       if (replay.isPresent()) {
         return replay(tripId, me, replay);
       }
-      if (alreadyBought(item.getId())) {
+      if (expenses.existsByItemId(item.getId())) {
         throw ApiException.of(ErrorCode.PURCHASE_EXPENSE_EXISTS);
       }
       if (item.getVersion() != in.itemVersion()) {
@@ -131,14 +131,6 @@ public class ExpenseService {
         .param("key", key)
         .query(Long.class)
         .optional();
-  }
-
-  private boolean alreadyBought(long itemId) {
-    return jdbc.sql("select count(*) from expense where item_id = :itemId")
-            .param("itemId", itemId)
-            .query(Long.class)
-            .single()
-        > 0;
   }
 
   /** 같은 키로 이미 만든 지출. 다른 방이나 다른 멤버의 지출이면 400. */

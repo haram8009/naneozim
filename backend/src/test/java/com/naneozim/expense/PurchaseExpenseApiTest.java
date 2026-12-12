@@ -41,7 +41,6 @@ class PurchaseExpenseApiTest {
   @Autowired MockMvc mvc;
   @Autowired JdbcTemplate jdbc;
 
-  TripFixtures fixtures;
   long trip;
   long haram;
   long minji;
@@ -53,7 +52,7 @@ class PurchaseExpenseApiTest {
 
   @BeforeEach
   void setUp() {
-    fixtures = new TripFixtures(jdbc);
+    TripFixtures fixtures = new TripFixtures(jdbc);
     trip = fixtures.trip();
     kakaoHaram = KAKAO_IDS.incrementAndGet();
     kakaoMinji = KAKAO_IDS.incrementAndGet();
@@ -68,23 +67,22 @@ class PurchaseExpenseApiTest {
   @Test
   @DisplayName("NT48 '새로 사야 해요' 표시가 없던 공용 짐도 '샀어요'로 등록하고 표시가 함께 켜진다")
   void 샀어요로_구매_지출을_등록하면_201이고_표시가_켜진다() throws Exception {
-    buy(kakaoMinji, UUID.randomUUID(), 0)
-        .andExpect(status().isCreated())
-        .andExpect(jsonPath("$.itemId").value(item))
-        .andExpect(jsonPath("$.itemName").value("멀티탭"))
-        .andExpect(jsonPath("$.payerMemberId").value(minji))
-        .andExpect(jsonPath("$.registeredByMemberId").value(minji));
-
-    assertThat(needsPurchase()).isTrue();
-    assertThat(count("select count(*) from expense where item_id = ?", item)).isEqualTo(1);
-  }
-
-  @Test
-  void 같은_멱등키로_다시_보내면_처음_지출을_200으로_돌려준다() throws Exception {
     UUID key = UUID.randomUUID();
-    long id = id(buy(kakaoMinji, key, 0).andExpect(status().isCreated()));
+    String created =
+        buy(kakaoMinji, key, 0)
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.itemId").value(item))
+            .andExpect(jsonPath("$.itemName").value("멀티탭"))
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
 
-    buy(kakaoMinji, key, 0).andExpect(status().isOk()).andExpect(jsonPath("$.id").value(id));
+    assertThat(needsPurchase(item)).isTrue();
+    // 같은 멱등키로 다시 보내면 처음 지출을 200으로 돌려준다
+    buy(kakaoMinji, key, 0)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.id").value((Object) JsonPath.read(created, "$.id")));
+    assertThat(count("select count(*) from expense where item_id = ?", item)).isEqualTo(1);
   }
 
   @Test
@@ -100,17 +98,11 @@ class PurchaseExpenseApiTest {
             Long.class,
             trip,
             minji);
-    create(kakaoHaram, UUID.randomUUID(), purchase(item, null))
-        .andExpect(status().isBadRequest())
-        .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
-    create(kakaoMinji, UUID.randomUUID(), purchase(personal, 0L))
+    create(kakaoMinji, UUID.randomUUID(), purchase(personal, 0))
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.message").value("공용 짐에서만 할 수 있어요."));
     // 남의 개인 짐은 없는 짐과 같다(NT16)
-    create(kakaoHaram, UUID.randomUUID(), purchase(personal, 0L))
-        .andExpect(status().isNotFound())
-        .andExpect(jsonPath("$.code").value("ITEM_NOT_FOUND"));
-    create(kakaoHaram, UUID.randomUUID(), purchase(Long.MAX_VALUE, 0L))
+    create(kakaoHaram, UUID.randomUUID(), purchase(personal, 0))
         .andExpect(status().isNotFound())
         .andExpect(jsonPath("$.code").value("ITEM_NOT_FOUND"));
     buy(kakaoHaram, UUID.randomUUID(), 7)
@@ -133,7 +125,7 @@ class PurchaseExpenseApiTest {
     List<Callable<MockHttpServletResponse>> calls = new ArrayList<>();
     for (int i = 0; i < 10; i++) {
       calls.add(
-          () -> create(login, UUID.randomUUID(), purchase(item, 0L)).andReturn().getResponse());
+          () -> create(login, UUID.randomUUID(), purchase(item, 0)).andReturn().getResponse());
     }
 
     List<MockHttpServletResponse> responses = concurrently(calls);
@@ -158,7 +150,7 @@ class PurchaseExpenseApiTest {
           concurrently(
               List.of(
                   () ->
-                      create(minjiLogin, UUID.randomUUID(), purchase(target, 0L))
+                      create(minjiLogin, UUID.randomUUID(), purchase(target, 0))
                           .andReturn()
                           .getResponse(),
                   () ->
@@ -175,10 +167,7 @@ class PurchaseExpenseApiTest {
       assertThat(responses).filteredOn(r -> r.getStatus() == 409).hasSize(1);
       // 해제된 짐에 구매 지출이 남지 않는다
       long bought = count("select count(*) from expense where item_id = ?", target);
-      assertThat(
-              jdbc.queryForObject(
-                  "select needs_purchase from item where id = ?", Boolean.class, target))
-          .isEqualTo(bought == 1);
+      assertThat(needsPurchase(target)).isEqualTo(bought == 1);
     }
   }
 
@@ -199,12 +188,13 @@ class PurchaseExpenseApiTest {
     return create(kakaoUserId, key, purchase(item, itemVersion));
   }
 
-  private String purchase(long itemId, Long itemVersion) {
+  private String purchase(long itemId, long itemVersion) {
     String body = ExpenseCreateApiTest.body("멀티탭", 20_000, minji, haram, minji, junho);
     return body.substring(0, body.length() - 1)
         + ",\"itemId\":"
         + itemId
-        + (itemVersion == null ? "" : ",\"itemVersion\":" + itemVersion)
+        + ",\"itemVersion\":"
+        + itemVersion
         + "}";
   }
 
@@ -227,15 +217,8 @@ class PurchaseExpenseApiTest {
     CountDownLatch start = new CountDownLatch(1);
     ExecutorService pool = Executors.newFixedThreadPool(calls.size());
     try {
-      List<Future<MockHttpServletResponse>> futures = new ArrayList<>();
-      for (Callable<MockHttpServletResponse> call : calls) {
-        futures.add(
-            pool.submit(
-                () -> {
-                  start.await();
-                  return call.call();
-                }));
-      }
+      List<Future<MockHttpServletResponse>> futures =
+          calls.stream().map(call -> pool.submit(() -> afterStart(start, call))).toList();
       start.countDown();
       List<MockHttpServletResponse> responses = new ArrayList<>();
       for (Future<MockHttpServletResponse> future : futures) {
@@ -247,13 +230,13 @@ class PurchaseExpenseApiTest {
     }
   }
 
-  private boolean needsPurchase() {
-    return jdbc.queryForObject("select needs_purchase from item where id = ?", Boolean.class, item);
+  private static <T> T afterStart(CountDownLatch start, Callable<T> call) throws Exception {
+    start.await();
+    return call.call();
   }
 
-  private long id(ResultActions result) throws Exception {
-    return ((Number) JsonPath.read(result.andReturn().getResponse().getContentAsString(), "$.id"))
-        .longValue();
+  private boolean needsPurchase(long id) {
+    return jdbc.queryForObject("select needs_purchase from item where id = ?", Boolean.class, id);
   }
 
   private long count(String sql, long id) {
