@@ -7,6 +7,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -19,7 +20,6 @@ import com.naneozim.support.TripFixtures;
 import jakarta.servlet.http.Cookie;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
@@ -88,10 +88,19 @@ class MyItemsSnapshotTest {
     long kakao = 1_400_910_000L + trip;
     fixtures.member(trip, fixtures.user(kakao), "하람", null);
     Cookie haram = Sessions.login(mvc, kakao);
+    mvc.perform(
+            put("/trips/{t}/me/baggage", trip)
+                .cookie(haram)
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"noFlight\":true}"))
+        .andExpect(status().isOk());
     long id = create(haram, trip, "{\"category\":\"REQUIRED\",\"name\":\"여권\"}");
+    Cookie otherDevice = Sessions.login(mvc, kakao);
 
     // 검사를 시작한 확정이 끝나기 전에 다른 기기에서 그 필수 짐을 개인 짐으로 바꾼다
     CompletableFuture<Integer>[] recategorize = new CompletableFuture[1];
+    boolean[] waitedOnLock = new boolean[1];
     boolean[] doneDuringCheck = new boolean[1];
     doAnswer(
             call -> {
@@ -101,7 +110,7 @@ class MyItemsSnapshotTest {
                         try {
                           return mvc.perform(
                                   patch("/trips/{t}/items/{id}", trip, id)
-                                      .cookie(haram)
+                                      .cookie(otherDevice)
                                       .with(csrf())
                                       .contentType(MediaType.APPLICATION_JSON)
                                       .content("{\"version\":0,\"category\":\"PERSONAL\"}"))
@@ -112,12 +121,14 @@ class MyItemsSnapshotTest {
                           throw new IllegalStateException(e);
                         }
                       });
-              try {
-                recategorize[0].get(1, TimeUnit.SECONDS);
-                doneDuringCheck[0] = true;
-              } catch (TimeoutException waiting) {
-                doneDuringCheck[0] = false;
+              // 늦게 끝나는 것만 보지 않고, 그 요청이 이 확정 트랜잭션의 잠금을 기다리는지 DB에서 확인한다(이 스레드의 연결이 확정 트랜잭션이다)
+              for (int i = 0; i < 50 && !waitedOnLock[0] && !recategorize[0].isDone(); i++) {
+                waitedOnLock[0] = blockingOthers();
+                if (!waitedOnLock[0]) {
+                  Thread.sleep(100);
+                }
               }
+              doneDuringCheck[0] = recategorize[0].isDone();
               return call.callRealMethod();
             })
         .when(bagCheck)
@@ -129,9 +140,28 @@ class MyItemsSnapshotTest {
             .getResponse()
             .getStatus();
 
+    assertThat(waitedOnLock[0]).isTrue();
     assertThat(doneDuringCheck[0]).isFalse();
-    assertThat(confirm).isIn(200, 409);
+    assertThat(confirm).isEqualTo(200);
     assertThat(recategorize[0].get(10, TimeUnit.SECONDS)).isEqualTo(200);
+    // 확정 뒤에 분류가 바뀌었다. 개인으로 바꾸기는 확정을 풀지 않는다(S19)
+    assertThat(
+            jdbc.queryForObject(
+                "select confirmed_at is not null from member where trip_id = ?",
+                Boolean.class,
+                trip))
+        .isTrue();
+    assertThat(jdbc.queryForObject("select category from item where id = ?", String.class, id))
+        .isEqualTo("PERSONAL");
+  }
+
+  /** 지금 연결의 트랜잭션이 잡은 잠금을 다른 연결이 기다리는 중인지. */
+  private boolean blockingOthers() {
+    return Boolean.TRUE.equals(
+        jdbc.queryForObject(
+            "select exists (select 1 from pg_stat_activity"
+                + " where pg_backend_pid() = any(pg_blocking_pids(pid)))",
+            Boolean.class));
   }
 
   private long create(Cookie login, long trip, String body) throws Exception {
