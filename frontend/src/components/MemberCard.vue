@@ -14,7 +14,8 @@ import ProgressBar from './ProgressBar.vue'
  * - 가방 막대는 서버가 준 `bagRemainingPercent`를 그대로 쓰고, null이면(항공편 없음·허용량 미입력·둘 다 0kg) 없다(S18).
  * - 안 챙긴 필수 짐이 있으면 아바타에 '!' 뱃지(log '멤버 카드 알림'). 항목 이름은 보이지 않는다.
  * - 390px보다 좁으면 '확정 전'을 이름 아래로 옮기고 준비 줄은 '8/25'와 '32%'만(log 12/11 '홈 멤버 카드 준비 줄 · 360px').
- * - 누르면 다른 멤버의 짐으로, 내 카드는 내 짐 탭으로 간다(오른쪽 ›, log 12/13 '내 멤버 카드').
+ * - 누르면 다른 멤버의 짐으로, 내 카드는 내 짐 탭으로 간다(log 12/13 '내 멤버 카드').
+ * - ›는 390px 이상에서 이름 줄 끝(Figma), 더 좁으면 준비 줄의 퍼센트 오른쪽에 둔다. 좁을 때 내 카드의 이름이 잘리지 않게 한다(log 12/13 '홈 멤버 카드 › 위치').
  */
 const props = defineProps<{
   member: components['schemas']['HomeMember']
@@ -65,7 +66,7 @@ const status = computed(() => (props.member.confirmed ? '확정함' : '확정 �
           <p class="text-14 text-muted xs:hidden">{{ status }}</p>
         </div>
         <span v-if="member.hasUncheckedRequired" class="sr-only">안 챙긴 필수 짐이 있어요</span>
-        <AppIcon :src="chevronRight" class="ml-auto size-4 text-muted" />
+        <AppIcon :src="chevronRight" class="ml-auto size-4 text-muted max-xs:hidden" />
       </div>
       <div class="flex flex-col gap-1">
         <!-- '10/10 · 확정 전'처럼 길면 넘치지 않고 왼쪽 글자가 줄을 바꾼다. -->
@@ -73,7 +74,10 @@ const status = computed(() => (props.member.confirmed ? '확정함' : '확정 �
           <span class="min-w-0 text-14 text-muted">
             {{ count }}<span class="hidden xs:inline"> · {{ status }}</span>
           </span>
-          <span class="shrink-0 text-16 font-bold text-ink tabular-nums">{{ percent }}%</span>
+          <span class="flex shrink-0 items-center gap-0.5">
+            <span class="text-16 font-bold text-ink tabular-nums">{{ percent }}%</span>
+            <AppIcon :src="chevronRight" class="size-4 text-muted xs:hidden" />
+          </span>
         </p>
         <ProgressBar :value="percent" />
         <template v-if="member.bagRemainingPercent !== null">
