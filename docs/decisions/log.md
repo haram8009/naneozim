@@ -314,6 +314,7 @@ naneozim에서 정한 것을 날짜순으로 모은 곳이다. **제품·화면 
 | 개수 제한을 넘는 짐 | 같은 품목(별칭 포함) 수량 합계가 규칙의 개수를 넘으면 그 위치는 `FORBIDDEN`, 넘지 않으면 `LIMITED` | api.md, GitHub #30 |
 | 무게 초과 경고 | 기내·위탁이 둘 다 넘어도 `OVERWEIGHT`는 하나만 준다. 얼마나 넘는지는 `bag.cabinOverG`·`checkedOverG`로 그린다 | api.md, GitHub #30 |
 | 반입 미리보기 400 | `previewCarriage`에 400 `INVALID_INPUT`을 더한다. `name`이 없거나 앞뒤 공백을 지워 1~20자가 아니면, `quantity`가 숫자가 아니면 400이다. 짐 체크 400과 같은 이유(구현이 이미 400을 주는데 명세에 없었다) | [openapi.yaml](../../backend/openapi.yaml), [api.md](../plan/api.md), `CarriageCheck` |
+| '샀어요'와 짐 `version` | '새로 사야 해요'가 이미 켜진 짐에 '샀어요'를 하면 바뀐 값이 없어 `item.version`을 올리지 않는다. 그 뒤의 해제는 구매 지출 검사(409 `PURCHASE_EXPENSE_EXISTS`)가 막고, 구매 지출이 생긴 것은 공용 짐 응답의 `purchaseExpense`로 알린다. 구매 지출이 있어도 지금과 같은 `needsPurchase`를 보내면 200 | `ExpenseService`, `ItemUpdater`, GitHub #34 |
 
 ## 기술 결정 (ADR)
 

@@ -25,13 +25,19 @@ public class SharedItemAssigner {
   private final Membership membership;
   private final JdbcClient jdbc;
   private final PackingDefaults defaults;
+  private final PurchaseExpenses purchases;
 
   SharedItemAssigner(
-      ItemRepository items, Membership membership, JdbcClient jdbc, PackingDefaults defaults) {
+      ItemRepository items,
+      Membership membership,
+      JdbcClient jdbc,
+      PackingDefaults defaults,
+      PurchaseExpenses purchases) {
     this.items = items;
     this.membership = membership;
     this.jdbc = jdbc;
     this.defaults = defaults;
+    this.purchases = purchases;
   }
 
   /** 누구나 누구든 담당자로 정하거나(null이면 미정) 바꾼다. 지금 담당자와 같은 사람이면 version과 관계없이 그대로 돌려준다. */
@@ -51,12 +57,12 @@ public class SharedItemAssigner {
       throw ApiException.of(ErrorCode.INVALID_INPUT);
     }
     if (Objects.equals(assignee, item.getAssigneeMemberId())) {
-      return own(item);
+      return own(item, me);
     }
     requireVersion(item, version, me, view);
     item.assign(assignee, defaults.location(assignee, item.getCatalogItemId()));
     items.flush();
-    return own(item);
+    return own(item, me);
   }
 
   /**
@@ -77,7 +83,7 @@ public class SharedItemAssigner {
     Long assignee = item.getAssigneeMemberId();
     if (assignee == null) {
       if (!checked) {
-        return own(item);
+        return own(item, me);
       }
       item.assign(me, defaults.location(me, item.getCatalogItemId()));
     } else if (assignee != me) {
@@ -85,7 +91,7 @@ public class SharedItemAssigner {
     }
     item.check(checked);
     items.flush();
-    return own(item);
+    return own(item, me);
   }
 
   /** 담당자가 있으면 "담당자가 {이름}(으)로 먼저 정해졌어요."(조사는 이름의 끝 글자로 맞춘다), 없으면 "다른 멤버가 먼저 바꿨어요." */
@@ -132,10 +138,10 @@ public class SharedItemAssigner {
                 .query(String.class)
                 .single();
     throw ApiException.conflict(
-        ErrorCode.SHARED_ITEM_ASSIGNEE_CONFLICT, conflictMessage(name), view.apply(own(item)));
+        ErrorCode.SHARED_ITEM_ASSIGNEE_CONFLICT, conflictMessage(name), view.apply(own(item, me)));
   }
 
-  private static OwnItem own(SharedItem item) {
-    return new OwnItem(item, item.getValues());
+  private OwnItem own(SharedItem item, long me) {
+    return purchases.attach(new OwnItem(item, item.getValues()), me);
   }
 }

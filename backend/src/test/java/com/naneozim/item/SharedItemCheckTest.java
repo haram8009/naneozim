@@ -196,7 +196,7 @@ class SharedItemCheckTest {
     assertThat(check(junho, ids.get(1), true, 0L).code()).isEqualTo("OK");
     assertThat(check(minji, ids.get(2), true, 0L).code()).isEqualTo("OK");
 
-    SharedItems.Summary summary = sharedItems.of(trip);
+    SharedItems.Summary summary = sharedItems.of(trip, haram);
 
     assertThat(summary.items())
         .extracting(own -> own.item().getId())

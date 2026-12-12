@@ -5,6 +5,7 @@ import com.naneozim.carriage.application.BagStatuses.BagStatus;
 import com.naneozim.common.error.ApiException;
 import com.naneozim.common.error.ErrorCode;
 import com.naneozim.item.application.OwnItem;
+import com.naneozim.item.application.PurchaseExpenses;
 import com.naneozim.item.domain.SharedItem;
 import com.naneozim.member.application.Membership;
 import jakarta.persistence.EntityManager;
@@ -25,12 +26,19 @@ public class MemberItemsAssembler {
   private final JdbcClient jdbc;
   private final EntityManager em;
   private final BagStatuses bags;
+  private final PurchaseExpenses purchases;
 
-  MemberItemsAssembler(Membership membership, JdbcClient jdbc, EntityManager em, BagStatuses bags) {
+  MemberItemsAssembler(
+      Membership membership,
+      JdbcClient jdbc,
+      EntityManager em,
+      BagStatuses bags,
+      PurchaseExpenses purchases) {
     this.membership = membership;
     this.jdbc = jdbc;
     this.em = em;
     this.bags = bags;
+    this.purchases = purchases;
   }
 
   /**
@@ -39,14 +47,14 @@ public class MemberItemsAssembler {
    */
   @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
   public MemberItems assemble(long tripId, long userId, long memberId) {
-    membership.requireMemberId(tripId, userId);
+    long viewerId = membership.requireMemberId(tripId, userId);
     if (!membership.isActiveMember(memberId, tripId)) {
       throw ApiException.of(ErrorCode.NOT_FOUND);
     }
     Summary summary = summary(tripId, memberId);
     BagStatus bag = bags.byMember(tripId).get(memberId);
     return new MemberItems(
-        sharedItems(tripId, memberId),
+        sharedItems(tripId, memberId, viewerId),
         visibleItems(tripId, memberId),
         summary.privateWeightG(),
         uncheckedRequiredItemNames(tripId, memberId),
@@ -57,7 +65,8 @@ public class MemberItemsAssembler {
   }
 
   /** 그 멤버가 가져가는 공용 짐. 공용 짐의 체크는 모두에게 공개한다(log 12/09 공용 짐 체크 공개). */
-  private List<OwnItem> sharedItems(long tripId, long memberId) {
+  private List<OwnItem> sharedItems(long tripId, long memberId, long viewerId) {
+    var bought = purchases.inTrip(tripId, viewerId);
     return em.createQuery(
             "select s from SharedItem s where s.tripId = :tripId and s.assigneeMemberId = :memberId"
                 + " order by s.id",
@@ -65,7 +74,7 @@ public class MemberItemsAssembler {
         .setParameter("tripId", tripId)
         .setParameter("memberId", memberId)
         .getResultStream()
-        .map(s -> new OwnItem(s, s.getValues()))
+        .map(s -> new OwnItem(s, s.getValues()).withPurchase(bought))
         .toList();
   }
 
