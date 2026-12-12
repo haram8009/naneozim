@@ -20,6 +20,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -77,9 +78,9 @@ public class CarriageCheck {
 
   /**
    * 새 이름의 예상 무게와 판정(api.md carriage-preview). 고치는 중인 짐(excludeItemId)은 개수 합계에서 뺀다. 이름이 짐 이름 규칙(앞뒤
-   * 공백을 지운 1~20자)에 맞지 않으면 400 INVALID_INPUT, 멤버가 아니면 404.
+   * 공백을 지운 1~20자)에 맞지 않으면 400 INVALID_INPUT, 멤버가 아니면 404. 내 짐 목록, 허용량, 규칙을 한 스냅샷에서 읽는다(#172).
    */
-  @Transactional(readOnly = true)
+  @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
   public Preview preview(long tripId, long userId, String name, int quantity, Long excludeItemId) {
     String stripped = ItemService.validName(name);
     List<OwnItem> mine = myItems.list(tripId, userId);
