@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { components } from '@/api/schema'
-import { bagGroupTitle, groupByBag, itemIssue } from '../carriage'
+import { bagGroupTitle, confirmWarningRows, groupByBag, itemIssue } from '../carriage'
 
 type Schemas = components['schemas']
 type Item = Schemas['ItemResponse']
@@ -171,5 +171,72 @@ describe('bagGroupTitle', () => {
   it('위치 고르기는 개수만 쓴다', () => {
     const [group] = groupByBag([item({ location: null })])
     expect(bagGroupTitle(group!)).toEqual({ label: '위치 고르기', count: 1, detail: null })
+  })
+})
+
+describe('confirmWarningRows', () => {
+  function response(
+    items: Schemas['MyItem'][],
+    warnings: Schemas['ConfirmIssue'][],
+    bag: Partial<Schemas['BagSummary']> = {},
+  ): Schemas['MyItemsResponse'] {
+    return {
+      items,
+      baggage: { noFlight: false, cabinAllowanceG: 7000, checkedAllowanceG: 3000, bagWeightG: 0 },
+      bag: { cabinTotalG: 0, checkedTotalG: 0, cabinOverG: 0, checkedOverG: 0, ...bag },
+      confirmedAt: null,
+      confirmBlockers: [],
+      confirmWarnings: warnings,
+    }
+  }
+
+  it('반입 경고는 짐 이름과 줄과 같은 이유로 한 줄씩 둔다', () => {
+    const body = response(
+      [
+        { item: item({ id: 1, name: '보조배터리' }), carriage: battery },
+        {
+          item: item({ id: 2, name: '샴푸' }),
+          carriage: carriage('NEEDS_REVIEW', 'NEEDS_REVIEW', 'NEEDS_REVIEW'),
+        },
+      ],
+      [
+        { type: 'CARRIAGE_FORBIDDEN', itemId: 1 },
+        { type: 'CARRIAGE_NEEDS_REVIEW', itemId: 2 },
+      ],
+    )
+    expect(confirmWarningRows(body)).toEqual([
+      { key: 'item-1', name: '보조배터리', reason: '위탁에 넣을 수 없어요' },
+      { key: 'item-2', name: '샴푸', reason: '확인 필요' },
+    ])
+  })
+
+  it('NT58 NT66 무게 초과는 넘은 가방마다 이름 자리에 기내·위탁, 이유에 넘은 무게를 쓴다', () => {
+    const body = response([], [{ type: 'OVERWEIGHT', itemId: null }], {
+      cabinOverG: 500,
+      checkedOverG: 800,
+    })
+    expect(confirmWarningRows(body)).toEqual([
+      { key: 'over-CABIN', name: '기내', reason: '0.5 kg 넘어요' },
+      { key: 'over-CHECKED', name: '위탁', reason: '0.8 kg 넘어요' },
+    ])
+  })
+
+  it('NT58 한 가방만 넘으면 그 가방만 쓴다', () => {
+    const body = response([], [{ type: 'OVERWEIGHT', itemId: null }], { checkedOverG: 800 })
+    expect(confirmWarningRows(body).map((row) => row.name)).toEqual(['위탁'])
+  })
+
+  it('줄에서 판정을 다시 못 하는 경고도 빼지 않고 경고 종류로 이유를 쓴다', () => {
+    const body = response(
+      [{ item: item({ id: 1, name: '샴푸', location: null }), carriage: battery }],
+      [{ type: 'CARRIAGE_LIMITED', itemId: 1 }],
+    )
+    expect(confirmWarningRows(body)).toEqual([
+      { key: 'item-1', name: '샴푸', reason: '조건이 있어요' },
+    ])
+  })
+
+  it('경고가 없으면 비어 있다', () => {
+    expect(confirmWarningRows(response([], []))).toEqual([])
   })
 })
