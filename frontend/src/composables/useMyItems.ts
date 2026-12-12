@@ -1,34 +1,39 @@
-import { ref, watch, type Ref } from 'vue'
+import { onScopeDispose, ref, watch, type Ref } from 'vue'
 import { api, call } from '@/api/client'
 import type { components } from '@/api/schema'
+import { usePolling } from './usePolling'
 import { useTripErrorHandler } from './useTripErrorHandler'
 
 export type MyItems = components['schemas']['MyItemsResponse']
 
-/** 내 짐 응답. 불러오기 전과 실패했을 때는 null이다. 5초 새로고침은 S8에서 붙인다. */
-export function useMyItems(tripId: Ref<number>) {
+/**
+ * 내 짐 응답. 불러오기 전과 처음 불러오다 실패했을 때는 null이다. poll이면 보이는 동안 5초마다 다시 부른다(S9).
+ * 폼 화면은 고치는 내용을 덮지 않게 다시 부르지 않는다(ADR 0005, fe_log 12/13).
+ */
+export function useMyItems(tripId: Ref<number>, { poll = false } = {}) {
   const myItems = ref<MyItems | null>(null)
   const handleError = useTripErrorHandler()
 
-  // 다른 방으로 옮기면 앞 방 응답은 버린다(useTripHome과 같다).
-  watch(
-    tripId,
-    async (id, _, onCleanup) => {
-      let active = true
-      onCleanup(() => {
-        active = false
-      })
-      myItems.value = null
-      try {
-        const response = await call(
-          api.GET('/trips/{tripId}/me/items', { params: { path: { tripId: id } } }),
-        )
-        if (active && id === tripId.value) myItems.value = response
-      } catch (error) {
-        if (active && id === tripId.value) handleError(error)
-      }
-    },
-    { immediate: true },
-  )
+  // useTripHome과 같다. 다른 방으로 옮기면 앞 방 응답은 버리고, 같은 방에서 겹치면
+  // 마지막으로 보낸 요청의 응답만 쓴다(#152). keep이면 보이는 내용을 두고 다시 부른다.
+  let latest = 0
+  onScopeDispose(() => {
+    latest += 1
+  })
+  async function load(id: number, keep = false) {
+    const request = ++latest
+    if (!keep) myItems.value = null
+    try {
+      const response = await call(
+        api.GET('/trips/{tripId}/me/items', { params: { path: { tripId: id } } }),
+      )
+      if (request === latest && id === tripId.value) myItems.value = response
+    } catch (error) {
+      if (request === latest && id === tripId.value) handleError(error)
+    }
+  }
+
+  watch(tripId, (id) => load(id), { immediate: true })
+  if (poll) usePolling(() => load(tripId.value, true))
   return { myItems }
 }

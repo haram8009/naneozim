@@ -27,7 +27,7 @@ const route = useRoute()
 const toast = useToastStore()
 const handleError = useTripErrorHandler()
 const tripId = computed(() => Number(route.params.tripId))
-const { home, reload } = useTripHome(tripId, { recordVisit: true })
+const { home, reload } = useTripHome(tripId, { recordVisit: true, poll: true })
 
 /** 담당자를 고르는 짐. 'pick'은 담당자 선택 시트, 'clear'는 담당 비우기 확인 시트. */
 const assigning = ref<{ item: Item; step: 'pick' | 'clear' } | null>(null)
