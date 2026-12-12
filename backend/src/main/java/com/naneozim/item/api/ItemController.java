@@ -1,8 +1,10 @@
 package com.naneozim.item.api;
 
 import com.naneozim.common.security.LoginUser;
+import com.naneozim.item.application.ItemChecker;
 import com.naneozim.item.application.ItemService;
 import com.naneozim.item.application.ItemUpdater;
+import com.naneozim.item.application.SharedItemAssigner;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -19,10 +21,15 @@ class ItemController {
 
   private final ItemService items;
   private final ItemUpdater updater;
+  private final SharedItemAssigner assigner;
+  private final ItemChecker checker;
 
-  ItemController(ItemService items, ItemUpdater updater) {
+  ItemController(
+      ItemService items, ItemUpdater updater, SharedItemAssigner assigner, ItemChecker checker) {
     this.items = items;
     this.updater = updater;
+    this.assigner = assigner;
+    this.checker = checker;
   }
 
   @PostMapping("/trips/{tripId}/items")
@@ -53,5 +60,34 @@ class ItemController {
       @PathVariable long tripId,
       @PathVariable long itemId) {
     items.delete(tripId, user.userId(), itemId);
+  }
+
+  /** 공용 짐 담당자 정하기(S6, NT30, NT31, NT33). 409의 latest는 부른 사람이 보는 지금 짐이다. */
+  @PostMapping("/trips/{tripId}/items/{itemId}/assignee")
+  ItemResponse assign(
+      @AuthenticationPrincipal LoginUser user,
+      @PathVariable long tripId,
+      @PathVariable long itemId,
+      @Valid @RequestBody AssignItemRequest body) {
+    return ItemResponse.of(
+        assigner.assign(
+            tripId,
+            user.userId(),
+            itemId,
+            body.assigneeMemberId(),
+            body.version(),
+            ItemResponse::of));
+  }
+
+  /** 짐 체크(S8, NT37). 공용 짐은 ItemChecker.checkShared(#21). */
+  @PostMapping("/trips/{tripId}/items/{itemId}/check")
+  ItemResponse check(
+      @AuthenticationPrincipal LoginUser user,
+      @PathVariable long tripId,
+      @PathVariable long itemId,
+      @Valid @RequestBody CheckItemRequest body) {
+    return ItemResponse.of(
+        checker.check(
+            tripId, user.userId(), itemId, body.checked(), body.version(), ItemResponse::of));
   }
 }

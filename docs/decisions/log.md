@@ -294,6 +294,18 @@ naneozim에서 정한 것을 날짜순으로 모은 곳이다. **제품·화면 
 | 항공편 없음 안내 문구 | 수하물 허용량(1122:7804)의 '위험 물품 검사와 가방 막대는 보이지 않아요.'를 GLOSSARY에 맞춰 '반입 검사와 가방 막대는 보이지 않아요.'로 쓴다 | `BaggageView.vue` |
 | 다른 멤버의 짐 · 없는 멤버 | `GET /trips/{t}/members/{memberId}/items`에서 `memberId`가 그 방의 나가지 않은 멤버가 아니면(없는 ID, 다른 방, 나간 멤버) 404 `NOT_FOUND`. 멤버가 아닌 방은 그보다 먼저 404 `TRIP_NOT_FOUND`. 자기 `memberId`도 막지 않고 다른 멤버와 같은 규칙으로 응답한다. 명세와 `ErrorCode`는 바꾸지 않는다 | [api.md](../plan/api.md), GitHub #26 |
 | 짐 입력 상한 | 수량·무게 상한 없음. 무게 합계(무게×수량)는 bigint로 세고 int 최댓값에서 자른다 | api.md |
+| 담당자 정하기 세부 | 지금 담당자와 같은 사람(미정이면 `null`)을 고르면 `version`이 오래돼도 바꾸지 않고 200. 담당자 이름이 한글로 끝나지 않으면 409 message의 조사는 '(으)로'. 담당자가 바뀔 때 위치는 지금은 늘 위탁이고, 위탁 0kg이면 기내는 #28, 위험 품목이면 비우기와 확정 다시 계산은 #30에서 덧붙인다(기본 목록과 같은 순서) | `SharedItemAssigner`, GitHub #21, #28, #30 |
+| 짐 체크 400 | `checkItem`에 400 `INVALID_INPUT`을 더한다. `checked`가 없거나 형식이 틀리면, 공용 짐인데 `version`이 없으면 400이다. 다른 짐 operation과 같다 | [openapi.yaml](../../backend/openapi.yaml), [api.md](../plan/api.md), GitHub #32 |
+| 개인 짐 체크와 version | 개인 짐 체크는 필수 짐의 내 값처럼 `version`을 올리지 않고 `checked`만 바꾼다. 수정은 `checked`를 바꾸지 않아 잃는 값이 없고, 열어 둔 수정 화면이 자기 체크 때문에 409가 되지 않게 한다. 공용 짐 체크는 담당 경쟁을 막으려고 `version`을 올린다 | [api.md](../plan/api.md), GitHub #32 |
+| [BE] #28 범위 | 허용량 저장(`PUT /me/baggage`), `member_baggage`, 가방 남은 정도 계산과 멤버별 허용량·남은 정도 조회까지 하고 `Refs #28`로 둔다. 홈 `bagRemainingPercent`·다른 멤버의 짐 `baggage`는 #22·#32가 main에 들어간 뒤 후속 PR(`Closes #28`)에서 붙인다. 위탁·기내 짐 합계는 #30이 다시 쓰도록 `carriage`의 따로 부를 수 있는 조회로 둔다 | open.md에서 옮김, GitHub #28 |
+
+## 2026-12-12
+
+| 항목 | 결정 | 반영한 곳 |
+|---|---|---|
+| 바뀐 값이 없는 짐 수정 | 바뀐 값이 없는 PATCH는 200과 현재 값을 주고 `version`을 올리지 않는다. 클라이언트는 응답의 `version`을 쓴다 | [api.md](../plan/api.md) |
+| 담당자 정하기 세부 | 지금 담당자와 같은 사람(미정이면 `null`)을 고르면 `version`이 오래돼도 바꾸지 않고 200. 담당자 이름이 한글로 끝나지 않으면 409 message의 조사는 '(으)로' | `SharedItemAssigner`, GitHub #21 |
+| 공용 짐 체크 세부 | `POST …/items/{id}/check` 매핑은 #32가 하나로 만들고, 공용 짐이면 #21의 `SharedItemAssigner.check`를 부른다. NT76·NT77의 HTTP 동시 요청 테스트는 주소가 붙을 때 #32에서 다시 돌린다. 미정인 공용 짐의 체크 해제는 바꾸지 않고 200. 공용 짐에 `version`이 없으면 400 `INVALID_INPUT`(명세의 400은 #32가 더한다) | `SharedItemAssigner`, GitHub #21, #32 |
 
 ## 기술 결정 (ADR)
 
