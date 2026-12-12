@@ -17,6 +17,7 @@ vi.mock('@/router/goToLogin', () => ({ goToLogin: vi.fn<(path: string) => void>(
 
 /** 서울 2026-12-03(목) 아침. 날짜만 가짜로 두어 MSW와 화면의 타이머는 그대로 돈다. */
 const setToday = (date: string) => vi.setSystemTime(new Date(`${date}T09:00:00+09:00`))
+const DRAFT_KEY = 'naneozim:trip-create-draft'
 
 let wrapper: VueWrapper | undefined
 beforeEach(() => {
@@ -25,14 +26,16 @@ beforeEach(() => {
 })
 afterEach(() => {
   wrapper?.unmount()
+  window.sessionStorage.removeItem(DRAFT_KEY)
   vi.useRealTimers()
   vi.mocked(goToLogin).mockClear()
 })
 
-async function open() {
+async function open(path = '/trips/new') {
+  wrapper?.unmount()
   const router = createAppRouter(createMemoryHistory())
   wrapper = mount(App, { global: { plugins: [createPinia(), router] }, attachTo: document.body })
-  await router.push('/trips/new')
+  await router.push(path)
   await router.isReady()
   await flushPromises()
   return { router, w: wrapper }
@@ -75,6 +78,20 @@ function capturePost(
     }),
   )
   return bodies
+}
+
+function loginRequired() {
+  return HttpResponse.json(
+    { code: 'UNAUTHENTICATED', message: '로그인해 주세요.' } satisfies ErrorResponse,
+    { status: 401 },
+  )
+}
+
+async function startLogin() {
+  const { w } = await open()
+  await fill(w)
+  await submit(w).trigger('click')
+  await vi.waitFor(() => expect(goToLogin).toHaveBeenCalledWith('/trips/new'))
 }
 
 describe('여행방 만들기', () => {
@@ -193,17 +210,77 @@ describe('여행방 만들기', () => {
     expect(submit(w).attributes('disabled')).toBeUndefined()
   })
 
-  it('로그인하지 않았으면 이 화면으로 돌아오게 로그인으로 보낸다', async () => {
+  it.each([
+    { result: '성공', path: '/trips/new', toast: '' },
+    { result: '취소', path: '/trips/new', toast: '' },
+    {
+      result: '실패',
+      path: '/?loginError',
+      toast: '카카오 로그인에 실패했어요. 다시 시도해 주세요.',
+    },
+  ])(
+    'NT80 카카오 로그인 $result 후 입력을 복원하고 새 요청을 보내지 않는다',
+    async ({ path, toast }) => {
+      const bodies = capturePost(loginRequired)
+      server.use(http.get('*/api/me', loginRequired))
+      await startLogin()
+
+      const { router, w } = await open(path)
+      expect(router.currentRoute.value.fullPath).toBe('/trips/new')
+      expect(input(w, '어디로 가나요?').element.value).toBe('  도쿄 ')
+      expect(radio(w, '국제').element.checked).toBe(true)
+      expect(input(w, '여행방에서 쓸 내 이름').element.value).toBe(' 시온')
+      expect(w.get('button[aria-expanded]').text()).toContain('12/3')
+      expect(w.get('button[aria-expanded]').text()).toContain('12/6')
+      expect(submit(w).attributes('disabled')).toBeUndefined()
+      expect(bodies).toHaveLength(1)
+      expect(goToLogin).toHaveBeenCalledTimes(1)
+      expect(w.get('[role="status"]').text()).toBe(toast)
+    },
+  )
+
+  it('NT80 다시 눌러 방을 만들고 생성 성공 후 다음 폼을 빈 상태로 연다', async () => {
+    const initialBodies = capturePost(loginRequired)
+    await startLogin()
+
+    const bodies = capturePost()
+    const { router, w } = await open()
+    await submit(w).trigger('click')
+    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/trips/7'))
+    expect(bodies).toEqual(initialBodies)
+    await router.push('/trips/new')
+    expect(input(w, '어디로 가나요?').element.value).toBe('')
+    expect(submit(w).attributes('disabled')).toBeDefined()
+    expect(window.sessionStorage.getItem(DRAFT_KEY)).toBeNull()
+  })
+
+  it('NT80 생성에 실패한 뒤 새로고침해도 고친 입력을 복원한다', async () => {
+    capturePost(loginRequired)
+    await startLogin()
     capturePost(() =>
       HttpResponse.json(
-        { code: 'UNAUTHENTICATED', message: '로그인해 주세요.' } satisfies ErrorResponse,
-        { status: 401 },
+        { code: 'INVALID_INPUT', message: '입력을 확인해 주세요.' },
+        { status: 400 },
       ),
     )
     const { w } = await open()
-    await fill(w)
+    await input(w, '여행방에서 쓸 내 이름').setValue('하람')
     await submit(w).trigger('click')
-    await flushPromises()
-    expect(goToLogin).toHaveBeenCalledWith('/trips/new')
+    await vi.waitFor(() => expect(w.get('[role="status"]').text()).toBe('입력을 확인해 주세요.'))
+
+    const { w: reloaded } = await open()
+    expect(input(reloaded, '여행방에서 쓸 내 이름').element.value).toBe('하람')
+    expect(input(reloaded, '어디로 가나요?').element.value).toBe('  도쿄 ')
+  })
+
+  it('NT80 로그인 중 자정이 지나면 날짜를 복원하고 출발일 수정을 기다린다', async () => {
+    const bodies = capturePost(loginRequired)
+    await startLogin()
+
+    setToday('2026-12-04')
+    const { w } = await open()
+    expect(w.text()).toContain('출발일은 오늘이나 이후여야 해요')
+    expect(submit(w).attributes('disabled')).toBeDefined()
+    expect(bodies).toHaveLength(1)
   })
 })

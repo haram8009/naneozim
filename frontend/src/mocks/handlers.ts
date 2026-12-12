@@ -159,6 +159,7 @@ export const handlers = [
   http.get('*/api/trips/:tripId', ({ params }) =>
     HttpResponse.json(mockTripHome(Number(params.tripId))),
   ),
+  http.post('*/api/trips/:tripId/visits', () => new HttpResponse(null, { status: 204 })),
   http.get('*/api/trips/:tripId/me/items', () => HttpResponse.json(mockMyItems())),
   // 짐 만들기: 보낸 칸으로 새 짐을 돌려준다. 가짜 응답은 저장하지 않아 목록은 그대로다.
   http.post<{ tripId: string }, components['schemas']['CreateItemRequest']>(
@@ -178,6 +179,8 @@ export const handlers = [
           location: body.location ?? 'CHECKED',
           // 담당자를 고르지 않은 공용 짐은 미정이다.
           assigneeMemberId: body.assigneeMemberId ?? null,
+          // 개인 짐은 보낸 공개 여부, 보내지 않으면 비공개다.
+          visible: body.category === 'PERSONAL' ? (body.visible ?? false) : null,
           checked: false,
           version: 0,
         } satisfies Item,
@@ -200,6 +203,8 @@ export const handlers = [
         ...found,
         ...changes,
         ...(reassigned && { checked: false, location: 'CHECKED' }),
+        // 필수로 바꾸면 공개 여부는 개인 짐에만 있어 비운다.
+        ...(changes.category === 'REQUIRED' && { visible: null }),
         version: version + 1,
       } satisfies Item)
     },
