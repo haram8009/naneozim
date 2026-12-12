@@ -50,6 +50,15 @@ function radio(w: VueWrapper, label: string) {
     .get<HTMLInputElement>('input')
 }
 
+/** '누가 가져갈까요?' 줄. 이름이 든 줄의 라디오(줄 글자 앞에 아바타 글자가 붙는다). */
+function assignee(w: VueWrapper, name: string) {
+  return w
+    .get('[role="radiogroup"]')
+    .findAll('label')
+    .find((l) => l.text().includes(name))!
+    .get<HTMLInputElement>('input')
+}
+
 function button(w: VueWrapper, text: string) {
   return w.findAll('button').find((b) => b.text() === text)
 }
@@ -440,5 +449,74 @@ describe('#149 공용 짐 편집 대상 전환', () => {
     expect(router.currentRoute.value.fullPath).toBe('/trips/42/shared-items/3')
     expect(field(wrapper, '무엇을 가져가나요?').element.value).toBe('110V 어댑터')
     expect(wrapper.get('[role="status"]').text()).toBe('')
+  })
+})
+
+describe('공용 짐 수정 · 누가 가져갈까요?', () => {
+  it('지금 담당자를 고른 채 멤버마다 가져갈 공용 짐 수를 보인다', async () => {
+    const { wrapper } = await open()
+    const group = wrapper.get('[role="radiogroup"]')
+    expect(wrapper.get(`#${group.attributes('aria-labelledby')}`).text()).toBe('누가 가져갈까요?')
+    expect(assignee(wrapper, '하람').element.checked).toBe(true)
+    expect(group.text()).toContain('아직 미정가져갈 사람 없이 둬요')
+    expect(group.text()).toContain('시온 (나)가져갈 공용 짐 2개')
+    expect(group.text()).toContain('하람가져갈 공용 짐 1개')
+  })
+
+  it('NT30 담당자만 바꾸면 담당자만 version과 함께 보낸다', async () => {
+    const bodies = capturePatch()
+    const { router, wrapper } = await open()
+    await assignee(wrapper, '민지').setValue(true)
+    await button(wrapper, '저장하기')!.trigger('click')
+    await flushPromises()
+    expect(bodies).toEqual([{ version: 0, assigneeMemberId: 3 }])
+    expect(router.currentRoute.value.fullPath).toBe('/trips/42')
+  })
+
+  it('아직 미정을 고르고 저장하면 묻지 않고 담당을 비운다', async () => {
+    const bodies = capturePatch()
+    const { router, wrapper } = await open()
+    await assignee(wrapper, '아직 미정').setValue(true)
+    await button(wrapper, '저장하기')!.trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+    expect(bodies).toEqual([{ version: 0, assigneeMemberId: null }])
+    expect(router.currentRoute.value.fullPath).toBe('/trips/42')
+  })
+
+  it('다른 사람을 골랐다가 지금 담당자로 되돌리면 담당자를 보내지 않는다', async () => {
+    const bodies = capturePatch()
+    const { wrapper } = await open()
+    await assignee(wrapper, '민지').setValue(true)
+    await assignee(wrapper, '하람').setValue(true)
+    await field(wrapper, '무엇을 가져가나요?').setValue('드라이기')
+    await button(wrapper, '저장하기')!.trigger('click')
+    await flushPromises()
+    expect(bodies).toEqual([{ version: 0, name: '드라이기' }])
+  })
+
+  it('이름과 담당자를 함께 바꾸면 한 번에 보낸다', async () => {
+    const bodies = capturePatch()
+    const { wrapper } = await open()
+    await field(wrapper, '무엇을 가져가나요?').setValue('드라이기')
+    await assignee(wrapper, '시온').setValue(true)
+    await button(wrapper, '저장하기')!.trigger('click')
+    await flushPromises()
+    expect(bodies).toEqual([{ version: 0, name: '드라이기', assigneeMemberId: 1 }])
+  })
+
+  it('다른 멤버가 먼저 담당자를 바꿨으면 최신 담당자로 다시 고른다', async () => {
+    const latest: Item = { ...mockTripHome(42).sharedItems[3]!, assigneeMemberId: 4, version: 2 }
+    patchFails(409, {
+      code: 'ITEM_VERSION_CONFLICT',
+      message: '다른 멤버가 먼저 바꿨어요.',
+      latest,
+    })
+    const { wrapper } = await open()
+    await assignee(wrapper, '민지').setValue(true)
+    await button(wrapper, '저장하기')!.trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[role="status"]').text()).toBe('다른 멤버가 먼저 바꿨어요.')
+    expect(assignee(wrapper, '준호').element.checked).toBe(true)
   })
 })

@@ -21,6 +21,7 @@ const props = defineProps<{
   myMemberId: number
   tripId: number
 }>()
+const emit = defineEmits<{ assign: [item: Item] }>()
 
 const expanded = ref(false)
 
@@ -72,6 +73,7 @@ const checkedAssignees = computed(() => {
         :item="item"
         :assignee="assigneeOf(item)"
         :trip-id="tripId"
+        @assign="emit('assign', item)"
       />
     </ul>
     <template v-if="checked.length > 0">
@@ -103,6 +105,7 @@ const checkedAssignees = computed(() => {
             :item="item"
             :assignee="assigneeOf(item)"
             :trip-id="tripId"
+            @assign="emit('assign', item)"
           />
         </template>
       </ul>

@@ -186,13 +186,39 @@ export const handlers = [
     },
   ),
   // 짐 고치기: 보낸 칸을 덮고 version을 올린다. 가짜 응답은 저장하지 않아 목록은 그대로다.
+  // 공용 짐의 담당자가 바뀌면 체크를 풀고 위치를 새 담당자의 기본값(지금은 위탁)으로 둔다.
   http.patch<{ tripId: string; itemId: string }, components['schemas']['UpdateItemRequest']>(
     '*/api/trips/:tripId/items/:itemId',
     async ({ params, request }) => {
       const found = findMockItem(params.tripId, params.itemId)
       if (!found) return itemNotFound()
       const { version, ...changes } = await request.json()
-      return HttpResponse.json({ ...found, ...changes, version: version + 1 } satisfies Item)
+      const reassigned =
+        changes.assigneeMemberId !== undefined &&
+        changes.assigneeMemberId !== found.assigneeMemberId
+      return HttpResponse.json({
+        ...found,
+        ...changes,
+        ...(reassigned && { checked: false, location: 'CHECKED' }),
+        version: version + 1,
+      } satisfies Item)
+    },
+  ),
+  // 담당자 정하기: 담당자를 바꾸고 체크를 풀고 위치를 새 담당자의 기본값(지금은 위탁)으로 두고
+  // version을 올린다. 가짜 응답은 저장하지 않아 홈은 그대로다.
+  http.post<{ tripId: string; itemId: string }, components['schemas']['AssignItemRequest']>(
+    '*/api/trips/:tripId/items/:itemId/assignee',
+    async ({ params, request }) => {
+      const found = findMockItem(params.tripId, params.itemId)
+      if (!found) return itemNotFound()
+      const { assigneeMemberId, version } = await request.json()
+      const changed = assigneeMemberId !== found.assigneeMemberId
+      return HttpResponse.json({
+        ...found,
+        assigneeMemberId,
+        ...(changed && { checked: false, location: 'CHECKED' }),
+        version: version + 1,
+      } satisfies Item)
     },
   ),
   // 허용량 저장: 보낸 값을 돌려준다. 항공편 없음이면 허용량은 null, 가방 무게는 없으면 0.
