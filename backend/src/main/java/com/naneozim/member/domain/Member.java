@@ -48,6 +48,15 @@ public class Member {
 
   protected Member() {}
 
+  /** 지금 참여하고 지금 방을 연 멤버. 이름은 앞뒤 공백을 지운 1~10자여야 한다(부르는 쪽이 검사). */
+  public Member(long tripId, long userId, String name) {
+    this.tripId = tripId;
+    this.userId = userId;
+    this.name = name;
+    this.joinedAt = Instant.now();
+    this.lastOpenedAt = joinedAt;
+  }
+
   public Long getId() {
     return id;
   }
