@@ -46,3 +46,12 @@ export const IssueDanger: Story = {
 export const IssueWarn: Story = {
   args: { tripId: 42, item: items[5]!, issue: { text: '조건이 있어요', tone: 'warn' } },
 }
+
+/** 금지 + 바로 고치는 버튼('기내로') */
+export const IssueWithFix: Story = {
+  args: {
+    tripId: 42,
+    item: { ...items[5]!, location: 'CHECKED' },
+    issue: { text: '위탁에 넣을 수 없어요', tone: 'danger', fixTo: 'CABIN' },
+  },
+}

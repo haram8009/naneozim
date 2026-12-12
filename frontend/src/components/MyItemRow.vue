@@ -9,19 +9,38 @@ import ItemCheckBox from './ItemCheckBox.vue'
 type Item = components['schemas']['ItemResponse']
 
 const CATEGORY_LABELS = { SHARED: '공용', REQUIRED: '필수', PERSONAL: null } as const
+/** 바로 고치는 버튼 글자. 옮길 곳은 기내나 몸에 지님뿐이다(log 12/13). */
+const FIX_LABELS = { CABIN: '기내로', CHECKED: '위탁으로', ON_BODY: '몸에 지님으로' } as const
 
 /**
  * 내 짐 목록의 한 줄. 상자 · 이름 · 보조 글씨. 상자를 누르면 check로 바꿀 값을 알린다(S8).
  * 보조 글씨는 종류별 보기에서 '위치 · 무게', 가방별 보기(`by="bag"`)에서 '분류 · 무게'(개인 짐은 무게만,
  * Figma 1127:5098)이고, 반입 문제(`issue`)가 있으면 그 자리에 문제를 보인다(log 12/13).
+ * 금지 문제에 옮길 곳(`issue.fixTo`)이 있으면 문구 옆 '기내로' 버튼이 `move`를 보낸다(Figma 1127:4922).
  * 줄을 누르면 짐 수정이 열린다(log 12/03 '내 짐 짧게 누르기'). 공용 짐은 공용 짐 수정이 열리고
- * 내 짐으로 돌아온다(log 12/10 '내 짐의 공용 짐 줄').
+ * 내 짐으로 돌아온다(log 12/10 '내 짐의 공용 짐 줄'). 버튼을 링크 밖에 두려고 링크는 이름에만 걸고
+ * 글자 칸 전체로 누르는 영역을 넓힌다.
  */
 const props = withDefaults(
-  defineProps<{ item: Item; tripId: number; issue?: ItemIssue | null; by?: 'category' | 'bag' }>(),
-  { issue: null, by: 'category' },
+  defineProps<{
+    item: Item
+    tripId: number
+    issue?: ItemIssue | null
+    by?: 'category' | 'bag'
+    /** 옮기는 요청 중이면 버튼을 잠근다 */
+    moving?: boolean
+  }>(),
+  { issue: null, by: 'category', moving: false },
 )
-const emit = defineEmits<{ check: [checked: boolean] }>()
+const emit = defineEmits<{
+  check: [checked: boolean]
+  move: [location: NonNullable<Item['location']>]
+}>()
+
+function move() {
+  const location = props.issue?.fixTo
+  if (location) emit('move', location)
+}
 
 const to = computed(() => {
   const params = { tripId: props.tripId, itemId: props.item.id }
@@ -42,21 +61,34 @@ const sub = computed(() => {
 <template>
   <li class="flex min-h-16 items-center gap-3 py-2">
     <ItemCheckBox :checked="item.checked" :label="item.name" @change="emit('check', $event)" />
-    <RouterLink :to="to" class="flex min-h-11 min-w-0 flex-1 flex-col justify-center">
-      <span
-        class="text-16 font-bold wrap-break-word"
+    <div class="relative flex min-h-11 min-w-0 flex-1 flex-col justify-center">
+      <RouterLink
+        :to="to"
+        class="text-16 font-bold wrap-break-word after:absolute after:inset-0"
         :class="item.checked ? 'text-muted' : 'text-ink'"
       >
         {{ item.name }}
-      </span>
+      </RouterLink>
       <span
         v-if="issue"
-        class="text-14"
+        class="flex items-center gap-1.5 text-14"
         :class="issue.tone === 'danger' ? 'text-danger' : 'text-warn'"
       >
         {{ issue.text }}
+        <button
+          v-if="issue.fixTo"
+          type="button"
+          class="relative -my-3 flex min-h-11 items-center disabled:opacity-50"
+          :aria-label="`${item.name} ${FIX_LABELS[issue.fixTo]} 옮기기`"
+          :disabled="moving"
+          @click="move"
+        >
+          <span class="rounded-pill bg-surface px-2 py-0.5 text-12 font-bold text-ink-2">
+            {{ FIX_LABELS[issue.fixTo] }}
+          </span>
+        </button>
       </span>
       <span v-else-if="sub" class="text-14 text-muted">{{ sub }}</span>
-    </RouterLink>
+    </div>
   </li>
 </template>

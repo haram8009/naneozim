@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import plus from '@/assets/icons/plus.svg'
 import AppIcon from '@/components/AppIcon.vue'
+import { ApiError, api, call } from '@/api/client'
 import type { components } from '@/api/schema'
 import MyBagCard from '@/components/MyBagCard.vue'
 import MyItemRow from '@/components/MyItemRow.vue'
@@ -10,6 +11,8 @@ import MyItemsViewSwitch from '@/components/MyItemsViewSwitch.vue'
 import ProgressBar from '@/components/ProgressBar.vue'
 import { useItemCheck } from '@/composables/useItemCheck'
 import { useMyItems } from '@/composables/useMyItems'
+import { useTripErrorHandler } from '@/composables/useTripErrorHandler'
+import { useToastStore } from '@/stores/useToastStore'
 import { bagGroupTitle, groupByBag, itemIssue, type ItemIssue } from '@/utils/carriage'
 import { floorPercent } from '@/utils/format'
 
@@ -25,12 +28,15 @@ const groups: { category: Category; label: string }[] = [
 /**
  * 내 짐 · 종류별(Figma 1127:4922). 불러오는 동안은 비워 둔다(log 12/10).
  * 가방별 보기(1127:5098)는 기내 · 위탁 · 몸에 지님으로 묶고 위치 없는 짐은 따로 둔다(log 12/13).
- * 꾹 누르기 안내 줄과 끌어 옮기기는 #165, '목록 확정'은 S19(log 12/10). 상자를 누르면 체크한다(S8).
+ * 금지 줄의 '기내로'는 그 위치로 옮기고 다시 부른다. '목록 확정'은 S19 다음 PR.
+ * 꾹 누르기 안내 줄과 끌어 옮기기는 #165(log 12/10). 상자를 누르면 체크한다(S8).
  */
 const route = useRoute()
 const tripId = computed(() => Number(route.params.tripId))
 const { myItems, reload } = useMyItems(tripId, { poll: true })
 const { shown, toggle } = useItemCheck(tripId, reload)
+const toast = useToastStore()
+const handleError = useTripErrorHandler()
 
 /** 누른 값을 반영한 내 짐. 진행률과 목록은 이 값으로 그린다. */
 const items = computed(() => (myItems.value?.items ?? []).map(({ item }) => shown(item)))
@@ -51,6 +57,32 @@ const issues = computed(() => {
     response.items.map((entry) => [entry.item.id, itemIssue(entry, response.confirmBlockers)]),
   )
 })
+
+/** '기내로'를 누르는 중인 짐. 요청을 겹쳐 보내지 않는다. */
+const movingId = ref<number | null>(null)
+
+/** '기내로'. 짐이 먼저 바뀌었거나 사라졌으면 서버 문구를 띄우고 다시 불러 최신 줄을 보인다. */
+async function move(item: Item, location: NonNullable<Item['location']>) {
+  if (movingId.value !== null) return
+  movingId.value = item.id
+  try {
+    await call(
+      api.PATCH('/trips/{tripId}/items/{itemId}', {
+        params: { path: { tripId: tripId.value, itemId: item.id } },
+        body: { version: item.version, location },
+      }),
+    )
+  } catch (error) {
+    const stale =
+      error instanceof ApiError &&
+      (error.code === 'ITEM_VERSION_CONFLICT' || error.code === 'ITEM_NOT_FOUND')
+    if (stale) toast.show(error.message)
+    else handleError(error)
+  } finally {
+    movingId.value = null
+  }
+  await reload()
+}
 
 /** 지금 보기의 묶음. 짐이 있는 묶음만 둔다. */
 const sections = computed<
@@ -126,7 +158,9 @@ const sections = computed<
           :trip-id="tripId"
           :issue="issues.get(item.id)"
           :by="view"
+          :moving="movingId !== null"
           @check="toggle(item, $event)"
+          @move="(location) => move(item, location)"
         />
       </ul>
     </section>
