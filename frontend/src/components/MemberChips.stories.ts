@@ -64,3 +64,11 @@ export const ReadonlyShareMembers = story({
   modelValue: [1, 2, 3, 4],
   readonly: true,
 })
+
+/** 나눌 사람이 한 명만 남음: 그 칩은 뺄 수 없다(log 12/13) */
+export const LastShareMember = story({
+  legend: '나눌 사람',
+  summary: '1명, 1명당 40,000원',
+  members: four,
+  modelValue: [2],
+})

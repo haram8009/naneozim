@@ -32,6 +32,18 @@ afterEach(() => {
 })
 
 describe('MemberChips', () => {
+  it('요약을 주면 줄 제목 뒤에 이어 보인다', () => {
+    const wrapper = mount(MemberChips, {
+      props: {
+        legend: '나눌 사람',
+        summary: '2명, 1명당 20,000원',
+        members,
+        modelValue: [1, 2],
+      },
+    })
+    expect(wrapper.get('legend').text()).toBe('나눌 사람 · 2명, 1명당 20,000원')
+  })
+
   it('하나 고르기는 라디오로 그리고 누른 사람을 고른다', async () => {
     const wrapper = mount(MemberChips, {
       attachTo: document.body,
