@@ -3,6 +3,7 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia } from 'pinia'
 import { createMemoryHistory } from 'vue-router'
 import { delay, http, HttpResponse } from 'msw'
+import { deferred } from '@/__tests__/deferred'
 import App from '@/App.vue'
 import type { components } from '@/api/schema'
 import { createAppRouter } from '@/router'
@@ -344,5 +345,100 @@ describe('공용 짐 삭제', () => {
     const { wrapper } = await open()
     expect(button(wrapper, '저장하기')).toBeDefined()
     expect(button(wrapper, '공용 짐 삭제')).toBeUndefined()
+  })
+})
+
+describe('#149 공용 짐 편집 대상 전환', () => {
+  it('같은 방의 다른 짐을 열면 이전 삭제 확인을 닫고 새 짐만 삭제한다', async () => {
+    const paths: string[] = []
+    server.use(
+      http.delete('*/api/trips/:tripId/items/:itemId', ({ request }) => {
+        paths.push(new URL(request.url).pathname)
+        return new HttpResponse(null, { status: 204 })
+      }),
+    )
+    const { router, wrapper } = await open()
+    await button(wrapper, '공용 짐 삭제')!.trigger('click')
+    await router.push('/trips/42/shared-items/3')
+    await flushPromises()
+
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+    await button(wrapper, '공용 짐 삭제')!.trigger('click')
+    await button(wrapper, '지우기')!.trigger('click')
+    await flushPromises()
+    expect(paths).toEqual(['/api/trips/42/items/3'])
+  })
+
+  it('다른 방으로 이동한 뒤 이전 삭제에 성공해도 현재 편집 화면에 남는다', async () => {
+    const requested = deferred()
+    const respond = deferred()
+    server.use(
+      http.delete('*/api/trips/42/items/4', async () => {
+        requested.resolve()
+        await respond.promise
+        return new HttpResponse(null, { status: 204 })
+      }),
+    )
+    const { router, wrapper } = await open()
+    await button(wrapper, '공용 짐 삭제')!.trigger('click')
+    await button(wrapper, '지우기')!.trigger('click')
+    await requested.promise
+    await router.push('/trips/43/shared-items/3')
+    await flushPromises()
+
+    respond.resolve()
+    await flushPromises()
+
+    expect(router.currentRoute.value.fullPath).toBe('/trips/43/shared-items/3')
+    expect(field(wrapper, '무엇을 가져가나요?').element.value).toBe('110V 어댑터')
+  })
+
+  it('같은 짐에서 돌아갈 목록 쿼리만 바꾸면 작성 중인 이름을 유지한다', async () => {
+    const { router, wrapper } = await open()
+    await field(wrapper, '무엇을 가져가나요?').setValue('작성 중인 이름')
+    await router.push('/trips/42/shared-items/4?from=my-items')
+    await flushPromises()
+
+    expect(field(wrapper, '무엇을 가져가나요?').element.value).toBe('작성 중인 이름')
+  })
+
+  it('같은 공용 짐 주소 끝에 슬래시가 붙어도 작성 중인 값을 저장한다', async () => {
+    const bodies = capturePatch()
+    const { router, wrapper } = await open()
+    await field(wrapper, '무엇을 가져가나요?').setValue('작성 중인 이름')
+    await router.push('/trips/42/shared-items/4/?from=my-items')
+    await button(wrapper, '저장하기')!.trigger('click')
+    await flushPromises()
+
+    expect(bodies).toEqual([{ version: 0, name: '작성 중인 이름' }])
+  })
+
+  it('이전 공용 짐 화면의 늦은 조회 오류가 현재 화면을 벗어나게 하지 않는다', async () => {
+    const requested = deferred()
+    const respond = deferred()
+    let first = true
+    server.use(
+      http.get('*/api/trips/42', async () => {
+        if (!first) return HttpResponse.json(mockTripHome(42))
+        first = false
+        requested.resolve()
+        await respond.promise
+        return HttpResponse.json(
+          { code: 'TRIP_NOT_FOUND', message: '이전 화면의 조회 오류' },
+          { status: 404 },
+        )
+      }),
+    )
+    const { router, wrapper } = await open()
+    await requested.promise
+    await router.push('/trips/42/shared-items/3')
+    await flushPromises()
+
+    respond.resolve()
+    await flushPromises()
+
+    expect(router.currentRoute.value.fullPath).toBe('/trips/42/shared-items/3')
+    expect(field(wrapper, '무엇을 가져가나요?').element.value).toBe('110V 어댑터')
+    expect(wrapper.get('[role="status"]').text()).toBe('')
   })
 })

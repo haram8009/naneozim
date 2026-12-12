@@ -3,6 +3,7 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia } from 'pinia'
 import { createMemoryHistory } from 'vue-router'
 import { delay, http, HttpResponse } from 'msw'
+import { deferred } from '@/__tests__/deferred'
 import App from '@/App.vue'
 import type { components } from '@/api/schema'
 import { createAppRouter } from '@/router'
@@ -353,5 +354,61 @@ describe('내 짐 수정 · 그 밖의 경우', () => {
     await field(wrapper, '수량').setValue('3')
     await button(wrapper, '저장').trigger('click')
     expect(button(wrapper, '짐 삭제').attributes('disabled')).toBeDefined()
+  })
+})
+
+describe('#149 내 짐 편집 대상 전환', () => {
+  it('같은 방의 다른 짐을 열면 새 대상의 값으로 채우고 그 짐에 저장한다', async () => {
+    const paths: string[] = []
+    server.use(
+      http.patch('*/api/trips/:tripId/items/:itemId', ({ request }) => {
+        paths.push(new URL(request.url).pathname)
+        return HttpResponse.json(mockMyItems().items[2]!.item)
+      }),
+    )
+    const { router, wrapper } = await open()
+    await field(wrapper, '이름').setValue('저장하지 않은 이름')
+    await router.push('/trips/42/my-items/101')
+    await flushPromises()
+    const loadedName = field(wrapper, '이름').element.value
+
+    await field(wrapper, '이름').setValue('새 여권')
+    await button(wrapper, '저장').trigger('click')
+    await flushPromises()
+    expect(paths).toEqual(['/api/trips/42/items/101'])
+    expect(loadedName).toBe('여권')
+  })
+
+  it('같은 짐에 다시 돌아와도 이전 편집 화면의 저장 충돌을 표시하지 않는다', async () => {
+    const requested = deferred()
+    const respond = deferred()
+    server.use(
+      http.patch('*/api/trips/42/items/201', async () => {
+        requested.resolve()
+        await respond.promise
+        return HttpResponse.json(
+          {
+            code: 'ITEM_VERSION_CONFLICT',
+            message: '이전 화면의 저장 충돌',
+            latest: { ...mockMyItems().items[5]!.item, name: '이전 요청의 최신 값' },
+          },
+          { status: 409 },
+        )
+      }),
+    )
+    const { router, wrapper } = await open()
+    await field(wrapper, '이름').setValue('이전 입력')
+    await button(wrapper, '저장').trigger('click')
+    await requested.promise
+    await router.push('/trips/43/my-items/201')
+    await router.push('/trips/42/my-items/201')
+    await flushPromises()
+    await field(wrapper, '이름').setValue('현재 입력')
+
+    respond.resolve()
+    await flushPromises()
+
+    expect(field(wrapper, '이름').element.value).toBe('현재 입력')
+    expect(wrapper.get('[role="status"]').text()).toBe('')
   })
 })

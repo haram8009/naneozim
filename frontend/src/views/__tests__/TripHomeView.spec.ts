@@ -4,6 +4,7 @@ import { createPinia } from 'pinia'
 import { createMemoryHistory } from 'vue-router'
 import { delay, http, HttpResponse } from 'msw'
 import type { components } from '@/api/schema'
+import { deferred } from '@/__tests__/deferred'
 import App from '@/App.vue'
 import { createAppRouter } from '@/router'
 import { server } from '@/mocks/server'
@@ -56,13 +57,6 @@ function homesByTrip(failTripId?: number, holdFirst?: () => Promise<void>) {
       })
     }),
   )
-}
-
-/** 테스트가 직접 푸는 약속. */
-function deferred() {
-  let resolve!: () => void
-  const promise = new Promise<void>((r) => (resolve = r))
-  return { promise, resolve }
 }
 
 /** 공용 짐 칸에서 이름으로 줄을 찾는다. */

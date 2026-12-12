@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRouter } from 'vue-router'
 import { ApiError, api, call, itemConflictLatest } from '@/api/client'
 import type { components } from '@/api/schema'
 import ConfirmSheet from '@/components/ConfirmSheet.vue'
 import ItemForm, { type ItemFormValue } from '@/components/ItemForm.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import { Button } from '@/components/ui/button'
+import { useItemEditTarget } from '@/composables/useItemEditTarget'
 import { useMyItems } from '@/composables/useMyItems'
 import { useTripErrorHandler } from '@/composables/useTripErrorHandler'
 import { useToastStore } from '@/stores/useToastStore'
@@ -21,13 +22,11 @@ type UpdateItemRequest = components['schemas']['UpdateItemRequest']
  * 내 짐 수정 · 개인/필수(Figma 1122:8205 · 1122:8282)와 삭제 확인(1122:8561 · 1122:9019).
  * 짐 하나를 주는 API가 없어 내 짐 응답에서 찾는다. 공용 짐은 공용 짐 수정에서 고친다.
  */
-const route = useRoute()
 const router = useRouter()
 const toast = useToastStore()
 const handleError = useTripErrorHandler()
 
-const tripId = computed(() => Number(route.params.tripId))
-const itemId = computed(() => Number(route.params.itemId))
+const { target, tripId, isCurrent } = useItemEditTarget()
 const { myItems } = useMyItems(tripId)
 
 const item = ref<Item | null>(null)
@@ -54,6 +53,7 @@ function fill(next: Item) {
 }
 
 function backToList(message?: string) {
+  if (!isCurrent()) return
   if (message) toast.show(message)
   return router.replace({ name: 'my-items', params: { tripId: tripId.value } })
 }
@@ -62,7 +62,7 @@ function backToList(message?: string) {
 watch(myItems, (response) => {
   if (!response || item.value) return
   const found = response.items.find(
-    ({ item: i }) => i.id === itemId.value && i.category !== 'SHARED',
+    ({ item: i }) => i.id === target.itemId && i.category !== 'SHARED',
   )
   if (found) fill(found.item)
   else void backToList('짐을 찾을 수 없어요.')
@@ -86,6 +86,7 @@ const changes = computed<Omit<UpdateItemRequest, 'version'>>(() => {
 const valid = computed(() => isValidItemForm(form.value))
 
 function handleItemError(error: unknown) {
+  if (!isCurrent()) return
   const latest = itemConflictLatest(error)
   if (error instanceof ApiError && latest) {
     toast.show(error.message)
@@ -98,13 +99,13 @@ function handleItemError(error: unknown) {
 }
 
 async function save() {
-  if (!item.value || !valid.value) return
+  if (!isCurrent() || !item.value || !valid.value || saving.value) return
   if (Object.keys(changes.value).length === 0) return backToList()
   saving.value = true
   try {
     await call(
       api.PATCH('/trips/{tripId}/items/{itemId}', {
-        params: { path: { tripId: tripId.value, itemId: item.value.id } },
+        params: { path: target },
         body: { version: item.value.version, ...changes.value },
       }),
     )
@@ -117,12 +118,12 @@ async function save() {
 }
 
 async function remove() {
-  if (!item.value) return
+  if (!isCurrent() || !item.value || deleting.value) return
   deleting.value = true
   try {
     await call(
       api.DELETE('/trips/{tripId}/items/{itemId}', {
-        params: { path: { tripId: tripId.value, itemId: item.value.id } },
+        params: { path: target },
       }),
     )
     await backToList()
