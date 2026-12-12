@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia } from 'pinia'
-import { createMemoryHistory } from 'vue-router'
+import { createMemoryHistory, type Router } from 'vue-router'
 import { http, HttpResponse } from 'msw'
 import type { components } from '@/api/schema'
 import App from '@/App.vue'
@@ -15,6 +15,7 @@ vi.mock('@/router/goToLogin', () => ({ goToLogin: vi.fn<(path: string) => void>(
 const INVITE_URL = 'https://naneozim.example/invites/abc123'
 
 let wrapper: VueWrapper | undefined
+let router: Router
 const writeText = vi.fn<(text: string) => Promise<void>>()
 
 beforeEach(() => {
@@ -37,7 +38,7 @@ afterEach(() => {
 })
 
 async function open(path = '/trips/7') {
-  const router = createAppRouter(createMemoryHistory())
+  router = createAppRouter(createMemoryHistory())
   wrapper = mount(App, { global: { plugins: [createPinia(), router] }, attachTo: document.body })
   await router.push(path)
   await router.isReady()
@@ -161,5 +162,58 @@ describe('여행방 홈 초대', () => {
     await flushPromises()
     expect(calls).toBe(1)
     expect(writeText).toHaveBeenCalledWith(INVITE_URL)
+  })
+  it('미리 받지 못한 링크는 누를 때 받아 두고 다시 누르면 다시 부르지 않는다', async () => {
+    let calls = 0
+    server.use(
+      http.get('*/api/trips/:tripId/invite', () => {
+        calls += 1
+        if (calls === 1)
+          return HttpResponse.json(
+            { code: 'INTERNAL_ERROR', message: '잠시 후 다시 시도해 주세요.' },
+            { status: 500 },
+          )
+        return HttpResponse.json({ inviteUrl: INVITE_URL })
+      }),
+    )
+    const w = await open()
+    await button(w, '초대')!.trigger('click')
+    await flushPromises()
+    await button(w, '초대')!.trigger('click')
+    await flushPromises()
+    expect(calls).toBe(2)
+    expect(writeText).toHaveBeenNthCalledWith(2, INVITE_URL)
+  })
+
+  it('공유 창이 열려 있는 동안 다시 누르면 무시한다', async () => {
+    let close!: () => void
+    const share = vi
+      .fn<(data: ShareData) => Promise<void>>()
+      .mockImplementation(() => new Promise<void>((resolve) => (close = resolve)))
+    Object.defineProperty(navigator, 'share', { value: share, configurable: true })
+    const w = await open()
+    await button(w, '초대')!.trigger('click')
+    await flushPromises()
+    await button(w, '초대')!.trigger('click')
+    await flushPromises()
+    expect(share).toHaveBeenCalledTimes(1)
+    expect(writeText).not.toHaveBeenCalled()
+    close()
+  })
+
+  it('없는 여행방이면 서버 문구를 띄우고 사이트 입구로 간다', async () => {
+    const notFound = () =>
+      HttpResponse.json(
+        { code: 'TRIP_NOT_FOUND', message: '여행방을 찾을 수 없어요.' },
+        { status: 404 },
+      )
+    server.use(http.get('*/api/trips/:tripId/invite', notFound))
+    const w = await open()
+    server.use(http.get('*/api/trips/:tripId', notFound))
+    await button(w, '초대')!.trigger('click')
+    await flushPromises()
+    expect(document.body.textContent).toContain('여행방을 찾을 수 없어요.')
+    await vi.waitFor(() => expect(router.currentRoute.value.name).not.toBe('trip-home'))
+    expect(writeText).not.toHaveBeenCalled()
   })
 })
