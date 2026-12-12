@@ -8,6 +8,9 @@ import App from '@/App.vue'
 import { createAppRouter } from '@/router'
 import { mockMyItems, mockTripHome } from '@/mocks/handlers'
 import { server } from '@/mocks/server'
+import { goToLogin } from '@/router/goToLogin'
+
+vi.mock('@/router/goToLogin', () => ({ goToLogin: vi.fn<(path: string) => void>() }))
 
 type CheckItemRequest = components['schemas']['CheckItemRequest']
 type ErrorResponse = components['schemas']['ErrorResponse']
@@ -107,16 +110,49 @@ describe('홈 공용 짐 체크', () => {
     expect(w.find('[aria-label="멀티탭 가져갈 사람 정하기, 아직 미정"]').exists()).toBe(true)
   })
 
-  it('NT32 체크하면 머리글 챙김 수가 바로 늘고, 접힌 챙긴 짐으로 옮겨 간 줄 대신 챙긴 짐 버튼에 포커스를 둔다', async () => {
+  it('체크하면 머리글 챙김 수가 바로 는다', async () => {
     captureCheck(new Promise(() => {}))
     const w = await open('/trips/42')
     expect(w.text()).toContain('3/8 챙김')
 
-    box(w, '멀티탭').element.focus()
     await box(w, '멀티탭').setValue(true)
     await flushPromises()
     expect(w.text()).toContain('4/8 챙김')
+  })
+
+  it('체크한 줄이 접힌 챙긴 짐으로 들어가면 챙긴 짐 버튼에 포커스를 둔다', async () => {
+    captureCheck(new Promise(() => {}))
+    const w = await open('/trips/42')
+
+    box(w, '멀티탭').element.focus()
+    await box(w, '멀티탭').setValue(true)
+    await flushPromises()
     expect(document.activeElement?.textContent).toContain('챙긴 짐')
+  })
+
+  it('체크 요청 중에 온 5초 새로고침이 누른 상자, 챙김 수, 가져갈 사람을 되돌리지 않는다', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+    captureCheck(new Promise(() => {}))
+    const gets = countGets('*/api/trips/:tripId', mockTripHome(42))
+    const w = await open('/trips/42')
+    await w.get('button[aria-expanded="false"]').trigger('click')
+
+    await box(w, '멀티탭').setValue(true)
+    vi.advanceTimersByTime(5000) // 새로고침 응답은 아직 체크 전 값이다
+    await vi.waitFor(() => expect(gets.count).toBe(2))
+    await flushPromises()
+    expect(box(w, '멀티탭').element.checked).toBe(true)
+    expect(w.text()).toContain('4/8 챙김')
+    expect(w.find('[aria-label="멀티탭 가져갈 사람 바꾸기, 지금 나"]').exists()).toBe(true)
+  })
+
+  it('체크하다 로그인이 풀렸으면(401) 로그인으로 간다', async () => {
+    checkFails(401, { code: 'UNAUTHENTICATED', message: '로그인이 필요해요.' })
+    vi.mocked(goToLogin).mockClear()
+    const w = await open('/trips/42')
+
+    await box(w, '멀티탭').setValue(true)
+    await vi.waitFor(() => expect(goToLogin).toHaveBeenCalledWith('/trips/42'))
   })
 
   it.each([
