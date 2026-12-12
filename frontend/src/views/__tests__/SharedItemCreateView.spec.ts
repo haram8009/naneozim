@@ -45,6 +45,15 @@ function radio(w: VueWrapper, label: string) {
     .get<HTMLInputElement>('input')
 }
 
+/** '누가 가져갈까요?' 줄. 이름이 든 줄의 라디오(줄 글자 앞에 아바타 글자가 붙는다). */
+function assignee(w: VueWrapper, name: string) {
+  return w
+    .get('[role="radiogroup"]')
+    .findAll('label')
+    .find((l) => l.text().includes(name))!
+    .get<HTMLInputElement>('input')
+}
+
 function button(w: VueWrapper, text: string) {
   return w.findAll('button').find((b) => b.text() === text)!
 }
@@ -189,5 +198,26 @@ describe('공용 짐 추가', () => {
     await flushPromises()
     expect(bodies).toEqual([])
     expect(router.currentRoute.value.fullPath).toBe('/trips/42')
+  })
+})
+
+describe('공용 짐 추가 · 누가 가져갈까요?', () => {
+  it('아직 미정을 고른 채 열고 멤버마다 가져갈 공용 짐 수를 보인다', async () => {
+    const { wrapper } = await open()
+    const group = wrapper.get('[role="radiogroup"]')
+    expect(wrapper.get(`#${group.attributes('aria-labelledby')}`).text()).toBe('누가 가져갈까요?')
+    expect(assignee(wrapper, '아직 미정').element.checked).toBe(true)
+    expect(group.text()).toContain('시온 (나)가져갈 공용 짐 2개')
+    expect(group.text()).toContain('민지가져갈 공용 짐 2개')
+  })
+
+  it('고른 사람을 담당자로 보낸다', async () => {
+    const bodies = capturePost()
+    const { wrapper } = await open()
+    await field(wrapper, '무엇을 가져가나요?').setValue('전기포트')
+    await assignee(wrapper, '하람').setValue(true)
+    await button(wrapper, '공용 짐 추가').trigger('click')
+    await flushPromises()
+    expect(bodies).toEqual([{ category: 'SHARED', name: '전기포트', assigneeMemberId: 2 }])
   })
 })
