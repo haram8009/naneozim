@@ -204,7 +204,8 @@ export const handlers = [
       } satisfies Item)
     },
   ),
-  // 담당자 정하기: 담당자를 바꾸고 체크를 풀고 version을 올린다. 가짜 응답은 저장하지 않아 홈은 그대로다.
+  // 담당자 정하기: 담당자를 바꾸고 체크를 풀고 위치를 새 담당자의 기본값(지금은 위탁)으로 두고
+  // version을 올린다. 가짜 응답은 저장하지 않아 홈은 그대로다.
   http.post<{ tripId: string; itemId: string }, components['schemas']['AssignItemRequest']>(
     '*/api/trips/:tripId/items/:itemId/assignee',
     async ({ params, request }) => {
@@ -215,7 +216,7 @@ export const handlers = [
       return HttpResponse.json({
         ...found,
         assigneeMemberId,
-        checked: changed ? false : found.checked,
+        ...(changed && { checked: false, location: 'CHECKED' }),
         version: version + 1,
       } satisfies Item)
     },
