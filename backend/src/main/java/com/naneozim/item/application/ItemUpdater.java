@@ -83,7 +83,12 @@ public class ItemUpdater {
             .findVisible(itemId, tripId, me)
             .orElseThrow(() -> ApiException.of(ErrorCode.ITEM_NOT_FOUND));
     validate(item.getCategory(), in);
-    if (in.changesAssignee()
+    // 지금 담당자를 그대로 보내면 바꾸지 않으니 나간 멤버여도 다른 필드는 고칠 수 있다
+    boolean reassign =
+        item instanceof SharedItem shared
+            && in.changesAssignee()
+            && !Objects.equals(in.assigneeMemberId(), shared.getAssigneeMemberId());
+    if (reassign
         && in.assigneeMemberId() != null
         && !membership.isActiveMember(in.assigneeMemberId(), tripId)) {
       throw ApiException.of(ErrorCode.INVALID_INPUT);
@@ -107,8 +112,7 @@ public class ItemUpdater {
         requireNoPurchase(shared, in.needsPurchase(), me);
         shared.changeNeedsPurchase(in.needsPurchase());
       }
-      if (in.changesAssignee()
-          && !Objects.equals(in.assigneeMemberId(), shared.getAssigneeMemberId())) {
+      if (reassign) {
         // 담당자가 바뀌면 보낸 위치보다 새 담당자의 기본값이 앞선다. 이름을 바꿨으면 새 품목으로 계산한다
         Long assignee = in.assigneeMemberId();
         shared.assign(assignee, defaults.location(assignee, shared.getCatalogItemId()));

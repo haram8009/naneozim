@@ -140,6 +140,30 @@ class ItemUpdateAssigneeApiTest {
   }
 
   @Test
+  void 지금_담당자가_나간_멤버여도_같은_ID를_보내면_다른_필드를_고칠_수_있다() throws Exception {
+    long id = sharedItem();
+    jdbc.update("update item set assignee_member_id = ? where id = ?", left, id);
+
+    update(kakaoHaram, id, "{\"version\":0,\"name\":\"우산\",\"assigneeMemberId\":" + left + "}")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.name").value("우산"))
+        .andExpect(jsonPath("$.assigneeMemberId").value(left));
+  }
+
+  @Test
+  @DisplayName("NT16 남의 개인 짐에 담당자를 보내도 400이 아니라 없는 ID와 같은 404다")
+  void 남의_개인_짐에_담당자를_보내면_404() throws Exception {
+    long minjis =
+        create(kakaoMinji, "{\"category\":\"PERSONAL\",\"name\":\"일기장\",\"visible\":true}");
+    String body = "{\"version\":0,\"assigneeMemberId\":" + haram + "}";
+
+    String hidden = update(kakaoHaram, minjis, body).andReturn().getResponse().getContentAsString();
+    String missing =
+        update(kakaoHaram, 987_654_321L, body).andReturn().getResponse().getContentAsString();
+    assertThat(hidden).isEqualTo(missing).contains("ITEM_NOT_FOUND");
+  }
+
+  @Test
   void 개인_짐과_필수_짐에_담당자를_보내면_null이어도_400이다() throws Exception {
     long personal = create(kakaoHaram, "{\"category\":\"PERSONAL\",\"name\":\"양말\"}");
     long required = create(kakaoHaram, "{\"category\":\"REQUIRED\",\"name\":\"여권\"}");
@@ -175,12 +199,12 @@ class ItemUpdateAssigneeApiTest {
   }
 
   @Test
-  @DisplayName("NT33·NT77 공용 짐 수정과 담당자 정하기와 미정인 짐 체크를 동시에 보내면 한 건만 성공한다(50회)")
+  @DisplayName("NT33·NT77 공용 짐 수정 둘과 담당자 정하기와 미정인 짐 체크를 동시에 보내면 한 건만 성공한다(100회)")
   void 공용_짐_수정과_담당자_정하기와_체크를_동시에_보내면_한_건만_성공한다() throws Exception {
     Cookie h = Sessions.login(mvc, kakaoHaram);
     Cookie m = Sessions.login(mvc, kakaoMinji);
     Cookie s = Sessions.login(mvc, kakaoSeoyeon);
-    for (int round = 0; round < 50; round++) {
+    for (int round = 0; round < 100; round++) {
       long id = sharedItem();
       List<Callable<String>> calls = new ArrayList<>();
       calls.add(
@@ -204,6 +228,13 @@ class ItemUpdateAssigneeApiTest {
                       s,
                       post("/trips/{t}/items/{id}/check", trip, id),
                       "{\"version\":0,\"checked\":true}")));
+      calls.add(
+          () ->
+              SharedItemAssigneeApiTest.result(
+                  send(
+                      m,
+                      patch("/trips/{t}/items/{id}", trip, id),
+                      "{\"version\":0,\"quantity\":4,\"assigneeMemberId\":" + seoyeon + "}")));
       List<String> responses = SharedItemAssigneeApiTest.race(calls);
 
       long winner =
@@ -211,7 +242,7 @@ class ItemUpdateAssigneeApiTest {
       assertThat(responses).filteredOn(r -> r.startsWith("200 ")).hasSize(1);
       assertThat(responses)
           .filteredOn(r -> r.startsWith("409 "))
-          .hasSize(2)
+          .hasSize(3)
           .allMatch(r -> r.contains("\"latest\"") && r.contains("\"assigneeMemberId\":" + winner));
       // 진 PATCH의 이름은 남지 않는다
       String name = jdbc.queryForObject("select name from item where id = ?", String.class, id);
