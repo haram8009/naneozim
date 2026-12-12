@@ -1,16 +1,19 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import plus from '@/assets/icons/plus.svg'
 import AppIcon from '@/components/AppIcon.vue'
 import type { components } from '@/api/schema'
 import MyBagCard from '@/components/MyBagCard.vue'
 import MyItemRow from '@/components/MyItemRow.vue'
+import MyItemsViewSwitch from '@/components/MyItemsViewSwitch.vue'
 import ProgressBar from '@/components/ProgressBar.vue'
 import { useMyItems } from '@/composables/useMyItems'
+import { bagGroupTitle, groupByBag, itemIssue, type ItemIssue } from '@/utils/carriage'
 import { floorPercent } from '@/utils/format'
 
-type Category = components['schemas']['ItemResponse']['category']
+type Item = components['schemas']['ItemResponse']
+type Category = Item['category']
 
 const groups: { category: Category; label: string }[] = [
   { category: 'SHARED', label: '공용' },
@@ -20,13 +23,15 @@ const groups: { category: Category; label: string }[] = [
 
 /**
  * 내 짐 · 종류별(Figma 1127:4922). 불러오는 동안은 비워 둔다(log 12/10).
- * 종류별/가방별 칩과 '목록 확정'은 S19, 체크를 누르는 동작은 S8(log 12/10).
+ * 가방별 보기(1127:5098)는 기내 · 위탁 · 몸에 지님으로 묶고 위치 없는 짐은 따로 둔다(log 12/13).
+ * 꾹 누르기 안내 줄과 끌어 옮기기는 #165, '목록 확정'은 S19, 체크를 누르는 동작은 S8(log 12/10).
  */
 const route = useRoute()
 const { myItems } = useMyItems(
   computed(() => Number(route.params.tripId)),
   { poll: true },
 )
+const view = ref<'category' | 'bag'>('category')
 
 /** 챙긴 짐 수. 분모는 내 짐 전체(공용·필수·개인)다(S8). */
 const progress = computed(() => {
@@ -35,14 +40,33 @@ const progress = computed(() => {
   return { checked, total: items.length, percent: floorPercent(checked, items.length) }
 })
 
-/** 짐이 있는 묶음만 공용 · 필수 · 개인 차례로. */
-const sections = computed(() => {
-  const items = myItems.value?.items ?? []
-  return groups
-    .map((group) => ({
-      ...group,
-      items: items.filter(({ item }) => item.category === group.category).map(({ item }) => item),
+/** 짐마다 줄에 보일 반입 문제. 두 보기에서 같다(log 12/04 '내 짐 보기 바꾸기'). */
+const issues = computed(() => {
+  const response = myItems.value
+  if (!response) return new Map<number, ItemIssue | null>()
+  return new Map<number, ItemIssue | null>(
+    response.items.map((entry) => [entry.item.id, itemIssue(entry, response.confirmBlockers)]),
+  )
+})
+
+/** 지금 보기의 묶음. 짐이 있는 묶음만 둔다. */
+const sections = computed<
+  { key: string; label: string; count: number; detail: string | null; items: Item[] }[]
+>(() => {
+  const items = (myItems.value?.items ?? []).map(({ item }) => item)
+  if (view.value === 'bag') {
+    const noFlight = myItems.value?.baggage?.noFlight ?? false
+    return groupByBag(items, { noFlight }).map((group) => ({
+      key: group.location ?? 'UNSET',
+      ...bagGroupTitle(group),
+      items: group.items,
     }))
+  }
+  return groups
+    .map(({ category, label }) => {
+      const grouped = items.filter((item) => item.category === category)
+      return { key: category, label, count: grouped.length, detail: null, items: grouped }
+    })
     .filter((group) => group.items.length > 0)
 })
 </script>
@@ -82,15 +106,19 @@ const sections = computed(() => {
         :bag="myItems.bag"
       />
     </template>
-    <!-- 목록 바로 위. 오른쪽의 종류별/가방별 칩은 S19에서 붙인다. -->
-    <p v-if="myItems" class="text-16 font-bold text-ink">짐 {{ myItems.items.length }}개</p>
+    <!-- 목록 바로 위. 오른쪽에 종류별/가방별 칩(log 12/04 '내 짐 보기 바꾸는 자리'). -->
+    <div v-if="myItems" class="flex items-center justify-between gap-3">
+      <p class="text-16 font-bold text-ink">짐 {{ myItems.items.length }}개</p>
+      <MyItemsViewSwitch v-model="view" />
+    </div>
     <section
       v-for="section in sections"
-      :key="section.category"
-      :aria-labelledby="`my-items-${section.category}`"
+      :key="section.key"
+      :aria-labelledby="`my-items-${section.key}`"
     >
-      <h2 :id="`my-items-${section.category}`" class="text-14 font-bold text-ink-2">
-        {{ section.label }} {{ section.items.length }}<span class="sr-only">개</span>
+      <h2 :id="`my-items-${section.key}`" class="text-14 font-bold text-ink-2">
+        {{ section.label }} {{ section.count }}<span class="sr-only">개</span
+        ><template v-if="section.detail"> · {{ section.detail }}</template>
       </h2>
       <ul>
         <MyItemRow
@@ -98,6 +126,8 @@ const sections = computed(() => {
           :key="item.id"
           :item="item"
           :trip-id="Number(route.params.tripId)"
+          :issue="issues.get(item.id)"
+          :by="view"
         />
       </ul>
     </section>

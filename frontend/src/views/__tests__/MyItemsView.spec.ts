@@ -317,3 +317,132 @@ describe('내 짐 · 내 가방 칸', () => {
     )
   })
 })
+
+/** 보조배터리(6번째 줄)를 위탁에 둔 응답. 위탁은 금지, 기내·몸에 지님은 조건부 허용. */
+function batteryInChecked(): MyItemsResponse {
+  const body: MyItemsResponse = mockMyItems()
+  const battery = body.items[5]!
+  battery.item.location = 'CHECKED'
+  const verdict = (result: components['schemas']['CarriageResult']) => ({
+    result,
+    note: null,
+    sourceUrl: null,
+    effectiveDate: null,
+  })
+  battery.carriage = {
+    CABIN: verdict('LIMITED'),
+    CHECKED: verdict('FORBIDDEN'),
+    ON_BODY: verdict('LIMITED'),
+  }
+  return body
+}
+
+describe('내 짐 · 줄의 문제 표시', () => {
+  it('금지된 위치에 둔 짐은 보조 글씨 대신 넣을 수 없다고 보여 준다', async () => {
+    myItemsAre(batteryInChecked())
+    const { wrapper } = await open()
+    const text = row(wrapper, '보조배터리 10000mAh')!.text()
+    expect(text).toContain('위탁에 넣을 수 없어요')
+    expect(text).not.toContain('예상 0.2 kg')
+  })
+
+  it('위치를 고르지 않아 막힌 위험 품목은 위치를 고르라고 보여 준다', async () => {
+    const body = batteryInChecked()
+    body.items[5]!.item.location = null
+    body.confirmBlockers = [{ type: 'LOCATION_REQUIRED', itemId: body.items[5]!.item.id }]
+    myItemsAre(body)
+    const { wrapper } = await open()
+    expect(row(wrapper, '보조배터리 10000mAh')!.text()).toContain('어디에 넣을지 골라 주세요')
+  })
+
+  it('항공편 없음이면 반입 문제를 보여 주지 않는다', async () => {
+    const body = batteryInChecked()
+    body.items[5]!.carriage = null
+    body.baggage = { noFlight: true, cabinAllowanceG: null, checkedAllowanceG: null, bagWeightG: 0 }
+    myItemsAre(body)
+    const { wrapper } = await open()
+    expect(row(wrapper, '보조배터리 10000mAh')!.text()).toContain('위탁 · 예상 0.2 kg')
+  })
+})
+
+/** 가방별 묶음 제목. */
+function bagHeadings(w: VueWrapper) {
+  return regions(w)
+    .map((r) => r.name)
+    .filter((name) => /^(위치 고르기|기내|위탁|몸에 지님) /.test(name))
+}
+
+async function chooseView(w: VueWrapper, label: '종류별' | '가방별') {
+  const radio = w
+    .findAll('label')
+    .find((l) => l.text() === label)!
+    .get('input')
+  await radio.setValue(true)
+  await flushPromises()
+}
+
+describe('내 짐 · 보기 바꾸기', () => {
+  it('처음에는 종류별 보기가 골라져 있다', async () => {
+    const { wrapper } = await open()
+    const radios = wrapper.get('fieldset').findAll('input[type="radio"]')
+    expect(radios.map((r) => (r.element as HTMLInputElement).checked)).toEqual([true, false])
+    expect(wrapper.get('fieldset legend').text()).toBe('보기')
+  })
+
+  it('가방별을 고르면 기내·위탁·몸에 지님 묶음에 개수와 합계를 쓴다', async () => {
+    const { wrapper } = await open()
+    await chooseView(wrapper, '가방별')
+    expect(bagHeadings(wrapper)).toEqual([
+      '기내 4개 · 0.6 kg',
+      '위탁 4개 · 3.5 kg',
+      '몸에 지님 1개 · 무게 제외',
+    ])
+    expect(groupHeadings(wrapper)).toEqual([])
+  })
+
+  it('가방별 보기의 보조 글씨는 분류와 무게다(개인 짐은 무게만)', async () => {
+    const { wrapper } = await open()
+    await chooseView(wrapper, '가방별')
+    expect(row(wrapper, '110V 어댑터')!.text()).toContain('공용 · 0.1 kg')
+    expect(row(wrapper, '여권')!.text()).toContain('필수 · 예상 0.1 kg')
+    const sub = row(wrapper, '운동화')!.text()
+    expect(sub).toContain('예상 0.5 kg')
+    expect(sub).not.toContain('개인')
+  })
+
+  it('위치를 고르지 않은 짐은 맨 위 위치 고르기 묶음에 둔다', async () => {
+    const body = batteryInChecked()
+    body.items[5]!.item.location = null
+    myItemsAre(body)
+    const { wrapper } = await open()
+    await chooseView(wrapper, '가방별')
+    expect(bagHeadings(wrapper)[0]).toBe('위치 고르기 1개')
+  })
+
+  it('항공편 없음이면 위치 없는 짐을 맨 아래 위치 없음 묶음에 둔다', async () => {
+    const body = batteryInChecked()
+    body.items[5]!.item.location = null
+    body.items[5]!.carriage = null
+    body.baggage = { noFlight: true, cabinAllowanceG: null, checkedAllowanceG: null, bagWeightG: 0 }
+    myItemsAre(body)
+    const { wrapper } = await open()
+    await chooseView(wrapper, '가방별')
+    expect(wrapper.text()).not.toContain('위치 고르기')
+    const names = regions(wrapper).map((r) => r.name)
+    expect(names[names.length - 1]).toBe('위치 없음 1개')
+  })
+
+  it('가방별에서도 줄의 문제를 같게 보여 준다', async () => {
+    myItemsAre(batteryInChecked())
+    const { wrapper } = await open()
+    await chooseView(wrapper, '가방별')
+    expect(row(wrapper, '보조배터리 10000mAh')!.text()).toContain('위탁에 넣을 수 없어요')
+  })
+
+  it('종류별로 돌아오면 공용·필수·개인 묶음이 다시 보인다', async () => {
+    const { wrapper } = await open()
+    await chooseView(wrapper, '가방별')
+    await chooseView(wrapper, '종류별')
+    expect(groupHeadings(wrapper)).toEqual(['공용 2개', '필수 3개', '개인 4개'])
+  })
+})
