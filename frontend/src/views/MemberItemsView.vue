@@ -61,8 +61,8 @@ const visibleRows = computed(() => {
       </h2>
       <ul>
         <li
-          v-for="itemName in memberItems.uncheckedRequiredItemNames"
-          :key="itemName"
+          v-for="(itemName, index) in memberItems.uncheckedRequiredItemNames"
+          :key="index"
           class="flex min-h-16 flex-col justify-center py-2"
         >
           <span class="text-16 font-bold wrap-break-word text-ink">{{ itemName }}</span>

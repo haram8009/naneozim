@@ -7,7 +7,7 @@ import type { components } from '@/api/schema'
 import { deferred } from '@/__tests__/deferred'
 import App from '@/App.vue'
 import { createAppRouter } from '@/router'
-import { mockMyItems, mockTripHome } from '@/mocks/handlers'
+import { mockMemberItems, mockMyItems, mockTripHome } from '@/mocks/handlers'
 import { server } from '@/mocks/server'
 
 type ErrorResponse = components['schemas']['ErrorResponse']
@@ -35,6 +35,16 @@ const screens = [
       return { ...myItems, items: myItems.items.slice(n) }
     },
     shown: (n: number) => `짐 ${mockMyItems().items.length - n}개`,
+  },
+  {
+    name: '다른 멤버의 짐',
+    path: '/trips/42/members/2',
+    url: '*/api/trips/:tripId/members/:memberId/items',
+    body: (n: number) => ({
+      ...mockMemberItems(42, 2),
+      visibleItems: [{ name: CITIES[n]!, quantity: 1, weightG: 100 }],
+    }),
+    shown: (n: number) => CITIES[n]!,
   },
 ]
 
