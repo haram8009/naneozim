@@ -1,6 +1,7 @@
 package com.naneozim.view;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.greaterThan;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -63,7 +64,7 @@ class TripHomeApiTest {
   }
 
   @Test
-  @DisplayName("NT01 방을 만든 방장의 홈에 여행 정보, D-day, 방장 표시가 보인다(공용 짐은 아직 비어 있다)")
+  @DisplayName("NT01 방을 만든 방장의 홈에 여행 정보, D-day, 방장 표시와 기본 공용 짐이 보인다")
   void 방장의_홈() throws Exception {
     home(kakaoHost)
         .andExpect(status().isOk())
@@ -77,8 +78,10 @@ class TripHomeApiTest {
         .andExpect(jsonPath("$.members.length()").value(1))
         .andExpect(jsonPath("$.members[0].name").value("하람"))
         .andExpect(jsonPath("$.members[0].isHost").value(true))
-        // 공용 짐은 담당·구매(#21·#34) 묶음에서 채운다. 지출이 없으면 여행 금액은 0
-        .andExpect(jsonPath("$.sharedItems.length()").value(0))
+        // 노선 기준 기본 공용 짐이 담당자 없이, 챙기지 않은 채 들어 있다. 지출이 없으면 여행 금액은 0
+        .andExpect(jsonPath("$.sharedItems.length()").value(greaterThan(0)))
+        .andExpect(jsonPath("$.sharedItems[0].assigneeMemberId").isEmpty())
+        .andExpect(jsonPath("$.sharedProgress.checkedCount").value(0))
         .andExpect(jsonPath("$.tripAmountWon").value(0));
   }
 
