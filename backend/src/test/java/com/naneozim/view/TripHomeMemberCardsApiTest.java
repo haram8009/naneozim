@@ -171,6 +171,59 @@ class TripHomeMemberCardsApiTest {
         .andExpect(jsonPath("$.baggage.checkedAllowanceG").isEmpty());
   }
 
+  @Test
+  @DisplayName("NT32 홈에 방의 공용 짐 전체가 만든 순서로 보이고, 체크와 담당자는 모두에게 같고, 4개 중 3개 챙김이면 3/4")
+  void 홈에_공용_짐과_챙긴_수() throws Exception {
+    long tent = shared(minji, true);
+    long stove = shared(haram, true);
+    long tape = shared(null, true);
+    long rope = shared(null, false);
+    personal(haram, true);
+
+    String byHaram =
+        body(
+            home(kakaoHaram)
+                .andExpect(jsonPath("$.sharedItems.length()").value(4))
+                .andExpect(jsonPath("$.sharedItems[0].id").value(tent))
+                .andExpect(jsonPath("$.sharedItems[0].category").value("SHARED"))
+                .andExpect(jsonPath("$.sharedItems[0].assigneeMemberId").value(minji))
+                .andExpect(jsonPath("$.sharedItems[0].checked").value(true))
+                .andExpect(jsonPath("$.sharedItems[1].id").value(stove))
+                .andExpect(jsonPath("$.sharedItems[2].id").value(tape))
+                .andExpect(jsonPath("$.sharedItems[2].assigneeMemberId").isEmpty())
+                .andExpect(jsonPath("$.sharedItems[3].id").value(rope))
+                .andExpect(jsonPath("$.sharedItems[3].checked").value(false))
+                .andExpect(jsonPath("$.sharedItems[3].purchaseExpense").isEmpty())
+                .andExpect(jsonPath("$.sharedProgress.checkedCount").value(3))
+                .andExpect(jsonPath("$.sharedProgress.totalCount").value(4)));
+    String byMinji = body(home(kakaoMinji));
+
+    // 공용 짐 칸은 보는 사람과 관계없이 같다(공용 짐 체크 공개)
+    assertThat(sharedPart(byMinji)).isEqualTo(sharedPart(byHaram));
+  }
+
+  @Test
+  void 다른_방의_공용_짐은_홈에_없다() throws Exception {
+    long otherTrip = fixtures.trip();
+    jdbc.update(
+        """
+        insert into item (trip_id, category, name, quantity, weight_estimated, location,
+          needs_purchase, checked, version, created_at, updated_at)
+        values (?, 'SHARED', '남의공용', 1, false, 'CHECKED', false, true, 0, now(), now())
+        """,
+        otherTrip);
+
+    home(kakaoHaram)
+        .andExpect(jsonPath("$.sharedItems.length()").value(0))
+        .andExpect(jsonPath("$.sharedProgress.checkedCount").value(0))
+        .andExpect(jsonPath("$.sharedProgress.totalCount").value(0));
+  }
+
+  private static String sharedPart(String homeJson) {
+    return homeJson.substring(
+        homeJson.indexOf("\"sharedItems\""), homeJson.indexOf("\"tripAmountWon\""));
+  }
+
   private void personal(long owner, boolean checked) {
     jdbc.update(
         """
@@ -196,13 +249,15 @@ class TripHomeMemberCardsApiTest {
         location);
   }
 
-  private void shared(Long assignee, boolean checked) {
-    jdbc.update(
+  private long shared(Long assignee, boolean checked) {
+    return jdbc.queryForObject(
         """
         insert into item (trip_id, category, name, assignee_member_id, quantity, weight_g,
           weight_estimated, location, needs_purchase, checked, version, created_at, updated_at)
         values (?, 'SHARED', '공용', ?, 1, null, false, 'CHECKED', false, ?, 0, now(), now())
+        returning id
         """,
+        Long.class,
         trip,
         assignee,
         checked);
