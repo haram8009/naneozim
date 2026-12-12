@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import type { components } from '@/api/schema'
 import { Chip, ChipGroup } from '@/components/ui/chip-group'
 import { Field, FieldHint, FieldInput, FieldLabel } from '@/components/ui/field'
+import { formatKg, gramsFromKgInput } from '@/utils/format'
 import type { ItemFormValue } from '@/utils/itemForm'
 
 /** 화면들이 ItemForm과 함께 가져다 쓰도록 다시 내보낸다. 정의는 utils/itemForm. */
@@ -12,7 +13,9 @@ type Item = components['schemas']['ItemResponse']
 
 /**
  * 짐 추가·수정의 이름·수량·무게·분류·위치 칸(Figma 내 짐 수정 1122:8205 · 1122:8282).
- * 공개(S17)는 내 짐 추가·수정 화면이 이 칸들 아래에 둔다. 반입 경고(S19·S10)는 그 이슈에서 더한다(log 12/10 '짐 화면 나눠 만들기').
+ * 공개(S17)는 내 짐 추가·수정 화면이 이 칸들 아래에 둔다. 반입 안내는 `location` 슬롯으로 위치 칸 바로 아래에 받는다.
+ * 내 짐(shared가 아님)은 무게 칸이 '무게 (1개)'에 칸 안 'kg'·'예상'(weightEstimated), 아래 '합계 N kg'이고
+ * 위치 칸 아래 '몸에 지니는 짐은 수하물 무게에서 빠져요.'를 둔다(Figma 1122:9111 · 1122:8205, S19).
  * categories가 비면 분류 칸을 두지 않는다. shared는 공용 짐 추가·수정(Figma 1114:14377 · 1122:7344):
  * 이름 칸 제목이 '무엇을 가져가나요?'이고 수량 칸이 없다(log 12/10 '공용 짐 수량'). '몸에 지님'은
  * 위치가 이미 몸에 지님인 짐에만 보이고, 한 번 보이면 다른 칸을 골라도 남는다(log 12/10 '공용 짐 위치').
@@ -21,6 +24,8 @@ const props = defineProps<{
   categories: Item['category'][]
   nameHint?: string[]
   shared?: boolean
+  /** 무게 칸의 값이 예상 무게면 '예상'을 붙인다 */
+  weightEstimated?: boolean
 }>()
 const form = defineModel<ItemFormValue>({ required: true })
 
@@ -42,6 +47,14 @@ watch(
   },
   { immediate: true },
 )
+/** 무게 × 수량. 둘 중 하나라도 비었거나 맞지 않으면 null. */
+const totalG = computed(() => {
+  const weightG = gramsFromKgInput(form.value.weightKg)
+  const { quantity } = form.value
+  if (weightG === null || Number.isNaN(weightG) || !Number.isInteger(quantity)) return null
+  return weightG * Number(quantity)
+})
+
 const locations = computed(() =>
   showOnBody.value ? allLocations : allLocations.filter(({ value }) => value !== 'ON_BODY'),
 )
@@ -59,9 +72,36 @@ const locations = computed(() =>
       </FieldHint>
     </Field>
     <div class="flex gap-3">
-      <Field class="min-w-0 flex-1">
+      <Field v-if="props.shared" class="min-w-0 flex-1">
         <FieldLabel>무게 (kg)</FieldLabel>
         <FieldInput v-model="form.weightKg" inputmode="decimal" autocomplete="off" />
+      </Field>
+      <Field v-else class="min-w-0 flex-1">
+        <FieldLabel>무게 (1개)<span class="sr-only"> kg</span></FieldLabel>
+        <div class="relative">
+          <FieldInput
+            v-model="form.weightKg"
+            inputmode="decimal"
+            autocomplete="off"
+            :class="props.weightEstimated ? 'pr-24' : 'pr-12'"
+          />
+          <span
+            aria-hidden="true"
+            class="pointer-events-none absolute inset-y-0 right-3 flex items-center gap-2 text-16 text-ink-2"
+          >
+            kg
+            <span
+              v-if="props.weightEstimated"
+              class="rounded-pill bg-surface px-2 py-0.5 text-12 font-bold text-ink-2"
+            >
+              예상
+            </span>
+          </span>
+        </div>
+        <FieldHint v-if="totalG !== null">
+          합계 {{ formatKg(totalG)
+          }}<span v-if="props.weightEstimated" class="sr-only"> · 예상 무게</span>
+        </FieldHint>
       </Field>
       <Field v-if="!props.shared" class="w-24">
         <FieldLabel>수량</FieldLabel>
@@ -73,10 +113,16 @@ const locations = computed(() =>
         {{ categoryLabel[category] }}
       </Chip>
     </ChipGroup>
-    <ChipGroup v-model="form.location" legend="어디에 넣나요?">
-      <Chip v-for="location in locations" :key="location.value" :value="location.value">
-        {{ location.label }}
-      </Chip>
-    </ChipGroup>
+    <div class="flex flex-col">
+      <ChipGroup v-model="form.location" legend="어디에 넣나요?">
+        <Chip v-for="location in locations" :key="location.value" :value="location.value">
+          {{ location.label }}
+        </Chip>
+      </ChipGroup>
+      <slot name="location" />
+      <p v-if="!props.shared" class="mt-3 text-14 text-muted">
+        몸에 지니는 짐은 수하물 무게에서 빠져요.
+      </p>
+    </div>
   </div>
 </template>

@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { ref } from 'vue'
+import CarriageNotice from './CarriageNotice.vue'
 import ItemForm, { type ItemFormValue } from './ItemForm.vue'
 
 const meta = {
@@ -41,6 +42,31 @@ export const Required: Story = {
     categories: ['PERSONAL', 'REQUIRED'],
     nameHint: ['이름을 바꾸면 모두의 목록에서 바뀌어요.', '수량과 무게는 내 것만 바뀌어요.'],
   },
+}
+
+/** 내 짐 추가 · 예상 무게: 무게 칸에 '예상', 위치 칸 아래 반입 경고(location 슬롯) */
+export const EstimatedWithNotice: Story = {
+  args: {
+    modelValue: { ...personal, location: 'CHECKED' },
+    categories: ['PERSONAL', 'REQUIRED'],
+    weightEstimated: true,
+  },
+  render: (args) => ({
+    components: { ItemForm, CarriageNotice },
+    setup: () => ({
+      args,
+      form: ref<ItemFormValue>({ ...args.modelValue }),
+      notice: {
+        kind: 'rule',
+        note: '위탁 수하물에 넣을 수 없어요',
+        effectiveDate: '2026-12-12',
+        sourceUrl: 'https://www.jejuair.net/',
+      } as const,
+    }),
+    template: `<div class="p-5"><ItemForm v-bind="args" v-model="form">
+      <template #location><CarriageNotice :notice="notice" class="not-empty:mt-3" /></template>
+    </ItemForm></div>`,
+  }),
 }
 
 /** 위치를 아직 고르지 않은 위험 품목, 무게 모름 */

@@ -101,7 +101,7 @@ describe('내 짐 수정', () => {
     await flushPromises()
     expect(field(wrapper, '이름').element.value).toBe('보조배터리 10000mAh')
     expect(field(wrapper, '수량').element.value).toBe('1')
-    expect(field(wrapper, '무게 (kg)').element.value).toBe('0.2')
+    expect(field(wrapper, '무게 (1개) kg').element.value).toBe('0.2')
     expect(radio(wrapper, '개인').element.checked).toBe(true)
     expect(radio(wrapper, '기내').element.checked).toBe(true)
   })
@@ -120,7 +120,7 @@ describe('내 짐 수정', () => {
   it('무게 칸을 비우고 저장하면 무게를 보내지 않는다', async () => {
     const bodies = capturePatch()
     const { wrapper } = await open()
-    await field(wrapper, '무게 (kg)').setValue('')
+    await field(wrapper, '무게 (1개) kg').setValue('')
     await field(wrapper, '수량').setValue('2')
     await button(wrapper, '저장').trigger('click')
     await flushPromises()
@@ -130,7 +130,7 @@ describe('내 짐 수정', () => {
   it('kg로 넣은 무게를 그램으로 보낸다', async () => {
     const bodies = capturePatch()
     const { wrapper } = await open()
-    await field(wrapper, '무게 (kg)').setValue('0.35')
+    await field(wrapper, '무게 (1개) kg').setValue('0.35')
     await button(wrapper, '저장').trigger('click')
     await flushPromises()
     expect(bodies).toEqual([{ version: 0, weightG: 350 }])
@@ -141,7 +141,7 @@ describe('내 짐 수정', () => {
     await field(wrapper, '이름').setValue('  ')
     expect(button(wrapper, '저장').attributes('disabled')).toBeDefined()
     await field(wrapper, '이름').setValue('보조배터리')
-    await field(wrapper, '무게 (kg)').setValue('-1')
+    await field(wrapper, '무게 (1개) kg').setValue('-1')
     expect(button(wrapper, '저장').attributes('disabled')).toBeDefined()
   })
 

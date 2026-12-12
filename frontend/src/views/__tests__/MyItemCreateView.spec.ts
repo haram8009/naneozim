@@ -81,7 +81,7 @@ describe('내 짐 추가', () => {
     await flushPromises()
     expect(field(wrapper, '이름').element.value).toBe('')
     expect(field(wrapper, '수량').element.value).toBe('1')
-    expect(field(wrapper, '무게 (kg)').element.value).toBe('')
+    expect(field(wrapper, '무게 (1개) kg').element.value).toBe('')
     expect(radio(wrapper, '개인').element.checked).toBe(true)
     expect(['기내', '위탁', '몸에 지님'].some((l) => radio(wrapper, l).element.checked)).toBe(false)
   })
@@ -100,7 +100,7 @@ describe('내 짐 추가', () => {
     const bodies = capturePost()
     const { wrapper } = await open()
     await field(wrapper, '이름').setValue('여행자 보험 증서')
-    await field(wrapper, '무게 (kg)').setValue('0.05')
+    await field(wrapper, '무게 (1개) kg').setValue('0.05')
     await field(wrapper, '수량').setValue('2')
     await radio(wrapper, '필수').setValue(true)
     await radio(wrapper, '몸에 지님').setValue(true)
@@ -164,7 +164,7 @@ describe('내 짐 추가', () => {
     expect(button(wrapper, '추가').attributes('disabled')).toBeDefined()
     await field(wrapper, '이름').setValue('카메라')
     expect(button(wrapper, '추가').attributes('disabled')).toBeUndefined()
-    await field(wrapper, '무게 (kg)').setValue('abc')
+    await field(wrapper, '무게 (1개) kg').setValue('abc')
     expect(button(wrapper, '추가').attributes('disabled')).toBeDefined()
   })
 
@@ -235,5 +235,14 @@ describe('내 짐 추가', () => {
     await flushPromises()
     expect(bodies).toEqual([])
     expect(router.currentRoute.value.fullPath).toBe('/trips/42/my-items')
+  })
+})
+
+describe('내 짐 추가 · 예상 무게와 반입 안내', () => {
+  it('NT20 합계는 무게 × 수량이다', async () => {
+    const { wrapper } = await open()
+    await field(wrapper, '무게 (1개) kg').setValue('0.3')
+    await field(wrapper, '수량').setValue('2')
+    expect(wrapper.text()).toContain('합계 0.6 kg')
   })
 })
