@@ -1,5 +1,6 @@
 package com.naneozim.carriage;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -12,6 +13,7 @@ import com.naneozim.support.IntegrationTest;
 import com.naneozim.support.Sessions;
 import com.naneozim.support.TripFixtures;
 import jakarta.servlet.http.Cookie;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicLong;
 import org.hamcrest.Matchers;
 import org.junit.jupiter.api.BeforeEach;
@@ -36,6 +38,7 @@ class MyBagApiTest {
   @Autowired JdbcTemplate jdbc;
 
   long trip;
+  long haramId;
   Cookie haram;
 
   @BeforeEach
@@ -43,7 +46,7 @@ class MyBagApiTest {
     TripFixtures fixtures = new TripFixtures(jdbc);
     trip = fixtures.trip();
     long kakao = KAKAO.incrementAndGet();
-    fixtures.member(trip, fixtures.user(kakao), "하람", null);
+    haramId = fixtures.member(trip, fixtures.user(kakao), "하람", null);
     haram = Sessions.login(mvc, kakao);
   }
 
@@ -112,6 +115,37 @@ class MyBagApiTest {
         .andExpect(jsonPath("$.bag.cabinTotalG").value(2000))
         .andExpect(jsonPath("$.bag.checkedTotalG").value(3800))
         .andExpect(jsonPath("$.bag.checkedOverG").value(3800));
+  }
+
+  @Test
+  @DisplayName("NT78 홈과 다른 멤버의 짐 응답에는 무게 합계·초과·확정 검사가 없다")
+  void 다른_멤버에게는_가방_칸이_없다() throws Exception {
+    baggage("{\"noFlight\":false,\"cabinAllowanceG\":7000,\"checkedAllowanceG\":3000}");
+    item("보조배터리", 1, 3800, "CHECKED");
+    long kakao = KAKAO.incrementAndGet();
+    TripFixtures fixtures = new TripFixtures(jdbc);
+    fixtures.member(trip, fixtures.user(kakao), "민지", null);
+    Cookie minji = Sessions.login(mvc, kakao);
+
+    for (String url :
+        List.of("/trips/" + trip, "/trips/" + trip + "/members/" + haramId + "/items")) {
+      String body =
+          mvc.perform(get(url).cookie(minji))
+              .andExpect(status().isOk())
+              .andReturn()
+              .getResponse()
+              .getContentAsString();
+      assertThat(body)
+          .doesNotContain(
+              "cabinTotalG",
+              "checkedTotalG",
+              "cabinOverG",
+              "checkedOverG",
+              "bagWeightG",
+              "OVERWEIGHT",
+              "confirmBlockers",
+              "sourceUrl");
+    }
   }
 
   private void baggage(String json) throws Exception {
