@@ -54,18 +54,55 @@ const title = field('title')
 const payerMemberId = field('payerMemberId')
 const shareMemberIds = field('shareMemberIds')
 
+const digits = (text: string) => text.replace(/\D/g, '')
+
 function onAmountInput(event: Event) {
   const input = event.target as HTMLInputElement
-  const parsed = amountFromInput(input.value)
+  let text = input.value
+  let caret = input.selectionStart ?? text.length
+  // 쉼표 바로 뒤에서 지우면 쉼표만 빠져 금액이 그대로다. 브라우저 계산기처럼 쉼표 앞 숫자를 지운다.
+  if (
+    (event as InputEvent).inputType === 'deleteContentBackward' &&
+    caret > 0 &&
+    digits(text) === digits(amountText.value)
+  ) {
+    text = text.slice(0, caret - 1) + text.slice(caret)
+    caret -= 1
+  }
+  const digitsBeforeCaret = digits(text.slice(0, caret)).length
+  const parsed = amountFromInput(text)
   // 숫자가 아닌 글자(음수, 소수)는 받지 않고 이전 금액을 둔다.
   const amountWon = parsed === undefined ? draft.value.amountWon : parsed
   if (amountWon !== draft.value.amountWon) draft.value = { ...draft.value, amountWon }
-  // 같은 값이면 다시 그리지 않으므로 칸의 글자를 직접 맞춘다.
-  input.value = amountWon === null ? '' : formatWon(amountWon)
+  // 같은 값이면 다시 그리지 않으므로 칸의 글자를 직접 맞추고, 커서는 같은 숫자 뒤에 둔다.
+  const formatted = amountWon === null ? '' : formatWon(amountWon)
+  input.value = formatted
+  if (document.activeElement === input) {
+    const position = caretAfterDigits(formatted, digitsBeforeCaret)
+    input.setSelectionRange(position, position)
+  }
+}
+
+/** formatted에서 숫자 count개 바로 뒤의 위치. */
+function caretAfterDigits(formatted: string, count: number) {
+  if (count <= 0) return 0
+  let seen = 0
+  for (let i = 0; i < formatted.length; i += 1) {
+    if (/\d/.test(formatted[i]!)) seen += 1
+    if (seen === count) return i + 1
+  }
+  return formatted.length
 }
 
 function blocked() {
   if (props.readonly) emit('blocked')
+}
+
+// 읽기 전용 칸에 키보드로 글자를 치거나 지우려 해도 안내를 강조한다.
+// Tab 같은 이동 키와 복사(Ctrl·Cmd 조합)는 두지 않는다.
+function blockedKey(event: KeyboardEvent) {
+  if (event.ctrlKey || event.metaKey || event.altKey) return
+  if (event.key.length === 1 || event.key === 'Backspace' || event.key === 'Delete') blocked()
 }
 </script>
 
@@ -75,7 +112,13 @@ function blocked() {
       <label :for="`${id}-amount`" class="text-14 font-bold text-ink-2">금액</label>
       <div
         class="flex items-baseline gap-1 border-b-2 pt-2 pb-1"
-        :class="error ? 'border-danger' : draft.amountWon === null ? 'border-line' : 'border-brand'"
+        :class="
+          error
+            ? 'border-danger'
+            : draft.amountWon === null
+              ? 'border-line focus-within:border-brand'
+              : 'border-brand'
+        "
       >
         <input
           :id="`${id}-amount`"
@@ -90,6 +133,7 @@ function blocked() {
           class="w-0 min-w-0 flex-1 bg-transparent text-40 font-bold text-ink placeholder:text-muted focus:outline-none"
           @input="onAmountInput"
           @click="blocked()"
+          @keydown="blockedKey"
         />
         <span class="text-20 font-bold text-ink" aria-hidden="true">원</span>
       </div>
@@ -104,6 +148,7 @@ function blocked() {
         placeholder="예: 저녁 식사"
         :readonly="readonly"
         @click="blocked()"
+        @keydown="blockedKey"
       />
     </Field>
     <MemberChips
