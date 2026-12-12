@@ -169,4 +169,80 @@ describe('이름 입력 (S3, Figma 1122:5444)', () => {
     await w.get('a[aria-label="뒤로"]').trigger('click')
     await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/invites/abc'))
   })
+
+  it('한글을 조합하는 중에 누른 Enter로는 보내지 않는다', async () => {
+    const bodies: JoinTripRequest[] = []
+    server.use(
+      http.post<{ token: string }, JoinTripRequest>(
+        '*/api/invites/:token/join',
+        async ({ request }) => {
+          bodies.push(await request.json())
+          return HttpResponse.json({ tripId: 42, memberId: 5 }, { status: 201 })
+        },
+      ),
+    )
+    const { w } = await open()
+    await nameInput(w).setValue('준')
+    await nameInput(w).trigger('keydown', { key: 'Enter', isComposing: true })
+    await flushPromises()
+    expect(bodies).toEqual([])
+  })
+
+  it('Enter를 누르면 참여 완료와 같이 보낸다', async () => {
+    const { router, w } = await open()
+    await nameInput(w).setValue('준호')
+    await nameInput(w).trigger('keydown', { key: 'Enter' })
+    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/trips/42'))
+  })
+
+  it('중복 뒤 참여한 사람을 다시 부를 때 링크가 닫혔으면 미리보기로 간다', async () => {
+    const { router, w } = await open()
+    server.use(
+      http.post('*/api/invites/:token/join', () =>
+        fail(409, 'MEMBER_NAME_DUPLICATE', '이미 쓰고 있는 이름이에요.'),
+      ),
+      http.get('*/api/invites/:token/members', () =>
+        fail(404, 'INVITE_NOT_FOUND', '열 수 없는 초대 링크예요. 방장에게 새 링크를 요청하세요.'),
+      ),
+    )
+    await nameInput(w).setValue('준호')
+    await submit(w).trigger('click')
+    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/invites/abc'))
+  })
+
+  it('참여할 때 로그인이 풀렸으면 이름 입력으로 돌아오게 카카오 로그인으로 보낸다', async () => {
+    server.use(
+      http.post('*/api/invites/:token/join', () =>
+        fail(401, 'UNAUTHENTICATED', '로그인이 필요해요.'),
+      ),
+    )
+    const { w } = await open()
+    await nameInput(w).setValue('준호')
+    await submit(w).trigger('click')
+    await vi.waitFor(() => expect(goToLogin).toHaveBeenCalledWith('/invites/abc/name'))
+  })
+
+  it('참여할 때 링크가 닫혔으면 미리보기(열 수 없는 링크 화면)로 간다', async () => {
+    server.use(
+      http.post('*/api/invites/:token/join', () =>
+        fail(404, 'INVITE_NOT_FOUND', '열 수 없는 초대 링크예요. 방장에게 새 링크를 요청하세요.'),
+      ),
+    )
+    const { router, w } = await open()
+    await nameInput(w).setValue('준호')
+    await submit(w).trigger('click')
+    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/invites/abc'))
+  })
+
+  it('이름 규칙에 맞지 않다고 하면 서버 문구를 토스트로 띄운다', async () => {
+    server.use(
+      http.post('*/api/invites/:token/join', () =>
+        fail(400, 'INVALID_INPUT', '이름은 1~10자로 입력해 주세요.'),
+      ),
+    )
+    const { w } = await open()
+    await nameInput(w).setValue('준호')
+    await submit(w).trigger('click')
+    await vi.waitFor(() => expect(w.text()).toContain('이름은 1~10자로 입력해 주세요.'))
+  })
 })

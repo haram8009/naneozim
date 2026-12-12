@@ -16,6 +16,7 @@ import { useToastStore } from '@/stores/useToastStore'
  * 이미 참여했거나 가득 찼거나 열 수 없는 링크면 미리보기로 보내 그 화면이 알맞게 보이게 한다.
  */
 const NAME_MAX = 10
+/** 보내기 전 검사와 서버 409가 같은 칸 문구를 쓴다(Figma 1122:6435). 서버 message는 같은 문장이다. */
 const DUPLICATE = '이미 쓰고 있는 이름이에요'
 
 const route = useRoute()
@@ -88,6 +89,12 @@ async function load(
 
 watch(token, load, { immediate: true })
 
+/** 한글 조합 중 Enter는 마지막 글자가 아직 칸 값에 없으니 보내지 않는다. */
+function submitOnEnter(event: KeyboardEvent) {
+  if (event.isComposing) return
+  void join()
+}
+
 async function join() {
   if (!canJoin.value) return
   const sent = trimmed.value
@@ -104,7 +111,15 @@ async function join() {
     if (!(error instanceof ApiError)) throw error
     if (error.code === 'MEMBER_NAME_DUPLICATE') {
       rejected.value = new Set(rejected.value).add(sent)
-      await loadMembers(token.value).catch(() => undefined)
+      // 다시 부르다 링크가 닫혔거나 로그인이 풀렸으면 미리보기로, 그 밖에는 중복 문구만 남긴다.
+      await loadMembers(token.value).catch((reload: unknown) => {
+        if (
+          reload instanceof ApiError &&
+          (reload.code === 'UNAUTHENTICATED' || reload.code === 'INVITE_NOT_FOUND')
+        ) {
+          return backToPreview()
+        }
+      })
     } else if (error.code === 'TRIP_FULL' || error.code === 'INVITE_NOT_FOUND') {
       await backToPreview()
     } else if (error.code === 'UNAUTHENTICATED') {
@@ -145,13 +160,13 @@ async function join() {
               placeholder="예: 준호"
               :aria-invalid="duplicate"
               :aria-describedby="`${id}-hint ${id}-count`"
-              class="h-13.5 w-full rounded-md border px-4 pr-16 text-16 text-ink focus:outline-none"
+              class="h-13.5 w-full rounded-md border px-4 pr-16 text-16 text-ink placeholder:text-muted focus:outline-none"
               :class="
                 duplicate
                   ? 'border-danger ring-4 ring-danger-bg'
-                  : 'border-line-strong focus:border-brand'
+                  : 'border-line-control focus:border-brand'
               "
-              @keydown.enter="join"
+              @keydown.enter="submitOnEnter"
             />
             <span
               :id="`${id}-count`"
@@ -164,7 +179,7 @@ async function join() {
             :id="`${id}-hint`"
             class="text-12"
             :class="duplicate ? 'text-danger' : 'text-muted'"
-            :aria-live="duplicate ? 'polite' : undefined"
+            aria-live="polite"
           >
             {{ duplicate ? DUPLICATE : '1~10자로 입력해 주세요.' }}
           </p>
