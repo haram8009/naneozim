@@ -73,12 +73,19 @@ class InviteApiTest {
   }
 
   @Test
-  @DisplayName("NT08 멤버가 아니면 초대 링크를 받을 수 없다")
+  @DisplayName("멤버가 아니면 초대 링크를 받을 수 없고 없는 방과 같은 응답이다")
   void 멤버가_아니면_초대_링크는_404다() throws Exception {
     Cookie stranger = Sessions.login(mvc, KAKAO_IDS.incrementAndGet());
-    mvc.perform(get("/trips/{tripId}/invite", tripId).cookie(stranger))
+    String notMember =
+        mvc.perform(get("/trips/{tripId}/invite", tripId).cookie(stranger))
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.code").value("TRIP_NOT_FOUND"))
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    mvc.perform(get("/trips/{tripId}/invite", Long.MAX_VALUE).cookie(stranger))
         .andExpect(status().isNotFound())
-        .andExpect(jsonPath("$.code").value("TRIP_NOT_FOUND"));
+        .andExpect(content().json(notMember, JsonCompareMode.STRICT));
     mvc.perform(get("/trips/{tripId}/invite", tripId)).andExpect(status().isUnauthorized());
   }
 
