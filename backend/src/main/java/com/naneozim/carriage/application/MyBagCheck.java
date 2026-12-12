@@ -79,7 +79,7 @@ public class MyBagCheck {
     boolean noFlight = values != null && values.noFlight();
     Map<Long, Map<ItemLocation, Verdict>> verdicts =
         noFlight ? null : carriage.judge(tripId, items);
-    Bag bag = bag(values, weights.byMember(tripId).get(me));
+    Bag bag = bag(values, weights.byMember(tripId).getOrDefault(me, new BagTotals(0, 0)));
     OffsetDateTime confirmedAt =
         jdbc.sql("select confirmed_at from member where id = :me")
             .param("me", me)
