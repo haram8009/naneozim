@@ -59,6 +59,15 @@ class OperationCoverageTest {
   }
 
   @Test
+  void 메서드를_지정하지_않은_매핑은_메서드를_지정하라고_알린다() {
+    assertThat(
+            problems(get("/trips/{tripId}"), RequestMappingInfo.paths("/trips/{tripId}").build()))
+        .singleElement()
+        .asString()
+        .contains("/trips/{tripId}", "메서드를 지정한다");
+  }
+
+  @Test
   void 테스트_전용_주소와_스프링_오류_주소는_보지_않는다() {
     assertThat(problems(get("/trips/{tripId}"), get("/test-anything"), get("/error"))).isEmpty();
   }

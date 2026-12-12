@@ -50,6 +50,7 @@ final class OperationCoverage {
       }
     }
 
+    List<String> problems = new ArrayList<>();
     Map<String, String> implemented = new TreeMap<>();
     for (RequestMappingInfo mapping : mappings) {
       Set<RequestMethod> methods = mapping.getMethodsCondition().getMethods();
@@ -57,8 +58,9 @@ final class OperationCoverage {
         if (path.startsWith(TEST_ONLY_PREFIX) || path.equals(SPRING_ERROR_PATH)) {
           continue;
         }
+        // 메서드가 없으면 모든 메서드를 받아 명세의 operation과 하나로 맞출 수 없다
         if (methods.isEmpty()) {
-          implemented.put(key("ANY", path), "ANY " + path);
+          problems.add(path + ": 매핑에 HTTP 메서드가 없다. 메서드를 지정한다(@GetMapping 등)");
         }
         for (RequestMethod method : methods) {
           implemented.put(key(method.name(), path), method.name() + " " + path);
@@ -66,7 +68,6 @@ final class OperationCoverage {
       }
     }
 
-    List<String> problems = new ArrayList<>();
     for (Map.Entry<String, String> entry : specified.entrySet()) {
       String op = entry.getValue();
       boolean done = implemented.containsKey(entry.getKey());
