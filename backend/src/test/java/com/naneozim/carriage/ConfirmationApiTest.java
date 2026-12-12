@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import com.naneozim.support.Concurrent;
 import com.naneozim.support.IntegrationTest;
 import com.naneozim.support.Sessions;
 import com.naneozim.support.TripFixtures;
@@ -17,11 +18,6 @@ import jakarta.servlet.http.Cookie;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Callable;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -132,6 +128,7 @@ class ConfirmationApiTest {
   }
 
   @Test
+  @DisplayName("같은 멤버가 동시에 확정해도 확정 시각은 하나다")
   void 동시에_확정하면_확정_시각은_하나다() throws Exception {
     baggage("{\"noFlight\":true}");
     List<Callable<MockHttpServletResponse>> confirms = new ArrayList<>();
@@ -144,7 +141,7 @@ class ConfirmationApiTest {
           .andExpect(status().isNoContent());
 
       List<String> times = new ArrayList<>();
-      for (MockHttpServletResponse response : atOnce(confirms)) {
+      for (MockHttpServletResponse response : Concurrent.atOnce(confirms)) {
         assertThat(response.getStatus()).isEqualTo(200);
         times.add(JsonPath.read(response.getContentAsString(), "$.confirmedAt"));
       }
@@ -163,7 +160,7 @@ class ConfirmationApiTest {
       baggage("{\"noFlight\":true}");
 
       List<MockHttpServletResponse> responses =
-          atOnce(
+          Concurrent.atOnce(
               List.of(
                   () -> confirm().andReturn().getResponse(),
                   () ->
@@ -180,32 +177,6 @@ class ConfirmationApiTest {
                   "select confirmed_at is null from member where id = ?", Boolean.class, me))
           .as("%d번째", round)
           .isTrue();
-    }
-  }
-
-  /** 요청들을 한꺼번에 보내고 응답을 보낸 순서대로 돌려준다. */
-  private static List<MockHttpServletResponse> atOnce(
-      List<Callable<MockHttpServletResponse>> requests) throws Exception {
-    CountDownLatch start = new CountDownLatch(1);
-    ExecutorService pool = Executors.newFixedThreadPool(requests.size());
-    try {
-      List<Future<MockHttpServletResponse>> results = new ArrayList<>();
-      for (Callable<MockHttpServletResponse> request : requests) {
-        results.add(
-            pool.submit(
-                () -> {
-                  start.await();
-                  return request.call();
-                }));
-      }
-      start.countDown();
-      List<MockHttpServletResponse> responses = new ArrayList<>();
-      for (Future<MockHttpServletResponse> result : results) {
-        responses.add(result.get(20, TimeUnit.SECONDS));
-      }
-      return responses;
-    } finally {
-      pool.shutdownNow();
     }
   }
 

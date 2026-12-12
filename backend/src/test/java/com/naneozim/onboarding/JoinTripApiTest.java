@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import com.naneozim.support.Concurrent;
 import com.naneozim.support.IntegrationTest;
 import com.naneozim.support.Sessions;
 import com.naneozim.support.TripFixtures;
@@ -16,11 +17,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
-import java.util.concurrent.TimeUnit;
+import java.util.concurrent.Callable;
 import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -187,29 +184,13 @@ class JoinTripApiTest {
   /** people[i]가 names[i]로 한꺼번에 참여한다. 응답은 보낸 순서대로. */
   private List<MockHttpServletResponse> joinAtOnce(List<Cookie> people, String... names)
       throws Exception {
-    CountDownLatch start = new CountDownLatch(1);
-    ExecutorService pool = Executors.newFixedThreadPool(names.length);
-    try {
-      List<Future<MockHttpServletResponse>> results = new ArrayList<>();
-      for (int i = 0; i < names.length; i++) {
-        Cookie person = people.get(i);
-        String name = names[i];
-        results.add(
-            pool.submit(
-                () -> {
-                  start.await();
-                  return join(person, name).andReturn().getResponse();
-                }));
-      }
-      start.countDown();
-      List<MockHttpServletResponse> responses = new ArrayList<>();
-      for (Future<MockHttpServletResponse> result : results) {
-        responses.add(result.get(20, TimeUnit.SECONDS));
-      }
-      return responses;
-    } finally {
-      pool.shutdownNow();
+    List<Callable<MockHttpServletResponse>> joins = new ArrayList<>();
+    for (int i = 0; i < names.length; i++) {
+      Cookie person = people.get(i);
+      String name = names[i];
+      joins.add(() -> join(person, name).andReturn().getResponse());
     }
+    return Concurrent.atOnce(joins);
   }
 
   @Test

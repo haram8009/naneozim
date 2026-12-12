@@ -7,18 +7,13 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.naneozim.support.Concurrent;
 import com.naneozim.support.IntegrationTest;
 import com.naneozim.support.Sessions;
 import com.naneozim.support.TripFixtures;
 import jakarta.servlet.http.Cookie;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Callable;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
-import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -207,11 +202,13 @@ class ItemCheckApiTest {
       int quantity = round + 2;
 
       assertThat(
-              atOnce(
-                  () -> statusOf(checkWith(login, id)),
-                  () ->
-                      statusOf(
-                          updateWith(login, id, "{\"version\":0,\"quantity\":" + quantity + "}"))))
+              Concurrent.atOnce(
+                  List.<Callable<Integer>>of(
+                      () -> statusOf(checkWith(login, id)),
+                      () ->
+                          statusOf(
+                              updateWith(
+                                  login, id, "{\"version\":0,\"quantity\":" + quantity + "}")))))
           .as("개인 짐 체크는 version을 올리지 않아 수정이 409가 되지 않는다")
           .containsExactly(200, 200);
       assertThat(jdbc.queryForMap("select checked, quantity, version from item where id = ?", id))
@@ -230,11 +227,13 @@ class ItemCheckApiTest {
       int quantity = round + 2;
 
       assertThat(
-              atOnce(
-                  () -> statusOf(checkWith(login, id)),
-                  () ->
-                      statusOf(
-                          updateWith(login, id, "{\"version\":0,\"quantity\":" + quantity + "}"))))
+              Concurrent.atOnce(
+                  List.<Callable<Integer>>of(
+                      () -> statusOf(checkWith(login, id)),
+                      () ->
+                          statusOf(
+                              updateWith(
+                                  login, id, "{\"version\":0,\"quantity\":" + quantity + "}")))))
           .containsExactly(200, 200);
       assertThat(
               jdbc.queryForMap(
@@ -247,32 +246,6 @@ class ItemCheckApiTest {
           .containsEntry("quantity", quantity);
       assertThat(jdbc.queryForObject("select version from item where id = ?", Long.class, id))
           .isZero();
-    }
-  }
-
-  /** 요청들을 한꺼번에 보내고 상태 코드를 보낸 순서대로 돌려준다. */
-  @SafeVarargs
-  private static List<Integer> atOnce(Callable<Integer>... requests) throws Exception {
-    CountDownLatch start = new CountDownLatch(1);
-    ExecutorService pool = Executors.newFixedThreadPool(requests.length);
-    try {
-      List<Future<Integer>> results = new ArrayList<>();
-      for (Callable<Integer> request : requests) {
-        results.add(
-            pool.submit(
-                () -> {
-                  start.await();
-                  return request.call();
-                }));
-      }
-      start.countDown();
-      List<Integer> statuses = new ArrayList<>();
-      for (Future<Integer> result : results) {
-        statuses.add(result.get(20, TimeUnit.SECONDS));
-      }
-      return statuses;
-    } finally {
-      pool.shutdownNow();
     }
   }
 
