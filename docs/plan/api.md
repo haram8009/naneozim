@@ -129,7 +129,7 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 | `GET /trips/{t}/me/items` (덧붙임) | 본인 | `baggage \| null`, `bag { cabinTotalG, checkedTotalG, cabinOverG, checkedOverG }`, `confirmedAt`, 짐마다 `carriage { CABIN, CHECKED, ON_BODY }`(판정·기준일·출처), `confirmBlockers`, `confirmWarnings` | | | S10, S19, NT20~22, NT24, NT26~29 |
 | `POST /trips/{t}/me/confirmation` | 본인 | → 200 `{ confirmedAt }`. 막는 조건만 다시 검사한다. 이미 확정이면 그대로 200 | 409 `CONFIRMATION_BLOCKED`(+`latest`: 막는 것 `ConfirmIssue[]`) | | S19, NT21, NT27, NT57 |
 | `DELETE /trips/{t}/me/confirmation` | 본인 | → 204 | | | S19 |
-| `GET /trips/{t}/me/carriage-preview?name=&quantity=&excludeItemId=` | 멤버 | → `{ catalogMatched, estimatedWeightG, restricted, carriage { CABIN, CHECKED, ON_BODY } }`. 개수 제한은 내 다른 짐과 합친다. 고치는 중인 짐은 `excludeItemId`로 뺀다 | | | S10, S19 |
+| `GET /trips/{t}/me/carriage-preview?name=&quantity=&excludeItemId=` | 멤버 | → `{ catalogMatched, estimatedWeightG, restricted, carriage { CABIN, CHECKED, ON_BODY } }`. 개수 제한은 내 다른 짐과 합친다. 고치는 중인 짐은 `excludeItemId`로 뺀다 | 400 `INVALID_INPUT`(이름이 없거나 짐 이름 규칙에 맞지 않을 때, 수량이 숫자가 아닐 때) | | S10, S19 |
 | 홈 `members[]` (덧붙임) | 멤버 | `progress { checkedCount, totalCount }`, `hasUncheckedRequired`, `confirmed`, `bagRemainingPercent \| null` | | | S8, S18, S19 |
 | 다른 멤버의 짐 (덧붙임) | 멤버 | `progress`, `confirmed`, `baggage { noFlight, cabinAllowanceG, checkedAllowanceG }` | | | PRD 7-3, S18 |
 
