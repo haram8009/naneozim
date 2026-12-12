@@ -135,3 +135,19 @@ export function confirmWarningRows(response: Schemas['MyItemsResponse']): Confir
     return [{ key: `item-${entry.item.id}`, name: entry.item.name, reason }]
   })
 }
+
+/** 짐 추가·수정에서 고른 위치의 반입 안내. `rule`은 노란 상자와 기준일·출처 줄, `unknown`은 회색 한 줄. */
+export type CarriageNotice =
+  | { kind: 'rule'; note: string; effectiveDate: string | null; sourceUrl: string | null }
+  | { kind: 'unknown' }
+
+/**
+ * 고른 위치의 판정을 안내로(log 12/13 '짐 추가·수정의 반입 경고'). 규칙 문구가 있는 금지·조건부 허용·확인 필요는
+ * 상자로, 규칙에 없는 이름의 확인 필요(문구 없음)는 회색 한 줄로. 허용·검사 불필요·판정 없음은 null.
+ */
+export function carriageNotice(verdict: Schemas['CarriageVerdict'] | null): CarriageNotice | null {
+  if (!verdict || verdict.result === 'ALLOWED' || verdict.result === 'NOT_REQUIRED') return null
+  const { note, effectiveDate, sourceUrl } = verdict
+  if (note) return { kind: 'rule', note, effectiveDate, sourceUrl }
+  return verdict.result === 'NEEDS_REVIEW' ? { kind: 'unknown' } : null
+}
