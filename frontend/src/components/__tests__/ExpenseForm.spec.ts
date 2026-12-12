@@ -169,7 +169,9 @@ describe('ExpenseForm', () => {
 
     it('결제자는 고른 사람 칩 하나만 보이고, 칩을 눌러도 blocked를 알린다', async () => {
       const { wrapper, model } = mountForm(saved, true)
-      expect(() => chip(wrapper, '누가 냈나요?', '하람')).toThrow()
+      expect(() => chip(wrapper, '누가 냈나요?', '하람')).toThrow(
+        "'누가 냈나요?'의 '하람' 칩이 없어요",
+      )
       chip(wrapper, '누가 냈나요?', '시온').element.click()
       chip(wrapper, '나눌 사람', '하람').element.click()
       await nextTick()
