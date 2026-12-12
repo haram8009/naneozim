@@ -1,0 +1,32 @@
+package com.naneozim.view.api;
+
+import com.naneozim.item.api.ItemResponse;
+import com.naneozim.trip.domain.Route;
+import java.time.LocalDate;
+import java.util.List;
+
+/** openapi TripHomeResponse와 그 안의 스키마. 보는 멤버 기준으로 조립한다(ADR 0004). */
+public record TripHomeResponse(
+    TripSummary trip,
+    MeSummary me,
+    List<HomeMember> members,
+    List<ItemResponse> sharedItems,
+    Progress sharedProgress,
+    long tripAmountWon) {
+
+  public record TripSummary(
+      long id, String destination, Route route, LocalDate startDate, LocalDate endDate, int dDay) {}
+
+  public record MeSummary(long memberId, boolean isHost) {}
+
+  public record HomeMember(
+      long memberId,
+      String name,
+      boolean isHost,
+      Progress progress,
+      boolean hasUncheckedRequired,
+      boolean confirmed,
+      Integer bagRemainingPercent) {}
+
+  public record Progress(int checkedCount, int totalCount) {}
+}

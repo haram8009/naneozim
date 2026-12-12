@@ -295,6 +295,33 @@ naneozim에서 정한 것을 날짜순으로 모은 곳이다. **제품·화면 
 | 공용 짐 추가 · 처음 고른 담당자 | '누가 가져갈까요?'는 '아직 미정'을 골라 둔 채 연다. 그대로 추가하면 담당자 없이 만든다. Figma 1114:14377의 하람은 고른 예시다 | GitHub #17, open.md에서 옮김 |
 | 공용 짐 수정 · 담당 비우기 | 수정 화면에서 '아직 미정'을 고르고 저장할 때는 '담당을 비울까요?'로 묻지 않는다. 저장하기가 확인이다. 묻는 것은 홈의 담당자 선택 시트뿐이다 | GitHub #17, open.md에서 옮김 |
 | 내 담당 비우기 문구 | 내가 가져가는 짐의 담당을 비울 때 시트 본문은 '내 짐에서 빠지고 가져갈 사람이 없는 짐이 돼요.'다. 다른 멤버면 Figma 1127:6823대로 '하람 님 짐에서 빠지고…' | GitHub #17, open.md에서 옮김 |
+| 다른 멤버의 짐 · 없는 멤버 | `GET /trips/{t}/members/{memberId}/items`에서 `memberId`가 그 방의 나가지 않은 멤버가 아니면(없는 ID, 다른 방, 나간 멤버) 404 `NOT_FOUND`. 멤버가 아닌 방은 그보다 먼저 404 `TRIP_NOT_FOUND`. 자기 `memberId`도 막지 않고 다른 멤버와 같은 규칙으로 응답한다. 명세와 `ErrorCode`는 바꾸지 않는다 | [api.md](../plan/api.md), GitHub #26 |
+| 짐 입력 상한 | 수량·무게 상한 없음. 무게 합계(무게×수량)는 bigint로 세고 int 최댓값에서 자른다 | api.md |
+| 담당자 정하기 세부 | 지금 담당자와 같은 사람(미정이면 `null`)을 고르면 `version`이 오래돼도 바꾸지 않고 200. 담당자 이름이 한글로 끝나지 않으면 409 message의 조사는 '(으)로'. 담당자가 바뀔 때 위치는 지금은 늘 위탁이고, 위탁 0kg이면 기내는 #28, 위험 품목이면 비우기와 확정 다시 계산은 #30에서 덧붙인다(기본 목록과 같은 순서) | `SharedItemAssigner`, GitHub #21, #28, #30 |
+| 짐 체크 400 | `checkItem`에 400 `INVALID_INPUT`을 더한다. `checked`가 없거나 형식이 틀리면, 공용 짐인데 `version`이 없으면 400이다. 다른 짐 operation과 같다 | [openapi.yaml](../../backend/openapi.yaml), [api.md](../plan/api.md), GitHub #32 |
+| 개인 짐 체크와 version | 개인 짐 체크는 필수 짐의 내 값처럼 `version`을 올리지 않고 `checked`만 바꾼다. 수정은 `checked`를 바꾸지 않아 잃는 값이 없고, 열어 둔 수정 화면이 자기 체크 때문에 409가 되지 않게 한다. 공용 짐 체크는 담당 경쟁을 막으려고 `version`을 올린다 | [api.md](../plan/api.md), GitHub #32 |
+| [BE] #28 범위 | 허용량 저장(`PUT /me/baggage`), `member_baggage`, 가방 남은 정도 계산과 멤버별 허용량·남은 정도 조회까지 하고 `Refs #28`로 둔다. 홈 `bagRemainingPercent`·다른 멤버의 짐 `baggage`는 #22·#32가 main에 들어간 뒤 후속 PR(`Closes #28`)에서 붙인다. 위탁·기내 짐 합계는 #30이 다시 쓰도록 `carriage`의 따로 부를 수 있는 조회로 둔다 | open.md에서 옮김, GitHub #28 |
+
+## 2026-12-12
+
+| 항목 | 결정 | 반영한 곳 |
+|---|---|---|
+| 바뀐 값이 없는 짐 수정 | 바뀐 값이 없는 PATCH는 200과 현재 값을 주고 `version`을 올리지 않는다. 클라이언트는 응답의 `version`을 쓴다 | [api.md](../plan/api.md) |
+| 담당자 정하기 세부 | 지금 담당자와 같은 사람(미정이면 `null`)을 고르면 `version`이 오래돼도 바꾸지 않고 200. 담당자 이름이 한글로 끝나지 않으면 409 message의 조사는 '(으)로' | `SharedItemAssigner`, GitHub #21 |
+| 공용 짐 체크 세부 | `POST …/items/{id}/check` 매핑은 #32가 하나로 만들고, 공용 짐이면 #21의 `SharedItemAssigner.check`를 부른다. NT76·NT77의 HTTP 동시 요청 테스트는 주소가 붙을 때 #32에서 다시 돌린다. 미정인 공용 짐의 체크 해제는 바꾸지 않고 200. 공용 짐에 `version`이 없으면 400 `INVALID_INPUT`(명세의 400은 #32가 더한다) | `SharedItemAssigner`, GitHub #21, #32 | → 12/12에 바뀜
+| 공용 짐 체크 연결 | `POST …/items/{id}/check`는 `ItemChecker`가 짐 행을 한 번 잠그고, 공용 짐이면 같은 트랜잭션에서 `SharedItemAssigner`의 담당 규칙(미정이면 체크한 사람이 담당자)을 부른다. 공용 짐 체크만 하는 따로 된 진입점은 두지 않는다. NT76·NT77은 #21에서 HTTP로 확인한다. 미정인 짐의 체크 해제와 `version` 없는 400은 그대로 | `ItemChecker`, `SharedItemAssigner`, GitHub #21 |
+| 자기 이름이 든 담당 충돌 message | 공용 짐 체크·담당자 정하기의 409에서 지금 담당자가 부른 사람 자신이면 이름을 넣지 않고 "다른 멤버가 먼저 바꿨어요."를 쓴다 | [api.md](../plan/api.md), `SharedItemAssigner`, GitHub #21 |
+| 공용 짐 체크 세부 | `POST …/items/{id}/check` 매핑은 #32가 하나로 만들고, 공용 짐이면 #21의 `SharedItemAssigner.check`를 부른다. NT76·NT77의 HTTP 동시 요청 테스트는 주소가 붙을 때 #32에서 다시 돌린다. 미정인 공용 짐의 체크 해제는 바꾸지 않고 200. 공용 짐에 `version`이 없으면 400 `INVALID_INPUT`(명세의 400은 #32가 더한다) | `SharedItemAssigner`, GitHub #21, #32 |
+| 초대 링크 주소 | `inviteUrl`은 `PUBLIC_ORIGIN` + `/invites/{token}`(프론트 미리보기 경로). 설정 이름은 `app.public-origin`이고 배포는 infra `.env`의 `PUBLIC_ORIGIN` 하나를 같이 쓴다 | `InviteLinks`, `application.properties`, `infra/docker-compose.yml`, GitHub #24 |
+| 반입 규칙 12/18 품목 (SP3) | 10개: 보조배터리(위탁 금지, 기내·몸 1인 2개), 전자담배(위탁 금지), 라이터(위탁 금지, 기내·몸 1인 1개), 부탄가스(모두 금지), 샴푸·선크림·손소독제(위탁 허용, 기내·몸은 용량에 따라 다름 → 확인 필요), 공구(기내·몸은 총길이 10cm 이하), 가위(기내·몸은 날 6cm 이하), 칼(기내·몸 금지). 국내·국제 같은 규칙. 출처는 항공사·공항 공식 안내, 기준일은 확인한 날(2026-12-12) | `V9__carriage_rule.sql`, GitHub #30 |
+| 개수 제한을 넘는 짐 | 같은 품목(별칭 포함) 수량 합계가 규칙의 개수를 넘으면 그 위치는 `FORBIDDEN`, 넘지 않으면 `LIMITED` | api.md, GitHub #30 |
+| 무게 초과 경고 | 기내·위탁이 둘 다 넘어도 `OVERWEIGHT`는 하나만 준다. 얼마나 넘는지는 `bag.cabinOverG`·`checkedOverG`로 그린다 | api.md, GitHub #30 |
+| 반입 미리보기 400 | `previewCarriage`에 400 `INVALID_INPUT`을 더한다. `name`이 없거나 앞뒤 공백을 지워 1~20자가 아니면, `quantity`가 숫자가 아니면 400이다. 짐 체크 400과 같은 이유(구현이 이미 400을 주는데 명세에 없었다) | [openapi.yaml](../../backend/openapi.yaml), [api.md](../plan/api.md), `CarriageCheck` |
+| '샀어요'와 짐 `version` | '새로 사야 해요'가 이미 켜진 짐에 '샀어요'를 하면 바뀐 값이 없어 `item.version`을 올리지 않는다. 그 뒤의 해제는 구매 지출 검사(409 `PURCHASE_EXPENSE_EXISTS`)가 막고, 구매 지출이 생긴 것은 공용 짐 응답의 `purchaseExpense`로 알린다. 구매 지출이 있어도 지금과 같은 `needsPurchase`를 보내면 200 | `ExpenseService`, `ItemUpdater`, GitHub #34 |
+| 배포 실패 알림 | main의 `backend-ci`·`Frontend`(push)와 `backend-deploy`·`frontend-deploy`가 실패하거나 시간 초과면 배포 알림 전용 디스코드 채널(`DISCORD_DEPLOY_WEBHOOK_URL`)에 올린다. 취소와 성공은 알리지 않는다. 배포 워크플로는 고치지 않고 `deploy-notify`가 `workflow_run`으로 받는다 | `deploy-notify.yml`, [infra/README.md](../../infra/README.md) |
+| 서버 이미지 정리 | 배포가 healthy가 된 뒤 우리 라벨(`org.opencontainers.image.source`)이 붙은 이름 없는 이미지만 지운다(`docker image prune --filter label=`). 배포 직전에 떠 있던 이미지에 `previous` 태그를 붙여 바로 전 버전은 서버에 남긴다. 같은 서버의 다른 프로젝트 이미지, Build Cache, 볼륨, GHCR 이미지는 지우지 않는다 | `backend-deploy.yml`, `frontend-deploy.yml`, 두 `Dockerfile`, [infra/README.md](../../infra/README.md) |
+| 아직 구현하지 않은 operation | 명세만 먼저 더한 operation에는 `x-not-implemented: true`를 붙이고 구현하는 PR에서 뗀다. `./gradlew check`가 명세의 operation과 컨트롤러 주소를 대조해 표시가 사실과 다르면 실패한다(경로 변수 이름은 보지 않는다, `/test-`·`/error` 제외). 표시는 생성 타입에 영향이 없어 붙이고 떼는 것은 계약 변경이 아니다. 서버 Swagger 페이지는 표시한 operation을 '아직 구현 안 됨'으로 달아 보여 준다(#155) | [conventions.md](../plan/conventions.md) 5장, `backend/CLAUDE.md`, [agent-harness.md](../plan/agent-harness.md), `be-plan`, `be-tdd`, `be-reviewer-spec`, `OperationCoverage`, GitHub #156 |
+| 서버 Swagger 페이지 | `${PUBLIC_ORIGIN}/docs/`에서 `openapi.yaml`을 Swagger UI로 보여 준다. 앞단 Nginx가 정적 파일(`infra/docs/`)과 배포 때 복사한 명세를 내주고 컨테이너는 늘리지 않는다. Swagger UI·js-yaml은 CDN에서 버전과 무결성 해시를 고정한다. 바꾸는 요청에 `X-XSRF-TOKEN`을 붙이고, `x-not-implemented` operation은 '[아직 구현 안 됨]'으로 단다. springdoc은 계속 쓰지 않는다. 개발 동안은 누구나 열 수 있게 둔다(출시 전에 다시 본다: open.md) | [infra/README.md](../../infra/README.md), `infra/nginx/default.conf`, `infra/docker-compose.yml`, `backend-deploy.yml`, GitHub #155 |
 
 ## 기술 결정 (ADR)
 

@@ -25,7 +25,7 @@ gh issue view <번호> --json number,title,body,milestone,labels
 | `docs/product/stories.md` | 그 스토리의 인수 조건 |
 | `docs/plan/sprint-plan.md` 2장 | 12/18에 만드는 것과 미루는 것 |
 | `docs/plan/api.md` | 그 묶음의 표(누가, 요청 → 응답, 오류, 동시성)와 아래 목록, 필수 API 테스트 |
-| `backend/openapi.yaml` | 구현할 operation과 스키마 |
+| `backend/openapi.yaml` | 구현할 operation과 스키마. `x-not-implemented: true`가 붙어 있으면 이 PR에서 뗀다(계획의 파일에 적는다) |
 | `docs/plan/data-model.md` | 쓰는 테이블, 제약 |
 | `docs/product/test-scenarios.md` | 이슈의 NT 번호 |
 | `docs/decisions/log.md`, `docs/decisions/adr/` | 그 스토리·묶음 이름으로 찾은 줄 |

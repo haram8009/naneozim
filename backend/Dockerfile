@@ -15,6 +15,8 @@ RUN ./gradlew --no-daemon bootJar \
 
 # 2) 실행: JRE만, root가 아닌 사용자
 FROM eclipse-temurin:21-jre-noble
+# 배포 뒤 서버에서 우리 이미지만 골라 정리하는 표시(backend-deploy·frontend-deploy). GHCR 패키지도 저장소에 이어진다
+LABEL org.opencontainers.image.source=https://github.com/haram8009/naneozim
 RUN groupadd --system app && useradd --system --gid app --no-create-home app
 WORKDIR /app
 COPY --from=build /workspace/extracted/dependencies/ ./

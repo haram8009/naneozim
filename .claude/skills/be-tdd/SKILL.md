@@ -27,6 +27,7 @@ git switch -c <계획의 브랜치> origin/main
 2. **실패 확인.** `./gradlew test --tests '<클래스>'`로 돌려 **기대한 이유로** 실패하는지 본다.
 3. **구현.** `backend/CLAUDE.md`의 계약·구조·오류·DB 규칙대로.
    - 컨트롤러·DTO는 손으로 쓴다. 주소와 DTO 이름은 `openapi.yaml`을 따르고, 맞는지는 `IntegrationTest`의 계약 검사가 모든 응답에서 본다. 명세와 다르게 만들어야 하면 멈추고 묻는다(명세 먼저).
+   - 구현한 operation에 `x-not-implemented: true`가 붙어 있으면 `openapi.yaml`에서 뗀다. 남기면 operation 대조(`support/OperationCoverage`)가 실패한다. 계약 변경이 아니라 묻지 않는다.
    - 스키마는 새 Flyway 파일로만. `main`에 있는 마이그레이션은 고치지 않는다.
 4. **통과 확인.** 같은 테스트, 이어서 `./gradlew test` 전체.
 5. **커밋.** `feat(be): …` 한국어 50자 안, 한 커밋에 한 이유.

@@ -60,6 +60,12 @@ public abstract class Item {
 
   public abstract ItemCategory getCategory();
 
+  /** 이름과 다시 찾은 품목. 무게는 분류마다 값을 가진 쪽이 바꾼다. */
+  public void rename(String name, Long catalogItemId) {
+    this.name = name;
+    this.catalogItemId = catalogItemId;
+  }
+
   @PreUpdate
   void touch() {
     updatedAt = Instant.now();

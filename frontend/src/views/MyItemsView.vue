@@ -73,7 +73,11 @@ const sections = computed(() => {
         </div>
         <ProgressBar :value="progress.percent" label="챙긴 짐" />
       </section>
-      <MyBagCard :baggage="myItems.baggage" :bag="myItems.bag" />
+      <MyBagCard
+        :trip-id="Number(route.params.tripId)"
+        :baggage="myItems.baggage"
+        :bag="myItems.bag"
+      />
     </template>
     <!-- 목록 바로 위. 오른쪽의 종류별/가방별 칩은 S19에서 붙인다. -->
     <p v-if="myItems" class="text-16 font-bold text-ink">짐 {{ myItems.items.length }}개</p>

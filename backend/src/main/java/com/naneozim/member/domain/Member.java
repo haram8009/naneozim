@@ -17,6 +17,9 @@ import java.time.Instant;
 @Table(name = "member")
 public class Member {
 
+  /** 한 방의 나가지 않은 멤버는 이 수까지다(log 최대 인원). */
+  public static final int MAX_PER_TRIP = 6;
+
   @Id
   @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "member_seq")
   @SequenceGenerator(name = "member_seq", sequenceName = "member_seq", allocationSize = 50)
@@ -48,6 +51,23 @@ public class Member {
 
   protected Member() {}
 
+  /** 지금 참여하고 지금 방을 연 멤버. 이름은 앞뒤 공백을 지운 1~10자여야 한다(부르는 쪽이 검사). */
+  public Member(long tripId, long userId, String name) {
+    this.tripId = tripId;
+    this.userId = userId;
+    this.name = name;
+    this.joinedAt = Instant.now();
+    this.lastOpenedAt = joinedAt;
+  }
+
+  /** 나간 멤버가 다시 참여한다. 확정은 풀리고 지금 방을 연 것으로 둔다(S22, log 다시 참여한 멤버). */
+  public void rejoin(String name) {
+    this.name = name;
+    this.leftAt = null;
+    this.confirmedAt = null;
+    this.lastOpenedAt = Instant.now();
+  }
+
   public Long getId() {
     return id;
   }
@@ -66,6 +86,10 @@ public class Member {
 
   public boolean hasLeft() {
     return leftAt != null;
+  }
+
+  public boolean isConfirmed() {
+    return confirmedAt != null;
   }
 
   public Instant getLastOpenedAt() {

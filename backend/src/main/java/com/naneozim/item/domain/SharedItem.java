@@ -39,12 +39,38 @@ public class SharedItem extends Item {
     return ItemCategory.SHARED;
   }
 
+  public void changeValues(PackingValues values) {
+    this.values = values;
+  }
+
   public PackingValues getValues() {
     return values;
   }
 
+  /** 담당자를 바꾸고 체크를 풀고 위치를 새 담당자의 기본값으로(위험 품목이면 null). */
+  public void assign(Long memberId, ItemLocation location) {
+    assigneeMemberId = memberId;
+    values =
+        new PackingValues(
+            values.quantity(), values.weightG(), values.weightEstimated(), location, false);
+  }
+
+  public void check(boolean checked) {
+    values =
+        new PackingValues(
+            values.quantity(),
+            values.weightG(),
+            values.weightEstimated(),
+            values.location(),
+            checked);
+  }
+
   public Long getAssigneeMemberId() {
     return assigneeMemberId;
+  }
+
+  public void changeNeedsPurchase(boolean needsPurchase) {
+    this.needsPurchase = needsPurchase;
   }
 
   public boolean isNeedsPurchase() {

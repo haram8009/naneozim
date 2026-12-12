@@ -38,7 +38,9 @@ import org.springframework.test.web.servlet.ResultMatcher;
 public final class OpenApiContract implements ResultMatcher {
 
   private static final String SPEC = "openapi.yaml";
-  private static final String TEST_ONLY_PREFIX = "/test-";
+
+  /** 테스트에서만 쓰는 컨트롤러의 주소. operation 대조({@link OperationCoverage})도 같은 규칙으로 뺀다. */
+  static final String TEST_ONLY_PREFIX = "/test-";
 
   /**
    * 명세에 없는 운영 주소(프론트가 부르지 않는다): 배포 뒤 확인용 헬스 체크. GET의 200(UP)·503(DOWN)만 Actuator 본문 그대로 두고, 그 밖의
@@ -64,6 +66,11 @@ public final class OpenApiContract implements ResultMatcher {
 
   public static OpenApiContract matchesSpec() {
     return INSTANCE;
+  }
+
+  /** 읽어 둔 명세. operation 목록 대조({@link OperationCoverage})도 같은 것을 쓴다. */
+  static OpenAPI spec() {
+    return API;
   }
 
   @Override
