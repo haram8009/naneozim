@@ -59,7 +59,8 @@ class ItemApiTest {
         .andExpect(jsonPath("$.quantity").value(1))
         .andExpect(jsonPath("$.weightG").value(200))
         .andExpect(jsonPath("$.weightEstimated").value(true))
-        .andExpect(jsonPath("$.location").value("CHECKED"))
+        // 보조배터리는 위험 품목이라 위치를 비워 두고 직접 고르게 한다(S10)
+        .andExpect(jsonPath("$.location").isEmpty())
         .andExpect(jsonPath("$.visible").value(false))
         .andExpect(jsonPath("$.checked").value(false))
         .andExpect(jsonPath("$.needsPurchase").isEmpty());

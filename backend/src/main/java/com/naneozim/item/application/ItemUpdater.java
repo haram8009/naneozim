@@ -24,7 +24,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * 짐 수정(api.md 짐 PATCH, S5). 남의 개인 짐은 version을 보기 전에 404로 거르고(ADR 0004), 짐 행을 잠근 뒤 version을 비교한다.
- * 409의 latest는 api 계층이 넘긴 view로 응답을 만든다. 확정 풀기는 #30에서 덧붙인다.
+ * 409의 latest는 api 계층이 넘긴 view로 응답을 만든다. 확정 풀기는 S19 규칙대로(api.md 확정이 풀리는 경우).
  */
 @Service
 public class ItemUpdater {
@@ -36,6 +36,7 @@ public class ItemUpdater {
   private final Catalog catalog;
   private final JdbcClient jdbc;
   private final EntityManager em;
+  private final PackingDefaults defaults;
 
   ItemUpdater(
       ItemRepository items,
@@ -44,7 +45,8 @@ public class ItemUpdater {
       Membership membership,
       Catalog catalog,
       JdbcClient jdbc,
-      EntityManager em) {
+      EntityManager em,
+      PackingDefaults defaults) {
     this.items = items;
     this.states = states;
     this.requiredStates = requiredStates;
@@ -52,6 +54,7 @@ public class ItemUpdater {
     this.catalog = catalog;
     this.jdbc = jdbc;
     this.em = em;
+    this.defaults = defaults;
   }
 
   @Transactional
@@ -78,7 +81,11 @@ public class ItemUpdater {
     if (item.getVersion() != in.version()) {
       throw ApiException.conflict(ErrorCode.ITEM_VERSION_CONFLICT, view.apply(own(item, me)));
     }
+    String oldName = item.getName();
     if (recategorize && in.category() != item.getCategory()) {
+      if (in.category() == ItemCategory.REQUIRED) {
+        defaults.releaseAll(tripId);
+      }
       item = recategorize(item, me, in.category());
     }
     if (in.name() != null) {
@@ -90,16 +97,29 @@ public class ItemUpdater {
         shared.changeNeedsPurchase(in.needsPurchase());
       }
     } else if (item instanceof PersonalItem personal) {
+      if (changesBag(personal.getValues(), in) || !oldName.equals(item.getName())) {
+        defaults.release(me);
+      }
       personal.changeValues(change(personal.getValues(), in));
       if (in.visible() != null) {
         personal.changeVisible(in.visible());
       }
     } else {
       RequiredItemState mine = myState(item, me);
+      if (changesBag(mine.getValues(), in)) {
+        defaults.release(me);
+      }
       mine.changeValues(change(mine.getValues(), in));
     }
     items.flush();
     return own(item, me);
+  }
+
+  /** 내 수량·무게·위치가 실제로 바뀌는지. 바뀌면 내 확정을 푼다. 공용 짐, 필수 짐 이름, 체크, 공개는 풀지 않는다(S19). */
+  private static boolean changesBag(PackingValues v, ItemChange in) {
+    return (in.quantity() != null && in.quantity() != v.quantity())
+        || (in.weightG() != null && !in.weightG().equals(v.weightG()))
+        || (in.location() != null && in.location() != v.location());
   }
 
   private static PackingValues change(PackingValues values, ItemChange in) {
