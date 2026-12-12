@@ -61,10 +61,26 @@ describe('ExpenseForm', () => {
     expect(amountInput(wrapper).attributes('aria-invalid')).toBe('true')
   })
 
-  it('NT40 음수와 소수는 숫자만 남긴다', async () => {
-    const { wrapper, model } = mountForm(empty)
+  it('NT40 음수와 소수는 받지 않고 이전 금액을 그대로 둔다', async () => {
+    const { wrapper, model } = mountForm({ ...empty, amountWon: 30000 })
     await amountInput(wrapper).setValue('-1.5')
-    expect(model.value.amountWon).toBe(15)
+    expect(model.value.amountWon).toBe(30000)
+    expect((amountInput(wrapper).element as HTMLInputElement).value).toBe('30,000')
+  })
+
+  it('금액을 지우면 비운 값으로 돌아간다', async () => {
+    const { wrapper, model } = mountForm({ ...empty, amountWon: 30000 })
+    await amountInput(wrapper).setValue('')
+    expect(model.value.amountWon).toBeNull()
+    expect(wrapper.text()).not.toContain('1원부터 1억 원까지 입력해 주세요')
+  })
+
+  it('항목을 쓰면 받은 값을 고치지 않고 새 값으로 알린다', async () => {
+    const draft = { ...empty }
+    const { wrapper, model } = mountForm(draft)
+    await wrapper.get('input[maxlength="20"]').setValue('저녁 식사')
+    expect(model.value.title).toBe('저녁 식사')
+    expect(draft.title).toBe('')
   })
 
   it('결제자를 바꾸면 남는 원을 부담하는 사람도 바뀐다', async () => {

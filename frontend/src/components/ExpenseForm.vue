@@ -1,14 +1,15 @@
 <script setup lang="ts">
 import { computed, useId } from 'vue'
+import type { components } from '@/api/schema'
 import { Field, FieldInput, FieldLabel } from '@/components/ui/field'
 import {
   amountError,
   amountFromInput,
-  formatWon,
   MAX_TITLE_LENGTH,
   shareSummary,
   type ExpenseDraft,
 } from '@/utils/expense'
+import { formatWon } from '@/utils/settlement'
 import MemberChips from './MemberChips.vue'
 
 /**
@@ -17,7 +18,7 @@ import MemberChips from './MemberChips.vue'
  * 읽기 전용(1122:9954)은 같은 모양으로 그리고 칸을 누르면 `blocked`를 알린다(figma-map '구현할 때').
  */
 const props = defineProps<{
-  members: { memberId: number; name: string }[]
+  members: Pick<components['schemas']['HomeMember'], 'memberId' | 'name'>[]
   readonly?: boolean
 }>()
 const draft = defineModel<ExpenseDraft>({ required: true })
@@ -40,10 +41,25 @@ const summary = computed(() =>
   ),
 )
 
+// 받은 draft를 고치지 않고 바꾼 칸만 담은 새 값으로 알린다.
+function field<K extends keyof ExpenseDraft>(key: K) {
+  return computed({
+    get: () => draft.value[key],
+    set: (value: ExpenseDraft[K]) => {
+      draft.value = { ...draft.value, [key]: value }
+    },
+  })
+}
+const title = field('title')
+const payerMemberId = field('payerMemberId')
+const shareMemberIds = field('shareMemberIds')
+
 function onAmountInput(event: Event) {
   const input = event.target as HTMLInputElement
-  const amountWon = amountFromInput(input.value)
-  draft.value = { ...draft.value, amountWon }
+  const parsed = amountFromInput(input.value)
+  // 숫자가 아닌 글자(음수, 소수)는 받지 않고 이전 금액을 둔다.
+  const amountWon = parsed === undefined ? draft.value.amountWon : parsed
+  if (amountWon !== draft.value.amountWon) draft.value = { ...draft.value, amountWon }
   // 같은 값이면 다시 그리지 않으므로 칸의 글자를 직접 맞춘다.
   input.value = amountWon === null ? '' : formatWon(amountWon)
 }
@@ -82,7 +98,7 @@ function blocked() {
     <Field>
       <FieldLabel>어디에 썼나요?</FieldLabel>
       <FieldInput
-        v-model="draft.title"
+        v-model="title"
         :maxlength="MAX_TITLE_LENGTH"
         autocomplete="off"
         placeholder="예: 저녁 식사"
@@ -91,14 +107,14 @@ function blocked() {
       />
     </Field>
     <MemberChips
-      v-model="draft.payerMemberId"
+      v-model="payerMemberId"
       legend="누가 냈나요?"
       :members="members"
       :readonly="readonly"
       @blocked="emit('blocked')"
     />
     <MemberChips
-      v-model="draft.shareMemberIds"
+      v-model="shareMemberIds"
       legend="나눌 사람"
       :summary="summary"
       :members="members"
