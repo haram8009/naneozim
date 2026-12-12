@@ -6,7 +6,10 @@ import com.naneozim.item.domain.ItemLocation;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 
-/** openapi UpdateItemRequest. 보낸 필드만 바꾼다. 이름 길이는 앞뒤 공백을 지운 뒤 서비스가 본다. */
+/**
+ * openapi UpdateItemRequest. 보낸 필드만 바꾼다. 이름 길이는 앞뒤 공백을 지운 뒤 서비스가 본다. assigneeMemberId는 보내지 않으면
+ * null이다 (AssigneeChange).
+ */
 public record UpdateItemRequest(
     @NotNull Long version,
     String name,
@@ -15,10 +18,20 @@ public record UpdateItemRequest(
     ItemLocation location,
     Boolean visible,
     Boolean needsPurchase,
-    ItemCategory category) {
+    ItemCategory category,
+    AssigneeChange assigneeMemberId) {
 
   ItemChange toChange() {
     return new ItemChange(
-        version, name, quantity, weightG, location, visible, needsPurchase, category);
+        version,
+        name,
+        quantity,
+        weightG,
+        location,
+        visible,
+        needsPurchase,
+        category,
+        assigneeMemberId != null,
+        assigneeMemberId == null ? null : assigneeMemberId.memberId());
   }
 }
