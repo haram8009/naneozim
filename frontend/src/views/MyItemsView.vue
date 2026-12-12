@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, useTemplateRef } from 'vue'
+import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import plus from '@/assets/icons/plus.svg'
 import AppIcon from '@/components/AppIcon.vue'
@@ -84,6 +84,12 @@ function closeReview() {
   void nextTick(() => confirmButton.value?.focus())
 }
 
+// 시트가 열린 사이 다시 불러 확인할 짐이 없어졌거나 다른 기기에서 확정했으면 닫는다.
+watch(myItems, (response) => {
+  if (!reviewing.value || confirming.value) return
+  if (!response || response.confirmedAt || warningRows.value.length === 0) closeReview()
+})
+
 /** 막는 것으로 스크롤하고 그 링크에 포커스를 둔다. 짐이면 그 줄, 허용량 없음이면 '허용량 넣기'가 있는 내 가방 칸. */
 function showBlocker(blocker: ConfirmIssue) {
   const target = blocker.itemId === null ? 'my-bag-title' : `my-item-${blocker.itemId}`
@@ -107,7 +113,8 @@ function startConfirm() {
 
 /**
  * 다시 부를 때까지 버튼을 잠근다. 409 `CONFIRMATION_BLOCKED`는 그사이 막는 것이 생긴 것이라
- * 문구를 띄우고 다시 불러 `latest`의 첫 문제로 간다. 그 밖의 오류는 화면을 떠날 수 있어 다시 부르지 않는다.
+ * 문구를 띄우고 다시 불러 `latest`의 첫 문제로 간다. 그 밖의 오류는 화면을 떠날 수 있어 다시 부르지 않고
+ * 포커스만 버튼으로 돌려준다(떠나면 버튼이 없어 아무 일도 없다).
  */
 async function confirm() {
   confirming.value = true
@@ -119,7 +126,7 @@ async function confirm() {
   } catch (error) {
     if (!(error instanceof ApiError && error.code === 'CONFIRMATION_BLOCKED')) {
       confirming.value = false
-      reviewing.value = false
+      closeReview()
       return handleError(error)
     }
     toast.show(error.message)
@@ -141,7 +148,7 @@ async function cancelConfirm() {
     )
     await reload()
   } catch (error) {
-    return handleError(error)
+    handleError(error)
   } finally {
     confirming.value = false
   }

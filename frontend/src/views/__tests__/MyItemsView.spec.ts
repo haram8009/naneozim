@@ -579,7 +579,7 @@ function sheet(w: VueWrapper) {
 }
 
 describe('내 짐 · 목록 확정', () => {
-  it('NT20 확인할 짐이 없으면 목록 확정을 눌러 바로 확정하고 다시 부른다', async () => {
+  it('확인할 짐이 없으면 목록 확정을 눌러 바로 확정하고 다시 부른다', async () => {
     const calls = recordConfirmation()
     const gets = countMyItems(mockMyItems)
     const { wrapper } = await open()
@@ -701,6 +701,47 @@ describe('내 짐 · 목록 확정', () => {
     await flushPromises()
     expect(goToLogin).toHaveBeenCalledTimes(1)
     expect(gets.value).toBe(1)
+  })
+
+  it('시트가 열린 사이 다시 불러 확인할 짐이 없어지면 확정하지 않고 시트를 닫는다', async () => {
+    const calls = recordConfirmation()
+    let body = withWarnings()
+    server.use(http.get('*/api/trips/:tripId/me/items', () => HttpResponse.json(body)))
+    const { wrapper } = await open()
+    await button(wrapper, '목록 확정').trigger('click')
+    expect(sheet(wrapper).exists()).toBe(true)
+    body = mockMyItems()
+    // 탭이 숨었다 다시 보이면 바로 다시 부른다(ADR 0005).
+    const visibility = vi.spyOn(document, 'visibilityState', 'get')
+    visibility.mockReturnValue('hidden')
+    document.dispatchEvent(new Event('visibilitychange'))
+    visibility.mockReturnValue('visible')
+    document.dispatchEvent(new Event('visibilitychange'))
+    await flushPromises()
+    visibility.mockRestore()
+    expect(sheet(wrapper).exists()).toBe(false)
+    expect(calls).toEqual([])
+  })
+
+  it('확정이 그 밖의 오류로 끝나면 토스트를 띄우고 포커스를 목록 확정으로 돌려준다', async () => {
+    server.use(
+      http.post('*/api/trips/:tripId/me/confirmation', () =>
+        HttpResponse.json(
+          {
+            code: 'INTERNAL_ERROR',
+            message: '잠시 후 다시 시도해 주세요.',
+          } satisfies ErrorResponse,
+          { status: 500 },
+        ),
+      ),
+    )
+    myItemsAre(withWarnings())
+    const { wrapper } = await open()
+    await button(wrapper, '목록 확정').trigger('click')
+    await button(wrapper, '그대로 확정').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[role="status"]').text()).toBe('잠시 후 다시 시도해 주세요.')
+    expect(document.activeElement).toBe(button(wrapper, '목록 확정').element)
   })
 
   it('그대로 확정하면 같은 자리 버튼이 확정 취소가 되고 포커스가 그 버튼에 남는다', async () => {
