@@ -1,23 +1,39 @@
 <script setup lang="ts">
-import { useChipGroup } from '.'
+import check from '@/assets/icons/check.svg'
+import AppIcon from '@/components/AppIcon.vue'
+import { chipVariants, useChipGroup } from '.'
 
-/** 칩 하나. 누르는 영역은 높이 44 이상이고, 고르면 brand 채움 + on-brand 글자. */
+/**
+ * 칩 하나. 하나 고르기는 라디오, 여러 개 고르기는 체크 상자로 그린다.
+ * 바꿀 수 없는 누름(읽기 전용, 더 뺄 수 없는 칩)은 click에서 막아 체크가 바뀌지 않게 한다.
+ * 이미 고른 라디오는 눌러도 change가 없어 읽기 전용 알림도 click에서 한다.
+ */
 const { value } = defineProps<{ value: string | number }>()
-const { model, name } = useChipGroup()
+const { name, multi, layout, readonly, isSelected, isLocked, select, blocked } = useChipGroup()
+
+function guard(event: MouseEvent) {
+  if (readonly.value) {
+    event.preventDefault()
+    blocked()
+  } else if (isLocked(value)) {
+    event.preventDefault()
+  }
+}
 </script>
 
 <template>
-  <label
-    class="flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-pill border border-line-strong px-3 text-14 font-bold text-ink-2 has-checked:border-brand has-checked:bg-brand has-checked:text-on-brand has-focus-visible:outline-2 has-focus-visible:outline-brand"
-  >
+  <label :class="chipVariants({ multi, layout, readonly })">
     <input
-      type="radio"
+      :type="multi ? 'checkbox' : 'radio'"
       class="sr-only"
       :name="name"
       :value="value"
-      :checked="model === value"
-      @change="model = value"
+      :checked="isSelected(value)"
+      :aria-disabled="readonly || isLocked(value) ? 'true' : undefined"
+      @click="guard"
+      @change="select(value, ($event.target as HTMLInputElement).checked)"
     />
-    <slot />
+    <AppIcon v-if="multi && isSelected(value)" :src="check" class="size-3.5" />
+    <span :class="{ truncate: layout === 'grid' }"><slot /></span>
   </label>
 </template>
