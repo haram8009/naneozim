@@ -292,6 +292,15 @@ naneozim에서 정한 것을 날짜순으로 모은 곳이다. **제품·화면 
 | 홈 멤버 카드 준비 줄 · 360px | '확정 전'·'확정함'을 이름 아래로 옮기고, 준비 줄에는 체크 수('8/25')를 왼쪽에, 퍼센트('32%')를 오른쪽 끝에 둔다(figma-map 360 · B) | GitHub #27 |
 | 홈 멤버 카드 준비 줄 · 360px | '확정 전'·'확정함'을 이름 아래로 옮기고, 체크 수와 퍼센트를 한 줄에 '8/25 · 32%'로 쓴다 | GitHub #27 |
 | 항공편 없음 안내 문구 | 수하물 허용량(1122:7804)의 '위험 물품 검사와 가방 막대는 보이지 않아요.'를 GLOSSARY에 맞춰 '반입 검사와 가방 막대는 보이지 않아요.'로 쓴다 | `BaggageView.vue` |
+| 짐 체크 400 | `checkItem`에 400 `INVALID_INPUT`을 더한다. `checked`가 없거나 형식이 틀리면, 공용 짐인데 `version`이 없으면 400이다. 다른 짐 operation과 같다 | [openapi.yaml](../../backend/openapi.yaml), [api.md](../plan/api.md), GitHub #32 |
+| 개인 짐 체크와 version | 개인 짐 체크는 필수 짐의 내 값처럼 `version`을 올리지 않고 `checked`만 바꾼다. 수정은 `checked`를 바꾸지 않아 잃는 값이 없고, 열어 둔 수정 화면이 자기 체크 때문에 409가 되지 않게 한다. 공용 짐 체크는 담당 경쟁을 막으려고 `version`을 올린다 | [api.md](../plan/api.md), GitHub #32 |
+| [BE] #28 범위 | 허용량 저장(`PUT /me/baggage`), `member_baggage`, 가방 남은 정도 계산과 멤버별 허용량·남은 정도 조회까지 하고 `Refs #28`로 둔다. 홈 `bagRemainingPercent`·다른 멤버의 짐 `baggage`는 #22·#32가 main에 들어간 뒤 후속 PR(`Closes #28`)에서 붙인다. 위탁·기내 짐 합계는 #30이 다시 쓰도록 `carriage`의 따로 부를 수 있는 조회로 둔다 | open.md에서 옮김, GitHub #28 |
+
+## 2026-12-12
+
+| 항목 | 결정 | 반영한 곳 |
+|---|---|---|
+| 바뀐 값이 없는 짐 수정 | 바뀐 값이 없는 PATCH는 200과 현재 값을 주고 `version`을 올리지 않는다. 클라이언트는 응답의 `version`을 쓴다 | [api.md](../plan/api.md) |
 
 ## 기술 결정 (ADR)
 

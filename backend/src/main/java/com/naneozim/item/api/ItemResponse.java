@@ -28,7 +28,7 @@ public record ItemResponse(
   public record PurchaseExpenseSummary(
       long expenseId, String payerName, long amountWon, boolean canDelete) {}
 
-  static ItemResponse of(OwnItem own) {
+  public static ItemResponse of(OwnItem own) {
     Item item = own.item();
     PackingValues v = own.values();
     SharedItem shared = item instanceof SharedItem s ? s : null;

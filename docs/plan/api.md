@@ -111,12 +111,12 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 | `POST /trips/{t}/items` | 멤버 | `{ category, name, quantity?, weightG?, location?, visible?, needsPurchase?, assigneeMemberId? }` → 201 `Item`. 개인 짐은 부른 사람이 주인. 필수 짐은 부른 사람의 값 행과 다른 멤버의 기본값 행을 만들고 모두의 확정을 푼다. 무게가 없으면 품목과 맞춰 예상 무게를 채운다 | 400 `INVALID_INPUT` | 멱등키 없음, 버튼 잠금 | S5, S19, NT15, NT25 |
 | `PATCH /trips/{t}/items/{id}` | 공용·필수는 누구나, 개인은 주인만 | `{ version, name?, quantity?, weightG?, location?, visible?, needsPurchase?, category? }` → 200 `Item`. 필수 짐의 `name`은 모두에게, 나머지는 부른 사람의 값만 바뀐다 | 404 `ITEM_NOT_FOUND`, 409 `ITEM_VERSION_CONFLICT`(+`latest`), 400 `INVALID_INPUT` | `item.version`. 필수 짐의 내 값은 `version`을 올리지 않는다 | S5, S17, S19, NT15, NT16, NT19, NT23 |
 | `DELETE /trips/{t}/items/{id}` | 공용·필수는 누구나, 개인은 주인만 | → 204. 필수 짐은 모든 멤버의 값 행을 함께 지운다 | 404 | | S5, NT15, NT16 |
-| `POST /trips/{t}/items/{id}/check` | 개인은 주인, 필수는 각자 자기 값 | `{ checked }` → 200 `Item` | 404 | 자기 것만 바꾼다 | S8 |
+| `POST /trips/{t}/items/{id}/check` | 개인은 주인, 필수는 각자 자기 값 | `{ checked }` → 200 `Item` | 400 `INVALID_INPUT`, 404 | 자기 것만 바꾼다. 개인 짐과 필수 짐의 내 값은 `version`을 올리지 않는다 | S8 |
 | `GET /trips/{t}/me/items` | 멤버 | → `{ items: Item[] }`. 내 개인 짐, 필수 짐(내 값), 내가 가져가는 공용 짐 | 404 | | S8 |
 | `GET /trips/{t}/members/{memberId}/items` | 멤버 | → `{ sharedItems: [{ name, quantity, weightG, checked, … }], visibleItems: [{ name, quantity, weightG }], privateWeightG, uncheckedRequiredItemNames }` | 404 | | S8, S17, NT17, NT18 |
 
 - **보는 사람에 따라 빠지는 것:** 다른 멤버의 짐에서 비공개 짐은 쿼리 단계에서 `SUM`만 가져온다(이름·수량·물품별 무게 없음). 공개 짐과 필수 짐의 체크 여부는 담지 않는다. 공용 짐의 체크는 모두에게 공개한다.
-- **충돌:** 짐 행마다 `version` 하나. 409를 받으면 프론트는 "다른 멤버가 먼저 바꿨어요" 토스트를 띄우고 `latest`로 폼을 다시 채운다.
+- **충돌:** 짐 행마다 `version` 하나. 바뀐 값이 없는 수정은 200이고 `version`이 그대로다. 409를 받으면 프론트는 "다른 멤버가 먼저 바꿨어요" 토스트를 띄우고 `latest`로 폼을 다시 채운다.
 - **분류 바꾸기:** 필수↔개인만. 공용이 들어가는 변경은 400.
 - **확정이 풀리는 경우 (S19):** 본인의 짐·수량·무게·위치 변경과 개인 짐 삭제는 그 사람만. 필수 짐 추가와 개인→필수는 모두. 공용 짐 변경, 필수 짐 이름 변경·삭제, 필수→개인(다른 멤버에게는 삭제와 같음)은 풀지 않고 다시 계산한다. 체크와 공개 변경은 풀지 않는다.
 - **입력 규칙:** 이름은 앞뒤 공백을 지운 1~20자, 수량 1 이상, 무게 0 이상(g). 품목은 정규화한 이름(NFC, 공백 없이, 영문 소문자)으로 `catalog_alias`에서 찾는다. 이름을 바꾸면 품목을 다시 찾고, 예상 무게는 새 품목의 예상 무게로 바꾼다(맞는 품목이 없으면 비운다). 직접 넣은 무게는 그대로 둔다. 위험 품목과 맞는 짐은 위치를 넣지 않으면 `null`로 둔다.

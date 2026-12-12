@@ -1,6 +1,7 @@
 package com.naneozim.item.api;
 
 import com.naneozim.common.security.LoginUser;
+import com.naneozim.item.application.ItemChecker;
 import com.naneozim.item.application.ItemService;
 import com.naneozim.item.application.ItemUpdater;
 import jakarta.validation.Valid;
@@ -19,10 +20,12 @@ class ItemController {
 
   private final ItemService items;
   private final ItemUpdater updater;
+  private final ItemChecker checker;
 
-  ItemController(ItemService items, ItemUpdater updater) {
+  ItemController(ItemService items, ItemUpdater updater, ItemChecker checker) {
     this.items = items;
     this.updater = updater;
+    this.checker = checker;
   }
 
   @PostMapping("/trips/{tripId}/items")
@@ -53,5 +56,17 @@ class ItemController {
       @PathVariable long tripId,
       @PathVariable long itemId) {
     items.delete(tripId, user.userId(), itemId);
+  }
+
+  /** 짐 체크(S8, NT37). 공용 짐은 ItemChecker.checkShared(#21). */
+  @PostMapping("/trips/{tripId}/items/{itemId}/check")
+  ItemResponse check(
+      @AuthenticationPrincipal LoginUser user,
+      @PathVariable long tripId,
+      @PathVariable long itemId,
+      @Valid @RequestBody CheckItemRequest body) {
+    return ItemResponse.of(
+        checker.check(
+            tripId, user.userId(), itemId, body.checked(), body.version(), ItemResponse::of));
   }
 }
