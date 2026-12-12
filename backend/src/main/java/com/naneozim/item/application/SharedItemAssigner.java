@@ -56,21 +56,15 @@ public class SharedItemAssigner {
   }
 
   /**
-   * 공용 짐 체크. 담당자만 체크하고, 미정인 짐을 체크하면 체크한 사람이 담당자가 된다(log 12/03 담당 없는 공용 짐의 체크). 체크 주소(checkItem)는
-   * 개인·필수 짐 체크와 함께 #32가 만들고, 공용 짐이면 이 메서드를 부른다. 공용 짐이 아니면 404 ITEM_NOT_FOUND.
+   * 공용 짐 체크. 담당자만 체크하고, 미정인 짐을 체크하면 체크한 사람이 담당자가 된다(log 12/03 담당 없는 공용 짐의 체크). 미정인 짐의 체크 해제는 바꾸지
+   * 않는다. 체크 주소는 ItemChecker 하나이고, 그 트랜잭션에서 짐 행을 잠근 뒤 부른다(잠금은 assign과 같은 행 하나).
    */
-  @Transactional
-  public OwnItem check(
-      long tripId,
-      long userId,
-      long itemId,
+  OwnItem checkLocked(
+      SharedItem item,
+      long me,
       boolean checked,
       Long version,
       Function<OwnItem, ? extends Record> view) {
-    long me = membership.requireMemberId(tripId, userId);
-    if (!(lock(tripId, itemId, me) instanceof SharedItem item)) {
-      throw ApiException.of(ErrorCode.ITEM_NOT_FOUND);
-    }
     if (version == null) {
       throw ApiException.of(ErrorCode.INVALID_INPUT);
     }

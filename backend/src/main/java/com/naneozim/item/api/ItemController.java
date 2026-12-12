@@ -79,7 +79,7 @@ class ItemController {
             ItemResponse::of));
   }
 
-  /** 짐 체크(S8, NT37). 공용 짐은 ItemChecker.checkShared(#21). */
+  /** 짐 체크(S8, NT37). 공용 짐이면 담당자만, 미정이면 체크한 사람이 담당자가 된다(S6, NT76·NT77). */
   @PostMapping("/trips/{tripId}/items/{itemId}/check")
   ItemResponse check(
       @AuthenticationPrincipal LoginUser user,

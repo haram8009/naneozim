@@ -6,46 +6,48 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
-import com.naneozim.common.error.ApiException;
-import com.naneozim.item.application.OwnItem;
-import com.naneozim.item.application.SharedItemAssigner;
+import com.jayway.jsonpath.DocumentContext;
+import com.jayway.jsonpath.JsonPath;
 import com.naneozim.item.application.SharedItems;
-import com.naneozim.item.domain.SharedItem;
 import com.naneozim.support.IntegrationTest;
 import com.naneozim.support.Sessions;
 import com.naneozim.support.TripFixtures;
 import jakarta.servlet.http.Cookie;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
-// 공용 짐 체크와 공용 짐 목록 (api.md 담당·구매, S6). 체크 주소(checkItem)는 #32가 만들므로 서비스를 직접 부른다.
-// 담당자 정하기는 실제 주소로 보낸다
+// 공용 짐 체크 (api.md 담당·구매, S6). 체크와 담당자 정하기를 실제 주소로 보내고, 모든 응답은 계약 검사가 openapi.yaml과 대조한다.
+// 공용 짐 목록의 HTTP 응답(홈)은 #28이 붙이므로 NT32의 개수는 SharedItems로 본다
 @IntegrationTest
 class SharedItemCheckTest {
 
+  /** 이 테스트만 쓰는 카카오 ID. 사용자는 여행마다 새 멤버로 넣으므로 테스트끼리 같은 사용자를 써도 된다. */
+  static final long KAKAO_HARAM = 1_100_000_001L;
+
+  static final long KAKAO_MINJI = 1_100_000_002L;
+  static final long KAKAO_JUNHO = 1_100_000_003L;
+
   @Autowired MockMvc mvc;
   @Autowired JdbcTemplate jdbc;
-  @Autowired SharedItemAssigner assigner;
   @Autowired SharedItems sharedItems;
 
   long trip;
   long haram;
   long minji;
   long junho;
-  long haramUser;
-  long minjiUser;
-  long junhoUser;
-  Cookie minjiLogin;
+  Map<Long, Cookie> logins;
 
   /** 체크 결과: 성공이면 code가 "OK"이고 item이 응답, 실패면 code·message·latest. */
-  record Outcome(String code, String message, Seen item) {}
+  record Outcome(int status, String code, String message, Seen item) {}
 
   record Seen(Long assigneeMemberId, boolean checked, long version) {}
 
@@ -53,39 +55,42 @@ class SharedItemCheckTest {
   void setUp() throws Exception {
     TripFixtures fixtures = new TripFixtures(jdbc);
     trip = fixtures.trip();
-    long kakao = 80_000 + trip * 10 + 1;
-    haramUser = fixtures.user(kakao);
-    minjiUser = fixtures.user(kakao + 1);
-    junhoUser = fixtures.user(kakao + 2);
-    haram = fixtures.member(trip, haramUser, "하람", null);
-    minji = fixtures.member(trip, minjiUser, "민지", null);
-    junho = fixtures.member(trip, junhoUser, "준호", null);
-    minjiLogin = Sessions.login(mvc, kakao + 1);
+    haram = fixtures.member(trip, fixtures.user(KAKAO_HARAM), "하람", null);
+    minji = fixtures.member(trip, fixtures.user(KAKAO_MINJI), "민지", null);
+    junho = fixtures.member(trip, fixtures.user(KAKAO_JUNHO), "준호", null);
+    logins =
+        Map.of(
+            haram, Sessions.login(mvc, KAKAO_HARAM),
+            minji, Sessions.login(mvc, KAKAO_MINJI),
+            junho, Sessions.login(mvc, KAKAO_JUNHO));
   }
 
   @Test
-  void 미정인_공용_짐을_체크하면_체크한_사람이_담당자가_된다() {
+  void 미정인_공용_짐을_체크하면_체크한_사람이_담당자가_된다() throws Exception {
     long id = sharedItem(null);
 
-    assertThat(check(haramUser, id, false, 0L).item()).isEqualTo(new Seen(null, false, 0));
-    assertThat(check(haramUser, id, true, 0L).item()).isEqualTo(new Seen(haram, true, 1));
-    assertThat(check(haramUser, id, false, 1L).item()).isEqualTo(new Seen(haram, false, 2));
+    assertThat(check(haram, id, false, 0L)).isEqualTo(ok(null, false, 0));
+    assertThat(check(haram, id, true, 0L)).isEqualTo(ok(haram, true, 1));
+    assertThat(check(haram, id, false, 1L)).isEqualTo(ok(haram, false, 2));
   }
 
   @Test
-  void 다른_멤버가_가져가는_공용_짐을_체크하면_version_비교_뒤에_403이다() {
+  void 다른_멤버가_가져가는_공용_짐을_체크하면_version_비교_뒤에_403이다() throws Exception {
     long id = sharedItem(minji);
 
-    assertThat(check(haramUser, id, true, 0L))
-        .isEqualTo(new Outcome("FORBIDDEN", "가져가는 사람만 체크할 수 있어요.", null));
-    assertThat(check(junhoUser, id, true, 9L))
+    assertThat(check(haram, id, true, 0L))
+        .isEqualTo(new Outcome(403, "FORBIDDEN", "가져가는 사람만 체크할 수 있어요.", null));
+    assertThat(check(junho, id, true, 9L))
         .isEqualTo(
             new Outcome(
-                "SHARED_ITEM_ASSIGNEE_CONFLICT", "담당자가 민지로 먼저 정해졌어요.", new Seen(minji, false, 0)));
+                409,
+                "SHARED_ITEM_ASSIGNEE_CONFLICT",
+                "담당자가 민지로 먼저 정해졌어요.",
+                new Seen(minji, false, 0)));
   }
 
   @Test
-  void version이_없으면_400이고_공용_짐이_아니거나_남의_개인_짐이면_404이다() throws Exception {
+  void version이_없으면_400이고_남의_개인_짐이나_없는_짐이면_404이다() throws Exception {
     long id = sharedItem(null);
     long others =
         jdbc.queryForObject(
@@ -99,9 +104,9 @@ class SharedItemCheckTest {
             trip,
             minji);
 
-    assertThat(check(haramUser, id, true, null).code()).isEqualTo("INVALID_INPUT");
-    assertThat(check(haramUser, others, true, 0L).code()).isEqualTo("ITEM_NOT_FOUND");
-    assertThat(check(haramUser, 999_999, true, 0L).code()).isEqualTo("ITEM_NOT_FOUND");
+    assertThat(check(haram, id, true, null).code()).isEqualTo("INVALID_INPUT");
+    assertThat(check(haram, others, true, 0L).code()).isEqualTo("ITEM_NOT_FOUND");
+    assertThat(check(haram, Long.MAX_VALUE, true, 0L).code()).isEqualTo("ITEM_NOT_FOUND");
   }
 
   @Test
@@ -110,14 +115,18 @@ class SharedItemCheckTest {
     for (int round = 0; round < 20; round++) {
       long id = sharedItem(null);
 
-      List<String> codes =
-          race(
-              List.of(
-                  () -> check(haramUser, id, true, 0L).code(),
-                  () -> check(minjiUser, id, true, 0L).code()));
+      List<Outcome> outcomes =
+          race(List.of(() -> check(haram, id, true, 0L), () -> check(minji, id, true, 0L)));
 
-      assertThat(codes).containsExactlyInAnyOrder("OK", "SHARED_ITEM_ASSIGNEE_CONFLICT");
-      assertThat(assignee(id)).isIn(haram, minji);
+      assertThat(outcomes)
+          .extracting(Outcome::code)
+          .containsExactlyInAnyOrder("OK", "SHARED_ITEM_ASSIGNEE_CONFLICT");
+      Long winner = assignee(id);
+      assertThat(winner).isIn(haram, minji);
+      Outcome lost = outcomes.stream().filter(o -> o.status() == 409).findFirst().orElseThrow();
+      assertThat(lost.item()).isEqualTo(new Seen(winner, true, 1));
+      assertThat(lost.message())
+          .isEqualTo("담당자가 " + (winner == haram ? "하람으로" : "민지로") + " 먼저 정해졌어요.");
     }
   }
 
@@ -131,7 +140,7 @@ class SharedItemCheckTest {
           race(
               List.of(
                   () -> result(assign(id, junho)).substring(0, 3),
-                  () -> check(haramUser, id, true, 0L).code()));
+                  () -> check(haram, id, true, 0L).code()));
 
       boolean assigned = codes.contains("200");
       assertThat(codes)
@@ -145,12 +154,12 @@ class SharedItemCheckTest {
 
   @Test
   @DisplayName("NT32 공용 짐 4개 중 3개를 챙기면 3 / 4 챙김이다")
-  void 공용_짐_목록과_챙긴_수를_돌려준다() {
+  void 공용_짐_목록과_챙긴_수를_돌려준다() throws Exception {
     List<Long> ids =
-        List.of(sharedItem(null), sharedItem(null), sharedItem(null), sharedItem(null));
-    for (long id : ids.subList(0, 3)) {
-      check(haramUser, id, true, 0L);
-    }
+        List.of(sharedItem(null), sharedItem(null), sharedItem(minji), sharedItem(null));
+    assertThat(check(haram, ids.get(0), true, 0L).code()).isEqualTo("OK");
+    assertThat(check(junho, ids.get(1), true, 0L).code()).isEqualTo("OK");
+    assertThat(check(minji, ids.get(2), true, 0L).code()).isEqualTo("OK");
 
     SharedItems.Summary summary = sharedItems.of(trip);
 
@@ -161,24 +170,49 @@ class SharedItemCheckTest {
     assertThat(summary.totalCount()).isEqualTo(4);
   }
 
-  private Outcome check(long userId, long id, boolean checked, Long version) {
-    try {
-      OwnItem own = assigner.check(trip, userId, id, checked, version, SharedItemCheckTest::seen);
-      return new Outcome("OK", null, seen(own));
-    } catch (ApiException e) {
-      return new Outcome(e.code().name(), e.getMessage(), (Seen) e.latest());
+  private Outcome check(long member, long id, boolean checked, Long version) throws Exception {
+    String body =
+        version == null
+            ? "{\"checked\":" + checked + "}"
+            : "{\"checked\":" + checked + ",\"version\":" + version + "}";
+    MockHttpServletResponse response =
+        mvc.perform(
+                post("/trips/{t}/items/{id}/check", trip, id)
+                    .cookie(logins.get(member))
+                    .with(csrf())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(body))
+            .andReturn()
+            .getResponse();
+    DocumentContext json = JsonPath.parse(response.getContentAsString());
+    if (response.getStatus() == 200) {
+      return new Outcome(200, "OK", null, seen(json, "$"));
     }
+    Map<String, Object> error = json.read("$");
+    return new Outcome(
+        response.getStatus(),
+        (String) error.get("code"),
+        (String) error.get("message"),
+        error.get("latest") == null ? null : seen(json, "$.latest"));
   }
 
-  private static Seen seen(OwnItem own) {
-    SharedItem shared = (SharedItem) own.item();
-    return new Seen(shared.getAssigneeMemberId(), own.values().checked(), shared.getVersion());
+  private static Outcome ok(Long assignee, boolean checked, long version) {
+    return new Outcome(200, "OK", null, new Seen(assignee, checked, version));
+  }
+
+  private static Seen seen(DocumentContext json, String at) {
+    Number assignee = json.read(at + ".assigneeMemberId");
+    Number version = json.read(at + ".version");
+    return new Seen(
+        assignee == null ? null : assignee.longValue(),
+        json.read(at + ".checked"),
+        version.longValue());
   }
 
   private ResultActions assign(long id, long assignee) throws Exception {
     return mvc.perform(
         post("/trips/{t}/items/{id}/assignee", trip, id)
-            .cookie(minjiLogin)
+            .cookie(logins.get(minji))
             .with(csrf())
             .contentType(MediaType.APPLICATION_JSON)
             .content("{\"assigneeMemberId\":" + assignee + ",\"version\":0}"));

@@ -154,7 +154,7 @@ class ItemCheckApiTest {
         .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
   }
 
-  // 공용 짐 체크의 임시 구현(#21이 바꾼다): 담당자 본인만, version을 먼저 비교한다
+  // 공용 짐 체크: 담당자 본인만, version을 먼저 비교한다(미정인 짐은 SharedItemCheckTest)
   @Test
   void 공용_짐은_담당자만_체크하고_아니면_403이다() throws Exception {
     long mine =
