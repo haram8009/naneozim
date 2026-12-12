@@ -53,7 +53,8 @@ public class InvitePreviews {
         joinedTripId(active, tripId, userId));
   }
 
-  private long usableTripId(String token) {
+  /** 참여할 수 있는 토큰의 여행방. 열 수 없으면 404 INVITE_NOT_FOUND. */
+  public long usableTripId(String token) {
     return invites
         .findUsableTripId(token)
         .orElseThrow(() -> ApiException.of(ErrorCode.INVITE_NOT_FOUND));
