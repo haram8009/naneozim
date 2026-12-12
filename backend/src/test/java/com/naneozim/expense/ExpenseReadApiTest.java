@@ -61,8 +61,7 @@ class ExpenseReadApiTest {
         .andExpect(jsonPath("$.items[1].title").value("택시"))
         .andExpect(jsonPath("$.items[1].payerMemberId").value(haram))
         .andExpect(jsonPath("$.tripAmountWon").value(52_000))
-        // 정산은 #38에서 붙인다
-        .andExpect(jsonPath("$.settlement").isEmpty());
+        .andExpect(jsonPath("$.settlement.transfers.length()").value(1));
   }
 
   @Test

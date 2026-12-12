@@ -3,12 +3,14 @@ package com.naneozim.view.api;
 import com.naneozim.expense.application.ExpenseList;
 import java.util.List;
 
-/** openapi ExpenseListResponse. settlement는 정산 계산(#38) 전까지 null이다. */
+/** openapi ExpenseListResponse. settlement는 차액 합계가 0이 아니면 null이다(S13). */
 record ExpenseListResponse(List<ExpenseSummary> items, long tripAmountWon, Settlement settlement) {
 
   static ExpenseListResponse of(ExpenseList list) {
     return new ExpenseListResponse(
-        list.rows().stream().map(ExpenseSummary::of).toList(), list.tripAmountWon(), null);
+        list.rows().stream().map(ExpenseSummary::of).toList(),
+        list.tripAmountWon(),
+        Settlement.of(list.settlement()));
   }
 
   record ExpenseSummary(
@@ -32,8 +34,23 @@ record ExpenseListResponse(List<ExpenseSummary> items, long tripAmountWon, Settl
     }
   }
 
-  /** openapi Settlement. #38이 채운다. */
-  record Settlement(List<SettlementMember> members, List<Transfer> transfers) {}
+  /** openapi Settlement. */
+  record Settlement(List<SettlementMember> members, List<Transfer> transfers) {
+
+    static Settlement of(com.naneozim.expense.application.Settlement s) {
+      if (s == null) {
+        return null;
+      }
+      return new Settlement(
+          s.members().stream()
+              .map(
+                  m -> new SettlementMember(m.memberId(), m.paidWon(), m.owedWon(), m.balanceWon()))
+              .toList(),
+          s.transfers().stream()
+              .map(t -> new Transfer(t.fromMemberId(), t.toMemberId(), t.amountWon()))
+              .toList());
+    }
+  }
 
   record SettlementMember(long memberId, long paidWon, long owedWon, long balanceWon) {}
 

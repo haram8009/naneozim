@@ -18,7 +18,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** 짐 추가·삭제(api.md 짐, S5). 확정 풀기는 #30, 구매 지출이 있는 공용 짐 삭제는 #34·#36에서 덧붙인다. */
+/** 짐 추가·삭제(api.md 짐, S5). 확정 풀기는 S19 규칙대로. 구매 지출이 있는 공용 짐 삭제는 #34·#36에서 덧붙인다. */
 @Service
 public class ItemService {
 
@@ -30,21 +30,27 @@ public class ItemService {
   private final Catalog catalog;
   private final RequiredStates requiredStates;
   private final JdbcClient jdbc;
+  private final PackingDefaults defaults;
 
   ItemService(
       ItemRepository items,
       Membership membership,
       Catalog catalog,
       RequiredStates requiredStates,
-      JdbcClient jdbc) {
+      JdbcClient jdbc,
+      PackingDefaults defaults) {
     this.items = items;
     this.membership = membership;
     this.catalog = catalog;
     this.requiredStates = requiredStates;
     this.jdbc = jdbc;
+    this.defaults = defaults;
   }
 
-  /** 개인 짐은 부른 사람이 주인인 비공개 짐(visible 기본 false). 필수 짐은 모든 멤버에게 값을 만들고 부른 사람의 값을 돌려준다. */
+  /**
+   * 개인 짐은 부른 사람이 주인인 비공개 짐(visible 기본 false). 필수 짐은 모든 멤버에게 값을 만들고 부른 사람의 값을 돌려준다. 위치가 없으면 챙기는 사람의
+   * 기본 위치. 개인 짐은 내 확정을, 필수 짐은 모두의 확정을 푼다(공용 짐은 풀지 않는다).
+   */
   @Transactional
   public OwnItem create(long tripId, long userId, NewItem in) {
     long me = membership.requireMemberId(tripId, userId);
@@ -59,7 +65,11 @@ public class ItemService {
                 ? in.weightG()
                 : match.map(CatalogMatch::defaultWeightG).orElse(null),
             in.weightG() == null && match.isPresent(),
-            in.location() == null ? ItemLocation.CHECKED : in.location(),
+            in.location() != null
+                ? in.location()
+                : defaults.location(
+                    in.category() == ItemCategory.SHARED ? in.assigneeMemberId() : (Long) me,
+                    catalogId),
             false);
     boolean purchase = Boolean.TRUE.equals(in.needsPurchase());
     boolean visible = Boolean.TRUE.equals(in.visible());
@@ -68,9 +78,14 @@ public class ItemService {
           case SHARED ->
               items.save(
                   new SharedItem(tripId, name, catalogId, values, in.assigneeMemberId(), purchase));
-          case PERSONAL ->
-              items.save(new PersonalItem(tripId, me, name, catalogId, values, visible));
-          case REQUIRED -> createRequired(tripId, me, name, catalogId, values);
+          case PERSONAL -> {
+            defaults.release(me);
+            yield items.save(new PersonalItem(tripId, me, name, catalogId, values, visible));
+          }
+          case REQUIRED -> {
+            defaults.releaseAll(tripId);
+            yield createRequired(tripId, me, name, catalogId, values);
+          }
         };
     return new OwnItem(item, values);
   }
@@ -86,19 +101,23 @@ public class ItemService {
   public void delete(long tripId, long userId, long itemId) {
     long me = membership.requireMemberId(tripId, userId);
     requiredStates.lockTrip(tripId);
-    int deleted =
+    String category =
         jdbc.sql(
                 """
                 delete from item
                 where id = :id and trip_id = :tripId
                   and (category <> 'PERSONAL' or owner_member_id = :me)
+                returning category
                 """)
             .param("id", itemId)
             .param("tripId", tripId)
             .param("me", me)
-            .update();
-    if (deleted == 0) {
-      throw ApiException.of(ErrorCode.ITEM_NOT_FOUND);
+            .query(String.class)
+            .optional()
+            .orElseThrow(() -> ApiException.of(ErrorCode.ITEM_NOT_FOUND));
+    // 개인 짐 삭제는 내 확정을 푼다. 필수·공용 짐 삭제는 풀지 않고 다시 계산한다(S19)
+    if (category.equals("PERSONAL")) {
+      defaults.release(me);
     }
   }
 

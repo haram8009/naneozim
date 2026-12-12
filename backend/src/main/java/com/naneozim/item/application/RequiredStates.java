@@ -25,7 +25,7 @@ class RequiredStates {
         .single();
   }
 
-  /** 부른 사람의 값은 mine으로, 나가지 않은 다른 멤버의 값은 수량 1, 품목의 예상 무게, 위탁, 체크 안 함으로 만든다. */
+  /** 부른 사람의 값은 mine으로, 나가지 않은 다른 멤버의 값은 수량 1, 품목의 예상 무게, 그 멤버의 기본 위치, 체크 안 함으로 만든다. */
   void create(long itemId, long tripId, long me, Long catalogId, PackingValues mine) {
     jdbc.sql(
             """
@@ -47,8 +47,11 @@ class RequiredStates {
             """
             insert into required_item_state (item_id, member_id, trip_id, quantity, weight_g,
                                              weight_estimated, location, checked, updated_at)
-            select :itemId, m.id, m.trip_id, 1, c.default_weight_g, c.id is not null, 'CHECKED',
-                   false, now()
+            select :itemId, m.id, m.trip_id, 1, c.default_weight_g, c.id is not null,
+            """
+                + PackingDefaults.locationSql(":catalogId", "m.id")
+                + """
+                   , false, now()
             from member m
             left join catalog_item c on c.id = :catalogId
             where m.trip_id = :tripId and m.left_at is null

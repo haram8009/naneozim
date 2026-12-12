@@ -10,10 +10,12 @@ import com.naneozim.member.application.Membership;
 import com.naneozim.trip.domain.Trip;
 import com.naneozim.trip.domain.TripRepository;
 import java.util.Collection;
+import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 /** 지출 등록과 조회(api.md 경비·정산, S11, S12). */
@@ -105,12 +107,36 @@ public class ExpenseService {
   }
 
   /** 경비 목록(최근 것부터)과 여행 금액. 지출과 정산은 모든 멤버에게 보인다. 여행 금액은 홈과 같은 {@link ExpenseQuery}로 센다. */
-  @Transactional(readOnly = true)
+  // 지출, 여행 금액, 정산 멤버를 한 스냅샷에서 읽어 여행 금액과 정산 합계가 어긋나지 않게 한다(홈 조립기와 같음)
+  @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
   public ExpenseList list(long tripId, long userId) {
     membership.requireMemberId(tripId, userId);
+    List<Expense> all = expenses.findAllInTrip(tripId);
     return new ExpenseList(
-        expenses.findAllInTrip(tripId).stream().map(ExpenseList.Row::of).toList(),
-        query.tripAmountWon(tripId));
+        all.stream().map(ExpenseList.Row::of).toList(),
+        query.tripAmountWon(tripId),
+        Settlement.calculate(
+            settlementMemberIds(tripId),
+            all.stream()
+                .map(
+                    e ->
+                        new Settlement.Spend(
+                            e.getAmountWon(), e.getPayerMemberId(), e.getShareMemberIds()))
+                .toList()));
+  }
+
+  /** 나가지 않은 멤버와, 나갔어도 지출에 나오는 멤버(data-model: 멤버는 지출과 정산에 남는다). 참여한 순서. */
+  private List<Long> settlementMemberIds(long tripId) {
+    return jdbc.sql(
+            """
+            select id from member where trip_id = :tripId and left_at is null
+            union select payer_member_id from expense where trip_id = :tripId
+            union select member_id from expense_share where trip_id = :tripId
+            order by 1
+            """)
+        .param("tripId", tripId)
+        .query(Long.class)
+        .list();
   }
 
   Expense find(long tripId, long expenseId) {

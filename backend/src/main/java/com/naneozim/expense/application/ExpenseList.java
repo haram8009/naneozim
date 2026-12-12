@@ -3,8 +3,8 @@ package com.naneozim.expense.application;
 import com.naneozim.expense.domain.Expense;
 import java.util.List;
 
-/** 경비 목록(최근 것부터)과 여행 금액. 엔티티 대신 값으로 넘긴다(ADR 0004). */
-public record ExpenseList(List<Row> rows, long tripAmountWon) {
+/** 경비 목록(최근 것부터), 여행 금액, 정산(차액 합계가 0이 아니면 null). 엔티티 대신 값으로 넘긴다(ADR 0004). */
+public record ExpenseList(List<Row> rows, long tripAmountWon, Settlement settlement) {
 
   public record Row(
       long id,

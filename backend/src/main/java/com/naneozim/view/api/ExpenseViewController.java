@@ -18,7 +18,7 @@ class ExpenseViewController {
     this.expenses = expenses;
   }
 
-  /** 지출 목록(최근 것부터)과 여행 금액. 정산은 #38에서 붙인다. */
+  /** 지출 목록(최근 것부터), 여행 금액, 정산(S13). */
   @GetMapping("/trips/{tripId}/expenses")
   ExpenseListResponse list(@AuthenticationPrincipal LoginUser user, @PathVariable long tripId) {
     return ExpenseListResponse.of(expenses.list(tripId, user.userId()));

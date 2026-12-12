@@ -24,11 +24,14 @@ public class SharedItemAssigner {
   private final ItemRepository items;
   private final Membership membership;
   private final JdbcClient jdbc;
+  private final PackingDefaults defaults;
 
-  SharedItemAssigner(ItemRepository items, Membership membership, JdbcClient jdbc) {
+  SharedItemAssigner(
+      ItemRepository items, Membership membership, JdbcClient jdbc, PackingDefaults defaults) {
     this.items = items;
     this.membership = membership;
     this.jdbc = jdbc;
+    this.defaults = defaults;
   }
 
   /** 누구나 누구든 담당자로 정하거나(null이면 미정) 바꾼다. 지금 담당자와 같은 사람이면 version과 관계없이 그대로 돌려준다. */
@@ -51,7 +54,7 @@ public class SharedItemAssigner {
       return own(item);
     }
     requireVersion(item, version, me, view);
-    item.assign(assignee);
+    item.assign(assignee, defaults.location(assignee, item.getCatalogItemId()));
     items.flush();
     return own(item);
   }
@@ -76,7 +79,7 @@ public class SharedItemAssigner {
       if (!checked) {
         return own(item);
       }
-      item.assign(me);
+      item.assign(me, defaults.location(me, item.getCatalogItemId()));
     } else if (assignee != me) {
       throw ApiException.withMessage(ErrorCode.FORBIDDEN, "가져가는 사람만 체크할 수 있어요.");
     }
