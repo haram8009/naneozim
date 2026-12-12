@@ -18,7 +18,7 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 
-// 내 짐 (api.md 짐 GET /me/items, S8). 반입 판정·무게 합계·확정은 #30이 덧붙인다. 모든 응답은 계약 검사가 openapi.yaml과 대조한다
+// 내 짐 (api.md 짐 GET /me/items, S8). 무게 합계·확정은 #30 뒤 PR이 덧붙인다. 모든 응답은 계약 검사가 openapi.yaml과 대조한다
 @IntegrationTest
 class MyItemsApiTest {
 
@@ -71,7 +71,9 @@ class MyItemsApiTest {
                     Matchers.containsInAnyOrder((int) myShared, (int) required, (int) myPersonal)))
         .andExpect(jsonPath("$.items[?(@.item.id == " + required + ")].item.checked").value(false))
         .andExpect(jsonPath("$.items[*].item.name").value(Matchers.not(Matchers.hasItem("일기장"))))
-        .andExpect(jsonPath("$.items[0].carriage").isEmpty())
+        .andExpect(
+            jsonPath("$.items[?(@.item.id == " + myPersonal + ")].carriage.CABIN.result")
+                .value("NOT_REQUIRED"))
         .andExpect(jsonPath("$.baggage").isEmpty())
         .andExpect(jsonPath("$.bag.cabinTotalG").value(0))
         .andExpect(jsonPath("$.confirmedAt").isEmpty())
