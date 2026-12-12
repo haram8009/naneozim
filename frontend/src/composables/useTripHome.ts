@@ -6,7 +6,7 @@ import { useTripErrorHandler } from './useTripErrorHandler'
 export type TripHome = components['schemas']['TripHomeResponse']
 
 /** 여행방 홈 응답. 불러오기 전과 실패했을 때는 null이다. 5초 새로고침은 S8·S9에서 붙인다. */
-export function useTripHome(tripId: Ref<number>) {
+export function useTripHome(tripId: Ref<number>, { recordVisit = false } = {}) {
   const home = ref<TripHome | null>(null)
   const handleError = useTripErrorHandler()
 
@@ -20,9 +20,15 @@ export function useTripHome(tripId: Ref<number>) {
   async function load(id: number, keep = false) {
     const request = ++latest
     if (!keep) home.value = null
+    const params = { path: { tripId: id } }
     try {
-      const response = await call(api.GET('/trips/{tripId}', { params: { path: { tripId: id } } }))
-      if (request === latest && id === tripId.value) home.value = response
+      const response = await call(api.GET('/trips/{tripId}', { params }))
+      if (request !== latest || id !== tripId.value) return
+      home.value = response
+      // 실제로 홈을 열 때만 기록한다. 응답을 기다리지 않고 기록 실패는 조용히 넘긴다(#153).
+      if (recordVisit && !keep) {
+        void call(api.POST('/trips/{tripId}/visits', { params })).catch(() => undefined)
+      }
     } catch (error) {
       if (request === latest && id === tripId.value) handleError(error)
     }
