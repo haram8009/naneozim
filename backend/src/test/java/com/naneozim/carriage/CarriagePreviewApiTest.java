@@ -121,6 +121,23 @@ class CarriagePreviewApiTest {
         .andExpect(status().isUnauthorized());
   }
 
+  @Test
+  void 이름이_없거나_비었거나_수량이_숫자가_아니면_400이다() throws Exception {
+    mvc.perform(get("/trips/{t}/me/carriage-preview", trip).cookie(haram))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+    mvc.perform(get("/trips/{t}/me/carriage-preview", trip).cookie(haram).param("name", " "))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+    mvc.perform(
+            get("/trips/{t}/me/carriage-preview", trip)
+                .cookie(haram)
+                .param("name", "칼")
+                .param("quantity", "많이"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+  }
+
   private long create(String name, int quantity, String location) throws Exception {
     String body =
         mvc.perform(
