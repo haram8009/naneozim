@@ -632,6 +632,11 @@ components:
         visible: { type: boolean }
         needsPurchase: { type: boolean }
         category: { $ref: '#/components/schemas/ItemCategory' }
+        assigneeMemberId:
+          type: integer
+          format: int64
+          nullable: true
+          description: 공용 짐만. 보내지 않으면 그대로, null이면 미정, ID면 이 방의 멤버로 바꾼다. 담당자가 바뀌면 체크가 풀리고 위치는 새 담당자의 기본값이다(보낸 location보다 앞선다)
     CheckItemRequest:
       type: object
       required: [checked]
