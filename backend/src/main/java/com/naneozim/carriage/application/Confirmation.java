@@ -15,6 +15,10 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * 목록 확정과 취소(GLOSSARY Confirmation, S19). 확정은 막는 것만 다시 검사하고, 경고가 있어도 확정한다(NT22). 허용량 저장과 같은 멤버 행 잠금을
  * 먼저 잡아, 검사하지 않은 허용량으로 확정이 남지 않게 한다(BaggageService).
+ *
+ * <p>내 짐 조회와 달리 READ COMMITTED로 둔다. 내 가방을 바꾸는 쓰기는 확정을 풀며 같은 멤버 행을 먼저 잡으므로 잠금을 쥔 동안의 검사에 끼어들지 못하고,
+ * 확정을 풀지 않는 변경(담당 배정, 필수 짐 이름)은 확정 뒤에 온 것과 같이 다룬다(S19, NT24). REPEATABLE READ로 쓰면 잠금을 기다리는 사이 멤버 행이
+ * 커밋됐을 때 직렬화 오류가 난다(#154).
  */
 @Service
 public class Confirmation {
