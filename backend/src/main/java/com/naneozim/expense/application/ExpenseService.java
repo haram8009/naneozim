@@ -15,6 +15,7 @@ import java.util.Objects;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 /** 지출 등록과 조회(api.md 경비·정산, S11, S12). */
@@ -106,7 +107,8 @@ public class ExpenseService {
   }
 
   /** 경비 목록(최근 것부터)과 여행 금액. 지출과 정산은 모든 멤버에게 보인다. 여행 금액은 홈과 같은 {@link ExpenseQuery}로 센다. */
-  @Transactional(readOnly = true)
+  // 지출, 여행 금액, 정산 멤버를 한 스냅샷에서 읽어 여행 금액과 정산 합계가 어긋나지 않게 한다(홈 조립기와 같음)
+  @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
   public ExpenseList list(long tripId, long userId) {
     membership.requireMemberId(tripId, userId);
     List<Expense> all = expenses.findAllInTrip(tripId);
