@@ -635,6 +635,7 @@ describe('내 짐 · 목록 확정', () => {
     expect(calls).toEqual([])
     expect(wrapper.get('[role="status"]').text()).toBe('확정하기 전에 고칠 짐이 있어요.')
     expect(scrolled).toEqual([row(wrapper, '보조배터리 10000mAh')!.element])
+    expect(document.activeElement).toBe(row(wrapper, '보조배터리 10000mAh')!.get('a').element)
   })
 
   it('허용량이 없어 막혔으면 내 가방 칸으로 스크롤한다', async () => {
@@ -662,21 +663,62 @@ describe('내 짐 · 목록 확정', () => {
     expect(calls).toEqual(['POST'])
   })
 
-  it('확정하는 사이 막는 것이 생기면 서버 문구를 토스트로 띄우고 다시 부른다', async () => {
+  it('확정하는 사이 막는 것이 생기면 서버 문구를 띄우고 다시 불러 그 줄로 스크롤한다', async () => {
     const gets = countMyItems(mockMyItems)
     server.use(
       http.post('*/api/trips/:tripId/me/confirmation', () =>
         HttpResponse.json(
-          { code: 'CONFIRMATION_BLOCKED', message: '확정할 수 없어요.', latest: [] },
+          {
+            code: 'CONFIRMATION_BLOCKED',
+            message: '확정할 수 없어요.',
+            latest: [{ type: 'WEIGHT_MISSING', itemId: 202 }],
+          },
           { status: 409 },
+        ),
+      ),
+    )
+    const scrolled = watchScroll()
+    const { wrapper } = await open()
+    await button(wrapper, '목록 확정').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[role="status"]').text()).toBe('확정할 수 없어요.')
+    expect(gets.value).toBe(2)
+    expect(scrolled).toEqual([row(wrapper, '옷')!.element])
+  })
+
+  it('확정하다 로그인이 끊겼으면 로그인으로 보내고 다시 부르지 않는다', async () => {
+    const gets = countMyItems(mockMyItems)
+    server.use(
+      http.post('*/api/trips/:tripId/me/confirmation', () =>
+        HttpResponse.json(
+          { code: 'UNAUTHENTICATED', message: '로그인이 필요해요.' } satisfies ErrorResponse,
+          { status: 401 },
         ),
       ),
     )
     const { wrapper } = await open()
     await button(wrapper, '목록 확정').trigger('click')
     await flushPromises()
-    expect(wrapper.get('[role="status"]').text()).toBe('확정할 수 없어요.')
-    expect(gets.value).toBe(2)
+    expect(goToLogin).toHaveBeenCalledTimes(1)
+    expect(gets.value).toBe(1)
+  })
+
+  it('그대로 확정하면 같은 자리 버튼이 확정 취소가 되고 포커스가 그 버튼에 남는다', async () => {
+    let confirmedAt: string | null = null
+    server.use(
+      http.get('*/api/trips/:tripId/me/items', () =>
+        HttpResponse.json({ ...withWarnings(), confirmedAt }),
+      ),
+      http.post('*/api/trips/:tripId/me/confirmation', () => {
+        confirmedAt = '2026-12-13T09:00:00Z'
+        return HttpResponse.json({ confirmedAt })
+      }),
+    )
+    const { wrapper } = await open()
+    await button(wrapper, '목록 확정').trigger('click')
+    await button(wrapper, '그대로 확정').trigger('click')
+    await flushPromises()
+    expect(document.activeElement).toBe(button(wrapper, '확정 취소').element)
   })
 
   it('확정하는 동안 목록 확정을 다시 누를 수 없다', async () => {
