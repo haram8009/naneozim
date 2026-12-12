@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { api, call } from '@/api/client'
 import cart from '@/assets/icons/cart.svg'
@@ -31,6 +31,8 @@ const adding = ref<string | null>(null)
 const saving = ref(false)
 let opener: HTMLElement | null = null
 useTabBarInert(() => adding.value !== null)
+// 같은 화면에서 다른 방으로 옮기면 열린 시트는 앞 방의 것이라 닫는다.
+watch(tripId, () => (adding.value = null))
 
 function openAdd(event: Event) {
   if (!members.value || me.value === null) return

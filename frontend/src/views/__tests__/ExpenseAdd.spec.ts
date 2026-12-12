@@ -223,6 +223,31 @@ describe('지출 추가', () => {
     expect(button(w, '지출 등록').attributes('disabled')).toBeUndefined()
   })
 
+  it('NT08 등록하다 방에서 빠졌으면 토스트를 띄우고 사이트 입구로 보낸다', async () => {
+    createIs(() =>
+      HttpResponse.json(
+        { code: 'TRIP_NOT_FOUND', message: '여행방을 찾을 수 없어요.' } satisfies ErrorResponse,
+        { status: 404 },
+      ),
+    )
+    const { w } = await open()
+    await w.get('button[aria-label="지출 추가"]').trigger('click')
+    await fill(w, '40000', '저녁 식사')
+    await button(w, '지출 등록').trigger('click')
+    await flushPromises()
+    expect(w.get('[role="status"]').text()).toBe('여행방을 찾을 수 없어요.')
+    await vi.waitFor(() => expect(sheet(w).exists()).toBe(false))
+  })
+
+  it('시트를 연 채 다른 방으로 옮기면 시트를 닫고 뒤 화면을 푼다', async () => {
+    const { w } = await open()
+    await w.get('button[aria-label="지출 추가"]').trigger('click')
+    await w.vm.$router.push('/trips/43/expenses')
+    await flushPromises()
+    expect(sheet(w).exists()).toBe(false)
+    expect([undefined, 'false']).toContain(w.get('main').attributes('inert'))
+  })
+
   it('로그인이 풀렸으면 경비 화면으로 돌아오게 로그인으로 보낸다', async () => {
     createIs(() =>
       HttpResponse.json(
