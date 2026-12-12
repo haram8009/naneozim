@@ -1,14 +1,27 @@
 package com.naneozim.view;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.doAnswer;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.jayway.jsonpath.JsonPath;
+import com.naneozim.item.application.MyItems;
 import com.naneozim.support.IntegrationTest;
 import com.naneozim.support.Sessions;
 import com.naneozim.support.TripFixtures;
+import jakarta.servlet.http.Cookie;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import org.hamcrest.Matchers;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -16,7 +29,9 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 
 // 내 짐 (api.md 짐 GET /me/items, S8). 반입 판정·무게 합계·확정은 #30에서 덧붙였다. 모든 응답은 계약 검사가 openapi.yaml과 대조한다
 @IntegrationTest
@@ -24,6 +39,7 @@ class MyItemsApiTest {
 
   @Autowired MockMvc mvc;
   @Autowired JdbcTemplate jdbc;
+  @MockitoSpyBean MyItems myItems;
 
   long trip;
   long haram;
@@ -79,6 +95,79 @@ class MyItemsApiTest {
         .andExpect(jsonPath("$.confirmedAt").isEmpty())
         .andExpect(jsonPath("$.confirmBlockers[0].type").value("BAGGAGE_MISSING"))
         .andExpect(jsonPath("$.confirmWarnings").isEmpty());
+  }
+
+  @Test
+  void 조회_중에_짐이_바뀌어도_한_응답은_같은_시점의_값을_준다() throws Exception {
+    long item =
+        create(
+            kakaoHaram,
+            """
+            {"category":"PERSONAL","name":"보조배터리","quantity":1,"weightG":500,"location":"CABIN"}
+            """);
+    Cookie session = Sessions.login(mvc, kakaoHaram);
+    mvc.perform(
+            put("/trips/{t}/me/baggage", trip)
+                .cookie(session)
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    "{\"noFlight\":false,\"cabinAllowanceG\":7000,\"checkedAllowanceG\":15000}"))
+        .andExpect(status().isOk());
+    String confirmation =
+        mvc.perform(post("/trips/{t}/me/confirmation", trip).cookie(session).with(csrf()))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    String confirmedAt = JsonPath.read(confirmation, "$.confirmedAt");
+    assertThat(confirmedAt).isNotBlank();
+
+    CountDownLatch listed = new CountDownLatch(1);
+    CountDownLatch resume = new CountDownLatch(1);
+    // 목록 쿼리는 그대로 실행하고, 합계를 읽기 전에 수정 요청을 커밋할 수 있게 멈춘다.
+    doAnswer(
+            invocation -> {
+              Object items = invocation.callRealMethod();
+              listed.countDown();
+              assertThat(resume.await(10, TimeUnit.SECONDS)).as("짐 수정 커밋").isTrue();
+              return items;
+            })
+        .doCallRealMethod()
+        .when(myItems)
+        .list(anyLong(), anyLong());
+
+    ExecutorService reader = Executors.newSingleThreadExecutor();
+    try {
+      Future<ResultActions> inFlight =
+          reader.submit(() -> mvc.perform(get("/trips/{t}/me/items", trip).cookie(session)));
+      assertThat(listed.await(10, TimeUnit.SECONDS)).as("내 짐 목록 조회").isTrue();
+      mvc.perform(
+              patch("/trips/{t}/items/{id}", trip, item)
+                  .cookie(session)
+                  .with(csrf())
+                  .contentType(MediaType.APPLICATION_JSON)
+                  .content("{\"version\":0,\"quantity\":3,\"weightG\":800}"))
+          .andExpect(status().isOk());
+      resume.countDown();
+
+      inFlight
+          .get(10, TimeUnit.SECONDS)
+          .andExpect(status().isOk())
+          .andExpect(jsonPath("$.items[0].item.weightG").value(500))
+          .andExpect(jsonPath("$.items[0].carriage.CABIN.result").value("LIMITED"))
+          .andExpect(jsonPath("$.bag.cabinTotalG").value(500))
+          .andExpect(jsonPath("$.confirmedAt").value(confirmedAt));
+      mvc.perform(get("/trips/{t}/me/items", trip).cookie(session))
+          .andExpect(status().isOk())
+          .andExpect(jsonPath("$.items[0].item.weightG").value(800))
+          .andExpect(jsonPath("$.items[0].carriage.CABIN.result").value("FORBIDDEN"))
+          .andExpect(jsonPath("$.bag.cabinTotalG").value(2400))
+          .andExpect(jsonPath("$.confirmedAt").isEmpty());
+    } finally {
+      resume.countDown();
+      reader.shutdownNow();
+    }
   }
 
   @Test
