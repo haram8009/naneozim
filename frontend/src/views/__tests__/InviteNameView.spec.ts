@@ -245,4 +245,58 @@ describe('이름 입력 (S3, Figma 1122:5444)', () => {
     await submit(w).trigger('click')
     await vi.waitFor(() => expect(w.text()).toContain('이름은 1~10자로 입력해 주세요.'))
   })
+
+  it('NT11 입력 칸 제한을 넘겨 11자가 들어와도 참여할 수 없다', async () => {
+    const { w } = await open()
+    await nameInput(w).setValue('가나다라마바사아자차카')
+    expect(w.text()).toContain('11/10')
+    expect(submit(w).attributes('disabled')).toBeDefined()
+  })
+
+  it('처음 불러오다 서버 오류가 나면 서버 문구를 토스트로 띄운다', async () => {
+    server.use(
+      http.get('*/api/invites/:token/members', () =>
+        fail(500, 'INTERNAL_ERROR', '잠시 후 다시 시도해 주세요.'),
+      ),
+    )
+    const { w } = await open()
+    await vi.waitFor(() => expect(w.text()).toContain('잠시 후 다시 시도해 주세요.'))
+  })
+
+  it('미리보기를 못 불러왔으면 멤버 응답이 이미 참여라도 홈으로 가지 않는다', async () => {
+    membersRespond({ joinedTripId: 42 })
+    server.use(
+      http.get('*/api/invites/:token', async () => {
+        return fail(500, 'INTERNAL_ERROR', '잠시 후 다시 시도해 주세요.')
+      }),
+      http.get('*/api/invites/:token/members', async () => {
+        await delay(50)
+        return HttpResponse.json({
+          memberNames: ['시온'],
+          full: false,
+          joinedTripId: 42,
+        } satisfies InviteMembersResponse)
+      }),
+    )
+    const { router } = await open()
+    await new Promise((resolve) => setTimeout(resolve, 150))
+    await flushPromises()
+    expect(router.currentRoute.value.fullPath).toBe('/invites/abc/name')
+  })
+
+  it('중복 뒤 참여한 사람을 다시 부르다 그 밖의 오류가 나면 토스트로 알린다', async () => {
+    const { w } = await open()
+    server.use(
+      http.post('*/api/invites/:token/join', () =>
+        fail(409, 'MEMBER_NAME_DUPLICATE', '이미 쓰고 있는 이름이에요.'),
+      ),
+      http.get('*/api/invites/:token/members', () =>
+        fail(500, 'INTERNAL_ERROR', '잠시 후 다시 시도해 주세요.'),
+      ),
+    )
+    await nameInput(w).setValue('준호')
+    await submit(w).trigger('click')
+    await vi.waitFor(() => expect(w.text()).toContain('잠시 후 다시 시도해 주세요.'))
+    expect(w.text()).toContain('이미 쓰고 있는 이름이에요')
+  })
 })

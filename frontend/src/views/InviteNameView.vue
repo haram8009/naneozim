@@ -2,6 +2,7 @@
 import { computed, ref, useId, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { ApiError, api, call } from '@/api/client'
+import type { components } from '@/api/schema'
 import chevronRight from '@/assets/icons/chevron-right.svg'
 import AppIcon from '@/components/AppIcon.vue'
 import MemberChip from '@/components/MemberChip.vue'
@@ -16,7 +17,10 @@ import { useToastStore } from '@/stores/useToastStore'
  * 이미 참여했거나 가득 찼거나 열 수 없는 링크면 미리보기로 보내 그 화면이 알맞게 보이게 한다.
  */
 const NAME_MAX = 10
-/** 보내기 전 검사와 서버 409가 같은 칸 문구를 쓴다(Figma 1122:6435). 서버 message는 같은 문장이다. */
+/**
+ * 보내기 전 검사와 서버 409가 같은 칸 문구를 쓴다. Figma 1122:6435·S3 문구 그대로이고,
+ * 서버 message('이미 쓰고 있는 이름이에요.')와는 마침표만 다르다.
+ */
 const DUPLICATE = '이미 쓰고 있는 이름이에요'
 
 const route = useRoute()
@@ -36,17 +40,18 @@ const trimmed = computed(() => name.value.trim())
 const duplicate = computed(
   () => memberNames.value.includes(trimmed.value) || rejected.value.has(trimmed.value),
 )
-const canJoin = computed(() => trimmed.value !== '' && !duplicate.value && !sending.value)
+/** 앞뒤 공백을 지운 1~10자(S3). maxlength를 넘겨 들어오는 입력기도 있어 길이를 다시 본다. */
+const canJoin = computed(
+  () =>
+    trimmed.value !== '' && trimmed.value.length <= NAME_MAX && !duplicate.value && !sending.value,
+)
 
 function backToPreview() {
   return router.replace({ name: 'invite-preview', params: { token: token.value } })
 }
 
 /** 멤버 이름 응답. 이미 참여했거나 가득 찼으면 다른 화면으로 보내고 false. */
-async function loadMembers(current: string): Promise<boolean> {
-  const found = await call(
-    api.GET('/invites/{token}/members', { params: { path: { token: current } } }),
-  )
+async function applyMembers(found: components['schemas']['InviteMembersResponse']) {
   if (found.joinedTripId !== null) {
     await router.replace({ name: 'trip-home', params: { tripId: String(found.joinedTripId) } })
     return false
@@ -59,6 +64,23 @@ async function loadMembers(current: string): Promise<boolean> {
   return true
 }
 
+function getMembers(current: string) {
+  return call(api.GET('/invites/{token}/members', { params: { path: { token: current } } }))
+}
+
+/** 열 수 없는 링크이거나 로그인하지 않았으면 미리보기로, 그 밖에는 서버 문구를 띄운다. */
+function handleLoadError(error: unknown) {
+  if (!(error instanceof ApiError)) throw error
+  if (error.code === 'UNAUTHENTICATED' || error.code === 'INVITE_NOT_FOUND') {
+    return void backToPreview()
+  }
+  toast.show(error.message)
+}
+
+/**
+ * 미리보기(제목의 목적지)를 먼저, 그다음 멤버 이름을 부른다. 멤버 이름 응답에는 목적지가 없다.
+ * 차례로 불러 한쪽이 실패한 뒤 다른 쪽이 화면을 옮기는 일이 없게 한다. 링크가 바뀌면 늦은 응답은 버린다.
+ */
 async function load(
   current: string,
   _old: string | undefined,
@@ -68,22 +90,15 @@ async function load(
   onCleanup(() => (stale = true))
   destination.value = null
   try {
-    // 제목의 목적지는 미리보기에서 가져온다. 멤버 이름 응답에는 없다.
-    const [preview] = await Promise.all([
-      call(api.GET('/invites/{token}', { params: { path: { token: current } } })),
-      loadMembers(current).then((ok) => {
-        if (!ok) stale = true
-      }),
-    ])
+    const preview = await call(
+      api.GET('/invites/{token}', { params: { path: { token: current } } }),
+    )
     if (stale) return
+    const found = await getMembers(current)
+    if (stale || !(await applyMembers(found))) return
     destination.value = preview.destination
   } catch (error) {
-    if (stale) return
-    if (!(error instanceof ApiError)) throw error
-    if (error.code === 'UNAUTHENTICATED' || error.code === 'INVITE_NOT_FOUND') {
-      return void backToPreview()
-    }
-    toast.show(error.message)
+    if (!stale) handleLoadError(error)
   }
 }
 
@@ -111,15 +126,8 @@ async function join() {
     if (!(error instanceof ApiError)) throw error
     if (error.code === 'MEMBER_NAME_DUPLICATE') {
       rejected.value = new Set(rejected.value).add(sent)
-      // 다시 부르다 링크가 닫혔거나 로그인이 풀렸으면 미리보기로, 그 밖에는 중복 문구만 남긴다.
-      await loadMembers(token.value).catch((reload: unknown) => {
-        if (
-          reload instanceof ApiError &&
-          (reload.code === 'UNAUTHENTICATED' || reload.code === 'INVITE_NOT_FOUND')
-        ) {
-          return backToPreview()
-        }
-      })
+      // 중복 문구는 그대로 두고 참여한 사람을 다시 부른다.
+      await getMembers(token.value).then(applyMembers, handleLoadError)
     } else if (error.code === 'TRIP_FULL' || error.code === 'INVITE_NOT_FOUND') {
       await backToPreview()
     } else if (error.code === 'UNAUTHENTICATED') {
