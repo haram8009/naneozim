@@ -18,7 +18,7 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 
-// 내 짐 (api.md 짐 GET /me/items, S8). 무게 합계·확정은 #30 뒤 PR이 덧붙인다. 모든 응답은 계약 검사가 openapi.yaml과 대조한다
+// 내 짐 (api.md 짐 GET /me/items, S8). 반입 판정·무게 합계·확정은 #30에서 덧붙였다. 모든 응답은 계약 검사가 openapi.yaml과 대조한다
 @IntegrationTest
 class MyItemsApiTest {
 
@@ -77,7 +77,7 @@ class MyItemsApiTest {
         .andExpect(jsonPath("$.baggage").isEmpty())
         .andExpect(jsonPath("$.bag.cabinTotalG").value(0))
         .andExpect(jsonPath("$.confirmedAt").isEmpty())
-        .andExpect(jsonPath("$.confirmBlockers").isEmpty())
+        .andExpect(jsonPath("$.confirmBlockers[0].type").value("BAGGAGE_MISSING"))
         .andExpect(jsonPath("$.confirmWarnings").isEmpty());
   }
 
