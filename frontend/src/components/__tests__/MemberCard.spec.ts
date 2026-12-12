@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { mount, RouterLinkStub } from '@vue/test-utils'
 import type { components } from '@/api/schema'
 import MemberCard from '@/components/MemberCard.vue'
 
@@ -19,7 +19,10 @@ function member(change: Partial<HomeMember> = {}): HomeMember {
 }
 
 function card(change: Partial<HomeMember> = {}, isMe = false) {
-  return mount(MemberCard, { props: { member: member(change), colorIndex: 1, isMe } })
+  return mount(MemberCard, {
+    props: { member: member(change), colorIndex: 1, isMe, tripId: 42 },
+    global: { stubs: { RouterLink: RouterLinkStub } },
+  })
 }
 
 describe('MemberCard', () => {
@@ -65,5 +68,16 @@ describe('MemberCard', () => {
   it('안 챙긴 필수 짐이 있으면 알림 뱃지와 함께 화면 낭독기에 알린다', () => {
     expect(card({ hasUncheckedRequired: true }).text()).toContain('안 챙긴 필수 짐이 있어요')
     expect(card().text()).not.toContain('안 챙긴 필수 짐이 있어요')
+  })
+
+  it('다른 멤버의 카드는 그 멤버의 짐으로, 내 카드는 내 짐 탭으로 간다', () => {
+    expect(card().getComponent(RouterLinkStub).props('to')).toEqual({
+      name: 'member-items',
+      params: { tripId: 42, memberId: 2 },
+    })
+    expect(card({}, true).getComponent(RouterLinkStub).props('to')).toEqual({
+      name: 'my-items',
+      params: { tripId: 42 },
+    })
   })
 })

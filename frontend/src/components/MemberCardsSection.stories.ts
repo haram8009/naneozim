@@ -7,7 +7,7 @@ const members = mockTripHome(42).members
 const meta = {
   title: 'Components/MemberCardsSection',
   component: MemberCardsSection,
-  args: { members, myMemberId: 1 },
+  args: { members, myMemberId: 1, tripId: 42 },
   decorators: [() => ({ template: '<div class="w-87.5 p-2"><story /></div>' })],
 } satisfies Meta<typeof MemberCardsSection>
 
