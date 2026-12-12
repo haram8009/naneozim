@@ -1,0 +1,39 @@
+import { describe, expect, it } from 'vitest'
+import { balanceText, formatWon, personOf } from '@/utils/settlement'
+
+describe('formatWon', () => {
+  it('원 정수를 세 자리마다 쉼표로 나눈다', () => {
+    expect(formatWon(583000)).toBe('583,000')
+    expect(formatWon(0)).toBe('0')
+    expect(formatWon(33334)).toBe('33,334')
+  })
+})
+
+describe('balanceText', () => {
+  it('차액이 양수면 받을 돈이다', () => {
+    expect(balanceText(583000)).toEqual({ text: '583,000원 받아요', receives: true })
+  })
+
+  it('차액이 음수면 보낼 돈을 양수로 쓴다', () => {
+    expect(balanceText(-201000)).toEqual({ text: '201,000원 보내요', receives: false })
+  })
+
+  it('NT47 차액이 0이면 송금할 것이 없다', () => {
+    expect(balanceText(0)).toEqual({ text: '송금할 것이 없어요', receives: false })
+  })
+})
+
+describe('personOf', () => {
+  const members = [
+    { memberId: 7, name: '시온' },
+    { memberId: 9, name: '하람' },
+  ]
+
+  it('멤버 목록 순서로 이름과 색 번호를 찾는다', () => {
+    expect(personOf(members, 9)).toEqual({ name: '하람', colorIndex: 1 })
+  })
+
+  it('목록에 없는 멤버(나간 멤버)는 회색으로 보인다', () => {
+    expect(personOf(members, 3)).toEqual({ name: '나간 멤버', colorIndex: 5 })
+  })
+})
