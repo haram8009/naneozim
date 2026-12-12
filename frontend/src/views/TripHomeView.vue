@@ -10,6 +10,7 @@ import MemberCardsSection from '@/components/MemberCardsSection.vue'
 import SharedItemsSection from '@/components/SharedItemsSection.vue'
 import TripHero from '@/components/TripHero.vue'
 import { useTripErrorHandler } from '@/composables/useTripErrorHandler'
+import { useTabBarInert } from '@/composables/useTabBarInert'
 import { useTripHome } from '@/composables/useTripHome'
 import { useToastStore } from '@/stores/useToastStore'
 import { assigneeOptions, clearAssigneeBody } from '@/utils/assignee'
@@ -31,6 +32,7 @@ const { home, reload } = useTripHome(tripId)
 /** 담당자를 고르는 짐. 'pick'은 담당자 선택 시트, 'clear'는 담당 비우기 확인 시트. */
 const assigning = ref<{ item: Item; step: 'pick' | 'clear' } | null>(null)
 const sending = ref(false)
+useTabBarInert(() => assigning.value !== null)
 
 const options = computed(() => {
   if (!home.value || !assigning.value) return []

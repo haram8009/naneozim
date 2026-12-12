@@ -98,6 +98,16 @@ describe('여행방 홈 · 담당자 선택 시트', () => {
     expect(dialog(w).text()).toContain('지금 가져가는 사람 · 공용 짐 1개')
   })
 
+  it('시트가 열려 있는 동안 아래 탭도 막고, 닫으면 푼다', async () => {
+    const w = await open()
+    const tabBar = () => w.get('nav[aria-label="여행방 메뉴"]')
+    expect(tabBar().attributes('inert')).toBeUndefined()
+    await opener(w, '멀티탭 가져갈 사람 정하기').trigger('click')
+    expect(tabBar().attributes('inert')).toBeDefined()
+    await dialogButton(w, '닫기').trigger('click')
+    expect(tabBar().attributes('inert')).toBeUndefined()
+  })
+
   it('NT30 다른 멤버를 고르고 확인하면 그 멤버로 정한다', async () => {
     const sent = recordAssign()
     const w = await open()
