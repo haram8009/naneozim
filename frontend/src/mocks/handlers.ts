@@ -159,6 +159,7 @@ export const handlers = [
   http.get('*/api/trips/:tripId', ({ params }) =>
     HttpResponse.json(mockTripHome(Number(params.tripId))),
   ),
+  http.post('*/api/trips/:tripId/visits', () => new HttpResponse(null, { status: 204 })),
   http.get('*/api/trips/:tripId/me/items', () => HttpResponse.json(mockMyItems())),
   // 짐 만들기: 보낸 칸으로 새 짐을 돌려준다. 가짜 응답은 저장하지 않아 목록은 그대로다.
   http.post<{ tripId: string }, components['schemas']['CreateItemRequest']>(

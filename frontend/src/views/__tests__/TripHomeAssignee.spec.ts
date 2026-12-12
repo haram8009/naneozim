@@ -137,6 +137,24 @@ describe('여행방 홈 · 담당자 선택 시트', () => {
     expect(row.text()).toContain('아직 안 챙김')
   })
 
+  it('담당자를 정한 뒤 홈을 다시 조회해도 방문은 처음 열 때만 기록한다', async () => {
+    recordAssign()
+    homeAfterReload()
+    let visits = 0
+    server.use(
+      http.post('*/api/trips/42/visits', () => {
+        visits += 1
+        return new HttpResponse(null, { status: 204 })
+      }),
+    )
+    const w = await open()
+    await pick(w, '멀티탭 가져갈 사람 정하기', '민지')
+    await flushPromises()
+
+    expect(opener(w, '멀티탭 가져갈 사람 바꾸기').attributes('aria-label')).toContain('민지')
+    expect(visits).toBe(1)
+  })
+
   it('NT30 아직 미정을 고르고 확인하면 한 번 묻고, 담당 비우기를 누르면 비운다', async () => {
     const sent = recordAssign()
     const w = await open()
