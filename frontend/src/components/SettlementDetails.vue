@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, useId } from 'vue'
 import type { components } from '@/api/schema'
 import chevronRight from '@/assets/icons/chevron-right.svg'
-import { balanceText, formatWon, personOf } from '@/utils/settlement'
+import { balanceText, formatWon, personOf, type SettlementPeople } from '@/utils/settlement'
 import AppIcon from './AppIcon.vue'
 import MemberAvatar from './MemberAvatar.vue'
 
@@ -14,10 +14,11 @@ type SettlementMember = components['schemas']['SettlementMember']
  */
 const props = defineProps<{
   settlementMembers: SettlementMember[]
-  members: readonly { memberId: number; name: string }[]
+  members: SettlementPeople
 }>()
 
 const expanded = ref(false)
+const panelId = useId()
 
 const rows = computed(() =>
   props.settlementMembers.map((member) => ({
@@ -36,7 +37,7 @@ const rows = computed(() =>
       type="button"
       class="flex h-13 w-full items-center justify-between border-t border-line text-16 font-bold text-ink"
       :aria-expanded="expanded"
-      aria-controls="settlement-details"
+      :aria-controls="panelId"
       @click="expanded = !expanded"
     >
       {{ expanded ? '정산 자세히 접기' : '정산 자세히 보기' }}
@@ -46,7 +47,7 @@ const rows = computed(() =>
         :class="expanded ? '-rotate-90' : 'rotate-90'"
       />
     </button>
-    <div v-show="expanded" id="settlement-details" class="pb-2">
+    <div v-show="expanded" :id="panelId" class="pb-2">
       <template v-if="expanded">
         <p class="pb-2 text-14 text-muted">
           낸 돈은 내가 결제한 금액, 내 몫은 함께 쓴 지출을 나눈 사람 수로 나눈 금액이에요. 낸 돈이

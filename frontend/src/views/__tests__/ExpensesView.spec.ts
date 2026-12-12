@@ -80,7 +80,7 @@ describe('경비', () => {
     expect(w.text()).toContain('여행 금액')
     expect(w.text()).toContain('1,284,000원')
     expect(w.text()).toContain('지출 4건 · 멤버 4명')
-    expect(w.get('h2').text()).toBe('지출 4건')
+    expect(w.findAll('h2').map((h) => h.text())).toEqual(['송금 목록', '지출 4건'])
     expect(rows(w)).toEqual([
       '숙소 3박 시온 결제 · 4명 880,000원',
       '이자카야 저녁 민지 결제 · 4명 260,000원',
