@@ -17,6 +17,9 @@ import java.time.Instant;
 @Table(name = "member")
 public class Member {
 
+  /** 한 방의 나가지 않은 멤버는 이 수까지다(log 최대 인원). */
+  public static final int MAX_PER_TRIP = 6;
+
   @Id
   @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "member_seq")
   @SequenceGenerator(name = "member_seq", sequenceName = "member_seq", allocationSize = 50)

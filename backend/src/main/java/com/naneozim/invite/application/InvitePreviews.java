@@ -1,0 +1,78 @@
+package com.naneozim.invite.application;
+
+import com.naneozim.common.error.ApiException;
+import com.naneozim.common.error.ErrorCode;
+import com.naneozim.invite.domain.InviteRepository;
+import com.naneozim.member.domain.Member;
+import com.naneozim.member.domain.MemberRepository;
+import com.naneozim.trip.domain.Trip;
+import com.naneozim.trip.domain.TripRepository;
+import java.time.LocalDate;
+import java.util.List;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * 초대 링크로 본 여행방(S3). 미리보기는 개요와 인원 마감만, 이름 입력 조회는 이름만 담는다(api.md 보는 사람에 따라 빠지는 것, NT07). 열 수 없는 토큰은
+ * 이유와 관계없이 404 INVITE_NOT_FOUND다.
+ */
+@Service
+public class InvitePreviews {
+
+  private final InviteRepository invites;
+  private final TripRepository trips;
+  private final MemberRepository members;
+
+  InvitePreviews(InviteRepository invites, TripRepository trips, MemberRepository members) {
+    this.invites = invites;
+    this.trips = trips;
+    this.members = members;
+  }
+
+  /** userId는 로그인하지 않았으면 null. */
+  @Transactional(readOnly = true)
+  public Preview preview(String token, Long userId) {
+    long tripId = usableTripId(token);
+    Trip trip = trips.findById(tripId).orElseThrow();
+    List<Member> active = members.findByTripIdAndLeftAtIsNullOrderByJoinedAtAscIdAsc(tripId);
+    return new Preview(
+        trip.getDestination(),
+        trip.getStartDate(),
+        trip.getEndDate(),
+        active.size() >= Member.MAX_PER_TRIP,
+        joinedTripId(active, tripId, userId));
+  }
+
+  @Transactional(readOnly = true)
+  public Names names(String token, long userId) {
+    long tripId = usableTripId(token);
+    List<Member> active = members.findByTripIdAndLeftAtIsNullOrderByJoinedAtAscIdAsc(tripId);
+    return new Names(
+        active.stream().map(Member::getName).toList(),
+        active.size() >= Member.MAX_PER_TRIP,
+        joinedTripId(active, tripId, userId));
+  }
+
+  private long usableTripId(String token) {
+    return invites
+        .findUsableTripId(token)
+        .orElseThrow(() -> ApiException.of(ErrorCode.INVITE_NOT_FOUND));
+  }
+
+  /** 부른 사람이 나가지 않은 멤버일 때만 방 ID를 준다(NT12). */
+  private static Long joinedTripId(List<Member> active, long tripId, Long userId) {
+    if (userId == null) {
+      return null;
+    }
+    return active.stream().anyMatch(m -> m.getUserId() == userId) ? tripId : null;
+  }
+
+  public record Preview(
+      String destination,
+      LocalDate startDate,
+      LocalDate endDate,
+      boolean full,
+      Long joinedTripId) {}
+
+  public record Names(List<String> memberNames, boolean full, Long joinedTripId) {}
+}
