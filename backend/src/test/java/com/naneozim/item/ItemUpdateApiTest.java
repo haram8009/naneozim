@@ -243,9 +243,12 @@ class ItemUpdateApiTest {
     ExecutorService pool = Executors.newFixedThreadPool(requests);
     try {
       List<Future<Integer>> results = new ArrayList<>();
+      assertThat(jdbc.queryForObject("select quantity from item where id = ?", Integer.class, id))
+          .isEqualTo(1);
       for (int i = 0; i < requests; i++) {
         Cookie login = logins[i % 2];
-        int quantity = i + 1;
+        // 기본 수량 1을 보내면 바뀐 것이 없어 version이 그대로라 다음 요청도 200이 된다. 모두 다른 값으로 바꾼다
+        int quantity = i + 2;
         results.add(
             pool.submit(
                 () -> {
@@ -271,6 +274,10 @@ class ItemUpdateApiTest {
       assertThat(statuses).filteredOn(code -> code == 409).hasSize(requests - 1);
       assertThat(jdbc.queryForObject("select version from item where id = ?", Long.class, id))
           .isEqualTo(1L);
+      int winner = statuses.indexOf(200) + 2;
+      assertThat(jdbc.queryForObject("select quantity from item where id = ?", Integer.class, id))
+          .as("200을 받은 요청의 값만 남는다")
+          .isEqualTo(winner);
     } finally {
       pool.shutdownNow();
     }
