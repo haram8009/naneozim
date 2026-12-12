@@ -187,7 +187,7 @@ describe('내 짐 수정', () => {
     expect(wrapper.text()).toContain('이름과 무게가 동행자에게 보여요.')
   })
 
-  it('NT17 공개만 바꾸면 공개 여부만 version과 함께 보낸다', async () => {
+  it('공개만 바꾸면 공개 여부만 version과 함께 보낸다', async () => {
     const bodies = capturePatch()
     const { wrapper } = await open()
     expect(visibility(wrapper).attributes('aria-checked')).toBe('false')
