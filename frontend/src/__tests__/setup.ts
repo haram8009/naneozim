@@ -1,5 +1,14 @@
-import { afterAll, afterEach, beforeAll } from 'vitest'
-import { server } from '../mocks/server'
+import { afterAll, afterEach, beforeAll, vi } from 'vitest'
+
+// 라우터는 화면을 지연 로딩한다. 처음 이동하는 테스트가 화면 모듈 변환 시간을 떠안아
+// 부하가 높을 때 제한 시간을 넘기므로, 테스트를 시작하기 전에 모두 불러 변환해 둔다(#177).
+// 불러 둔 모듈은 비운다. 남겨 두면 테스트 파일의 vi.mock이 화면의 의존 모듈에 닿지 않는다.
+const routeScreens = import.meta.glob(['../views/*.vue', '../layouts/*.vue'])
+await Promise.all(Object.values(routeScreens).map((load) => load()))
+vi.resetModules()
+
+// 테스트 파일과 같은 MSW 서버를 쓰도록 모듈을 비운 뒤에 불러온다.
+const { server } = await import('../mocks/server')
 
 beforeAll(() => server.listen({ onUnhandledRequest: 'error' }))
 afterEach(() => server.resetHandlers())
