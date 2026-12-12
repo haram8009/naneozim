@@ -163,6 +163,50 @@ export function mockMemberItems(tripId: number, memberId: number) {
   } satisfies components['schemas']['MemberItemsResponse']
 }
 
+function expense(
+  id: number,
+  title: string,
+  amountWon: number,
+  payerMemberId: number,
+  itemId: number | null = null,
+) {
+  return {
+    id,
+    title,
+    amountWon,
+    payerMemberId,
+    shareCount: 4,
+    itemId,
+    registeredByMemberId: payerMemberId,
+  } satisfies components['schemas']['ExpenseSummary']
+}
+
+/** 경비 · 정산 접힘(Figma 1122:9361). 네 명이 1,284,000원을 똑같이 나눈다. */
+export function mockExpenses() {
+  return {
+    items: [
+      expense(4, '숙소 3박', 880000, 1),
+      expense(3, '이자카야 저녁', 260000, 3),
+      expense(2, '공항철도', 120000, 2),
+      expense(1, '110V 어댑터', 24000, 1, 3),
+    ],
+    tripAmountWon: 1284000,
+    settlement: {
+      members: [
+        { memberId: 1, paidWon: 904000, owedWon: 321000, balanceWon: 583000 },
+        { memberId: 2, paidWon: 120000, owedWon: 321000, balanceWon: -201000 },
+        { memberId: 3, paidWon: 260000, owedWon: 321000, balanceWon: -61000 },
+        { memberId: 4, paidWon: 0, owedWon: 321000, balanceWon: -321000 },
+      ],
+      transfers: [
+        { fromMemberId: 4, toMemberId: 1, amountWon: 321000 },
+        { fromMemberId: 2, toMemberId: 1, amountWon: 201000 },
+        { fromMemberId: 3, toMemberId: 1, amountWon: 61000 },
+      ],
+    },
+  } satisfies components['schemas']['ExpenseListResponse']
+}
+
 export const handlers = [
   http.get('*/api/me', () => HttpResponse.json(mockMe)),
   // 여행방 만들기: 언제나 42번 방을 만든 것처럼 돌려준다. 그 홈은 아래 GET이 그린다.
@@ -176,6 +220,7 @@ export const handlers = [
   ),
   http.post('*/api/trips/:tripId/visits', () => new HttpResponse(null, { status: 204 })),
   http.get('*/api/trips/:tripId/me/items', () => HttpResponse.json(mockMyItems())),
+  http.get('*/api/trips/:tripId/expenses', () => HttpResponse.json(mockExpenses())),
   // 다른 멤버의 짐: 홈의 멤버가 아니면(나간 멤버 등) 404 NOT_FOUND(log 12/11 '다른 멤버의 짐 · 없는 멤버').
   http.get('*/api/trips/:tripId/members/:memberId/items', ({ params }) => {
     const tripId = Number(params.tripId)
