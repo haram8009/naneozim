@@ -9,6 +9,9 @@ import App from '@/App.vue'
 import { createAppRouter } from '@/router'
 import { mockMemberItems, mockMyItems, mockTripHome } from '@/mocks/handlers'
 import { server } from '@/mocks/server'
+import { goToLogin } from '@/router/goToLogin'
+
+vi.mock('@/router/goToLogin', () => ({ goToLogin: vi.fn<(path: string) => void>() }))
 
 type ErrorResponse = components['schemas']['ErrorResponse']
 
@@ -146,6 +149,16 @@ describe.each(screens)('$name 5초 새로고침', (screen) => {
       expect(wrapper.get('[role="status"]').text()).toBe('여행방을 찾을 수 없어요.'),
     )
     await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/trips/new'))
+  })
+
+  it('다시 불러오다 로그인이 끊겼으면 이 화면으로 돌아오게 로그인으로 보낸다', async () => {
+    await open(screen.path)
+    const body = { code: 'UNAUTHENTICATED', message: '로그인이 필요해요.' } satisfies ErrorResponse
+    server.use(http.get(screen.url, () => HttpResponse.json(body, { status: 401 })))
+    vi.mocked(goToLogin).mockClear()
+
+    await tick()
+    await vi.waitFor(() => expect(goToLogin).toHaveBeenCalledWith(screen.path))
   })
 
   it('화면을 떠나면 더 부르지 않는다', async () => {
