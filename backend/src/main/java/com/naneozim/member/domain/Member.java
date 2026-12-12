@@ -60,6 +60,14 @@ public class Member {
     this.lastOpenedAt = joinedAt;
   }
 
+  /** 나간 멤버가 다시 참여한다. 확정은 풀리고 지금 방을 연 것으로 둔다(S22, log 다시 참여한 멤버). */
+  public void rejoin(String name) {
+    this.name = name;
+    this.leftAt = null;
+    this.confirmedAt = null;
+    this.lastOpenedAt = Instant.now();
+  }
+
   public Long getId() {
     return id;
   }
