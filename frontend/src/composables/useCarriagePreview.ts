@@ -1,0 +1,132 @@
+import { computed, onScopeDispose, ref, watch, type Ref } from 'vue'
+import { ApiError, api, call } from '@/api/client'
+import type { components } from '@/api/schema'
+import { carriageNotice } from '@/utils/carriage'
+import { gramsFromKgInput, kgInput } from '@/utils/format'
+import type { ItemFormValue } from '@/utils/itemForm'
+import { useTripErrorHandler } from './useTripErrorHandler'
+
+export type CarriagePreview = components['schemas']['CarriagePreviewResponse']
+
+/** 입력을 멈춘 뒤 부르기까지 기다리는 시간. 글자마다 부르지 않는다. */
+export const PREVIEW_DELAY_MS = 300
+
+/**
+ * 짐 추가·수정에서 저장 전에 이름으로 예상 무게와 세 위치의 반입 판정을 받는다(log 12/09 '저장 전 반입 판정').
+ * 이름(앞뒤 공백을 뺀 1~20자)이 맞을 때만 부르고, 늦게 온 앞 응답은 버린다.
+ * 이름이 바뀌면 새 판정이 오기 전에 앞 판정을 지운다. 실패하면 판정 없이 둔다.
+ * 입력 중에 저절로 부르는 요청이라 로그인 끊김·멤버가 아닌 여행방만 여행방 화면 규칙대로 처리하고,
+ * 400·서버 오류는 토스트 없이 넘긴다. 저장할 때 같은 오류를 알린다.
+ */
+export function useCarriagePreview(
+  tripId: Ref<number>,
+  query: () => { name: string; quantity: number | ''; excludeItemId?: number },
+) {
+  const preview = ref<CarriagePreview | null>(null)
+  const handleError = useTripErrorHandler()
+  let latest = 0
+  let timer: ReturnType<typeof setTimeout> | undefined
+  onScopeDispose(() => {
+    clearTimeout(timer)
+    latest += 1
+  })
+
+  async function load() {
+    const { name, quantity, excludeItemId } = query()
+    const trimmed = name.trim()
+    const request = ++latest
+    if (trimmed.length < 1 || trimmed.length > 20) {
+      preview.value = null
+      return
+    }
+    try {
+      const response = await call(
+        api.GET('/trips/{tripId}/me/carriage-preview', {
+          params: {
+            path: { tripId: tripId.value },
+            query: {
+              name: trimmed,
+              ...(Number.isInteger(quantity) &&
+                Number(quantity) >= 1 && { quantity: Number(quantity) }),
+              ...(excludeItemId !== undefined && { excludeItemId }),
+            },
+          },
+        }),
+      )
+      if (request === latest) preview.value = response
+    } catch (error) {
+      if (request !== latest) return
+      preview.value = null
+      if (
+        !(error instanceof ApiError) ||
+        error.code === 'UNAUTHENTICATED' ||
+        error.code === 'TRIP_NOT_FOUND'
+      )
+        handleError(error)
+    }
+  }
+
+  watch(
+    () => query().name.trim(),
+    () => {
+      preview.value = null
+    },
+  )
+  watch(
+    () => JSON.stringify({ tripId: tripId.value, ...query() }),
+    () => {
+      clearTimeout(timer)
+      timer = setTimeout(load, PREVIEW_DELAY_MS)
+    },
+    { immediate: true },
+  )
+  return { preview }
+}
+
+/**
+ * 내 짐 추가·수정 폼에 미리보기를 잇는다. 무게 칸이 비었거나 예상 무게 그대로면 새 예상 무게로 채우고
+ * '예상'을 붙인다. 직접 넣은 무게는 덮지 않는다(log 12/10 '짐 이름 바꾸기'와 같은 규칙).
+ * 예상 무게는 보내지 않는다. 서버가 품목으로 다시 채워 '예상'으로 남긴다(api.md 짐 '입력 규칙').
+ * `estimatedG`는 지금 칸에 채운 예상 무게(g). 짐 수정은 처음 채울 때 짐의 예상 무게를 넣는다.
+ * 짐 수정에서 직접 넣은 무게가 있던 짐(`fillEmpty`가 false)은 빈 칸을 채우지 않는다. 비우고 저장하면
+ * 서버가 그 무게를 그대로 두므로(log 12/10 '짐 수정의 빈 무게 칸') 예상 무게를 보이면 저장 결과와 달라진다.
+ */
+export function useItemFormCarriage(
+  tripId: Ref<number>,
+  form: Ref<ItemFormValue>,
+  options: { excludeItemId?: () => number | undefined; fillEmpty?: () => boolean } = {},
+) {
+  const { excludeItemId, fillEmpty = () => true } = options
+  const estimatedG = ref<number | null>(null)
+  const { preview } = useCarriagePreview(tripId, () => ({
+    name: form.value.name,
+    quantity: form.value.quantity,
+    excludeItemId: excludeItemId?.(),
+  }))
+  const estimated = computed(
+    () => estimatedG.value !== null && gramsFromKgInput(form.value.weightKg) === estimatedG.value,
+  )
+  watch(preview, (next) => {
+    if (!next) return
+    const empty = form.value.weightKg.trim() === ''
+    if (empty ? !fillEmpty() : !estimated.value) return
+    estimatedG.value = next.estimatedWeightG
+    form.value.weightKg = kgInput(next.estimatedWeightG)
+  })
+  // 이름을 지우면 그 이름으로 채운 예상 무게도 지운다. 직접 넣은 무게는 남긴다.
+  watch(
+    () => form.value.name.trim() === '',
+    (empty) => {
+      if (!empty || !estimated.value) return
+      estimatedG.value = null
+      form.value.weightKg = ''
+    },
+  )
+  /** 고른 위치의 반입 안내. 위치를 고르지 않았거나 항공편 없음이면 null. */
+  const notice = computed(() => {
+    const { location } = form.value
+    const carriage = preview.value?.carriage
+    return carriageNotice(location && carriage ? carriage[location] : null)
+  })
+  return { estimatedG, estimated, notice }
+}
