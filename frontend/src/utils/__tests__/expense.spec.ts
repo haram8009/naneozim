@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   amountError,
   amountFromInput,
-  formatWon,
+  expenseFields,
   isDraftValid,
   shareSummary,
   type ExpenseDraft,
@@ -24,6 +24,11 @@ describe('shareSummary', () => {
 
   it('금액이 없고 일부만 고르면 N명이다', () => {
     expect(shareSummary(null, 3, '시온', 4)).toBe('3명')
+  })
+
+  it('NT40 범위 밖 금액이면 1명당 금액을 계산하지 않는다', () => {
+    expect(shareSummary(100_000_001, 4, '시온', 4)).toBe('4명 전원')
+    expect(shareSummary(100_000_001, 3, '시온', 4)).toBe('3명')
   })
 })
 
@@ -93,8 +98,21 @@ describe('isDraftValid', () => {
   })
 })
 
-describe('formatWon', () => {
-  it('세 자리마다 쉼표를 찍는다', () => {
-    expect(formatWon(1284000)).toBe('1,284,000')
+describe('expenseFields', () => {
+  it('보낼 값을 만들고 항목의 앞뒤 공백을 지운다', () => {
+    expect(
+      expenseFields({
+        amountWon: 40000,
+        title: ' 저녁 식사 ',
+        payerMemberId: 1,
+        shareMemberIds: [1, 2],
+      }),
+    ).toEqual({ amountWon: 40000, title: '저녁 식사', payerMemberId: 1, shareMemberIds: [1, 2] })
+  })
+
+  it('금액이 없으면 보낼 값을 만들지 않는다', () => {
+    expect(
+      expenseFields({ amountWon: null, title: '저녁', payerMemberId: 1, shareMemberIds: [1] }),
+    ).toBeNull()
   })
 })

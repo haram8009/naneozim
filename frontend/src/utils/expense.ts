@@ -1,4 +1,5 @@
 import type { components } from '@/api/schema'
+import { formatWon } from './settlement'
 
 /** 지출 금액 범위(S11). 1원부터 1억 원까지의 정수. */
 export const MIN_AMOUNT_WON = 1
@@ -6,23 +7,19 @@ export const MAX_AMOUNT_WON = 100_000_000
 /** 지출 항목은 앞뒤 공백을 지운 1~20자(log 12/04). */
 export const MAX_TITLE_LENGTH = 20
 
-/** 지출 추가·상세 폼의 값. 지출 등록 요청에서 구매 지출 필드를 빼고, 금액은 아직 넣지 않았으면 null. */
-export type ExpenseDraft = Omit<
+/** 지출 등록·수정에 싣는 금액·항목·결제자·나눌 사람. 구매 지출 필드는 뺀다. */
+export type ExpenseFields = Omit<
   components['schemas']['CreateExpenseRequest'],
-  'amountWon' | 'itemId' | 'itemVersion'
-> & { amountWon: number | null }
+  'itemId' | 'itemVersion'
+>
 
-const won = new Intl.NumberFormat('ko-KR')
-
-/** 금액을 세 자리 쉼표로. '1,284,000' */
-export function formatWon(amount: number): string {
-  return won.format(amount)
-}
+/** 지출 추가·상세 폼의 값. 금액은 아직 넣지 않았으면 null. */
+export type ExpenseDraft = Omit<ExpenseFields, 'amountWon'> & { amountWon: number | null }
 
 /**
  * 나눌 사람 제목 옆 요약(log 12/07 '경비 문구 통일').
  * 'N명, 1명당 N원'에 나누어떨어지지 않으면 '(남는 N원은 결제자)'. 남는 원은 결제자가 부담한다(S13).
- * 금액이 없으면 모두 고른 때 'N명 전원', 일부만 고르면 'N명'.
+ * 금액이 없거나 범위 밖이면 모두 고른 때 'N명 전원', 일부만 고르면 'N명'(Figma 금액 오류 1122:9632).
  */
 export function shareSummary(
   amountWon: number | null,
@@ -30,7 +27,7 @@ export function shareSummary(
   payerName: string,
   memberCount = shareCount,
 ): string {
-  if (!amountWon || shareCount === 0) {
+  if (amountWon === null || amountError(amountWon) !== null || shareCount === 0) {
     return shareCount === memberCount ? `${shareCount}명 전원` : `${shareCount}명`
   }
   const each = Math.floor(amountWon / shareCount)
@@ -68,4 +65,10 @@ export function isDraftValid(draft: ExpenseDraft): boolean {
     title.length <= MAX_TITLE_LENGTH &&
     draft.shareMemberIds.length > 0
   )
+}
+
+/** 보낼 값. 보낼 수 없는 폼이면 null이고, 항목은 앞뒤 공백을 지운다(명세 title 1~20자). */
+export function expenseFields(draft: ExpenseDraft): ExpenseFields | null {
+  if (draft.amountWon === null || !isDraftValid(draft)) return null
+  return { ...draft, amountWon: draft.amountWon, title: draft.title.trim() }
 }
