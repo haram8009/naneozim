@@ -66,6 +66,11 @@ public final class OpenApiContract implements ResultMatcher {
     return INSTANCE;
   }
 
+  /** 읽어 둔 명세. operation 목록 대조({@link OperationCoverage})도 같은 것을 쓴다. */
+  static OpenAPI spec() {
+    return API;
+  }
+
   @Override
   public void match(MvcResult result) {
     MockHttpServletRequest request = result.getRequest();
