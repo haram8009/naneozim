@@ -479,6 +479,8 @@ describe('내 짐 · 바로 고치기', () => {
     await flushPromises()
     expect(patches).toEqual([{ itemId: '201', body: { version: 0, location: 'CABIN' } }])
     expect(gets.value).toBe(2)
+    // 버튼은 문제가 사라지며 없어지므로 포커스를 그 줄의 이름 링크로 옮긴다.
+    expect(document.activeElement).toBe(row(wrapper, '보조배터리 10000mAh')!.get('a').element)
   })
 
   it('기내로 버튼의 이름에 짐 이름을 붙인다', async () => {

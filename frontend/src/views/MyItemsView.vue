@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import plus from '@/assets/icons/plus.svg'
 import AppIcon from '@/components/AppIcon.vue'
@@ -75,17 +75,21 @@ async function move(item: Item, location: NonNullable<Item['location']>) {
         body: { version: item.version, location },
       }),
     )
-    await reload()
   } catch (error) {
     const stale =
       error instanceof ApiError &&
       (error.code === 'ITEM_VERSION_CONFLICT' || error.code === 'ITEM_NOT_FOUND')
-    if (!stale) return handleError(error)
+    if (!stale) {
+      movingId.value = null
+      return handleError(error)
+    }
     toast.show(error.message)
-    await reload()
-  } finally {
-    movingId.value = null
   }
+  await reload()
+  movingId.value = null
+  await nextTick()
+  // 문제가 사라지면 버튼도 없어지므로 포커스를 그 줄의 이름 링크로 옮긴다.
+  document.querySelector<HTMLElement>(`#my-item-${item.id} a`)?.focus()
 }
 
 /** 지금 보기의 묶음. 짐이 있는 묶음만 둔다. */
