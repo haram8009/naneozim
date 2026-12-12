@@ -17,7 +17,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * 짐 체크(api.md 짐 check, S8). 개인 짐은 주인만(남의 것은 없는 짐과 같은 404, NT37), 필수 짐은 부른 사람의 값만 바꾼다. 둘 다 version을
- * 올리지 않는다(log 12/11). 체크는 확정을 풀지 않는다(S19).
+ * 올리지 않는다(log 12/11). 공용 짐은 여기서 잠근 행 그대로 SharedItemAssigner가 같은 트랜잭션에서 체크한다(S6). 체크는 확정을 풀지
+ * 않는다(S19).
  */
 @Service
 public class ItemChecker {
@@ -26,16 +27,19 @@ public class ItemChecker {
   private final RequiredItemStateRepository states;
   private final Membership membership;
   private final JdbcClient jdbc;
+  private final SharedItemAssigner assigner;
 
   ItemChecker(
       ItemRepository items,
       RequiredItemStateRepository states,
       Membership membership,
-      JdbcClient jdbc) {
+      JdbcClient jdbc,
+      SharedItemAssigner assigner) {
     this.items = items;
     this.states = states;
     this.membership = membership;
     this.jdbc = jdbc;
+    this.assigner = assigner;
   }
 
   @Transactional
@@ -58,7 +62,7 @@ public class ItemChecker {
             .findVisible(itemId, tripId, me)
             .orElseThrow(() -> ApiException.of(ErrorCode.ITEM_NOT_FOUND));
     if (item instanceof SharedItem shared) {
-      return checkShared(shared, me, checked, version, view);
+      return assigner.checkLocked(shared, me, checked, version, view);
     }
     if (item instanceof PersonalItem personal) {
       // 엔티티를 바꾸면 @Version이 오른다. 체크는 version을 올리지 않으니 checked만 SQL로 바꾼다(log 12/11 개인 짐 체크)
@@ -74,28 +78,6 @@ public class ItemChecker {
             .orElseThrow(() -> ApiException.of(ErrorCode.ITEM_NOT_FOUND));
     mine.changeValues(withChecked(mine.getValues(), checked));
     return new OwnItem(item, mine.getValues());
-  }
-
-  /**
-   * 임시 구현: 담당자 본인만 체크한다. #21이 SharedItemAssigner.check(미정이면 체크한 사람이 담당자, 이름을 넣은 충돌 message)로 바꾼다.
-   * version은 역할(403)보다 먼저 비교한다(backend/CLAUDE.md 오류).
-   */
-  private OwnItem checkShared(
-      SharedItem shared, long me, boolean checked, Long version, Function<OwnItem, Record> view) {
-    if (version == null) {
-      throw ApiException.of(ErrorCode.INVALID_INPUT);
-    }
-    if (shared.getVersion() != version) {
-      throw ApiException.conflict(
-          ErrorCode.SHARED_ITEM_ASSIGNEE_CONFLICT,
-          view.apply(new OwnItem(shared, shared.getValues())));
-    }
-    if (shared.getAssigneeMemberId() == null || shared.getAssigneeMemberId() != me) {
-      throw ApiException.withMessage(ErrorCode.FORBIDDEN, "가져가는 사람만 체크할 수 있어요.");
-    }
-    shared.changeValues(withChecked(shared.getValues(), checked));
-    items.flush();
-    return new OwnItem(shared, shared.getValues());
   }
 
   private static PackingValues withChecked(PackingValues v, boolean checked) {

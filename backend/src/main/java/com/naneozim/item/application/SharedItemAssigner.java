@@ -10,12 +10,13 @@ import java.util.Objects;
 import java.util.function.Function;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
  * 공용 짐 담당자 정하기와 공용 짐 체크(api.md 담당·구매, S6). 짐 행을 잠근 뒤 version을 비교해 담당자가 늘 한 명이게 하고(NT33, NT76,
- * NT77), 경쟁에서 진 사람은 409와 latest를 받는다. 남의 개인 짐은 version을 보기 전에 404로 거르고(ADR 0004), 담당자가 아닌 사람의
- * 체크(403)는 version 비교 뒤에 둔다. 확정 다시 계산은 #30에서 덧붙인다.
+ * NT77), 경쟁에서 진 사람은 409와 latest를 받는다. 남의 개인 짐은 version을 보기 전에 404로 거르고(ADR 0004, 체크는 ItemChecker가
+ * 거른다), 담당자가 아닌 사람의 체크(403)는 version 비교 뒤에 둔다. 확정 다시 계산은 #30에서 덧붙인다.
  */
 @Service
 public class SharedItemAssigner {
@@ -49,32 +50,27 @@ public class SharedItemAssigner {
     if (Objects.equals(assignee, item.getAssigneeMemberId())) {
       return own(item);
     }
-    requireVersion(item, version, view);
+    requireVersion(item, version, me, view);
     item.assign(assignee);
     items.flush();
     return own(item);
   }
 
   /**
-   * 공용 짐 체크. 담당자만 체크하고, 미정인 짐을 체크하면 체크한 사람이 담당자가 된다(log 12/03 담당 없는 공용 짐의 체크). 체크 주소(checkItem)는
-   * 개인·필수 짐 체크와 함께 #32가 만들고, 공용 짐이면 이 메서드를 부른다. 공용 짐이 아니면 404 ITEM_NOT_FOUND.
+   * 공용 짐 체크. 담당자만 체크하고, 미정인 짐을 체크하면 체크한 사람이 담당자가 된다(log 12/03 담당 없는 공용 짐의 체크). 미정인 짐의 체크 해제는 바꾸지
+   * 않는다. 체크 주소는 ItemChecker 하나이고, 그 트랜잭션에서 짐 행을 잠근 뒤 부른다(잠금은 assign과 같은 행 하나).
    */
-  @Transactional
-  public OwnItem check(
-      long tripId,
-      long userId,
-      long itemId,
+  @Transactional(propagation = Propagation.MANDATORY)
+  OwnItem checkLocked(
+      SharedItem item,
+      long me,
       boolean checked,
       Long version,
       Function<OwnItem, ? extends Record> view) {
-    long me = membership.requireMemberId(tripId, userId);
-    if (!(lock(tripId, itemId, me) instanceof SharedItem item)) {
-      throw ApiException.of(ErrorCode.ITEM_NOT_FOUND);
-    }
     if (version == null) {
       throw ApiException.of(ErrorCode.INVALID_INPUT);
     }
-    requireVersion(item, version, view);
+    requireVersion(item, version, me, view);
     Long assignee = item.getAssigneeMemberId();
     if (assignee == null) {
       if (!checked) {
@@ -119,13 +115,14 @@ public class SharedItemAssigner {
         .orElseThrow(() -> ApiException.of(ErrorCode.ITEM_NOT_FOUND));
   }
 
+  /** 담당자가 부른 사람 자신이면 '먼저 정해졌다'가 맞지 않으니 이름 없는 message를 쓴다. */
   private void requireVersion(
-      SharedItem item, long version, Function<OwnItem, ? extends Record> view) {
+      SharedItem item, long version, long me, Function<OwnItem, ? extends Record> view) {
     if (item.getVersion() == version) {
       return;
     }
     String name =
-        item.getAssigneeMemberId() == null
+        item.getAssigneeMemberId() == null || item.getAssigneeMemberId() == me
             ? null
             : jdbc.sql("select name from member where id = :id")
                 .param("id", item.getAssigneeMemberId())

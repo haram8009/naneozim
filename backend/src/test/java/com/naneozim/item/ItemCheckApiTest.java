@@ -19,7 +19,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
-// 짐 체크 (api.md 짐, S8, NT37). 공용 짐 체크는 #21이 채운다. 모든 응답은 계약 검사가 openapi.yaml과 대조한다
+// 짐 체크 (api.md 짐, S8, NT37). 공용 짐 체크의 담당 규칙은 SharedItemCheckTest. 모든 응답은 계약 검사가 openapi.yaml과 대조한다
 @IntegrationTest
 class ItemCheckApiTest {
 
@@ -154,7 +154,7 @@ class ItemCheckApiTest {
         .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
   }
 
-  // 공용 짐 체크의 임시 구현(#21이 바꾼다): 담당자 본인만, version을 먼저 비교한다
+  // 공용 짐 체크: 담당자 본인만, version을 먼저 비교한다(미정인 짐은 SharedItemCheckTest)
   @Test
   void 공용_짐은_담당자만_체크하고_아니면_403이다() throws Exception {
     long mine =
