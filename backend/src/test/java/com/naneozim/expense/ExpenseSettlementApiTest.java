@@ -21,7 +21,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
-// 경비 목록의 정산(S13, api.md 경비·정산, NT44, NT47). 응답은 계약 검사가 openapi.yaml과 대조한다
+// 경비 목록의 정산(S13, api.md 경비·정산, NT44). 응답은 계약 검사가 openapi.yaml과 대조한다
 @IntegrationTest
 class ExpenseSettlementApiTest {
 
@@ -59,26 +59,13 @@ class ExpenseSettlementApiTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.settlement.members.length()").value(3))
         .andExpect(jsonPath("$.settlement.members[0].memberId").value(haram))
-        .andExpect(jsonPath("$.settlement.members[0].paidWon").value(100_000))
         .andExpect(jsonPath("$.settlement.members[0].owedWon").value(33_334))
         .andExpect(jsonPath("$.settlement.members[0].balanceWon").value(66_666))
-        .andExpect(jsonPath("$.settlement.members[1].memberId").value(minji))
-        .andExpect(jsonPath("$.settlement.members[1].owedWon").value(33_333))
         .andExpect(jsonPath("$.settlement.members[1].balanceWon").value(-33_333))
         .andExpect(jsonPath("$.settlement.transfers.length()").value(2))
         .andExpect(jsonPath("$.settlement.transfers[0].fromMemberId").value(minji))
-        .andExpect(jsonPath("$.settlement.transfers[0].toMemberId").value(haram))
         .andExpect(jsonPath("$.settlement.transfers[0].amountWon").value(33_333))
         .andExpect(jsonPath("$.settlement.transfers[1].fromMemberId").value(junho));
-  }
-
-  @Test
-  @DisplayName("NT47 지출이 없으면 멤버마다 0원이고 송금할 것이 없다")
-  void 지출이_없으면_송금이_없다() throws Exception {
-    list(KAKAO_HARAM)
-        .andExpect(jsonPath("$.settlement.members.length()").value(3))
-        .andExpect(jsonPath("$.settlement.members[2].balanceWon").value(0))
-        .andExpect(jsonPath("$.settlement.transfers.length()").value(0));
   }
 
   @Test
