@@ -109,29 +109,32 @@ describe('경비', () => {
     expect(w.text()).not.toContain('아직 등록된 지출이 없어요')
   })
 
-  it('결제자가 홈에 없는 새 멤버면 홈을 다시 불러 이름을 채운다', async () => {
+  it('다시 부른 지출의 결제자가 처음 보는 멤버면 홈을 다시 불러 이름을 채운다', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
     const home = mockTripHome(42)
     homeIs(home, {
       ...home,
       members: [...home.members, { ...home.members[0]!, memberId: 5, name: '서연' }],
     })
     const base = mockExpenses()
-    expensesAre({ ...base, items: [{ ...base.items[0]!, payerMemberId: 5 }] })
+    expensesAre(base, { ...base, items: [{ ...base.items[0]!, payerMemberId: 5 }] })
     const w = (await open()).wrapper
+    await vi.advanceTimersByTimeAsync(5000)
     await flushPromises()
     expect(rows(w)[0]).toBe('숙소 3박 서연 결제 · 4명 880,000원')
     expect(w.text()).toContain('지출 1건 · 멤버 5명')
   })
 
-  it('다시 불러도 홈에 없는 결제자는 나간 멤버로 보이고 홈을 한 번만 다시 부른다', async () => {
+  it('홈에 없는 결제자는 나간 멤버로 보이고 그 멤버로 홈을 다시 부르지 않는다', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
     const calls = homeIs(mockTripHome(42))
     const base = mockExpenses()
     expensesAre({ ...base, items: [{ ...base.items[0]!, payerMemberId: 9 }] })
     const w = (await open()).wrapper
-    await flushPromises()
-    await flushPromises()
     expect(rows(w)[0]).toBe('숙소 3박 나간 멤버 결제 · 4명 880,000원')
-    expect(calls.count).toBe(2)
+    await vi.advanceTimersByTimeAsync(10000)
+    await flushPromises()
+    expect(calls.count).toBe(1)
   })
 
   it('지출 없이 새 멤버가 참여하면 다음 조회에서 멤버 수를 바꾼다', async () => {
@@ -185,16 +188,46 @@ describe('경비', () => {
     expect(goToLogin).toHaveBeenCalledWith('/trips/42/expenses')
   })
 
-  it('불러오다 실패하면 서버의 문구를 토스트로 보인다', async () => {
+  it('홈을 처음 불러오다 실패하면 다음 차례에 홈부터 다시 불러 목록을 보인다', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+    let homeCalls = 0
     server.use(
-      http.get('*/api/trips/:tripId/expenses', () =>
-        HttpResponse.json(
-          { code: 'TRIP_NOT_FOUND', message: '여행방을 찾을 수 없어요.' } satisfies ErrorResponse,
-          { status: 404 },
-        ),
+      http.get('*/api/trips/:tripId', () =>
+        homeCalls++ === 0
+          ? HttpResponse.json(
+              { code: 'INTERNAL_ERROR', message: '잠시 뒤 다시 시도해 주세요.' } as ErrorResponse,
+              { status: 500 },
+            )
+          : HttpResponse.json(mockTripHome(42)),
       ),
     )
     const w = (await open()).wrapper
-    expect(w.get('[role="status"]').text()).toContain('여행방을 찾을 수 없어요.')
+    expect(w.text()).not.toContain('여행 금액')
+    await vi.advanceTimersByTimeAsync(5000)
+    await flushPromises()
+    expect(rows(w)).toHaveLength(4)
+  })
+
+  it('NT08 멤버가 아닌 여행방이면 토스트를 한 번만 띄우고 사이트 입구로 보낸다', async () => {
+    const notFound = () =>
+      HttpResponse.json(
+        { code: 'TRIP_NOT_FOUND', message: '여행방을 찾을 수 없어요.' } satisfies ErrorResponse,
+        { status: 404 },
+      )
+    server.use(
+      http.get('*/api/trips/:tripId', notFound),
+      http.get('*/api/trips/:tripId/expenses', notFound),
+    )
+    const { router, wrapper: w } = await open()
+    await flushPromises()
+    expect(w.findAll('[role="status"]').map((t) => t.text())).toEqual(['여행방을 찾을 수 없어요.'])
+    await vi.waitFor(() => expect(router.currentRoute.value.name).not.toBe('expenses'))
+  })
+
+  it('NT46 정산을 계산하지 못했어도(settlement null) 여행 금액과 지출 목록은 보인다', async () => {
+    expensesAre({ ...mockExpenses(), settlement: null })
+    const w = (await open()).wrapper
+    expect(w.text()).toContain('1,284,000원')
+    expect(rows(w)).toHaveLength(4)
   })
 })
