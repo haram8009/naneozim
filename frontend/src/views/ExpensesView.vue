@@ -1,17 +1,25 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { api, call } from '@/api/client'
+import { api, ApiError, call } from '@/api/client'
+import type { components } from '@/api/schema'
 import cart from '@/assets/icons/cart.svg'
 import plus from '@/assets/icons/plus.svg'
 import receipt from '@/assets/icons/receipt.svg'
 import AppIcon from '@/components/AppIcon.vue'
+import ConfirmSheet from '@/components/ConfirmSheet.vue'
 import ExpenseAddSheet from '@/components/ExpenseAddSheet.vue'
+import ExpenseDetailSheet from '@/components/ExpenseDetailSheet.vue'
 import { Button } from '@/components/ui/button'
 import { useExpenses } from '@/composables/useExpenses'
 import { useTabBarInert } from '@/composables/useTabBarInert'
 import { useTripErrorHandler } from '@/composables/useTripErrorHandler'
-import { newIdempotencyKey, type ExpenseFields } from '@/utils/expense'
+import {
+  deleteExpenseBody,
+  expenseConflictLatest,
+  newIdempotencyKey,
+  type ExpenseFields,
+} from '@/utils/expense'
 import { formatWon, personOf } from '@/utils/settlement'
 
 /**
@@ -20,6 +28,9 @@ import { formatWon, personOf } from '@/utils/settlement'
  * 멤버 이름과 수는 홈 응답에서 가져온다(useExpenses).
  * '+ 지출'과 '첫 지출 추가'는 지출 추가 시트를 연다. 멱등키는 시트를 열 때 한 번 만들어
  * 실패한 뒤 다시 보내도 같은 값을 쓴다(S11, NT41). 보내는 동안은 등록을 잠근다.
+ * 지출 줄은 그 지출을 불러와 상세 시트를 연다(S12). 고치면 받아 둔 version을 싣고, 409면 `latest`로
+ * 다시 채우고 시트 안에 알린다(NT73). 지우기는 확인 시트를 거친다(NT43). 이미 지워진 지출이면
+ * 시트를 닫고 목록을 다시 부른다.
  */
 const route = useRoute()
 const tripId = computed(() => Number(route.params.tripId))
@@ -28,11 +39,33 @@ const handleError = useTripErrorHandler()
 
 /** 열린 지출 추가 시트의 멱등키. 닫혀 있으면 null이다. */
 const adding = ref<string | null>(null)
+/** 열린 지출 상세의 지출. 충돌하면 `latest`로 바뀐다. */
+const detail = ref<components['schemas']['ExpenseResponse'] | null>(null)
+const notice = ref<string | null>(null)
+/** 지출 삭제 확인 시트가 열렸는지. 그동안 상세는 가려 두고 고치던 값은 남긴다. */
+const confirming = ref(false)
+const opening = ref(false)
 const saving = ref(false)
 let opener: HTMLElement | null = null
-useTabBarInert(() => adding.value !== null)
+const sheetOpen = computed(() => adding.value !== null || detail.value !== null)
+useTabBarInert(() => sheetOpen.value)
 // 같은 화면에서 다른 방으로 옮기면 열린 시트는 앞 방의 것이라 닫는다.
-watch(tripId, () => (adding.value = null))
+watch(tripId, () => {
+  adding.value = null
+  detail.value = null
+  confirming.value = false
+})
+
+/** 닫힌 뒤 연 버튼으로 포커스를 돌려준다. 사라졌으면(지운 줄, '첫 지출 추가') 머리글의 '+ 지출'로. */
+async function returnFocus() {
+  await nextTick()
+  ;(opener?.isConnected
+    ? opener
+    : document.querySelector<HTMLElement>('[data-add-expense]')
+  )?.focus()
+}
+
+const isGone = (error: unknown) => error instanceof ApiError && error.code === 'EXPENSE_NOT_FOUND'
 
 function openAdd(event: Event) {
   if (!members.value || me.value === null) return
@@ -42,12 +75,7 @@ function openAdd(event: Event) {
 
 async function closeAdd() {
   adding.value = null
-  await nextTick()
-  // 지출 없음의 '첫 지출 추가'는 등록 뒤 사라지므로 머리글의 '+ 지출'로 돌려준다.
-  ;(opener?.isConnected
-    ? opener
-    : document.querySelector<HTMLElement>('[data-add-expense]')
-  )?.focus()
+  await returnFocus()
 }
 
 async function add(fields: ExpenseFields) {
@@ -69,10 +97,101 @@ async function add(fields: ExpenseFields) {
     saving.value = false
   }
 }
+
+async function openDetail(event: Event, expenseId: number) {
+  if (opening.value || !members.value) return
+  opener = event.currentTarget as HTMLElement
+  opening.value = true
+  const trip = tripId.value
+  try {
+    const expense = await call(
+      api.GET('/trips/{tripId}/expenses/{expenseId}', {
+        params: { path: { tripId: trip, expenseId } },
+      }),
+    )
+    if (trip !== tripId.value) return
+    notice.value = null
+    detail.value = expense
+  } catch (error) {
+    handleError(error)
+    if (isGone(error)) await reload()
+  } finally {
+    opening.value = false
+  }
+}
+
+async function closeDetail() {
+  detail.value = null
+  confirming.value = false
+  await returnFocus()
+}
+
+async function save(fields: ExpenseFields) {
+  const expense = detail.value
+  if (expense === null || saving.value) return
+  saving.value = true
+  try {
+    await call(
+      api.PATCH('/trips/{tripId}/expenses/{expenseId}', {
+        params: { path: { tripId: tripId.value, expenseId: expense.id } },
+        body: { version: expense.version, ...fields },
+      }),
+    )
+    await reload()
+    await closeDetail()
+  } catch (error) {
+    const latest = expenseConflictLatest(error)
+    if (latest && error instanceof ApiError) {
+      detail.value = latest
+      notice.value = `${error.message} 최신 내용으로 바꿨으니 확인하고 다시 저장해 주세요.`
+      return
+    }
+    handleError(error)
+    if (isGone(error)) {
+      await reload()
+      await closeDetail()
+    }
+  } finally {
+    saving.value = false
+  }
+}
+
+async function cancelDelete() {
+  confirming.value = false
+  await nextTick()
+  document.querySelector<HTMLElement>('[data-delete-expense]')?.focus()
+}
+
+async function remove() {
+  const expense = detail.value
+  if (expense === null || saving.value) return
+  saving.value = true
+  try {
+    await call(
+      api.DELETE('/trips/{tripId}/expenses/{expenseId}', {
+        params: { path: { tripId: tripId.value, expenseId: expense.id } },
+      }),
+    )
+    await reload()
+    await closeDetail()
+  } catch (error) {
+    handleError(error)
+    if (isGone(error)) {
+      await reload()
+      await closeDetail()
+    } else {
+      // 상세의 '지출 삭제'가 풀린 뒤에 포커스를 줄 수 있다.
+      saving.value = false
+      await cancelDelete()
+    }
+  } finally {
+    saving.value = false
+  }
+}
 </script>
 
 <template>
-  <main class="flex flex-col gap-6 px-5 pt-4 pb-6" :inert="adding !== null">
+  <main class="flex flex-col gap-6 px-5 pt-4 pb-6" :inert="sheetOpen">
     <div class="flex items-center justify-between gap-3">
       <h1 class="text-26 font-bold text-ink">경비</h1>
       <button
@@ -111,28 +230,34 @@ async function add(fields: ExpenseFields) {
           <li
             v-for="expense in expenses.items"
             :key="expense.id"
-            class="flex min-h-16 items-center gap-3 border-b border-line py-3 last:border-b-0"
+            class="border-b border-line last:border-b-0"
           >
-            <span class="flex size-11 shrink-0 items-center justify-center rounded-md bg-surface">
-              <AppIcon :src="expense.itemId === null ? receipt : cart" class="size-6 text-ink" />
-            </span>
-            <span class="flex min-w-0 flex-1 flex-col">
-              <span class="flex items-center gap-1.5">
-                <span class="truncate text-16 font-bold text-ink">{{ expense.title }}</span>
-                <span
-                  v-if="expense.itemId !== null"
-                  class="shrink-0 rounded-pill bg-brand-soft px-2 py-0.5 text-12 font-bold text-brand-ink"
-                  >공용 짐 구매</span
+            <button
+              type="button"
+              class="flex min-h-16 w-full items-center gap-3 py-3 text-left"
+              @click="openDetail($event, expense.id)"
+            >
+              <span class="flex size-11 shrink-0 items-center justify-center rounded-md bg-surface">
+                <AppIcon :src="expense.itemId === null ? receipt : cart" class="size-6 text-ink" />
+              </span>
+              <span class="flex min-w-0 flex-1 flex-col">
+                <span class="flex items-center gap-1.5">
+                  <span class="truncate text-16 font-bold text-ink">{{ expense.title }}</span>
+                  <span
+                    v-if="expense.itemId !== null"
+                    class="shrink-0 rounded-pill bg-brand-soft px-2 py-0.5 text-12 font-bold text-brand-ink"
+                    >공용 짐 구매</span
+                  >
+                </span>
+                <span class="text-14 text-muted"
+                  >{{ personOf(members, expense.payerMemberId).name }} 결제 ·
+                  {{ expense.shareCount }}명</span
                 >
               </span>
-              <span class="text-14 text-muted"
-                >{{ personOf(members, expense.payerMemberId).name }} 결제 ·
-                {{ expense.shareCount }}명</span
+              <span class="shrink-0 text-16 font-bold text-ink"
+                >{{ formatWon(expense.amountWon) }}원</span
               >
-            </span>
-            <span class="shrink-0 text-16 font-bold text-ink"
-              >{{ formatWon(expense.amountWon) }}원</span
-            >
+            </button>
           </li>
         </ul>
       </section>
@@ -153,5 +278,25 @@ async function add(fields: ExpenseFields) {
     :busy="saving"
     @submit="add"
     @close="closeAdd"
+  />
+  <ExpenseDetailSheet
+    v-if="detail && members"
+    v-show="!confirming"
+    :members="members"
+    :expense="detail"
+    :notice="notice"
+    :busy="saving"
+    @save="save"
+    @delete="confirming = true"
+    @close="closeDetail"
+  />
+  <ConfirmSheet
+    v-if="detail && confirming"
+    title="지출을 지울까요?"
+    :body="[deleteExpenseBody(detail)]"
+    confirm-label="지우기"
+    :busy="saving"
+    @confirm="remove"
+    @cancel="cancelDelete"
   />
 </template>
