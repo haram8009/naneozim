@@ -61,6 +61,11 @@ export function createAppRouter(history: RouterHistory) {
         component: () => import('@/views/MyItemEditView.vue'),
       },
       {
+        path: '/trips/:tripId(\\d+)/members/:memberId(\\d+)',
+        name: 'member-items',
+        component: () => import('@/views/MemberItemsView.vue'),
+      },
+      {
         path: '/trips/:tripId(\\d+)/shared-items/new',
         name: 'shared-item-create',
         component: () => import('@/views/SharedItemCreateView.vue'),
