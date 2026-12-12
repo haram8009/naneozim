@@ -27,7 +27,7 @@ const descriptionId = useId()
     <AppIcon :src="lock" class="size-5 text-muted" />
     <span class="flex min-w-0 flex-1 flex-col">
       <span :id="labelId" class="text-16 font-bold text-ink">{{ label }}</span>
-      <span :id="descriptionId" class="text-14 text-muted">{{ description }}</span>
+      <span :id="descriptionId" class="text-14 break-keep text-muted">{{ description }}</span>
     </span>
     <span
       aria-hidden="true"
