@@ -207,8 +207,30 @@ export function mockExpenses() {
   } satisfies components['schemas']['ExpenseListResponse']
 }
 
+/** 초대 미리보기(Figma 1122:6316)의 예시. 날짜는 홈 예시와 같다. */
+export const mockInvitePreview = {
+  destination: '도쿄',
+  startDate: '2026-12-13',
+  endDate: '2026-12-16',
+  full: false,
+  joinedTripId: null,
+} satisfies components['schemas']['InvitePreviewResponse']
+
 export const handlers = [
   http.get('*/api/me', () => HttpResponse.json(mockMe)),
+  // 초대 미리보기: 토큰 'full'은 인원 마감, 'closed'는 열 수 없는 링크, 그 밖에는 기본 예시.
+  http.get('*/api/invites/:token', ({ params }) => {
+    if (params.token === 'closed') {
+      return HttpResponse.json(
+        {
+          code: 'INVITE_NOT_FOUND',
+          message: '열 수 없는 초대 링크예요. 방장에게 새 링크를 요청하세요.',
+        } satisfies components['schemas']['ErrorResponse'],
+        { status: 404 },
+      )
+    }
+    return HttpResponse.json({ ...mockInvitePreview, full: params.token === 'full' })
+  }),
   // 여행방 만들기: 언제나 42번 방을 만든 것처럼 돌려준다. 그 홈은 아래 GET이 그린다.
   http.post('*/api/trips', () =>
     HttpResponse.json({ tripId: 42 } satisfies components['schemas']['CreateTripResponse'], {
