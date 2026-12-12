@@ -89,6 +89,13 @@ class CarriagePreviewApiTest {
   }
 
   @Test
+  void 수량이_1보다_작으면_1로_센다() throws Exception {
+    create("배터리팩", 2, "ON_BODY");
+
+    preview("보조배터리", -1, null).andExpect(jsonPath("$.carriage.CABIN.result").value("FORBIDDEN"));
+  }
+
+  @Test
   void 항공편_없음이면_검사하지_않는다() throws Exception {
     mvc.perform(
             put("/trips/{t}/me/baggage", trip)

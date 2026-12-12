@@ -70,7 +70,8 @@ public class CarriageCheck {
           catalogId == null
               ? null
               : rules.forCatalogItems(Set.of(catalogId), route(tripId)).get(catalogId);
-      long total = quantity + quantities(mine, excludeItemId).getOrDefault(catalogId, 0L);
+      long total =
+          Math.max(1, quantity) + quantities(mine, excludeItemId).getOrDefault(catalogId, 0L);
       carriage = CarriageRules.judge(catalogId, found, total);
     }
     return new Preview(
