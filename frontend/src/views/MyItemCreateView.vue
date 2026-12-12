@@ -3,10 +3,12 @@ import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api, call } from '@/api/client'
 import type { components } from '@/api/schema'
+import CarriageNotice from '@/components/CarriageNotice.vue'
 import ItemForm, { type ItemFormValue } from '@/components/ItemForm.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import { Button } from '@/components/ui/button'
 import VisibilitySwitch from '@/components/VisibilitySwitch.vue'
+import { useItemFormCarriage } from '@/composables/useCarriagePreview'
 import { useMyItems } from '@/composables/useMyItems'
 import { useTripErrorHandler } from '@/composables/useTripErrorHandler'
 import { emptyItemForm, isValidItemForm } from '@/utils/itemForm'
@@ -17,8 +19,9 @@ type CreateItemRequest = components['schemas']['CreateItemRequest']
 /**
  * 내 짐 추가 · 개인/필수(Figma 1122:9111 · 1122:9181).
  * 무게와 위치를 비우면 보내지 않는다. 서버가 품목의 예상 무게와 멤버의 기본 위치를 채운다(api.md 짐).
+ * 이름을 넣으면 예상 무게를 미리 채우고, 고른 위치의 반입 안내를 위치 칸 아래에 보인다(S19·S10).
+ * 미리 채운 예상 무게는 보내지 않아 서버가 '예상'으로 남긴다.
  * 개인 짐은 '동행자에게 공개'를 고르고 처음은 비공개다. 켰을 때만 `visible`을 보낸다(S17).
- * 반입 경고(S10·S19)는 그 이슈에서 더한다(log 12/10 '짐 화면 나눠 만들기').
  */
 const route = useRoute()
 const router = useRouter()
@@ -28,6 +31,7 @@ const tripId = computed(() => Number(route.params.tripId))
 // 넣기 전에 멤버인지 확인한다. 아니면 토스트와 사이트 입구로(log 12/10 '없는 여행방').
 useMyItems(tripId)
 const form = ref<ItemFormValue>(emptyItemForm())
+const { estimated, notice } = useItemFormCarriage(tripId, form)
 const visible = ref(false)
 const personal = computed(() => form.value.category === 'PERSONAL')
 const sending = ref(false)
@@ -39,7 +43,7 @@ const body = computed<CreateItemRequest>(() => {
     category,
     name: name.trim(),
     quantity: Number(quantity),
-    ...(weightG !== null && { weightG }),
+    ...(weightG !== null && !estimated.value && { weightG }),
     ...(location !== null && { location }),
     ...(personal.value && visible.value && { visible: true }),
   }
@@ -70,7 +74,11 @@ async function create() {
 <template>
   <PageHeader title="짐 추가" :back="{ name: 'my-items', params: { tripId } }" />
   <main class="flex flex-col gap-6 px-5 pt-4 pb-safe-6">
-    <ItemForm v-model="form" :categories="['PERSONAL', 'REQUIRED']" />
+    <ItemForm v-model="form" :categories="['PERSONAL', 'REQUIRED']" :weight-estimated="estimated">
+      <template #location>
+        <CarriageNotice :notice="notice" class="not-empty:mt-3" />
+      </template>
+    </ItemForm>
     <VisibilitySwitch v-if="personal" v-model="visible" />
     <div class="flex flex-col gap-3">
       <Button :disabled="!valid || sending" @click="create">추가</Button>

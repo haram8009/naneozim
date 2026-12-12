@@ -7,7 +7,7 @@ import { deferred } from '@/__tests__/deferred'
 import App from '@/App.vue'
 import type { components } from '@/api/schema'
 import { createAppRouter } from '@/router'
-import { mockMyItems } from '@/mocks/handlers'
+import { mockCarriagePreview, mockMyItems } from '@/mocks/handlers'
 import { server } from '@/mocks/server'
 import { goToLogin } from '@/router/goToLogin'
 
@@ -481,5 +481,75 @@ describe('#149 내 짐 편집 대상 전환', () => {
 
     expect(field(wrapper, '이름').element.value).toBe('현재 입력')
     expect(wrapper.get('[role="status"]').text()).toBe('')
+  })
+})
+
+describe('내 짐 수정 · 예상 무게와 반입 안내', () => {
+  /** 반입 미리보기에 간 질의를 모은다. 응답은 기본 가짜 응답과 같다. */
+  function capturePreview() {
+    const queries: Record<string, string>[] = []
+    server.use(
+      http.get('*/api/trips/:tripId/me/carriage-preview', ({ request }) => {
+        const params = Object.fromEntries(new URL(request.url).searchParams)
+        queries.push(params)
+        return HttpResponse.json(mockCarriagePreview(params.name ?? ''))
+      }),
+    )
+    return queries
+  }
+
+  it('NT26 지금 위치의 반입 안내를 보이고, 미리보기의 개수 합계에서 이 짐을 뺀다', async () => {
+    const queries = capturePreview()
+    const { wrapper } = await open()
+    await radio(wrapper, '위탁').setValue(true)
+    await vi.waitFor(() =>
+      expect(wrapper.get('main').get('[role="status"]').text()).toContain(
+        '위탁 수하물에 넣을 수 없어요',
+      ),
+    )
+    expect(queries[0]).toEqual({ name: '보조배터리 10000mAh', quantity: '1', excludeItemId: '201' })
+  })
+
+  it('예상 무게인 짐은 예상을 붙이고, 이름을 바꿔 예상 무게가 바뀌어도 무게는 보내지 않는다', async () => {
+    capturePreview()
+    const bodies = capturePatch()
+    const { wrapper } = await open()
+    expect(wrapper.text()).toContain('예상')
+    await field(wrapper, '이름').setValue('운동화')
+    await vi.waitFor(() => expect(field(wrapper, '무게 (1개) kg').element.value).toBe('0.5'))
+    await button(wrapper, '저장').trigger('click')
+    await flushPromises()
+    expect(bodies).toEqual([{ version: 0, name: '운동화' }])
+  })
+
+  it('예상 무게인 짐의 이름을 규칙에 없는 이름으로 바꾸면 무게 칸을 비우고 무게는 보내지 않는다', async () => {
+    capturePreview()
+    const bodies = capturePatch()
+    const { wrapper } = await open()
+    await field(wrapper, '이름').setValue('드론 배터리')
+    await vi.waitFor(() => expect(field(wrapper, '무게 (1개) kg').element.value).toBe(''))
+    await button(wrapper, '저장').trigger('click')
+    await flushPromises()
+    expect(bodies).toEqual([{ version: 0, name: '드론 배터리' }])
+  })
+
+  it('직접 넣은 무게가 있던 짐은 무게 칸을 비워도 예상 무게로 채우지 않는다', async () => {
+    const response = mockMyItems()
+    Object.assign(response.items[5]!.item, { weightG: 300, weightEstimated: false })
+    server.use(http.get('*/api/trips/:tripId/me/items', () => HttpResponse.json(response)))
+    const queries = capturePreview()
+    const bodies = capturePatch()
+    const { wrapper } = await open()
+    expect(field(wrapper, '무게 (1개) kg').element.value).toBe('0.3')
+    expect(wrapper.text()).not.toContain('예상')
+    await field(wrapper, '무게 (1개) kg').setValue('')
+    await field(wrapper, '수량').setValue('2')
+    await vi.waitFor(() => expect(queries[queries.length - 1]).toMatchObject({ quantity: '2' }))
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    await flushPromises()
+    expect(field(wrapper, '무게 (1개) kg').element.value).toBe('')
+    await button(wrapper, '저장').trigger('click')
+    await flushPromises()
+    expect(bodies).toEqual([{ version: 0, quantity: 2 }])
   })
 })
