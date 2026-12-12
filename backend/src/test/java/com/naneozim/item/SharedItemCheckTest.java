@@ -90,6 +90,18 @@ class SharedItemCheckTest {
   }
 
   @Test
+  void 미정인_짐을_오래된_version으로_체크하면_이름_없는_409와_최신_짐이다() throws Exception {
+    long id = sharedItem(null);
+    jdbc.update("update item set version = 1 where id = ?", id);
+
+    assertThat(check(haram, id, true, 0L))
+        .isEqualTo(
+            new Outcome(
+                409, "SHARED_ITEM_ASSIGNEE_CONFLICT", "다른 멤버가 먼저 바꿨어요.", new Seen(null, false, 1)));
+    assertThat(assignee(id)).isNull();
+  }
+
+  @Test
   void version이_없으면_400이고_남의_개인_짐이나_없는_짐이면_404이다() throws Exception {
     long id = sharedItem(null);
     long others =

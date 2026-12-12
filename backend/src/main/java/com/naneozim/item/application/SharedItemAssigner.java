@@ -10,6 +10,7 @@ import java.util.Objects;
 import java.util.function.Function;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -59,6 +60,7 @@ public class SharedItemAssigner {
    * 공용 짐 체크. 담당자만 체크하고, 미정인 짐을 체크하면 체크한 사람이 담당자가 된다(log 12/03 담당 없는 공용 짐의 체크). 미정인 짐의 체크 해제는 바꾸지
    * 않는다. 체크 주소는 ItemChecker 하나이고, 그 트랜잭션에서 짐 행을 잠근 뒤 부른다(잠금은 assign과 같은 행 하나).
    */
+  @Transactional(propagation = Propagation.MANDATORY)
   OwnItem checkLocked(
       SharedItem item,
       long me,
