@@ -29,3 +29,20 @@ export const NoWeight: Story = { args: { tripId: 42, item: { ...items[3]!, weigh
 export const LongName: Story = {
   args: { tripId: 42, item: { ...items[5]!, name: 'PortableBatteryPackX' } },
 }
+
+/** 가방별 보기: 보조 글씨가 '분류 · 무게'(개인 짐은 무게만) */
+export const ByBag: Story = { args: { tripId: 42, item: items[0]!, by: 'bag' } }
+
+/** 금지된 위치(빨강). 보조 글씨 대신 문제를 보인다 */
+export const IssueDanger: Story = {
+  args: {
+    tripId: 42,
+    item: { ...items[5]!, location: 'CHECKED' },
+    issue: { text: '위탁에 넣을 수 없어요', tone: 'danger' },
+  },
+}
+
+/** 조건부 허용·확인 필요(주황) */
+export const IssueWarn: Story = {
+  args: { tripId: 42, item: items[5]!, issue: { text: '조건이 있어요', tone: 'warn' } },
+}
