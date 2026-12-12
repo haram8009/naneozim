@@ -12,13 +12,16 @@ export function useTripHome(tripId: Ref<number>) {
 
   // 다른 방으로 옮기면 앞 방 응답은 버린다. 늦게 와도, 새 방이 실패해도 앞 방을 보이지 않는다.
   // keep이면 보이는 내용을 두고 다시 부른다(담당자를 정한 뒤 등). 실패하면 앞 응답을 그대로 둔다.
+  // 늦게 온 앞 요청의 응답은 버린다. 마지막으로 보낸 요청만 화면에 쓴다.
+  let latest = 0
   async function load(id: number, keep = false) {
+    const request = ++latest
     if (!keep) home.value = null
     try {
       const response = await call(api.GET('/trips/{tripId}', { params: { path: { tripId: id } } }))
-      if (id === tripId.value) home.value = response
+      if (request === latest && id === tripId.value) home.value = response
     } catch (error) {
-      if (id === tripId.value) handleError(error)
+      if (request === latest && id === tripId.value) handleError(error)
     }
   }
 

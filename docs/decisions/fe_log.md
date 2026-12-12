@@ -32,3 +32,8 @@
 | 좁은 화면 중단점 | Figma 화면 폭 390px를 `@theme`의 `--breakpoint-xs`로 두고, 360px에서 깨지는 곳만 `xs:` 밖(좁을 때)과 안(390 이상)을 나눠 놓는다. Tailwind 기본 중단점(640 이상)으로는 360·390을 가를 수 없다 | `frontend/src/assets/main.css`, `MemberCard.vue` |
 | 진행 막대 색 | `ProgressBar`에 `tone="ink"`를 더해 홈 멤버 카드의 가방 남은 정도(Figma Display/Meter tone=bag)를 그린다 | `frontend/src/components/ProgressBar.vue` |
 | 기본 UI 부품 고르기 | 같은 날 두 갈래로 만든 기본 부품 중 cva `Button`·컴파운드 `Field`(#99·#100)를 쓴다. `AppButton`·`AppTextField`·`AppSegment`·`BottomCta`(#97·#98)는 쓰지 않는다. 세그먼트는 S18에서 같은 방식의 컴파운드 `Segment`·`SegmentOption`으로 더한다 | `frontend/src/components/ui/`, GitHub #27 |
+
+## 2026-12-12
+| 항목 | 결정 | 반영한 곳 |
+|---|---|---|
+| 짐 수정 화면 재마운트 | 내 짐 수정과 공용 짐 수정에만 라우트 이름·여행방 ID·짐 ID를 키로 써서 대상이 바뀌면 화면을 재마운트한다. `from` 같은 쿼리 변경에는 같은 폼을 유지한다. 같은 방에서 다른 짐을 열 때도 목록을 다시 조회하지만, 대상을 감시하며 폼·삭제 확인·진행 상태를 각각 초기화하는 비용을 줄인다. 저장·삭제를 시작할 때 방 ID와 짐 ID를 함께 고정하고, 이전 화면의 응답은 같은 짐으로 돌아왔더라도 새 편집 화면에 적용하지 않는다 | [#149](https://github.com/haram8009/naneozim/issues/149) · [화면 동작 결정](log.md#2026-12-12) · [편집 대상](../../frontend/src/composables/useItemEditTarget.ts) |
