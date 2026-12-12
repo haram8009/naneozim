@@ -110,6 +110,14 @@ describe('ExpenseForm', () => {
     expect(amount(wrapper).element.value).toBe('30,000')
   })
 
+  it('금액 밑줄의 빈 곳을 눌러도 금액 칸으로 간다', () => {
+    const { wrapper } = mountForm(empty)
+    // '원' 옆 빈 곳은 단위와 칸을 담은 밑줄 줄 자체다.
+    const unit = wrapper.findAll('span').find((s) => s.text() === '원')!
+    unit.element.parentElement!.dispatchEvent(new MouseEvent('click'))
+    expect(document.activeElement).toBe(amount(wrapper).element)
+  })
+
   it('금액을 지우면 비운 값으로 돌아간다', async () => {
     const { wrapper, model } = mountForm({ ...empty, amountWon: 30000 })
     await amount(wrapper).setValue('')

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, useId } from 'vue'
+import { computed, useId, useTemplateRef } from 'vue'
 import type { components } from '@/api/schema'
 import { Field, FieldInput, FieldLabel } from '@/components/ui/field'
 import {
@@ -94,6 +94,13 @@ function caretAfterDigits(formatted: string, count: number) {
   return formatted.length
 }
 
+const amountInput = useTemplateRef<HTMLInputElement>('amountInput')
+
+function focusAmount() {
+  amountInput.value?.focus()
+  blocked()
+}
+
 function blocked() {
   if (props.readonly) emit('blocked')
 }
@@ -110,8 +117,9 @@ function blockedKey(event: KeyboardEvent) {
   <div class="flex flex-col gap-5">
     <div class="flex flex-col">
       <label :for="`${id}-amount`" class="text-14 font-bold text-ink-2">금액</label>
+      <!-- 숫자 칸은 글자 폭만큼만 차지해 '원'이 숫자 바로 뒤에 온다(1122:9707). 남은 밑줄을 눌러도 칸으로 간다. -->
       <div
-        class="flex items-baseline gap-1 border-b-2 pt-2 pb-1"
+        class="flex cursor-text items-baseline gap-1 border-b-2 pt-2 pb-1"
         :class="
           error
             ? 'border-danger'
@@ -119,22 +127,29 @@ function blockedKey(event: KeyboardEvent) {
               ? 'border-line focus-within:border-brand'
               : 'border-brand'
         "
+        @click.self="focusAmount"
       >
-        <input
-          :id="`${id}-amount`"
-          :value="amountText"
-          inputmode="numeric"
-          autocomplete="off"
-          placeholder="0"
-          maxlength="13"
-          :readonly="readonly"
-          :aria-invalid="error ? 'true' : undefined"
-          :aria-describedby="error ? `${id}-amount-unit ${id}-amount-error` : `${id}-amount-unit`"
-          class="w-0 min-w-0 flex-1 bg-transparent text-40 font-bold text-ink placeholder:text-muted focus:outline-none"
-          @input="onAmountInput"
-          @click="blocked()"
-          @keydown="blockedKey"
-        />
+        <span class="relative min-w-0 text-40 font-bold">
+          <span class="invisible pr-0.5 whitespace-pre" aria-hidden="true">{{
+            amountText || '0'
+          }}</span>
+          <input
+            :id="`${id}-amount`"
+            ref="amountInput"
+            :value="amountText"
+            inputmode="numeric"
+            autocomplete="off"
+            placeholder="0"
+            maxlength="13"
+            :readonly="readonly"
+            :aria-invalid="error ? 'true' : undefined"
+            :aria-describedby="error ? `${id}-amount-unit ${id}-amount-error` : `${id}-amount-unit`"
+            class="absolute inset-0 w-full min-w-0 bg-transparent text-ink placeholder:text-muted focus:outline-none"
+            @input="onAmountInput"
+            @click="blocked()"
+            @keydown="blockedKey"
+          />
+        </span>
         <span :id="`${id}-amount-unit`" class="text-20 font-bold text-ink">원</span>
       </div>
       <!-- 글자를 치는 동안 생긴 오류도 낭독기가 읽도록 늘 있는 알림 영역 안에 둔다. -->
