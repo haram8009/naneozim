@@ -1,0 +1,82 @@
+import type { components } from '@/api/schema'
+import { formatKg, LOCATION_LABELS } from './format'
+
+type Schemas = components['schemas']
+type Item = Schemas['ItemResponse']
+type ConfirmIssue = Schemas['ConfirmIssue']
+
+/** 짐 줄의 보조 글씨 자리에 대신 보이는 문제. 빨강은 막히거나 금지일 때, 주황은 확인할 때. */
+export interface ItemIssue {
+  text: string
+  tone: 'danger' | 'warn'
+}
+
+const LOCATIONS = ['CABIN', 'CHECKED', 'ON_BODY'] as const
+
+/**
+ * 짐 하나의 문제(log 12/13 '내 짐 줄의 문제 문구', '위치를 고르지 않은 위험 품목').
+ * 확정을 막는 것을 먼저 보이고, 그다음 지금 위치의 반입 판정을 본다.
+ * 막는 것은 서버가 준 `confirmBlockers`를 따른다(항공편 없음이면 위치를 고르지 않아도 막지 않는다).
+ */
+export function itemIssue(entry: Schemas['MyItem'], blockers: ConfirmIssue[]): ItemIssue | null {
+  const { item, carriage } = entry
+  const blocked = (type: ConfirmIssue['type']) =>
+    blockers.some((issue) => issue.type === type && issue.itemId === item.id)
+  if (blocked('LOCATION_REQUIRED')) return { text: '어디에 넣을지 골라 주세요', tone: 'danger' }
+  if (blocked('WEIGHT_MISSING')) return { text: '무게를 넣어 주세요', tone: 'danger' }
+  if (!carriage || !item.location) return null
+  switch (carriage[item.location].result) {
+    case 'FORBIDDEN':
+      return LOCATIONS.every((location) => carriage[location].result === 'FORBIDDEN')
+        ? { text: '비행기에 실을 수 없어요', tone: 'danger' }
+        : { text: `${LOCATION_LABELS[item.location]}에 넣을 수 없어요`, tone: 'danger' }
+    case 'LIMITED':
+      return { text: '조건이 있어요', tone: 'warn' }
+    case 'NEEDS_REVIEW':
+      return { text: '확인 필요', tone: 'warn' }
+    default:
+      return null
+  }
+}
+
+/** 가방별 보기의 묶음. `location`이 null이면 위치를 아직 고르지 않은 짐이다. */
+export interface BagGroup {
+  location: Item['location']
+  label: string
+  items: Item[]
+  /** 무게 × 수량의 합. 무게를 모르는 짐은 뺀다(S19). */
+  totalG: number
+}
+
+const BAGS = LOCATIONS.map((location) => ({ location, label: LOCATION_LABELS[location] }))
+
+/**
+ * 기내 · 위탁 · 몸에 지님 차례로, 짐이 있는 묶음만(Figma 1127:5098). 위치가 없는 짐은 맨 위
+ * '위치 고르기'에 두고, 항공편 없음이면 고를 필요가 없어 맨 아래 '위치 없음'에 둔다(log 12/13).
+ */
+export function groupByBag(items: Item[], { noFlight = false } = {}): BagGroup[] {
+  const unset = { location: null, label: noFlight ? '위치 없음' : '위치 고르기' }
+  const order = noFlight ? [...BAGS, unset] : [unset, ...BAGS]
+  return order
+    .map(({ location, label }) => {
+      const grouped = items.filter((item) => item.location === location)
+      const totalG = grouped.reduce((sum, item) => sum + (item.weightG ?? 0) * item.quantity, 0)
+      return { location, label, items: grouped, totalG }
+    })
+    .filter((group) => group.items.length > 0)
+}
+
+/**
+ * 묶음 제목 조각. 개수와 합계만 쓰고 허용량은 쓰지 않는다(log 12/05 '가방별 묶음 제목').
+ * 몸에 지님은 '무게 제외'(Figma 1127:5098), 위치가 없는 묶음은 개수만.
+ */
+export function bagGroupTitle(group: BagGroup) {
+  const count = group.items.length
+  const detail =
+    group.location === null
+      ? null
+      : group.location === 'ON_BODY'
+        ? '무게 제외'
+        : formatKg(group.totalG)
+  return { label: group.label, count, detail }
+}
