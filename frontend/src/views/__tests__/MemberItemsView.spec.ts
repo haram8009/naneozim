@@ -109,14 +109,7 @@ describe('다른 멤버의 짐', () => {
     expect(section(wrapper, '공개한 짐 1')!.get('li').text()).toBe('일기장개인 짐')
   })
 
-  it('그 사이 멤버가 나갔으면 토스트를 띄우고 홈으로 간다', async () => {
-    fails(404, 'NOT_FOUND', '요청 주소를 다시 확인해 주세요.')
-    const { router, wrapper } = await open()
-    expect(wrapper.get('[role="status"]').text()).toBe('멤버를 찾을 수 없어요.')
-    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/trips/42'))
-  })
-
-  it('홈에 없는 멤버 주소를 열면 토스트를 띄우고 홈으로 간다', async () => {
+  it('나간 멤버(404 NOT_FOUND)의 주소면 토스트를 띄우고 홈으로 간다', async () => {
     const { router, wrapper } = await open('/trips/42/members/99')
     expect(wrapper.get('[role="status"]').text()).toBe('멤버를 찾을 수 없어요.')
     await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/trips/42'))

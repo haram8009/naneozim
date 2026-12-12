@@ -148,11 +148,7 @@ export function mockMyItems() {
   } satisfies components['schemas']['MyItemsResponse']
 }
 
-/**
- * Figma 다른 멤버의 짐(1122:9241)의 예시. 시온(1)이 본 멤버의 짐이다.
- * 공용 짐은 홈에서 그 멤버가 가져가는 것, 공개한 짐은 보온병 하나, 비공개 짐은 무게 합계 5kg만 온다.
- * 체크 여부는 공용 짐에만 있다(ADR 0004).
- */
+/** Figma 다른 멤버의 짐(1122:9241)의 예시: 공용 짐은 홈에서 그 멤버가 가져가는 것, 공개한 짐 보온병, 비공개 합계 5kg. */
 export function mockMemberItems(tripId: number, memberId: number) {
   const home = mockTripHome(tripId)
   const member = home.members.find((m) => m.memberId === memberId)!
