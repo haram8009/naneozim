@@ -1,12 +1,16 @@
 import { onScopeDispose, ref, watch, type Ref } from 'vue'
 import { api, call } from '@/api/client'
 import type { components } from '@/api/schema'
+import { usePolling } from './usePolling'
 import { useTripErrorHandler } from './useTripErrorHandler'
 
 export type TripHome = components['schemas']['TripHomeResponse']
 
-/** 여행방 홈 응답. 불러오기 전과 실패했을 때는 null이다. 5초 새로고침은 S8·S9에서 붙인다. */
-export function useTripHome(tripId: Ref<number>, { recordVisit = false } = {}) {
+/**
+ * 여행방 홈 응답. 불러오기 전과 실패했을 때는 null이다. poll이면 보이는 동안 5초마다 다시 부른다(S9).
+ * 폼 화면은 고치는 내용을 덮지 않게 다시 부르지 않는다(ADR 0005).
+ */
+export function useTripHome(tripId: Ref<number>, { recordVisit = false, poll = false } = {}) {
   const home = ref<TripHome | null>(null)
   const handleError = useTripErrorHandler()
 
@@ -35,5 +39,6 @@ export function useTripHome(tripId: Ref<number>, { recordVisit = false } = {}) {
   }
 
   watch(tripId, (id) => load(id), { immediate: true })
+  if (poll) usePolling(() => load(tripId.value, true))
   return { home, reload: () => load(tripId.value, true) }
 }

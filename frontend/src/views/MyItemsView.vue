@@ -23,7 +23,10 @@ const groups: { category: Category; label: string }[] = [
  * 종류별/가방별 칩과 '목록 확정'은 S19, 체크를 누르는 동작은 S8(log 12/10).
  */
 const route = useRoute()
-const { myItems } = useMyItems(computed(() => Number(route.params.tripId)))
+const { myItems } = useMyItems(
+  computed(() => Number(route.params.tripId)),
+  { poll: true },
+)
 
 /** 챙긴 짐 수. 분모는 내 짐 전체(공용·필수·개인)다(S8). */
 const progress = computed(() => {
