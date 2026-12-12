@@ -226,6 +226,16 @@ describe('confirmWarningRows', () => {
     expect(confirmWarningRows(body).map((row) => row.name)).toEqual(['위탁'])
   })
 
+  it('줄에서 판정을 다시 못 하는 경고도 빼지 않고 경고 종류로 이유를 쓴다', () => {
+    const body = response(
+      [{ item: item({ id: 1, name: '샴푸', location: null }), carriage: battery }],
+      [{ type: 'CARRIAGE_LIMITED', itemId: 1 }],
+    )
+    expect(confirmWarningRows(body)).toEqual([
+      { key: 'item-1', name: '샴푸', reason: '조건이 있어요' },
+    ])
+  })
+
   it('경고가 없으면 비어 있다', () => {
     expect(confirmWarningRows(response([], []))).toEqual([])
   })

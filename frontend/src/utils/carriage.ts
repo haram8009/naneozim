@@ -99,6 +99,12 @@ export interface ConfirmWarningRow {
   reason: string
 }
 
+const WARNING_REASONS: Partial<Record<ConfirmIssue['type'], string>> = {
+  CARRIAGE_FORBIDDEN: '넣을 수 없어요',
+  CARRIAGE_LIMITED: '조건이 있어요',
+  CARRIAGE_NEEDS_REVIEW: '확인 필요',
+}
+
 /**
  * `confirmWarnings`를 시트 줄로(Figma 1127:5452). 반입 경고는 짐 이름과 줄에 보인 문구,
  * 무게 초과는 넘은 가방마다 '기내'·'위탁'과 'N kg 넘어요'(log 12/13). 초과는 경고 하나로 오므로
@@ -122,8 +128,10 @@ export function confirmWarningRows(response: Schemas['MyItemsResponse']): Confir
         }))
     }
     const entry = response.items.find(({ item }) => item.id === warning.itemId)
-    const issue = entry && itemIssue(entry, [])
-    if (!entry || !issue) return []
-    return [{ key: `item-${entry.item.id}`, name: entry.item.name, reason: issue.text }]
+    if (!entry) return []
+    // 줄 문구('위탁에 넣을 수 없어요')를 쓰되, 줄에서 판정이 안 나와도 서버가 준 경고는 빼지 않는다.
+    const reason = itemIssue(entry, [])?.text ?? WARNING_REASONS[warning.type]
+    if (!reason) return []
+    return [{ key: `item-${entry.item.id}`, name: entry.item.name, reason }]
   })
 }
