@@ -88,6 +88,11 @@ class PurchaseExpenseGuardApiTest {
                 .cookie(Sessions.login(mvc, kakaoMinji))
                 .with(csrf()))
         .andExpect(status().isNoContent());
+    // 구매 지출을 지워도 '새로 사야 해요'는 남는다
+    assertThat(
+            jdbc.queryForObject(
+                "select needs_purchase from item where id = ?", Boolean.class, item))
+        .isTrue();
     patchNeedsPurchase(kakaoJunho, 0, false)
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.needsPurchase").value(false));
