@@ -97,9 +97,15 @@ jobs:
           ssh_cmd "mkdir -p $DEPLOY_DIR/nginx"
           scp -i ~/.ssh/id_deploy -o BatchMode=yes infra/docker-compose.yml "$TARGET:$DEPLOY_DIR/"
           scp -i ~/.ssh/id_deploy -o BatchMode=yes infra/nginx/default.conf "$TARGET:$DEPLOY_DIR/nginx/"
+          # 지금 떠 있는 이미지에 previous 태그를 붙여 둔다. 바로 전 버전은 GHCR 없이 되돌린다(infra/README.md '수동')
+          ssh_cmd "cd $DEPLOY_DIR && id=\$(docker compose ps -q frontend) && [ -n \"\$id\" ] \
+            && docker tag \$(docker inspect -f '{{.Image}}' \$id) $IMAGE:previous || echo 'previous: 태그를 붙이지 못해 건너뛴다(처음 배포면 정상)'"
           ssh_cmd "cd $DEPLOY_DIR && docker compose pull frontend && docker compose up -d frontend"
           # frontend 컨테이너의 healthcheck가 healthy가 될 때까지 기다린다(최대 3분)
           ssh_cmd "cd $DEPLOY_DIR && for i in \$(seq 1 36); do \
             s=\$(docker inspect -f '{{.State.Health.Status}}' \$(docker compose ps -q frontend)); \
             echo \"frontend: \$s\"; [ \"\$s\" = healthy ] && exit 0; sleep 5; done; \
             docker compose logs --tail 100 frontend; exit 1"
+          # healthy일 때만 정리한다: 우리 라벨이 붙은 이름 없는 이미지만(같은 서버의 다른 프로젝트는 건드리지 않는다).
+          # latest·previous는 이름이 있어 남는다. 정리가 실패해도 배포는 실패로 두지 않는다
+          ssh_cmd "docker image prune -f --filter label=org.opencontainers.image.source=https://github.com/haram8009/naneozim" || echo "::warning::이미지 정리 실패"
