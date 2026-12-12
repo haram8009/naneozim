@@ -4,11 +4,15 @@ import { useRoute } from 'vue-router'
 import { ApiError, api, call } from '@/api/client'
 import type { components } from '@/api/schema'
 import brandMark from '@/assets/brand-mark.svg'
+import shareIcon from '@/assets/icons/share.svg'
+import AppIcon from '@/components/AppIcon.vue'
 import AssigneeSheet from '@/components/AssigneeSheet.vue'
 import ConfirmSheet from '@/components/ConfirmSheet.vue'
 import MemberCardsSection from '@/components/MemberCardsSection.vue'
 import SharedItemsSection from '@/components/SharedItemsSection.vue'
 import TripHero from '@/components/TripHero.vue'
+import { Button } from '@/components/ui/button'
+import { useInviteShare } from '@/composables/useInviteShare'
 import { useItemCheck } from '@/composables/useItemCheck'
 import { useTripErrorHandler } from '@/composables/useTripErrorHandler'
 import { useTabBarInert } from '@/composables/useTabBarInert'
@@ -22,7 +26,8 @@ type Item = components['schemas']['ItemResponse']
 /**
  * 여행방 홈(Figma 1127:6040). 불러오는 동안은 비워 둔다(log 12/10).
  * 공용 짐의 점선 +와 담당자를 누르면 담당자 선택 시트(1127:6500)가 열린다.
- * 초대(S2), 여행 금액은 아직 없다.
+ * 앱 바의 '초대'와, 나 혼자인 방의 '동행자 초대하기'(1122:6615)로 초대 링크를 보낸다(S2).
+ * 여행 금액은 아직 없다.
  */
 const route = useRoute()
 const toast = useToastStore()
@@ -30,6 +35,11 @@ const handleError = useTripErrorHandler()
 const tripId = computed(() => Number(route.params.tripId))
 const { home, reload } = useTripHome(tripId, { recordVisit: true, poll: true })
 const { shown, toggle } = useItemCheck(tripId, reload)
+const { share } = useInviteShare(tripId)
+
+function invite() {
+  if (home.value) void share(home.value.trip)
+}
 
 /**
  * 누른 값을 반영한 공용 짐과 머리글 챙김 수. 다시 불러올 때까지 누른 만큼 서버 값을 옮긴다.
@@ -123,25 +133,39 @@ async function assign(memberId: number | null) {
 </script>
 
 <template>
-  <header class="flex h-14 items-center px-5" :inert="assigning !== null">
+  <header class="flex h-14 items-center justify-between px-5" :inert="assigning !== null">
     <p class="flex items-center gap-2 text-20 font-bold text-ink">
       <img :src="brandMark" alt="" width="28" height="28" />
       나너짐
     </p>
+    <button
+      v-if="home"
+      type="button"
+      class="-mr-2 flex h-11 items-center gap-1 px-2 text-16 font-medium text-ink"
+      @click="invite"
+    >
+      <AppIcon :src="shareIcon" class="size-5" />
+      초대
+    </button>
   </header>
   <main class="flex flex-col gap-7 px-5 pb-6" :inert="assigning !== null">
     <h1 class="sr-only">여행방 홈</h1>
     <template v-if="home">
       <TripHero :trip="home.trip" :member-count="home.members.length" />
-      <SharedItemsSection
-        :items="sharedItems"
-        :progress="sharedProgress"
-        :members="home.members"
-        :my-member-id="home.me.memberId"
-        :trip-id="home.trip.id"
-        @assign="openAssign"
-        @check="toggle"
-      />
+      <div class="flex flex-col gap-3.5">
+        <SharedItemsSection
+          :items="sharedItems"
+          :progress="sharedProgress"
+          :members="home.members"
+          :my-member-id="home.me.memberId"
+          :trip-id="home.trip.id"
+          @assign="openAssign"
+          @check="toggle"
+        />
+        <Button v-if="home.members.length === 1" class="w-full" @click="invite">
+          동행자 초대하기
+        </Button>
+      </div>
       <MemberCardsSection
         :members="home.members"
         :my-member-id="home.me.memberId"
