@@ -2,6 +2,7 @@ package com.naneozim.expense;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -31,7 +32,7 @@ import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
-// 구매 지출 등록 (api.md 담당·구매, S21, NT48, NT49). 모든 응답은 계약 검사가 openapi.yaml과 대조한다
+// 구매 지출 등록 (api.md 담당·구매, S21, NT48, NT49, NT64). 모든 응답은 계약 검사가 openapi.yaml과 대조한다
 @IntegrationTest
 class PurchaseExpenseApiTest {
 
@@ -143,6 +144,42 @@ class PurchaseExpenseApiTest {
         .hasSize(9)
         .allSatisfy(r -> assertThat(r.getContentAsString()).contains("PURCHASE_EXPENSE_EXISTS"));
     assertThat(count("select count(*) from expense where item_id = ?", item)).isEqualTo(1);
+  }
+
+  @Test
+  @DisplayName("NT64 '새로 사야 해요' 해제와 '샀어요'를 동시에 보내면 하나만 성공한다")
+  void 해제와_샀어요가_동시에_오면_하나만_성공한다() throws Exception {
+    Cookie minjiLogin = Sessions.login(mvc, kakaoMinji);
+    Cookie junhoLogin = Sessions.login(mvc, kakaoJunho);
+    for (int round = 0; round < 20; round++) {
+      // 표시가 켜진 짐은 '샀어요'가 version을 올리지 않으므로, 해제가 늦으면 구매 지출 검사가 막는다
+      long target = sharedItem(true);
+      List<MockHttpServletResponse> responses =
+          concurrently(
+              List.of(
+                  () ->
+                      create(minjiLogin, UUID.randomUUID(), purchase(target, 0L))
+                          .andReturn()
+                          .getResponse(),
+                  () ->
+                      mvc.perform(
+                              patch("/trips/{t}/items/{i}", trip, target)
+                                  .cookie(junhoLogin)
+                                  .with(csrf())
+                                  .contentType(MediaType.APPLICATION_JSON)
+                                  .content("{\"version\":0,\"needsPurchase\":false}"))
+                          .andReturn()
+                          .getResponse()));
+
+      assertThat(responses).filteredOn(r -> r.getStatus() < 300).hasSize(1);
+      assertThat(responses).filteredOn(r -> r.getStatus() == 409).hasSize(1);
+      // 해제된 짐에 구매 지출이 남지 않는다
+      long bought = count("select count(*) from expense where item_id = ?", target);
+      assertThat(
+              jdbc.queryForObject(
+                  "select needs_purchase from item where id = ?", Boolean.class, target))
+          .isEqualTo(bought == 1);
+    }
   }
 
   private long sharedItem(boolean needsPurchase) {
