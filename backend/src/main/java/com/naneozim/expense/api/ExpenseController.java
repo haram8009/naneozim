@@ -3,6 +3,7 @@ package com.naneozim.expense.api;
 import com.naneozim.common.security.LoginUser;
 import com.naneozim.expense.application.ExpenseEditor;
 import com.naneozim.expense.application.ExpenseService;
+import com.naneozim.item.api.ItemResponse;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -27,7 +28,7 @@ class ExpenseController {
     this.editor = editor;
   }
 
-  /** 지출 등록(S11, NT39~NT42). 같은 멱등키면 처음 만든 지출을 200으로. */
+  /** 지출 등록(S11, NT39~NT42). 같은 멱등키면 처음 만든 지출을 200으로. itemId가 있으면 구매 지출(S21), 409의 latest는 짐. */
   @PostMapping("/trips/{tripId}/expenses")
   ResponseEntity<ExpenseResponse> create(
       @AuthenticationPrincipal LoginUser user,
@@ -35,7 +36,7 @@ class ExpenseController {
       @RequestHeader("Idempotency-Key") UUID key,
       @RequestBody CreateExpenseRequest body) {
     ExpenseService.Created result =
-        expenses.create(tripId, user.userId(), key, body.toNewExpense());
+        expenses.create(tripId, user.userId(), key, body.toNewExpense(), ItemResponse::of);
     return ResponseEntity.status(result.created() ? HttpStatus.CREATED : HttpStatus.OK)
         .body(ExpenseResponse.of(result.detail()));
   }

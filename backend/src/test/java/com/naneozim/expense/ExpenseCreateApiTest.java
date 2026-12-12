@@ -119,26 +119,7 @@ class ExpenseCreateApiTest {
   }
 
   @Test
-  void 구매_지출과_멱등키_없는_요청은_이_PR에서_400이다() throws Exception {
-    long item =
-        jdbc.queryForObject(
-            """
-            insert into item (trip_id, category, name, quantity, weight_estimated, checked,
-                              needs_purchase, version, created_at, updated_at)
-            values (?, 'SHARED', '멀티탭', 1, false, false, false, 0, now(), now()) returning id
-            """,
-            Long.class,
-            trip);
-    String purchase =
-        "{\"title\":\"멀티탭\",\"amountWon\":1000,\"payerMemberId\":"
-            + haram
-            + ",\"shareMemberIds\":["
-            + haram
-            + "],\"itemId\":"
-            + item
-            + ",\"itemVersion\":0}";
-    expect400(purchase, "입력한 내용을 다시 확인해 주세요.");
-
+  void 멱등키_없는_요청은_400이다() throws Exception {
     mvc.perform(
             post("/trips/{t}/expenses", trip)
                 .cookie(Sessions.login(mvc, kakaoHaram))

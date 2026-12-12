@@ -1,0 +1,225 @@
+package com.naneozim.expense;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.jayway.jsonpath.JsonPath;
+import com.naneozim.support.IntegrationTest;
+import com.naneozim.support.Sessions;
+import com.naneozim.support.TripFixtures;
+import jakarta.servlet.http.Cookie;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+
+// 구매 지출 등록 (api.md 담당·구매, S21, NT48, NT49). 모든 응답은 계약 검사가 openapi.yaml과 대조한다
+@IntegrationTest
+class PurchaseExpenseApiTest {
+
+  private static final AtomicLong KAKAO_IDS = new AtomicLong(1_500_000_000);
+
+  @Autowired MockMvc mvc;
+  @Autowired JdbcTemplate jdbc;
+
+  TripFixtures fixtures;
+  long trip;
+  long haram;
+  long minji;
+  long junho;
+  long kakaoHaram;
+  long kakaoMinji;
+  long kakaoJunho;
+  long item;
+
+  @BeforeEach
+  void setUp() {
+    fixtures = new TripFixtures(jdbc);
+    trip = fixtures.trip();
+    kakaoHaram = KAKAO_IDS.incrementAndGet();
+    kakaoMinji = KAKAO_IDS.incrementAndGet();
+    kakaoJunho = KAKAO_IDS.incrementAndGet();
+    haram = fixtures.member(trip, fixtures.user(kakaoHaram), "하람", null);
+    minji = fixtures.member(trip, fixtures.user(kakaoMinji), "민지", null);
+    junho = fixtures.member(trip, fixtures.user(kakaoJunho), "준호", null);
+    jdbc.update("update trip set host_member_id = ? where id = ?", haram, trip);
+    item = sharedItem(false);
+  }
+
+  @Test
+  @DisplayName("NT48 '새로 사야 해요' 표시가 없던 공용 짐도 '샀어요'로 등록하고 표시가 함께 켜진다")
+  void 샀어요로_구매_지출을_등록하면_201이고_표시가_켜진다() throws Exception {
+    buy(kakaoMinji, UUID.randomUUID(), 0)
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.itemId").value(item))
+        .andExpect(jsonPath("$.itemName").value("멀티탭"))
+        .andExpect(jsonPath("$.payerMemberId").value(minji))
+        .andExpect(jsonPath("$.registeredByMemberId").value(minji));
+
+    assertThat(needsPurchase()).isTrue();
+    assertThat(count("select count(*) from expense where item_id = ?", item)).isEqualTo(1);
+  }
+
+  @Test
+  void 같은_멱등키로_다시_보내면_처음_지출을_200으로_돌려준다() throws Exception {
+    UUID key = UUID.randomUUID();
+    long id = id(buy(kakaoMinji, key, 0).andExpect(status().isCreated()));
+
+    buy(kakaoMinji, key, 0).andExpect(status().isOk()).andExpect(jsonPath("$.id").value(id));
+  }
+
+  @Test
+  void 짐_오류는_400_404_409로_거른다() throws Exception {
+    long personal =
+        jdbc.queryForObject(
+            """
+            insert into item (trip_id, category, name, owner_member_id, visible, quantity,
+                              weight_estimated, location, checked, version, created_at, updated_at)
+            values (?, 'PERSONAL', '충전기', ?, true, 1, false, 'CHECKED', false, 0, now(), now())
+            returning id
+            """,
+            Long.class,
+            trip,
+            minji);
+    create(kakaoHaram, UUID.randomUUID(), purchase(item, null))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+    create(kakaoMinji, UUID.randomUUID(), purchase(personal, 0L))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.message").value("공용 짐에서만 할 수 있어요."));
+    // 남의 개인 짐은 없는 짐과 같다(NT16)
+    create(kakaoHaram, UUID.randomUUID(), purchase(personal, 0L))
+        .andExpect(status().isNotFound())
+        .andExpect(jsonPath("$.code").value("ITEM_NOT_FOUND"));
+    create(kakaoHaram, UUID.randomUUID(), purchase(Long.MAX_VALUE, 0L))
+        .andExpect(status().isNotFound())
+        .andExpect(jsonPath("$.code").value("ITEM_NOT_FOUND"));
+    buy(kakaoHaram, UUID.randomUUID(), 7)
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("ITEM_VERSION_CONFLICT"))
+        .andExpect(jsonPath("$.latest.id").value(item))
+        .andExpect(jsonPath("$.latest.version").value(0));
+
+    buy(kakaoHaram, UUID.randomUUID(), 0).andExpect(status().isCreated());
+    buy(kakaoMinji, UUID.randomUUID(), 1)
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("PURCHASE_EXPENSE_EXISTS"));
+    assertThat(count("select count(*) from expense where trip_id = ?", trip)).isEqualTo(1);
+  }
+
+  @Test
+  @DisplayName("NT49 다른 키로 같은 짐의 '샀어요'를 10번 동시에 보내면 한 건 201, 나머지 409")
+  void 다른_키로_동시에_샀어요를_보내면_한_건만_생긴다() throws Exception {
+    Cookie login = Sessions.login(mvc, kakaoJunho);
+    List<Callable<MockHttpServletResponse>> calls = new ArrayList<>();
+    for (int i = 0; i < 10; i++) {
+      calls.add(
+          () -> create(login, UUID.randomUUID(), purchase(item, 0L)).andReturn().getResponse());
+    }
+
+    List<MockHttpServletResponse> responses = concurrently(calls);
+
+    assertThat(responses).filteredOn(r -> r.getStatus() == 201).hasSize(1);
+    assertThat(responses)
+        .filteredOn(r -> r.getStatus() == 409)
+        .hasSize(9)
+        .allSatisfy(r -> assertThat(r.getContentAsString()).contains("PURCHASE_EXPENSE_EXISTS"));
+    assertThat(count("select count(*) from expense where item_id = ?", item)).isEqualTo(1);
+  }
+
+  private long sharedItem(boolean needsPurchase) {
+    return jdbc.queryForObject(
+        """
+        insert into item (trip_id, category, name, quantity, weight_estimated, location, checked,
+                          needs_purchase, version, created_at, updated_at)
+        values (?, 'SHARED', '멀티탭', 1, false, 'CHECKED', false, ?, 0, now(), now())
+        returning id
+        """,
+        Long.class,
+        trip,
+        needsPurchase);
+  }
+
+  private ResultActions buy(long kakaoUserId, UUID key, long itemVersion) throws Exception {
+    return create(kakaoUserId, key, purchase(item, itemVersion));
+  }
+
+  private String purchase(long itemId, Long itemVersion) {
+    String body = ExpenseCreateApiTest.body("멀티탭", 20_000, minji, haram, minji, junho);
+    return body.substring(0, body.length() - 1)
+        + ",\"itemId\":"
+        + itemId
+        + (itemVersion == null ? "" : ",\"itemVersion\":" + itemVersion)
+        + "}";
+  }
+
+  private ResultActions create(long kakaoUserId, UUID key, String body) throws Exception {
+    return create(Sessions.login(mvc, kakaoUserId), key, body);
+  }
+
+  private ResultActions create(Cookie login, UUID key, String body) throws Exception {
+    return mvc.perform(
+        post("/trips/{t}/expenses", trip)
+            .cookie(login)
+            .with(csrf())
+            .header("Idempotency-Key", key.toString())
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(body));
+  }
+
+  private static List<MockHttpServletResponse> concurrently(
+      List<Callable<MockHttpServletResponse>> calls) throws Exception {
+    CountDownLatch start = new CountDownLatch(1);
+    ExecutorService pool = Executors.newFixedThreadPool(calls.size());
+    try {
+      List<Future<MockHttpServletResponse>> futures = new ArrayList<>();
+      for (Callable<MockHttpServletResponse> call : calls) {
+        futures.add(
+            pool.submit(
+                () -> {
+                  start.await();
+                  return call.call();
+                }));
+      }
+      start.countDown();
+      List<MockHttpServletResponse> responses = new ArrayList<>();
+      for (Future<MockHttpServletResponse> future : futures) {
+        responses.add(future.get(20, TimeUnit.SECONDS));
+      }
+      return responses;
+    } finally {
+      pool.shutdownNow();
+    }
+  }
+
+  private boolean needsPurchase() {
+    return jdbc.queryForObject("select needs_purchase from item where id = ?", Boolean.class, item);
+  }
+
+  private long id(ResultActions result) throws Exception {
+    return ((Number) JsonPath.read(result.andReturn().getResponse().getContentAsString(), "$.id"))
+        .longValue();
+  }
+
+  private long count(String sql, long id) {
+    return jdbc.queryForObject(sql, Long.class, id);
+  }
+}
