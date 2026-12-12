@@ -1,3 +1,5 @@
+import type { components } from '@/api/schema'
+
 const won = new Intl.NumberFormat('ko-KR')
 
 /** 원 정수를 '583,000'으로. '원'은 붙이지 않는다. */
@@ -12,6 +14,12 @@ export function balanceText(balanceWon: number): { text: string; receives: boole
   return { text: '송금할 것이 없어요', receives: false }
 }
 
+/** 이름을 찾을 멤버 목록. 홈의 `members`를 그대로 넘긴다. */
+export type SettlementPeople = readonly Pick<
+  components['schemas']['HomeMember'],
+  'memberId' | 'name'
+>[]
+
 /** 멤버 색 member-6(회색). 목록에 없는 멤버에 쓴다. */
 const LEFT_COLOR_INDEX = 5
 
@@ -20,7 +28,7 @@ const LEFT_COLOR_INDEX = 5
  * 나간 멤버는 정산에 남지만 멤버 목록에 없어 '나간 멤버'로 보인다(GLOSSARY, 12/18에는 나가기가 없다).
  */
 export function personOf(
-  members: readonly { memberId: number; name: string }[],
+  members: SettlementPeople,
   memberId: number,
 ): { name: string; colorIndex: number } {
   const index = members.findIndex((m) => m.memberId === memberId)
