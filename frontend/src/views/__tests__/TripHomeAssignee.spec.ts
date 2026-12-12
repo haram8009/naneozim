@@ -117,6 +117,26 @@ describe('여행방 홈 · 담당자 선택 시트', () => {
     expect(w.find('[role="dialog"]').exists()).toBe(false)
   })
 
+  it('NT31 챙긴 짐의 담당자를 바꾸면 새 담당자에게 아직 안 챙긴 짐으로 간다', async () => {
+    recordAssign()
+    const after = mockTripHome(42)
+    Object.assign(after.sharedItems[5]!, { assigneeMemberId: 3, checked: false })
+    let loads = 0
+    server.use(
+      http.get('*/api/trips/:tripId', () => HttpResponse.json(loads++ ? after : mockTripHome(42))),
+    )
+    const w = await open()
+    await w
+      .findAll('button')
+      .find((b) => b.text().includes('챙긴 짐'))!
+      .trigger('click')
+    await pick(w, '포켓 와이파이 가져갈 사람 바꾸기', '민지')
+    await flushPromises()
+    const row = w.findAll('li').find((li) => li.text().includes('포켓 와이파이'))!
+    expect(row.text()).toContain('민지')
+    expect(row.text()).toContain('아직 안 챙김')
+  })
+
   it('NT30 아직 미정을 고르고 확인하면 한 번 묻고, 담당 비우기를 누르면 비운다', async () => {
     const sent = recordAssign()
     const w = await open()

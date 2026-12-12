@@ -73,7 +73,7 @@ describe('여행방 홈', () => {
     expect(hero).toContain('D-3')
   })
 
-  it('공용 짐 머리글에 챙긴 수를 보여 준다', async () => {
+  it('NT32 공용 짐 머리글에 챙긴 수를 보여 준다', async () => {
     const { wrapper } = await open('/trips/42')
     expect(wrapper.get('h2').text()).toBe('공용 짐')
     expect(wrapper.text()).toContain('3/8 챙김')
