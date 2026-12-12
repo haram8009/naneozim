@@ -37,3 +37,8 @@
 | 항목 | 결정 | 반영한 곳 |
 |---|---|---|
 | 짐 수정 화면 재마운트 | 내 짐 수정과 공용 짐 수정에만 라우트 이름·여행방 ID·짐 ID를 키로 써서 대상이 바뀌면 화면을 재마운트한다. `from` 같은 쿼리 변경에는 같은 폼을 유지한다. 같은 방에서 다른 짐을 열 때도 목록을 다시 조회하지만, 대상을 감시하며 폼·삭제 확인·진행 상태를 각각 초기화하는 비용을 줄인다. 저장·삭제를 시작할 때 방 ID와 짐 ID를 함께 고정하고, 이전 화면의 응답은 같은 짐으로 돌아왔더라도 새 편집 화면에 적용하지 않는다 | [#149](https://github.com/haram8009/naneozim/issues/149) · [화면 동작 결정](log.md#2026-12-12) · [편집 대상](../../frontend/src/composables/useItemEditTarget.ts) |
+
+## 2026-12-13
+| 항목 | 결정 | 반영한 곳 |
+|---|---|---|
+| 홈·내 짐 GET 응답 순서 (#152) | A방 → B방 → A방에서 첫 A방 조회의 성공·실패 응답은 #160부터 무시된다. #31에서 5초 갱신을 붙일 때, 같은 방에서 GET이 겹치면 홈의 기존 규칙대로 마지막으로 시작한 조회만 화면과 오류 처리에 반영한다. 홈과 내 짐에서 5초 갱신과 화면 복귀 직후 조회가 겹치면, 먼저 시작한 조회가 늦게 성공하거나 실패해도 최신 표시를 되돌리거나 오류 처리를 실행하지 않는지 함께 검증한다. 화면별 갱신 시점은 [ADR 0005](adr/0005-polling-before-realtime.md)를 따르고, 홈 진입 기록 POST는 [#153](https://github.com/haram8009/naneozim/issues/153)에서 다룬다. | [#31](https://github.com/haram8009/naneozim/issues/31)에서 검증 · [#152](https://github.com/haram8009/naneozim/issues/152) · [#160](https://github.com/haram8009/naneozim/pull/160) · [#164](https://github.com/haram8009/naneozim/pull/164) |
