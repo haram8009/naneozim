@@ -1,19 +1,28 @@
 <script setup lang="ts">
-import { computed, nextTick, ref } from 'vue'
+import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import plus from '@/assets/icons/plus.svg'
 import AppIcon from '@/components/AppIcon.vue'
 import { ApiError, api, call } from '@/api/client'
 import type { components } from '@/api/schema'
+import ConfirmIssuesSheet from '@/components/ConfirmIssuesSheet.vue'
 import MyBagCard from '@/components/MyBagCard.vue'
 import MyItemRow from '@/components/MyItemRow.vue'
 import MyItemsViewSwitch from '@/components/MyItemsViewSwitch.vue'
 import ProgressBar from '@/components/ProgressBar.vue'
+import { Button } from '@/components/ui/button'
 import { useItemCheck } from '@/composables/useItemCheck'
 import { useMyItems } from '@/composables/useMyItems'
+import { useTabBarInert } from '@/composables/useTabBarInert'
 import { useTripErrorHandler } from '@/composables/useTripErrorHandler'
 import { useToastStore } from '@/stores/useToastStore'
-import { bagGroupTitle, groupByBag, itemIssue, type ItemIssue } from '@/utils/carriage'
+import {
+  bagGroupTitle,
+  confirmWarningRows,
+  groupByBag,
+  itemIssue,
+  type ItemIssue,
+} from '@/utils/carriage'
 import { floorPercent } from '@/utils/format'
 
 type Item = components['schemas']['ItemResponse']
@@ -28,7 +37,8 @@ const groups: { category: Category; label: string }[] = [
 /**
  * 내 짐 · 종류별(Figma 1127:4922). 불러오는 동안은 비워 둔다(log 12/10).
  * 가방별 보기(1127:5098)는 기내 · 위탁 · 몸에 지님으로 묶고 위치 없는 짐은 따로 둔다(log 12/13).
- * 금지 줄의 '기내로'는 그 위치로 옮기고 다시 부른다. '목록 확정'은 S19 다음 PR.
+ * 금지 줄의 '기내로'는 그 위치로 옮기고 다시 부른다. 목록 끝의 '목록 확정'은 확인할 짐이 있으면
+ * 시트(1127:5452)로 한 번 묻고, 확정한 뒤에는 '확정 취소'가 된다(1127:5276, log 12/04 '목록 확정 결과 화면').
  * 꾹 누르기 안내 줄과 끌어 옮기기는 #165(log 12/10). 상자를 누르면 체크한다(S8).
  */
 const route = useRoute()
@@ -58,8 +68,67 @@ const issues = computed(() => {
   )
 })
 
-/** '기내로'를 누르는 중인 짐. 요청을 겹쳐 보내지 않는다. */
+/** 요청 중인 일. 같은 요청을 겹쳐 보내지 않는다. */
+const confirming = ref(false)
 const movingId = ref<number | null>(null)
+const reviewing = ref(false)
+const warningRows = computed(() => (myItems.value ? confirmWarningRows(myItems.value) : []))
+const confirmButton = useTemplateRef('confirm-button')
+useTabBarInert(() => reviewing.value)
+// 시트가 닫히면 포커스를 목록 확정 버튼으로 돌려준다.
+watch(reviewing, (open) => {
+  if (!open) void nextTick(() => confirmButton.value?.focus())
+})
+
+/**
+ * 막는 것이 있으면 보내지 않고 토스트와 첫 문제로 스크롤한다(log 12/13 '막는 것이 있을 때 목록 확정').
+ * 짐에 달린 것은 그 줄로, 허용량 없음은 '허용량 넣기'가 있는 내 가방 칸으로.
+ */
+function startConfirm() {
+  const response = myItems.value
+  if (!response || confirming.value) return
+  const [blocker] = response.confirmBlockers
+  if (blocker) {
+    toast.show('확정하기 전에 고칠 짐이 있어요.')
+    const target = blocker.itemId === null ? 'my-bag-title' : `my-item-${blocker.itemId}`
+    document.getElementById(target)?.closest('li, section')?.scrollIntoView({ block: 'center' })
+    return
+  }
+  if (warningRows.value.length > 0) reviewing.value = true
+  else void confirm()
+}
+
+/** 409 `CONFIRMATION_BLOCKED`는 그사이 막는 것이 생긴 것이라 문구를 띄우고 다시 불러 줄에 보인다. */
+async function confirm() {
+  confirming.value = true
+  try {
+    await call(
+      api.POST('/trips/{tripId}/me/confirmation', { params: { path: { tripId: tripId.value } } }),
+    )
+  } catch (error) {
+    if (error instanceof ApiError && error.code === 'CONFIRMATION_BLOCKED')
+      toast.show(error.message)
+    else handleError(error)
+  } finally {
+    confirming.value = false
+    reviewing.value = false
+  }
+  await reload()
+}
+
+async function cancelConfirm() {
+  confirming.value = true
+  try {
+    await call(
+      api.DELETE('/trips/{tripId}/me/confirmation', { params: { path: { tripId: tripId.value } } }),
+    )
+  } catch (error) {
+    handleError(error)
+  } finally {
+    confirming.value = false
+  }
+  await reload()
+}
 
 /**
  * '기내로'. 짐이 먼저 바뀌었거나 사라졌으면 서버 문구를 띄우고 다시 불러 최신 줄을 보인다.
@@ -114,7 +183,7 @@ const sections = computed<
 </script>
 
 <template>
-  <main class="flex flex-col gap-6 px-5 pt-4 pb-6">
+  <main class="flex flex-col gap-6 px-5 pt-4 pb-6" :inert="reviewing">
     <div class="flex items-center justify-between gap-3">
       <h1 class="text-26 font-bold text-ink">내 짐</h1>
       <RouterLink
@@ -172,5 +241,25 @@ const sections = computed<
         />
       </ul>
     </section>
+    <template v-if="myItems">
+      <Button
+        v-if="myItems.confirmedAt"
+        variant="secondary"
+        :disabled="confirming"
+        @click="cancelConfirm"
+      >
+        확정 취소
+      </Button>
+      <Button v-else ref="confirm-button" :disabled="confirming" @click="startConfirm">
+        목록 확정
+      </Button>
+    </template>
   </main>
+  <ConfirmIssuesSheet
+    v-if="reviewing"
+    :rows="warningRows"
+    :busy="confirming"
+    @confirm="confirm"
+    @cancel="reviewing = false"
+  />
 </template>

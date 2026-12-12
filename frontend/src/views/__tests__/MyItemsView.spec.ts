@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia } from 'pinia'
 import { createMemoryHistory } from 'vue-router'
@@ -449,6 +449,13 @@ describe('내 짐 · 보기 바꾸기', () => {
   })
 })
 
+/** 이름으로 버튼을 찾는다. */
+function button(w: VueWrapper, name: string) {
+  const found = w.findAll('button').find((b) => b.text() === name)
+  if (!found) throw new Error(`'${name}' 버튼이 없어요`)
+  return found
+}
+
 /** 내 짐 GET을 부른 횟수를 센다. 매번 body()를 돌려준다. */
 function countMyItems(body: () => MyItemsResponse) {
   const count = { value: 0 }
@@ -526,5 +533,177 @@ describe('내 짐 · 바로 고치기', () => {
     await flushPromises()
     expect(goToLogin).toHaveBeenCalledTimes(1)
     expect(gets.value).toBe(1)
+  })
+})
+
+/** 확정 요청을 기록한다. */
+function recordConfirmation() {
+  const calls: string[] = []
+  server.use(
+    http.post('*/api/trips/:tripId/me/confirmation', () => {
+      calls.push('POST')
+      return HttpResponse.json({ confirmedAt: '2026-12-13T09:00:00Z' })
+    }),
+    http.delete('*/api/trips/:tripId/me/confirmation', () => {
+      calls.push('DELETE')
+      return new HttpResponse(null, { status: 204 })
+    }),
+  )
+  return calls
+}
+
+function withWarnings(): MyItemsResponse {
+  const body = batteryInChecked()
+  body.bag.checkedOverG = 800
+  body.confirmWarnings = [
+    { type: 'CARRIAGE_FORBIDDEN', itemId: 201 },
+    { type: 'OVERWEIGHT', itemId: null },
+  ]
+  return body
+}
+
+/** 스크롤한 요소를 모은다. jsdom에는 scrollIntoView가 없어 테스트 동안만 둔다. */
+function watchScroll() {
+  const scrolled: Element[] = []
+  Element.prototype.scrollIntoView = function (this: Element) {
+    scrolled.push(this)
+  }
+  onTestFinished(() => {
+    delete (Element.prototype as Partial<Element>).scrollIntoView
+  })
+  return scrolled
+}
+
+function sheet(w: VueWrapper) {
+  return w.find('[role="dialog"]')
+}
+
+describe('내 짐 · 목록 확정', () => {
+  it('NT20 확인할 짐이 없으면 목록 확정을 눌러 바로 확정하고 다시 부른다', async () => {
+    const calls = recordConfirmation()
+    const gets = countMyItems(mockMyItems)
+    const { wrapper } = await open()
+    await button(wrapper, '목록 확정').trigger('click')
+    await flushPromises()
+    expect(sheet(wrapper).exists()).toBe(false)
+    expect(calls).toEqual(['POST'])
+    expect(gets.value).toBe(2)
+  })
+
+  it('NT22 NT58 확인할 짐이 있으면 시트에 짐마다 이유를 보이고 그대로 확정으로 확정한다', async () => {
+    const calls = recordConfirmation()
+    myItemsAre(withWarnings())
+    const { wrapper } = await open()
+    await button(wrapper, '목록 확정').trigger('click')
+    expect(calls).toEqual([])
+    const dialog = sheet(wrapper)
+    expect(dialog.get('h2').text()).toBe('확인할 짐이 2개 있어요')
+    expect(dialog.findAll('li').map((li) => li.text())).toEqual([
+      '보조배터리 10000mAh위탁에 넣을 수 없어요',
+      '위탁0.8 kg 넘어요',
+    ])
+    expect(dialog.text()).toContain('그대로 확정해도 나중에 고칠 수 있어요.')
+    await button(wrapper, '그대로 확정').trigger('click')
+    await flushPromises()
+    expect(calls).toEqual(['POST'])
+    expect(sheet(wrapper).exists()).toBe(false)
+  })
+
+  it('시트를 취소하면 확정하지 않고 목록 확정 버튼으로 포커스를 돌려준다', async () => {
+    const calls = recordConfirmation()
+    myItemsAre(withWarnings())
+    const { wrapper } = await open()
+    await button(wrapper, '목록 확정').trigger('click')
+    expect(wrapper.get('main').attributes('inert')).toBeDefined()
+    await button(wrapper, '취소').trigger('click')
+    await flushPromises()
+    expect(sheet(wrapper).exists()).toBe(false)
+    expect(calls).toEqual([])
+    expect(document.activeElement).toBe(button(wrapper, '목록 확정').element)
+  })
+
+  it('NT21 NT27 확정을 막는 것이 있으면 토스트를 띄우고 첫 문제 줄로 스크롤한다', async () => {
+    const calls = recordConfirmation()
+    const body = batteryInChecked()
+    body.items[5]!.item.location = null
+    body.confirmBlockers = [{ type: 'LOCATION_REQUIRED', itemId: 201 }]
+    myItemsAre(body)
+    const scrolled = watchScroll()
+    const { wrapper } = await open()
+    await button(wrapper, '목록 확정').trigger('click')
+    await flushPromises()
+    expect(calls).toEqual([])
+    expect(wrapper.get('[role="status"]').text()).toBe('확정하기 전에 고칠 짐이 있어요.')
+    expect(scrolled).toEqual([row(wrapper, '보조배터리 10000mAh')!.element])
+  })
+
+  it('허용량이 없어 막혔으면 내 가방 칸으로 스크롤한다', async () => {
+    recordConfirmation()
+    const body: MyItemsResponse = mockMyItems()
+    body.baggage = null
+    body.confirmBlockers = [{ type: 'BAGGAGE_MISSING', itemId: null }]
+    myItemsAre(body)
+    const scrolled = watchScroll()
+    const { wrapper } = await open()
+    await button(wrapper, '목록 확정').trigger('click')
+    expect(scrolled).toEqual([region(wrapper, '내 가방').element])
+  })
+
+  it('NT70 항공편 없음이면 위치 없는 위험 품목이 있어도 바로 확정한다', async () => {
+    const calls = recordConfirmation()
+    const body = batteryInChecked()
+    body.items[5]!.item.location = null
+    body.items[5]!.carriage = null
+    body.baggage = { noFlight: true, cabinAllowanceG: null, checkedAllowanceG: null, bagWeightG: 0 }
+    myItemsAre(body)
+    const { wrapper } = await open()
+    await button(wrapper, '목록 확정').trigger('click')
+    await flushPromises()
+    expect(calls).toEqual(['POST'])
+  })
+
+  it('확정하는 사이 막는 것이 생기면 서버 문구를 토스트로 띄우고 다시 부른다', async () => {
+    const gets = countMyItems(mockMyItems)
+    server.use(
+      http.post('*/api/trips/:tripId/me/confirmation', () =>
+        HttpResponse.json(
+          { code: 'CONFIRMATION_BLOCKED', message: '확정할 수 없어요.', latest: [] },
+          { status: 409 },
+        ),
+      ),
+    )
+    const { wrapper } = await open()
+    await button(wrapper, '목록 확정').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[role="status"]').text()).toBe('확정할 수 없어요.')
+    expect(gets.value).toBe(2)
+  })
+
+  it('확정하는 동안 목록 확정을 다시 누를 수 없다', async () => {
+    server.use(
+      http.post('*/api/trips/:tripId/me/confirmation', async () => {
+        await delay('infinite')
+        return HttpResponse.json({})
+      }),
+    )
+    const { wrapper } = await open()
+    await button(wrapper, '목록 확정').trigger('click')
+    await flushPromises()
+    expect(button(wrapper, '목록 확정').attributes('disabled')).toBeDefined()
+  })
+
+  it('확정한 뒤에는 같은 자리의 확정 취소로 확정을 풀고 다시 부른다', async () => {
+    const calls = recordConfirmation()
+    const confirmed = (): MyItemsResponse => ({
+      ...mockMyItems(),
+      confirmedAt: '2026-12-13T09:00:00Z',
+    })
+    const gets = countMyItems(confirmed)
+    const { wrapper } = await open()
+    expect(wrapper.findAll('button').some((b) => b.text() === '목록 확정')).toBe(false)
+    await button(wrapper, '확정 취소').trigger('click')
+    await flushPromises()
+    expect(calls).toEqual(['DELETE'])
+    expect(gets.value).toBe(2)
   })
 })

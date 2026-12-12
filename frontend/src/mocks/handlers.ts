@@ -191,6 +191,13 @@ export const handlers = [
     }
     return HttpResponse.json(mockMemberItems(tripId, memberId))
   }),
+  // 목록 확정·확정 취소. 가짜 응답은 저장하지 않아 다시 부른 내 짐은 그대로 '확정 전'이다.
+  http.post('*/api/trips/:tripId/me/confirmation', () =>
+    HttpResponse.json({
+      confirmedAt: '2026-12-13T09:00:00Z',
+    } satisfies components['schemas']['ConfirmationResponse']),
+  ),
+  http.delete('*/api/trips/:tripId/me/confirmation', () => new HttpResponse(null, { status: 204 })),
   // 짐 만들기: 보낸 칸으로 새 짐을 돌려준다. 가짜 응답은 저장하지 않아 목록은 그대로다.
   http.post<{ tripId: string }, components['schemas']['CreateItemRequest']>(
     '*/api/trips/:tripId/items',
