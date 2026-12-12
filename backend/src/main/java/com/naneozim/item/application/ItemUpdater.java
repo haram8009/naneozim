@@ -37,6 +37,7 @@ public class ItemUpdater {
   private final JdbcClient jdbc;
   private final EntityManager em;
   private final PackingDefaults defaults;
+  private final PurchaseExpenses purchases;
 
   ItemUpdater(
       ItemRepository items,
@@ -46,7 +47,8 @@ public class ItemUpdater {
       Catalog catalog,
       JdbcClient jdbc,
       EntityManager em,
-      PackingDefaults defaults) {
+      PackingDefaults defaults,
+      PurchaseExpenses purchases) {
     this.items = items;
     this.states = states;
     this.requiredStates = requiredStates;
@@ -55,6 +57,7 @@ public class ItemUpdater {
     this.jdbc = jdbc;
     this.em = em;
     this.defaults = defaults;
+    this.purchases = purchases;
   }
 
   @Transactional
@@ -94,6 +97,7 @@ public class ItemUpdater {
     if (item instanceof SharedItem shared) {
       shared.changeValues(change(shared.getValues(), in));
       if (in.needsPurchase() != null) {
+        requireNoPurchase(shared, in.needsPurchase(), me);
         shared.changeNeedsPurchase(in.needsPurchase());
       }
     } else if (item instanceof PersonalItem personal) {
@@ -113,6 +117,14 @@ public class ItemUpdater {
     }
     items.flush();
     return own(item, me);
+  }
+
+  /** 구매 지출이 있으면 '새로 사야 해요'를 바꿀 수 없다(S21, NT63). 지출을 지우면 다시 바꿀 수 있다. */
+  private void requireNoPurchase(SharedItem item, boolean needsPurchase, long me) {
+    if (needsPurchase != item.isNeedsPurchase()
+        && purchases.lock(item.getTripId(), item.getId(), me).isPresent()) {
+      throw ApiException.of(ErrorCode.PURCHASE_EXPENSE_EXISTS);
+    }
   }
 
   /** 내 수량·무게·위치가 실제로 바뀌는지. 바뀌면 내 확정을 푼다. 공용 짐, 필수 짐 이름, 체크, 공개는 풀지 않는다(S19). */
