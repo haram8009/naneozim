@@ -42,8 +42,10 @@ public class DefaultItemList {
                               created_at, updated_at)
             select :tripId, 'SHARED', c.name, c.id,
                    t.base_quantity + t.per_night_quantity * (tr.end_date - tr.start_date),
-                   c.default_weight_g, true, 'CHECKED', false, false, 0, now(), now()
+                   c.default_weight_g, true,
             """
+                + PackingDefaults.locationSql("c.id", "null")
+                + ", false, false, 0, now(), now()\n"
                 + TEMPLATE
                 + " order by t.sort_order")
         .param("tripId", tripId)
@@ -76,8 +78,10 @@ public class DefaultItemList {
                               created_at, updated_at)
             select :tripId, 'PERSONAL', c.name, c.id, :memberId,
                    t.base_quantity + t.per_night_quantity * (tr.end_date - tr.start_date),
-                   c.default_weight_g, true, 'CHECKED', false, false, 0, now(), now()
+                   c.default_weight_g, true,
             """
+                + PackingDefaults.locationSql("c.id", ":memberId")
+                + ", false, false, 0, now(), now()\n"
                 + TEMPLATE
                 + " order by t.sort_order")
         .param("tripId", tripId)
@@ -88,7 +92,7 @@ public class DefaultItemList {
 
   /**
    * 그 멤버에게 이 방 모든 필수 짐의 값 행을 만든다. 이미 있는 행과 체크는 덮어쓰지 않는다(data-model required_item_state). 새 값은 수량 1,
-   * 품목의 예상 무게(품목이 없으면 비움), 위탁, 체크 안 함. 트랜잭션 안에서만 부르고, 필수 짐 추가와 겹치지 않게 trip 행을 잠근다.
+   * 품목의 예상 무게(품목이 없으면 비움), 기본 위치, 체크 안 함. 트랜잭션 안에서만 부르고, 필수 짐 추가와 겹치지 않게 trip 행을 잠근다.
    */
   @Transactional(propagation = Propagation.MANDATORY)
   public void createRequiredStates(long tripId, long memberId) {
@@ -102,7 +106,10 @@ public class DefaultItemList {
             insert into required_item_state (item_id, member_id, trip_id, quantity, weight_g,
                                              weight_estimated, location, checked, updated_at)
             select i.id, :memberId, i.trip_id, 1, c.default_weight_g, c.id is not null,
-                   'CHECKED', false, now()
+            """
+                + PackingDefaults.locationSql("c.id", ":memberId")
+                + """
+                   , false, now()
             from item i
             left join catalog_item c on c.id = i.catalog_item_id
             where i.trip_id = :tripId and i.category = 'REQUIRED'
