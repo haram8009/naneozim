@@ -3,21 +3,17 @@ import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import PageHeader from '@/components/PageHeader.vue'
 import { useMemberItems } from '@/composables/useMemberItems'
-import { useTripHome } from '@/composables/useTripHome'
 import { formatItemWeight, formatKg } from '@/utils/format'
 
 /**
  * 다른 멤버의 짐(Figma 1122:9241). 그 멤버가 공개한 짐의 이름·무게와 비공개 짐의 무게 합계만 보인다(S17).
  * 서버가 보는 사람 기준으로 비공개 짐을 합계로만 준다(ADR 0004). 체크 여부는 안 챙긴 필수 짐만 보인다(S8).
- * 가방 카드와 줄의 위치는 응답에 없어 그리지 않는다(log 12/13). 멤버 이름은 홈 응답에서 찾는다.
+ * 가방 카드와 줄의 위치는 응답에 없어 그리지 않는다(log 12/13).
  */
 const route = useRoute()
 const tripId = computed(() => Number(route.params.tripId))
 const memberId = computed(() => Number(route.params.memberId))
-const { memberItems } = useMemberItems(tripId, memberId)
-const { home } = useTripHome(tripId)
-
-const name = computed(() => home.value?.members.find((m) => m.memberId === memberId.value)?.name)
+const { memberItems, memberName: name } = useMemberItems(tripId, memberId)
 
 /** 공용 짐과 공개한 개인 짐. 위치와 체크는 보이지 않는다(log 12/13 '다른 멤버의 짐 · 줄의 위치'). */
 const visibleRows = computed(() => {

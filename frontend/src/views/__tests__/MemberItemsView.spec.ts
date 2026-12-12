@@ -6,7 +6,7 @@ import { http, HttpResponse } from 'msw'
 import App from '@/App.vue'
 import type { components } from '@/api/schema'
 import { createAppRouter } from '@/router'
-import { mockMemberItems } from '@/mocks/handlers'
+import { mockMemberItems, mockTripHome } from '@/mocks/handlers'
 import { server } from '@/mocks/server'
 import { goToLogin } from '@/router/goToLogin'
 
@@ -133,6 +133,42 @@ describe('다른 멤버의 짐', () => {
     fails(401, 'UNAUTHENTICATED', '로그인이 필요해요.')
     await open()
     expect(goToLogin).toHaveBeenCalledWith('/trips/42/members/2')
+  })
+
+  it('홈과 멤버 짐이 모두 로그인이 끊겼어도 로그인으로 한 번만 보낸다', async () => {
+    fails(401, 'UNAUTHENTICATED', '로그인이 필요해요.')
+    server.use(
+      http.get('*/api/trips/:tripId', () =>
+        HttpResponse.json(
+          { code: 'UNAUTHENTICATED', message: '로그인이 필요해요.' },
+          { status: 401 },
+        ),
+      ),
+    )
+    await open()
+    expect(goToLogin).toHaveBeenCalledTimes(1)
+  })
+
+  it('멤버 이름을 못 불러오면 서버 문구를 토스트로 띄운다', async () => {
+    server.use(
+      http.get('*/api/trips/:tripId', () =>
+        HttpResponse.json(
+          { code: 'INTERNAL_ERROR', message: '잠시 후 다시 시도해 주세요.' },
+          { status: 500 },
+        ),
+      ),
+    )
+    const { wrapper } = await open()
+    expect(wrapper.get('[role="status"]').text()).toBe('잠시 후 다시 시도해 주세요.')
+  })
+
+  it('짐은 왔는데 홈 멤버 목록에 그 멤버가 없으면 나간 멤버처럼 홈으로 간다', async () => {
+    const home = mockTripHome(42)
+    home.members = home.members.filter((m) => m.memberId !== 2)
+    server.use(http.get('*/api/trips/:tripId', () => HttpResponse.json(home)))
+    const { router, wrapper } = await open()
+    expect(wrapper.get('[role="status"]').text()).toBe('멤버를 찾을 수 없어요.')
+    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/trips/42'))
   })
 
   it('뒤로를 누르면 홈으로 간다', async () => {
