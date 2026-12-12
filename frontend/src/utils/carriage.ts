@@ -4,14 +4,20 @@ import { formatKg, LOCATION_LABELS } from './format'
 type Schemas = components['schemas']
 type Item = Schemas['ItemResponse']
 type ConfirmIssue = Schemas['ConfirmIssue']
+type Location = NonNullable<Item['location']>
 
-/** 짐 줄의 보조 글씨 자리에 대신 보이는 문제. 빨강은 막히거나 금지일 때, 주황은 확인할 때. */
+/**
+ * 짐 줄의 보조 글씨 자리에 대신 보이는 문제. 빨강은 막히거나 금지일 때, 주황은 확인할 때.
+ * `fixTo`가 있으면 그 위치로 바로 옮기는 버튼을 붙인다('기내로').
+ */
 export interface ItemIssue {
   text: string
   tone: 'danger' | 'warn'
+  fixTo?: Location
 }
 
 const LOCATIONS = ['CABIN', 'CHECKED', 'ON_BODY'] as const
+const FIX_ORDER = ['CABIN', 'ON_BODY'] as const
 
 /**
  * 짐 하나의 문제(log 12/13 '내 짐 줄의 문제 문구', '위치를 고르지 않은 위험 품목').
@@ -26,10 +32,15 @@ export function itemIssue(entry: Schemas['MyItem'], blockers: ConfirmIssue[]): I
   if (blocked('WEIGHT_MISSING')) return { text: '무게를 넣어 주세요', tone: 'danger' }
   if (!carriage || !item.location) return null
   switch (carriage[item.location].result) {
-    case 'FORBIDDEN':
-      return LOCATIONS.every((location) => carriage[location].result === 'FORBIDDEN')
-        ? { text: '비행기에 실을 수 없어요', tone: 'danger' }
-        : { text: `${LOCATION_LABELS[item.location]}에 넣을 수 없어요`, tone: 'danger' }
+    case 'FORBIDDEN': {
+      if (LOCATIONS.every((location) => carriage[location].result === 'FORBIDDEN')) {
+        return { text: '비행기에 실을 수 없어요', tone: 'danger' }
+      }
+      const text = `${LOCATION_LABELS[item.location]}에 넣을 수 없어요`
+      // 바로 고칠 곳은 기내 → 몸에 지님 차례로 금지가 아닌 첫 위치(log 12/13). 없으면 버튼 없이.
+      const fixTo = FIX_ORDER.find((location) => carriage[location].result !== 'FORBIDDEN')
+      return fixTo ? { text, tone: 'danger', fixTo } : { text, tone: 'danger' }
+    }
     case 'LIMITED':
       return { text: '조건이 있어요', tone: 'warn' }
     case 'NEEDS_REVIEW':

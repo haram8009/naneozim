@@ -36,9 +36,27 @@ function carriage(cabin: Result, checked: Result, onBody: Result): Schemas['Carr
 const battery = carriage('LIMITED', 'FORBIDDEN', 'LIMITED')
 
 describe('itemIssue', () => {
-  it('지금 위치가 금지면 빨강으로 그 위치에 넣을 수 없다고 한다', () => {
+  it('지금 위치가 금지면 빨강으로 그 위치에 넣을 수 없다고 하고 기내로 옮기게 한다', () => {
     expect(itemIssue({ item: item(), carriage: battery }, [])).toEqual({
       text: '위탁에 넣을 수 없어요',
+      tone: 'danger',
+      fixTo: 'CABIN',
+    })
+  })
+
+  it('기내도 금지면 몸에 지님으로 옮기게 한다', () => {
+    const knife = carriage('FORBIDDEN', 'ALLOWED', 'ALLOWED')
+    expect(itemIssue({ item: item({ location: 'CABIN' }), carriage: knife }, [])).toEqual({
+      text: '기내에 넣을 수 없어요',
+      tone: 'danger',
+      fixTo: 'ON_BODY',
+    })
+  })
+
+  it('기내와 몸에 지님이 모두 금지면 옮길 곳을 주지 않는다', () => {
+    const spray = carriage('FORBIDDEN', 'ALLOWED', 'FORBIDDEN')
+    expect(itemIssue({ item: item({ location: 'CABIN' }), carriage: spray }, [])).toEqual({
+      text: '기내에 넣을 수 없어요',
       tone: 'danger',
     })
   })
