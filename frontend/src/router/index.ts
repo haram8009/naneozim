@@ -82,6 +82,11 @@ export function createAppRouter(history: RouterHistory) {
         component: () => import('@/views/InvitePreviewView.vue'),
       },
       {
+        path: '/invites/:token/name',
+        name: 'invite-name',
+        component: () => import('@/views/InviteNameView.vue'),
+      },
+      {
         path: '/privacy',
         name: 'privacy',
         component: () => import('@/views/PrivacyView.vue'),
