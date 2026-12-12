@@ -19,7 +19,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
-// 짐 체크 (api.md 짐, S8, NT37). 공용 짐 체크는 #21이 채운다. 모든 응답은 계약 검사가 openapi.yaml과 대조한다
+// 짐 체크 (api.md 짐, S8, NT37). 공용 짐 체크의 담당 규칙은 SharedItemCheckTest. 모든 응답은 계약 검사가 openapi.yaml과 대조한다
 @IntegrationTest
 class ItemCheckApiTest {
 

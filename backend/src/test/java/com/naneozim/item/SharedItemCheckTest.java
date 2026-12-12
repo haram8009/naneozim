@@ -26,7 +26,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
 // 공용 짐 체크 (api.md 담당·구매, S6). 체크와 담당자 정하기를 실제 주소로 보내고, 모든 응답은 계약 검사가 openapi.yaml과 대조한다.
-// 공용 짐 목록의 HTTP 응답(홈)은 #28이 붙이므로 NT32의 개수는 SharedItems로 본다
+// 홈의 sharedItems·sharedProgress는 홈 연결 작업이 붙이므로 NT32의 개수는 SharedItems로 본다
 @IntegrationTest
 class SharedItemCheckTest {
 

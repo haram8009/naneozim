@@ -15,8 +15,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * 공용 짐 담당자 정하기와 공용 짐 체크(api.md 담당·구매, S6). 짐 행을 잠근 뒤 version을 비교해 담당자가 늘 한 명이게 하고(NT33, NT76,
- * NT77), 경쟁에서 진 사람은 409와 latest를 받는다. 남의 개인 짐은 version을 보기 전에 404로 거르고(ADR 0004), 담당자가 아닌 사람의
- * 체크(403)는 version 비교 뒤에 둔다. 확정 다시 계산은 #30에서 덧붙인다.
+ * NT77), 경쟁에서 진 사람은 409와 latest를 받는다. 남의 개인 짐은 version을 보기 전에 404로 거르고(ADR 0004, 체크는 ItemChecker가
+ * 거른다), 담당자가 아닌 사람의 체크(403)는 version 비교 뒤에 둔다. 확정 다시 계산은 #30에서 덧붙인다.
  */
 @Service
 public class SharedItemAssigner {
