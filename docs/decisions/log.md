@@ -330,7 +330,7 @@ naneozim에서 정한 것을 날짜순으로 모은 곳이다. **제품·화면 
 
 | 항목 | 결정 | 반영한 곳 |
 |---|---|---|
-| 여러 쿼리로 만드는 응답의 일관성 | 여러 쿼리로 한 응답을 만드는 읽기는 REPEATABLE READ 한 스냅샷에서 읽는다. 내 짐(`GET …/me/items`)에도 적용해 목록과 무게 합계가 같은 상태에서 나온다(홈, 다른 멤버의 짐, 정산은 이미 그렇다). 확정은 READ COMMITTED 그대로: 내 가방을 바꾸는 쓰기는 확정을 풀며 같은 멤버 행을 먼저 잡고, 풀지 않는 변경은 확정 뒤에 온 것과 같다. 쓰는 트랜잭션을 REPEATABLE READ로 올리면 잠금을 기다린 행이 바뀔 때 직렬화 오류(500)가 난다 | `backend/CLAUDE.md`, `MyItemsAssembler`, `Confirmation`, GitHub #154 |
+| 여러 쿼리로 만드는 응답의 일관성 | 여러 쿼리로 한 응답을 만드는 읽기는 REPEATABLE READ 한 스냅샷에서 읽는다. 내 짐(`GET …/me/items`)에도 적용해 목록과 무게 합계가 같은 상태에서 나온다(홈, 다른 멤버의 짐, 정산은 이미 그렇다). 확정은 READ COMMITTED 그대로: 내 가방을 바꾸는 쓰기는 확정을 풀며 같은 멤버 행을 먼저 잡고, 내 개인 짐이 되는 분류 바꾸기는 FK 검사로 그 행을 기다린다(그래서 확정의 멤버 행 잠금은 `FOR UPDATE`로 둔다). 풀지 않는 변경은 확정 뒤에 온 것과 같다. 쓰는 트랜잭션을 REPEATABLE READ로 올리면 잠금을 기다린 행이 바뀔 때 직렬화 오류(500)가 난다 | `backend/CLAUDE.md`, `MyItemsAssembler`, `Confirmation`, GitHub #154 |
 
 ## 기술 결정 (ADR)
 
