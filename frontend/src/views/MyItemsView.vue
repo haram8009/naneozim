@@ -61,7 +61,10 @@ const issues = computed(() => {
 /** '기내로'를 누르는 중인 짐. 요청을 겹쳐 보내지 않는다. */
 const movingId = ref<number | null>(null)
 
-/** '기내로'. 짐이 먼저 바뀌었거나 사라졌으면 서버 문구를 띄우고 다시 불러 최신 줄을 보인다. */
+/**
+ * '기내로'. 짐이 먼저 바뀌었거나 사라졌으면 서버 문구를 띄우고 다시 불러 최신 줄을 보인다.
+ * 그 밖의 오류는 로그인·입구로 떠날 수 있어 다시 부르지 않는다. 다시 부를 때까지 버튼을 잠근다.
+ */
 async function move(item: Item, location: NonNullable<Item['location']>) {
   if (movingId.value !== null) return
   movingId.value = item.id
@@ -72,16 +75,17 @@ async function move(item: Item, location: NonNullable<Item['location']>) {
         body: { version: item.version, location },
       }),
     )
+    await reload()
   } catch (error) {
     const stale =
       error instanceof ApiError &&
       (error.code === 'ITEM_VERSION_CONFLICT' || error.code === 'ITEM_NOT_FOUND')
-    if (stale) toast.show(error.message)
-    else handleError(error)
+    if (!stale) return handleError(error)
+    toast.show(error.message)
+    await reload()
   } finally {
     movingId.value = null
   }
-  await reload()
 }
 
 /** 지금 보기의 묶음. 짐이 있는 묶음만 둔다. */

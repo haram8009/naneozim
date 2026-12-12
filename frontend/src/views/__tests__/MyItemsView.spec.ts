@@ -509,4 +509,20 @@ describe('내 짐 · 바로 고치기', () => {
     expect(wrapper.get('[role="status"]').text()).toBe('다른 멤버가 먼저 바꿨어요.')
     expect(gets.value).toBe(2)
   })
+  it('짐을 옮기다 로그인이 끊겼으면 로그인으로 보내고 다시 부르지 않는다', async () => {
+    const gets = countMyItems(batteryInChecked)
+    server.use(
+      http.patch('*/api/trips/:tripId/items/:itemId', () =>
+        HttpResponse.json(
+          { code: 'UNAUTHENTICATED', message: '로그인이 필요해요.' } satisfies ErrorResponse,
+          { status: 401 },
+        ),
+      ),
+    )
+    const { wrapper } = await open()
+    await row(wrapper, '보조배터리 10000mAh')!.get('button').trigger('click')
+    await flushPromises()
+    expect(goToLogin).toHaveBeenCalledTimes(1)
+    expect(gets.value).toBe(1)
+  })
 })
