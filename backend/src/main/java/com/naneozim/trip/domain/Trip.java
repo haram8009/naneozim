@@ -11,9 +11,11 @@ import jakarta.persistence.SequenceGenerator;
 import jakarta.persistence.Table;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 
 /**
- * 여행방(GLOSSARY Trip). 방장은 member를 ID로만 가리킨다(패키지를 넘는 참조, ADR 0007). 만들기는 여행방 만들기(POST /trips)에서 더한다.
+ * 여행방(GLOSSARY Trip). 방장은 member를 ID로만 가리킨다(패키지를 넘는 참조, ADR 0007). 만들 때는 방장 없이 넣고 방장 멤버를 만든 뒤
+ * {@link #assignHost}로 채운다(data-model trip).
  */
 @Entity
 @Table(name = "trip")
@@ -53,6 +55,19 @@ public class Trip {
 
   protected Trip() {}
 
+  /** 숙소 유형은 12/18에 받지 않는다(log 12/02 숙소 유형 입력). */
+  public Trip(String destination, Route route, LocalDate startDate, LocalDate endDate) {
+    this.destination = destination;
+    this.route = route;
+    this.startDate = startDate;
+    this.endDate = endDate;
+    this.createdAt = Instant.now();
+  }
+
+  public void assignHost(long memberId) {
+    this.hostMemberId = memberId;
+  }
+
   public Long getId() {
     return id;
   }
@@ -71,6 +86,11 @@ public class Trip {
 
   public LocalDate getEndDate() {
     return endDate;
+  }
+
+  /** 출발일까지 남은 날. 출발 당일은 0, 지나면 음수다. */
+  public int dDay(LocalDate today) {
+    return (int) ChronoUnit.DAYS.between(today, startDate);
   }
 
   public Long getHostMemberId() {
