@@ -123,7 +123,10 @@ describe.each(screens)('$name 5초 새로고침', (screen) => {
 
   it('다시 불러오다 여행방을 찾을 수 없으면 토스트를 띄우고 사이트 입구로 간다', async () => {
     const { router, wrapper } = await open(screen.path)
-    const body = { code: 'TRIP_NOT_FOUND', message: '여행방을 찾을 수 없어요.' } as const
+    const body = {
+      code: 'TRIP_NOT_FOUND',
+      message: '여행방을 찾을 수 없어요.',
+    } satisfies ErrorResponse
     server.use(http.get(screen.url, () => HttpResponse.json(body, { status: 404 })))
 
     await tick()
