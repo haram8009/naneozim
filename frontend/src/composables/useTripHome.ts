@@ -11,16 +11,24 @@ export function useTripHome(tripId: Ref<number>) {
   const handleError = useTripErrorHandler()
 
   // 다른 방으로 옮기면 앞 방 응답은 버린다. 늦게 와도, 새 방이 실패해도 앞 방을 보이지 않는다.
-  async function load(id: number) {
-    home.value = null
-    try {
-      const response = await call(api.GET('/trips/{tripId}', { params: { path: { tripId: id } } }))
-      if (id === tripId.value) home.value = response
-    } catch (error) {
-      if (id === tripId.value) handleError(error)
-    }
-  }
-
-  watch(tripId, (id) => load(id), { immediate: true })
+  watch(
+    tripId,
+    async (id, _, onCleanup) => {
+      let active = true
+      onCleanup(() => {
+        active = false
+      })
+      home.value = null
+      try {
+        const response = await call(
+          api.GET('/trips/{tripId}', { params: { path: { tripId: id } } }),
+        )
+        if (active && id === tripId.value) home.value = response
+      } catch (error) {
+        if (active && id === tripId.value) handleError(error)
+      }
+    },
+    { immediate: true },
+  )
   return { home }
 }

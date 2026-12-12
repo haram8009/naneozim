@@ -5,6 +5,8 @@ declare module 'vue-router' {
   interface RouteMeta {
     /** 아래 탭이 있는 화면. 토스트를 탭 위로 올린다. */
     tabBar?: boolean
+    /** 방이나 짐이 달라지면 편집 폼을 새로 연다(#149). */
+    itemEditor?: boolean
   }
 }
 
@@ -55,6 +57,7 @@ export function createAppRouter(history: RouterHistory) {
       {
         path: '/trips/:tripId(\\d+)/my-items/:itemId(\\d+)',
         name: 'my-item-edit',
+        meta: { itemEditor: true },
         component: () => import('@/views/MyItemEditView.vue'),
       },
       {
@@ -65,6 +68,7 @@ export function createAppRouter(history: RouterHistory) {
       {
         path: '/trips/:tripId(\\d+)/shared-items/:itemId(\\d+)',
         name: 'shared-item-edit',
+        meta: { itemEditor: true },
         component: () => import('@/views/SharedItemEditView.vue'),
       },
       {
