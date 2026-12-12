@@ -133,6 +133,27 @@ describe.each(screens)('$name 5초 새로고침', (screen) => {
     expect(wrapper.text()).toContain(screen.shown(0))
   })
 
+  it('다시 불러오다 여행방을 찾을 수 없으면 사이트 입구로 가고 더 부르지 않는다', async () => {
+    const requests = serve(screen)
+    const { router, wrapper } = await open(screen.path)
+    server.use(
+      http.get(screen.url, () => {
+        requests.count++
+        return HttpResponse.json(
+          { code: 'TRIP_NOT_FOUND', message: '여행방을 찾을 수 없어요.' } satisfies ErrorResponse,
+          { status: 404 },
+        )
+      }),
+    )
+
+    await tick()
+    expect(wrapper.get('[role="status"]').text()).toBe('여행방을 찾을 수 없어요.')
+    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/trips/new'))
+    const after = requests.count
+    await tick()
+    expect(requests.count).toBe(after)
+  })
+
   it('탭이 숨은 동안은 부르지 않고, 돌아오면 바로 부른다', async () => {
     const requests = serve(screen)
     const { wrapper } = await open(screen.path)

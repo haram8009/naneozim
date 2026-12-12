@@ -7,15 +7,15 @@ import { useTripErrorHandler } from './useTripErrorHandler'
 export type MyItems = components['schemas']['MyItemsResponse']
 
 /**
- * 내 짐 응답. 불러오기 전과 실패했을 때는 null이다. poll이면 보이는 동안 5초마다 다시 부른다(S9).
- * 폼 화면은 고치는 내용을 덮지 않게 다시 부르지 않는다(ADR 0005).
+ * 내 짐 응답. 불러오기 전과 처음 불러오다 실패했을 때는 null이다. poll이면 보이는 동안 5초마다 다시 부른다(S9).
+ * 폼 화면은 고치는 내용을 덮지 않게 다시 부르지 않는다(ADR 0005, fe_log 12/13).
  */
 export function useMyItems(tripId: Ref<number>, { poll = false } = {}) {
   const myItems = ref<MyItems | null>(null)
   const handleError = useTripErrorHandler()
 
   // useTripHome과 같다. 다른 방으로 옮기면 앞 방 응답은 버리고, 같은 방에서 겹치면
-  // 마지막으로 보낸 요청의 응답만 쓴다(fe_log 12/13). keep이면 보이는 내용을 두고 다시 부른다.
+  // 마지막으로 보낸 요청의 응답만 쓴다(#152). keep이면 보이는 내용을 두고 다시 부른다.
   let latest = 0
   onScopeDispose(() => {
     latest += 1

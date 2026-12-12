@@ -7,8 +7,8 @@ import { useTripErrorHandler } from './useTripErrorHandler'
 export type TripHome = components['schemas']['TripHomeResponse']
 
 /**
- * 여행방 홈 응답. 불러오기 전과 실패했을 때는 null이다. poll이면 보이는 동안 5초마다 다시 부른다(S9).
- * 폼 화면은 고치는 내용을 덮지 않게 다시 부르지 않는다(ADR 0005).
+ * 여행방 홈 응답. 불러오기 전과 처음 불러오다 실패했을 때는 null이다. poll이면 보이는 동안 5초마다 다시 부른다(S9).
+ * 폼 화면은 고치는 내용을 덮지 않게 다시 부르지 않는다(ADR 0005, fe_log 12/13).
  */
 export function useTripHome(tripId: Ref<number>, { recordVisit = false, poll = false } = {}) {
   const home = ref<TripHome | null>(null)

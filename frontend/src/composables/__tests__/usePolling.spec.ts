@@ -20,8 +20,7 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-function start() {
-  const load = vi.fn<() => void>()
+function start(load = vi.fn<() => unknown>()) {
   const scope = effectScope()
   scope.run(() => usePolling(load))
   return { load, scope }
@@ -69,6 +68,31 @@ describe('usePolling', () => {
     expect(load).not.toHaveBeenCalled()
     setVisibility('visible')
     expect(load).toHaveBeenCalledTimes(1)
+    scope.stop()
+  })
+
+  it('앞 조회가 5초 안에 끝나지 않으면 그 차례는 건너뛰고, 끝난 뒤 다음 차례에 부른다', async () => {
+    let finish!: () => void
+    const load = vi.fn<() => Promise<void>>(() => new Promise<void>((r) => (finish = r)))
+    const { scope } = start(load)
+    vi.advanceTimersByTime(5000)
+    vi.advanceTimersByTime(5000)
+    expect(load).toHaveBeenCalledTimes(1)
+
+    finish()
+    await Promise.resolve()
+    vi.advanceTimersByTime(5000)
+    expect(load).toHaveBeenCalledTimes(2)
+    scope.stop()
+  })
+
+  it('앞 조회가 끝나지 않았어도 탭으로 돌아오면 바로 부른다', () => {
+    const load = vi.fn<() => Promise<void>>(() => new Promise<void>(() => {}))
+    const { scope } = start(load)
+    vi.advanceTimersByTime(5000)
+    setVisibility('hidden')
+    setVisibility('visible')
+    expect(load).toHaveBeenCalledTimes(2)
     scope.stop()
   })
 })
