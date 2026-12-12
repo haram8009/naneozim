@@ -83,13 +83,15 @@ public class ItemService {
               items.save(
                   new SharedItem(tripId, name, catalogId, values, in.assigneeMemberId(), purchase));
           case PERSONAL -> {
+            // INSERT의 여행방 FK 잠금을 먼저 잡아, 멤버 행을 잡은 채 여행방을 기다리지 않는다(#150).
+            jdbc.sql("select id from trip where id = :tripId for key share")
+                .param("tripId", tripId)
+                .query(Long.class)
+                .single();
             defaults.release(me);
             yield items.save(new PersonalItem(tripId, me, name, catalogId, values, visible));
           }
-          case REQUIRED -> {
-            defaults.releaseAll(tripId);
-            yield createRequired(tripId, me, name, catalogId, values);
-          }
+          case REQUIRED -> createRequired(tripId, me, name, catalogId, values);
         };
     return new OwnItem(item, values);
   }
@@ -144,10 +146,11 @@ public class ItemService {
     }
   }
 
-  /** 필수 짐과 나가지 않은 모든 멤버의 값 행. trip 행을 먼저 잠근다(log 12/10 필수 짐 값 행과 잠금). */
+  /** 필수 짐과 나가지 않은 모든 멤버의 값 행. 확정을 풀기 전에 trip 행을 잠근다(#150). */
   private Item createRequired(
       long tripId, long me, String name, Long catalogId, PackingValues mine) {
     requiredStates.lockTrip(tripId);
+    defaults.releaseAll(tripId);
     Item item = items.saveAndFlush(new RequiredItem(tripId, name, catalogId));
     requiredStates.create(item.getId(), tripId, me, catalogId, mine);
     return item;
