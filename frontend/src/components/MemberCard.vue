@@ -65,7 +65,7 @@ const status = computed(() => (props.member.confirmed ? '확정함' : '확정 �
           <p class="text-14 text-muted xs:hidden">{{ status }}</p>
         </div>
         <span v-if="member.hasUncheckedRequired" class="sr-only">안 챙긴 필수 짐이 있어요</span>
-        <AppIcon :src="chevronRight" class="ml-auto size-5 text-muted" />
+        <AppIcon :src="chevronRight" class="ml-auto size-4 text-muted" />
       </div>
       <div class="flex flex-col gap-1">
         <!-- '10/10 · 확정 전'처럼 길면 넘치지 않고 왼쪽 글자가 줄을 바꾼다. -->
