@@ -8,6 +8,7 @@ import MyBagCard from '@/components/MyBagCard.vue'
 import MyItemRow from '@/components/MyItemRow.vue'
 import MyItemsViewSwitch from '@/components/MyItemsViewSwitch.vue'
 import ProgressBar from '@/components/ProgressBar.vue'
+import { useItemCheck } from '@/composables/useItemCheck'
 import { useMyItems } from '@/composables/useMyItems'
 import { bagGroupTitle, groupByBag, itemIssue, type ItemIssue } from '@/utils/carriage'
 import { floorPercent } from '@/utils/format'
@@ -24,20 +25,22 @@ const groups: { category: Category; label: string }[] = [
 /**
  * 내 짐 · 종류별(Figma 1127:4922). 불러오는 동안은 비워 둔다(log 12/10).
  * 가방별 보기(1127:5098)는 기내 · 위탁 · 몸에 지님으로 묶고 위치 없는 짐은 따로 둔다(log 12/13).
- * 꾹 누르기 안내 줄과 끌어 옮기기는 #165, '목록 확정'은 S19, 체크를 누르는 동작은 S8(log 12/10).
+ * 꾹 누르기 안내 줄과 끌어 옮기기는 #165, '목록 확정'은 S19(log 12/10). 상자를 누르면 체크한다(S8).
  */
 const route = useRoute()
-const { myItems } = useMyItems(
-  computed(() => Number(route.params.tripId)),
-  { poll: true },
-)
+const tripId = computed(() => Number(route.params.tripId))
+const { myItems, reload } = useMyItems(tripId, { poll: true })
+const { shown, toggle } = useItemCheck(tripId, reload)
+
+/** 누른 값을 반영한 내 짐. 진행률과 목록은 이 값으로 그린다. */
+const items = computed(() => (myItems.value?.items ?? []).map(({ item }) => shown(item)))
 const view = ref<'category' | 'bag'>('category')
 
 /** 챙긴 짐 수. 분모는 내 짐 전체(공용·필수·개인)다(S8). */
 const progress = computed(() => {
-  const items = myItems.value?.items ?? []
-  const checked = items.filter(({ item }) => item.checked).length
-  return { checked, total: items.length, percent: floorPercent(checked, items.length) }
+  const checked = items.value.filter((item) => item.checked).length
+  const total = items.value.length
+  return { checked, total, percent: floorPercent(checked, total) }
 })
 
 /** 짐마다 줄에 보일 반입 문제. 두 보기에서 같다(log 12/04 '내 짐 보기 바꾸기'). */
@@ -53,10 +56,9 @@ const issues = computed(() => {
 const sections = computed<
   { key: string; label: string; count: number; detail: string | null; items: Item[] }[]
 >(() => {
-  const items = (myItems.value?.items ?? []).map(({ item }) => item)
   if (view.value === 'bag') {
     const noFlight = myItems.value?.baggage?.noFlight ?? false
-    return groupByBag(items, { noFlight }).map((group) => ({
+    return groupByBag(items.value, { noFlight }).map((group) => ({
       key: group.location ?? 'UNSET',
       ...bagGroupTitle(group),
       items: group.items,
@@ -64,7 +66,7 @@ const sections = computed<
   }
   return groups
     .map(({ category, label }) => {
-      const grouped = items.filter((item) => item.category === category)
+      const grouped = items.value.filter((item) => item.category === category)
       return { key: category, label, count: grouped.length, detail: null, items: grouped }
     })
     .filter((group) => group.items.length > 0)
@@ -100,11 +102,7 @@ const sections = computed<
         </div>
         <ProgressBar :value="progress.percent" label="챙긴 짐" />
       </section>
-      <MyBagCard
-        :trip-id="Number(route.params.tripId)"
-        :baggage="myItems.baggage"
-        :bag="myItems.bag"
-      />
+      <MyBagCard :trip-id="tripId" :baggage="myItems.baggage" :bag="myItems.bag" />
     </template>
     <!-- 목록 바로 위. 오른쪽에 종류별/가방별 칩(log 12/04 '내 짐 보기 바꾸는 자리'). -->
     <div v-if="myItems" class="flex items-center justify-between gap-3">
@@ -125,9 +123,10 @@ const sections = computed<
           v-for="item in section.items"
           :key="item.id"
           :item="item"
-          :trip-id="Number(route.params.tripId)"
+          :trip-id="tripId"
           :issue="issues.get(item.id)"
           :by="view"
+          @check="toggle(item, $event)"
         />
       </ul>
     </section>

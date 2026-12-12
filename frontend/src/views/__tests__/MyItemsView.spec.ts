@@ -106,11 +106,12 @@ describe('내 짐 · 종류별', () => {
     expect(sub).toContain('예상 0.2 kg')
   })
 
-  it('챙겼는지를 글자로 알린다', async () => {
+  it('챙겼는지를 짐 이름이 붙은 체크 상자로 알린다', async () => {
     const { wrapper } = await open()
-    expect(row(wrapper, '여권')!.text()).toContain('챙김')
-    expect(row(wrapper, '여권')!.text()).not.toContain('아직 안 챙김')
-    expect(row(wrapper, '상비약')!.text()).toContain('아직 안 챙김')
+    const box = (name: string) =>
+      row(wrapper, name)!.get<HTMLInputElement>(`input[type="checkbox"][aria-label="${name}"]`)
+    expect(box('여권').element.checked).toBe(true)
+    expect(box('상비약').element.checked).toBe(false)
   })
 
   it('짐이 없는 묶음은 보여 주지 않는다', async () => {

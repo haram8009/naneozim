@@ -35,5 +35,5 @@ export function useMyItems(tripId: Ref<number>, { poll = false } = {}) {
 
   watch(tripId, (id) => load(id), { immediate: true })
   if (poll) usePolling(() => load(tripId.value, true))
-  return { myItems }
+  return { myItems, reload: () => load(tripId.value, true) }
 }
