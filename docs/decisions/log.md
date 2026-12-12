@@ -331,6 +331,7 @@ naneozim에서 정한 것을 날짜순으로 모은 곳이다. **제품·화면 
 | 항목 | 결정 | 반영한 곳 |
 |---|---|---|
 | 여행방 홈의 방문 기록 실패 | 홈 조회가 성공하면 방문 기록 POST의 응답을 기다리지 않고 홈을 보여 준다. 방문 기록만 실패하면 토스트나 화면 이동 없이 홈을 계속 쓸 수 있다. 이때 사이트 주소로 다시 들어가면 이전에 기록된 방이 열릴 수 있다 | [#153](https://github.com/haram8009/naneozim/issues/153) · [NT75](../product/test-scenarios.md) |
+| 내 짐 조회 일관성 (#154) | `GET /trips/{t}/me/items`의 `MyItemsAssembler.forMe`에 읽기 전용 `REPEATABLE READ`를 적용해 목록, 허용량, 반입 판정, 무게 합계, 확정 시각을 한 스냅샷에서 구한다. 홈·다른 멤버의 짐·경비 목록과 같은 방식이다. 공용 `MyBagCheck.check`는 호출자의 트랜잭션에 참여하고, `Confirmation.confirm`은 쓰기 트랜잭션에서 멤버 행을 잠근 뒤 검사하고 확정 시각을 저장한다. 완료 기준은 Testcontainers PostgreSQL과 MockMvc로 확인한다. 이미 확정된 짐 목록을 읽은 직후 GET을 멈추고, 별도 짐 수정 요청으로 기내 짐의 무게를 바꿔 확정을 푼 뒤 커밋한다. 진행 중인 GET을 재개해 목록의 무게·기내 합계·확정 시각이 모두 수정 전 값인지, 다음 GET에서는 새 무게·새 합계·`confirmedAt: null`이 함께 오는지 확인한다. 확정 쓰기는 허용량 저장과 겹칠 때 잠금 해제 뒤 바뀐 허용량으로 검사하는 기존 테스트로 회귀를 확인한다 | [#154](https://github.com/haram8009/naneozim/issues/154) |
 
 ## 기술 결정 (ADR)
 
