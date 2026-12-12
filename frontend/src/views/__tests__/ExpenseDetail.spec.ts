@@ -237,6 +237,64 @@ describe('지출 상세', () => {
     expect(field(w, '금액').element.value).toBe('900,000')
   })
 
+  it('NT42 서버가 입력을 거부하면 서버 문구를 띄우고 시트와 입력값을 둔다', async () => {
+    updateIs(() => error(400, 'INVALID_INPUT', '이 여행방 멤버만 고를 수 있어요.'))
+    const { w } = await open()
+    await row(w, '숙소 3박').trigger('click')
+    await flushPromises()
+    await field(w, '금액').setValue('900000')
+    await button(w, '저장').trigger('click')
+    await flushPromises()
+    expect(w.get('[role="status"]').text()).toBe('이 여행방 멤버만 고를 수 있어요.')
+    expect(field(w, '금액').element.value).toBe('900,000')
+    expect(button(w, '저장').attributes('disabled')).toBeUndefined()
+  })
+
+  it('저장을 보낸 뒤 다른 방으로 옮기면 늦게 온 충돌은 시트를 다시 열지 않는다', async () => {
+    const hold = deferred()
+    updateIs(async () => {
+      await hold.promise
+      return HttpResponse.json(
+        {
+          code: 'EXPENSE_VERSION_CONFLICT',
+          message: '다른 사람이 먼저 수정했어요.',
+          latest: { ...mockExpense(4)!, version: 3 },
+        } satisfies components['schemas']['ExpenseConflictResponse'],
+        { status: 409 },
+      )
+    })
+    const { w } = await open()
+    await row(w, '숙소 3박').trigger('click')
+    await flushPromises()
+    await field(w, '금액').setValue('900000')
+    await button(w, '저장').trigger('click')
+    await w.vm.$router.push('/trips/43/expenses')
+    hold.resolve()
+    await flushPromises()
+    expect(w.find('[role="dialog"]').exists()).toBe(false)
+    expect([undefined, 'false']).toContain(w.get('main').attributes('inert'))
+  })
+
+  it('상세를 불러오는 동안 누른 줄을 바쁨으로 알리고 다시 눌러도 한 번만 부른다', async () => {
+    const hold = deferred()
+    const asked: number[] = []
+    const { w } = await open()
+    server.use(
+      http.get('*/api/trips/:tripId/expenses/:expenseId', async ({ params }) => {
+        asked.push(Number(params.expenseId))
+        await hold.promise
+        return HttpResponse.json(mockExpense(Number(params.expenseId))!)
+      }),
+    )
+    await row(w, '숙소 3박').trigger('click')
+    await row(w, '숙소 3박').trigger('click')
+    expect(row(w, '숙소 3박').attributes('aria-busy')).toBe('true')
+    hold.resolve()
+    await flushPromises()
+    expect(asked).toEqual([4])
+    expect(row(w, '숙소 3박').attributes('aria-busy')).toBeUndefined()
+  })
+
   it('보내는 동안은 저장과 지출 삭제를 다시 누를 수 없다', async () => {
     const hold = deferred()
     const sent = updateIs(async () => {

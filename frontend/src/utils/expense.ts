@@ -4,6 +4,7 @@ import { withObjectParticle } from './josa'
 import { formatWon } from './settlement'
 
 type Expense = components['schemas']['ExpenseResponse']
+type ExpenseConflictLatest = NonNullable<components['schemas']['ExpenseConflictResponse']['latest']>
 
 /** 지출 금액 범위(S11). 1원부터 1억 원까지의 정수. */
 export const MIN_AMOUNT_WON = 1
@@ -115,7 +116,7 @@ export function deleteExpenseBody(expense: Pick<Expense, 'title' | 'amountWon' |
  * 지출 버전 충돌(409 `EXPENSE_VERSION_CONFLICT`)의 최신 지출. 아니면 null.
  * 이 code는 명세의 `ExpenseConflict` 응답(지출 수정)에만 오고 그때 `latest`는 지출이다.
  */
-export function expenseConflictLatest(error: unknown): Expense | null {
+export function expenseConflictLatest(error: unknown): ExpenseConflictLatest | null {
   if (!(error instanceof ApiError) || error.code !== 'EXPENSE_VERSION_CONFLICT') return null
-  return (error.latest as Expense | undefined) ?? null
+  return (error.latest as ExpenseConflictLatest | undefined) ?? null
 }

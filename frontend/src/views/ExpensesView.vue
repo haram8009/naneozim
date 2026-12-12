@@ -44,7 +44,8 @@ const detail = ref<components['schemas']['ExpenseResponse'] | null>(null)
 const notice = ref<string | null>(null)
 /** 지출 삭제 확인 시트가 열렸는지. 그동안 상세는 가려 두고 고치던 값은 남긴다. */
 const confirming = ref(false)
-const opening = ref(false)
+/** 상세를 불러오는 중인 지출. 그동안 그 줄을 바쁨으로 알리고 다른 줄도 막는다. */
+const opening = ref<number | null>(null)
 const saving = ref(false)
 let opener: HTMLElement | null = null
 const sheetOpen = computed(() => adding.value !== null || detail.value !== null)
@@ -66,6 +67,9 @@ async function returnFocus() {
 }
 
 const isGone = (error: unknown) => error instanceof ApiError && error.code === 'EXPENSE_NOT_FOUND'
+/** 동시 수정 충돌 안내(Figma 1122:10012). 고친 사람은 응답에 없어 '다른 사람'으로 쓴다(NT73). */
+const CONFLICT_NOTICE =
+  '다른 사람이 먼저 수정했어요. 최신 내용으로 바꿨으니 확인하고 다시 저장해 주세요.'
 
 function openAdd(event: Event) {
   if (!members.value || me.value === null) return
@@ -99,9 +103,9 @@ async function add(fields: ExpenseFields) {
 }
 
 async function openDetail(event: Event, expenseId: number) {
-  if (opening.value || !members.value) return
+  if (opening.value !== null || !members.value) return
   opener = event.currentTarget as HTMLElement
-  opening.value = true
+  opening.value = expenseId
   const trip = tripId.value
   try {
     const expense = await call(
@@ -113,10 +117,11 @@ async function openDetail(event: Event, expenseId: number) {
     notice.value = null
     detail.value = expense
   } catch (error) {
+    if (trip !== tripId.value) return
     handleError(error)
     if (isGone(error)) await reload()
   } finally {
-    opening.value = false
+    opening.value = null
   }
 }
 
@@ -129,21 +134,25 @@ async function closeDetail() {
 async function save(fields: ExpenseFields) {
   const expense = detail.value
   if (expense === null || saving.value) return
+  const trip = tripId.value
   saving.value = true
   try {
     await call(
       api.PATCH('/trips/{tripId}/expenses/{expenseId}', {
-        params: { path: { tripId: tripId.value, expenseId: expense.id } },
+        params: { path: { tripId: trip, expenseId: expense.id } },
         body: { version: expense.version, ...fields },
       }),
     )
+    if (trip !== tripId.value) return
     await reload()
     await closeDetail()
   } catch (error) {
+    // 다른 방으로 옮긴 뒤 온 결과는 시트·토스트에 반영하지 않는다(log 12/12 '짐 편집 대상 전환'과 같다).
+    if (trip !== tripId.value) return
     const latest = expenseConflictLatest(error)
-    if (latest && error instanceof ApiError) {
+    if (latest) {
       detail.value = latest
-      notice.value = `${error.message} 최신 내용으로 바꿨으니 확인하고 다시 저장해 주세요.`
+      notice.value = CONFLICT_NOTICE
       return
     }
     handleError(error)
@@ -165,16 +174,19 @@ async function cancelDelete() {
 async function remove() {
   const expense = detail.value
   if (expense === null || saving.value) return
+  const trip = tripId.value
   saving.value = true
   try {
     await call(
       api.DELETE('/trips/{tripId}/expenses/{expenseId}', {
-        params: { path: { tripId: tripId.value, expenseId: expense.id } },
+        params: { path: { tripId: trip, expenseId: expense.id } },
       }),
     )
+    if (trip !== tripId.value) return
     await reload()
     await closeDetail()
   } catch (error) {
+    if (trip !== tripId.value) return
     handleError(error)
     if (isGone(error)) {
       await reload()
@@ -235,6 +247,7 @@ async function remove() {
             <button
               type="button"
               class="flex min-h-16 w-full items-center gap-3 py-3 text-left"
+              :aria-busy="opening === expense.id ? 'true' : undefined"
               @click="openDetail($event, expense.id)"
             >
               <span class="flex size-11 shrink-0 items-center justify-center rounded-md bg-surface">
