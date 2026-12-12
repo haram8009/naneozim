@@ -330,7 +330,7 @@ naneozim에서 정한 것을 날짜순으로 모은 곳이다. **제품·화면 
 
 | 항목 | 결정 | 반영한 곳 |
 |---|---|---|
-| 여러 쿼리로 만드는 응답의 읽기 기준 | 여러 쿼리로 한 응답을 만드는 읽기는 읽기 전용 `REPEATABLE READ` 한 스냅샷에서 읽는다(홈, 내 짐, 다른 멤버의 짐, 정산). 읽고 쓰는 트랜잭션은 격리 수준을 올리지 않고 행 잠금 순서로 맞춘다. PostgreSQL은 `REPEATABLE READ`에서 잠금을 기다린 행이 바뀌면 직렬화 오류(500)를 낸다. 확정은 그래서 READ COMMITTED이고, 멤버 행 잠금은 `FOR UPDATE`로 둔다: 내 개인 짐이 되는 분류 바꾸기의 FK 검사(`KEY SHARE`)가 이 잠금을 기다려 검사 중에 목록이 바뀌지 않는다. 반입 미리보기(`GET …/me/carriage-preview`)도 같다(#172) | `backend/CLAUDE.md`, `Confirmation`, `ConfirmationLockTest`, GitHub #154, #172 |
+| 여러 쿼리로 만드는 응답의 읽기 기준 | 여러 쿼리로 한 응답을 만드는 읽기는 읽기 전용 `REPEATABLE READ` 한 스냅샷에서 읽는다(홈, 내 짐, 다른 멤버의 짐, 정산, 반입 미리보기). 읽고 쓰는 트랜잭션은 격리 수준을 올리지 않고 행 잠금 순서로 맞춘다. PostgreSQL은 `REPEATABLE READ`에서 잠금을 기다린 행이 바뀌면 직렬화 오류(500)를 낸다. 확정은 그래서 READ COMMITTED이고, 멤버 행 잠금은 `FOR UPDATE`로 둔다: 내 개인 짐이 되는 분류 바꾸기의 FK 검사(`KEY SHARE`)가 이 잠금을 기다려 검사 중에 목록이 바뀌지 않는다. | `backend/CLAUDE.md`, `Confirmation`, `ConfirmationLockTest`, GitHub #154, #172 |
 | 정산 결과가 없을 때 | `settlement = null`이면 경비 화면에서 내 차액 카드·송금 목록·'정산 자세히'를 숨기고, 화면을 열 때 토스트 "정산을 계산하지 못했어요. 잠시 뒤 다시 열어 주세요."를 띄운다. 지출 목록과 여행 금액은 그대로 보인다 | GitHub #37 |
 | 카카오 로그인 뒤 여행방 만들기 | 만들기 화면으로 돌아오면 같은 탭에 저장한 목적지, 노선(국내·국제), 출발일·종료일, 방장 이름을 폼에 채운다. 로그인 성공 후 사용자가 '만들기'를 다시 누르면 생성 요청을 보낸다. 로그인 취소·실패와 생성 실패에는 초안을 유지하고, `POST /trips`의 생성 성공 응답(201)을 받으면 지운다 | [#151](https://github.com/haram8009/naneozim/issues/151) · [S3](../product/stories.md#story-3-미리보기에서-이름을-입력하고-참여하기) · [화면 흐름](../design/flows.md#다시-들어오기) · [NT80](../product/test-scenarios.md#방과-참여) |
 | 여행방 홈의 방문 기록 실패 | 홈 조회가 성공하면 방문 기록 POST의 응답을 기다리지 않고 홈을 보여 준다. 방문 기록만 실패하면 토스트나 화면 이동 없이 홈을 계속 쓸 수 있다. 이때 사이트 주소로 다시 들어가면 이전에 기록된 방이 열릴 수 있다 | [#153](https://github.com/haram8009/naneozim/issues/153) · [NT75](../product/test-scenarios.md) |
