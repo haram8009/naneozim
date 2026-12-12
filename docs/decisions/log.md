@@ -310,6 +310,9 @@ naneozim에서 정한 것을 날짜순으로 모은 곳이다. **제품·화면 
 | 자기 이름이 든 담당 충돌 message | 공용 짐 체크·담당자 정하기의 409에서 지금 담당자가 부른 사람 자신이면 이름을 넣지 않고 "다른 멤버가 먼저 바꿨어요."를 쓴다 | [api.md](../plan/api.md), `SharedItemAssigner`, GitHub #21 |
 | 공용 짐 체크 세부 | `POST …/items/{id}/check` 매핑은 #32가 하나로 만들고, 공용 짐이면 #21의 `SharedItemAssigner.check`를 부른다. NT76·NT77의 HTTP 동시 요청 테스트는 주소가 붙을 때 #32에서 다시 돌린다. 미정인 공용 짐의 체크 해제는 바꾸지 않고 200. 공용 짐에 `version`이 없으면 400 `INVALID_INPUT`(명세의 400은 #32가 더한다) | `SharedItemAssigner`, GitHub #21, #32 |
 | 초대 링크 주소 | `inviteUrl`은 `PUBLIC_ORIGIN` + `/invites/{token}`(프론트 미리보기 경로). 설정 이름은 `app.public-origin`이고 배포는 infra `.env`의 `PUBLIC_ORIGIN` 하나를 같이 쓴다 | `InviteLinks`, `application.properties`, `infra/docker-compose.yml`, GitHub #24 |
+| 반입 규칙 12/18 품목 (SP3) | 10개: 보조배터리(위탁 금지, 기내·몸 1인 2개), 전자담배(위탁 금지), 라이터(위탁 금지, 기내·몸 1인 1개), 부탄가스(모두 금지), 샴푸·선크림·손소독제(위탁 허용, 기내·몸은 용량에 따라 다름 → 확인 필요), 공구(기내·몸은 총길이 10cm 이하), 가위(기내·몸은 날 6cm 이하), 칼(기내·몸 금지). 국내·국제 같은 규칙. 출처는 항공사·공항 공식 안내, 기준일은 확인한 날(2026-12-12) | `V9__carriage_rule.sql`, GitHub #30 |
+| 개수 제한을 넘는 짐 | 같은 품목(별칭 포함) 수량 합계가 규칙의 개수를 넘으면 그 위치는 `FORBIDDEN`, 넘지 않으면 `LIMITED` | api.md, GitHub #30 |
+| 무게 초과 경고 | 기내·위탁이 둘 다 넘어도 `OVERWEIGHT`는 하나만 준다. 얼마나 넘는지는 `bag.cabinOverG`·`checkedOverG`로 그린다 | api.md, GitHub #30 |
 
 ## 기술 결정 (ADR)
 
