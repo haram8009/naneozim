@@ -140,12 +140,53 @@ class JoinTripApiTest {
         .containsExactlyInAnyOrder("201", "MEMBER_NAME_DUPLICATE");
   }
 
+  @Test
+  @DisplayName("같은 사람이 같은 링크로 동시에 두 번 참여하면 멤버 하나와 기본 목록 한 벌만 생긴다")
+  void 같은_사람이_동시에_두_번_참여하면_멤버_하나와_기본_목록_한_벌만_생긴다() throws Exception {
+    Cookie minji = login();
+    String[] names = {"민지", "민지2"};
+    List<MockHttpServletResponse> responses = joinAtOnce(List.of(minji, minji), names);
+
+    assertThat(responses)
+        .extracting(MockHttpServletResponse::getStatus)
+        .containsExactlyInAnyOrder(201, 200);
+    List<Long> memberIds = new ArrayList<>();
+    for (MockHttpServletResponse response : responses) {
+      memberIds.add(
+          ((Number) JsonPath.read(response.getContentAsString(), "$.memberId")).longValue());
+    }
+    long memberId = memberIds.get(0);
+    assertThat(memberIds).containsOnly(memberId);
+    assertThat(activeMembers()).isEqualTo(2);
+    // 이름은 201을 받은 요청의 값이다. 200은 이미 멤버라 이름을 보지 않는다(NT12)
+    String winner = names[responses.get(0).getStatus() == 201 ? 0 : 1];
+    assertThat(jdbc.queryForObject("select name from member where id = ?", String.class, memberId))
+        .isEqualTo(winner);
+    assertThat(count("select count(*) from required_item_state where member_id = ?", memberId))
+        .isEqualTo(count("select count(*) from item where trip_id = ? and category = 'REQUIRED'"));
+    long once = joinedMemberId(join(login(), "수아").andExpect(status().isCreated()));
+    assertThat(personalItems(memberId)).isPositive().isEqualTo(personalItems(once));
+  }
+
   /** 새 사람마다 이름 하나로 동시에 참여한다. 성공은 상태 코드, 실패는 오류 code. */
   private List<String> concurrentJoins(String... names) throws Exception {
     List<Cookie> people = new ArrayList<>();
     for (String ignored : names) {
       people.add(login());
     }
+    List<String> outcomes = new ArrayList<>();
+    for (MockHttpServletResponse response : joinAtOnce(people, names)) {
+      outcomes.add(
+          response.getStatus() < 300
+              ? String.valueOf(response.getStatus())
+              : JsonPath.read(response.getContentAsString(), "$.code"));
+    }
+    return outcomes;
+  }
+
+  /** people[i]가 names[i]로 한꺼번에 참여한다. 응답은 보낸 순서대로. */
+  private List<MockHttpServletResponse> joinAtOnce(List<Cookie> people, String... names)
+      throws Exception {
     CountDownLatch start = new CountDownLatch(1);
     ExecutorService pool = Executors.newFixedThreadPool(names.length);
     try {
@@ -161,15 +202,11 @@ class JoinTripApiTest {
                 }));
       }
       start.countDown();
-      List<String> outcomes = new ArrayList<>();
+      List<MockHttpServletResponse> responses = new ArrayList<>();
       for (Future<MockHttpServletResponse> result : results) {
-        MockHttpServletResponse response = result.get(20, TimeUnit.SECONDS);
-        outcomes.add(
-            response.getStatus() < 300
-                ? String.valueOf(response.getStatus())
-                : JsonPath.read(response.getContentAsString(), "$.code"));
+        responses.add(result.get(20, TimeUnit.SECONDS));
       }
-      return outcomes;
+      return responses;
     } finally {
       pool.shutdownNow();
     }
