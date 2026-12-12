@@ -66,7 +66,7 @@ describe('여행방 홈 초대', () => {
     expect(button(w, '동행자 초대하기')).toBeUndefined()
   })
 
-  it('나 혼자인 방이면 공용 짐 아래에 동행자 초대하기를 둔다', async () => {
+  it('나 혼자인 방이면 동행자 초대하기를 둔다', async () => {
     aloneHome()
     const w = await open()
     expect(button(w, '동행자 초대하기')).toBeDefined()
@@ -214,6 +214,42 @@ describe('여행방 홈 초대', () => {
     await flushPromises()
     expect(document.body.textContent).toContain('여행방을 찾을 수 없어요.')
     await vi.waitFor(() => expect(router.currentRoute.value.name).not.toBe('trip-home'))
+    expect(writeText).not.toHaveBeenCalled()
+  })
+  it('링크를 다시 받는 동안 또 누르면 한 번만 부르고 한 번만 복사한다', async () => {
+    let calls = 0
+    server.use(
+      http.get('*/api/trips/:tripId/invite', () => {
+        calls += 1
+        if (calls === 1)
+          return HttpResponse.json(
+            { code: 'INTERNAL_ERROR', message: '잠시 후 다시 시도해 주세요.' },
+            { status: 500 },
+          )
+        return HttpResponse.json({ inviteUrl: INVITE_URL })
+      }),
+    )
+    const w = await open()
+    void button(w, '초대')!.trigger('click')
+    void button(w, '초대')!.trigger('click')
+    await flushPromises()
+    expect(calls).toBe(2)
+    expect(writeText).toHaveBeenCalledTimes(1)
+  })
+
+  it('누를 때 받은 링크 요청도 실패하면 서버 문구를 띄우고 복사하지 않는다', async () => {
+    server.use(
+      http.get('*/api/trips/:tripId/invite', () =>
+        HttpResponse.json(
+          { code: 'INTERNAL_ERROR', message: '잠시 후 다시 시도해 주세요.' },
+          { status: 500 },
+        ),
+      ),
+    )
+    const w = await open()
+    await button(w, '초대')!.trigger('click')
+    await flushPromises()
+    expect(document.body.textContent).toContain('잠시 후 다시 시도해 주세요.')
     expect(writeText).not.toHaveBeenCalled()
   })
 })

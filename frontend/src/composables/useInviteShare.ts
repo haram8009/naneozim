@@ -16,7 +16,7 @@ export function useInviteShare(tripId: MaybeRefOrGetter<number>) {
   const toast = useToastStore()
   const handleError = useTripErrorHandler()
   const inviteUrl = ref<string | null>(null)
-  /** 공유 창이 열려 있는 동안. 다시 누르면 브라우저가 InvalidStateError를 던지므로 무시한다. */
+  /** 링크를 받고 공유 창을 열거나 복사하는 동안. 공유 창은 다시 열면 InvalidStateError를 던지므로 다시 누른 것은 무시한다. */
   let sharing = false
 
   const fetchUrl = (id: number) =>
@@ -41,6 +41,15 @@ export function useInviteShare(tripId: MaybeRefOrGetter<number>) {
 
   async function share(trip: Trip) {
     if (sharing) return
+    sharing = true
+    try {
+      await send(trip)
+    } finally {
+      sharing = false
+    }
+  }
+
+  async function send(trip: Trip) {
     let url = inviteUrl.value
     if (url === null) {
       const id = toValue(tripId)
@@ -53,14 +62,11 @@ export function useInviteShare(tripId: MaybeRefOrGetter<number>) {
     }
     if (typeof navigator.share === 'function') {
       const text = `${trip.destination} 여행 · ${formatTripDates(trip.startDate, trip.endDate)}`
-      sharing = true
       try {
         return await navigator.share({ text, url })
       } catch (error) {
         // 사용자가 닫은 것. 그 밖(열 수 없음 등)은 복사로 넘어간다.
         if (error instanceof DOMException && error.name === 'AbortError') return
-      } finally {
-        sharing = false
       }
     }
     try {
