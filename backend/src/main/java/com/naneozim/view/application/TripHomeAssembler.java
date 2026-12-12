@@ -1,5 +1,10 @@
 package com.naneozim.view.application;
 
+import com.naneozim.carriage.application.BagStatuses;
+import com.naneozim.carriage.application.BagStatuses.BagStatus;
+import com.naneozim.expense.application.ExpenseQuery;
+import com.naneozim.item.application.PackingProgress;
+import com.naneozim.item.application.PackingProgress.MemberProgress;
 import com.naneozim.member.application.Membership;
 import com.naneozim.member.domain.MemberRepository;
 import com.naneozim.trip.domain.Trip;
@@ -12,12 +17,14 @@ import com.naneozim.view.api.TripHomeResponse.TripSummary;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Map;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * 여행방 홈 조립기(ADR 0004, api.md GET /trips/{t}). 멤버 카드의 준비 줄(#32), 가방 남은 정도(#28), 여행 금액(#36), 공용 짐과 그
- * 진행률(담당·구매 묶음의 홈 덧붙임)은 그 이슈에서 채우고, 그 전에는 명세의 필수 키를 비어 있는 값으로 둔다.
+ * 여행방 홈 조립기(ADR 0004, api.md GET /trips/{t}). 멤버 카드의 진행률·필수 미체크(S8), 가방 남은 정도(S18), 여행 금액(S11)은 각
+ * 패키지의 조회를 부른다. 공용 짐과 그 진행률(담당·구매 묶음의 홈 덧붙임)은 그 이슈에서 채우고, 그 전에는 명세의 필수 키를 비어 있는 값으로 둔다.
  */
 @Service
 public class TripHomeAssembler {
@@ -27,34 +34,55 @@ public class TripHomeAssembler {
 
   private static final Progress NO_PROGRESS = new Progress(0, 0);
 
+  private static final MemberProgress NO_ITEMS = new MemberProgress(0, 0, false);
+
+  private static final BagStatus NO_BAG = new BagStatus(null, null);
+
   private final Membership membership;
   private final TripRepository trips;
   private final MemberRepository members;
+  private final PackingProgress progress;
+  private final BagStatuses bags;
+  private final ExpenseQuery expenses;
 
-  TripHomeAssembler(Membership membership, TripRepository trips, MemberRepository members) {
+  TripHomeAssembler(
+      Membership membership,
+      TripRepository trips,
+      MemberRepository members,
+      PackingProgress progress,
+      BagStatuses bags,
+      ExpenseQuery expenses) {
     this.membership = membership;
     this.trips = trips;
     this.members = members;
+    this.progress = progress;
+    this.bags = bags;
+    this.expenses = expenses;
   }
 
-  @Transactional(readOnly = true)
+  /** 멤버 목록과 멤버별 조회를 한 스냅샷에서 읽어, 그 사이 참여·나감이 있어도 카드와 값이 어긋나지 않게 한다. */
+  @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
   public TripHomeResponse assemble(long tripId, long userId) {
     long viewerId = membership.requireMemberId(tripId, userId);
     Trip trip = trips.getReferenceById(tripId);
     long hostId = trip.getHostMemberId() == null ? -1 : trip.getHostMemberId();
+    Map<Long, MemberProgress> progressByMember = progress.forTrip(tripId);
+    Map<Long, BagStatus> bagByMember = bags.byMember(tripId);
 
     List<HomeMember> memberCards =
         members.findByTripIdAndLeftAtIsNullOrderByJoinedAtAscIdAsc(tripId).stream()
             .map(
-                m ->
-                    new HomeMember(
-                        m.getId(),
-                        m.getName(),
-                        m.getId() == hostId,
-                        NO_PROGRESS,
-                        false,
-                        m.isConfirmed(),
-                        null))
+                m -> {
+                  MemberProgress p = progressByMember.getOrDefault(m.getId(), NO_ITEMS);
+                  return new HomeMember(
+                      m.getId(),
+                      m.getName(),
+                      m.getId() == hostId,
+                      new Progress(p.checkedCount(), p.totalCount()),
+                      p.hasUncheckedRequired(),
+                      m.isConfirmed(),
+                      bagByMember.getOrDefault(m.getId(), NO_BAG).remainingPercent());
+                })
             .toList();
 
     return new TripHomeResponse(
@@ -69,6 +97,6 @@ public class TripHomeAssembler {
         memberCards,
         List.of(),
         NO_PROGRESS,
-        0);
+        expenses.tripAmountWon(tripId));
   }
 }
