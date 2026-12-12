@@ -216,6 +216,48 @@ export const mockInvitePreview = {
   joinedTripId: null,
 } satisfies components['schemas']['InvitePreviewResponse']
 
+/**
+ * 저장 전 반입 판정. 보조배터리는 SP3 규칙(위탁 금지, 기내·몸 조건부), 기본 목록에 있을 법한 이름은 검사 불필요,
+ * 그 밖의 이름은 규칙에 없는 짐(확인 필요, 예상 무게 없음)으로 돌려준다.
+ */
+export function mockCarriagePreview(name: string) {
+  const source = {
+    sourceUrl:
+      'https://www.jejuair.net/ko/customerServiceCenter/noticeDetail.do?billboardNo=0000000704',
+    effectiveDate: '2026-12-12',
+  }
+  const limited = {
+    result: 'LIMITED',
+    note: '1인 2개, 160Wh 이하. 기내에서 충전·사용 금지',
+    ...source,
+  } as const
+  if (name.includes('보조배터리')) {
+    return {
+      catalogMatched: true,
+      estimatedWeightG: 200,
+      restricted: true,
+      carriage: {
+        CABIN: limited,
+        ON_BODY: limited,
+        CHECKED: { result: 'FORBIDDEN', note: '위탁 수하물에 넣을 수 없어요', ...source },
+      },
+    } satisfies components['schemas']['CarriagePreviewResponse']
+  }
+  const known = ['옷', '세면', '충전기', '운동화', '카메라'].some((word) => name.includes(word))
+  const verdict = {
+    result: known ? 'NOT_REQUIRED' : 'NEEDS_REVIEW',
+    note: null,
+    sourceUrl: null,
+    effectiveDate: null,
+  } as const
+  return {
+    catalogMatched: known,
+    estimatedWeightG: known ? 500 : null,
+    restricted: false,
+    carriage: { CABIN: verdict, CHECKED: verdict, ON_BODY: verdict },
+  } satisfies components['schemas']['CarriagePreviewResponse']
+}
+
 export const handlers = [
   http.get('*/api/me', () => HttpResponse.json(mockMe)),
   // 이름 입력: 이미 참여한 사람은 홈 예시의 앞 세 명.
@@ -279,6 +321,9 @@ export const handlers = [
         { status: 201 },
       )
     },
+  ),
+  http.get('*/api/trips/:tripId/me/carriage-preview', ({ request }) =>
+    HttpResponse.json(mockCarriagePreview(new URL(request.url).searchParams.get('name') ?? '')),
   ),
   // 다른 멤버의 짐: 홈의 멤버가 아니면(나간 멤버 등) 404 NOT_FOUND(log 12/11 '다른 멤버의 짐 · 없는 멤버').
   http.get('*/api/trips/:tripId/members/:memberId/items', ({ params }) => {
