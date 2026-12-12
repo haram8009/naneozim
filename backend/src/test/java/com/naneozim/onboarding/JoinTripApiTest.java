@@ -12,7 +12,6 @@ import com.naneozim.support.IntegrationTest;
 import com.naneozim.support.Sessions;
 import com.naneozim.support.TripFixtures;
 import jakarta.servlet.http.Cookie;
-import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
@@ -75,21 +74,17 @@ class JoinTripApiTest {
     Cookie minji = login();
     long memberId = joinedMemberId(join(minji, " 민지 ").andExpect(status().isCreated()));
 
-    assertThat(jdbc.queryForMap("select name, trip_id from member where id = ?", memberId))
-        .containsEntry("name", "민지")
-        .containsEntry("trip_id", tripId);
     assertThat(
-            jdbc.queryForObject(
-                "select last_opened_at from member where id = ?", Instant.class, memberId))
-        .isNotNull();
+            jdbc.queryForMap(
+                "select name, trip_id, last_opened_at is not null as opened from member where id = ?",
+                memberId))
+        .containsEntry("name", "민지")
+        .containsEntry("trip_id", tripId)
+        .containsEntry("opened", true);
     assertThat(count("select count(*) from required_item_state where member_id = ?", memberId))
         .isPositive()
         .isEqualTo(count("select count(*) from item where trip_id = ? and category = 'REQUIRED'"));
-    assertThat(
-            count(
-                "select count(*) from item where category = 'PERSONAL' and owner_member_id = ?",
-                memberId))
-        .isPositive();
+    assertThat(personalItems(memberId)).isPositive();
 
     // NT12 이미 멤버면 이름을 검사하지 않고 같은 응답을 200으로 준다
     join(minji, "하람")
@@ -108,12 +103,7 @@ class JoinTripApiTest {
           .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
           .andExpect(jsonPath("$.message").value("이름은 1~10자로 써 주세요."));
     }
-    mvc.perform(
-            post("/invites/{token}/join", token)
-                .cookie(minji)
-                .with(csrf())
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{}"))
+    send(minji, token, "{}")
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
     for (String name : new String[] {"하람", " 하람 "}) {
@@ -190,10 +180,7 @@ class JoinTripApiTest {
   void 나간_멤버는_같은_행으로_다시_참여한다() throws Exception {
     Cookie minji = login();
     long memberId = joinedMemberId(join(minji, "민지"));
-    long personal =
-        count(
-            "select count(*) from item where owner_member_id = ? and category = 'PERSONAL'",
-            memberId);
+    long personal = personalItems(memberId);
     jdbc.update("update member set left_at = now(), confirmed_at = now() where id = ?", memberId);
     // 나간 동안 생긴 필수 짐: 다시 참여하면 값 행이 생긴다
     jdbc.update(
@@ -214,11 +201,7 @@ class JoinTripApiTest {
         .containsEntry("name", "민지2")
         .containsEntry("left_at", null)
         .containsEntry("confirmed_at", null);
-    assertThat(
-            count(
-                "select count(*) from item where owner_member_id = ? and category = 'PERSONAL'",
-                memberId))
-        .isEqualTo(personal);
+    assertThat(personalItems(memberId)).isEqualTo(personal);
     assertThat(count("select count(*) from required_item_state where member_id = ?", memberId))
         .isEqualTo(count("select count(*) from item where trip_id = ? and category = 'REQUIRED'"));
   }
@@ -226,19 +209,10 @@ class JoinTripApiTest {
   @Test
   @DisplayName("열 수 없는 토큰은 404, 로그인하지 않으면 401이다")
   void 참여의_404와_401() throws Exception {
-    mvc.perform(
-            post("/invites/{token}/join", "nope")
-                .cookie(login())
-                .with(csrf())
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"name\":\"민지\"}"))
+    send(login(), "nope", "{\"name\":\"민지\"}")
         .andExpect(status().isNotFound())
         .andExpect(jsonPath("$.code").value("INVITE_NOT_FOUND"));
-    mvc.perform(
-            post("/invites/{token}/join", token)
-                .with(csrf())
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"name\":\"민지\"}"))
+    send(null, token, "{\"name\":\"민지\"}")
         .andExpect(status().isUnauthorized())
         .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
   }
@@ -248,12 +222,17 @@ class JoinTripApiTest {
   }
 
   private ResultActions join(Cookie person, String name) throws Exception {
-    return mvc.perform(
-        post("/invites/{token}/join", token)
-            .cookie(person)
+    return send(person, token, "{\"name\":\"%s\"}".formatted(name));
+  }
+
+  /** person이 null이면 로그인하지 않고 보낸다. */
+  private ResultActions send(Cookie person, String inviteToken, String json) throws Exception {
+    var request =
+        post("/invites/{token}/join", inviteToken)
             .with(csrf())
             .contentType(MediaType.APPLICATION_JSON)
-            .content("{\"name\":\"%s\"}".formatted(name)));
+            .content(json);
+    return mvc.perform(person == null ? request : request.cookie(person));
   }
 
   private static long joinedMemberId(ResultActions result) throws Exception {
@@ -266,6 +245,11 @@ class JoinTripApiTest {
     for (String name : names) {
       fixtures.member(tripId, fixtures.user(KAKAO_IDS.incrementAndGet()), name, null);
     }
+  }
+
+  private int personalItems(long memberId) {
+    return count(
+        "select count(*) from item where category = 'PERSONAL' and owner_member_id = ?", memberId);
   }
 
   private int activeMembers() {
