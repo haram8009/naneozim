@@ -24,7 +24,7 @@ import org.springframework.test.web.servlet.ResultActions;
 @IntegrationTest
 class CreateTripApiTest {
 
-  private static final AtomicLong KAKAO_IDS = new AtomicLong(70_000);
+  private static final AtomicLong KAKAO_IDS = new AtomicLong(1_000_070_000);
   private static final LocalDate TODAY = LocalDate.now(ZoneId.of("Asia/Seoul"));
 
   @Autowired MockMvc mvc;
