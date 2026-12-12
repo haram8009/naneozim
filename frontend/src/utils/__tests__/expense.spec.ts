@@ -28,14 +28,20 @@ describe('shareSummary', () => {
 })
 
 describe('amountFromInput', () => {
-  it('숫자만 남겨 원 정수로 바꾼다', () => {
+  it('쉼표와 공백을 빼고 원 정수로 바꾼다', () => {
     expect(amountFromInput('100,000')).toBe(100000)
-    expect(amountFromInput('-1.5')).toBe(15)
+    expect(amountFromInput(' 1 000 ')).toBe(1000)
   })
 
-  it('숫자가 없으면 null이다', () => {
+  it('NT40 음수와 소수는 다른 금액으로 바꾸지 않고 거부한다', () => {
+    expect(amountFromInput('-1')).toBeUndefined()
+    expect(amountFromInput('1.5')).toBeUndefined()
+    expect(amountFromInput('-1.5')).toBeUndefined()
+  })
+
+  it('비어 있으면 null이다', () => {
     expect(amountFromInput('')).toBeNull()
-    expect(amountFromInput('원')).toBeNull()
+    expect(amountFromInput(' , ')).toBeNull()
   })
 })
 
@@ -79,6 +85,11 @@ describe('isDraftValid', () => {
     expect(isDraftValid({ ...draft, title: '   ' })).toBe(false)
     expect(isDraftValid({ ...draft, title: 'ㄱ'.repeat(21) })).toBe(false)
     expect(isDraftValid({ ...draft, title: ` ${'ㄱ'.repeat(20)} ` })).toBe(true)
+  })
+
+  it('항목 길이는 서버처럼 문자(코드 포인트)로 센다', () => {
+    expect(isDraftValid({ ...draft, title: '🍜'.repeat(20) })).toBe(true)
+    expect(isDraftValid({ ...draft, title: '🍜'.repeat(21) })).toBe(false)
   })
 })
 

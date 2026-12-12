@@ -1,16 +1,16 @@
+import type { components } from '@/api/schema'
+
 /** 지출 금액 범위(S11). 1원부터 1억 원까지의 정수. */
 export const MIN_AMOUNT_WON = 1
 export const MAX_AMOUNT_WON = 100_000_000
 /** 지출 항목은 앞뒤 공백을 지운 1~20자(log 12/04). */
 export const MAX_TITLE_LENGTH = 20
 
-/** 지출 추가·상세 폼의 값. 금액은 아직 넣지 않았으면 null. */
-export interface ExpenseDraft {
-  amountWon: number | null
-  title: string
-  payerMemberId: number
-  shareMemberIds: number[]
-}
+/** 지출 추가·상세 폼의 값. 지출 등록 요청에서 구매 지출 필드를 빼고, 금액은 아직 넣지 않았으면 null. */
+export type ExpenseDraft = Omit<
+  components['schemas']['CreateExpenseRequest'],
+  'amountWon' | 'itemId' | 'itemVersion'
+> & { amountWon: number | null }
 
 const won = new Intl.NumberFormat('ko-KR')
 
@@ -39,10 +39,14 @@ export function shareSummary(
   return left > 0 ? `${summary} (남는 ${formatWon(left)}원은 ${payerName})` : summary
 }
 
-/** 금액 칸의 글자에서 숫자만 남긴다. 음수 기호와 소수점은 받지 않는다(NT40). */
-export function amountFromInput(text: string): number | null {
-  const digits = text.replace(/\D/g, '')
-  return digits ? Number(digits) : null
+/**
+ * 금액 칸의 글자를 원 정수로 바꾼다. 쉼표와 공백은 뺀다. 비어 있으면 null.
+ * 음수 기호·소수점처럼 다른 글자가 있으면 다른 금액으로 바꾸지 않고 undefined로 거부한다(NT40).
+ */
+export function amountFromInput(text: string): number | null | undefined {
+  const digits = text.replace(/[\s,]/g, '')
+  if (!digits) return null
+  return /^\d+$/.test(digits) ? Number(digits) : undefined
 }
 
 /** 금액 칸 아래 오류(Figma 지출 추가 · 금액 오류 1122:9632). 아직 넣지 않았으면 없다. */
@@ -55,7 +59,8 @@ export function amountError(amountWon: number | null): string | null {
 
 /** 보낼 수 있는 폼인지. 금액 범위, 항목 1~20자, 나눌 사람 1명 이상(S11). */
 export function isDraftValid(draft: ExpenseDraft): boolean {
-  const title = draft.title.trim()
+  // 서버처럼 문자(코드 포인트)로 센다(ExpenseRules.title).
+  const title = [...draft.title.trim()]
   return (
     draft.amountWon !== null &&
     amountError(draft.amountWon) === null &&
