@@ -67,6 +67,7 @@ async function returnFocus() {
 }
 
 const isGone = (error: unknown) => error instanceof ApiError && error.code === 'EXPENSE_NOT_FOUND'
+const isForbidden = (error: unknown) => error instanceof ApiError && error.code === 'FORBIDDEN'
 /** 동시 수정 충돌 안내(Figma 1122:10012). 고친 사람은 응답에 없어 '다른 사람'으로 쓴다(NT73). */
 const CONFLICT_NOTICE =
   '다른 사람이 먼저 수정했어요. 최신 내용으로 바꿨으니 확인하고 다시 저장해 주세요.'
@@ -125,6 +126,23 @@ async function openDetail(event: Event, expenseId: number) {
   }
 }
 
+/**
+ * 권한이 바뀌어 거부되면(방장이 바뀐 뒤 등) 지출을 다시 불러 읽기 전용으로 바꾼다.
+ * 그사이 시트를 닫았거나 다른 방으로 옮겼으면 두지 않는다.
+ */
+async function refreshDetail(trip: number, expenseId: number) {
+  try {
+    const expense = await call(
+      api.GET('/trips/{tripId}/expenses/{expenseId}', {
+        params: { path: { tripId: trip, expenseId } },
+      }),
+    )
+    if (trip === tripId.value && detail.value?.id === expenseId) detail.value = expense
+  } catch {
+    // 거부 문구는 이미 띄웠다. 다시 부르지 못하면 지금 시트를 그대로 둔다.
+  }
+}
+
 async function closeDetail() {
   detail.value = null
   confirming.value = false
@@ -155,7 +173,9 @@ async function save(fields: ExpenseFields) {
       notice.value = CONFLICT_NOTICE
       return
     }
+    notice.value = null
     handleError(error)
+    if (isForbidden(error)) await refreshDetail(trip, expense.id)
     if (isGone(error)) {
       await reload()
       await closeDetail()
@@ -168,7 +188,11 @@ async function save(fields: ExpenseFields) {
 async function cancelDelete() {
   confirming.value = false
   await nextTick()
-  document.querySelector<HTMLElement>('[data-delete-expense]')?.focus()
+  // 읽기 전용으로 바뀌어 '지출 삭제'가 없으면 시트 제목으로.
+  ;(
+    document.querySelector<HTMLElement>('[data-delete-expense]') ??
+    document.querySelector<HTMLElement>('[role="dialog"] h2[tabindex]')
+  )?.focus()
 }
 
 async function remove() {
@@ -192,6 +216,7 @@ async function remove() {
       await reload()
       await closeDetail()
     } else {
+      if (isForbidden(error)) await refreshDetail(trip, expense.id)
       // 상세의 '지출 삭제'가 풀린 뒤에 포커스를 줄 수 있다.
       saving.value = false
       await cancelDelete()
@@ -246,7 +271,7 @@ async function remove() {
           >
             <button
               type="button"
-              class="flex min-h-16 w-full items-center gap-3 py-3 text-left"
+              class="flex min-h-16 w-full items-center gap-3 py-3 text-left aria-busy:opacity-50"
               :aria-busy="opening === expense.id ? 'true' : undefined"
               @click="openDetail($event, expense.id)"
             >

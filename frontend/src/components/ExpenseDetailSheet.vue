@@ -89,6 +89,7 @@ function save() {
         <p
           v-if="!expense.canEdit"
           data-readonly-notice
+          :data-flashing="flashing ? 'true' : undefined"
           class="mt-6 text-14 break-keep transition-colors"
           :class="flashing ? 'font-bold text-ink' : 'text-muted'"
         >

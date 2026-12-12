@@ -221,20 +221,48 @@ describe('지출 상세', () => {
     expect(hasButton(w, '저장')).toBe(false)
 
     await field(w, '금액').trigger('keydown', { key: '1' })
-    expect(sheet.find('[data-readonly-notice]').classes()).toContain('text-ink')
+    expect(sheet.get('[data-readonly-notice]').attributes('data-flashing')).toBe('true')
     expect(sent).toEqual([])
   })
 
-  it('저장하다 권한이 없다고 거부되면 서버 문구를 띄우고 시트와 입력값을 둔다', async () => {
+  it('저장하다 권한이 없다고 거부되면 서버 문구를 띄우고 지출을 다시 불러 읽기 전용으로 바꾼다', async () => {
     updateIs(() => error(403, 'FORBIDDEN', '등록한 사람과 방장만 고칠 수 있어요.'))
+    let canEdit = true
+    const { w } = await open((id) => ({ ...mockExpense(id)!, canEdit }))
+    await row(w, '숙소 3박').trigger('click')
+    await flushPromises()
+    await field(w, '금액').setValue('900000')
+    canEdit = false
+    await button(w, '저장').trigger('click')
+    await flushPromises()
+    expect(w.get('[role="status"]').text()).toBe('등록한 사람과 방장만 고칠 수 있어요.')
+    expect(dialog(w, '지출 상세')!.text()).toContain('시온 님이 등록한 지출이에요.')
+    expect(field(w, '금액').element.value).toBe('880,000')
+    expect(hasButton(w, '저장')).toBe(false)
+  })
+
+  it('충돌 뒤 다시 저장하다 다른 이유로 거부되면 충돌 안내를 지운다', async () => {
+    updateIs((n) =>
+      n === 0
+        ? HttpResponse.json(
+            {
+              code: 'EXPENSE_VERSION_CONFLICT',
+              message: '다른 사람이 먼저 수정했어요.',
+              latest: { ...mockExpense(4)!, version: 3 },
+            } satisfies components['schemas']['ExpenseConflictResponse'],
+            { status: 409 },
+          )
+        : error(400, 'INVALID_INPUT', '이 여행방 멤버만 고를 수 있어요.'),
+    )
     const { w } = await open()
     await row(w, '숙소 3박').trigger('click')
     await flushPromises()
     await field(w, '금액').setValue('900000')
     await button(w, '저장').trigger('click')
     await flushPromises()
-    expect(w.get('[role="status"]').text()).toBe('등록한 사람과 방장만 고칠 수 있어요.')
-    expect(field(w, '금액').element.value).toBe('900,000')
+    await button(w, '저장').trigger('click')
+    await flushPromises()
+    expect(dialog(w, '지출 상세')!.text()).not.toContain('먼저 수정했어요')
   })
 
   it('NT42 서버가 입력을 거부하면 서버 문구를 띄우고 시트와 입력값을 둔다', async () => {
