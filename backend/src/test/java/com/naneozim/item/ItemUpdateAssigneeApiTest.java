@@ -10,14 +10,20 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.naneozim.support.IntegrationTest;
 import com.naneozim.support.Sessions;
 import com.naneozim.support.TripFixtures;
+import jakarta.servlet.http.Cookie;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.Callable;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 // 공용 짐 수정에서 담당자를 함께 저장한다 (api.md 짐 PATCH, S6, GitHub #162). 모든 응답은 계약 검사가 openapi.yaml과 대조한다
 @IntegrationTest
@@ -30,8 +36,10 @@ class ItemUpdateAssigneeApiTest {
   long haram;
   long minji;
   long left;
+  long seoyeon;
   long kakaoHaram;
   long kakaoMinji;
+  long kakaoSeoyeon;
 
   @BeforeEach
   void setUp() {
@@ -39,8 +47,10 @@ class ItemUpdateAssigneeApiTest {
     trip = fixtures.trip();
     kakaoHaram = 80_000 + trip * 10 + 1;
     kakaoMinji = kakaoHaram + 1;
+    kakaoSeoyeon = kakaoHaram + 3;
     haram = fixtures.member(trip, fixtures.user(kakaoHaram), "하람", null);
     minji = fixtures.member(trip, fixtures.user(kakaoMinji), "민지", null);
+    seoyeon = fixtures.member(trip, fixtures.user(kakaoSeoyeon), "서연", null);
     left =
         fixtures.member(
             trip, fixtures.user(kakaoHaram + 2), "준호", null, Instant.parse("2026-12-01T00:00:00Z"));
@@ -151,6 +161,68 @@ class ItemUpdateAssigneeApiTest {
     update(kakaoHaram, required, "{\"version\":0,\"quantity\":2}")
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.quantity").value(2));
+  }
+
+  @Test
+  void 이름과_담당자를_함께_바꾸면_위치는_새_이름의_품목으로_계산한다() throws Exception {
+    long id = sharedItem();
+
+    // 부탄가스는 반입 규칙이 있는 품목이라 기본 위치가 비어 있다. 옛 이름(멀티탭)으로 계산하면 위탁이 된다
+    update(kakaoHaram, id, "{\"version\":0,\"name\":\"부탄가스\",\"assigneeMemberId\":" + minji + "}")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.assigneeMemberId").value(minji))
+        .andExpect(jsonPath("$.location").isEmpty());
+  }
+
+  @Test
+  @DisplayName("NT33·NT77 공용 짐 수정과 담당자 정하기와 미정인 짐 체크를 동시에 보내면 한 건만 성공한다(50회)")
+  void 공용_짐_수정과_담당자_정하기와_체크를_동시에_보내면_한_건만_성공한다() throws Exception {
+    Cookie h = Sessions.login(mvc, kakaoHaram);
+    Cookie m = Sessions.login(mvc, kakaoMinji);
+    Cookie s = Sessions.login(mvc, kakaoSeoyeon);
+    for (int round = 0; round < 50; round++) {
+      long id = sharedItem();
+      List<Callable<String>> calls = new ArrayList<>();
+      calls.add(
+          () ->
+              SharedItemAssigneeApiTest.result(
+                  send(
+                      h,
+                      patch("/trips/{t}/items/{id}", trip, id),
+                      "{\"version\":0,\"name\":\"멀티탭 3구\",\"assigneeMemberId\":" + haram + "}")));
+      calls.add(
+          () ->
+              SharedItemAssigneeApiTest.result(
+                  send(
+                      m,
+                      post("/trips/{t}/items/{id}/assignee", trip, id),
+                      "{\"version\":0,\"assigneeMemberId\":" + minji + "}")));
+      calls.add(
+          () ->
+              SharedItemAssigneeApiTest.result(
+                  send(
+                      s,
+                      post("/trips/{t}/items/{id}/check", trip, id),
+                      "{\"version\":0,\"checked\":true}")));
+      List<String> responses = SharedItemAssigneeApiTest.race(calls);
+
+      long winner =
+          jdbc.queryForObject("select assignee_member_id from item where id = ?", Long.class, id);
+      assertThat(responses).filteredOn(r -> r.startsWith("200 ")).hasSize(1);
+      assertThat(responses)
+          .filteredOn(r -> r.startsWith("409 "))
+          .hasSize(2)
+          .allMatch(r -> r.contains("\"latest\"") && r.contains("\"assigneeMemberId\":" + winner));
+      // 진 PATCH의 이름은 남지 않는다
+      String name = jdbc.queryForObject("select name from item where id = ?", String.class, id);
+      assertThat(name).isEqualTo(winner == haram ? "멀티탭 3구" : "멀티탭");
+    }
+  }
+
+  private ResultActions send(Cookie login, MockHttpServletRequestBuilder request, String body)
+      throws Exception {
+    return mvc.perform(
+        request.cookie(login).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(body));
   }
 
   private long sharedItem() throws Exception {
