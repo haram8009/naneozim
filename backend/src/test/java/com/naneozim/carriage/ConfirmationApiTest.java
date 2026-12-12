@@ -65,6 +65,8 @@ class ConfirmationApiTest {
   void 허용량을_정하지_않으면_확정할_수_없다() throws Exception {
     confirm()
         .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("CONFIRMATION_BLOCKED"))
+        .andExpect(jsonPath("$.message").value("확정하기 전에 고칠 짐이 있어요."))
         .andExpect(jsonPath("$.latest[0].type").value("BAGGAGE_MISSING"))
         .andExpect(jsonPath("$.latest[0].itemId").isEmpty());
   }
@@ -113,6 +115,8 @@ class ConfirmationApiTest {
     mvc.perform(delete("/trips/{t}/me/confirmation", other).cookie(haram).with(csrf()))
         .andExpect(status().isNotFound());
     mvc.perform(post("/trips/{t}/me/confirmation", trip).with(csrf()))
+        .andExpect(status().isUnauthorized());
+    mvc.perform(delete("/trips/{t}/me/confirmation", trip).with(csrf()))
         .andExpect(status().isUnauthorized());
   }
 
