@@ -50,7 +50,7 @@ public class SharedItemAssigner {
     if (Objects.equals(assignee, item.getAssigneeMemberId())) {
       return own(item);
     }
-    requireVersion(item, version, view);
+    requireVersion(item, version, me, view);
     item.assign(assignee);
     items.flush();
     return own(item);
@@ -70,7 +70,7 @@ public class SharedItemAssigner {
     if (version == null) {
       throw ApiException.of(ErrorCode.INVALID_INPUT);
     }
-    requireVersion(item, version, view);
+    requireVersion(item, version, me, view);
     Long assignee = item.getAssigneeMemberId();
     if (assignee == null) {
       if (!checked) {
@@ -115,13 +115,14 @@ public class SharedItemAssigner {
         .orElseThrow(() -> ApiException.of(ErrorCode.ITEM_NOT_FOUND));
   }
 
+  /** 담당자가 부른 사람 자신이면 '먼저 정해졌다'가 맞지 않으니 이름 없는 message를 쓴다. */
   private void requireVersion(
-      SharedItem item, long version, Function<OwnItem, ? extends Record> view) {
+      SharedItem item, long version, long me, Function<OwnItem, ? extends Record> view) {
     if (item.getVersion() == version) {
       return;
     }
     String name =
-        item.getAssigneeMemberId() == null
+        item.getAssigneeMemberId() == null || item.getAssigneeMemberId() == me
             ? null
             : jdbc.sql("select name from member where id = :id")
                 .param("id", item.getAssigneeMemberId())

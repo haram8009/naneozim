@@ -102,6 +102,29 @@ class SharedItemCheckTest {
   }
 
   @Test
+  void 담당자_본인이_오래된_version으로_체크하거나_정하면_이름_없는_409이다() throws Exception {
+    long id = sharedItem(haram);
+    jdbc.update("update item set version = 1 where id = ?", id);
+
+    assertThat(check(haram, id, true, 0L))
+        .isEqualTo(
+            new Outcome(
+                409,
+                "SHARED_ITEM_ASSIGNEE_CONFLICT",
+                "다른 멤버가 먼저 바꿨어요.",
+                new Seen(haram, false, 1)));
+    String assigned =
+        result(
+            mvc.perform(
+                post("/trips/{t}/items/{id}/assignee", trip, id)
+                    .cookie(logins.get(haram))
+                    .with(csrf())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"assigneeMemberId\":" + minji + ",\"version\":0}")));
+    assertThat(assigned).startsWith("409").contains("\"message\":\"다른 멤버가 먼저 바꿨어요.\"");
+  }
+
+  @Test
   void version이_없으면_400이고_남의_개인_짐이나_없는_짐이면_404이다() throws Exception {
     long id = sharedItem(null);
     long others =

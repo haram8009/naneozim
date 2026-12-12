@@ -151,7 +151,7 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 | 홈 (덧붙임) | 멤버 | `sharedItems: Item[]`(짐마다 `purchaseExpense { expenseId, payerName, amountWon, canDelete } \| null`), `sharedProgress { checkedCount, totalCount }`. 공용 짐 수정 화면도 이 값으로 그린다 | | | S3, S6, S21 |
 
 - **보는 사람에 따라 달라지는 것:** `canDelete`는 보는 사람이 그 지출의 등록자나 방장일 때만 `true`.
-- **충돌 message:** 담당자가 있으면 "담당자가 {이름}(으)로 먼저 정해졌어요."(서버가 조사를 맞춘다), 비었으면 "다른 멤버가 먼저 바꿨어요."
+- **충돌 message:** 담당자가 있으면 "담당자가 {이름}(으)로 먼저 정해졌어요."(서버가 조사를 맞춘다), 비었거나 담당자가 부른 사람 자신이면 "다른 멤버가 먼저 바꿨어요."
 - 구매 지출을 지우면 `needsPurchase`는 `true`로 남는다(S21).
 
 ### 경비·정산
