@@ -16,6 +16,7 @@ import com.naneozim.reference.application.Catalog;
 import com.naneozim.reference.application.CatalogMatch;
 import jakarta.persistence.EntityManager;
 import java.sql.Types;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Function;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -24,7 +25,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * 짐 수정(api.md 짐 PATCH, S5). 남의 개인 짐은 version을 보기 전에 404로 거르고(ADR 0004), 짐 행을 잠근 뒤 version을 비교한다.
- * 409의 latest는 api 계층이 넘긴 view로 응답을 만든다. 확정 풀기는 S19 규칙대로(api.md 확정이 풀리는 경우).
+ * 409의 latest는 api 계층이 넘긴 view로 응답을 만든다. 확정 풀기는 S19 규칙대로(api.md 확정이 풀리는 경우). 공용 짐 수정의 담당자는 같은 잠금과
+ * version 검사 안에서 담당자 정하기(SharedItemAssigner)와 같은 규칙으로 바꾼다(#162).
  */
 @Service
 public class ItemUpdater {
@@ -81,6 +83,16 @@ public class ItemUpdater {
             .findVisible(itemId, tripId, me)
             .orElseThrow(() -> ApiException.of(ErrorCode.ITEM_NOT_FOUND));
     validate(item.getCategory(), in);
+    // 지금 담당자를 그대로 보내면 바꾸지 않으니 나간 멤버여도 다른 필드는 고칠 수 있다
+    boolean reassign =
+        item instanceof SharedItem shared
+            && in.changesAssignee()
+            && !Objects.equals(in.assigneeMemberId(), shared.getAssigneeMemberId());
+    if (reassign
+        && in.assigneeMemberId() != null
+        && !membership.isActiveMember(in.assigneeMemberId(), tripId)) {
+      throw ApiException.of(ErrorCode.INVALID_INPUT);
+    }
     if (item.getVersion() != in.version()) {
       throw ApiException.conflict(ErrorCode.ITEM_VERSION_CONFLICT, view.apply(own(item, me)));
     }
@@ -99,6 +111,11 @@ public class ItemUpdater {
       if (in.needsPurchase() != null) {
         requireNoPurchase(shared, in.needsPurchase(), me);
         shared.changeNeedsPurchase(in.needsPurchase());
+      }
+      if (reassign) {
+        // 담당자가 바뀌면 보낸 위치보다 새 담당자의 기본값이 앞선다. 이름을 바꿨으면 새 품목으로 계산한다
+        Long assignee = in.assigneeMemberId();
+        shared.assign(assignee, defaults.location(assignee, shared.getCatalogItemId()));
       }
     } else if (item instanceof PersonalItem personal) {
       if (changesBag(personal.getValues(), in) || !oldName.equals(item.getName())) {
@@ -226,7 +243,7 @@ public class ItemUpdater {
     return new OwnItem(item, myState(item, me).getValues());
   }
 
-  /** 공용이 들어가는 분류 바꾸기, 공용 짐 비공개, 공용 짐이 아닌 짐의 구매 표시는 정해진 문구의 400. */
+  /** 공용이 들어가는 분류 바꾸기, 공용 짐 비공개, 공용 짐이 아닌 짐의 구매 표시·담당자는 정해진 문구의 400. */
   private static void validate(ItemCategory now, ItemChange in) {
     ItemCategory to = in.category() == null ? now : in.category();
     if (now != to && (now == ItemCategory.SHARED || to == ItemCategory.SHARED)) {
@@ -235,7 +252,7 @@ public class ItemUpdater {
     if (to == ItemCategory.SHARED && Boolean.FALSE.equals(in.visible())) {
       throw ApiException.withMessage(ErrorCode.INVALID_INPUT, "공용 짐은 늘 공개돼요.");
     }
-    if (to != ItemCategory.SHARED && in.needsPurchase() != null) {
+    if (to != ItemCategory.SHARED && (in.needsPurchase() != null || in.changesAssignee())) {
       throw ApiException.withMessage(ErrorCode.INVALID_INPUT, "공용 짐에서만 할 수 있어요.");
     }
     boolean badVisible = to == ItemCategory.REQUIRED && in.visible() != null;
