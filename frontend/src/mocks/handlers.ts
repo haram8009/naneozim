@@ -179,6 +179,8 @@ export const handlers = [
           location: body.location ?? 'CHECKED',
           // 담당자를 고르지 않은 공용 짐은 미정이다.
           assigneeMemberId: body.assigneeMemberId ?? null,
+          // 개인 짐은 보낸 공개 여부, 보내지 않으면 비공개다.
+          visible: body.category === 'PERSONAL' ? (body.visible ?? false) : null,
           checked: false,
           version: 0,
         } satisfies Item,
@@ -201,6 +203,8 @@ export const handlers = [
         ...found,
         ...changes,
         ...(reassigned && { checked: false, location: 'CHECKED' }),
+        // 필수로 바꾸면 공개 여부는 개인 짐에만 있어 비운다.
+        ...(changes.category === 'REQUIRED' && { visible: null }),
         version: version + 1,
       } satisfies Item)
     },

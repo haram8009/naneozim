@@ -49,6 +49,10 @@ function button(w: VueWrapper, text: string) {
   return w.findAll('button').find((b) => b.text() === text)!
 }
 
+function visibility(w: VueWrapper) {
+  return w.find('[role="switch"]')
+}
+
 /** POST 본문을 받아 둔다. */
 function capturePost() {
   const bodies: CreateItemRequest[] = []
@@ -121,6 +125,38 @@ describe('내 짐 추가', () => {
     expect(wrapper.text()).toContain(notice)
     await radio(wrapper, '개인').setValue(true)
     expect(wrapper.text()).not.toContain(notice)
+  })
+
+  it('개인 짐은 비공개로 시작하고 공개를 켜면 설명이 바뀐다', async () => {
+    const { wrapper } = await open()
+    expect(visibility(wrapper).attributes('aria-checked')).toBe('false')
+    expect(wrapper.text()).toContain('동행자에게 공개')
+    expect(wrapper.text()).toContain('무게만 비공개 짐 합계에 더해져요.')
+    await visibility(wrapper).trigger('click')
+    expect(visibility(wrapper).attributes('aria-checked')).toBe('true')
+    expect(wrapper.text()).toContain('이름과 무게가 동행자에게 보여요.')
+  })
+
+  it('공개를 켜고 추가하면 공개로 보낸다', async () => {
+    const bodies = capturePost()
+    const { wrapper } = await open()
+    await field(wrapper, '이름').setValue('카메라')
+    await visibility(wrapper).trigger('click')
+    await button(wrapper, '추가').trigger('click')
+    await flushPromises()
+    expect(bodies).toEqual([{ category: 'PERSONAL', name: '카메라', quantity: 1, visible: true }])
+  })
+
+  it('필수 짐에는 공개 칸이 없고 켜 두었던 공개도 보내지 않는다', async () => {
+    const bodies = capturePost()
+    const { wrapper } = await open()
+    await field(wrapper, '이름').setValue('여권 사본')
+    await visibility(wrapper).trigger('click')
+    await radio(wrapper, '필수').setValue(true)
+    expect(visibility(wrapper).exists()).toBe(false)
+    await button(wrapper, '추가').trigger('click')
+    await flushPromises()
+    expect(bodies).toEqual([{ category: 'REQUIRED', name: '여권 사본', quantity: 1 }])
   })
 
   it('이름이 비었거나 무게가 숫자가 아니면 추가할 수 없다', async () => {

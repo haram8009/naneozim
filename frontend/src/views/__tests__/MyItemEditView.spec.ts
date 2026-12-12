@@ -51,6 +51,17 @@ function button(w: VueWrapper, text: string) {
   return w.findAll('button').find((b) => b.text() === text)!
 }
 
+function visibility(w: VueWrapper) {
+  return w.find('[role="switch"]')
+}
+
+/** 보조배터리(201)를 공개로 바꾼 내 짐 응답. */
+function personalItemVisible() {
+  const response = mockMyItems()
+  response.items[5]!.item.visible = true
+  server.use(http.get('*/api/trips/:tripId/me/items', () => HttpResponse.json(response)))
+}
+
 /** PATCH 본문을 받아 둔다. */
 function capturePatch() {
   const bodies: UpdateItemRequest[] = []
@@ -167,6 +178,66 @@ describe('내 짐 수정', () => {
     const { wrapper } = await open()
     expect(wrapper.text()).not.toContain('이름을 바꾸면 모두의 목록에서 바뀌어요.')
     expect(wrapper.text()).not.toContain('개인으로 바꾸면')
+  })
+
+  it('개인 짐은 저장된 공개 여부로 공개 칸을 채운다', async () => {
+    personalItemVisible()
+    const { wrapper } = await open()
+    expect(visibility(wrapper).attributes('aria-checked')).toBe('true')
+    expect(wrapper.text()).toContain('이름과 무게가 동행자에게 보여요.')
+  })
+
+  it('공개만 바꾸면 공개 여부만 version과 함께 보낸다', async () => {
+    const bodies = capturePatch()
+    const { wrapper } = await open()
+    expect(visibility(wrapper).attributes('aria-checked')).toBe('false')
+    await visibility(wrapper).trigger('click')
+    await button(wrapper, '저장').trigger('click')
+    await flushPromises()
+    expect(bodies).toEqual([{ version: 0, visible: true }])
+  })
+
+  it('개인 짐에는 공개 여부만 바꾸면 확정이 유지된다고 알린다', async () => {
+    const { wrapper } = await open()
+    expect(wrapper.text()).toContain('공개 여부만 바꾸면 확정은 유지돼요')
+  })
+
+  it('필수 짐에는 공개 칸과 확정 유지 안내가 없다', async () => {
+    const { wrapper } = await open('/trips/42/my-items/101')
+    expect(visibility(wrapper).exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('공개 여부만 바꾸면 확정은 유지돼요')
+  })
+
+  it('개인 짐을 필수로 바꾸면 공개 칸이 사라지고 공개 여부를 보내지 않는다', async () => {
+    const bodies = capturePatch()
+    const { wrapper } = await open()
+    await visibility(wrapper).trigger('click')
+    await radio(wrapper, '필수').setValue(true)
+    expect(visibility(wrapper).exists()).toBe(false)
+    await button(wrapper, '저장').trigger('click')
+    await flushPromises()
+    expect(bodies).toEqual([{ version: 0, category: 'REQUIRED' }])
+  })
+
+  it('필수 짐을 개인으로 바꾸면 공개 칸이 생기고 켠 공개를 분류와 함께 보낸다', async () => {
+    const bodies = capturePatch()
+    const { wrapper } = await open('/trips/42/my-items/101')
+    await radio(wrapper, '개인').setValue(true)
+    expect(visibility(wrapper).attributes('aria-checked')).toBe('false')
+    await visibility(wrapper).trigger('click')
+    await button(wrapper, '저장').trigger('click')
+    await flushPromises()
+    expect(bodies).toEqual([{ version: 0, category: 'PERSONAL', visible: true }])
+  })
+
+  it('충돌하면 최신 공개 여부로 다시 채운다', async () => {
+    const latest = { ...mockMyItems().items[5]!.item, visible: true, version: 3 }
+    itemFails('patch', 409, 'ITEM_VERSION_CONFLICT', '다른 멤버가 먼저 바꿨어요.', latest)
+    const { wrapper } = await open()
+    await field(wrapper, '수량').setValue('4')
+    await button(wrapper, '저장').trigger('click')
+    await flushPromises()
+    expect(visibility(wrapper).attributes('aria-checked')).toBe('true')
   })
 
   it('다른 멤버가 먼저 바꿨으면 토스트를 띄우고 최신 값과 version으로 다시 채운다', async () => {

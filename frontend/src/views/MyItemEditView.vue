@@ -7,6 +7,7 @@ import ConfirmSheet from '@/components/ConfirmSheet.vue'
 import ItemForm, { type ItemFormValue } from '@/components/ItemForm.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import { Button } from '@/components/ui/button'
+import VisibilitySwitch from '@/components/VisibilitySwitch.vue'
 import { useItemEditTarget } from '@/composables/useItemEditTarget'
 import { useMyItems } from '@/composables/useMyItems'
 import { useTripErrorHandler } from '@/composables/useTripErrorHandler'
@@ -21,6 +22,7 @@ type UpdateItemRequest = components['schemas']['UpdateItemRequest']
 /**
  * 내 짐 수정 · 개인/필수(Figma 1122:8205 · 1122:8282)와 삭제 확인(1122:8561 · 1122:9019).
  * 짐 하나를 주는 API가 없어 내 짐 응답에서 찾는다. 공용 짐은 공용 짐 수정에서 고친다.
+ * 개인 짐은 '동행자에게 공개'를 고친다. 필수로 바꾸면 공개 칸이 사라지고 보내지 않는다(S17).
  */
 const router = useRouter()
 const toast = useToastStore()
@@ -31,6 +33,7 @@ const { myItems } = useMyItems(tripId)
 
 const item = ref<Item | null>(null)
 const form = ref<ItemFormValue>(emptyItemForm())
+const visible = ref(false)
 const saving = ref(false)
 const deleting = ref(false)
 const confirmingDelete = ref(false)
@@ -50,6 +53,7 @@ function fill(next: Item) {
     category: next.category,
     location: next.location,
   }
+  visible.value = next.visible ?? false
 }
 
 function backToList(message?: string) {
@@ -80,6 +84,8 @@ const changes = computed<Omit<UpdateItemRequest, 'version'>>(() => {
     ...(weightG !== null && weightG !== before.weightG && { weightG }),
     ...(category !== before.category && { category }),
     ...(location !== before.location && location !== null && { location }),
+    ...(category === 'PERSONAL' &&
+      visible.value !== (before.visible ?? false) && { visible: visible.value }),
   }
 })
 
@@ -136,6 +142,8 @@ async function remove() {
 }
 
 const required = computed(() => item.value?.category === 'REQUIRED')
+/** 지금 고른 분류. 공개 칸은 개인일 때만 보인다. */
+const personal = computed(() => form.value.category === 'PERSONAL')
 const deleteBody = computed(() =>
   required.value
     ? ['모두의 필수 목록에서 사라져요.', '다른 멤버가 이미 체크했어도 함께 사라져요.']
@@ -159,6 +167,7 @@ const deleteBody = computed(() =>
           : undefined
       "
     />
+    <VisibilitySwitch v-if="personal" v-model="visible" />
     <div class="flex flex-col gap-3">
       <Button :disabled="!valid || saving" @click="save">저장</Button>
       <Button
@@ -172,6 +181,9 @@ const deleteBody = computed(() =>
       </Button>
       <p v-if="required" class="text-center text-12 text-muted">
         개인으로 바꾸면 다른 멤버 목록에서 빠져요.
+      </p>
+      <p v-else-if="personal" class="text-center text-12 text-muted">
+        공개 여부만 바꾸면 확정은 유지돼요
       </p>
     </div>
   </main>
