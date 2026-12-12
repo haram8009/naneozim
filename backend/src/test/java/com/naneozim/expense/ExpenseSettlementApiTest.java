@@ -84,6 +84,15 @@ class ExpenseSettlementApiTest {
         .andExpect(jsonPath("$.settlement.transfers[0].toMemberId").value(seoyeon));
   }
 
+  @Test
+  @DisplayName("NT46 정산을 낼 수 없으면 목록은 200이고 settlement는 null이다")
+  void 나눌_사람이_없는_지출이_있으면_settlement는_null이다() throws Exception {
+    create(KAKAO_HARAM, body("숙소", 30_000, haram, minji));
+    jdbc.update("delete from expense_share where trip_id = ?", trip);
+
+    list(KAKAO_HARAM).andExpect(status().isOk()).andExpect(jsonPath("$.settlement").isEmpty());
+  }
+
   private void create(long kakaoUserId, String body) throws Exception {
     mvc.perform(
             post("/trips/{t}/expenses", trip)

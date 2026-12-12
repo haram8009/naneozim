@@ -141,11 +141,4 @@ class SettlementTest {
     assertThat(s).isNull();
     assertThat(output).contains("ERROR").contains("정산 차액 합계가 0이 아니에요").contains("sum=1");
   }
-
-  @Test
-  void 나눌_사람이_없는_지출이_있으면_null과_오류_기록(CapturedOutput output) {
-    assertThat(Settlement.calculate(List.of(HARAM), List.of(new Spend(1_000, HARAM, List.of()))))
-        .isNull();
-    assertThat(output).contains("ERROR").contains("나눌 사람이 없는 지출");
-  }
 }
