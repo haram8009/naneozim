@@ -87,17 +87,20 @@ class TripHomeMemberCardsApiTest {
   }
 
   @Test
-  @DisplayName("NT59·NT61·NT67·NT60 홈에 가방 남은 정도. 허용량이 없거나 항공편 없음이거나 둘 다 0이면 null")
+  @DisplayName("NT59·NT61·NT67·NT60 홈에 가방 남은 정도(넘으면 0). 허용량이 없거나 항공편 없음이거나 둘 다 0이면 null")
   void 멤버마다_가방_남은_정도() throws Exception {
     long jisu = fixtures.member(trip, fixtures.user(KAKAO_IDS.incrementAndGet()), "지수", null);
     long dami = fixtures.member(trip, fixtures.user(KAKAO_IDS.incrementAndGet()), "다미", null);
     long yuna = fixtures.member(trip, fixtures.user(KAKAO_IDS.incrementAndGet()), "유나", null);
+    long sora = fixtures.member(trip, fixtures.user(KAKAO_IDS.incrementAndGet()), "소라", null);
     weighed(haram, 3_800, "CHECKED");
     baggage(haram, false, 7_000, 15_000);
     weighed(minji, 700, "CABIN");
     baggage(minji, false, 7_000, 0);
     baggage(dami, true, null, null);
     baggage(yuna, false, 0, 0);
+    weighed(sora, 3_800, "CHECKED");
+    baggage(sora, false, 7_000, 3_000);
 
     home(kakaoMinji)
         .andExpect(jsonPath("$.members[0].bagRemainingPercent").value(74))
@@ -105,7 +108,10 @@ class TripHomeMemberCardsApiTest {
         .andExpect(jsonPath("$.members[2].memberId").value(jisu))
         .andExpect(jsonPath("$.members[2].bagRemainingPercent").isEmpty())
         .andExpect(jsonPath("$.members[3].bagRemainingPercent").isEmpty())
-        .andExpect(jsonPath("$.members[4].bagRemainingPercent").isEmpty());
+        .andExpect(jsonPath("$.members[4].bagRemainingPercent").isEmpty())
+        // 위탁 3kg에 위탁 짐 3.8kg이면 음수가 아니라 0
+        .andExpect(jsonPath("$.members[5].memberId").value(sora))
+        .andExpect(jsonPath("$.members[5].bagRemainingPercent").value(0));
   }
 
   @Test
