@@ -26,7 +26,7 @@ import org.springframework.test.web.servlet.MockMvc;
 @IntegrationTest
 class TripHomeApiTest {
 
-  private static final AtomicLong KAKAO_IDS = new AtomicLong(80_000);
+  private static final AtomicLong KAKAO_IDS = new AtomicLong(1_000_080_000);
   private static final LocalDate TODAY = LocalDate.now(ZoneId.of("Asia/Seoul"));
 
   @Autowired MockMvc mvc;
