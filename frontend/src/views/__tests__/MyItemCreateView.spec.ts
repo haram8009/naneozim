@@ -6,7 +6,8 @@ import { delay, http, HttpResponse } from 'msw'
 import App from '@/App.vue'
 import type { components } from '@/api/schema'
 import { createAppRouter } from '@/router'
-import { mockMyItems } from '@/mocks/handlers'
+import { PREVIEW_DELAY_MS } from '@/composables/useCarriagePreview'
+import { mockCarriagePreview, mockMyItems } from '@/mocks/handlers'
 import { server } from '@/mocks/server'
 import { goToLogin } from '@/router/goToLogin'
 
@@ -238,11 +239,165 @@ describe('내 짐 추가', () => {
   })
 })
 
+/** 반입 미리보기에 간 이름을 모은다. 응답은 기본 가짜 응답과 같다. */
+function capturePreview() {
+  const queries: Record<string, string>[] = []
+  server.use(
+    http.get('*/api/trips/:tripId/me/carriage-preview', ({ request }) => {
+      const params = Object.fromEntries(new URL(request.url).searchParams)
+      queries.push(params)
+      return HttpResponse.json(mockCarriagePreview(params.name ?? ''))
+    }),
+  )
+  return queries
+}
+
+/** 위치 칸 아래 반입 안내. 토스트도 status라 본문 안에서 찾는다. */
+function notice(w: VueWrapper) {
+  return w.get('main').find('[role="status"]')
+}
+
+function previewFails(status: number, code: ErrorCode, message: string) {
+  server.use(
+    http.get('*/api/trips/:tripId/me/carriage-preview', () =>
+      HttpResponse.json({ code, message }, { status }),
+    ),
+  )
+}
+
 describe('내 짐 추가 · 예상 무게와 반입 안내', () => {
+  it('이름을 넣으면 예상 무게를 채워 예상을 붙이고, 그대로 추가하면 무게는 서버에 맡긴다', async () => {
+    const queries = capturePreview()
+    const bodies = capturePost()
+    const { wrapper } = await open()
+    await field(wrapper, '이름').setValue('보조배터리 10000mAh')
+    await vi.waitFor(() => expect(field(wrapper, '무게 (1개) kg').element.value).toBe('0.2'))
+    expect(queries).toEqual([{ name: '보조배터리 10000mAh', quantity: '1' }])
+    expect(wrapper.text()).toContain('예상')
+    expect(wrapper.text()).toContain('합계 0.2 kg')
+    await button(wrapper, '추가').trigger('click')
+    await flushPromises()
+    expect(bodies).toEqual([{ category: 'PERSONAL', name: '보조배터리 10000mAh', quantity: 1 }])
+  })
+
+  it('직접 넣은 무게는 예상 무게로 덮지 않고 보낸다', async () => {
+    capturePreview()
+    const bodies = capturePost()
+    const { wrapper } = await open()
+    await field(wrapper, '무게 (1개) kg').setValue('0.3')
+    await field(wrapper, '이름').setValue('보조배터리')
+    await flushPromises()
+    await new Promise((resolve) => setTimeout(resolve, PREVIEW_DELAY_MS + 50))
+    await flushPromises()
+    expect(field(wrapper, '무게 (1개) kg').element.value).toBe('0.3')
+    expect(wrapper.text()).not.toContain('예상')
+    await button(wrapper, '추가').trigger('click')
+    await flushPromises()
+    expect(bodies[0]).toMatchObject({ weightG: 300 })
+  })
+
   it('NT20 합계는 무게 × 수량이다', async () => {
     const { wrapper } = await open()
     await field(wrapper, '무게 (1개) kg').setValue('0.3')
     await field(wrapper, '수량').setValue('2')
     expect(wrapper.text()).toContain('합계 0.6 kg')
+  })
+
+  it('NT26 금지된 위치를 고르면 서버 문구 상자와 기준일·출처 줄을 보인다', async () => {
+    const { wrapper } = await open()
+    await field(wrapper, '이름').setValue('보조배터리')
+    await vi.waitFor(() => expect(field(wrapper, '무게 (1개) kg').element.value).toBe('0.2'))
+    expect(notice(wrapper).text()).toBe('')
+    await radio(wrapper, '위탁').setValue(true)
+    const box = notice(wrapper)
+    expect(box.text()).toContain('위탁 수하물에 넣을 수 없어요')
+    expect(box.text()).toContain('기준 2026-12-12 · 출처 (새 탭) · 최종 확인은 항공사에서')
+    const source = box.get('a')
+    expect(source.text()).toBe('출처 (새 탭)')
+    expect(source.attributes('href')).toContain('jejuair.net')
+    expect(source.attributes('target')).toBe('_blank')
+  })
+
+  it('NT28 규칙에 없는 이름은 위치를 고르면 상자 없이 회색 한 줄로 알린다', async () => {
+    const { wrapper } = await open()
+    await field(wrapper, '이름').setValue('드론 배터리')
+    await radio(wrapper, '기내').setValue(true)
+    await vi.waitFor(() =>
+      expect(notice(wrapper).text()).toBe(
+        '반입 규칙에 없는 짐이에요. 위험한 물건이면 항공사에서 확인해 주세요.',
+      ),
+    )
+    expect(notice(wrapper).find('a').exists()).toBe(false)
+  })
+
+  it('반입 안내 자리는 처음부터 두어 처음 뜨는 경고도 낭독기에 알린다', async () => {
+    const { wrapper } = await open()
+    expect(notice(wrapper).exists()).toBe(true)
+    expect(notice(wrapper).text()).toBe('')
+  })
+
+  it('이름을 지우면 채웠던 예상 무게와 안내도 지운다', async () => {
+    const { wrapper } = await open()
+    await field(wrapper, '이름').setValue('보조배터리')
+    await radio(wrapper, '위탁').setValue(true)
+    await vi.waitFor(() => expect(field(wrapper, '무게 (1개) kg').element.value).toBe('0.2'))
+    await field(wrapper, '이름').setValue('')
+    expect(field(wrapper, '무게 (1개) kg').element.value).toBe('')
+    expect(wrapper.text()).not.toContain('예상')
+    expect(notice(wrapper).text()).toBe('')
+  })
+
+  it('이름을 바꾸면 새 판정이 오기 전에 앞 이름의 안내를 지운다', async () => {
+    const { wrapper } = await open()
+    await field(wrapper, '이름').setValue('보조배터리')
+    await radio(wrapper, '위탁').setValue(true)
+    await vi.waitFor(() => expect(notice(wrapper).text()).not.toBe(''))
+    await field(wrapper, '이름').setValue('카메라')
+    expect(notice(wrapper).text()).toBe('')
+  })
+
+  it('미리보기가 이름을 거부하면 앞 이름의 안내를 지우고 토스트는 띄우지 않는다', async () => {
+    const { wrapper } = await open()
+    await field(wrapper, '이름').setValue('보조배터리')
+    await radio(wrapper, '위탁').setValue(true)
+    await vi.waitFor(() => expect(notice(wrapper).text()).not.toBe(''))
+    previewFails(400, 'INVALID_INPUT', '짐 이름을 확인해 주세요.')
+    await field(wrapper, '이름').setValue('보조배터리<')
+    await vi.waitFor(() => expect(notice(wrapper).text()).toBe(''))
+    expect(wrapper.text()).not.toContain('짐 이름을 확인해 주세요.')
+  })
+
+  it('미리보기가 서버 오류로 실패하면 안내를 지우고 입력을 멈출 때마다 토스트를 띄우지는 않는다', async () => {
+    const { wrapper } = await open()
+    await field(wrapper, '이름').setValue('보조배터리')
+    await radio(wrapper, '위탁').setValue(true)
+    await vi.waitFor(() => expect(notice(wrapper).text()).not.toBe(''))
+    previewFails(500, 'INTERNAL_ERROR', '잠시 뒤 다시 시도해 주세요.')
+    await field(wrapper, '이름').setValue('보조배터리 2')
+    await vi.waitFor(() => expect(notice(wrapper).text()).toBe(''))
+    expect(wrapper.text()).not.toContain('잠시 뒤 다시 시도해 주세요.')
+  })
+
+  it('미리보기에서 로그인이 끊겼으면 이 화면으로 돌아오게 로그인으로 보낸다', async () => {
+    previewFails(401, 'UNAUTHENTICATED', '다시 로그인해 주세요.')
+    const { wrapper } = await open()
+    await field(wrapper, '이름').setValue('보조배터리')
+    await vi.waitFor(() => expect(goToLogin).toHaveBeenCalledWith('/trips/42/my-items/new'))
+  })
+
+  it('NT08 미리보기에서 멤버가 아닌 여행방이면 토스트를 띄우고 사이트 입구로 보낸다', async () => {
+    previewFails(404, 'TRIP_NOT_FOUND', '여행방을 찾을 수 없어요.')
+    const { router, wrapper } = await open()
+    await field(wrapper, '이름').setValue('보조배터리')
+    await vi.waitFor(() => expect(router.currentRoute.value.name).not.toBe('my-item-create'))
+    expect(wrapper.text()).toContain('여행방을 찾을 수 없어요.')
+  })
+
+  it('검사가 필요 없는 짐은 위치를 골라도 아무것도 보이지 않는다', async () => {
+    const { wrapper } = await open()
+    await field(wrapper, '이름').setValue('카메라')
+    await radio(wrapper, '위탁').setValue(true)
+    await vi.waitFor(() => expect(field(wrapper, '무게 (1개) kg').element.value).toBe('0.5'))
+    expect(notice(wrapper).text()).toBe('')
   })
 })

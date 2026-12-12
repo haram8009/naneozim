@@ -3,11 +3,13 @@ import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ApiError, api, call, itemConflictLatest } from '@/api/client'
 import type { components } from '@/api/schema'
+import CarriageNotice from '@/components/CarriageNotice.vue'
 import ConfirmSheet from '@/components/ConfirmSheet.vue'
 import ItemForm, { type ItemFormValue } from '@/components/ItemForm.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import { Button } from '@/components/ui/button'
 import VisibilitySwitch from '@/components/VisibilitySwitch.vue'
+import { useItemFormCarriage } from '@/composables/useCarriagePreview'
 import { useItemEditTarget } from '@/composables/useItemEditTarget'
 import { useMyItems } from '@/composables/useMyItems'
 import { useTripErrorHandler } from '@/composables/useTripErrorHandler'
@@ -22,6 +24,7 @@ type UpdateItemRequest = components['schemas']['UpdateItemRequest']
 /**
  * 내 짐 수정 · 개인/필수(Figma 1122:8205 · 1122:8282)와 삭제 확인(1122:8561 · 1122:9019).
  * 짐 하나를 주는 API가 없어 내 짐 응답에서 찾는다. 공용 짐은 공용 짐 수정에서 고친다.
+ * 미리보기로 예상 무게와 고른 위치의 반입 안내를 보인다. 개수 제한 합계에서는 이 짐을 뺀다(S19·S10).
  * 개인 짐은 '동행자에게 공개'를 고친다. 필수로 바꾸면 공개 칸이 사라지고 보내지 않는다(S17).
  */
 const router = useRouter()
@@ -38,6 +41,10 @@ const saving = ref(false)
 const deleting = ref(false)
 const confirmingDelete = ref(false)
 const deleteButton = useTemplateRef('delete-button')
+const { estimatedG, estimated, notice } = useItemFormCarriage(tripId, form, {
+  excludeItemId: () => item.value?.id,
+  fillEmpty: () => item.value?.weightEstimated === true,
+})
 
 // 시트가 닫히면 포커스를 짐 삭제 버튼으로 돌려준다.
 watch(confirmingDelete, (open) => {
@@ -46,6 +53,7 @@ watch(confirmingDelete, (open) => {
 
 function fill(next: Item) {
   item.value = next
+  estimatedG.value = next.weightEstimated ? next.weightG : null
   form.value = {
     name: next.name,
     quantity: next.quantity,
@@ -72,7 +80,10 @@ watch(myItems, (response) => {
   else void backToList('짐을 찾을 수 없어요.')
 })
 
-/** 바꾼 칸만. 무게 칸이 비면 보내지 않는다(log 12/10 '짐 수정의 빈 무게 칸'). */
+/**
+ * 바꾼 칸만. 무게 칸이 비면 보내지 않는다(log 12/10 '짐 수정의 빈 무게 칸').
+ * 예상 무게 그대로면 보내지 않는다. 이름을 바꾸면 서버가 새 품목의 예상 무게로 바꾼다(log 12/10 '짐 이름 바꾸기').
+ */
 const changes = computed<Omit<UpdateItemRequest, 'version'>>(() => {
   const before = item.value
   if (!before) return {}
@@ -81,7 +92,7 @@ const changes = computed<Omit<UpdateItemRequest, 'version'>>(() => {
   return {
     ...(name.trim() !== before.name && { name: name.trim() }),
     ...(quantity !== before.quantity && quantity !== '' && { quantity }),
-    ...(weightG !== null && weightG !== before.weightG && { weightG }),
+    ...(weightG !== null && weightG !== before.weightG && !estimated.value && { weightG }),
     ...(category !== before.category && { category }),
     ...(location !== before.location && location !== null && { location }),
     ...(category === 'PERSONAL' &&
@@ -161,12 +172,17 @@ const deleteBody = computed(() =>
     <ItemForm
       v-model="form"
       :categories="['PERSONAL', 'REQUIRED']"
+      :weight-estimated="estimated"
       :name-hint="
         required
           ? ['이름을 바꾸면 모두의 목록에서 바뀌어요.', '수량과 무게는 내 것만 바뀌어요.']
           : undefined
       "
-    />
+    >
+      <template #location>
+        <CarriageNotice :notice="notice" class="not-empty:mt-3" />
+      </template>
+    </ItemForm>
     <VisibilitySwitch v-if="personal" v-model="visible" />
     <div class="flex flex-col gap-3">
       <Button :disabled="!valid || saving" @click="save">저장</Button>
