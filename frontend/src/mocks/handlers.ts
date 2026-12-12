@@ -148,6 +148,25 @@ export function mockMyItems() {
   } satisfies components['schemas']['MyItemsResponse']
 }
 
+/**
+ * Figma 다른 멤버의 짐(1122:9241)의 예시. 시온(1)이 본 멤버의 짐이다.
+ * 공용 짐은 홈에서 그 멤버가 가져가는 것, 공개한 짐은 보온병 하나, 비공개 짐은 무게 합계 5kg만 온다.
+ * 체크 여부는 공용 짐에만 있다(ADR 0004).
+ */
+export function mockMemberItems(tripId: number, memberId: number) {
+  const home = mockTripHome(tripId)
+  const member = home.members.find((m) => m.memberId === memberId)!
+  return {
+    sharedItems: home.sharedItems.filter((item) => item.assigneeMemberId === memberId),
+    visibleItems: [{ name: '보온병', quantity: 1, weightG: 500 }],
+    privateWeightG: 5000,
+    uncheckedRequiredItemNames: member.hasUncheckedRequired ? ['여권'] : [],
+    progress: member.progress,
+    confirmed: member.confirmed,
+    baggage: { noFlight: false, cabinAllowanceG: 7000, checkedAllowanceG: 15000 },
+  } satisfies components['schemas']['MemberItemsResponse']
+}
+
 export const handlers = [
   http.get('*/api/me', () => HttpResponse.json(mockMe)),
   // 여행방 만들기: 언제나 42번 방을 만든 것처럼 돌려준다. 그 홈은 아래 GET이 그린다.
@@ -161,6 +180,21 @@ export const handlers = [
   ),
   http.post('*/api/trips/:tripId/visits', () => new HttpResponse(null, { status: 204 })),
   http.get('*/api/trips/:tripId/me/items', () => HttpResponse.json(mockMyItems())),
+  // 다른 멤버의 짐: 홈의 멤버가 아니면(나간 멤버 등) 404 NOT_FOUND(log 12/11 '다른 멤버의 짐 · 없는 멤버').
+  http.get('*/api/trips/:tripId/members/:memberId/items', ({ params }) => {
+    const tripId = Number(params.tripId)
+    const memberId = Number(params.memberId)
+    if (!mockTripHome(tripId).members.some((m) => m.memberId === memberId)) {
+      return HttpResponse.json(
+        {
+          code: 'NOT_FOUND',
+          message: '요청 주소를 다시 확인해 주세요.',
+        } satisfies components['schemas']['ErrorResponse'],
+        { status: 404 },
+      )
+    }
+    return HttpResponse.json(mockMemberItems(tripId, memberId))
+  }),
   // 짐 만들기: 보낸 칸으로 새 짐을 돌려준다. 가짜 응답은 저장하지 않아 목록은 그대로다.
   http.post<{ tripId: string }, components['schemas']['CreateItemRequest']>(
     '*/api/trips/:tripId/items',
