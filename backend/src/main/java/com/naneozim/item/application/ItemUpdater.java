@@ -218,7 +218,7 @@ public class ItemUpdater {
 
   private OwnItem own(Item item, long me) {
     if (item instanceof SharedItem shared) {
-      return new OwnItem(item, shared.getValues());
+      return purchases.attach(new OwnItem(item, shared.getValues()), me);
     }
     if (item instanceof PersonalItem personal) {
       return new OwnItem(item, personal.getValues());

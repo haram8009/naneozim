@@ -19,10 +19,12 @@ public class MyItems {
 
   private final Membership membership;
   private final EntityManager em;
+  private final PurchaseExpenses purchases;
 
-  MyItems(Membership membership, EntityManager em) {
+  MyItems(Membership membership, EntityManager em, PurchaseExpenses purchases) {
     this.membership = membership;
     this.em = em;
+    this.purchases = purchases;
   }
 
   /** 공용 → 필수 → 개인, 그 안에서는 만든 차례. 멤버가 아니면 404 TRIP_NOT_FOUND. */
@@ -30,6 +32,7 @@ public class MyItems {
   public List<OwnItem> list(long tripId, long userId) {
     long me = membership.requireMemberId(tripId, userId);
     List<OwnItem> result = new ArrayList<>();
+    var bought = purchases.inTrip(tripId, me);
     em.createQuery(
             "select s from SharedItem s where s.tripId = :tripId and s.assigneeMemberId = :me"
                 + " order by s.id",
@@ -37,7 +40,7 @@ public class MyItems {
         .setParameter("tripId", tripId)
         .setParameter("me", me)
         .getResultList()
-        .forEach(s -> result.add(new OwnItem(s, s.getValues())));
+        .forEach(s -> result.add(new OwnItem(s, s.getValues()).withPurchase(bought)));
     Map<Long, RequiredItemState> mine =
         em
             .createQuery(

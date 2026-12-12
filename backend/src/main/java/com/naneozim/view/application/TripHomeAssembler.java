@@ -26,7 +26,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * 여행방 홈 조립기(ADR 0004, api.md GET /trips/{t}). 멤버 카드의 진행률·필수 미체크(S8), 가방 남은 정도(S18), 여행 금액(S11)은 각
- * 패키지의 조회를 부른다. 공용 짐과 그 챙긴 수(담당·구매 '홈 덧붙임')는 모든 멤버에게 공개라 보는 사람과 관계없이 같다.
+ * 패키지의 조회를 부른다. 공용 짐과 그 챙긴 수(담당·구매 '홈 덧붙임')는 모든 멤버에게 공개이고, 구매 지출의 canDelete만 보는 사람 기준이다.
  */
 @Service
 public class TripHomeAssembler {
@@ -71,7 +71,7 @@ public class TripHomeAssembler {
     long hostId = trip.getHostMemberId() == null ? -1 : trip.getHostMemberId();
     Map<Long, MemberProgress> progressByMember = progress.forTrip(tripId);
     Map<Long, BagStatus> bagByMember = bags.byMember(tripId);
-    SharedItems.Summary shared = sharedItems.of(tripId);
+    SharedItems.Summary shared = sharedItems.of(tripId, viewerId);
 
     List<HomeMember> memberCards =
         members.findByTripIdAndLeftAtIsNullOrderByJoinedAtAscIdAsc(tripId).stream()
