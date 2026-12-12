@@ -84,11 +84,23 @@ describe('ExpenseForm', () => {
     expect(wrapper.text()).toContain('나눌 사람 · 3명, 1명당 33,333원 (남는 1원은 시온)')
   })
 
-  it('NT40 0원을 넣으면 금액 아래에 오류를 보인다', async () => {
+  it('NT40 0원을 넣으면 금액 아래에 오류를 보이고 낭독기에 알린다', async () => {
     const { wrapper } = mountForm(empty)
     await amount(wrapper).setValue('0')
-    expect(wrapper.text()).toContain('1원부터 1억 원까지 입력해 주세요')
+    const error = wrapper.get('[aria-live="polite"]')
+    expect(error.text()).toBe('1원부터 1억 원까지 입력해 주세요')
     expect(amount(wrapper).attributes('aria-invalid')).toBe('true')
+  })
+
+  it('금액 칸은 단위 원과 오류를 칸의 설명으로 읽는다', async () => {
+    const { wrapper } = mountForm(empty)
+    const described = () =>
+      (amount(wrapper).attributes('aria-describedby') ?? '')
+        .split(' ')
+        .map((id) => document.getElementById(id)?.textContent)
+    expect(described()).toEqual(['원'])
+    await amount(wrapper).setValue('0')
+    expect(described()).toEqual(['원', '1원부터 1억 원까지 입력해 주세요'])
   })
 
   it('NT40 음수와 소수는 받지 않고 이전 금액을 그대로 둔다', async () => {
@@ -153,6 +165,16 @@ describe('ExpenseForm', () => {
       await amount(wrapper).trigger('click')
       expect(wrapper.emitted('blocked')).toHaveLength(1)
       expect(wrapper.text()).toContain('나눌 사람 · 4명, 1명당 7,500원')
+    })
+
+    it('결제자는 고른 사람 칩 하나만 보이고, 칩을 눌러도 blocked를 알린다', async () => {
+      const { wrapper, model } = mountForm(saved, true)
+      expect(() => chip(wrapper, '누가 냈나요?', '하람')).toThrow()
+      chip(wrapper, '누가 냈나요?', '시온').element.click()
+      chip(wrapper, '나눌 사람', '하람').element.click()
+      await nextTick()
+      expect(wrapper.emitted('blocked')).toHaveLength(2)
+      expect(model.value).toEqual(saved)
     })
 
     it('키보드로 글자를 치거나 지워도 blocked를 알리고, Tab과 복사는 알리지 않는다', async () => {

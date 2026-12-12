@@ -129,15 +129,18 @@ function blockedKey(event: KeyboardEvent) {
           maxlength="13"
           :readonly="readonly"
           :aria-invalid="error ? 'true' : undefined"
-          :aria-describedby="error ? `${id}-amount-error` : undefined"
+          :aria-describedby="error ? `${id}-amount-unit ${id}-amount-error` : `${id}-amount-unit`"
           class="w-0 min-w-0 flex-1 bg-transparent text-40 font-bold text-ink placeholder:text-muted focus:outline-none"
           @input="onAmountInput"
           @click="blocked()"
           @keydown="blockedKey"
         />
-        <span class="text-20 font-bold text-ink" aria-hidden="true">원</span>
+        <span :id="`${id}-amount-unit`" class="text-20 font-bold text-ink">원</span>
       </div>
-      <p v-if="error" :id="`${id}-amount-error`" class="mt-2 text-14 text-danger">{{ error }}</p>
+      <!-- 글자를 치는 동안 생긴 오류도 낭독기가 읽도록 늘 있는 알림 영역 안에 둔다. -->
+      <div aria-live="polite">
+        <p v-if="error" :id="`${id}-amount-error`" class="mt-2 text-14 text-danger">{{ error }}</p>
+      </div>
     </div>
     <Field>
       <FieldLabel>어디에 썼나요?</FieldLabel>
