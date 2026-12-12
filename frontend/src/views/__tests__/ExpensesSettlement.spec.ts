@@ -185,6 +185,17 @@ describe('경비 · 정산', () => {
     expect(show).not.toHaveBeenCalled()
   })
 
+  it('보는 중에 정산 결과가 없어지면 정산 부분을 숨기고 토스트를 띄운다', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+    expensesAre(mockExpenses(), { ...mockExpenses(), settlement: null })
+    const w = await open()
+    expect(toasts(w)).toEqual([])
+    await vi.advanceTimersByTimeAsync(5000)
+    await flushPromises()
+    expect(myCard(w).exists()).toBe(false)
+    expect(toasts(w)).toEqual(['정산을 계산하지 못했어요. 잠시 뒤 다시 열어 주세요.'])
+  })
+
   it('정산 결과가 다시 오면 정산 부분을 보인다', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
     expensesAre({ ...mockExpenses(), settlement: null }, mockExpenses())

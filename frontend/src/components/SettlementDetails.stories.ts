@@ -19,15 +19,10 @@ export const Default: Story = {
   args: { settlementMembers: mockSettlement.members, members },
 }
 
-/** 모두 똑같이 냈을 때(NT47). 멤버마다 '송금할 것이 없어요'. */
-export const AllEven: Story = {
-  args: {
-    settlementMembers: members.map((member) => ({
-      memberId: member.memberId,
-      paidWon: 321000,
-      owedWon: 321000,
-      balanceWon: 0,
-    })),
-    members,
+/** 경비 · 정산 펼침 1114:15433. 토글을 눌러 펼친 모습이다. */
+export const Expanded: Story = {
+  args: Default.args,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole('button', { name: '정산 자세히 보기' }))
   },
 }
