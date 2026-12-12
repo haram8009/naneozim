@@ -41,3 +41,9 @@ export const Ended: Story = {
     memberCount: 4,
   },
 }
+
+/** 초대 미리보기의 정사각 카드. 인원은 보이지 않는다 */
+export const Square: Story = {
+  args: { trip, shape: 'square' },
+  decorators: [() => ({ template: '<div class="max-w-sm"><story /></div>' })],
+}

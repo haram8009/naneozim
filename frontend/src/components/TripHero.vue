@@ -1,22 +1,35 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { components } from '@/api/schema'
+import artwork from '@/assets/trip-artwork.svg'
 import thumbnail from '@/assets/trip-thumbnail.svg'
 import { todayInSeoul } from '@/utils/calendar'
 import { formatTripDates } from '@/utils/format'
 
-/**
- * Figma TripHero {shape=compact}. 배지는 출발 전 'D-n', 당일 'D-DAY', 종료일까지 '여행 중',
- * 그 뒤에는 숨긴다(log 12/11 '여행 카드 D-day 배지'). 남은 날은 서버 `dDay`를 그대로 쓴다.
- * 자정을 넘겨도 다시 불러오기 전까지는 배지가 그대로다. 서버 `dDay`도 같이 멈춰 있으니 폴링(S8·S9)이 맞춘다.
- */
-const props = defineProps<{ trip: components['schemas']['TripSummary']; memberCount: number }>()
+type TripSummary = components['schemas']['TripSummary']
 
-const meta = computed(
-  () => `${formatTripDates(props.trip.startDate, props.trip.endDate)} · ${props.memberCount}명`,
-)
+/**
+ * Figma TripHero. compact는 여행방 홈, square는 초대 미리보기(1122:6316)에 쓴다.
+ * 배지는 출발 전 'D-n', 당일 'D-DAY', 종료일까지 '여행 중', 그 뒤에는 숨긴다(log 12/11 '여행 카드 D-day 배지').
+ * 남은 날은 받은 `dDay`를 그대로 쓴다. 자정을 넘겨도 다시 불러오기 전까지는 배지가 그대로다.
+ * 인원은 `memberCount`를 줄 때만 날짜 뒤에 붙인다(미리보기는 멤버를 보이지 않는다, S3).
+ */
+const {
+  trip,
+  memberCount,
+  shape = 'compact',
+} = defineProps<{
+  trip: Pick<TripSummary, 'destination' | 'startDate' | 'endDate' | 'dDay'>
+  memberCount?: number
+  shape?: 'compact' | 'square'
+}>()
+
+const meta = computed(() => {
+  const dates = formatTripDates(trip.startDate, trip.endDate)
+  return memberCount === undefined ? dates : `${dates} · ${memberCount}명`
+})
 const badge = computed(() => {
-  const { dDay, endDate } = props.trip
+  const { dDay, endDate } = trip
   if (dDay > 0) return `D-${dDay}`
   if (dDay === 0) return 'D-DAY'
   return todayInSeoul() <= endDate ? '여행 중' : null
@@ -24,7 +37,18 @@ const badge = computed(() => {
 </script>
 
 <template>
-  <div class="flex items-center gap-3 rounded-md bg-surface py-2 pr-4 pl-2">
+  <div
+    v-if="shape === 'square'"
+    class="relative aspect-square overflow-hidden rounded-lg bg-brand-ink text-paper"
+  >
+    <img :src="artwork" alt="" class="absolute inset-0 size-full object-cover" />
+    <span v-if="badge" class="absolute top-3.5 right-4 text-20 font-bold">{{ badge }}</span>
+    <div class="absolute right-4 bottom-4 left-4.5 flex flex-col gap-1">
+      <p class="text-26 font-bold">{{ trip.destination }} 여행</p>
+      <p class="text-16 font-medium">{{ meta }}</p>
+    </div>
+  </div>
+  <div v-else class="flex items-center gap-3 rounded-md bg-surface py-2 pr-4 pl-2">
     <img :src="thumbnail" alt="" width="56" height="56" class="shrink-0 rounded-sm" />
     <div class="flex min-w-0 flex-1 flex-col gap-0.5">
       <p class="text-16 font-bold text-ink">{{ trip.destination }} 여행</p>
