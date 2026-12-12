@@ -136,17 +136,33 @@ class JoinTripApiTest {
   }
 
   @Test
-  @DisplayName("NT13 5명인 방에 2명이 동시에 참여하면 1명만 성공한다")
+  @DisplayName("NT13 5명인 방에 2명이 동시에 참여하면 1명만 성공하고 다른 사람은 인원 안내를 받는다")
   void 동시에_참여하면_인원을_넘지_않는다() throws Exception {
     addMembers("민지", "수아", "도윤", "서연");
-    Cookie[] people = {login(), login()};
+    assertThat(concurrentJoins("새멤버0", "새멤버1")).containsExactlyInAnyOrder("201", "TRIP_FULL");
+    assertThat(activeMembers()).isEqualTo(6);
+  }
+
+  @Test
+  @DisplayName("같은 이름으로 동시에 참여하면 1명만 성공하고 500이 나지 않는다")
+  void 같은_이름으로_동시에_참여하면_한_명만_성공한다() throws Exception {
+    assertThat(concurrentJoins("유나", "유나"))
+        .containsExactlyInAnyOrder("201", "MEMBER_NAME_DUPLICATE");
+  }
+
+  /** 새 사람마다 이름 하나로 동시에 참여한다. 성공은 상태 코드, 실패는 오류 code. */
+  private List<String> concurrentJoins(String... names) throws Exception {
+    List<Cookie> people = new ArrayList<>();
+    for (String ignored : names) {
+      people.add(login());
+    }
     CountDownLatch start = new CountDownLatch(1);
-    ExecutorService pool = Executors.newFixedThreadPool(2);
+    ExecutorService pool = Executors.newFixedThreadPool(names.length);
     try {
       List<Future<MockHttpServletResponse>> results = new ArrayList<>();
-      for (int i = 0; i < 2; i++) {
-        Cookie person = people[i];
-        String name = "새멤버" + i;
+      for (int i = 0; i < names.length; i++) {
+        Cookie person = people.get(i);
+        String name = names[i];
         results.add(
             pool.submit(
                 () -> {
@@ -155,15 +171,18 @@ class JoinTripApiTest {
                 }));
       }
       start.countDown();
-      List<Integer> statuses = new ArrayList<>();
+      List<String> outcomes = new ArrayList<>();
       for (Future<MockHttpServletResponse> result : results) {
-        statuses.add(result.get(20, TimeUnit.SECONDS).getStatus());
+        MockHttpServletResponse response = result.get(20, TimeUnit.SECONDS);
+        outcomes.add(
+            response.getStatus() < 300
+                ? String.valueOf(response.getStatus())
+                : JsonPath.read(response.getContentAsString(), "$.code"));
       }
-      assertThat(statuses).containsExactlyInAnyOrder(201, 409);
+      return outcomes;
     } finally {
       pool.shutdownNow();
     }
-    assertThat(activeMembers()).isEqualTo(6);
   }
 
   @Test
@@ -176,6 +195,11 @@ class JoinTripApiTest {
             "select count(*) from item where owner_member_id = ? and category = 'PERSONAL'",
             memberId);
     jdbc.update("update member set left_at = now(), confirmed_at = now() where id = ?", memberId);
+    // 나간 동안 생긴 필수 짐: 다시 참여하면 값 행이 생긴다
+    jdbc.update(
+        "insert into item (trip_id, category, name, version, created_at, updated_at)"
+            + " values (?, 'REQUIRED', '여권 사본', 0, now(), now())",
+        tripId);
     // 나간 사람은 미리보기에서 멤버로 보지 않는다
     mvc.perform(get("/invites/{token}", token).cookie(minji))
         .andExpect(jsonPath("$.joinedTripId").isEmpty());
@@ -195,6 +219,8 @@ class JoinTripApiTest {
                 "select count(*) from item where owner_member_id = ? and category = 'PERSONAL'",
                 memberId))
         .isEqualTo(personal);
+    assertThat(count("select count(*) from required_item_state where member_id = ?", memberId))
+        .isEqualTo(count("select count(*) from item where trip_id = ? and category = 'REQUIRED'"));
   }
 
   @Test
