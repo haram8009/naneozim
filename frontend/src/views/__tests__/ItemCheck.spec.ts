@@ -115,6 +115,47 @@ describe('내 짐 체크', () => {
     expect(w.text()).toContain('챙긴 짐 · 55%')
   })
 
+  it.each([
+    [409, 'SHARED_ITEM_ASSIGNEE_CONFLICT', '하람 님이 먼저 가져가기로 했어요.'],
+    [404, 'ITEM_NOT_FOUND', '짐을 찾을 수 없어요.'],
+  ] as const)('%s %s이면 토스트를 띄우고 최신 내 짐으로 바꾼다', async (status, code, message) => {
+    checkFails(status, code, message)
+    const latest = mockMyItems()
+    latest.items = latest.items.filter(({ item }) => item.name !== '110V 어댑터')
+    countGets('*/api/trips/:tripId/me/items', mockMyItems(), latest)
+    const w = await open('/trips/42/my-items')
+
+    await box(w, '110V 어댑터').setValue(true)
+    await vi.waitFor(() => expect(w.get('[role="status"]').text()).toBe(message))
+    await vi.waitFor(() => expect(box(w, '110V 어댑터').exists()).toBe(false))
+  })
+
+  it('체크 뒤 다시 불러오는 동안에는 5초 새로고침을 보내지 않아 상자가 되돌아가지 않는다', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+    captureCheck()
+    const release = deferred()
+    const saved = mockMyItems()
+    saved.items[5]!.item.checked = true
+    const gets = { count: 0 }
+    server.use(
+      http.get('*/api/trips/:tripId/me/items', async () => {
+        const n = gets.count++
+        if (n === 1) await release.promise // 체크 뒤 다시 부르기
+        return HttpResponse.json(n === 0 ? mockMyItems() : saved)
+      }),
+    )
+    const w = await open('/trips/42/my-items')
+
+    await box(w, '보조배터리 10000mAh').setValue(true)
+    await vi.waitFor(() => expect(gets.count).toBe(2))
+    vi.advanceTimersByTime(5000)
+    await flushPromises()
+    expect(gets.count).toBe(2)
+    release.resolve()
+    await flushPromises()
+    expect(box(w, '보조배터리 10000mAh').element.checked).toBe(true)
+  })
+
   it('체크 요청 중에 온 5초 새로고침이 누른 상자를 되돌리지 않는다', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
     const release = deferred()
