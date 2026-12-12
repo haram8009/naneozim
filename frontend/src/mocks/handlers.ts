@@ -203,6 +203,8 @@ export const handlers = [
         ...found,
         ...changes,
         ...(reassigned && { checked: false, location: 'CHECKED' }),
+        // 필수로 바꾸면 공개 여부는 개인 짐에만 있어 비운다.
+        ...(changes.category === 'REQUIRED' && { visible: null }),
         version: version + 1,
       } satisfies Item)
     },

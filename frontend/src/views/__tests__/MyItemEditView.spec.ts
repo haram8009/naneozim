@@ -219,6 +219,17 @@ describe('내 짐 수정', () => {
     expect(bodies).toEqual([{ version: 0, category: 'REQUIRED' }])
   })
 
+  it('필수 짐을 개인으로 바꾸면 공개 칸이 생기고 켠 공개를 분류와 함께 보낸다', async () => {
+    const bodies = capturePatch()
+    const { wrapper } = await open('/trips/42/my-items/101')
+    await radio(wrapper, '개인').setValue(true)
+    expect(visibility(wrapper).attributes('aria-checked')).toBe('false')
+    await visibility(wrapper).trigger('click')
+    await button(wrapper, '저장').trigger('click')
+    await flushPromises()
+    expect(bodies).toEqual([{ version: 0, category: 'PERSONAL', visible: true }])
+  })
+
   it('충돌하면 최신 공개 여부로 다시 채운다', async () => {
     const latest = { ...mockMyItems().items[5]!.item, visible: true, version: 3 }
     itemFails('patch', 409, 'ITEM_VERSION_CONFLICT', '다른 멤버가 먼저 바꿨어요.', latest)
