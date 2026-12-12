@@ -120,7 +120,11 @@ async function assign(memberId: number | null) {
         :trip-id="home.trip.id"
         @assign="openAssign"
       />
-      <MemberCardsSection :members="home.members" :my-member-id="home.me.memberId" />
+      <MemberCardsSection
+        :members="home.members"
+        :my-member-id="home.me.memberId"
+        :trip-id="home.trip.id"
+      />
     </template>
   </main>
   <AssigneeSheet

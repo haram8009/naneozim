@@ -9,6 +9,7 @@ import MemberCard from './MemberCard.vue'
 defineProps<{
   members: components['schemas']['HomeMember'][]
   myMemberId: number
+  tripId: number
 }>()
 </script>
 
@@ -22,6 +23,7 @@ defineProps<{
         :member="member"
         :color-index="index"
         :is-me="member.memberId === myMemberId"
+        :trip-id="tripId"
         :class="{ 'col-span-2': members.length === 1 }"
       />
     </div>
