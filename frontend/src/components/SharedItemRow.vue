@@ -16,7 +16,8 @@ export type SharedItemAssignee =
 /**
  * 홈의 공용 짐 한 줄. Figma `List/Shared check row`(가져갈 사람 없음 · 내가 가져감)와
  * `List/Shared check row · 남의 짐`(상태 글자). 이름을 누르면 공용 짐 수정이 열린다(log 12/03 '홈의 공용 짐').
- * 점선 +와 담당자를 누르면 담당자 선택 시트를 연다(log 12/06 '담당자 선택'). 체크(S8)는 그 이슈에서 붙인다.
+ * 점선 +와 담당자를 누르면 담당자 선택 시트를 연다(log 12/06 '담당자 선택').
+ * 가져갈 사람이 없거나 나인 줄은 상자를 누르면 check로 바꿀 값을 알린다(S8, log 12/03 '담당 없는 공용 짐의 체크').
  */
 const props = defineProps<{
   item: components['schemas']['ItemResponse']
@@ -24,7 +25,7 @@ const props = defineProps<{
   tripId: number
 }>()
 /** 시트가 닫히면 연 쪽이 `data-assign-item`으로 이 버튼을 다시 찾아 포커스를 돌려준다. */
-const emit = defineEmits<{ assign: [] }>()
+const emit = defineEmits<{ assign: []; check: [checked: boolean] }>()
 
 /** 담당자 버튼 이름. 보이는 글자는 이름 하나라 무엇을 하는 버튼인지 붙여 읽힌다. */
 const assignLabel = computed(() => {
@@ -44,9 +45,15 @@ const sub = computed(() => {
 </script>
 
 <template>
-  <li class="flex min-h-16 items-center gap-3 py-2">
-    <!-- 남의 짐은 상자를 숨기되 자리는 남겨 이름 줄을 맞춘다. -->
-    <ItemCheckBox :checked="item.checked" :class="assignee.kind === 'other' && 'invisible'" />
+  <li class="flex min-h-16 items-center gap-3 py-2" :data-shared-item="item.id">
+    <!-- 남의 짐은 누를 수 없고(log 12/03), 상자를 숨기되 자리는 남겨 이름 줄을 맞춘다. -->
+    <ItemCheckBox v-if="assignee.kind === 'other'" :checked="item.checked" class="invisible" />
+    <ItemCheckBox
+      v-else
+      :checked="item.checked"
+      :label="item.name"
+      @change="emit('check', $event)"
+    />
     <RouterLink
       :to="{ name: 'shared-item-edit', params: { tripId, itemId: item.id } }"
       class="flex min-h-11 min-w-0 flex-1 flex-col justify-center"
@@ -58,10 +65,6 @@ const sub = computed(() => {
         {{ item.name }}
       </span>
       <span v-if="sub" class="text-14 text-muted">{{ sub }}</span>
-      <!-- 상자는 모양으로만 보이므로 상태를 글자로 읽힌다. S8에서 checkbox로 바꾸면 지운다. -->
-      <span v-if="assignee.kind !== 'other'" class="sr-only">
-        {{ item.checked ? '챙김' : '아직 안 챙김' }}
-      </span>
     </RouterLink>
     <button
       v-if="assignee.kind === 'none'"

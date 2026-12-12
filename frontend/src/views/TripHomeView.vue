@@ -9,6 +9,7 @@ import ConfirmSheet from '@/components/ConfirmSheet.vue'
 import MemberCardsSection from '@/components/MemberCardsSection.vue'
 import SharedItemsSection from '@/components/SharedItemsSection.vue'
 import TripHero from '@/components/TripHero.vue'
+import { useItemCheck } from '@/composables/useItemCheck'
 import { useTripErrorHandler } from '@/composables/useTripErrorHandler'
 import { useTabBarInert } from '@/composables/useTabBarInert'
 import { useTripHome } from '@/composables/useTripHome'
@@ -28,6 +29,16 @@ const toast = useToastStore()
 const handleError = useTripErrorHandler()
 const tripId = computed(() => Number(route.params.tripId))
 const { home, reload } = useTripHome(tripId, { recordVisit: true, poll: true })
+const { shown, toggle } = useItemCheck(tripId, reload)
+
+/** 누른 값을 반영한 공용 짐과 머리글 챙김 수. 다시 불러올 때까지 누른 만큼 서버 값을 옮긴다. */
+const sharedItems = computed(() => home.value?.sharedItems.map(shown) ?? [])
+const sharedProgress = computed(() => {
+  const server = home.value?.sharedProgress ?? { checkedCount: 0, totalCount: 0 }
+  const count = (items: Item[]) => items.filter((item) => item.checked).length
+  const moved = count(sharedItems.value) - count(home.value?.sharedItems ?? [])
+  return { ...server, checkedCount: server.checkedCount + moved }
+})
 
 /** 담당자를 고르는 짐. 'pick'은 담당자 선택 시트, 'clear'는 담당 비우기 확인 시트. */
 const assigning = ref<{ item: Item; step: 'pick' | 'clear' } | null>(null)
@@ -113,12 +124,13 @@ async function assign(memberId: number | null) {
     <template v-if="home">
       <TripHero :trip="home.trip" :member-count="home.members.length" />
       <SharedItemsSection
-        :items="home.sharedItems"
-        :progress="home.sharedProgress"
+        :items="sharedItems"
+        :progress="sharedProgress"
         :members="home.members"
         :my-member-id="home.me.memberId"
         :trip-id="home.trip.id"
         @assign="openAssign"
+        @check="toggle"
       />
       <MemberCardsSection
         :members="home.members"
