@@ -31,8 +31,18 @@ const tripId = computed(() => Number(route.params.tripId))
 const { home, reload } = useTripHome(tripId, { recordVisit: true, poll: true })
 const { shown, toggle } = useItemCheck(tripId, reload)
 
-/** 누른 값을 반영한 공용 짐과 머리글 챙김 수. 다시 불러올 때까지 누른 만큼 서버 값을 옮긴다. */
-const sharedItems = computed(() => home.value?.sharedItems.map(shown) ?? [])
+/**
+ * 누른 값을 반영한 공용 짐과 머리글 챙김 수. 다시 불러올 때까지 누른 만큼 서버 값을 옮긴다.
+ * 미정인 짐을 체크하면 내가 가져가는 사람이 되므로(log 12/03 '담당 없는 공용 짐의 체크') 그것도 미리 보인다.
+ */
+const sharedItems = computed(() => {
+  const me = home.value?.me.memberId
+  return (home.value?.sharedItems ?? []).map((item) => {
+    const pressed = shown(item)
+    const takes = pressed.checked && !item.checked && item.assigneeMemberId == null
+    return takes && me !== undefined ? { ...pressed, assigneeMemberId: me } : pressed
+  })
+})
 const sharedProgress = computed(() => {
   const server = home.value?.sharedProgress ?? { checkedCount: 0, totalCount: 0 }
   const count = (items: Item[]) => items.filter((item) => item.checked).length

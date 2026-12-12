@@ -11,6 +11,7 @@ import { server } from '@/mocks/server'
 
 type CheckItemRequest = components['schemas']['CheckItemRequest']
 type ErrorResponse = components['schemas']['ErrorResponse']
+type ItemConflictResponse = components['schemas']['ItemConflictResponse']
 
 let wrapper: VueWrapper | undefined
 afterEach(() => {
@@ -45,12 +46,16 @@ function captureCheck(hold?: Promise<void>) {
   return bodies
 }
 
-function checkFails(status: number, code: ErrorResponse['code'], message: string) {
+function checkFails(status: number, body: ErrorResponse | ItemConflictResponse) {
   server.use(
-    http.post('*/api/trips/:tripId/items/:itemId/check', () =>
-      HttpResponse.json({ code, message } satisfies ErrorResponse, { status }),
-    ),
+    http.post('*/api/trips/:tripId/items/:itemId/check', () => HttpResponse.json(body, { status })),
   )
+}
+
+/** 다른 멤버(memberId 2)가 가져가기로 한 멀티탭. */
+function takenByOther() {
+  const item = mockTripHome(42).sharedItems[0]!
+  return { ...item, assigneeMemberId: 2, version: item.version + 1 }
 }
 
 /** GET 요청 수를 센다. first 다음부터는 next 응답을 준다. */
@@ -77,7 +82,32 @@ describe('홈 공용 짐 체크', () => {
     expect(box(w, '헤어드라이어').exists()).toBe(false)
   })
 
-  it('체크하면 머리글 챙김 수가 바로 늘고, 접힌 챙긴 짐으로 옮겨 간 줄 대신 챙긴 짐 버튼에 포커스를 둔다', async () => {
+  it('미정인 공용 짐을 체크하면 응답 전에도 가져갈 사람이 나로 보인다', async () => {
+    captureCheck(new Promise(() => {}))
+    const w = await open('/trips/42')
+    // 챙긴 짐은 접혀 있어 펼쳐 둔다.
+    await w.get('button[aria-expanded="false"]').trigger('click')
+
+    await box(w, '멀티탭').setValue(true)
+    await flushPromises()
+    expect(w.find('[aria-label="멀티탭 가져갈 사람 바꾸기, 지금 나"]').exists()).toBe(true)
+  })
+
+  it('체크하다 실패하면 토스트를 띄우고 상자와 머리글 챙김 수를 되돌린다', async () => {
+    checkFails(500, { code: 'INTERNAL_ERROR', message: '잠시 후 다시 시도해 주세요.' })
+    const w = await open('/trips/42')
+
+    await box(w, '멀티탭').setValue(true)
+    await vi.waitFor(() =>
+      expect(w.get('[role="status"]').text()).toBe('잠시 후 다시 시도해 주세요.'),
+    )
+    await flushPromises()
+    expect(w.text()).toContain('3/8 챙김')
+    expect(box(w, '멀티탭').element.checked).toBe(false)
+    expect(w.find('[aria-label="멀티탭 가져갈 사람 정하기, 아직 미정"]').exists()).toBe(true)
+  })
+
+  it('NT32 체크하면 머리글 챙김 수가 바로 늘고, 접힌 챙긴 짐으로 옮겨 간 줄 대신 챙긴 짐 버튼에 포커스를 둔다', async () => {
     captureCheck(new Promise(() => {}))
     const w = await open('/trips/42')
     expect(w.text()).toContain('3/8 챙김')
@@ -90,19 +120,37 @@ describe('홈 공용 짐 체크', () => {
   })
 
   it.each([
-    [409, 'SHARED_ITEM_ASSIGNEE_CONFLICT', '하람 님이 먼저 가져가기로 했어요.'],
-    [403, 'FORBIDDEN', '가져가는 사람만 체크할 수 있어요.'],
+    [
+      'NT76 다른 멤버가 먼저 가져갔으면(409)',
+      409,
+      {
+        code: 'SHARED_ITEM_ASSIGNEE_CONFLICT',
+        message: '하람 님이 먼저 가져가기로 했어요.',
+        latest: takenByOther(),
+      } satisfies ItemConflictResponse,
+    ],
+    [
+      '가져가는 사람이 아니면(403)',
+      403,
+      { code: 'FORBIDDEN', message: '가져가는 사람만 체크할 수 있어요.' } satisfies ErrorResponse,
+    ],
+    [
+      '짐이 지워졌으면(404)',
+      404,
+      { code: 'ITEM_NOT_FOUND', message: '짐을 찾을 수 없어요.' } satisfies ErrorResponse,
+    ],
   ] as const)(
-    '%s %s이면 토스트를 띄우고 홈을 다시 불러 최신 담당자로 바꾼다',
-    async (status, code, message) => {
-      checkFails(status, code, message)
+    '%s 토스트를 띄우고 홈을 다시 불러 그 줄의 상자를 없앤다',
+    async (_name, status, body) => {
+      checkFails(status, body)
       const latest = mockTripHome(42)
-      latest.sharedItems[0]!.assigneeMemberId = 2
+      if (status === 404) latest.sharedItems.shift()
+      else latest.sharedItems[0] = takenByOther()
       const gets = countGets('*/api/trips/:tripId', mockTripHome(42), latest)
       const w = await open('/trips/42')
 
       await box(w, '멀티탭').setValue(true)
-      await vi.waitFor(() => expect(w.get('[role="status"]').text()).toBe(message))
+      await vi.waitFor(() => expect(w.get('[role="status"]').text()).toBe(body.message))
       await vi.waitFor(() => expect(gets.count).toBe(2))
       await flushPromises()
       expect(box(w, '멀티탭').exists()).toBe(false)
