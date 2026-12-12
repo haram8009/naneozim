@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import type { components } from '@/api/schema'
-import { bagGroupTitle, confirmWarningRows, groupByBag, itemIssue } from '../carriage'
+import {
+  bagGroupTitle,
+  carriageNotice,
+  confirmWarningRows,
+  groupByBag,
+  itemIssue,
+} from '../carriage'
 
 type Schemas = components['schemas']
 type Item = Schemas['ItemResponse']
@@ -238,5 +244,35 @@ describe('confirmWarningRows', () => {
 
   it('경고가 없으면 비어 있다', () => {
     expect(confirmWarningRows(response([], []))).toEqual([])
+  })
+})
+
+describe('carriageNotice', () => {
+  const rule = (result: Result, note: string | null): Schemas['CarriageVerdict'] => ({
+    result,
+    note,
+    sourceUrl: note && 'https://example.com/rule',
+    effectiveDate: note && '2026-12-12',
+  })
+
+  it('규칙 문구가 있는 금지·조건부 허용·확인 필요는 상자로 문구와 기준일·출처를 준다', () => {
+    for (const result of ['FORBIDDEN', 'LIMITED', 'NEEDS_REVIEW'] as const) {
+      expect(carriageNotice(rule(result, '위탁 수하물에 넣을 수 없어요'))).toEqual({
+        kind: 'rule',
+        note: '위탁 수하물에 넣을 수 없어요',
+        effectiveDate: '2026-12-12',
+        sourceUrl: 'https://example.com/rule',
+      })
+    }
+  })
+
+  it('NT28 규칙에 없는 이름의 확인 필요는 회색 한 줄로 알린다', () => {
+    expect(carriageNotice(rule('NEEDS_REVIEW', null))).toEqual({ kind: 'unknown' })
+  })
+
+  it('허용·검사 불필요와 판정 없음(항공편 없음, 위치 안 고름)은 아무것도 보이지 않는다', () => {
+    expect(carriageNotice(rule('ALLOWED', '1인 2개'))).toBeNull()
+    expect(carriageNotice(rule('NOT_REQUIRED', null))).toBeNull()
+    expect(carriageNotice(null)).toBeNull()
   })
 })
