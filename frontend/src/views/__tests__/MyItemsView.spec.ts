@@ -14,6 +14,7 @@ import { goToLogin } from '@/router/goToLogin'
 type ErrorCode = components['schemas']['ErrorCode']
 type ErrorResponse = components['schemas']['ErrorResponse']
 type MyItemsResponse = components['schemas']['MyItemsResponse']
+type UpdateItemRequest = components['schemas']['UpdateItemRequest']
 
 vi.mock('@/router/goToLogin', () => ({ goToLogin: vi.fn<(path: string) => void>() }))
 
@@ -445,5 +446,85 @@ describe('내 짐 · 보기 바꾸기', () => {
     await chooseView(wrapper, '가방별')
     await chooseView(wrapper, '종류별')
     expect(groupHeadings(wrapper)).toEqual(['공용 2개', '필수 3개', '개인 4개'])
+  })
+})
+
+/** 내 짐 GET을 부른 횟수를 센다. 매번 body()를 돌려준다. */
+function countMyItems(body: () => MyItemsResponse) {
+  const count = { value: 0 }
+  server.use(
+    http.get('*/api/trips/:tripId/me/items', () => {
+      count.value += 1
+      return HttpResponse.json(body())
+    }),
+  )
+  return count
+}
+
+describe('내 짐 · 바로 고치기', () => {
+  it('금지된 줄의 기내로를 누르면 기내로 옮기고 목록을 다시 부른다', async () => {
+    const gets = countMyItems(batteryInChecked)
+    const patches: { itemId: string; body: UpdateItemRequest }[] = []
+    server.use(
+      http.patch('*/api/trips/:tripId/items/:itemId', async ({ request, params }) => {
+        patches.push({
+          itemId: String(params.itemId),
+          body: (await request.json()) as UpdateItemRequest,
+        })
+        return HttpResponse.json(mockMyItems().items[5]!.item)
+      }),
+    )
+    const { wrapper } = await open()
+    await row(wrapper, '보조배터리 10000mAh')!.get('button').trigger('click')
+    await flushPromises()
+    expect(patches).toEqual([{ itemId: '201', body: { version: 0, location: 'CABIN' } }])
+    expect(gets.value).toBe(2)
+    // 버튼은 문제가 사라지며 없어지므로 포커스를 그 줄의 이름 링크로 옮긴다.
+    expect(document.activeElement).toBe(row(wrapper, '보조배터리 10000mAh')!.get('a').element)
+  })
+
+  it('기내로 버튼의 이름에 짐 이름을 붙인다', async () => {
+    myItemsAre(batteryInChecked())
+    const { wrapper } = await open()
+    expect(row(wrapper, '보조배터리 10000mAh')!.get('button').attributes('aria-label')).toBe(
+      '보조배터리 10000mAh 기내로 옮기기',
+    )
+  })
+
+  it('짐이 먼저 바뀌었으면 서버 문구를 토스트로 띄우고 다시 부른다', async () => {
+    const gets = countMyItems(batteryInChecked)
+    server.use(
+      http.patch('*/api/trips/:tripId/items/:itemId', () =>
+        HttpResponse.json(
+          {
+            code: 'ITEM_VERSION_CONFLICT',
+            message: '다른 멤버가 먼저 바꿨어요.',
+            latest: mockMyItems().items[5]!.item,
+          },
+          { status: 409 },
+        ),
+      ),
+    )
+    const { wrapper } = await open()
+    await row(wrapper, '보조배터리 10000mAh')!.get('button').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[role="status"]').text()).toBe('다른 멤버가 먼저 바꿨어요.')
+    expect(gets.value).toBe(2)
+  })
+  it('짐을 옮기다 로그인이 끊겼으면 로그인으로 보내고 다시 부르지 않는다', async () => {
+    const gets = countMyItems(batteryInChecked)
+    server.use(
+      http.patch('*/api/trips/:tripId/items/:itemId', () =>
+        HttpResponse.json(
+          { code: 'UNAUTHENTICATED', message: '로그인이 필요해요.' } satisfies ErrorResponse,
+          { status: 401 },
+        ),
+      ),
+    )
+    const { wrapper } = await open()
+    await row(wrapper, '보조배터리 10000mAh')!.get('button').trigger('click')
+    await flushPromises()
+    expect(goToLogin).toHaveBeenCalledTimes(1)
+    expect(gets.value).toBe(1)
   })
 })
