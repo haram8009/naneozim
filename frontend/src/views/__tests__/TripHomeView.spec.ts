@@ -65,6 +65,64 @@ function row(w: VueWrapper, name: string) {
 }
 
 describe('여행방 홈', () => {
+  it('NT75 다른 여행방 홈을 연 뒤 사이트 주소로 들어오면 그 방 홈을 연다', async () => {
+    let lastTripId = 1
+    const visits: number[] = []
+    homesByTrip()
+    server.use(
+      http.get('*/api/me', () => HttpResponse.json({ lastTripId })),
+      http.post('*/api/trips/:tripId/visits', ({ params }) => {
+        lastTripId = Number(params.tripId)
+        visits.push(lastTripId)
+        return new HttpResponse(null, { status: 204 })
+      }),
+    )
+    const { router, wrapper } = await open('/trips/1')
+    await vi.waitFor(() => expect(visits).toEqual([1]))
+
+    await router.push('/trips/2')
+    await vi.waitFor(() => expect(visits).toEqual([1, 2]))
+    await router.push('/trips/2/my-items')
+    await flushPromises()
+    expect(visits).toEqual([1, 2])
+    await router.push('/trips/1/shared-items/new')
+    await vi.waitFor(() => expect(wrapper.text()).toContain('누가 가져갈까요?'))
+    expect(visits).toEqual([1, 2])
+
+    await router.push('/')
+    expect(router.currentRoute.value.fullPath).toBe('/trips/2')
+    await vi.waitFor(() => expect(wrapper.text()).toContain('도쿄 여행'))
+    await vi.waitFor(() => expect(visits).toEqual([1, 2, 2]))
+  })
+
+  it('방문 기록이 늦고 실패해도 홈을 바로 보여 주고 안내나 이동 없이 유지한다', async () => {
+    const releaseVisit = deferred()
+    const visit = vi.fn<() => void>()
+    server.use(
+      http.post('*/api/trips/42/visits', async () => {
+        visit()
+        await releaseVisit.promise
+        return HttpResponse.json(
+          { code: 'TRIP_NOT_FOUND', message: '여행방을 찾을 수 없어요.' } satisfies ErrorResponse,
+          { status: 404 },
+        )
+      }),
+    )
+    const { router, wrapper } = await open('/trips/42')
+    try {
+      await vi.waitFor(() => expect(visit).toHaveBeenCalledTimes(1))
+      expect(wrapper.text()).toContain('도쿄 여행')
+    } finally {
+      releaseVisit.resolve()
+    }
+    await flushPromises()
+
+    expect(router.currentRoute.value.fullPath).toBe('/trips/42')
+    expect(wrapper.get('[role="status"]').text()).toBe('')
+    expect(wrapper.text()).toContain('도쿄 여행')
+    expect(visit).toHaveBeenCalledTimes(1)
+  })
+
   it('여행 이름, 날짜와 인원, D-day를 보여 준다', async () => {
     const { wrapper } = await open('/trips/42')
     const hero = wrapper.text()
