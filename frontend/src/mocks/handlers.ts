@@ -247,12 +247,15 @@ export const handlers = [
   http.post<{ tripId: string }, components['schemas']['CreateExpenseRequest']>(
     '*/api/trips/:tripId/expenses',
     async ({ request }) => {
-      const body = await request.json()
+      const { title, amountWon, payerMemberId, shareMemberIds, itemId } = await request.json()
       return HttpResponse.json(
         {
           id: 100,
-          ...body,
-          itemId: body.itemId ?? null,
+          title,
+          amountWon,
+          payerMemberId,
+          shareMemberIds,
+          itemId: itemId ?? null,
           itemName: null,
           registeredByMemberId: mockTripHome(42).me.memberId,
           canEdit: true,

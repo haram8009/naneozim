@@ -9,6 +9,7 @@ import App from '@/App.vue'
 import { createAppRouter } from '@/router'
 import { mockExpenses } from '@/mocks/handlers'
 import { server } from '@/mocks/server'
+import { goToLogin } from '@/router/goToLogin'
 
 type CreateExpenseRequest = components['schemas']['CreateExpenseRequest']
 type ExpenseListResponse = components['schemas']['ExpenseListResponse']
@@ -139,7 +140,7 @@ describe('지출 추가', () => {
       if (n > 0) return undefined
       await hold.promise
       return HttpResponse.json(
-        { code: 'INTERNAL_ERROR', message: '잠시 뒤 다시 시도해 주세요.' } as ErrorResponse,
+        { code: 'INTERNAL_ERROR', message: '잠시 뒤 다시 시도해 주세요.' } satisfies ErrorResponse,
         { status: 500 },
       )
     })
@@ -176,14 +177,65 @@ describe('지출 추가', () => {
     expect(sent[1]!.key).not.toBe(sent[0]!.key)
   })
 
-  it("지출이 없으면 '첫 지출 추가'로 같은 시트를 연다", async () => {
-    const { w } = await open({
+  it("지출이 없으면 '첫 지출 추가'로 같은 시트를 열고, 등록하면 포커스를 '+ 지출'로 옮긴다", async () => {
+    createIs()
+    const { w, next } = await open({
       items: [],
       tripAmountWon: 0,
       settlement: { members: [], transfers: [] },
     })
     await button(w, '첫 지출 추가').trigger('click')
     expect(sheet(w).get('h2').text()).toBe('지출 추가')
+    await fill(w, '40000', '저녁 식사')
+    next(mockExpenses())
+    await button(w, '지출 등록').trigger('click')
+    await flushPromises()
+    expect(document.activeElement).toBe(w.get('button[aria-label="지출 추가"]').element)
+  })
+
+  it("불러오기 전에는 '+ 지출'을 누를 수 없다", async () => {
+    server.use(http.get('*/api/trips/:tripId/expenses', () => new Promise<never>(() => {})))
+    const router = createAppRouter(createMemoryHistory())
+    wrapper = mount(App, { global: { plugins: [createPinia(), router] }, attachTo: document.body })
+    await router.push('/trips/42/expenses')
+    await router.isReady()
+    await flushPromises()
+    expect(wrapper.get('button[aria-label="지출 추가"]').attributes('disabled')).toBeDefined()
+  })
+
+  it('NT42 서버가 입력을 거부하면 서버 문구를 띄우고 시트와 입력값을 그대로 둔다', async () => {
+    createIs(() =>
+      HttpResponse.json(
+        {
+          code: 'INVALID_INPUT',
+          message: '이 여행방 멤버만 고를 수 있어요.',
+        } satisfies ErrorResponse,
+        { status: 400 },
+      ),
+    )
+    const { w } = await open()
+    await w.get('button[aria-label="지출 추가"]').trigger('click')
+    await fill(w, '40000', '저녁 식사')
+    await button(w, '지출 등록').trigger('click')
+    await flushPromises()
+    expect(w.get('[role="status"]').text()).toBe('이 여행방 멤버만 고를 수 있어요.')
+    expect(field(w, '어디에 썼나요?').element.value).toBe('저녁 식사')
+    expect(button(w, '지출 등록').attributes('disabled')).toBeUndefined()
+  })
+
+  it('로그인이 풀렸으면 경비 화면으로 돌아오게 로그인으로 보낸다', async () => {
+    createIs(() =>
+      HttpResponse.json(
+        { code: 'UNAUTHENTICATED', message: '로그인이 필요해요.' } satisfies ErrorResponse,
+        { status: 401 },
+      ),
+    )
+    const { w } = await open()
+    await w.get('button[aria-label="지출 추가"]').trigger('click')
+    await fill(w, '40000', '저녁 식사')
+    await button(w, '지출 등록').trigger('click')
+    await flushPromises()
+    expect(goToLogin).toHaveBeenCalledWith('/trips/42/expenses')
   })
 
   it('바깥을 누르거나 Esc를 누르면 보내지 않고 닫고, 뒤 화면은 열린 동안만 막는다', async () => {

@@ -11,7 +11,7 @@ import { Button } from '@/components/ui/button'
 import { useExpenses } from '@/composables/useExpenses'
 import { useTabBarInert } from '@/composables/useTabBarInert'
 import { useTripErrorHandler } from '@/composables/useTripErrorHandler'
-import type { ExpenseFields } from '@/utils/expense'
+import { newIdempotencyKey, type ExpenseFields } from '@/utils/expense'
 import { formatWon, personOf } from '@/utils/settlement'
 
 /**
@@ -35,7 +35,7 @@ useTabBarInert(() => adding.value !== null)
 function openAdd(event: Event) {
   if (!members.value || me.value === null) return
   opener = event.currentTarget as HTMLElement
-  adding.value = crypto.randomUUID()
+  adding.value = newIdempotencyKey()
 }
 
 async function closeAdd() {
@@ -77,7 +77,8 @@ async function add(fields: ExpenseFields) {
         type="button"
         aria-label="지출 추가"
         data-add-expense
-        class="flex min-h-11 items-center gap-1 px-2 text-16 font-bold text-ink"
+        :disabled="!members || me === null"
+        class="flex min-h-11 items-center gap-1 px-2 text-16 font-bold text-ink disabled:opacity-50"
         @click="openAdd"
       >
         <AppIcon :src="plus" class="size-5" />
