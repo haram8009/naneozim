@@ -11,6 +11,7 @@ import jakarta.persistence.SequenceGenerator;
 import jakarta.persistence.Table;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 
 /**
  * 여행방(GLOSSARY Trip). 방장은 member를 ID로만 가리킨다(패키지를 넘는 참조, ADR 0007). 만들 때는 방장 없이 넣고 방장 멤버를 만든 뒤
@@ -85,6 +86,11 @@ public class Trip {
 
   public LocalDate getEndDate() {
     return endDate;
+  }
+
+  /** 출발일까지 남은 날. 출발 당일은 0, 지나면 음수다. */
+  public int dDay(LocalDate today) {
+    return (int) ChronoUnit.DAYS.between(today, startDate);
   }
 
   public Long getHostMemberId() {

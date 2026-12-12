@@ -77,6 +77,10 @@ public class Member {
     return leftAt != null;
   }
 
+  public boolean isConfirmed() {
+    return confirmedAt != null;
+  }
+
   public Instant getLastOpenedAt() {
     return lastOpenedAt;
   }
