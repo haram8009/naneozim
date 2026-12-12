@@ -57,6 +57,7 @@ describe('초대 미리보기 (S3, Figma 1122:6316)', () => {
     expect(w.text()).toContain('12월 13일 – 16일')
     expect(w.text()).toContain('D-3')
     expect(w.text()).toContain('카카오 로그인 후 이름을 정해요')
+    expect(w.text()).not.toMatch(/\d+명/)
     expect(button(w, '여행 참여')!.attributes('disabled')).toBeUndefined()
   })
 
