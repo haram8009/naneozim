@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest'
+import { ApiError } from '@/api/client'
 import {
   amountError,
   amountFromInput,
+  deleteExpenseBody,
+  expenseConflictLatest,
+  expenseDraft,
   expenseFields,
   isDraftValid,
   newIdempotencyKey,
@@ -135,5 +139,69 @@ describe('newIdempotencyKey', () => {
     } finally {
       Object.defineProperty(crypto, 'randomUUID', { value: original, configurable: true })
     }
+  })
+})
+
+describe('expenseDraft', () => {
+  it('지출의 금액·항목·결제자·나눌 사람만 폼 값으로 꺼낸다', () => {
+    expect(
+      expenseDraft({
+        id: 4,
+        title: '숙소 3박',
+        amountWon: 880000,
+        payerMemberId: 1,
+        shareMemberIds: [1, 2],
+        itemId: null,
+        itemName: null,
+        registeredByMemberId: 1,
+        canEdit: true,
+        version: 2,
+      }),
+    ).toEqual({ amountWon: 880000, title: '숙소 3박', payerMemberId: 1, shareMemberIds: [1, 2] })
+  })
+})
+
+describe('deleteExpenseBody', () => {
+  it('지출 삭제 확인 본문(1122:9781)', () => {
+    expect(deleteExpenseBody({ title: '전기포트', amountWon: 30000, itemName: null })).toBe(
+      '전기포트 30,000원이 정산에서 빠져요.',
+    )
+  })
+
+  it("구매 지출이면 짐이 '새로 사야 해요'로 돌아간다고 붙이고 받침에 맞춰 은/는을 쓴다(1122:10091)", () => {
+    expect(deleteExpenseBody({ title: '전기포트', amountWon: 30000, itemName: '전기포트' })).toBe(
+      "전기포트 30,000원이 정산에서 빠지고, 공용 짐 전기포트는 다시 '새로 사야 해요'로 돌아가요.",
+    )
+    expect(deleteExpenseBody({ title: '우산 구매', amountWon: 9000, itemName: '우산' })).toContain(
+      '공용 짐 우산은 다시',
+    )
+  })
+})
+
+describe('expenseConflictLatest', () => {
+  const latest = {
+    id: 4,
+    title: '숙소 3박',
+    amountWon: 960000,
+    payerMemberId: 1,
+    shareMemberIds: [1, 2],
+    itemId: null,
+    itemName: null,
+    registeredByMemberId: 1,
+    canEdit: true,
+    version: 3,
+  }
+
+  it('지출 버전 충돌이면 최신 지출을 꺼낸다', () => {
+    expect(
+      expenseConflictLatest(
+        new ApiError(409, 'EXPENSE_VERSION_CONFLICT', '다른 사람이 먼저 수정했어요.', latest),
+      ),
+    ).toEqual(latest)
+  })
+
+  it('다른 오류면 null', () => {
+    expect(expenseConflictLatest(new ApiError(403, 'FORBIDDEN', '안 돼요.', latest))).toBeNull()
+    expect(expenseConflictLatest(new Error('x'))).toBeNull()
   })
 })

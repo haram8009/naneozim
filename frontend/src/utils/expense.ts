@@ -1,5 +1,10 @@
+import { ApiError } from '@/api/client'
 import type { components } from '@/api/schema'
+import { withObjectParticle } from './josa'
 import { formatWon } from './settlement'
+
+type Expense = components['schemas']['ExpenseResponse']
+type ExpenseConflictLatest = NonNullable<components['schemas']['ExpenseConflictResponse']['latest']>
 
 /** 지출 금액 범위(S11). 1원부터 1억 원까지의 정수. */
 export const MIN_AMOUNT_WON = 1
@@ -84,4 +89,34 @@ export function newIdempotencyKey(): string {
   bytes[8] = (bytes[8]! & 0x3f) | 0x80
   const hex = [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('')
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
+}
+
+/** 지출 상세 폼의 처음 값. */
+export function expenseDraft(expense: Expense): ExpenseDraft {
+  const { amountWon, title, payerMemberId, shareMemberIds } = expense
+  return { amountWon, title, payerMemberId, shareMemberIds }
+}
+
+/** 받침이 있으면 '은', 없으면 '는'. 받침 판정은 을/를과 같다(josa.ts). */
+function withTopicParticle(word: string): string {
+  return withObjectParticle(word).endsWith('을') ? `${word}은` : `${word}는`
+}
+
+/**
+ * 지출 삭제 확인 본문(Figma 1122:9781). 구매 지출이면 짐이 '새로 사야 해요'로 돌아간다고 붙인다(1122:10091).
+ */
+export function deleteExpenseBody(expense: Pick<Expense, 'title' | 'amountWon' | 'itemName'>) {
+  const money = `${expense.title} ${formatWon(expense.amountWon)}원이 정산에서`
+  return expense.itemName === null
+    ? `${money} 빠져요.`
+    : `${money} 빠지고, 공용 짐 ${withTopicParticle(expense.itemName)} 다시 '새로 사야 해요'로 돌아가요.`
+}
+
+/**
+ * 지출 버전 충돌(409 `EXPENSE_VERSION_CONFLICT`)의 최신 지출. 아니면 null.
+ * 이 code는 명세의 `ExpenseConflict` 응답(지출 수정)에만 오고 그때 `latest`는 지출이다.
+ */
+export function expenseConflictLatest(error: unknown): ExpenseConflictLatest | null {
+  if (!(error instanceof ApiError) || error.code !== 'EXPENSE_VERSION_CONFLICT') return null
+  return (error.latest as ExpenseConflictLatest | undefined) ?? null
 }

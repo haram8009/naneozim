@@ -207,6 +207,40 @@ export function mockExpenses() {
   } satisfies components['schemas']['ExpenseListResponse']
 }
 
+/**
+ * 지출 상세(Figma 1122:9880). 경비 목록의 한 줄을 네 명이 나눈 지출로 편다.
+ * 보는 멤버(시온)가 방장이라 모두 고칠 수 있다. 목록에 없는 번호면 undefined.
+ */
+export function mockExpense(id: number) {
+  const found = mockExpenses().items.find((item) => item.id === id)
+  if (!found) return undefined
+  const home = mockTripHome(42)
+  return {
+    id: found.id,
+    title: found.title,
+    amountWon: found.amountWon,
+    payerMemberId: found.payerMemberId,
+    shareMemberIds: home.members.map((member) => member.memberId),
+    itemId: found.itemId,
+    itemName:
+      found.itemId === null
+        ? null
+        : (home.sharedItems.find((item) => item.id === found.itemId)?.name ?? null),
+    registeredByMemberId: found.registeredByMemberId,
+    canEdit: true,
+    version: 0,
+  } satisfies components['schemas']['ExpenseResponse']
+}
+
+const expenseNotFound = () =>
+  HttpResponse.json(
+    {
+      code: 'EXPENSE_NOT_FOUND',
+      message: '지출을 찾을 수 없어요.',
+    } satisfies components['schemas']['ErrorResponse'],
+    { status: 404 },
+  )
+
 /** 초대 미리보기(Figma 1122:6316)의 예시. 날짜는 홈 예시와 같다. */
 export const mockInvitePreview = {
   destination: '도쿄',
@@ -330,6 +364,29 @@ export const handlers = [
   ),
   http.get('*/api/trips/:tripId/me/carriage-preview', ({ request }) =>
     HttpResponse.json(mockCarriagePreview(new URL(request.url).searchParams.get('name') ?? '')),
+  ),
+  // 지출 상세·수정·삭제: 목록의 지출만 있다. 고치면 보낸 값을 더하고 version을 올린다. 목록은 그대로다.
+  http.get('*/api/trips/:tripId/expenses/:expenseId', ({ params }) => {
+    const found = mockExpense(Number(params.expenseId))
+    return found ? HttpResponse.json(found) : expenseNotFound()
+  }),
+  http.patch<{ tripId: string; expenseId: string }, components['schemas']['UpdateExpenseRequest']>(
+    '*/api/trips/:tripId/expenses/:expenseId',
+    async ({ params, request }) => {
+      const found = mockExpense(Number(params.expenseId))
+      if (!found) return expenseNotFound()
+      const { version, ...fields } = await request.json()
+      return HttpResponse.json({
+        ...found,
+        ...fields,
+        version: version + 1,
+      } satisfies components['schemas']['ExpenseResponse'])
+    },
+  ),
+  http.delete('*/api/trips/:tripId/expenses/:expenseId', ({ params }) =>
+    mockExpense(Number(params.expenseId))
+      ? new HttpResponse(null, { status: 204 })
+      : expenseNotFound(),
   ),
   // 다른 멤버의 짐: 홈의 멤버가 아니면(나간 멤버 등) 404 NOT_FOUND(log 12/11 '다른 멤버의 짐 · 없는 멤버').
   http.get('*/api/trips/:tripId/members/:memberId/items', ({ params }) => {
