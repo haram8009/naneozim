@@ -317,6 +317,7 @@ naneozim에서 정한 것을 날짜순으로 모은 곳이다. **제품·화면 
 | '샀어요'와 짐 `version` | '새로 사야 해요'가 이미 켜진 짐에 '샀어요'를 하면 바뀐 값이 없어 `item.version`을 올리지 않는다. 그 뒤의 해제는 구매 지출 검사(409 `PURCHASE_EXPENSE_EXISTS`)가 막고, 구매 지출이 생긴 것은 공용 짐 응답의 `purchaseExpense`로 알린다. 구매 지출이 있어도 지금과 같은 `needsPurchase`를 보내면 200 | `ExpenseService`, `ItemUpdater`, GitHub #34 |
 | 배포 실패 알림 | main의 `backend-ci`·`Frontend`(push)와 `backend-deploy`·`frontend-deploy`가 실패하거나 시간 초과면 배포 알림 전용 디스코드 채널(`DISCORD_DEPLOY_WEBHOOK_URL`)에 올린다. 취소와 성공은 알리지 않는다. 배포 워크플로는 고치지 않고 `deploy-notify`가 `workflow_run`으로 받는다 | `deploy-notify.yml`, [infra/README.md](../../infra/README.md) |
 | 서버 이미지 정리 | 배포가 healthy가 된 뒤 우리 라벨(`org.opencontainers.image.source`)이 붙은 이름 없는 이미지만 지운다(`docker image prune --filter label=`). 배포 직전에 떠 있던 이미지에 `previous` 태그를 붙여 바로 전 버전은 서버에 남긴다. 같은 서버의 다른 프로젝트 이미지, Build Cache, 볼륨, GHCR 이미지는 지우지 않는다 | `backend-deploy.yml`, `frontend-deploy.yml`, 두 `Dockerfile`, [infra/README.md](../../infra/README.md) |
+| 짐 편집 대상 전환 | 내 짐 수정과 공용 짐 수정에서 여행방 ID나 짐 ID가 바뀌면 미저장 입력을 별도 확인 없이 버리고, 열려 있던 삭제 확인을 닫는다. 새 대상 값을 불러온 뒤 그 짐에 대해서만 저장·삭제할 수 있다. 이미 보낸 저장·삭제는 보낼 때의 대상에 그대로 처리하고, 화면을 옮긴 뒤 도착한 결과는 폼 변경, 토스트, 화면 이동에 반영하지 않는다. 같은 방·같은 짐의 조회 갱신에서는 작성 중인 값을 유지하고, 현재 편집 화면의 저장 충돌(409)은 기존대로 토스트를 띄우고 최신 값으로 폼을 채운다 | [#149](https://github.com/haram8009/naneozim/issues/149) · [프론트 결정](fe_log.md#2026-12-12) (구현 예정) |
 
 ## 기술 결정 (ADR)
 
