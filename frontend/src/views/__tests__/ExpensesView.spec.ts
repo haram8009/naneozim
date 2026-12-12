@@ -46,12 +46,14 @@ const empty: ExpenseListResponse = {
   settlement: { members: [], transfers: [] },
 }
 
-/** 지출 목록의 줄마다 보이는 글자. */
+/** 제목이 '지출'로 시작하는 목록의 줄마다 보이는 글자 조각(제목, 배지, 결제자, 금액). */
 function rows(w: VueWrapper) {
-  const list = w
-    .findAll('section')
-    .find((s) => s.find('h2').exists() && s.get('h2').text().startsWith('지출'))
-  // 줄 안의 글자 조각(제목, 배지, 결제자, 금액)을 띄어 이어 붙인다.
+  const list = w.findAll('section[aria-labelledby]').find((s) =>
+    w
+      .get(`[id="${s.attributes('aria-labelledby')}"]`)
+      .text()
+      .startsWith('지출'),
+  )
   return (list?.findAll('li') ?? []).map((li) =>
     li
       .findAll('span')
@@ -61,8 +63,19 @@ function rows(w: VueWrapper) {
   )
 }
 
+/** 홈 조회 수를 세며 bodies를 차례로 준다. 마지막 것은 계속 준다. */
+function homeIs(...bodies: ReturnType<typeof mockTripHome>[]) {
+  const calls = { count: 0 }
+  server.use(
+    http.get('*/api/trips/:tripId', () =>
+      HttpResponse.json(bodies[Math.min(calls.count++, bodies.length - 1)]),
+    ),
+  )
+  return calls
+}
+
 describe('경비', () => {
-  it('NT39 여행 금액과 지출·멤버 수, 서버가 준 차례대로 지출 줄을 보인다', async () => {
+  it('여행 금액과 지출·멤버 수, 서버가 준 차례대로 지출 줄을 보인다', async () => {
     const w = (await open()).wrapper
     expect(w.text()).toContain('여행 금액')
     expect(w.text()).toContain('1,284,000원')
@@ -98,20 +111,53 @@ describe('경비', () => {
 
   it('결제자가 홈에 없는 새 멤버면 홈을 다시 불러 이름을 채운다', async () => {
     const home = mockTripHome(42)
-    const joined = {
+    homeIs(home, {
       ...home,
       members: [...home.members, { ...home.members[0]!, memberId: 5, name: '서연' }],
-    }
-    let homeCalls = 0
-    server.use(
-      http.get('*/api/trips/:tripId', () => HttpResponse.json(homeCalls++ === 0 ? home : joined)),
-    )
+    })
     const base = mockExpenses()
     expensesAre({ ...base, items: [{ ...base.items[0]!, payerMemberId: 5 }] })
     const w = (await open()).wrapper
     await flushPromises()
     expect(rows(w)[0]).toBe('숙소 3박 서연 결제 · 4명 880,000원')
     expect(w.text()).toContain('지출 1건 · 멤버 5명')
+  })
+
+  it('다시 불러도 홈에 없는 결제자는 나간 멤버로 보이고 홈을 한 번만 다시 부른다', async () => {
+    const calls = homeIs(mockTripHome(42))
+    const base = mockExpenses()
+    expensesAre({ ...base, items: [{ ...base.items[0]!, payerMemberId: 9 }] })
+    const w = (await open()).wrapper
+    await flushPromises()
+    await flushPromises()
+    expect(rows(w)[0]).toBe('숙소 3박 나간 멤버 결제 · 4명 880,000원')
+    expect(calls.count).toBe(2)
+  })
+
+  it('지출 없이 새 멤버가 참여하면 다음 조회에서 멤버 수를 바꾼다', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+    const home = mockTripHome(42)
+    homeIs(home, {
+      ...home,
+      members: [...home.members, { ...home.members[0]!, memberId: 5, name: '서연' }],
+    })
+    const base = mockExpenses()
+    const joined = {
+      ...base,
+      settlement: {
+        ...base.settlement,
+        members: [
+          ...base.settlement.members,
+          { memberId: 5, paidWon: 0, owedWon: 0, balanceWon: 0 },
+        ],
+      },
+    }
+    expensesAre(base, joined)
+    const w = (await open()).wrapper
+    expect(w.text()).toContain('멤버 4명')
+    await vi.advanceTimersByTimeAsync(5000)
+    await flushPromises()
+    expect(w.text()).toContain('지출 4건 · 멤버 5명')
   })
 
   it('5초마다 다시 불러 다른 멤버가 넣은 지출을 보인다', async () => {
@@ -124,6 +170,19 @@ describe('경비', () => {
     await flushPromises()
     expect(rows(w)).toHaveLength(4)
     expect(w.text()).toContain('1,284,000원')
+  })
+
+  it('로그인이 풀렸으면 경비 화면으로 돌아오게 로그인으로 보낸다', async () => {
+    server.use(
+      http.get('*/api/trips/:tripId/expenses', () =>
+        HttpResponse.json(
+          { code: 'UNAUTHENTICATED', message: '로그인이 필요해요.' } satisfies ErrorResponse,
+          { status: 401 },
+        ),
+      ),
+    )
+    await open()
+    expect(goToLogin).toHaveBeenCalledWith('/trips/42/expenses')
   })
 
   it('불러오다 실패하면 서버의 문구를 토스트로 보인다', async () => {
