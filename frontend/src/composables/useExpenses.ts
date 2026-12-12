@@ -17,6 +17,8 @@ type Member = components['schemas']['HomeMember']
 export function useExpenses(tripId: Ref<number>) {
   const expenses = ref<Expenses | null>(null)
   const members = ref<Member[] | null>(null)
+  /** 보는 멤버. 지출 추가의 기본 결제자다. */
+  const me = ref<number | null>(null)
   const handleError = useTripErrorHandler()
 
   const getExpenses = (trip: number) =>
@@ -56,6 +58,7 @@ export function useExpenses(tripId: Ref<number>) {
         unknownMembers(response, home.members).forEach((id) => asked.add(id))
         expenses.value = response
         members.value = home.members
+        me.value = home.me.memberId
         return
       }
       const response = await getExpenses(trip)
@@ -75,5 +78,5 @@ export function useExpenses(tripId: Ref<number>) {
 
   watch(tripId, (trip) => load(trip), { immediate: true })
   usePolling(() => load(tripId.value, true))
-  return { expenses, members }
+  return { expenses, members, me, reload: () => load(tripId.value, true) }
 }

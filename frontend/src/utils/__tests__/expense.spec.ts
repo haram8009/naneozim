@@ -4,6 +4,7 @@ import {
   amountFromInput,
   expenseFields,
   isDraftValid,
+  newIdempotencyKey,
   shareSummary,
   type ExpenseDraft,
 } from '../expense'
@@ -114,5 +115,25 @@ describe('expenseFields', () => {
     expect(
       expenseFields({ amountWon: null, title: '저녁', payerMemberId: 1, shareMemberIds: [1] }),
     ).toBeNull()
+  })
+})
+
+describe('newIdempotencyKey', () => {
+  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
+
+  it('부를 때마다 다른 UUID v4를 만든다', () => {
+    const a = newIdempotencyKey()
+    expect(a).toMatch(uuid)
+    expect(newIdempotencyKey()).not.toBe(a)
+  })
+
+  it('randomUUID가 없는 http 주소에서도 UUID v4를 만든다', () => {
+    const original = crypto.randomUUID
+    Object.defineProperty(crypto, 'randomUUID', { value: undefined, configurable: true })
+    try {
+      expect(newIdempotencyKey()).toMatch(uuid)
+    } finally {
+      Object.defineProperty(crypto, 'randomUUID', { value: original, configurable: true })
+    }
   })
 })
