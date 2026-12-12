@@ -17,6 +17,8 @@ RUN pnpm install --offline --frozen-lockfile && pnpm build-only
 
 # 2) 실행: 정적 파일만 Nginx로
 FROM nginx:1.29-alpine
+# 배포 뒤 서버에서 우리 이미지만 골라 정리하는 표시(backend-deploy·frontend-deploy). GHCR 패키지도 저장소에 이어진다
+LABEL org.opencontainers.image.source=https://github.com/haram8009/naneozim
 COPY frontend/nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /repo/frontend/dist /usr/share/nginx/html
 EXPOSE 80
