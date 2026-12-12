@@ -20,7 +20,10 @@ const toast = useToastStore()
 const token = computed(() => String(route.params.token))
 
 const preview = ref<components['schemas']['InvitePreviewResponse'] | null>(null)
-/** 없는 토큰·폐기된 토큰·닫힌 여행방. API는 셋을 구분하지 않는다(S2). */
+/**
+ * 없는 토큰·폐기된 토큰·닫힌 여행방. API는 셋을 구분하지 않는다(S2).
+ * 문구는 Figma 1122:6420대로 제목과 본문 두 줄로 나눠 화면에 적는다(서버 message와 같은 문장).
+ */
 const closed = ref(false)
 
 const trip = computed(
@@ -31,13 +34,19 @@ const trip = computed(
     },
 )
 
-async function load() {
+/** 다른 초대 링크로 옮기면 앞 링크의 늦은 응답은 버린다. */
+async function load(
+  current: string,
+  _old: string | undefined,
+  onCleanup: (fn: () => void) => void,
+) {
+  let stale = false
+  onCleanup(() => (stale = true))
   preview.value = null
   closed.value = false
   try {
-    const found = await call(
-      api.GET('/invites/{token}', { params: { path: { token: token.value } } }),
-    )
+    const found = await call(api.GET('/invites/{token}', { params: { path: { token: current } } }))
+    if (stale) return
     if (found.joinedTripId !== null) {
       await router.replace({
         name: 'trip-home',
@@ -47,6 +56,7 @@ async function load() {
     }
     preview.value = found
   } catch (error) {
+    if (stale) return
     if (!(error instanceof ApiError)) throw error
     if (error.code === 'INVITE_NOT_FOUND') closed.value = true
     else toast.show(error.message)
@@ -88,7 +98,10 @@ watch(token, load, { immediate: true })
         <Button class="w-full" :disabled="preview.full">여행 참여</Button>
         <p v-if="!preview.full" class="text-14 text-muted">
           카카오 로그인 후 이름을 정해요 ·
-          <RouterLink :to="{ name: 'privacy' }" class="underline">개인정보 처리방침</RouterLink>
+          <!-- 글자 줄은 그대로 두고 위아래로 누르는 영역만 44px까지 넓힌다 -->
+          <RouterLink :to="{ name: 'privacy' }" class="-my-3 inline-block py-3 underline">
+            개인정보 처리방침
+          </RouterLink>
         </p>
       </footer>
     </template>

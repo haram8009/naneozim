@@ -4,6 +4,7 @@ import { createPinia } from 'pinia'
 import { createMemoryHistory } from 'vue-router'
 import { delay, http, HttpResponse } from 'msw'
 import type { components } from '@/api/schema'
+import { deferred } from '@/__tests__/deferred'
 import App from '@/App.vue'
 import { createAppRouter } from '@/router'
 import { server } from '@/mocks/server'
@@ -116,6 +117,29 @@ describe('초대 미리보기 (S3, Figma 1122:6316)', () => {
     const { w } = await open()
     expect(w.text()).toContain('잠시 후 다시 시도해 주세요.')
     expect(w.text()).not.toContain('열 수 없는 초대 링크예요')
+  })
+
+  it('다른 초대 링크로 바로 옮기면 앞 링크의 늦은 응답을 버린다', async () => {
+    const slowA = deferred()
+    server.use(
+      http.get('*/api/invites/:token', async ({ params }) => {
+        if (params.token === 'a') await slowA.promise
+        return HttpResponse.json({
+          destination: params.token === 'a' ? '오사카' : '도쿄',
+          startDate: '2026-12-13',
+          endDate: '2026-12-16',
+          full: false,
+          joinedTripId: null,
+        } satisfies InvitePreviewResponse)
+      }),
+    )
+    const { router, w } = await open('/invites/a')
+    await router.push('/invites/b')
+    await flushPromises()
+    slowA.resolve()
+    await flushPromises()
+    expect(w.text()).toContain('도쿄 여행')
+    expect(w.text()).not.toContain('오사카')
   })
 
   it('개인정보 처리방침을 누르면 준비 중 화면을 연다 (log 12/13)', async () => {
