@@ -35,7 +35,7 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 |---|---|
 | 초대 미리보기 / 인원 마감 / 열 수 없는 링크 | `GET /invites/{token}` (로그인 없이) |
 | 이름 입력 · 처음 / 중복 오류 | `GET /invites/{token}/members` (로그인 필요), `POST /invites/{token}/join` |
-| 여행방 홈 · 방장 혼자 → 초대 | `GET /trips/{t}/invite` (멤버 누구나). 카카오 공유는 프론트 SDK |
+| 여행방 홈 · 방장 혼자 → 초대 | `GET /trips/{t}/invite` (멤버 누구나). 브라우저 공유 창, 없으면 복사([fe_log 12/13](../decisions/fe_log.md#2026-12-13)) |
 
 ### 홈·공용 짐
 | 화면 | API |
