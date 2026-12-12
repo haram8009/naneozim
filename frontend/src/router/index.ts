@@ -81,6 +81,11 @@ export function createAppRouter(history: RouterHistory) {
         name: 'invite-preview',
         component: () => import('@/views/InvitePreviewView.vue'),
       },
+      {
+        path: '/privacy',
+        name: 'privacy',
+        component: () => import('@/views/PrivacyView.vue'),
+      },
       { path: '/:pathMatch(.*)*', redirect: '/' },
     ],
   })

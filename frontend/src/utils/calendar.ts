@@ -56,6 +56,11 @@ export function todayInSeoul(now: Date = new Date()): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul' }).format(now)
 }
 
+/** `today`에서 `date`까지 남은 날. 당일은 0, 지난 날은 음수다. 서버 `dDay`가 없는 미리보기에서 쓴다. */
+export function daysUntil(date: string, today: string): number {
+  return Math.round((toUtc(date).getTime() - toUtc(today).getTime()) / 86_400_000)
+}
+
 /** 날짜가 속한 달 'YYYY-MM'. */
 export function monthOf(date: string): string {
   return date.slice(0, 7)

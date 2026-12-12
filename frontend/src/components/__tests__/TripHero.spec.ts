@@ -39,3 +39,15 @@ describe('여행 카드 D-day 배지 (log 12/11)', () => {
     expect(text).not.toMatch(/D-|여행 중/)
   })
 })
+
+describe('정사각 여행 카드 (초대 미리보기, Figma TripHero shape=square)', () => {
+  const trip = { destination: '도쿄', startDate: '2026-12-06', endDate: '2026-12-08', dDay: 3 }
+
+  it('목적지·날짜·배지를 보이고 인원은 보이지 않는다', () => {
+    const text = mount(TripHero, { props: { trip, shape: 'square' } }).text()
+    expect(text).toContain('도쿄 여행')
+    expect(text).toContain('12월 6일 – 8일')
+    expect(text).toContain('D-3')
+    expect(text).not.toContain('명')
+  })
+})

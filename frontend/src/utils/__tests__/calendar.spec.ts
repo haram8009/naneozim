@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   addMonths,
+  daysUntil,
   dayLabel,
   isHoliday,
   isRedDay,
@@ -76,5 +77,17 @@ describe('날짜 글자', () => {
   it('달력 날짜 칸의 이름과 달 제목을 만든다', () => {
     expect(dayLabel('2027-01-02')).toBe('1월 2일 토요일')
     expect(monthTitle('2026-12')).toBe('2026년 12월')
+  })
+})
+
+describe('daysUntil', () => {
+  it('출발일까지 남은 날을 센다. 당일은 0, 지나면 음수다', () => {
+    expect(daysUntil('2026-12-16', '2026-12-13')).toBe(3)
+    expect(daysUntil('2026-12-13', '2026-12-13')).toBe(0)
+    expect(daysUntil('2026-12-12', '2026-12-13')).toBe(-1)
+  })
+
+  it('달과 해를 넘겨도 센다', () => {
+    expect(daysUntil('2027-01-02', '2026-12-30')).toBe(3)
   })
 })
