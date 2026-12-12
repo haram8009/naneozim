@@ -243,6 +243,25 @@ export const handlers = [
   http.post('*/api/trips/:tripId/visits', () => new HttpResponse(null, { status: 204 })),
   http.get('*/api/trips/:tripId/me/items', () => HttpResponse.json(mockMyItems())),
   http.get('*/api/trips/:tripId/expenses', () => HttpResponse.json(mockExpenses())),
+  // 지출 등록: 보낸 값으로 만든 지출을 돌려준다. 목록은 그대로다.
+  http.post<{ tripId: string }, components['schemas']['CreateExpenseRequest']>(
+    '*/api/trips/:tripId/expenses',
+    async ({ request }) => {
+      const body = await request.json()
+      return HttpResponse.json(
+        {
+          id: 100,
+          ...body,
+          itemId: body.itemId ?? null,
+          itemName: null,
+          registeredByMemberId: mockTripHome(42).me.memberId,
+          canEdit: true,
+          version: 0,
+        } satisfies components['schemas']['ExpenseResponse'],
+        { status: 201 },
+      )
+    },
+  ),
   // 다른 멤버의 짐: 홈의 멤버가 아니면(나간 멤버 등) 404 NOT_FOUND(log 12/11 '다른 멤버의 짐 · 없는 멤버').
   http.get('*/api/trips/:tripId/members/:memberId/items', ({ params }) => {
     const tripId = Number(params.tripId)
