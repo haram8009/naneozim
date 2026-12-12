@@ -8,7 +8,10 @@ import com.naneozim.item.domain.PackingValues;
 import com.naneozim.item.domain.PersonalItem;
 import com.naneozim.item.domain.SharedItem;
 
-/** openapi ItemResponse. 짐을 바꾼 사람에게 돌려줄 때만 쓰고, 다른 멤버의 짐은 view의 조립기가 만든다(ADR 0004). */
+/**
+ * openapi ItemResponse. 짐을 바꾼 사람에게 돌려줄 때와 모두에게 공개인 공용 짐 목록(홈)에만 쓴다. 다른 멤버의 개인·필수 짐은 view의 조립기가 따로
+ * 만든다(ADR 0004).
+ */
 public record ItemResponse(
     long id,
     ItemCategory category,
@@ -28,6 +31,7 @@ public record ItemResponse(
   public record PurchaseExpenseSummary(
       long expenseId, String payerName, long amountWon, boolean canDelete) {}
 
+  /** 홈 조립기(view)는 공용 짐 목록에만 쓴다. */
   public static ItemResponse of(OwnItem own) {
     Item item = own.item();
     PackingValues v = own.values();

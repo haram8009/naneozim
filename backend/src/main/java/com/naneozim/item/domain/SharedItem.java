@@ -59,6 +59,16 @@ public class SharedItem extends Item {
             false);
   }
 
+  public void check(boolean checked) {
+    values =
+        new PackingValues(
+            values.quantity(),
+            values.weightG(),
+            values.weightEstimated(),
+            values.location(),
+            checked);
+  }
+
   public Long getAssigneeMemberId() {
     return assigneeMemberId;
   }

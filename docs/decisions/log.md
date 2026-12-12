@@ -302,6 +302,8 @@ naneozim에서 정한 것을 날짜순으로 모은 곳이다. **제품·화면 
 | 항목 | 결정 | 반영한 곳 |
 |---|---|---|
 | 바뀐 값이 없는 짐 수정 | 바뀐 값이 없는 PATCH는 200과 현재 값을 주고 `version`을 올리지 않는다. 클라이언트는 응답의 `version`을 쓴다 | [api.md](../plan/api.md) |
+| 담당자 정하기 세부 | 지금 담당자와 같은 사람(미정이면 `null`)을 고르면 `version`이 오래돼도 바꾸지 않고 200. 담당자 이름이 한글로 끝나지 않으면 409 message의 조사는 '(으)로' | `SharedItemAssigner`, GitHub #21 |
+| 공용 짐 체크 세부 | `POST …/items/{id}/check` 매핑은 #32가 하나로 만들고, 공용 짐이면 #21의 `SharedItemAssigner.check`를 부른다. NT76·NT77의 HTTP 동시 요청 테스트는 주소가 붙을 때 #32에서 다시 돌린다. 미정인 공용 짐의 체크 해제는 바꾸지 않고 200. 공용 짐에 `version`이 없으면 400 `INVALID_INPUT`(명세의 400은 #32가 더한다) | `SharedItemAssigner`, GitHub #21, #32 |
 
 ## 기술 결정 (ADR)
 
