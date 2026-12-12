@@ -51,7 +51,8 @@ public class BaggageService {
     } else {
       next = BaggageValues.flight(cabinAllowanceG, checkedAllowanceG, bag);
     }
-    // 확정(S19)이 같은 멤버 행을 잠그고 허용량을 검사하므로, 이전 값을 읽기 전에 먼저 잠가 검사하지 않은 값으로 확정이 남지 않게 한다.
+    // 이전 값을 읽기 전에 멤버 행을 잠근다. 같은 멤버의 저장이 겹치면 잠그지 않은 쪽은 커밋 전의 다른 저장을 못 보고 옛 값과 비교해,
+    // 그 사이 바뀐 값으로 한 확정(S19, NT23)을 풀지 못한다. 확정도 같은 행을 잠그고 허용량을 검사한다.
     // 잠근 뒤 나가지 않았는지 다시 본다(그 사이 나갔으면 없는 방과 같은 404)
     jdbc.sql(
             "select id from member where id = :member and trip_id = :trip and left_at is null"

@@ -248,6 +248,52 @@ class ConfirmationApiTest {
     }
   }
 
+  @Test
+  @DisplayName("NT23 허용량 저장이 겹쳐도 늦은 저장은 앞 저장 뒤의 값과 비교해 그 사이의 확정을 푼다")
+  void 겹친_허용량_저장은_앞_저장_뒤의_확정을_푼다() throws Exception {
+    baggage("{\"noFlight\":true}");
+    CountDownLatch locked = new CountDownLatch(1);
+    CountDownLatch release = new CountDownLatch(1);
+    ExecutorService pool = Executors.newFixedThreadPool(2);
+    try {
+      // 앞 저장이 멤버 행을 잡고 허용량을 넣었고, 그 값으로 확정까지 됐지만 아직 커밋하지 않았다
+      Future<?> earlier =
+          pool.submit(
+              () ->
+                  tx.executeWithoutResult(
+                      s -> {
+                        jdbc.queryForObject(
+                            "select id from member where id = ? for update", Long.class, me);
+                        jdbc.update(
+                            "update member_baggage set no_flight = false, cabin_allowance_g = 7000,"
+                                + " checked_allowance_g = 15000 where member_id = ?",
+                            me);
+                        jdbc.update("update member set confirmed_at = now() where id = ?", me);
+                        locked.countDown();
+                        await(release);
+                      }));
+      locked.await();
+      // 늦은 저장은 처음 값(항공편 없음)으로 되돌린다. 앞 저장을 못 보고 비교하면 바뀐 것이 없다고 보고 확정을 남긴다
+      Future<Integer> later =
+          pool.submit(
+              () -> putBaggage("{\"noFlight\":true}").andReturn().getResponse().getStatus());
+
+      Thread.sleep(500);
+      assertThat(later.isDone()).as("앞 저장이 끝나기 전에는 이전 값을 읽지 않는다").isFalse();
+      release.countDown();
+      earlier.get(10, TimeUnit.SECONDS);
+      assertThat(later.get(10, TimeUnit.SECONDS)).isEqualTo(200);
+      assertThat(
+              jdbc.queryForObject(
+                  "select confirmed_at is null from member where id = ?", Boolean.class, me))
+          .as("허용량이 확정 때와 달라졌으니 확정이 풀린다")
+          .isTrue();
+    } finally {
+      release.countDown();
+      pool.shutdownNow();
+    }
+  }
+
   private ResultActions confirm() throws Exception {
     return mvc.perform(post("/trips/{t}/me/confirmation", trip).cookie(haram).with(csrf()));
   }
