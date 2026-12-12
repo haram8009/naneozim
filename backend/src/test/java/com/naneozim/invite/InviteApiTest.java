@@ -114,8 +114,11 @@ class InviteApiTest {
         .andExpect(jsonPath("$.joinedTripId").value(tripId));
 
     Cookie stranger = Sessions.login(mvc, KAKAO_IDS.incrementAndGet());
+    // 로그인한 비멤버도 비로그인과 같은 키만 받는다(NT08)
+    String anonymous =
+        mvc.perform(get("/invites/{token}", token)).andReturn().getResponse().getContentAsString();
     mvc.perform(get("/invites/{token}", token).cookie(stranger))
-        .andExpect(jsonPath("$.joinedTripId").isEmpty());
+        .andExpect(content().json(anonymous, JsonCompareMode.STRICT));
   }
 
   @Test
