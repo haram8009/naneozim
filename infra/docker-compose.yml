@@ -63,6 +63,8 @@ services:
         condition: service_healthy
     volumes:
       - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+      # 서버 Swagger 페이지(/docs/, #155). backend-deploy가 index.html·swagger-initializer.js와 openapi.yaml을 맞춘다
+      - ./docs:/usr/share/nginx/docs:ro
     ports:
       # 서버 밖으로는 열지 않는다. 밖에서는 tunnel(HTTPS)로만 들어온다
       - "127.0.0.1:${NGINX_PORT:-8000}:80"
