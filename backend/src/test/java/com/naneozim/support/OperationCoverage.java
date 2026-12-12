@@ -25,7 +25,6 @@ final class OperationCoverage {
 
   static final String NOT_IMPLEMENTED = "x-not-implemented";
 
-  private static final String TEST_ONLY_PREFIX = "/test-";
   private static final String SPRING_ERROR_PATH = "/error";
 
   private OperationCoverage() {}
@@ -55,7 +54,7 @@ final class OperationCoverage {
     for (RequestMappingInfo mapping : mappings) {
       Set<RequestMethod> methods = mapping.getMethodsCondition().getMethods();
       for (String path : mapping.getPatternValues()) {
-        if (path.startsWith(TEST_ONLY_PREFIX) || path.equals(SPRING_ERROR_PATH)) {
+        if (path.startsWith(OpenApiContract.TEST_ONLY_PREFIX) || path.equals(SPRING_ERROR_PATH)) {
           continue;
         }
         // 메서드가 없으면 모든 메서드를 받아 명세의 operation과 하나로 맞출 수 없다
