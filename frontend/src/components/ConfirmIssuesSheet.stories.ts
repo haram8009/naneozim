@@ -30,5 +30,16 @@ export const OverweightAndReview: Story = {
   },
 }
 
+/** 줄이 많아 목록만 스크롤 */
+export const ManyRows: Story = {
+  args: {
+    rows: Array.from({ length: 24 }, (_, i) => ({
+      key: `item-${i}`,
+      name: `보조배터리 ${i + 1}`,
+      reason: '위탁에 넣을 수 없어요',
+    })),
+  },
+}
+
 /** 확정하는 중: 버튼 잠김 */
 export const Busy: Story = { args: { ...Carriage.args, busy: true } }

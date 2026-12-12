@@ -31,12 +31,13 @@ function cancel() {
       role="dialog"
       aria-modal="true"
       :aria-labelledby="`${id}-title`"
-      class="w-full rounded-t-sheet bg-paper px-5 pt-7 pb-safe-6"
+      class="flex max-h-svh w-full flex-col rounded-t-sheet bg-paper px-5 pt-7 pb-safe-6"
     >
       <h2 :id="`${id}-title`" class="text-20 font-bold text-ink">
         확인할 짐이 {{ rows.length }}개 있어요
       </h2>
-      <ul class="mt-4 flex flex-col gap-2">
+      <!-- 줄이 많으면 목록만 스크롤한다. 제목과 버튼은 늘 보인다. -->
+      <ul class="mt-4 flex min-h-0 flex-col gap-2 overflow-y-auto">
         <li v-for="row in rows" :key="row.key" class="flex items-baseline justify-between gap-3">
           <span class="min-w-0 text-14 font-medium wrap-break-word text-ink">{{ row.name }}</span>
           <span class="shrink-0 text-12 text-danger">{{ row.reason }}</span>
