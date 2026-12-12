@@ -4,7 +4,7 @@ import com.naneozim.item.api.ItemResponse;
 import com.naneozim.view.application.MemberItems;
 import java.util.List;
 
-/** openapi MemberItemsResponse. 다른 멤버에게 보이는 것만 담는다(ADR 0004). baggage는 #28 전에는 늘 null. */
+/** openapi MemberItemsResponse. 다른 멤버에게 보이는 것만 담는다(ADR 0004). baggage는 허용량을 정하지 않았으면 null. */
 public record MemberItemsResponse(
     List<ItemResponse> sharedItems,
     List<VisibleItem> visibleItems,
@@ -34,6 +34,11 @@ public record MemberItemsResponse(
         m.uncheckedRequiredItemNames(),
         new Progress(m.checkedCount(), m.totalCount()),
         m.confirmed(),
-        null);
+        m.allowance() == null
+            ? null
+            : new MemberBaggage(
+                m.allowance().noFlight(),
+                m.allowance().cabinAllowanceG(),
+                m.allowance().checkedAllowanceG()));
   }
 }

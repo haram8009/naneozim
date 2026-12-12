@@ -1,5 +1,7 @@
 package com.naneozim.view.application;
 
+import com.naneozim.carriage.application.BagStatuses;
+import com.naneozim.carriage.application.BagStatuses.BagStatus;
 import com.naneozim.common.error.ApiException;
 import com.naneozim.common.error.ErrorCode;
 import com.naneozim.item.application.OwnItem;
@@ -22,11 +24,13 @@ public class MemberItemsAssembler {
   private final Membership membership;
   private final JdbcClient jdbc;
   private final EntityManager em;
+  private final BagStatuses bags;
 
-  MemberItemsAssembler(Membership membership, JdbcClient jdbc, EntityManager em) {
+  MemberItemsAssembler(Membership membership, JdbcClient jdbc, EntityManager em, BagStatuses bags) {
     this.membership = membership;
     this.jdbc = jdbc;
     this.em = em;
+    this.bags = bags;
   }
 
   /**
@@ -40,6 +44,7 @@ public class MemberItemsAssembler {
       throw ApiException.of(ErrorCode.NOT_FOUND);
     }
     Summary summary = summary(tripId, memberId);
+    BagStatus bag = bags.byMember(tripId).get(memberId);
     return new MemberItems(
         sharedItems(tripId, memberId),
         visibleItems(tripId, memberId),
@@ -47,7 +52,8 @@ public class MemberItemsAssembler {
         uncheckedRequiredItemNames(tripId, memberId),
         summary.checkedCount(),
         summary.totalCount(),
-        summary.confirmed());
+        summary.confirmed(),
+        bag == null ? null : bag.allowance());
   }
 
   /** 그 멤버가 가져가는 공용 짐. 공용 짐의 체크는 모두에게 공개한다(log 12/09 공용 짐 체크 공개). */

@@ -77,7 +77,7 @@ class TripHomeApiTest {
         .andExpect(jsonPath("$.members.length()").value(1))
         .andExpect(jsonPath("$.members[0].name").value("하람"))
         .andExpect(jsonPath("$.members[0].isHost").value(true))
-        // 공용 짐·진행률·여행 금액은 담당·구매(#21·#34), 경비(#36) 묶음에서 채운다
+        // 공용 짐은 담당·구매(#21·#34) 묶음에서 채운다. 지출이 없으면 여행 금액은 0
         .andExpect(jsonPath("$.sharedItems.length()").value(0))
         .andExpect(jsonPath("$.tripAmountWon").value(0));
   }
