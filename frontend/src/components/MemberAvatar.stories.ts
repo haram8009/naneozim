@@ -17,3 +17,6 @@ export const Member3: Story = { args: { name: '민지', colorIndex: 2 } }
 export const Member4: Story = { args: { name: '준호', colorIndex: 3 } }
 export const Member5: Story = { args: { name: '서연', colorIndex: 4 } }
 export const Member6: Story = { args: { name: '도윤', colorIndex: 5 } }
+
+/** 담당자 고르기 줄의 큰 아바타 */
+export const Medium: Story = { args: { name: '시온', colorIndex: 0, size: 'md' } }

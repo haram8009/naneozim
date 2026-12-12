@@ -2,16 +2,10 @@
 import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 import type { components } from '@/api/schema'
-import { formatItemWeight } from '@/utils/format'
+import { formatItemWeight, LOCATION_LABELS } from '@/utils/format'
 import ItemCheckBox from './ItemCheckBox.vue'
 
 type Item = components['schemas']['ItemResponse']
-
-const locationLabel: Record<NonNullable<Item['location']>, string> = {
-  CABIN: '기내',
-  CHECKED: '위탁',
-  ON_BODY: '몸에 지님',
-}
 
 /**
  * 내 짐 목록의 한 줄. 상자 · 이름 · '위치 · 무게'. 체크는 S8에서 붙인다.
@@ -30,7 +24,7 @@ const to = computed(() => {
 const sub = computed(() => {
   // 위치가 null이면 위험 품목의 위치를 아직 고르지 않은 것. 고르라는 표시는 확정(S19)에서 붙인다.
   const { location } = props.item
-  return [location && locationLabel[location], formatItemWeight(props.item)]
+  return [location && LOCATION_LABELS[location], formatItemWeight(props.item)]
     .filter(Boolean)
     .join(' · ')
 })
