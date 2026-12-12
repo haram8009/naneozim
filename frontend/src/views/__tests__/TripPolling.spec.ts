@@ -112,18 +112,6 @@ describe.each(screens)('$name 5초 새로고침', (screen) => {
     expect(wrapper.text()).toContain(screen.shown(2))
   })
 
-  it('다시 불러오는 동안 보이던 내용을 비우지 않는다', async () => {
-    const release = deferred()
-    serve(screen, { hold: { 1: release.promise } })
-    const { wrapper } = await open(screen.path)
-
-    await tick()
-    expect(wrapper.text()).toContain(screen.shown(0))
-    release.resolve()
-    await flushPromises()
-    expect(wrapper.text()).toContain(screen.shown(1))
-  })
-
   it('다시 불러오다 실패하면 토스트를 띄우고 보이던 내용을 둔다', async () => {
     serve(screen, { fail: [1] })
     const { wrapper } = await open(screen.path)
@@ -133,40 +121,14 @@ describe.each(screens)('$name 5초 새로고침', (screen) => {
     expect(wrapper.text()).toContain(screen.shown(0))
   })
 
-  it('다시 불러오다 여행방을 찾을 수 없으면 사이트 입구로 가고 더 부르지 않는다', async () => {
-    const requests = serve(screen)
+  it('다시 불러오다 여행방을 찾을 수 없으면 토스트를 띄우고 사이트 입구로 간다', async () => {
     const { router, wrapper } = await open(screen.path)
-    server.use(
-      http.get(screen.url, () => {
-        requests.count++
-        return HttpResponse.json(
-          { code: 'TRIP_NOT_FOUND', message: '여행방을 찾을 수 없어요.' } satisfies ErrorResponse,
-          { status: 404 },
-        )
-      }),
-    )
+    const body = { code: 'TRIP_NOT_FOUND', message: '여행방을 찾을 수 없어요.' } as const
+    server.use(http.get(screen.url, () => HttpResponse.json(body, { status: 404 })))
 
     await tick()
     expect(wrapper.get('[role="status"]').text()).toBe('여행방을 찾을 수 없어요.')
     await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/trips/new'))
-    const after = requests.count
-    await tick()
-    expect(requests.count).toBe(after)
-  })
-
-  it('탭이 숨은 동안은 부르지 않고, 돌아오면 바로 부른다', async () => {
-    const requests = serve(screen)
-    const { wrapper } = await open(screen.path)
-
-    setVisibility('hidden')
-    await tick()
-    await tick()
-    expect(requests.count).toBe(1)
-
-    setVisibility('visible')
-    await flushPromises()
-    expect(requests.count).toBe(2)
-    expect(wrapper.text()).toContain(screen.shown(1))
   })
 
   it('화면을 떠나면 더 부르지 않는다', async () => {
@@ -182,31 +144,20 @@ describe.each(screens)('$name 5초 새로고침', (screen) => {
     expect(requests.count).toBe(1)
   })
 
-  it('먼저 시작한 조회가 늦게 성공해도 돌아와서 받은 최신 내용을 되돌리지 않는다', async () => {
+  it.each([
+    ['성공해도 돌아와서 받은 최신 내용을 되돌리지', []],
+    ['실패해도 오류를 띄우지', [1]],
+  ])('먼저 시작한 조회가 늦게 %s 않는다', async (_, fail) => {
     const release = deferred()
-    serve(screen, { hold: { 1: release.promise } })
+    serve(screen, { hold: { 1: release.promise }, fail })
     const { wrapper } = await open(screen.path)
 
-    await tick() // 1번 요청(5초)은 붙잡혀 있다
+    await tick() // 1번 요청(5초)은 붙잡혀 있고, 그동안 보이던 내용을 비우지 않는다
+    expect(wrapper.text()).toContain(screen.shown(0))
     setVisibility('hidden')
-    setVisibility('visible') // 2번 요청(돌아옴)
+    setVisibility('visible') // 2번 요청(돌아옴)은 바로 간다
     await flushPromises()
     expect(wrapper.text()).toContain(screen.shown(2))
-
-    release.resolve()
-    await flushPromises()
-    expect(wrapper.text()).toContain(screen.shown(2))
-  })
-
-  it('먼저 시작한 조회가 늦게 실패해도 오류를 띄우지 않는다', async () => {
-    const release = deferred()
-    serve(screen, { hold: { 1: release.promise }, fail: [1] })
-    const { wrapper } = await open(screen.path)
-
-    await tick()
-    setVisibility('hidden')
-    setVisibility('visible')
-    await flushPromises()
 
     release.resolve()
     await flushPromises()

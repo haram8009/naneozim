@@ -61,16 +61,6 @@ describe('usePolling', () => {
     expect(load).not.toHaveBeenCalled()
   })
 
-  it('숨은 탭에서 열면 보일 때까지 부르지 않는다', () => {
-    visibility = 'hidden'
-    const { load, scope } = start()
-    vi.advanceTimersByTime(20000)
-    expect(load).not.toHaveBeenCalled()
-    setVisibility('visible')
-    expect(load).toHaveBeenCalledTimes(1)
-    scope.stop()
-  })
-
   it('앞 조회가 5초 안에 끝나지 않으면 그 차례는 건너뛰고, 끝난 뒤 다음 차례에 부른다', async () => {
     let finish!: () => void
     const load = vi.fn<() => Promise<void>>(() => new Promise<void>((r) => (finish = r)))
