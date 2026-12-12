@@ -22,7 +22,9 @@ beforeEach(() => {
   Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
   server.use(
     http.get('*/api/trips/:tripId/invite', () =>
-      HttpResponse.json({ inviteUrl: INVITE_URL } satisfies components['schemas']['InviteResponse']),
+      HttpResponse.json({
+        inviteUrl: INVITE_URL,
+      } satisfies components['schemas']['InviteResponse']),
     ),
   )
 })
@@ -97,7 +99,9 @@ describe('여행방 홈 초대', () => {
   })
 
   it('공유 창을 닫으면 복사하지 않고 아무것도 띄우지 않는다', async () => {
-    const share = vi.fn<(data: ShareData) => Promise<void>>().mockRejectedValue(new DOMException('cancel', 'AbortError'))
+    const share = vi
+      .fn<(data: ShareData) => Promise<void>>()
+      .mockRejectedValue(new DOMException('cancel', 'AbortError'))
     Object.defineProperty(navigator, 'share', { value: share, configurable: true })
     const w = await open()
     await button(w, '초대')!.trigger('click')
@@ -107,7 +111,9 @@ describe('여행방 홈 초대', () => {
   })
 
   it('공유 창을 열 수 없으면 링크를 복사한다', async () => {
-    const share = vi.fn<(data: ShareData) => Promise<void>>().mockRejectedValue(new DOMException('no', 'NotAllowedError'))
+    const share = vi
+      .fn<(data: ShareData) => Promise<void>>()
+      .mockRejectedValue(new DOMException('no', 'NotAllowedError'))
     Object.defineProperty(navigator, 'share', { value: share, configurable: true })
     const w = await open()
     await button(w, '초대')!.trigger('click')
