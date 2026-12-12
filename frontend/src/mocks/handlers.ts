@@ -218,6 +218,21 @@ export const mockInvitePreview = {
 
 export const handlers = [
   http.get('*/api/me', () => HttpResponse.json(mockMe)),
+  // 이름 입력: 이미 참여한 사람은 홈 예시의 앞 세 명.
+  http.get('*/api/invites/:token/members', () =>
+    HttpResponse.json({
+      memberNames: ['시온', '하람', '민지'],
+      full: false,
+      joinedTripId: null,
+    } satisfies components['schemas']['InviteMembersResponse']),
+  ),
+  // 참여: 언제나 42번 방에 참여한 것처럼 돌려준다. 그 홈은 위 GET이 그린다.
+  http.post('*/api/invites/:token/join', () =>
+    HttpResponse.json(
+      { tripId: 42, memberId: 5 } satisfies components['schemas']['JoinTripResponse'],
+      { status: 201 },
+    ),
+  ),
   // 초대 미리보기: 토큰 'full'은 인원 마감, 'closed'는 열 수 없는 링크, 그 밖에는 기본 예시.
   http.get('*/api/invites/:token', ({ params }) => {
     if (params.token === 'closed') {
