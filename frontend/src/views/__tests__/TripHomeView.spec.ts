@@ -190,16 +190,17 @@ describe('여행방 홈', () => {
     expect(row(wrapper, '세면도구')!.text()).toContain('0.8 kg · 챙김')
   })
 
-  it('내 짐과 담당 없는 짐도 챙겼는지를 글자로 알린다', async () => {
+  it('내 짐과 담당 없는 짐도 짐 이름이 붙은 체크 상자로 챙겼는지 알린다', async () => {
     const { wrapper } = await open('/trips/42')
-    expect(row(wrapper, '멀티탭')!.text()).toContain('아직 안 챙김')
-    expect(row(wrapper, '110V 어댑터')!.text()).toContain('아직 안 챙김')
+    const box = (name: string) =>
+      row(wrapper, name)!.get<HTMLInputElement>(`input[type="checkbox"][aria-label="${name}"]`)
+    expect(box('멀티탭').element.checked).toBe(false)
+    expect(box('110V 어댑터').element.checked).toBe(false)
     await wrapper
       .findAll('button')
       .find((b) => b.text().startsWith('챙긴 짐'))!
       .trigger('click')
-    expect(row(wrapper, '포켓 와이파이')!.text()).toContain('챙김')
-    expect(row(wrapper, '포켓 와이파이')!.text()).not.toContain('아직 안 챙김')
+    expect(box('포켓 와이파이').element.checked).toBe(true)
   })
 
   it('무게를 모르는 짐은 무게 없이 보여 준다', async () => {

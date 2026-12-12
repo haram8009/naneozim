@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref, useTemplateRef } from 'vue'
 import { RouterLink } from 'vue-router'
 import type { components } from '@/api/schema'
 import chevronRight from '@/assets/icons/chevron-right.svg'
@@ -21,9 +21,24 @@ const props = defineProps<{
   myMemberId: number
   tripId: number
 }>()
-const emit = defineEmits<{ assign: [item: Item] }>()
+const emit = defineEmits<{ assign: [item: Item]; check: [item: Item, checked: boolean] }>()
 
 const expanded = ref(false)
+const section = useTemplateRef('section')
+const checkedToggle = useTemplateRef('checkedToggle')
+
+/**
+ * 체크하면 줄이 다른 묶음으로 옮겨 가며 상자가 다시 만들어진다. 포커스를 잃었으면 옮겨 간 상자로,
+ * 접힌 '챙긴 짐'으로 들어갔으면 그 버튼으로 옮겨 키보드·화면 낭독기 사용자가 자리를 잃지 않게 한다.
+ */
+function onCheck(item: Item, value: boolean) {
+  emit('check', item, value)
+  void nextTick(() => {
+    if (section.value?.contains(document.activeElement)) return
+    const moved = section.value?.querySelector<HTMLElement>(`[data-shared-item="${item.id}"] input`)
+    ;(moved ?? checkedToggle.value)?.focus()
+  })
+}
 
 const unchecked = computed(() => props.items.filter((item) => !item.checked))
 const checked = computed(() => props.items.filter((item) => item.checked))
@@ -48,7 +63,7 @@ const checkedAssignees = computed(() => {
 </script>
 
 <template>
-  <section aria-labelledby="shared-items-title">
+  <section ref="section" aria-labelledby="shared-items-title">
     <div class="flex items-center justify-between gap-3 pb-3">
       <h2 id="shared-items-title" class="text-20 font-bold text-ink">공용 짐</h2>
       <span class="flex items-center gap-1">
@@ -74,10 +89,12 @@ const checkedAssignees = computed(() => {
         :assignee="assigneeOf(item)"
         :trip-id="tripId"
         @assign="emit('assign', item)"
+        @check="onCheck(item, $event)"
       />
     </ul>
     <template v-if="checked.length > 0">
       <button
+        ref="checkedToggle"
         type="button"
         class="mt-6.5 flex h-13 w-full items-center gap-2.5 rounded-md border border-line bg-paper px-3.5"
         :aria-expanded="expanded"
@@ -106,6 +123,7 @@ const checkedAssignees = computed(() => {
             :assignee="assigneeOf(item)"
             :trip-id="tripId"
             @assign="emit('assign', item)"
+            @check="onCheck(item, $event)"
           />
         </template>
       </ul>
