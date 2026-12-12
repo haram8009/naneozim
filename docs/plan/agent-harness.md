@@ -87,6 +87,7 @@ backend/README.md                     쓰는 법
 | ArchUnit 테스트 (#19에서) | 패키지 의존 방향 위반 | ADR 0007 |
 | Spotless (#19에서) | 포맷. 처음 적용은 포맷만 담은 커밋으로 | 컨벤션 2·6장 |
 | 계약 검사 (`./gradlew check`) | MockMvc 응답(상태 코드, 본문)이 `openapi.yaml`과 다름 | 컨벤션 5장 |
+| operation 대조 (`./gradlew check`) | 명세의 operation과 컨트롤러 주소가 다름. 명세만 먼저 더한 것은 `x-not-implemented: true`로 표시하고, 표시가 사실과 다르면 실패 | 컨벤션 5장 |
 | hook: 마이그레이션 | `main`에 있는 `V*.sql` 수정 | 컨벤션 7장 |
 | hook: 비밀 | `.env`, 키 패턴 커밋 | 컨벤션 9장 |
 | hook: 브랜치 | `main`에 직접 push: `main`으로 가는 refspec, 또는 refspec 없이 `main` 브랜치에서 push. 브랜치는 `cd`·`git -C`로 옮긴 폴더에서 본다(다른 worktree에서 일할 때) | 컨벤션 1장 |

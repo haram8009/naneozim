@@ -54,7 +54,7 @@
 
 ## 5. API 약속
 
-프론트와 백엔드가 따로 만들기 때문에 가장 중요하다. **OpenAPI 명세(`backend/openapi.yaml`)가 계약이다.** API를 바꿀 때는 이 파일부터 고친다. 백엔드 컨트롤러·DTO는 손으로 쓰고, 테스트의 MockMvc가 모든 응답을 이 파일과 대조해 다르면 `./gradlew check`가 실패한다(계약 검사). 프론트 타입(`frontend/src/api/schema.d.ts`)도 `openapi-typescript`로 생성되고 커밋하지 않는다. 명세를 바꾸면 PR 본문 '같이 봐야 할 것'에 쓴다. 명세만 바꾼 PR도 프론트 CI가 그 명세로 타입을 만들어 검사하므로, 프론트가 쓰는 필드를 깨면 그 PR에서 드러난다.
+프론트와 백엔드가 따로 만들기 때문에 가장 중요하다. **OpenAPI 명세(`backend/openapi.yaml`)가 계약이다.** API를 바꿀 때는 이 파일부터 고친다. 백엔드 컨트롤러·DTO는 손으로 쓰고, 테스트의 MockMvc가 모든 응답을 이 파일과 대조해 다르면 `./gradlew check`가 실패한다(계약 검사). 프론트 타입(`frontend/src/api/schema.d.ts`)도 `openapi-typescript`로 생성되고 커밋하지 않는다. 명세를 바꾸면 PR 본문 '같이 봐야 할 것'에 쓴다. 명세만 바꾼 PR도 프론트 CI가 그 명세로 타입을 만들어 검사하므로, 프론트가 쓰는 필드를 깨면 그 PR에서 드러난다. 명세만 먼저 더한 operation에는 `x-not-implemented: true`를 붙이고, 구현하는 PR에서 뗀다. 표시가 사실과 다르면(표시 없이 구현이 없거나, 구현했는데 표시가 남거나, 구현이 명세에 없으면) `./gradlew check`가 실패한다(operation 대조). 이 표시는 생성 타입에 영향이 없어 붙이고 떼는 것은 계약 변경이 아니다.
 
 | 항목 | 규칙 |
 |---|---|
