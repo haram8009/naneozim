@@ -21,11 +21,19 @@ public class PurchaseTargets {
   }
 
   /**
-   * 짐 행을 잠근다. '새로 사야 해요' 해제(PATCH)와 같은 잠금이라 둘이 동시에 와도 하나씩 처리되고(NT64), 짐 삭제(FOR UPDATE)도 기다린다. 볼 수
-   * 없는 짐은 404, 공용 짐이 아니면 400.
+   * trip 행(KEY SHARE) → 짐 행(FOR NO KEY UPDATE) 순서로 잠근다. 짐 삭제·이름 바꾸기와 같은 순서라 교착이 없고(지출 INSERT의 trip
+   * FK 검사가 삭제의 trip 잠금을 기다리게 되는 것을 막는다), 해제(PATCH)와는 짐 행에서 하나씩 처리된다(NT64). itemVersion이 없으면 400, 볼
+   * 수 없는 짐은 404, 공용 짐이 아니면 400.
    */
   @Transactional
-  public SharedItem lock(long tripId, long me, long itemId) {
+  public SharedItem lock(long tripId, long me, long itemId, Long itemVersion) {
+    if (itemVersion == null) {
+      throw ApiException.of(ErrorCode.INVALID_INPUT);
+    }
+    jdbc.sql("select id from trip where id = :tripId for key share")
+        .param("tripId", tripId)
+        .query(Long.class)
+        .single();
     jdbc.sql("select id from item where id = :id and trip_id = :tripId for no key update")
         .param("id", itemId)
         .param("tripId", tripId)
@@ -43,9 +51,5 @@ public class PurchaseTargets {
   public void markBought(SharedItem item) {
     item.changeNeedsPurchase(true);
     items.flush();
-  }
-
-  public static OwnItem own(SharedItem item) {
-    return new OwnItem(item, item.getValues());
   }
 }

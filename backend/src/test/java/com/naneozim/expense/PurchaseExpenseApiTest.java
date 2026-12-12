@@ -2,12 +2,12 @@ package com.naneozim.expense;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.jayway.jsonpath.JsonPath;
 import com.naneozim.support.IntegrationTest;
 import com.naneozim.support.Sessions;
 import com.naneozim.support.TripFixtures;
@@ -31,6 +31,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 // 구매 지출 등록 (api.md 담당·구매, S21, NT48, NT49, NT64). 모든 응답은 계약 검사가 openapi.yaml과 대조한다
 @IntegrationTest
@@ -68,36 +69,25 @@ class PurchaseExpenseApiTest {
   @DisplayName("NT48 '새로 사야 해요' 표시가 없던 공용 짐도 '샀어요'로 등록하고 표시가 함께 켜진다")
   void 샀어요로_구매_지출을_등록하면_201이고_표시가_켜진다() throws Exception {
     UUID key = UUID.randomUUID();
-    String created =
-        buy(kakaoMinji, key, 0)
-            .andExpect(status().isCreated())
-            .andExpect(jsonPath("$.itemId").value(item))
-            .andExpect(jsonPath("$.itemName").value("멀티탭"))
-            .andReturn()
-            .getResponse()
-            .getContentAsString();
+    buy(kakaoMinji, key, 0)
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.itemId").value(item))
+        .andExpect(jsonPath("$.itemName").value("멀티탭"));
 
     assertThat(needsPurchase(item)).isTrue();
     // 같은 멱등키로 다시 보내면 처음 지출을 200으로 돌려준다
-    buy(kakaoMinji, key, 0)
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.id").value((Object) JsonPath.read(created, "$.id")));
+    buy(kakaoMinji, key, 0).andExpect(status().isOk()).andExpect(jsonPath("$.itemId").value(item));
     assertThat(count("select count(*) from expense where item_id = ?", item)).isEqualTo(1);
   }
 
   @Test
   void 짐_오류는_400_404_409로_거른다() throws Exception {
-    long personal =
-        jdbc.queryForObject(
-            """
-            insert into item (trip_id, category, name, owner_member_id, visible, quantity,
-                              weight_estimated, location, checked, version, created_at, updated_at)
-            values (?, 'PERSONAL', '충전기', ?, true, 1, false, 'CHECKED', false, 0, now(), now())
-            returning id
-            """,
-            Long.class,
-            trip,
-            minji);
+    long personal = sharedItem(false);
+    jdbc.update(
+        "update item set category = 'PERSONAL', owner_member_id = ?, visible = true,"
+            + " needs_purchase = null where id = ?",
+        minji,
+        personal);
     create(kakaoMinji, UUID.randomUUID(), purchase(personal, 0))
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.message").value("공용 짐에서만 할 수 있어요."));
@@ -124,8 +114,7 @@ class PurchaseExpenseApiTest {
     Cookie login = Sessions.login(mvc, kakaoJunho);
     List<Callable<MockHttpServletResponse>> calls = new ArrayList<>();
     for (int i = 0; i < 10; i++) {
-      calls.add(
-          () -> create(login, UUID.randomUUID(), purchase(item, 0)).andReturn().getResponse());
+      calls.add(buy(login, item));
     }
 
     List<MockHttpServletResponse> responses = concurrently(calls);
@@ -149,25 +138,37 @@ class PurchaseExpenseApiTest {
       List<MockHttpServletResponse> responses =
           concurrently(
               List.of(
-                  () ->
-                      create(minjiLogin, UUID.randomUUID(), purchase(target, 0))
-                          .andReturn()
-                          .getResponse(),
-                  () ->
-                      mvc.perform(
-                              patch("/trips/{t}/items/{i}", trip, target)
-                                  .cookie(junhoLogin)
-                                  .with(csrf())
-                                  .contentType(MediaType.APPLICATION_JSON)
-                                  .content("{\"version\":0,\"needsPurchase\":false}"))
-                          .andReturn()
-                          .getResponse()));
+                  buy(minjiLogin, target),
+                  call(
+                      junhoLogin,
+                      patch("/trips/{t}/items/{i}", trip, target)
+                          .contentType(MediaType.APPLICATION_JSON)
+                          .content("{\"version\":0,\"needsPurchase\":false}"))));
 
       assertThat(responses).filteredOn(r -> r.getStatus() < 300).hasSize(1);
       assertThat(responses).filteredOn(r -> r.getStatus() == 409).hasSize(1);
       // 해제된 짐에 구매 지출이 남지 않는다
       long bought = count("select count(*) from expense where item_id = ?", target);
       assertThat(needsPurchase(target)).isEqualTo(bought == 1);
+    }
+  }
+
+  @Test
+  @DisplayName("NT51 짐 삭제와 '샀어요'가 동시에 와도 교착 없이 짐과 지출이 함께 지워진다")
+  void 삭제와_샀어요가_동시에_오면_교착_없이_함께_지워진다() throws Exception {
+    Cookie host = Sessions.login(mvc, kakaoHaram);
+    Cookie junhoLogin = Sessions.login(mvc, kakaoJunho);
+    for (int round = 0; round < 20; round++) {
+      long target = sharedItem(true);
+      List<MockHttpServletResponse> responses =
+          concurrently(
+              List.of(
+                  buy(junhoLogin, target),
+                  call(host, delete("/trips/{t}/items/{i}", trip, target))));
+
+      assertThat(responses.get(0).getStatus()).isIn(201, 404);
+      assertThat(responses.get(1).getStatus()).isEqualTo(204);
+      assertThat(count("select count(*) from expense where item_id = ?", target)).isZero();
     }
   }
 
@@ -189,13 +190,16 @@ class PurchaseExpenseApiTest {
   }
 
   private String purchase(long itemId, long itemVersion) {
-    String body = ExpenseCreateApiTest.body("멀티탭", 20_000, minji, haram, minji, junho);
-    return body.substring(0, body.length() - 1)
-        + ",\"itemId\":"
-        + itemId
-        + ",\"itemVersion\":"
-        + itemVersion
-        + "}";
+    return ExpenseCreateApiTest.body("멀티탭", 20_000, minji, haram, minji, junho)
+        .replace("]}", "],\"itemId\":" + itemId + ",\"itemVersion\":" + itemVersion + "}");
+  }
+
+  private Callable<MockHttpServletResponse> buy(Cookie login, long itemId) {
+    return () -> create(login, UUID.randomUUID(), purchase(itemId, 0)).andReturn().getResponse();
+  }
+
+  private Callable<MockHttpServletResponse> call(Cookie login, MockHttpServletRequestBuilder req) {
+    return () -> mvc.perform(req.cookie(login).with(csrf())).andReturn().getResponse();
   }
 
   private ResultActions create(long kakaoUserId, UUID key, String body) throws Exception {

@@ -70,7 +70,8 @@ public class ExpenseService {
   public Created create(
       long tripId, long userId, UUID key, NewExpense in, Function<OwnItem, Record> view) {
     long me = membership.requireMemberId(tripId, userId);
-    SharedItem item = in.itemId() == null ? null : purchaseTarget(tripId, me, in);
+    SharedItem item =
+        in.itemId() == null ? null : targets.lock(tripId, me, in.itemId(), in.itemVersion());
     String title = rules.title(in.title());
     long amount = rules.amount(in.amountWon());
     long payer = rules.payer(tripId, in.payerMemberId());
@@ -85,7 +86,7 @@ public class ExpenseService {
       }
       if (item.getVersion() != in.itemVersion()) {
         throw ApiException.conflict(
-            ErrorCode.ITEM_VERSION_CONFLICT, view.apply(PurchaseTargets.own(item)));
+            ErrorCode.ITEM_VERSION_CONFLICT, view.apply(new OwnItem(item, item.getValues())));
       }
     }
 
@@ -117,13 +118,6 @@ public class ExpenseService {
       targets.markBought(item);
     }
     return new Created(detail(expenses.findById(id).orElseThrow(), me, hostOf(tripId)), true);
-  }
-
-  private SharedItem purchaseTarget(long tripId, long me, NewExpense in) {
-    if (in.itemVersion() == null) {
-      throw ApiException.of(ErrorCode.INVALID_INPUT);
-    }
-    return targets.lock(tripId, me, in.itemId());
   }
 
   private Optional<Long> idByKey(UUID key) {
