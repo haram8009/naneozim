@@ -292,6 +292,9 @@ naneozim에서 정한 것을 날짜순으로 모은 곳이다. **제품·화면 
 | 홈 멤버 카드 준비 줄 · 360px | '확정 전'·'확정함'을 이름 아래로 옮기고, 준비 줄에는 체크 수('8/25')를 왼쪽에, 퍼센트('32%')를 오른쪽 끝에 둔다(figma-map 360 · B) | GitHub #27 |
 | 홈 멤버 카드 준비 줄 · 360px | '확정 전'·'확정함'을 이름 아래로 옮기고, 체크 수와 퍼센트를 한 줄에 '8/25 · 32%'로 쓴다 | GitHub #27 |
 | 항공편 없음 안내 문구 | 수하물 허용량(1122:7804)의 '위험 물품 검사와 가방 막대는 보이지 않아요.'를 GLOSSARY에 맞춰 '반입 검사와 가방 막대는 보이지 않아요.'로 쓴다 | `BaggageView.vue` |
+| 공용 짐 추가 · 처음 고른 담당자 | '누가 가져갈까요?'는 '아직 미정'을 골라 둔 채 연다. 그대로 추가하면 담당자 없이 만든다. Figma 1114:14377의 하람은 고른 예시다 | GitHub #17, open.md에서 옮김 |
+| 공용 짐 수정 · 담당 비우기 | 수정 화면에서 '아직 미정'을 고르고 저장할 때는 '담당을 비울까요?'로 묻지 않는다. 저장하기가 확인이다. 묻는 것은 홈의 담당자 선택 시트뿐이다 | GitHub #17, open.md에서 옮김 |
+| 내 담당 비우기 문구 | 내가 가져가는 짐의 담당을 비울 때 시트 본문은 '내 짐에서 빠지고 가져갈 사람이 없는 짐이 돼요.'다. 다른 멤버면 Figma 1127:6823대로 '하람 님 짐에서 빠지고…' | GitHub #17, open.md에서 옮김 |
 | 다른 멤버의 짐 · 없는 멤버 | `GET /trips/{t}/members/{memberId}/items`에서 `memberId`가 그 방의 나가지 않은 멤버가 아니면(없는 ID, 다른 방, 나간 멤버) 404 `NOT_FOUND`. 멤버가 아닌 방은 그보다 먼저 404 `TRIP_NOT_FOUND`. 자기 `memberId`도 막지 않고 다른 멤버와 같은 규칙으로 응답한다. 명세와 `ErrorCode`는 바꾸지 않는다 | [api.md](../plan/api.md), GitHub #26 |
 | 짐 입력 상한 | 수량·무게 상한 없음. 무게 합계(무게×수량)는 bigint로 세고 int 최댓값에서 자른다 | api.md |
 | 담당자 정하기 세부 | 지금 담당자와 같은 사람(미정이면 `null`)을 고르면 `version`이 오래돼도 바꾸지 않고 200. 담당자 이름이 한글로 끝나지 않으면 409 message의 조사는 '(으)로'. 담당자가 바뀔 때 위치는 지금은 늘 위탁이고, 위탁 0kg이면 기내는 #28, 위험 품목이면 비우기와 확정 다시 계산은 #30에서 덧붙인다(기본 목록과 같은 순서) | `SharedItemAssigner`, GitHub #21, #28, #30 |
@@ -318,6 +321,8 @@ naneozim에서 정한 것을 날짜순으로 모은 곳이다. **제품·화면 
 | 배포 실패 알림 | main의 `backend-ci`·`Frontend`(push)와 `backend-deploy`·`frontend-deploy`가 실패하거나 시간 초과면 배포 알림 전용 디스코드 채널(`DISCORD_DEPLOY_WEBHOOK_URL`)에 올린다. 취소와 성공은 알리지 않는다. 배포 워크플로는 고치지 않고 `deploy-notify`가 `workflow_run`으로 받는다 | `deploy-notify.yml`, [infra/README.md](../../infra/README.md) |
 | 서버 이미지 정리 | 배포가 healthy가 된 뒤 우리 라벨(`org.opencontainers.image.source`)이 붙은 이름 없는 이미지만 지운다(`docker image prune --filter label=`). 배포 직전에 떠 있던 이미지에 `previous` 태그를 붙여 바로 전 버전은 서버에 남긴다. 같은 서버의 다른 프로젝트 이미지, Build Cache, 볼륨, GHCR 이미지는 지우지 않는다 | `backend-deploy.yml`, `frontend-deploy.yml`, 두 `Dockerfile`, [infra/README.md](../../infra/README.md) |
 | 짐 편집 대상 전환 | 내 짐 수정과 공용 짐 수정에서 여행방 ID나 짐 ID가 바뀌면 미저장 입력을 별도 확인 없이 버리고, 열려 있던 삭제 확인을 닫는다. 새 대상 값을 불러온 뒤 그 짐에 대해서만 저장·삭제할 수 있다. 이미 보낸 저장·삭제는 보낼 때의 대상에 그대로 처리하고, 화면을 옮긴 뒤 도착한 결과는 폼 변경, 토스트, 화면 이동에 반영하지 않는다. 같은 방·같은 짐의 조회 갱신에서는 작성 중인 값을 유지하고, 현재 편집 화면의 저장 충돌(409)은 기존대로 토스트를 띄우고 최신 값으로 폼을 채운다 | [#149](https://github.com/haram8009/naneozim/issues/149) · [프론트 결정](fe_log.md#2026-12-12) · [내 짐 수정](../../frontend/src/views/MyItemEditView.vue) · [공용 짐 수정](../../frontend/src/views/SharedItemEditView.vue) |
+| 아직 구현하지 않은 operation | 명세만 먼저 더한 operation에는 `x-not-implemented: true`를 붙이고 구현하는 PR에서 뗀다. `./gradlew check`가 명세의 operation과 컨트롤러 주소를 대조해 표시가 사실과 다르면 실패한다(경로 변수 이름은 보지 않는다, `/test-`·`/error` 제외). 표시는 생성 타입에 영향이 없어 붙이고 떼는 것은 계약 변경이 아니다. 서버 Swagger 페이지는 표시한 operation을 '아직 구현 안 됨'으로 달아 보여 준다(#155) | [conventions.md](../plan/conventions.md) 5장, `backend/CLAUDE.md`, [agent-harness.md](../plan/agent-harness.md), `be-plan`, `be-tdd`, `be-reviewer-spec`, `OperationCoverage`, GitHub #156 |
+| 서버 Swagger 페이지 | `${PUBLIC_ORIGIN}/docs/`에서 `openapi.yaml`을 Swagger UI로 보여 준다. 앞단 Nginx가 정적 파일(`infra/docs/`)과 배포 때 복사한 명세를 내주고 컨테이너는 늘리지 않는다. Swagger UI·js-yaml은 CDN에서 버전과 무결성 해시를 고정한다. 바꾸는 요청에 `X-XSRF-TOKEN`을 붙이고, `x-not-implemented` operation은 '[아직 구현 안 됨]'으로 단다. springdoc은 계속 쓰지 않는다. 개발 동안은 누구나 열 수 있게 둔다(출시 전에 다시 본다: open.md) | [infra/README.md](../../infra/README.md), `infra/nginx/default.conf`, `infra/docker-compose.yml`, `backend-deploy.yml`, GitHub #155 |
 
 ## 기술 결정 (ADR)
 

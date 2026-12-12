@@ -5,7 +5,8 @@ OCI 서버(Ampere A1, arm64, Ubuntu) 한 대에 Docker Compose로 Nginx · Sprin
 | 파일 | 내용 |
 |---|---|
 | [`docker-compose.yml`](docker-compose.yml) | `db`(PostgreSQL 17, 볼륨 `db-data`), `backend`·`frontend`(GHCR 이미지), `nginx`, `tunnel`(profile로 켠다) |
-| [`nginx/default.conf`](nginx/default.conf) | `/api` → backend, 나머지 → frontend |
+| [`nginx/default.conf`](nginx/default.conf) | `/api` → backend, `/docs/` → Swagger 페이지, 나머지 → frontend |
+| [`docs/`](docs/) | 서버 Swagger 페이지(`index.html`, `swagger-initializer.js`). 배포 때 `backend/openapi.yaml`과 함께 서버의 `docs/`로 복사한다 |
 | [`.env.example`](.env.example) | 서버의 `.env`에 넣을 이름. `.env`는 커밋하지 않는다 |
 | [`../backend/Dockerfile`](../backend/Dockerfile) | 백엔드 이미지(Gradle 빌드 → JRE 21, root 아닌 사용자) |
 | [`../frontend/Dockerfile`](../frontend/Dockerfile) | 프론트 이미지(Vite 빌드 → Nginx 정적 파일, 화면 주소는 `index.html`로). 저장소 루트에서 빌드한다(`openapi.yaml`로 타입을 만든다) |
@@ -103,6 +104,19 @@ BACKEND_IMAGE=ghcr.io/haram8009/naneozim-backend:<커밋 SHA> docker compose up 
 sudo docker system df                      # 쌓인 양
 sudo docker images | grep naneozim         # latest·previous
 sudo docker images -f dangling=true        # 비어 있어야 한다(라벨 전 이미지는 손으로 지운다)
+```
+
+### API 문서 (`/docs/`)
+
+`${PUBLIC_ORIGIN}/docs/`에서 지금 배포된 백엔드와 같은 커밋의 `openapi.yaml`을 Swagger UI로 본다. 앞단 Nginx가 정적 파일로 내주고(컨테이너 없음), Swagger UI는 CDN에서 버전과 무결성 해시를 고정해 불러온다.
+
+- **Try it out:** 같은 브라우저에서 `${PUBLIC_ORIGIN}`으로 카카오 로그인한 뒤 쓴다. 세션 쿠키가 붙고, 바꾸는 요청에는 `XSRF-TOKEN` 쿠키 값을 `X-XSRF-TOKEN` 헤더로 붙인다. 로그인하지 않으면 401 `UNAUTHENTICATED`
+- **실제 데이터를 바꾼다.** 베타 사용자의 방이 아니라 시험용 방에서 쓴다
+- 명세에 `x-not-implemented: true`가 붙은 operation은 `[아직 구현 안 됨]`으로 보이고, 부르면 404다
+- `backend-deploy`가 파일을 복사하고 nginx를 맞춘다(`up -d nginx`, `nginx -t`, `nginx -s reload`). 손으로 할 때:
+
+```bash
+cd ~/naneozim && docker compose up -d nginx && docker compose exec nginx nginx -s reload
 ```
 
 ### 확인과 로그

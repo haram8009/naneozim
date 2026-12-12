@@ -7,9 +7,14 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.naneozim.support.Concurrent;
 import com.naneozim.support.IntegrationTest;
 import com.naneozim.support.Sessions;
 import com.naneozim.support.TripFixtures;
+import jakarta.servlet.http.Cookie;
+import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -22,6 +27,8 @@ import org.springframework.test.web.servlet.ResultActions;
 // 짐 체크 (api.md 짐, S8, NT37). 공용 짐 체크의 담당 규칙은 SharedItemCheckTest. 모든 응답은 계약 검사가 openapi.yaml과 대조한다
 @IntegrationTest
 class ItemCheckApiTest {
+
+  private static final AtomicLong KAKAO = new AtomicLong(1_700_000_000L);
 
   @Autowired MockMvc mvc;
   @Autowired JdbcTemplate jdbc;
@@ -36,7 +43,8 @@ class ItemCheckApiTest {
   void setUp() {
     TripFixtures fixtures = new TripFixtures(jdbc);
     trip = fixtures.trip();
-    kakaoHaram = 60_000 + trip * 10 + 1;
+    // 이 클래스의 카카오 ID 범위(1_700_000_000~). 멤버마다 10칸씩 쓴다
+    kakaoHaram = KAKAO.addAndGet(10) + 1;
     kakaoMinji = kakaoHaram + 1;
     haram = fixtures.member(trip, fixtures.user(kakaoHaram), "하람", null);
     minji = fixtures.member(trip, fixtures.user(kakaoMinji), "민지", null);
@@ -187,6 +195,84 @@ class ItemCheckApiTest {
     check(kakaoHaram, id, "{\"checked\":false}")
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+  }
+
+  @Test
+  void 개인_짐의_체크와_수정이_겹쳐도_체크가_수정에_덮이지_않는다() throws Exception {
+    Cookie login = Sessions.login(mvc, kakaoHaram);
+    // 겹치는 순서가 매번 달라지도록 짐을 새로 만들어 여러 번 보낸다. 수량은 차례마다 달라 어느 수정이 남았는지 가린다
+    for (int round = 0; round < 10; round++) {
+      long id = create(kakaoHaram, "{\"category\":\"PERSONAL\",\"name\":\"충전기\"}");
+      int quantity = round + 2;
+
+      assertThat(
+              Concurrent.atOnce(
+                  List.<Callable<Integer>>of(
+                      () -> statusOf(checkWith(login, id)),
+                      () ->
+                          statusOf(
+                              updateWith(
+                                  login, id, "{\"version\":0,\"quantity\":" + quantity + "}")))))
+          .as("개인 짐 체크는 version을 올리지 않아 수정이 409가 되지 않는다")
+          .containsExactly(200, 200);
+      assertThat(jdbc.queryForMap("select checked, quantity, version from item where id = ?", id))
+          .as("%d번째", round)
+          .containsEntry("checked", true)
+          .containsEntry("quantity", quantity)
+          .containsEntry("version", 1L);
+    }
+  }
+
+  @Test
+  void 필수_짐의_체크와_내_값_수정이_겹쳐도_둘_다_남는다() throws Exception {
+    Cookie login = Sessions.login(mvc, kakaoHaram);
+    for (int round = 0; round < 10; round++) {
+      long id = create(kakaoMinji, "{\"category\":\"REQUIRED\",\"name\":\"여권\"}");
+      int quantity = round + 2;
+
+      assertThat(
+              Concurrent.atOnce(
+                  List.<Callable<Integer>>of(
+                      () -> statusOf(checkWith(login, id)),
+                      () ->
+                          statusOf(
+                              updateWith(
+                                  login, id, "{\"version\":0,\"quantity\":" + quantity + "}")))))
+          .containsExactly(200, 200);
+      assertThat(
+              jdbc.queryForMap(
+                  "select checked, quantity from required_item_state"
+                      + " where item_id = ? and member_id = ?",
+                  id,
+                  haram))
+          .as("%d번째", round)
+          .containsEntry("checked", true)
+          .containsEntry("quantity", quantity);
+      assertThat(jdbc.queryForObject("select version from item where id = ?", Long.class, id))
+          .isZero();
+    }
+  }
+
+  private static int statusOf(ResultActions result) {
+    return result.andReturn().getResponse().getStatus();
+  }
+
+  private ResultActions checkWith(Cookie login, long id) throws Exception {
+    return mvc.perform(
+        post("/trips/{t}/items/{id}/check", trip, id)
+            .cookie(login)
+            .with(csrf())
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"checked\":true}"));
+  }
+
+  private ResultActions updateWith(Cookie login, long id, String body) throws Exception {
+    return mvc.perform(
+        patch("/trips/{t}/items/{id}", trip, id)
+            .cookie(login)
+            .with(csrf())
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(body));
   }
 
   private boolean stateChecked(long itemId, long memberId) {
