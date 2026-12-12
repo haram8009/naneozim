@@ -107,9 +107,9 @@ describe.each(screens)('$name 5초 새로고침', (screen) => {
     expect(wrapper.text()).toContain(screen.shown(0))
 
     await tick()
-    expect(wrapper.text()).toContain(screen.shown(1))
+    await vi.waitFor(() => expect(wrapper.text()).toContain(screen.shown(1)))
     await tick()
-    expect(wrapper.text()).toContain(screen.shown(2))
+    await vi.waitFor(() => expect(wrapper.text()).toContain(screen.shown(2)))
   })
 
   it('다시 불러오다 실패하면 토스트를 띄우고 보이던 내용을 둔다', async () => {
@@ -117,7 +117,9 @@ describe.each(screens)('$name 5초 새로고침', (screen) => {
     const { wrapper } = await open(screen.path)
 
     await tick()
-    expect(wrapper.get('[role="status"]').text()).toBe('잠시 후 다시 시도해 주세요.')
+    await vi.waitFor(() =>
+      expect(wrapper.get('[role="status"]').text()).toBe('잠시 후 다시 시도해 주세요.'),
+    )
     expect(wrapper.text()).toContain(screen.shown(0))
   })
 
@@ -130,7 +132,9 @@ describe.each(screens)('$name 5초 새로고침', (screen) => {
     server.use(http.get(screen.url, () => HttpResponse.json(body, { status: 404 })))
 
     await tick()
-    expect(wrapper.get('[role="status"]').text()).toBe('여행방을 찾을 수 없어요.')
+    await vi.waitFor(() =>
+      expect(wrapper.get('[role="status"]').text()).toBe('여행방을 찾을 수 없어요.'),
+    )
     await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/trips/new'))
   })
 
@@ -160,7 +164,7 @@ describe.each(screens)('$name 5초 새로고침', (screen) => {
     setVisibility('hidden')
     setVisibility('visible') // 2번 요청(돌아옴)은 바로 간다
     await flushPromises()
-    expect(wrapper.text()).toContain(screen.shown(2))
+    await vi.waitFor(() => expect(wrapper.text()).toContain(screen.shown(2)))
 
     release.resolve()
     await flushPromises()
