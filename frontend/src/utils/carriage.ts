@@ -91,3 +91,39 @@ export function bagGroupTitle(group: BagGroup) {
         : formatKg(group.totalG)
   return { label: group.label, count, detail }
 }
+
+/** 확인할 짐 시트의 한 줄. 이유는 빨강으로 보인다(log 12/06 '목록 확정 확인 시트'). */
+export interface ConfirmWarningRow {
+  key: string
+  name: string
+  reason: string
+}
+
+/**
+ * `confirmWarnings`를 시트 줄로(Figma 1127:5452). 반입 경고는 짐 이름과 줄에 보인 문구,
+ * 무게 초과는 넘은 가방마다 '기내'·'위탁'과 'N kg 넘어요'(log 12/13). 초과는 경고 하나로 오므로
+ * 얼마나 넘었는지는 `bag`에서 읽는다(log 12/12 '무게 초과 경고').
+ */
+export function confirmWarningRows(response: Schemas['MyItemsResponse']): ConfirmWarningRow[] {
+  return response.confirmWarnings.flatMap((warning): ConfirmWarningRow[] => {
+    if (warning.type === 'OVERWEIGHT') {
+      const { cabinOverG, checkedOverG } = response.bag
+      return (
+        [
+          ['CABIN', cabinOverG],
+          ['CHECKED', checkedOverG],
+        ] as const
+      )
+        .filter(([, overG]) => overG > 0)
+        .map(([location, overG]) => ({
+          key: `over-${location}`,
+          name: LOCATION_LABELS[location],
+          reason: `${formatKg(overG)} 넘어요`,
+        }))
+    }
+    const entry = response.items.find(({ item }) => item.id === warning.itemId)
+    const issue = entry && itemIssue(entry, [])
+    if (!entry || !issue) return []
+    return [{ key: `item-${entry.item.id}`, name: entry.item.name, reason: issue.text }]
+  })
+}
