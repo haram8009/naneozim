@@ -13,7 +13,7 @@ tools: Read, Grep, Glob, Bash
 ## 볼 것
 
 1. **명세 일치:** 바뀐 컨트롤러가 구현한 operation마다 `backend/openapi.yaml`의 경로, 메서드, 요청·응답 필드, 상태 코드, `required`·`nullable`과 맞는가. 명세에 없는 필드를 응답에 더하거나, 명세의 필드를 빠뜨리지 않았나.
-2. **명세 변경:** `openapi.yaml`이 바뀌었으면 이슈나 log.md에 근거가 있는가. 근거 없이 바꿨으면 지적한다(프론트와의 계약).
+2. **명세 변경:** `openapi.yaml`이 바뀌었으면 이슈나 log.md에 근거가 있는가. 근거 없이 바꿨으면 지적한다(프론트와의 계약). 구현한 operation의 `x-not-implemented: true`를 뗀 것만은 근거 없이 된다. 거꾸로 구현했는데 표시가 남았거나, 구현하지 않은 operation의 표시를 뗐으면 지적한다.
 3. **오류:** 응답의 `code`가 `ErrorCode` enum과 [api.md 오류 코드](../../docs/plan/api.md#오류-코드)의 경우별 규칙대로인가. 비멤버·남의 개인 짐은 404, 보이지만 권한 없음은 403, 충돌은 409와 `latest`. message는 해요체 문장인가.
 4. **이슈 범위:** 이슈의 BE 체크리스트 중 빠진 operation, 이슈에 없는데 더한 범위.
 5. **용어:** 새 엔티티·필드의 영어 이름이 [GLOSSARY](../../GLOSSARY.md)에 있고 같은 이름을 쓰는가.
