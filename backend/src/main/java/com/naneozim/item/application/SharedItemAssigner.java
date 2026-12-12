@@ -1,0 +1,106 @@
+package com.naneozim.item.application;
+
+import com.naneozim.common.error.ApiException;
+import com.naneozim.common.error.ErrorCode;
+import com.naneozim.item.domain.Item;
+import com.naneozim.item.domain.ItemRepository;
+import com.naneozim.item.domain.SharedItem;
+import com.naneozim.member.application.Membership;
+import java.util.Objects;
+import java.util.function.Function;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * 공용 짐 담당자 정하기(api.md 담당·구매, S6). 짐 행을 잠근 뒤 version을 비교해 담당자가 늘 한 명이게 하고(NT33), 경쟁에서 진 사람은 409와
+ * latest를 받는다. 남의 개인 짐은 version을 보기 전에 404로 거른다(ADR 0004). 확정 다시 계산은 #30에서 덧붙인다.
+ */
+@Service
+public class SharedItemAssigner {
+
+  private final ItemRepository items;
+  private final Membership membership;
+  private final JdbcClient jdbc;
+
+  SharedItemAssigner(ItemRepository items, Membership membership, JdbcClient jdbc) {
+    this.items = items;
+    this.membership = membership;
+    this.jdbc = jdbc;
+  }
+
+  /** 누구나 누구든 담당자로 정하거나(null이면 미정) 바꾼다. 지금 담당자와 같은 사람이면 version과 관계없이 그대로 돌려준다. */
+  @Transactional
+  public OwnItem assign(
+      long tripId,
+      long userId,
+      long itemId,
+      Long assignee,
+      long version,
+      Function<OwnItem, ? extends Record> view) {
+    long me = membership.requireMemberId(tripId, userId);
+    if (!(lock(tripId, itemId, me) instanceof SharedItem item)) {
+      throw ApiException.withMessage(ErrorCode.INVALID_INPUT, "공용 짐에서만 할 수 있어요.");
+    }
+    if (assignee != null && !membership.isActiveMember(assignee, tripId)) {
+      throw ApiException.of(ErrorCode.INVALID_INPUT);
+    }
+    if (Objects.equals(assignee, item.getAssigneeMemberId())) {
+      return own(item);
+    }
+    requireVersion(item, version, view);
+    item.assign(assignee);
+    items.flush();
+    return own(item);
+  }
+
+  /** 담당자가 있으면 "담당자가 {이름}(으)로 먼저 정해졌어요."(조사는 이름의 끝 글자로 맞춘다), 없으면 "다른 멤버가 먼저 바꿨어요." */
+  static String conflictMessage(String assigneeName) {
+    if (assigneeName == null || assigneeName.isEmpty()) {
+      return "다른 멤버가 먼저 바꿨어요.";
+    }
+    return "담당자가 " + assigneeName + particleRo(assigneeName) + " 먼저 정해졌어요.";
+  }
+
+  /** 받침이 없거나 ㄹ 받침이면 '로', 그 밖의 받침이면 '으로'. 한글로 끝나지 않으면 '(으)로'. */
+  private static String particleRo(String name) {
+    char last = name.charAt(name.length() - 1);
+    if (last < '가' || last > '힣') {
+      return "(으)로";
+    }
+    int coda = (last - '가') % 28;
+    return coda == 0 || coda == 8 ? "로" : "으로";
+  }
+
+  /** 짐 행을 잠그고 부른 사람이 볼 수 있는 짐을 읽는다. 동시에 온 요청은 앞 요청이 커밋한 뒤의 version을 본다. */
+  private Item lock(long tripId, long itemId, long me) {
+    jdbc.sql("select id from item where id = :id and trip_id = :tripId for no key update")
+        .param("id", itemId)
+        .param("tripId", tripId)
+        .query(Long.class)
+        .optional();
+    return items
+        .findVisible(itemId, tripId, me)
+        .orElseThrow(() -> ApiException.of(ErrorCode.ITEM_NOT_FOUND));
+  }
+
+  private void requireVersion(
+      SharedItem item, long version, Function<OwnItem, ? extends Record> view) {
+    if (item.getVersion() == version) {
+      return;
+    }
+    String name =
+        item.getAssigneeMemberId() == null
+            ? null
+            : jdbc.sql("select name from member where id = :id")
+                .param("id", item.getAssigneeMemberId())
+                .query(String.class)
+                .single();
+    throw ApiException.conflict(
+        ErrorCode.SHARED_ITEM_ASSIGNEE_CONFLICT, conflictMessage(name), view.apply(own(item)));
+  }
+
+  private static OwnItem own(SharedItem item) {
+    return new OwnItem(item, item.getValues());
+  }
+}
