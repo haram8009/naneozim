@@ -113,7 +113,7 @@ describe('여행방 홈', () => {
   it('안 챙긴 공용 짐은 가져가는 사람에 따라 다르게 보인다', async () => {
     const { wrapper } = await open('/trips/42')
     expect(row(wrapper, '멀티탭')!.text()).toContain('예상 0.4 kg')
-    expect(row(wrapper, '멀티탭')!.text()).toContain('가져갈 사람 없음')
+    expect(row(wrapper, '멀티탭')!.get('button').attributes('aria-label')).toContain('아직 미정')
     expect(row(wrapper, '110V 어댑터')!.text()).toContain('0.1 kg')
     expect(
       row(wrapper, '110V 어댑터')!

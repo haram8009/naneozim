@@ -11,8 +11,9 @@ export function useTripHome(tripId: Ref<number>) {
   const handleError = useTripErrorHandler()
 
   // 다른 방으로 옮기면 앞 방 응답은 버린다. 늦게 와도, 새 방이 실패해도 앞 방을 보이지 않는다.
-  async function load(id: number) {
-    home.value = null
+  // keep이면 보이는 내용을 두고 다시 부른다(담당자를 정한 뒤 등). 실패하면 앞 응답을 그대로 둔다.
+  async function load(id: number, keep = false) {
+    if (!keep) home.value = null
     try {
       const response = await call(api.GET('/trips/{tripId}', { params: { path: { tripId: id } } }))
       if (id === tripId.value) home.value = response
@@ -22,5 +23,5 @@ export function useTripHome(tripId: Ref<number>) {
   }
 
   watch(tripId, (id) => load(id), { immediate: true })
-  return { home }
+  return { home, reload: () => load(tripId.value, true) }
 }

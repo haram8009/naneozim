@@ -16,13 +16,23 @@ export type SharedItemAssignee =
 /**
  * 홈의 공용 짐 한 줄. Figma `List/Shared check row`(가져갈 사람 없음 · 내가 가져감)와
  * `List/Shared check row · 남의 짐`(상태 글자). 이름을 누르면 공용 짐 수정이 열린다(log 12/03 '홈의 공용 짐').
- * 체크(S8)와 담당자 시트(S6)는 그 이슈에서 붙인다.
+ * 점선 +와 담당자를 누르면 담당자 선택 시트를 연다(log 12/06 '담당자 선택'). 체크(S8)는 그 이슈에서 붙인다.
  */
 const props = defineProps<{
   item: components['schemas']['ItemResponse']
   assignee: SharedItemAssignee
   tripId: number
 }>()
+/** 시트가 닫히면 연 쪽이 `data-assign-item`으로 이 버튼을 다시 찾아 포커스를 돌려준다. */
+const emit = defineEmits<{ assign: [] }>()
+
+/** 담당자 버튼 이름. 보이는 글자는 이름 하나라 무엇을 하는 버튼인지 붙여 읽힌다. */
+const assignLabel = computed(() => {
+  const { name } = props.item
+  if (props.assignee.kind === 'none') return `${name} 가져갈 사람 정하기, 아직 미정`
+  const who = props.assignee.kind === 'me' ? '나' : props.assignee.name
+  return `${name} 가져갈 사람 바꾸기, 지금 ${who}`
+})
 
 const weight = computed(() => formatItemWeight(props.item))
 
@@ -53,22 +63,37 @@ const sub = computed(() => {
         {{ item.checked ? '챙김' : '아직 안 챙김' }}
       </span>
     </RouterLink>
-    <span v-if="assignee.kind === 'none'" class="relative size-6.5 shrink-0 text-muted">
-      <svg class="size-6.5" viewBox="0 0 26 26" aria-hidden="true">
-        <circle
-          cx="13"
-          cy="13"
-          r="12.25"
-          fill="none"
-          stroke-width="1.5"
-          stroke-dasharray="3 2"
-          class="stroke-line-control"
-        />
-      </svg>
-      <AppIcon :src="plus" class="absolute inset-1.5 size-3.5" />
-      <span class="sr-only">가져갈 사람 없음</span>
-    </span>
-    <span v-else class="flex shrink-0 items-center gap-1.5">
+    <button
+      v-if="assignee.kind === 'none'"
+      type="button"
+      :aria-label="assignLabel"
+      :data-assign-item="item.id"
+      class="-mr-2 flex size-11 shrink-0 items-center justify-center text-muted"
+      @click="emit('assign')"
+    >
+      <span class="relative size-6.5">
+        <svg class="size-6.5" viewBox="0 0 26 26" aria-hidden="true">
+          <circle
+            cx="13"
+            cy="13"
+            r="12.25"
+            fill="none"
+            stroke-width="1.5"
+            stroke-dasharray="3 2"
+            class="stroke-line-control"
+          />
+        </svg>
+        <AppIcon :src="plus" class="absolute inset-1.5 size-3.5" />
+      </span>
+    </button>
+    <button
+      v-else
+      type="button"
+      :aria-label="assignLabel"
+      :data-assign-item="item.id"
+      class="-mr-2 flex min-h-11 shrink-0 items-center gap-1.5 pr-2 pl-1"
+      @click="emit('assign')"
+    >
       <!-- 이름은 최대 10자라 360px에서 짐 이름 칸을 밀지 않게 줄인다. -->
       <span
         class="max-w-24 truncate text-14 font-bold"
@@ -77,6 +102,6 @@ const sub = computed(() => {
         {{ assignee.kind === 'me' ? '나' : assignee.name }}
       </span>
       <MemberAvatar :name="assignee.name" :color-index="assignee.colorIndex" />
-    </span>
+    </button>
   </li>
 </template>
