@@ -2,7 +2,6 @@ package com.naneozim.expense.application;
 
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -31,6 +30,11 @@ public record Settlement(List<MemberBalance> members, List<Transfer> transfers) 
     memberIds.forEach(id -> paidOwed.put(id, new long[2]));
     for (Spend s : spends) {
       List<Long> shares = s.shareMemberIds().stream().distinct().toList();
+      if (shares.isEmpty()) {
+        // API는 막지만 DB 제약은 없다. 목록 전체가 500이 되지 않게 정산만 뺀다
+        log.error("나눌 사람이 없는 지출이 있어 정산하지 않아요: {}", s);
+        return null;
+      }
       long share = s.amountWon() / shares.size();
       long rest = s.amountWon() - share * shares.size();
       paidOwed.computeIfAbsent(s.payerMemberId(), id -> new long[2])[0] += s.amountWon();
@@ -46,7 +50,7 @@ public record Settlement(List<MemberBalance> members, List<Transfer> transfers) 
 
   /**
    * 차액 합계 0을 확인하고 송금 목록을 만든다. 받을 돈이 가장 큰 사람과 보낼 돈이 가장 큰 사람을 짝짓고, 한 번에 둘 중 한 명은 0이 되므로 송금은 인원 − 1번
-   * 이하다. 같은 금액이면 앞 멤버부터.
+   * 이하다.
    */
   static Settlement of(List<MemberBalance> members) {
     long sum = members.stream().mapToLong(MemberBalance::balanceWon).sum();
@@ -56,12 +60,11 @@ public record Settlement(List<MemberBalance> members, List<Transfer> transfers) 
     }
     List<long[]> left = new ArrayList<>();
     members.forEach(m -> left.add(new long[] {m.memberId(), m.balanceWon()}));
-    Comparator<long[]> byBalance = Comparator.comparingLong(b -> b[1]);
     List<Transfer> transfers = new ArrayList<>();
     while (!left.isEmpty()) {
-      long[] receiver = left.stream().max(byBalance.thenComparing(firstWins(left))).orElseThrow();
-      long[] sender =
-          left.stream().min(byBalance.thenComparing(firstWins(left).reversed())).orElseThrow();
+      // 같은 금액이면 앞 멤버를 고른다(뒤 것이 더 클 때만 바꾼다)
+      long[] receiver = left.stream().reduce((a, b) -> b[1] > a[1] ? b : a).orElseThrow();
+      long[] sender = left.stream().reduce((a, b) -> b[1] < a[1] ? b : a).orElseThrow();
       if (receiver[1] <= 0 || sender[1] >= 0) {
         return new Settlement(List.copyOf(members), List.copyOf(transfers));
       }
@@ -71,10 +74,5 @@ public record Settlement(List<MemberBalance> members, List<Transfer> transfers) 
       sender[1] += amount;
     }
     return new Settlement(List.of(), List.of());
-  }
-
-  /** max에서는 앞 멤버가 크게, min에서는 reversed로 앞 멤버가 작게 보이게 한다. */
-  private static Comparator<long[]> firstWins(List<long[]> order) {
-    return Comparator.comparingInt(b -> -order.indexOf(b));
   }
 }

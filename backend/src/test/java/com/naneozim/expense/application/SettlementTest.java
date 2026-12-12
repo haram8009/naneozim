@@ -10,6 +10,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.stream.LongStream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -94,21 +95,14 @@ class SettlementTest {
     Random random = new Random(38);
     for (int round = 0; round < 1_000; round++) {
       int people = 2 + random.nextInt(5);
-      List<Long> members = new ArrayList<>();
-      for (long id = 1; id <= people; id++) {
-        members.add(id);
-      }
+      List<Long> members = LongStream.rangeClosed(1, people).boxed().toList();
       List<Spend> spends = new ArrayList<>();
       int count = 1 + random.nextInt(50);
       for (int i = 0; i < count; i++) {
         long payer = members.get(random.nextInt(people));
-        List<Long> shares = new ArrayList<>();
         // 결제자가 나눌 사람에 없는 경우도 섞인다
-        for (long m : members) {
-          if (random.nextBoolean()) {
-            shares.add(m);
-          }
-        }
+        List<Long> shares =
+            new ArrayList<>(members.stream().filter(m -> random.nextBoolean()).toList());
         if (shares.isEmpty()) {
           shares.add(members.get(random.nextInt(people)));
         }
@@ -146,5 +140,12 @@ class SettlementTest {
 
     assertThat(s).isNull();
     assertThat(output).contains("ERROR").contains("정산 차액 합계가 0이 아니에요").contains("sum=1");
+  }
+
+  @Test
+  void 나눌_사람이_없는_지출이_있으면_null과_오류_기록(CapturedOutput output) {
+    assertThat(Settlement.calculate(List.of(HARAM), List.of(new Spend(1_000, HARAM, List.of()))))
+        .isNull();
+    assertThat(output).contains("ERROR").contains("나눌 사람이 없는 지출");
   }
 }
