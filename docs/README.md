@@ -29,6 +29,7 @@
 | 되돌리기 어려운 기술 결정 | [decisions/adr/](decisions/adr/) |
 | Figma 화면 위치, 상태 표시, 작업 규칙 | [design/figma-map.md](design/figma-map.md) |
 | 12/18 화면 흐름과 빈 단계 | [design/flows.md](design/flows.md) |
+| 12/18 이후를 포함한 전체 사용자 흐름과 Figma 작업 목록 | [design/full-user-flows.md](design/full-user-flows.md) |
 | 제품 전체 목표 흐름 발표용 SVG | [여행방과 참여](design/product-flows/room.svg) · [짐 목록과 수하물](design/product-flows/packing.svg) · [공용 짐 분배와 출발 준비](design/product-flows/departure.svg) · [구매 지출과 정산](design/product-flows/expenses.svg) |
 | 예외 분기를 표시한 발표용 SVG | [모아보기](design/product-flows/branches/) · [여행방과 참여](design/product-flows/branches/room-branches.svg) · [짐 목록과 수하물](design/product-flows/branches/packing-branches.svg) · [공용 짐 분배와 출발 준비](design/product-flows/branches/departure-branches.svg) · [구매 지출과 정산](design/product-flows/branches/expenses-branches.svg) |
 | 화면 점검 기록 | [design/critique/](design/critique/) |
