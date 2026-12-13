@@ -104,7 +104,9 @@ describe('사이트 진입', () => {
     server.use(
       http.get('*/api/me', async () => {
         await gate.promise
-        return HttpResponse.json({ lastTripId: null })
+        return HttpResponse.json({
+          lastTripId: null,
+        } satisfies components['schemas']['MeResponse'])
       }),
     )
     const pinia = createPinia()
@@ -121,10 +123,31 @@ describe('사이트 진입', () => {
     expect(wrapper.find('[data-testid="entry-splash"]').exists()).toBe(false)
   })
 
-  it('JS를 받는 동안에도 같은 로고를 보인다', () => {
+  describe('JS를 받는 동안 (index.html)', () => {
     const html = readFileSync(join(process.cwd(), 'index.html'), 'utf8')
-    const app = new DOMParser().parseFromString(html, 'text/html').getElementById('app')
-    expect(app?.querySelector('[data-testid="entry-splash"]')?.textContent?.trim()).toBe('나너짐')
+    const doc = new DOMParser().parseFromString(html, 'text/html')
+    const splash = doc.querySelector('#app [data-testid="entry-splash"]')
+
+    it('같은 로고를 보인다', () => {
+      expect(splash?.textContent?.trim()).toBe('나너짐')
+    })
+
+    it('로고 색이 테마 토큰과 같다', () => {
+      const css = readFileSync(join(process.cwd(), 'src/assets/main.css'), 'utf8')
+      const token = (name: string) =>
+        new RegExp(`--color-${name}:\\s*(#[0-9a-f]{6});`, 'i').exec(css)?.[1]?.toLowerCase()
+      const inline = doc.getElementById('app')!.innerHTML.toLowerCase()
+      for (const name of ['paper', 'ink', 'brand', 'sky']) {
+        expect(inline).toContain(token(name))
+      }
+    })
+
+    it('글꼴 CSS를 기다리느라 로고를 늦게 그리지 않는다', () => {
+      const blocking = [...doc.querySelectorAll('head link[rel="stylesheet"]')].filter(
+        (link) => !link.closest('noscript'),
+      )
+      expect(blocking.map((link) => link.getAttribute('href'))).toEqual([])
+    })
   })
 
   it('토스트가 없으면 알림 영역을 비워 둔다', async () => {
