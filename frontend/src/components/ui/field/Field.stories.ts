@@ -49,3 +49,43 @@ export const WithUnit: Story = {
       </Field></div>`,
   }),
 }
+
+/** 빈 칸의 예시 글자: 이름 입력(1122:5444)의 '예: 준호' */
+export const Placeholder: Story = {
+  render: () => ({
+    components: { Field, FieldLabel, FieldInput },
+    setup: () => ({ name: ref('') }),
+    template: `
+      <div class="p-5"><Field>
+        <FieldLabel>이름</FieldLabel>
+        <FieldInput v-model="name" placeholder="예: 준호" />
+      </Field></div>`,
+  }),
+}
+
+/** Figma Input state=error: aria-invalid면 danger 테두리 */
+export const Invalid: Story = {
+  render: () => ({
+    components: { Field, FieldLabel, FieldInput, FieldHint },
+    setup: () => ({ name: ref('시온') }),
+    template: `
+      <div class="p-5"><Field>
+        <FieldLabel>이름</FieldLabel>
+        <FieldInput v-model="name" aria-invalid="true" />
+        <FieldHint>이미 같은 이름이 있어요.</FieldHint>
+      </Field></div>`,
+  }),
+}
+
+/** Figma Input interaction=disabled: line 테두리와 muted 글자 */
+export const Disabled: Story = {
+  render: () => ({
+    components: { Field, FieldLabel, FieldInput },
+    setup: () => ({ name: ref('전기포트 (공용 짐)') }),
+    template: `
+      <div class="p-5"><Field>
+        <FieldLabel>무엇을 샀나요?</FieldLabel>
+        <FieldInput v-model="name" disabled />
+      </Field></div>`,
+  }),
+}

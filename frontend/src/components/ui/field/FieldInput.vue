@@ -3,7 +3,8 @@ import { computed } from 'vue'
 import { useField } from '.'
 
 /**
- * 글자 칸(Figma Input). maxlength·type·inputmode 같은 input 속성은 그대로 넘긴다.
+ * 글자 칸(Figma Input, 높이 54·1.5px line-control). maxlength·type·inputmode 같은 input 속성은 그대로 넘긴다.
+ * Figma의 state는 속성으로 고른다: 포커스면 brand, `aria-invalid="true"`면 danger(error), `disabled`면 line·muted.
  * `unit`(kg 등)을 주면 칸 안 오른쪽에 보이고, 칸의 설명으로 이어 화면 낭독기가 함께 읽는다.
  */
 defineOptions({ inheritAttrs: false })
@@ -24,7 +25,7 @@ const describedBy = computed(
       v-model="model"
       v-bind="$attrs"
       :aria-describedby="describedBy"
-      class="h-12 w-full rounded-md border border-line-strong px-4 text-16 text-ink focus:border-brand focus:outline-none"
+      class="h-13.5 w-full rounded-md border-control border-line-control bg-paper px-4 text-16 text-ink placeholder:text-muted focus:border-brand focus:outline-none aria-invalid:border-danger disabled:border-line disabled:text-muted"
       :class="{ 'pr-12': unit }"
     />
     <span
