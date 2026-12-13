@@ -136,10 +136,19 @@ describe('사이트 진입', () => {
       const css = readFileSync(join(process.cwd(), 'src/assets/main.css'), 'utf8')
       const token = (name: string) =>
         new RegExp(`--color-${name}:\\s*(#[0-9a-f]{6});`, 'i').exec(css)?.[1]?.toLowerCase()
-      const inline = doc.getElementById('app')!.innerHTML.toLowerCase()
-      for (const name of ['paper', 'ink', 'brand', 'sky']) {
-        expect(inline).toContain(token(name))
-      }
+      const style = doc.querySelector('#app style')!.textContent!.toLowerCase()
+      const rule = (selector: string, prop: string) =>
+        new RegExp(`${selector.replace('.', '\\.')}\\s*\\{[^}]*${prop}:\\s*(#[0-9a-f]{6})`).exec(
+          style,
+        )?.[1]
+      const [mark, ...strokes] = [...splash!.querySelectorAll('svg > *')]
+      expect(rule('.entry-splash', 'background')).toBe(token('paper'))
+      expect(rule('.entry-splash p', 'color')).toBe(token('ink'))
+      expect(mark!.getAttribute('fill')?.toLowerCase()).toBe(token('brand'))
+      expect(strokes.map((path) => path.getAttribute('stroke')?.toLowerCase())).toEqual([
+        token('paper'),
+        token('sky'),
+      ])
     })
 
     it('글꼴 CSS를 기다리느라 로고를 늦게 그리지 않는다', () => {
