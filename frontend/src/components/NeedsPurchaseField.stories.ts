@@ -1,0 +1,33 @@
+import type { Meta, StoryObj } from '@storybook/vue3-vite'
+import NeedsPurchaseField from './NeedsPurchaseField.vue'
+
+const meta = {
+  title: 'Components/NeedsPurchaseField',
+  component: NeedsPurchaseField,
+  args: { modelValue: false },
+} satisfies Meta<typeof NeedsPurchaseField>
+
+export default meta
+type Story = StoryObj<typeof meta>
+
+/** 이미 있어요 */
+export const 이미있어요: Story = {}
+
+/** 공용 짐 수정 · 지출 없음(1122:7344), 공용 짐 추가(1114:14377) */
+export const 새로사야해요: Story = { args: { modelValue: true } }
+
+/** 공용 짐 수정 · 지출 있음 · 등록자·방장(1122:7430) */
+export const 지출있음등록자: Story = {
+  args: {
+    modelValue: true,
+    purchaseExpense: { expenseId: 9, payerName: '시온', amountWon: 30000, canDelete: true },
+  },
+}
+
+/** 공용 짐 수정 · 지출 있음 · 다른 멤버(1122:7517) */
+export const 지출있음다른멤버: Story = {
+  args: {
+    modelValue: true,
+    purchaseExpense: { expenseId: 9, payerName: '시온', amountWon: 30000, canDelete: false },
+  },
+}
