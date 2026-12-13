@@ -11,7 +11,7 @@
 
 ## 다시 들어오기
 
-사이트 주소를 연 뒤 보낼 곳을 고르는 동안은 흰 화면이다.
+사이트 주소를 연 뒤 보낼 곳을 고르는 동안은 가운데에 브랜드 마크와 '나너짐'이 보인다.
 
 - 사이트 주소 열기(로그인, 참여한 방 있음) `[시스템]` → [여행방 홈](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1127-6040) `[확정]` · 방이 없으면 [여행방 만들기 · 처음 진입](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-5481) `[확정]` (S3)
 - 사이트 주소 열기(로그인 안 함) `[시스템]` → [여행방 만들기 · 처음 진입](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-5481) `[확정]` → (값 입력 후 만들기) 카카오 로그인 `[시스템 화면]` → (로그인 성공) 여행방 만들기 · 기본(넣은 값 그대로) → (만들기 다시 누름) 여행방 홈 · 방장 혼자 (S1 · S3)

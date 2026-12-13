@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia } from 'pinia'
@@ -7,6 +9,7 @@ import App from '../App.vue'
 import { createAppRouter } from '../router'
 import { server } from '../mocks/server'
 import type { components } from '../api/schema'
+import { deferred } from './deferred'
 
 type ErrorResponse = components['schemas']['ErrorResponse']
 
@@ -94,6 +97,34 @@ describe('사이트 진입', () => {
     meResponds({ lastTripId: null })
     const { router } = await open('/no/such/page')
     expect(router.currentRoute.value.fullPath).toBe('/trips/new')
+  })
+
+  it('내 정보를 기다리는 동안 흰 화면 대신 로고를 보이고, 응답이 오면 보낼 곳을 연다', async () => {
+    const gate = deferred()
+    server.use(
+      http.get('*/api/me', async () => {
+        await gate.promise
+        return HttpResponse.json({ lastTripId: null })
+      }),
+    )
+    const pinia = createPinia()
+    const router = createAppRouter(createMemoryHistory())
+    wrapper = mount(App, { global: { plugins: [pinia, router] }, attachTo: document.body })
+    const navigation = router.push('/')
+    await flushPromises()
+    expect(wrapper.find('[data-testid="entry-splash"]').text()).toBe('나너짐')
+
+    gate.resolve()
+    await navigation
+    await flushPromises()
+    expect(router.currentRoute.value.fullPath).toBe('/trips/new')
+    expect(wrapper.find('[data-testid="entry-splash"]').exists()).toBe(false)
+  })
+
+  it('JS를 받는 동안에도 같은 로고를 보인다', () => {
+    const html = readFileSync(join(process.cwd(), 'index.html'), 'utf8')
+    const app = new DOMParser().parseFromString(html, 'text/html').getElementById('app')
+    expect(app?.querySelector('[data-testid="entry-splash"]')?.textContent?.trim()).toBe('나너짐')
   })
 
   it('토스트가 없으면 알림 영역을 비워 둔다', async () => {

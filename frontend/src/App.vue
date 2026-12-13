@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { RouterView, useRoute } from 'vue-router'
 import AppToast from '@/components/AppToast.vue'
+import EntrySplash from '@/components/EntrySplash.vue'
 import { useToastStore } from '@/stores/useToastStore'
 
 const toast = useToastStore()
@@ -14,7 +15,9 @@ const viewKey = computed(() =>
 </script>
 
 <template>
-  <RouterView v-slot="{ Component }">
+  <!-- 첫 이동이 끝나기 전에는 맞는 라우트가 없다. 그동안 흰 화면 대신 입구 화면을 둔다(#213). -->
+  <EntrySplash v-if="route.matched.length === 0" />
+  <RouterView v-else v-slot="{ Component }">
     <component :is="Component" :key="viewKey" />
   </RouterView>
   <AppToast :message="toast.message" :above-tab-bar="route.meta.tabBar === true" />

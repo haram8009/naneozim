@@ -252,7 +252,7 @@ naneozim에서 정한 것을 날짜순으로 모은 곳이다. **제품·화면 
 | 도메인 | 개발 단계는 도메인 없이 Cloudflare 빠른 터널 주소로 연다. 주소를 고정해야 할 때(초대 링크를 실제로 보내기 전) DuckDNS 서브도메인과 Nginx의 Let's Encrypt 인증서로 바꾼다(#58). IP와 HTTP로는 열지 않는다(세션·CSRF 쿠키가 `Secure`) | [tech-stack.md](../plan/tech-stack.md), [infra/README.md](../../infra/README.md), #58 |
 | 프론트 배포 | 프론트 이미지(`frontend/Dockerfile`, Vite 빌드 → Nginx 정적 파일)와 `frontend-deploy` 워크플로는 infra(B)가 만든다. main의 `Frontend`가 통과하면 arm 러너에서 이미지를 GHCR에 올리고 서버에서 frontend만 다시 띄운다. compose의 `frontend`는 profile 없이 늘 띄운다 | [infra/README.md](../../infra/README.md), `frontend-deploy.yml`, #19 |
 | 배포를 건너뛰는 조건 | 배포 워크플로는 그 커밋 뒤 main에 자기 CI가 보는 경로가 또 바뀌었을 때만 건너뛴다(그 커밋의 배포가 돈다). 끝 커밋이 아니라는 이유만으로 건너뛰면, 뒤에 다른 영역만 바꾼 커밋이 들어왔을 때 배포가 빠진다 | `backend-deploy.yml`, `frontend-deploy.yml`, [infra/README.md](../../infra/README.md) |
-| 사이트 진입 대기 | 사이트 주소를 열고 `GET /me` 응답을 기다리는 동안은 흰 화면으로 둔다. 불러오는 중 표시를 두지 않는다. 느린 망에서 문제가 되면 그때 정한다 | flows |
+| 사이트 진입 대기 | 사이트 주소를 열고 `GET /me` 응답을 기다리는 동안은 흰 화면으로 둔다. 불러오는 중 표시를 두지 않는다. 느린 망에서 문제가 되면 그때 정한다 → 12/14에 바뀜 | flows |
 | 짐 화면 나눠 만들기 | S5([FE] #16)는 홈과 내 짐(종류별)에서 응답으로 그릴 수 있는 것을 모두 그리고, 누르는 동작은 각 스토리 이슈에서 붙인다(체크 S8, 담당자 시트 S6, 내 가방 S18, 가방별·확정 S19, 5초 새로고침 S8·S9). 짐 추가·수정 화면은 이름·무게·수량·분류·위치·삭제만 만들고, 공개(S17)·준비 방법(S21)·가져갈 사람(S6)·반입 경고와 예상 무게 미리보기(S19·S10)는 그 이슈에서 같은 화면에 더한다. 그 사이 화면은 Figma보다 칸이 적다 | GitHub #16 |
 | 여행방 화면 불러오는 중 | 여행방 홈·내 짐을 처음 불러오는 동안은 내용 자리를 비워 둔다(아래 탭은 보인다). 사이트 진입과 같다 | flows |
 | 없는 여행방 | 멤버가 아닌 여행방(404 `TRIP_NOT_FOUND`)을 열면 서버 문구를 토스트로 띄우고 사이트 입구(`/`)로 보낸다 | flows |
@@ -359,6 +359,12 @@ naneozim에서 정한 것을 날짜순으로 모은 곳이다. **제품·화면 
 | 초대 미리보기의 개인정보 처리방침 | 처리방침 내용이 나오기 전까지 '개인정보 처리방침'은 `/privacy` 준비 중 화면('준비 중이에요' 한 줄)으로 잇는다. 내용은 출시 QA(#14, NT53)에서 채운다 | `frontend/src/router/`, GitHub #23 |
 | 지출 동시 수정 충돌 안내 | 토스트 대신 지출 상세 시트 안 폼 위에 빨간 '다른 사람이 먼저 수정했어요. 최신 내용으로 바꿨으니 확인하고 다시 저장해 주세요.'를 두고 `latest`로 다시 채운다. 지출 응답에 고친 사람이 없어 Figma 1122:10012의 'OO 님' 대신 '다른 사람'으로 쓴다(S12·NT73 문구) | `frontend/src/views/ExpensesView.vue`, GitHub #35 |
 | 링크 미리보기와 아이콘 | 파비콘은 `Brand/Favicon · 32`, 홈 화면 아이콘은 `apple-touch-icon`, 브라우저 상단 색은 brand(#0b679c)로 단다. 카카오톡 등의 링크 미리보기는 모든 주소에 같은 카드 하나다: 제목 '나눠, 짐!', 설명 '함께 준비하는 여행, 함께 나누는 짐', 이미지는 brand 바탕에 로고(paper·sky)와 설명을 가운데 둔 1200×630. 초대 링크마다 목적지·날짜를 보이는 카드는 이번에 하지 않는다 | `frontend/index.html`, `frontend/public/`, `docs/design/brand/og-image.png`, GitHub #212 |
+
+## 2026-12-14
+
+| 항목 | 결정 | 반영한 곳 |
+|---|---|---|
+| 사이트 진입 대기 | 사이트 주소를 열고 첫 화면을 고르는 동안(JS 받기, `GET /me`)은 흰 화면 대신 가운데에 브랜드 마크(파비콘과 같은 brand 바탕, 56px)와 그 아래 '나너짐'(20 Bold, ink)을 둔다. 바탕은 paper, 움직임과 불러오는 중 표시는 없다 | flows, `frontend/index.html`, `EntrySplash.vue`, GitHub #213 |
 
 ## 기술 결정 (ADR)
 
