@@ -43,4 +43,20 @@ describe('Segment', () => {
       'SegmentOption은 Segment 안에 둔다.',
     )
   })
+
+  it('disabled면 칸을 모두 잠근다', () => {
+    const Locked = defineComponent({
+      components: { Segment, SegmentOption },
+      setup: () => ({ value: ref(true) }),
+      template: `
+        <Segment v-model="value" legend="준비 방법" disabled>
+          <SegmentOption :value="false">이미 있어요</SegmentOption>
+          <SegmentOption :value="true">새로 사야 해요</SegmentOption>
+        </Segment>`,
+    })
+    const wrapper = mount(Locked)
+
+    expect(wrapper.get('fieldset').attributes('disabled')).toBeDefined()
+    expect(radio(wrapper, '새로 사야 해요').element.checked).toBe(true)
+  })
 })

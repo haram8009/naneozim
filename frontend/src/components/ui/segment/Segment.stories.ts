@@ -24,3 +24,17 @@ function story(noFlight: boolean): StoryObj<typeof meta> {
 export const 비행기타요 = story(false)
 /** 바꾸면 확정 풀림(1122:7804) */
 export const 항공편없음 = story(true)
+
+/** 공용 짐 수정 · 지출 있음(1122:7430)의 잠긴 준비 방법 */
+export const 잠김: StoryObj<typeof meta> = {
+  args: { legend: '준비 방법', modelValue: true, disabled: true },
+  render: (args) => ({
+    components: { Segment, SegmentOption },
+    setup: () => ({ args }),
+    template: `
+      <Segment :model-value="args.modelValue" :legend="args.legend" :disabled="args.disabled">
+        <SegmentOption :value="false">이미 있어요</SegmentOption>
+        <SegmentOption :value="true">새로 사야 해요</SegmentOption>
+      </Segment>`,
+  }),
+}
