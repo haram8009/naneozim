@@ -341,19 +341,166 @@ describe('공용 짐 삭제', () => {
     expect(wrapper.get('[role="status"]').text()).toBe(message)
     expect(router.currentRoute.value.fullPath).toBe('/trips/42/shared-items/4')
   })
+})
 
-  it('구매 지출이 있는 짐은 공용 짐 삭제가 없다', async () => {
+/** 헤어드라이어(4)에 시온이 산 30,000원 구매 지출을 붙인다. */
+function purchased(canDelete: boolean) {
+  homeIs((home) => {
+    home.sharedItems[3] = {
+      ...home.sharedItems[3]!,
+      needsPurchase: true,
+      purchaseExpense: { expenseId: 9, payerName: '시온', amountWon: 30000, canDelete },
+    }
+  })
+}
+
+describe('공용 짐 수정 · 준비 방법', () => {
+  it('지금 표시대로 고른 채 열고, 이미 있어요면 안내를 두지 않는다', async () => {
+    const { wrapper } = await open()
+    expect(radio(wrapper, '이미 있어요').element.checked).toBe(true)
+    expect(wrapper.text()).not.toContain('새로 사야 하는 짐으로 표시돼요.')
+  })
+
+  it('NT62 담당자가 아니어도 새로 사야 해요를 골라 저장하면 표시만 보낸다', async () => {
+    const bodies = capturePatch()
+    const { router, wrapper } = await open()
+    await radio(wrapper, '새로 사야 해요').setValue(true)
+    expect(wrapper.text()).toContain('산 사람이 실제 금액을 넣으면 구매 지출로 등록돼요.')
+    await button(wrapper, '저장하기')!.trigger('click')
+    await flushPromises()
+    expect(bodies).toEqual([{ version: 0, needsPurchase: true }])
+    expect(router.currentRoute.value.fullPath).toBe('/trips/42')
+  })
+
+  it('NT62 표시를 해제해 저장하면 false를 보낸다', async () => {
+    homeIs((home) => (home.sharedItems[3]!.needsPurchase = true))
+    const bodies = capturePatch()
+    const { wrapper } = await open()
+    expect(radio(wrapper, '새로 사야 해요').element.checked).toBe(true)
+    await radio(wrapper, '이미 있어요').setValue(true)
+    await button(wrapper, '저장하기')!.trigger('click')
+    await flushPromises()
+    expect(bodies).toEqual([{ version: 0, needsPurchase: false }])
+  })
+
+  it('NT63 그사이 구매 지출이 생겼으면 토스트를 띄우고 다시 불러 지출 있음으로 바꾼다', async () => {
+    patchFails(409, {
+      code: 'PURCHASE_EXPENSE_EXISTS',
+      message: '이미 구매 지출이 있어요. 지출을 지우면 바꿀 수 있어요.',
+    })
+    homeIs((home) => (home.sharedItems[3]!.needsPurchase = true))
+    const { router, wrapper } = await open()
+    await radio(wrapper, '이미 있어요').setValue(true)
+    purchased(true)
+    await button(wrapper, '저장하기')!.trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[role="status"]').text()).toBe(
+      '이미 구매 지출이 있어요. 지출을 지우면 바꿀 수 있어요.',
+    )
+    expect(wrapper.text()).toContain('시온 님이 30,000원에 샀어요.')
+    expect(radio(wrapper, '새로 사야 해요').element.checked).toBe(true)
+    expect(router.currentRoute.value.fullPath).toBe('/trips/42/shared-items/4')
+  })
+  it('NT63 다시 불러 지출 있음으로 바꿀 때 그사이 바뀐 다른 칸도 최신 값으로 채워 덮어쓰지 않는다', async () => {
+    patchFails(409, {
+      code: 'PURCHASE_EXPENSE_EXISTS',
+      message: '이미 구매 지출이 있어요. 지출을 지우면 바꿀 수 있어요.',
+    })
+    homeIs((home) => (home.sharedItems[3]!.needsPurchase = true))
+    const { wrapper } = await open()
+    await radio(wrapper, '이미 있어요').setValue(true)
     homeIs((home) => {
-      home.sharedItems[3]!.purchaseExpense = {
-        expenseId: 1,
-        payerName: '하람',
-        amountWon: 30000,
-        canDelete: true,
+      home.sharedItems[3] = {
+        ...home.sharedItems[3]!,
+        name: '드라이기',
+        version: 2,
+        needsPurchase: true,
+        purchaseExpense: { expenseId: 9, payerName: '시온', amountWon: 30000, canDelete: true },
       }
     })
+    await button(wrapper, '저장하기')!.trigger('click')
+    await flushPromises()
+    expect(field(wrapper, '무엇을 가져가나요?').element.value).toBe('드라이기')
+    const bodies = capturePatch()
+    await button(wrapper, '저장하기')!.trigger('click')
+    await flushPromises()
+    expect(bodies).toEqual([])
+  })
+
+  it('다시 불러오는 동안 저장하기를 잠그고, 다시 부르기에 실패하면 고른 값을 그대로 둔다', async () => {
+    patchFails(409, {
+      code: 'PURCHASE_EXPENSE_EXISTS',
+      message: '이미 구매 지출이 있어요. 지출을 지우면 바꿀 수 있어요.',
+    })
+    const { wrapper } = await open()
+    await radio(wrapper, '새로 사야 해요').setValue(true)
+    const answer = deferred()
+    server.use(
+      http.get('*/api/trips/:tripId', async () => {
+        await answer.promise
+        return HttpResponse.json(null, { status: 500 })
+      }),
+    )
+    await button(wrapper, '저장하기')!.trigger('click')
+    await flushPromises()
+    expect(button(wrapper, '저장하기')!.attributes('disabled')).toBeDefined()
+    answer.resolve()
+    await flushPromises()
+    expect(button(wrapper, '저장하기')!.attributes('disabled')).toBeUndefined()
+    expect(radio(wrapper, '새로 사야 해요').element.checked).toBe(true)
+  })
+
+  it('다시 불렀는데 그사이 짐이 지워졌으면 토스트를 띄우고 홈으로 돌아간다', async () => {
+    patchFails(409, {
+      code: 'PURCHASE_EXPENSE_EXISTS',
+      message: '이미 구매 지출이 있어요. 지출을 지우면 바꿀 수 있어요.',
+    })
+    const { router, wrapper } = await open()
+    await radio(wrapper, '새로 사야 해요').setValue(true)
+    homeIs((home) => home.sharedItems.splice(3, 1))
+    await button(wrapper, '저장하기')!.trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[role="status"]').text()).toBe('짐을 찾을 수 없어요.')
+    expect(router.currentRoute.value.fullPath).toBe('/trips/42')
+  })
+})
+
+describe('공용 짐 수정 · 구매 지출 있음', () => {
+  it('등록자·방장에게는 산 사람과 금액, 바꿀 수 없는 이유를 보인다', async () => {
+    purchased(true)
+    const { wrapper } = await open()
+    expect(wrapper.text()).toContain('시온 님이 30,000원에 샀어요.')
+    expect(wrapper.text()).toContain('구매 지출이 있어서 준비 방법은 바꿀 수 없어요.')
+    expect(wrapper.text()).toContain('지출을 지우면 바꿀 수 있어요.')
+    expect(radio(wrapper, '새로 사야 해요').element.matches(':disabled')).toBe(true)
+    expect(radio(wrapper, '이미 있어요').element.matches(':disabled')).toBe(true)
+    const fieldset = wrapper.findAll('fieldset').find((f) => f.text().includes('준비 방법'))!
+    const reason = wrapper.get(`#${fieldset.attributes('aria-describedby')}`)
+    expect(reason.text()).toContain('구매 지출이 있어서 준비 방법은 바꿀 수 없어요.')
+  })
+
+  it('준비 방법 말고 다른 칸은 고쳐 저장할 수 있고 표시는 보내지 않는다', async () => {
+    purchased(true)
+    const bodies = capturePatch()
+    const { wrapper } = await open()
+    await field(wrapper, '무엇을 가져가나요?').setValue('드라이기')
+    await button(wrapper, '저장하기')!.trigger('click')
+    await flushPromises()
+    expect(bodies).toEqual([{ version: 0, name: '드라이기' }])
+  })
+
+  it('구매 지출이 있는 짐은 공용 짐 삭제가 없다', async () => {
+    purchased(false)
     const { wrapper } = await open()
     expect(button(wrapper, '저장하기')).toBeDefined()
     expect(button(wrapper, '공용 짐 삭제')).toBeUndefined()
+  })
+
+  it('다른 멤버에게는 지우면 바꿀 수 있다는 줄을 두지 않는다', async () => {
+    purchased(false)
+    const { wrapper } = await open()
+    expect(wrapper.text()).toContain('구매 지출이 있어서 준비 방법은 바꿀 수 없어요.')
+    expect(wrapper.text()).not.toContain('지출을 지우면 바꿀 수 있어요.')
   })
 })
 
