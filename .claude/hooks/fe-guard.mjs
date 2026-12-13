@@ -13,7 +13,7 @@ function block(msg) {
 // 직접 고치지 않는 파일: 경로 끝 → 다시 만드는 방법
 const GENERATED = [
   ['frontend/src/api/schema.d.ts', 'openapi.yaml에서 생성한 타입이다. 명세를 고친 뒤 `pnpm api:generate`로 다시 만든다 (컨벤션 5장).'],
-  ['frontend/public/mockServiceWorker.js', 'MSW가 만든 워커다. MSW를 올렸으면 `pnpm exec msw init public --save`로 다시 만든다 (frontend/README).'],
+  ['frontend/msw/mockServiceWorker.js', 'MSW가 만든 워커다. MSW를 올렸으면 `pnpm exec msw init msw --save`로 다시 만든다 (frontend/README).'],
   ['frontend/pnpm-lock.yaml', '잠금 파일은 `pnpm add`·`pnpm install`로만 바꾼다 (frontend/README).'],
 ]
 const FOREIGN_LOCKS = ['package-lock.json', 'yarn.lock', 'npm-shrinkwrap.json']

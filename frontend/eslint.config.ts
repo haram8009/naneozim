@@ -21,7 +21,7 @@ export default defineConfigWithVueTs(
     '**/dist-ssr/**',
     '**/coverage/**',
     '**/storybook-static/**',
-    'public/mockServiceWorker.js',
+    'msw/mockServiceWorker.js',
     'src/api/schema.d.ts',
   ]),
 
