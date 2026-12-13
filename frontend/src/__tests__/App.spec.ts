@@ -130,6 +130,7 @@ describe('사이트 진입', () => {
 
     it('같은 로고를 보인다', () => {
       expect(splash?.textContent?.trim()).toBe('나너짐')
+      expect(doc.querySelector('#app style')?.textContent).toMatch(/body\s*\{\s*margin:\s*0;/)
     })
 
     it('로고 색이 테마 토큰과 같다', () => {
