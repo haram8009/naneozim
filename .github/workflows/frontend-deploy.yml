@@ -18,11 +18,11 @@ jobs:
   deploy:
     # main에 push(머지)해서 돈 Frontend가 성공했을 때만. 손으로 돌리면 지금 main을 배포한다
     if: >-
-      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
       (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
     # 서버가 arm64라 arm 러너에서 바로 빌드한다(public 저장소는 무료, QEMU보다 빠르다)
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 20
+    timeout-minutes: 40
     permissions:
       contents: read
       packages: write
@@ -31,18 +31,20 @@ jobs:
       SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
     steps:
       # CI가 커밋 순서와 다르게 끝나도 옛 커밋이 latest를 덮어쓰지 않게, 이 커밋 뒤에 main에서
-      # Frontend가 보는 경로(`frontend/`·openapi.yaml·frontend.yml·.gitattributes)가 또 바뀌었으면 건너뛴다. 그 커밋의 Frontend가 끝나면 그 배포가 돈다.
+      # Frontend가 보는 경로가 또 바뀌었으면 건너뛴다. 그 커밋의 Frontend가 끝나면 그 배포가 돈다.
       # 다른 경로만 바뀐 커밋이 뒤에 있으면 그 커밋은 Frontend를 돌리지 않으므로 이 배포를 그대로 한다
       - name: main에 더 새 변경이 없는지
         id: latest
         env:
           GH_TOKEN: ${{ github.token }}
-          PATHS_RE: '^(frontend/|backend/openapi\.yaml$|\.github/workflows/frontend\.yml$|\.gitattributes$)'
+          PATHS_RE: '^(frontend/|infra/deploy/|backend/openapi\.yaml$|\.github/workflows/frontend\.yml$|\.gitattributes$)'
         run: |
           head=$(gh api "repos/${{ github.repository }}/commits/main" --jq .sha)
           newer=""
           if [ "$head" != "$SHA" ]; then
-            newer=$(gh api "repos/${{ github.repository }}/compare/$SHA...$head" --jq '.files[].filename' | grep -E "$PATHS_RE" || true)
+            newer=$(gh api "repos/${{ github.repository }}/compare/$SHA...$head" \
+              --jq '.files[].filename')
+            newer=$(printf '%s\n' "$newer" | grep -E "$PATHS_RE" || true)
           fi
           if [ -z "$newer" ]; then echo "deploy=true" >> "$GITHUB_OUTPUT"
           else echo "main 끝($head)에 더 새 변경이 있어 건너뛴다: $SHA"; echo "$newer"; echo "deploy=false" >> "$GITHUB_OUTPUT"; fi
@@ -64,6 +66,7 @@ jobs:
 
       - name: 이미지 빌드·푸시 (latest, 커밋 SHA)
         if: steps.latest.outputs.deploy == 'true'
+        id: build
         uses: docker/build-push-action@v6
         with:
           context: .
@@ -86,26 +89,25 @@ jobs:
           chmod 600 ~/.ssh/id_deploy
           printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
 
-      - name: compose 파일 올리기, frontend만 다시 띄우기, 헬스 체크
+      - name: 검증된 이미지로 frontend 배포
+        id: release
         if: steps.latest.outputs.deploy == 'true'
         env:
           TARGET: ${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}
           DEPLOY_DIR: ${{ vars.DEPLOY_DIR || 'naneozim' }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: bash infra/deploy/upload.sh frontend "$IMAGE@$DIGEST"
+      - name: 배포 실패 결과 기록
+        if: failure()
+        env:
+          ROLLBACK: ${{ steps.release.outputs.rollback }}
         run: |
-          ssh_cmd() { ssh -i ~/.ssh/id_deploy -o BatchMode=yes "$TARGET" "$@"; }
-          # infra 변경도 서버에 맞춘다. .env는 서버에만 있다
-          ssh_cmd "mkdir -p $DEPLOY_DIR/nginx"
-          scp -i ~/.ssh/id_deploy -o BatchMode=yes infra/docker-compose.yml "$TARGET:$DEPLOY_DIR/"
-          scp -i ~/.ssh/id_deploy -o BatchMode=yes infra/nginx/default.conf "$TARGET:$DEPLOY_DIR/nginx/"
-          # 지금 떠 있는 이미지에 previous 태그를 붙여 둔다. 바로 전 버전은 GHCR 없이 되돌린다(infra/README.md '수동')
-          ssh_cmd "cd $DEPLOY_DIR && id=\$(docker compose ps -q frontend) && [ -n \"\$id\" ] \
-            && docker tag \$(docker inspect -f '{{.Image}}' \$id) $IMAGE:previous || echo 'previous: 태그를 붙이지 못해 건너뛴다(처음 배포면 정상)'"
-          ssh_cmd "cd $DEPLOY_DIR && docker compose pull frontend && docker compose up -d frontend"
-          # frontend 컨테이너의 healthcheck가 healthy가 될 때까지 기다린다(최대 3분)
-          ssh_cmd "cd $DEPLOY_DIR && for i in \$(seq 1 36); do \
-            s=\$(docker inspect -f '{{.State.Health.Status}}' \$(docker compose ps -q frontend)); \
-            echo \"frontend: \$s\"; [ \"\$s\" = healthy ] && exit 0; sleep 5; done; \
-            docker compose logs --tail 100 frontend; exit 1"
-          # healthy일 때만 정리한다: 우리 라벨이 붙은 이름 없는 이미지만(같은 서버의 다른 프로젝트는 건드리지 않는다).
-          # latest·previous는 이름이 있어 남는다. 정리가 실패해도 배포는 실패로 두지 않는다
-          ssh_cmd "docker image prune -f --filter label=org.opencontainers.image.source=https://github.com/haram8009/naneozim" || echo "::warning::이미지 정리 실패"
+          jq -n --arg sha "$SHA" --arg rollback "${ROLLBACK:-unknown}" \
+            '{sha: $sha, rollback: $rollback}' > "$RUNNER_TEMP/deployment-result.json"
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: deployment-result-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/deployment-result.json
+          retention-days: 3

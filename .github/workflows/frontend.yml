@@ -6,6 +6,7 @@ on:
     branches: [main]
     paths:
       - 'frontend/**'
+      - 'infra/deploy/**'
       - 'backend/openapi.yaml'
       - '.github/workflows/frontend.yml'
       - '.gitattributes'

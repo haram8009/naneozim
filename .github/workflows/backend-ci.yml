@@ -28,3 +28,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       # 컴파일 · 테스트(Testcontainers PostgreSQL) · spotlessCheck
       - run: ./gradlew check
+      - name: Backup and deployment regression tests
+        working-directory: .
+        run: |
+          bash infra/tests/test-backup.sh
+          bash infra/tests/test-deploy.sh
