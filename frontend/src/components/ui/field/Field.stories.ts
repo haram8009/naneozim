@@ -63,21 +63,23 @@ export const Placeholder: Story = {
   }),
 }
 
-/** Figma Input state=error: aria-invalid면 danger 테두리 */
+/**
+ * Figma Input state=error: aria-invalid면 danger 테두리(이름 입력 · 중복 오류 1122:6435의 칸).
+ * 그 화면의 빨간 안내 글은 칸 밖이라 여기 없다.
+ */
 export const Invalid: Story = {
   render: () => ({
-    components: { Field, FieldLabel, FieldInput, FieldHint },
+    components: { Field, FieldLabel, FieldInput },
     setup: () => ({ name: ref('시온') }),
     template: `
       <div class="p-5"><Field>
         <FieldLabel>이름</FieldLabel>
         <FieldInput v-model="name" aria-invalid="true" />
-        <FieldHint>이미 같은 이름이 있어요.</FieldHint>
       </Field></div>`,
   }),
 }
 
-/** Figma Input interaction=disabled: line 테두리와 muted 글자 */
+/** Figma Input interaction=disabled: line 테두리와 muted 글자(구매 금액 입력 1122:9483의 '무엇을 샀나요?') */
 export const Disabled: Story = {
   render: () => ({
     components: { Field, FieldLabel, FieldInput },
