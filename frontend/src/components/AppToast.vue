@@ -4,10 +4,11 @@ defineProps<{ message: string | null; aboveTabBar?: boolean }>()
 </script>
 
 <template>
-  <!-- 알림 영역은 늘 두어야 스크린 리더가 새 문구를 읽는다. -->
+  <!-- 알림 영역은 늘 두어야 스크린 리더가 새 문구를 읽는다.
+       하단 시트(z-10)가 열린 채 실패해도 보이게 그 위에 둔다(#195). -->
   <div
     role="status"
-    class="pointer-events-none fixed inset-x-safe-4 flex justify-center"
+    class="pointer-events-none fixed inset-x-safe-4 z-20 flex justify-center"
     :class="aboveTabBar ? 'bottom-safe-28' : 'bottom-safe-6'"
   >
     <!-- Figma Toast: 나타날 땐 280ms ease-out으로 8px 올라오고, 사라질 땐 180ms. -->
