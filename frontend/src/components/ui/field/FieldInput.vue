@@ -25,7 +25,7 @@ const describedBy = computed(
       v-model="model"
       v-bind="$attrs"
       :aria-describedby="describedBy"
-      class="h-13.5 w-full rounded-md border-control border-line-control bg-paper px-4 text-16 text-ink placeholder:text-muted focus:border-brand focus:outline-none aria-invalid:border-danger disabled:border-line disabled:text-muted"
+      class="h-13.5 w-full rounded-md border-control bg-paper px-4 text-16 text-ink placeholder:text-muted focus:border-control-brand focus:outline-none aria-invalid:border-control-danger disabled:border-control-line disabled:text-muted"
       :class="{ 'pr-12': unit }"
     />
     <span
