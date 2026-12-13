@@ -10,10 +10,14 @@ import AppIcon from '@/components/AppIcon.vue'
 import ConfirmSheet from '@/components/ConfirmSheet.vue'
 import ExpenseAddSheet from '@/components/ExpenseAddSheet.vue'
 import ExpenseDetailSheet from '@/components/ExpenseDetailSheet.vue'
+import SettlementDetails from '@/components/SettlementDetails.vue'
+import SettlementSummaryCard from '@/components/SettlementSummaryCard.vue'
+import TransferList from '@/components/TransferList.vue'
 import { Button } from '@/components/ui/button'
 import { useExpenses } from '@/composables/useExpenses'
 import { useTabBarInert } from '@/composables/useTabBarInert'
 import { useTripErrorHandler } from '@/composables/useTripErrorHandler'
+import { useToastStore } from '@/stores/useToastStore'
 import {
   deleteExpenseBody,
   expenseConflictLatest,
@@ -24,7 +28,8 @@ import { formatWon, personOf } from '@/utils/settlement'
 
 /**
  * 경비 · 정산 접힘(Figma 1122:9361)과 지출 없음 D(1122:9316)의 뼈대. 불러오는 동안은 비워 둔다.
- * 내 정산 카드·송금 목록·'정산 자세히'는 #37이 표시한 자리에 넣는다(log 12/13 '경비 화면 나누기').
+ * 내 정산 카드·송금 목록·'정산 자세히'(S13, Figma 1114:15433)는 서버가 준 정산을 그대로 그린다.
+ * 정산이 null이면(차액 합계가 0이 아님) 정산 부분을 숨기고 토스트로 한 번 알린다(log 12/13, NT46).
  * 멤버 이름과 수는 홈 응답에서 가져온다(useExpenses).
  * '+ 지출'과 '첫 지출 추가'는 지출 추가 시트를 연다. 멱등키는 시트를 열 때 한 번 만들어
  * 실패한 뒤 다시 보내도 같은 값을 쓴다(S11, NT41). 보내는 동안은 등록을 잠근다.
@@ -36,6 +41,23 @@ const route = useRoute()
 const tripId = computed(() => Number(route.params.tripId))
 const { expenses, members, me, reload } = useExpenses(tripId)
 const handleError = useTripErrorHandler()
+const toast = useToastStore()
+
+const settlement = computed(() => expenses.value?.settlement ?? null)
+/** 내 차액. 정산 멤버에 내가 없으면(지출이 없는 방 등) 주고받을 돈이 없다. */
+const myBalanceWon = computed(
+  () => settlement.value?.members.find((member) => member.memberId === me.value)?.balanceWon ?? 0,
+)
+const myName = computed(
+  () => members.value?.find((member) => member.memberId === me.value)?.name ?? null,
+)
+// 정산을 못 받은 채로 화면이 열리거나, 다시 부른 응답에서 없어지면 한 번만 알린다. 5초마다 다시 띄우지 않는다.
+watch(
+  () => expenses.value !== null && expenses.value.settlement === null,
+  (missing) => {
+    if (missing) toast.show('정산을 계산하지 못했어요. 잠시 뒤 다시 열어 주세요.')
+  },
+)
 
 /** 열린 지출 추가 시트의 멱등키. 닫혀 있으면 null이다. */
 const adding = ref<string | null>(null)
@@ -254,7 +276,10 @@ async function remove() {
           지출 {{ expenses.items.length }}건 · 멤버 {{ members.length }}명
         </p>
       </section>
-      <!-- #37: 내 정산 카드와 송금 목록 자리 -->
+      <template v-if="settlement">
+        <SettlementSummaryCard v-if="myName !== null" :name="myName" :balance-won="myBalanceWon" />
+        <TransferList :transfers="settlement.transfers" :members="members" />
+      </template>
       <section
         v-if="expenses.items.length > 0"
         aria-labelledby="expense-list"
@@ -306,7 +331,11 @@ async function remove() {
         </p>
         <Button class="mt-4 w-full" @click="openAdd">첫 지출 추가</Button>
       </section>
-      <!-- #37: '정산 자세히 보기' 자리 -->
+      <SettlementDetails
+        v-if="settlement && expenses.items.length > 0"
+        :settlement-members="settlement.members"
+        :members="members"
+      />
     </template>
   </main>
   <ExpenseAddSheet
