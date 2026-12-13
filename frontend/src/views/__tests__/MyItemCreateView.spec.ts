@@ -80,7 +80,7 @@ describe('내 짐 추가', () => {
       expect(router.currentRoute.value.fullPath).toBe('/trips/42/my-items/new'),
     )
     await flushPromises()
-    expect(field(wrapper, '이름').element.value).toBe('')
+    expect(field(wrapper, '무엇을 챙기나요?').element.value).toBe('')
     expect(field(wrapper, '수량').element.value).toBe('1')
     expect(field(wrapper, '무게 (1개) kg').element.value).toBe('')
     expect(radio(wrapper, '개인').element.checked).toBe(true)
@@ -90,7 +90,7 @@ describe('내 짐 추가', () => {
   it('이름만 넣으면 개인 짐으로 보내고 무게와 위치는 서버에 맡긴 뒤 내 짐으로 돌아간다', async () => {
     const bodies = capturePost()
     const { router, wrapper } = await open()
-    await field(wrapper, '이름').setValue('  카메라 ')
+    await field(wrapper, '무엇을 챙기나요?').setValue('  카메라 ')
     await button(wrapper, '추가').trigger('click')
     await flushPromises()
     expect(bodies).toEqual([{ category: 'PERSONAL', name: '카메라', quantity: 1 }])
@@ -100,7 +100,7 @@ describe('내 짐 추가', () => {
   it('NT15 넣은 무게·수량·위치와 필수 분류를 함께 보낸다', async () => {
     const bodies = capturePost()
     const { wrapper } = await open()
-    await field(wrapper, '이름').setValue('여행자 보험 증서')
+    await field(wrapper, '무엇을 챙기나요?').setValue('여행자 보험 증서')
     await field(wrapper, '무게 (1개) kg').setValue('0.05')
     await field(wrapper, '수량').setValue('2')
     await radio(wrapper, '필수').setValue(true)
@@ -141,7 +141,7 @@ describe('내 짐 추가', () => {
   it('공개를 켜고 추가하면 공개로 보낸다', async () => {
     const bodies = capturePost()
     const { wrapper } = await open()
-    await field(wrapper, '이름').setValue('카메라')
+    await field(wrapper, '무엇을 챙기나요?').setValue('카메라')
     await visibility(wrapper).trigger('click')
     await button(wrapper, '추가').trigger('click')
     await flushPromises()
@@ -151,7 +151,7 @@ describe('내 짐 추가', () => {
   it('필수 짐에는 공개 칸이 없고 켜 두었던 공개도 보내지 않는다', async () => {
     const bodies = capturePost()
     const { wrapper } = await open()
-    await field(wrapper, '이름').setValue('여권 사본')
+    await field(wrapper, '무엇을 챙기나요?').setValue('여권 사본')
     await visibility(wrapper).trigger('click')
     await radio(wrapper, '필수').setValue(true)
     expect(visibility(wrapper).exists()).toBe(false)
@@ -163,7 +163,7 @@ describe('내 짐 추가', () => {
   it('이름이 비었거나 무게가 숫자가 아니면 추가할 수 없다', async () => {
     const { wrapper } = await open()
     expect(button(wrapper, '추가').attributes('disabled')).toBeDefined()
-    await field(wrapper, '이름').setValue('카메라')
+    await field(wrapper, '무엇을 챙기나요?').setValue('카메라')
     expect(button(wrapper, '추가').attributes('disabled')).toBeUndefined()
     await field(wrapper, '무게 (1개) kg').setValue('abc')
     expect(button(wrapper, '추가').attributes('disabled')).toBeDefined()
@@ -177,7 +177,7 @@ describe('내 짐 추가', () => {
       }),
     )
     const { wrapper } = await open()
-    await field(wrapper, '이름').setValue('카메라')
+    await field(wrapper, '무엇을 챙기나요?').setValue('카메라')
     await button(wrapper, '추가').trigger('click')
     await flushPromises()
     expect(button(wrapper, '추가').attributes('disabled')).toBeDefined()
@@ -186,11 +186,11 @@ describe('내 짐 추가', () => {
   it('서버가 입력을 거부하면 문구를 토스트로 띄우고 넣은 값을 그대로 둔다', async () => {
     createFails(400, 'INVALID_INPUT', '입력값을 확인해 주세요.')
     const { router, wrapper } = await open()
-    await field(wrapper, '이름').setValue('카메라')
+    await field(wrapper, '무엇을 챙기나요?').setValue('카메라')
     await button(wrapper, '추가').trigger('click')
     await flushPromises()
     expect(wrapper.get('[role="status"]').text()).toBe('입력값을 확인해 주세요.')
-    expect(field(wrapper, '이름').element.value).toBe('카메라')
+    expect(field(wrapper, '무엇을 챙기나요?').element.value).toBe('카메라')
     expect(router.currentRoute.value.fullPath).toBe('/trips/42/my-items/new')
     expect(button(wrapper, '추가').attributes('disabled')).toBeUndefined()
   })
@@ -198,7 +198,7 @@ describe('내 짐 추가', () => {
   it('로그인이 끊겼으면 이 화면으로 돌아오게 로그인으로 보낸다', async () => {
     createFails(401, 'UNAUTHENTICATED', '로그인이 필요해요.')
     const { wrapper } = await open()
-    await field(wrapper, '이름').setValue('카메라')
+    await field(wrapper, '무엇을 챙기나요?').setValue('카메라')
     await button(wrapper, '추가').trigger('click')
     await flushPromises()
     expect(goToLogin).toHaveBeenCalledWith('/trips/42/my-items/new')
@@ -207,7 +207,7 @@ describe('내 짐 추가', () => {
   it('NT08 멤버가 아닌 여행방이면 토스트를 띄우고 사이트 입구로 보낸다', async () => {
     createFails(404, 'TRIP_NOT_FOUND', '여행방을 찾을 수 없어요.')
     const { router, wrapper } = await open()
-    await field(wrapper, '이름').setValue('카메라')
+    await field(wrapper, '무엇을 챙기나요?').setValue('카메라')
     await button(wrapper, '추가').trigger('click')
     await flushPromises()
     expect(wrapper.get('[role="status"]').text()).toBe('여행방을 찾을 수 없어요.')
@@ -231,7 +231,7 @@ describe('내 짐 추가', () => {
   it('뒤로를 누르면 보내지 않고 내 짐으로 돌아간다', async () => {
     const bodies = capturePost()
     const { router, wrapper } = await open()
-    await field(wrapper, '이름').setValue('카메라')
+    await field(wrapper, '무엇을 챙기나요?').setValue('카메라')
     await wrapper.get('a[aria-label="뒤로"]').trigger('click')
     await flushPromises()
     expect(bodies).toEqual([])
@@ -270,7 +270,7 @@ describe('내 짐 추가 · 예상 무게와 반입 안내', () => {
     const queries = capturePreview()
     const bodies = capturePost()
     const { wrapper } = await open()
-    await field(wrapper, '이름').setValue('보조배터리 10000mAh')
+    await field(wrapper, '무엇을 챙기나요?').setValue('보조배터리 10000mAh')
     await vi.waitFor(() => expect(field(wrapper, '무게 (1개) kg').element.value).toBe('0.2'))
     expect(queries).toEqual([{ name: '보조배터리 10000mAh', quantity: '1' }])
     expect(wrapper.text()).toContain('예상')
@@ -285,7 +285,7 @@ describe('내 짐 추가 · 예상 무게와 반입 안내', () => {
     const bodies = capturePost()
     const { wrapper } = await open()
     await field(wrapper, '무게 (1개) kg').setValue('0.3')
-    await field(wrapper, '이름').setValue('보조배터리')
+    await field(wrapper, '무엇을 챙기나요?').setValue('보조배터리')
     await flushPromises()
     await new Promise((resolve) => setTimeout(resolve, PREVIEW_DELAY_MS + 50))
     await flushPromises()
@@ -305,7 +305,7 @@ describe('내 짐 추가 · 예상 무게와 반입 안내', () => {
 
   it('NT26 금지된 위치를 고르면 서버 문구 상자와 기준일·출처 줄을 보인다', async () => {
     const { wrapper } = await open()
-    await field(wrapper, '이름').setValue('보조배터리')
+    await field(wrapper, '무엇을 챙기나요?').setValue('보조배터리')
     await vi.waitFor(() => expect(field(wrapper, '무게 (1개) kg').element.value).toBe('0.2'))
     expect(notice(wrapper).text()).toBe('')
     await radio(wrapper, '위탁').setValue(true)
@@ -320,7 +320,7 @@ describe('내 짐 추가 · 예상 무게와 반입 안내', () => {
 
   it('NT28 규칙에 없는 이름은 위치를 고르면 상자 없이 회색 한 줄로 알린다', async () => {
     const { wrapper } = await open()
-    await field(wrapper, '이름').setValue('드론 배터리')
+    await field(wrapper, '무엇을 챙기나요?').setValue('드론 배터리')
     await radio(wrapper, '기내').setValue(true)
     await vi.waitFor(() =>
       expect(notice(wrapper).text()).toBe(
@@ -338,10 +338,10 @@ describe('내 짐 추가 · 예상 무게와 반입 안내', () => {
 
   it('이름을 지우면 채웠던 예상 무게와 안내도 지운다', async () => {
     const { wrapper } = await open()
-    await field(wrapper, '이름').setValue('보조배터리')
+    await field(wrapper, '무엇을 챙기나요?').setValue('보조배터리')
     await radio(wrapper, '위탁').setValue(true)
     await vi.waitFor(() => expect(field(wrapper, '무게 (1개) kg').element.value).toBe('0.2'))
-    await field(wrapper, '이름').setValue('')
+    await field(wrapper, '무엇을 챙기나요?').setValue('')
     expect(field(wrapper, '무게 (1개) kg').element.value).toBe('')
     expect(wrapper.text()).not.toContain('예상')
     expect(notice(wrapper).text()).toBe('')
@@ -349,31 +349,31 @@ describe('내 짐 추가 · 예상 무게와 반입 안내', () => {
 
   it('이름을 바꾸면 새 판정이 오기 전에 앞 이름의 안내를 지운다', async () => {
     const { wrapper } = await open()
-    await field(wrapper, '이름').setValue('보조배터리')
+    await field(wrapper, '무엇을 챙기나요?').setValue('보조배터리')
     await radio(wrapper, '위탁').setValue(true)
     await vi.waitFor(() => expect(notice(wrapper).text()).not.toBe(''))
-    await field(wrapper, '이름').setValue('카메라')
+    await field(wrapper, '무엇을 챙기나요?').setValue('카메라')
     expect(notice(wrapper).text()).toBe('')
   })
 
   it('미리보기가 이름을 거부하면 앞 이름의 안내를 지우고 토스트는 띄우지 않는다', async () => {
     const { wrapper } = await open()
-    await field(wrapper, '이름').setValue('보조배터리')
+    await field(wrapper, '무엇을 챙기나요?').setValue('보조배터리')
     await radio(wrapper, '위탁').setValue(true)
     await vi.waitFor(() => expect(notice(wrapper).text()).not.toBe(''))
     previewFails(400, 'INVALID_INPUT', '짐 이름을 확인해 주세요.')
-    await field(wrapper, '이름').setValue('보조배터리<')
+    await field(wrapper, '무엇을 챙기나요?').setValue('보조배터리<')
     await vi.waitFor(() => expect(notice(wrapper).text()).toBe(''))
     expect(wrapper.text()).not.toContain('짐 이름을 확인해 주세요.')
   })
 
   it('미리보기가 서버 오류로 실패하면 안내를 지우고 입력을 멈출 때마다 토스트를 띄우지는 않는다', async () => {
     const { wrapper } = await open()
-    await field(wrapper, '이름').setValue('보조배터리')
+    await field(wrapper, '무엇을 챙기나요?').setValue('보조배터리')
     await radio(wrapper, '위탁').setValue(true)
     await vi.waitFor(() => expect(notice(wrapper).text()).not.toBe(''))
     previewFails(500, 'INTERNAL_ERROR', '잠시 뒤 다시 시도해 주세요.')
-    await field(wrapper, '이름').setValue('보조배터리 2')
+    await field(wrapper, '무엇을 챙기나요?').setValue('보조배터리 2')
     await vi.waitFor(() => expect(notice(wrapper).text()).toBe(''))
     expect(wrapper.text()).not.toContain('잠시 뒤 다시 시도해 주세요.')
   })
@@ -381,21 +381,21 @@ describe('내 짐 추가 · 예상 무게와 반입 안내', () => {
   it('미리보기에서 로그인이 끊겼으면 이 화면으로 돌아오게 로그인으로 보낸다', async () => {
     previewFails(401, 'UNAUTHENTICATED', '다시 로그인해 주세요.')
     const { wrapper } = await open()
-    await field(wrapper, '이름').setValue('보조배터리')
+    await field(wrapper, '무엇을 챙기나요?').setValue('보조배터리')
     await vi.waitFor(() => expect(goToLogin).toHaveBeenCalledWith('/trips/42/my-items/new'))
   })
 
   it('NT08 미리보기에서 멤버가 아닌 여행방이면 토스트를 띄우고 사이트 입구로 보낸다', async () => {
     previewFails(404, 'TRIP_NOT_FOUND', '여행방을 찾을 수 없어요.')
     const { router, wrapper } = await open()
-    await field(wrapper, '이름').setValue('보조배터리')
+    await field(wrapper, '무엇을 챙기나요?').setValue('보조배터리')
     await vi.waitFor(() => expect(router.currentRoute.value.name).not.toBe('my-item-create'))
     expect(wrapper.text()).toContain('여행방을 찾을 수 없어요.')
   })
 
   it('검사가 필요 없는 짐은 위치를 골라도 아무것도 보이지 않는다', async () => {
     const { wrapper } = await open()
-    await field(wrapper, '이름').setValue('카메라')
+    await field(wrapper, '무엇을 챙기나요?').setValue('카메라')
     await radio(wrapper, '위탁').setValue(true)
     await vi.waitFor(() => expect(field(wrapper, '무게 (1개) kg').element.value).toBe('0.5'))
     expect(notice(wrapper).text()).toBe('')
