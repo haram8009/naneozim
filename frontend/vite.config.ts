@@ -16,7 +16,8 @@ function mswWorker(): Plugin {
     name: 'naneozim:msw-worker',
     apply: 'serve',
     configureServer(server) {
-      server.middlewares.use('/mockServiceWorker.js', (_req, res) => {
+      // src/main.ts가 등록하는 주소(`${BASE_URL}mockServiceWorker.js`)와 맞춘다
+      server.middlewares.use(`${server.config.base}mockServiceWorker.js`, (_req, res) => {
         res.setHeader('Content-Type', 'text/javascript')
         res.end(readFileSync(file))
       })
