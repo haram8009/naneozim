@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, ref, useId, useTemplateRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ApiError, api, call, itemConflictLatest } from '@/api/client'
 import type { components } from '@/api/schema'
@@ -16,6 +16,7 @@ import { assigneeOptions } from '@/utils/assignee'
 import { isValidItemForm } from '@/utils/itemForm'
 import { gramsFromKgInput, kgInput } from '@/utils/format'
 import { withCopula, withObjectParticle } from '@/utils/josa'
+import { formatWon } from '@/utils/settlement'
 
 type Item = components['schemas']['ItemResponse']
 type UpdateItemRequest = components['schemas']['UpdateItemRequest']
@@ -23,8 +24,9 @@ type UpdateItemRequest = components['schemas']['UpdateItemRequest']
 /**
  * 공용 짐 수정 · 지출 없음(Figma 1122:7344)과 삭제 확인(1122:7605).
  * 짐 하나를 주는 API가 없어 홈 응답에서 찾는다. 준비 방법은 다른 칸과 함께 저장한다(S21).
- * 구매 지출이 있으면(1122:7430 · 1122:7517) 준비 방법을 잠그고 삭제 버튼은 숨긴다
- * (log 12/10 '공용 짐 수정 · 구매 지출 있음', 지출 있음의 삭제는 #33 다음 PR).
+ * 구매 지출이 있으면(1122:7430 · 1122:7517) 준비 방법을 잠근다. 그 지출을 지울 수 있는 사람(등록자·방장)은
+ * 빨간 확인(1122:7704)을 거쳐 짐과 지출을 함께 지우고, 다른 멤버에게는 삭제를 잠그고 이유를 보인다(S21).
+ * 등록한 사람은 홈 응답에 없어 지출을 한 번 더 불러 찾는다(log 12/14 '구매 지출 등록자 이름').
  * 가져갈 사람은 다른 칸과 함께 PATCH 한 번으로 저장한다. '아직 미정'도 저장하기가 확인이다
  * (log 12/11 '공용 짐 수정 · 담당 비우기', 12/12 '공용 짐 수정의 담당자').
  */
@@ -55,6 +57,31 @@ const saving = ref(false)
 const deleting = ref(false)
 const confirmingDelete = ref(false)
 const deleteButton = useTemplateRef('delete-button')
+const purchase = computed(() => item.value?.purchaseExpense ?? null)
+/** 구매 지출이 있고 지울 수 없는 멤버면 삭제를 잠근다(NT50). 서버도 거부한다. */
+const deleteLocked = computed(() => !!purchase.value && !purchase.value.canDelete)
+/** 구매 지출을 등록한 사람의 이름. 불러오기 전이나 못 불렀으면 null. */
+const registrantName = ref<string | null>(null)
+
+watch(
+  () => purchase.value?.expenseId,
+  async (expenseId) => {
+    registrantName.value = null
+    if (expenseId === undefined) return
+    try {
+      const expense = await call(
+        api.GET('/trips/{tripId}/expenses/{expenseId}', {
+          params: { path: { tripId: target.tripId, expenseId } },
+        }),
+      )
+      if (!isCurrent() || purchase.value?.expenseId !== expenseId) return
+      registrantName.value =
+        home.value?.members.find((m) => m.memberId === expense.registeredByMemberId)?.name ?? null
+    } catch {
+      // 이름 없이 '등록한 사람'으로 알린다. 지우기 권한은 서버가 다시 확인한다.
+    }
+  },
+)
 
 // 시트가 닫히면 포커스를 공용 짐 삭제 버튼으로 돌려준다.
 watch(confirmingDelete, (open) => {
@@ -186,52 +213,87 @@ async function remove() {
     await backToList()
   } catch (error) {
     confirmingDelete.value = false
-    handleItemError(error)
+    if (isCurrent() && error instanceof ApiError && error.code === 'FORBIDDEN') {
+      // 그사이 권한이 바뀌었다(방장이 바뀜 등). 다시 불러 지출 있음 · 다른 멤버로 잠근다.
+      toast.show(error.message)
+      await reloadItem()
+    } else {
+      await handleItemError(error)
+    }
   } finally {
     deleting.value = false
   }
 }
 
-/** 담당자가 있으면 이름을 알린다(S5). */
+/**
+ * 담당자가 있으면 이름을 알린다(S5). 구매 지출이 있으면 지출도 함께 지워진다고 알린다(Figma 1122:7704).
+ */
 const deleteBody = computed(() => {
   const assignee = home.value?.members.find((m) => m.memberId === item.value?.assigneeMemberId)
+  const who = assignee && `담당자는 ${withCopula(assignee.name)}.`
+  if (purchase.value) {
+    const by = registrantName.value ? `${registrantName.value} 님이 등록한 ` : ''
+    const gone = `모두의 목록에서 사라지고, ${by}구매 지출 ${formatWon(purchase.value.amountWon)}원도 함께 지워져요.`
+    return who ? [gone, who] : [gone]
+  }
   const gone = '모두의 목록에서 사라져요.'
-  return [assignee ? `${gone} 담당자는 ${withCopula(assignee.name)}.` : gone]
+  return [who ? `${gone} ${who}` : gone]
 })
+
+/** 지울 수 없는 멤버에게 보이는 이유(Figma 1122:7517). */
+const deleteLockedReason = computed(() => {
+  const who = registrantName.value ? `${registrantName.value} 님` : '등록한 사람'
+  return ['구매 지출이 있어서 이 짐은 지울 수 없어요.', `지우려면 ${who}이나 방장에게 말해 주세요.`]
+})
+const deleteLockedId = useId()
 </script>
 
 <template>
   <PageHeader title="공용 짐 수정" :back="list" :inert="confirmingDelete" />
   <main v-if="item" class="flex flex-col gap-6 px-5 pt-4 pb-safe-6" :inert="confirmingDelete">
     <ItemForm v-model="form" :categories="[]" shared />
-    <NeedsPurchaseField v-model="needsPurchase" :purchase-expense="item.purchaseExpense" />
+    <NeedsPurchaseField
+      v-model="needsPurchase"
+      :purchase-expense="item.purchaseExpense"
+      :expense-to="
+        purchase
+          ? { name: 'expenses', params: { tripId }, query: { expense: purchase.expenseId } }
+          : undefined
+      "
+    />
     <AssigneeField v-model="assigneeId" :options="options" />
-    <div class="flex gap-3">
-      <button
-        v-if="!item.purchaseExpense"
-        ref="delete-button"
-        type="button"
-        class="h-13 flex-1 rounded-md bg-surface text-16 font-bold text-ink disabled:opacity-50"
-        :disabled="saving"
-        @click="confirmingDelete = true"
-      >
-        공용 짐 삭제
-      </button>
-      <button
-        type="button"
-        class="h-13 flex-1 rounded-md bg-brand text-16 font-bold text-on-brand disabled:opacity-50"
-        :disabled="!valid || saving"
-        @click="save"
-      >
-        저장하기
-      </button>
+    <div class="flex flex-col gap-3">
+      <div class="flex gap-3">
+        <button
+          ref="delete-button"
+          type="button"
+          class="h-13 flex-1 rounded-md bg-surface text-16 font-bold text-ink disabled:opacity-50"
+          :disabled="saving || deleteLocked"
+          :aria-describedby="deleteLocked ? deleteLockedId : undefined"
+          @click="confirmingDelete = true"
+        >
+          공용 짐 삭제
+        </button>
+        <button
+          type="button"
+          class="h-13 flex-1 rounded-md bg-brand text-16 font-bold text-on-brand disabled:opacity-50"
+          :disabled="!valid || saving"
+          @click="save"
+        >
+          저장하기
+        </button>
+      </div>
+      <p v-if="deleteLocked" :id="deleteLockedId" class="text-center text-14 break-keep text-muted">
+        {{ deleteLockedReason[0] }}<br />{{ deleteLockedReason[1] }}
+      </p>
     </div>
   </main>
   <ConfirmSheet
     v-if="item && confirmingDelete"
     :title="`${withObjectParticle(item.name)} 지울까요?`"
     :body="deleteBody"
-    confirm-label="지우기"
+    :confirm-label="purchase ? '짐과 지출 지우기' : '지우기'"
+    :danger="!!purchase"
     :busy="deleting"
     @confirm="remove"
     @cancel="confirmingDelete = false"
