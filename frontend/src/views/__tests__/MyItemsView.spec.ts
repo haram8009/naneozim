@@ -952,6 +952,15 @@ describe('내 짐 · 꾹 눌러 끌어 옮기기', () => {
     expect(wrapper.text()).toContain(HINT)
   })
 
+  it('항공편 없음이면 끌 수 없어 가방별 보기에도 안내 줄이 없다', async () => {
+    const body: MyItemsResponse = mockMyItems()
+    body.baggage = { noFlight: true, cabinAllowanceG: null, checkedAllowanceG: null, bagWeightG: 0 }
+    myItemsAre(body)
+    const { wrapper } = await open()
+    await chooseView(wrapper, '가방별')
+    expect(wrapper.text()).not.toContain(HINT)
+  })
+
   it('한 번 끌어 옮기면 이 기기에서는 안내 줄을 다시 띄우지 않는다', async () => {
     myItemsAre(batteryInChecked())
     patchesTo()

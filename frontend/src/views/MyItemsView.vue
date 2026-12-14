@@ -316,8 +316,11 @@ const sections = computed<
         <p class="text-16 font-bold text-ink">짐 {{ myItems.items.length }}개</p>
         <MyItemsViewSwitch v-model="view" />
       </div>
-      <!-- 가방별에만 있는 안내 줄(Figma 1127:5098). 닫기 버튼 없이 회색 글자 한 줄. -->
-      <p v-if="view === 'bag' && !hintSeen" class="text-14 text-muted">
+      <!-- 가방별에만 있는 안내 줄(Figma 1127:5098). 닫기 버튼 없이 회색 글자 한 줄. 항공편 없음이면 끌지 않으므로 없다. -->
+      <p
+        v-if="view === 'bag' && !hintSeen && !myItems.baggage?.noFlight"
+        class="text-14 text-muted"
+      >
         짐을 꾹 눌러 다른 가방으로 옮길 수 있어요
       </p>
     </div>
