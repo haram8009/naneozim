@@ -14,6 +14,7 @@ import { goToLogin } from '@/router/goToLogin'
 type Item = components['schemas']['ItemResponse']
 type UpdateItemRequest = components['schemas']['UpdateItemRequest']
 type TripHomeResponse = components['schemas']['TripHomeResponse']
+type ErrorResponse = components['schemas']['ErrorResponse']
 
 vi.mock('@/router/goToLogin', () => ({ goToLogin: vi.fn<(path: string) => void>() }))
 
@@ -509,7 +510,7 @@ describe('공용 짐 수정 · 구매 지출 있음', () => {
     expect(bodies).toEqual([{ version: 0, name: '드라이기' }])
   })
 
-  it('NT50 다른 멤버에게는 공용 짐 삭제를 잠그고 등록한 사람을 알린다', async () => {
+  it('NT49 다른 멤버에게는 공용 짐 삭제를 잠그고 등록한 사람을 알린다', async () => {
     purchased(false)
     const { wrapper } = await open()
     const remove = button(wrapper, '공용 짐 삭제')!
@@ -523,6 +524,18 @@ describe('공용 짐 수정 · 구매 지출 있음', () => {
     purchased(false, () => HttpResponse.json(null, { status: 500 }))
     const { wrapper } = await open()
     expect(wrapper.text()).toContain('지우려면 등록한 사람이나 방장에게 말해 주세요.')
+  })
+
+  it('등록한 사람을 부르다 로그인이 끊겼으면 로그인으로 보낸다', async () => {
+    vi.mocked(goToLogin).mockClear()
+    purchased(false, () =>
+      HttpResponse.json(
+        { code: 'UNAUTHENTICATED', message: '로그인이 필요해요.' } satisfies ErrorResponse,
+        { status: 401 },
+      ),
+    )
+    await open()
+    expect(goToLogin).toHaveBeenCalledWith('/trips/42/shared-items/4')
   })
 
   it('다른 멤버에게는 경비에서 지출 보기를 두지 않는다', async () => {
@@ -751,13 +764,16 @@ describe('공용 짐 삭제 · 구매 지출 있음', () => {
     purchased(false)
     server.use(
       http.delete('*/api/trips/:tripId/items/:itemId', () =>
-        HttpResponse.json({ code: 'FORBIDDEN', message }, { status: 403 }),
+        HttpResponse.json({ code: 'FORBIDDEN', message } satisfies ErrorResponse, { status: 403 }),
       ),
     )
     await button(wrapper, '공용 짐 삭제')!.trigger('click')
     await button(wrapper, '짐과 지출 지우기')!.trigger('click')
     await flushPromises()
     expect(wrapper.get('[role="status"]').text()).toBe(message)
-    expect(button(wrapper, '공용 짐 삭제')!.attributes('disabled')).toBeDefined()
+    const remove = button(wrapper, '공용 짐 삭제')!
+    expect(remove.attributes('disabled')).toBeDefined()
+    // 잠긴 버튼은 포커스를 받지 못하니 이유로 포커스를 옮긴다.
+    expect(document.activeElement?.id).toBe(remove.attributes('aria-describedby'))
   })
 })

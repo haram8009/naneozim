@@ -58,7 +58,7 @@ const deleting = ref(false)
 const confirmingDelete = ref(false)
 const deleteButton = useTemplateRef('delete-button')
 const purchase = computed(() => item.value?.purchaseExpense ?? null)
-/** 구매 지출이 있고 지울 수 없는 멤버면 삭제를 잠근다(NT50). 서버도 거부한다. */
+/** 구매 지출이 있고 지울 수 없는 멤버면 삭제를 잠근다(NT49). 서버도 거부한다. */
 const deleteLocked = computed(() => !!purchase.value && !purchase.value.canDelete)
 /** 구매 지출을 등록한 사람의 이름. 불러오기 전이나 못 불렀으면 null. */
 const registrantName = ref<string | null>(null)
@@ -77,8 +77,12 @@ watch(
       if (!isCurrent() || purchase.value?.expenseId !== expenseId) return
       registrantName.value =
         home.value?.members.find((m) => m.memberId === expense.registeredByMemberId)?.name ?? null
-    } catch {
-      // 이름 없이 '등록한 사람'으로 알린다. 지우기 권한은 서버가 다시 확인한다.
+    } catch (error) {
+      // 지출이 없거나 서버가 답하지 못하면 이름 없이 '등록한 사람'으로 알린다(log 12/14).
+      // 로그인 끊김 같은 다른 오류는 공통 처리로 넘긴다.
+      const quiet =
+        !(error instanceof ApiError) || error.code === 'EXPENSE_NOT_FOUND' || error.status >= 500
+      if (!quiet && isCurrent()) handleError(error)
     }
   },
 )
@@ -214,9 +218,15 @@ async function remove() {
   } catch (error) {
     confirmingDelete.value = false
     if (isCurrent() && error instanceof ApiError && error.code === 'FORBIDDEN') {
-      // 그사이 권한이 바뀌었다(방장이 바뀜 등). 다시 불러 지출 있음 · 다른 멤버로 잠근다.
+      // 그사이 권한이 바뀌었으면(방장이 바뀜 등) 다시 불러 지출 있음 · 다른 멤버로 잠근다.
+      // 같은 code의 다른 거부(CSRF 등)면 다시 불러도 그대로라 서버 문구만 남는다.
       toast.show(error.message)
       await reloadItem()
+      // 잠긴 버튼은 포커스를 받지 못해 이유 문단으로 옮긴다.
+      if (deleteLocked.value) {
+        await nextTick()
+        document.getElementById(deleteLockedId)?.focus()
+      }
     } else {
       await handleItemError(error)
     }
@@ -283,7 +293,12 @@ const deleteLockedId = useId()
           저장하기
         </button>
       </div>
-      <p v-if="deleteLocked" :id="deleteLockedId" class="text-center text-14 break-keep text-muted">
+      <p
+        v-if="deleteLocked"
+        :id="deleteLockedId"
+        tabindex="-1"
+        class="text-center text-14 break-keep text-muted"
+      >
         {{ deleteLockedReason[0] }}<br />{{ deleteLockedReason[1] }}
       </p>
     </div>
