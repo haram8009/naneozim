@@ -33,6 +33,9 @@ export const SecondaryDisabled: Story = {
   args: { default: '취소', variant: 'secondary', disabled: true },
 }
 
+/** 공용 짐 삭제 확인 · 지출 있음의 '짐과 지출 지우기'(1122:7704) */
+export const Danger: Story = { args: { default: '짐과 지출 지우기', variant: 'danger' } }
+
 /** 짐 수정의 '짐 삭제' */
 export const Ghost: Story = { args: { default: '짐 삭제', variant: 'ghost', size: 'md' } }
 

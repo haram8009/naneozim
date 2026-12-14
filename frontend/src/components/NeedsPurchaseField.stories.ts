@@ -21,6 +21,7 @@ export const 지출있음등록자: Story = {
   args: {
     modelValue: true,
     purchaseExpense: { expenseId: 9, payerName: '시온', amountWon: 30000, canDelete: true },
+    expenseTo: { name: 'expenses', params: { tripId: 42 }, query: { expense: 9 } },
   },
 }
 

@@ -14,6 +14,7 @@ import { goToLogin } from '@/router/goToLogin'
 type Item = components['schemas']['ItemResponse']
 type UpdateItemRequest = components['schemas']['UpdateItemRequest']
 type TripHomeResponse = components['schemas']['TripHomeResponse']
+type ErrorResponse = components['schemas']['ErrorResponse']
 
 vi.mock('@/router/goToLogin', () => ({ goToLogin: vi.fn<(path: string) => void>() }))
 
@@ -343,8 +344,11 @@ describe('공용 짐 삭제', () => {
   })
 })
 
-/** 헤어드라이어(4)에 시온이 산 30,000원 구매 지출을 붙인다. */
-function purchased(canDelete: boolean) {
+/**
+ * 헤어드라이어(4)에 시온이 산 30,000원 구매 지출(9)을 붙인다.
+ * 등록한 사람은 결제자와 다른 하람(2)이다(log 12/02 '구매 금액 입력의 결제자').
+ */
+function purchased(canDelete: boolean, expense: () => Response = registeredBy(2)) {
   homeIs((home) => {
     home.sharedItems[3] = {
       ...home.sharedItems[3]!,
@@ -352,6 +356,23 @@ function purchased(canDelete: boolean) {
       purchaseExpense: { expenseId: 9, payerName: '시온', amountWon: 30000, canDelete },
     }
   })
+  server.use(http.get('*/api/trips/:tripId/expenses/:expenseId', expense))
+}
+
+function registeredBy(memberId: number) {
+  return () =>
+    HttpResponse.json({
+      id: 9,
+      title: '헤어드라이어',
+      amountWon: 30000,
+      payerMemberId: 1,
+      shareMemberIds: [1, 2, 3, 4],
+      itemId: 4,
+      itemName: '헤어드라이어',
+      registeredByMemberId: memberId,
+      canEdit: false,
+      version: 0,
+    } satisfies components['schemas']['ExpenseResponse'])
 }
 
 describe('공용 짐 수정 · 준비 방법', () => {
@@ -489,11 +510,86 @@ describe('공용 짐 수정 · 구매 지출 있음', () => {
     expect(bodies).toEqual([{ version: 0, name: '드라이기' }])
   })
 
-  it('구매 지출이 있는 짐은 공용 짐 삭제가 없다', async () => {
+  it('NT49 다른 멤버에게는 공용 짐 삭제를 잠그고 등록한 사람을 알린다', async () => {
     purchased(false)
     const { wrapper } = await open()
-    expect(button(wrapper, '저장하기')).toBeDefined()
-    expect(button(wrapper, '공용 짐 삭제')).toBeUndefined()
+    const remove = button(wrapper, '공용 짐 삭제')!
+    expect(remove.attributes('disabled')).toBeDefined()
+    const reason = wrapper.get(`#${remove.attributes('aria-describedby')}`)
+    expect(reason.text()).toContain('구매 지출이 있어서 이 짐은 지울 수 없어요.')
+    expect(reason.text()).toContain('지우려면 하람 님이나 방장에게 말해 주세요.')
+  })
+
+  it('등록한 사람을 불러오지 못하면 이름 없이 알린다', async () => {
+    purchased(false, () => HttpResponse.json(null, { status: 500 }))
+    const { wrapper } = await open()
+    expect(wrapper.text()).toContain('지우려면 등록한 사람이나 방장에게 말해 주세요.')
+  })
+
+  it('연결이 끊겨 등록한 사람을 못 부르면 토스트 없이 이름 없이 알린다', async () => {
+    purchased(false, () => HttpResponse.error())
+    const { wrapper } = await open()
+    expect(wrapper.text()).toContain('지우려면 등록한 사람이나 방장에게 말해 주세요.')
+    expect(
+      wrapper.find('[role="status"]').exists() && wrapper.get('[role="status"]').text(),
+    ).toBeFalsy()
+  })
+
+  it('등록한 사람을 불러오는 동안은 안내를 비우고 삭제를 잠근다', async () => {
+    const answer = deferred()
+    purchased(true)
+    server.use(
+      http.get('*/api/trips/:tripId/expenses/:expenseId', async () => {
+        await answer.promise
+        return registeredBy(2)()
+      }),
+    )
+    const { wrapper } = await open()
+    expect(button(wrapper, '공용 짐 삭제')!.attributes('disabled')).toBeDefined()
+    answer.resolve()
+    await flushPromises()
+    expect(button(wrapper, '공용 짐 삭제')!.attributes('disabled')).toBeUndefined()
+  })
+
+  it('다른 멤버도 등록한 사람을 불러온 뒤에 안내를 보인다', async () => {
+    const answer = deferred()
+    purchased(false)
+    server.use(
+      http.get('*/api/trips/:tripId/expenses/:expenseId', async () => {
+        await answer.promise
+        return registeredBy(2)()
+      }),
+    )
+    const { wrapper } = await open()
+    expect(wrapper.text()).not.toContain('등록한 사람이나 방장')
+    answer.resolve()
+    await flushPromises()
+    expect(wrapper.text()).toContain('지우려면 하람 님이나 방장에게 말해 주세요.')
+  })
+
+  it('등록한 사람을 부르다 로그인이 끊겼으면 로그인으로 보낸다', async () => {
+    vi.mocked(goToLogin).mockClear()
+    purchased(false, () =>
+      HttpResponse.json(
+        { code: 'UNAUTHENTICATED', message: '로그인이 필요해요.' } satisfies ErrorResponse,
+        { status: 401 },
+      ),
+    )
+    await open()
+    expect(goToLogin).toHaveBeenCalledWith('/trips/42/shared-items/4')
+  })
+
+  it('다른 멤버에게는 경비에서 지출 보기를 두지 않는다', async () => {
+    purchased(false)
+    const { wrapper } = await open()
+    expect(wrapper.findAll('a').some((a) => a.text().includes('경비에서 지출 보기'))).toBe(false)
+  })
+
+  it('등록자·방장의 경비에서 지출 보기는 경비 화면에서 그 지출을 연다', async () => {
+    purchased(true)
+    const { wrapper } = await open()
+    const link = wrapper.findAll('a').find((a) => a.text().includes('경비에서 지출 보기'))!
+    expect(link.attributes('href')).toBe('/trips/42/expenses?expense=9')
   })
 
   it('다른 멤버에게는 지우면 바꿀 수 있다는 줄을 두지 않는다', async () => {
@@ -665,5 +761,60 @@ describe('공용 짐 수정 · 누가 가져갈까요?', () => {
     await flushPromises()
     expect(wrapper.get('[role="status"]').text()).toBe('다른 멤버가 먼저 바꿨어요.')
     expect(assignee(wrapper, '준호').element.checked).toBe(true)
+  })
+})
+
+describe('공용 짐 삭제 · 구매 지출 있음', () => {
+  it('NT51 등록자·방장은 지출도 함께 지워진다는 확인을 받고 짐과 지출을 지운다', async () => {
+    purchased(true)
+    const deleted: string[] = []
+    server.use(
+      http.delete('*/api/trips/:tripId/items/:itemId', ({ params }) => {
+        deleted.push(String(params.itemId))
+        return new HttpResponse(null, { status: 204 })
+      }),
+    )
+    const { router, wrapper } = await open()
+    await button(wrapper, '공용 짐 삭제')!.trigger('click')
+    const sheet = wrapper.get('[role="dialog"]')
+    expect(sheet.text()).toContain('헤어드라이어를 지울까요?')
+    expect(sheet.text()).toContain(
+      '모두의 목록에서 사라지고, 하람 님이 등록한 구매 지출 30,000원도 함께 지워져요.',
+    )
+    expect(sheet.text()).toContain('담당자는 하람이에요.')
+    expect(button(wrapper, '지우기')).toBeUndefined()
+    await button(wrapper, '짐과 지출 지우기')!.trigger('click')
+    await flushPromises()
+    expect(deleted).toEqual(['4'])
+    expect(router.currentRoute.value.fullPath).toBe('/trips/42')
+  })
+
+  it('등록한 사람을 불러오지 못하면 시트에 이름 없이 알린다', async () => {
+    purchased(true, () => HttpResponse.json(null, { status: 500 }))
+    const { wrapper } = await open()
+    await button(wrapper, '공용 짐 삭제')!.trigger('click')
+    expect(wrapper.get('[role="dialog"]').text()).toContain(
+      '모두의 목록에서 사라지고, 구매 지출 30,000원도 함께 지워져요.',
+    )
+  })
+
+  it('그사이 지울 수 없게 됐으면 서버 문구를 띄우고 다시 불러 잠근다', async () => {
+    purchased(true)
+    const message = '구매 지출을 등록한 사람과 방장만 지울 수 있어요.'
+    const { wrapper } = await open()
+    purchased(false)
+    server.use(
+      http.delete('*/api/trips/:tripId/items/:itemId', () =>
+        HttpResponse.json({ code: 'FORBIDDEN', message } satisfies ErrorResponse, { status: 403 }),
+      ),
+    )
+    await button(wrapper, '공용 짐 삭제')!.trigger('click')
+    await button(wrapper, '짐과 지출 지우기')!.trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[role="status"]').text()).toBe(message)
+    const remove = button(wrapper, '공용 짐 삭제')!
+    expect(remove.attributes('disabled')).toBeDefined()
+    // 잠긴 버튼은 포커스를 받지 못하니 이유로 포커스를 옮긴다.
+    expect(document.activeElement?.id).toBe(remove.attributes('aria-describedby'))
   })
 })

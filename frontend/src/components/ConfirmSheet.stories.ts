@@ -28,3 +28,16 @@ export const RequiredItem: Story = {
 
 /** 지우는 중: 확인 버튼 잠김 */
 export const Busy: Story = { args: { ...RequiredItem.args, busy: true } }
+
+/** 공용 짐 삭제 확인 · 지출 있음(1122:7704): 구매 지출까지 함께 지우는 빨간 확인 */
+export const SharedItemWithPurchase: Story = {
+  args: {
+    title: '전기포트를 지울까요?',
+    body: [
+      '모두의 목록에서 사라지고, 시온 님이 등록한 구매 지출 30,000원도 함께 지워져요.',
+      '담당자는 시온이에요.',
+    ],
+    confirmLabel: '짐과 지출 지우기',
+    danger: true,
+  },
+}

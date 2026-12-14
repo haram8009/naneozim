@@ -53,3 +53,9 @@
 | MSW 워커 위치 (#217) | `mockServiceWorker.js`를 `public/`에서 `msw/`로 옮겨 운영 빌드에 들어가지 않게 한다. 워커가 화면 전체를 받으려면 사이트 맨 위 주소여야 해서, 개발 서버에서만 Vite 플러그인이 `/mockServiceWorker.js`로 내려 준다. `msw.workerDirectory`도 `msw`다 | `frontend/vite.config.ts`, `frontend/msw/`, GitHub #217 |
 | 입력 칸 테두리 굵기 | Figma `Input`의 1.5px 테두리는 `main.css`의 `@utility border-control`로 그린다. 테두리가 아니라 안쪽 그림자(`box-shadow: inset 0 0 0 1.5px`)이고, 색은 `border-control-brand`처럼 테마 색 이름으로 바꾼다. Tailwind 4의 `border-<n>`은 정수 px만 되고 임의 값(`border-[1.5px]`)은 쓰지 않으며, Chrome은 `border-width: 1.5px`도 1px로 그려서다(Chrome 148에서 확인). 고대비 모드(forced-colors)는 그림자를 그리지 않아서, 유틸리티가 그 모드에서만 1px 진짜 테두리를 더하고 칸의 포커스는 `outline-none` 대신 `outline-hidden`을 쓴다. 1.5px인 다른 칸(날짜 칸, 칩, 스테퍼)도 고칠 때 같은 이름과 `outline-hidden`을 쓴다 | `frontend/src/assets/main.css`, `frontend/src/components/ui/field/FieldInput.vue`, GitHub #96 |
 | 빨간 확인 버튼과 고정 지출 항목 | `ui/button`에 `danger` variant, `ConfirmSheet`에 그것을 쓰는 `danger` prop, `ui/segment`에 칸을 모두 잠그는 `disabled` prop(지출 있음의 준비 방법), `ExpenseForm`에 항목 칸을 고정·비활성으로 두는 prop을 더한다. 기존 동작은 바꾸지 않는다. 공용 짐 삭제 확인 · 지출 있음('짐과 지출 지우기')과 구매 금액 입력('무엇을 샀나요?')에 쓴다. #96 정리가 먼저 합쳐지면 그 구조에 맞춘다 | GitHub #33, #96 |
+
+## 2026-12-14
+
+| 항목 | 결정 | 반영한 곳 |
+|---|---|---|
+| 다른 화면에서 지출 상세 열기 | 경비 화면 주소에 `?expense=<id>`를 붙여 연다. 경비 화면은 멤버를 불러온 뒤 그 지출의 상세 시트를 열고 쿼리를 `replace`로 뺀다. 뒤로 가거나 다시 열어도 시트가 다시 뜨지 않게 하려고서다. 닫으면 포커스는 머리글의 '+ 지출'로 간다. 공용 짐 수정의 '경비에서 지출 보기 ›'가 쓴다 | `frontend/src/views/ExpensesView.vue`, GitHub #33 |

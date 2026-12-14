@@ -4,11 +4,17 @@ import { Button } from '@/components/ui/button'
 
 /**
  * 아래에서 올라오는 확인 시트(Figma 개인 짐 삭제 확인 1122:8561, 필수 짐 삭제 확인 1122:9019).
- * 확인 버튼은 파랑. 빨강은 돈이 함께 사라지는 삭제에만 쓴다(log 12/06).
+ * 확인 버튼은 파랑. 빨강(`danger`)은 돈이 함께 사라지는 삭제에만 쓴다(log 12/06, 공용 짐 삭제 확인 · 지출 있음 1122:7704).
  * 열리면 취소에 포커스를 둔다. 닫힌 뒤 포커스를 돌려주는 것과 뒤 화면을 inert로 막는 것은 연 쪽이 한다
  * (Safari는 버튼을 눌러도 포커스를 주지 않아 연 버튼을 시트가 알 수 없다).
  */
-const props = defineProps<{ title: string; body: string[]; confirmLabel: string; busy?: boolean }>()
+const props = defineProps<{
+  title: string
+  body: string[]
+  confirmLabel: string
+  busy?: boolean
+  danger?: boolean
+}>()
 const emit = defineEmits<{ confirm: []; cancel: [] }>()
 
 const id = useId()
@@ -50,7 +56,12 @@ function cancel() {
         >
           취소
         </Button>
-        <Button class="flex-1" :disabled="busy" @click="emit('confirm')">
+        <Button
+          :variant="danger ? 'danger' : 'primary'"
+          class="flex-1"
+          :disabled="busy"
+          @click="emit('confirm')"
+        >
           {{ confirmLabel }}
         </Button>
       </div>
