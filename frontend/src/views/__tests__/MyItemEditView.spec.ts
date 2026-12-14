@@ -9,6 +9,7 @@ import type { components } from '@/api/schema'
 import { createAppRouter } from '@/router'
 import { mockCarriagePreview, mockMyItems } from '@/mocks/handlers'
 import { server } from '@/mocks/server'
+import { setStepper, stepperValue } from '@/__tests__/stepper'
 import { goToLogin } from '@/router/goToLogin'
 
 type ErrorCode = components['schemas']['ErrorCode']
@@ -100,7 +101,7 @@ describe('내 짐 수정', () => {
     )
     await flushPromises()
     expect(field(wrapper, '무엇을 챙기나요?').element.value).toBe('보조배터리 10000mAh')
-    expect(field(wrapper, '수량').element.value).toBe('1')
+    expect(stepperValue(wrapper)).toBe('1')
     expect(field(wrapper, '무게 (1개) kg').element.value).toBe('0.2')
     expect(radio(wrapper, '개인').element.checked).toBe(true)
     expect(radio(wrapper, '기내').element.checked).toBe(true)
@@ -121,7 +122,7 @@ describe('내 짐 수정', () => {
     const bodies = capturePatch()
     const { wrapper } = await open()
     await field(wrapper, '무게 (1개) kg').setValue('')
-    await field(wrapper, '수량').setValue('2')
+    await setStepper(wrapper, 2)
     await button(wrapper, '저장').trigger('click')
     await flushPromises()
     expect(bodies).toEqual([{ version: 0, quantity: 2 }])
@@ -153,7 +154,7 @@ describe('내 짐 수정', () => {
       }),
     )
     const { wrapper } = await open()
-    await field(wrapper, '수량').setValue('3')
+    await setStepper(wrapper, 3)
     await button(wrapper, '저장').trigger('click')
     await flushPromises()
     expect(button(wrapper, '저장').attributes('disabled')).toBeDefined()
@@ -234,7 +235,7 @@ describe('내 짐 수정', () => {
     const latest = { ...mockMyItems().items[5]!.item, visible: true, version: 3 }
     itemFails('patch', 409, 'ITEM_VERSION_CONFLICT', '다른 멤버가 먼저 바꿨어요.', latest)
     const { wrapper } = await open()
-    await field(wrapper, '수량').setValue('4')
+    await setStepper(wrapper, 4)
     await button(wrapper, '저장').trigger('click')
     await flushPromises()
     expect(visibility(wrapper).attributes('aria-checked')).toBe('true')
@@ -244,16 +245,16 @@ describe('내 짐 수정', () => {
     const latest = { ...mockMyItems().items[5]!.item, name: '보조배터리', quantity: 2, version: 3 }
     itemFails('patch', 409, 'ITEM_VERSION_CONFLICT', '다른 멤버가 먼저 바꿨어요.', latest)
     const { router, wrapper } = await open()
-    await field(wrapper, '수량').setValue('4')
+    await setStepper(wrapper, 4)
     await button(wrapper, '저장').trigger('click')
     await flushPromises()
     expect(wrapper.get('[role="status"]').text()).toBe('다른 멤버가 먼저 바꿨어요.')
     expect(field(wrapper, '무엇을 챙기나요?').element.value).toBe('보조배터리')
-    expect(field(wrapper, '수량').element.value).toBe('2')
+    expect(stepperValue(wrapper)).toBe('2')
     expect(router.currentRoute.value.fullPath).toBe('/trips/42/my-items/201')
 
     const bodies = capturePatch()
-    await field(wrapper, '수량').setValue('4')
+    await setStepper(wrapper, 4)
     await button(wrapper, '저장').trigger('click')
     await flushPromises()
     expect(bodies).toEqual([{ version: 3, quantity: 4 }])
@@ -262,7 +263,7 @@ describe('내 짐 수정', () => {
   it('NT16 이미 지워졌거나 고칠 수 없는 짐이면 토스트를 띄우고 내 짐으로 돌아간다', async () => {
     itemFails('patch', 404, 'ITEM_NOT_FOUND', '짐을 찾을 수 없어요.')
     const { router, wrapper } = await open()
-    await field(wrapper, '수량').setValue('2')
+    await setStepper(wrapper, 2)
     await button(wrapper, '저장').trigger('click')
     await flushPromises()
     expect(wrapper.get('[role="status"]').text()).toBe('짐을 찾을 수 없어요.')
@@ -272,7 +273,7 @@ describe('내 짐 수정', () => {
   it('저장하다 로그인이 끊겼으면 이 화면으로 돌아오게 로그인으로 보낸다', async () => {
     itemFails('patch', 401, 'UNAUTHENTICATED', '로그인이 필요해요.')
     const { wrapper } = await open()
-    await field(wrapper, '수량').setValue('2')
+    await setStepper(wrapper, 2)
     await button(wrapper, '저장').trigger('click')
     await flushPromises()
     expect(goToLogin).toHaveBeenCalledWith('/trips/42/my-items/201')
@@ -287,7 +288,7 @@ describe('내 짐 수정', () => {
   it('뒤로를 누르면 저장하지 않고 내 짐으로 돌아간다', async () => {
     const bodies = capturePatch()
     const { router, wrapper } = await open()
-    await field(wrapper, '수량').setValue('2')
+    await setStepper(wrapper, 2)
     await wrapper.get('a[aria-label="뒤로"]').trigger('click')
     await flushPromises()
     expect(bodies).toEqual([])
@@ -406,11 +407,11 @@ describe('내 짐 수정 · 그 밖의 경우', () => {
   it('서버가 입력을 거부하면 문구를 토스트로 띄우고 고치던 값을 그대로 둔다', async () => {
     itemFails('patch', 400, 'INVALID_INPUT', '입력값을 확인해 주세요.')
     const { router, wrapper } = await open()
-    await field(wrapper, '수량').setValue('5')
+    await setStepper(wrapper, 5)
     await button(wrapper, '저장').trigger('click')
     await flushPromises()
     expect(wrapper.get('[role="status"]').text()).toBe('입력값을 확인해 주세요.')
-    expect(field(wrapper, '수량').element.value).toBe('5')
+    expect(stepperValue(wrapper)).toBe('5')
     expect(router.currentRoute.value.fullPath).toBe('/trips/42/my-items/201')
   })
 
@@ -422,7 +423,7 @@ describe('내 짐 수정 · 그 밖의 경우', () => {
       }),
     )
     const { wrapper } = await open()
-    await field(wrapper, '수량').setValue('3')
+    await setStepper(wrapper, 3)
     await button(wrapper, '저장').trigger('click')
     expect(button(wrapper, '짐 삭제').attributes('disabled')).toBeDefined()
   })
@@ -543,7 +544,7 @@ describe('내 짐 수정 · 예상 무게와 반입 안내', () => {
     expect(field(wrapper, '무게 (1개) kg').element.value).toBe('0.3')
     expect(wrapper.text()).not.toContain('예상')
     await field(wrapper, '무게 (1개) kg').setValue('')
-    await field(wrapper, '수량').setValue('2')
+    await setStepper(wrapper, 2)
     await vi.waitFor(() => expect(queries[queries.length - 1]).toMatchObject({ quantity: '2' }))
     await new Promise((resolve) => setTimeout(resolve, 50))
     await flushPromises()

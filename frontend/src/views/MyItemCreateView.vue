@@ -42,7 +42,7 @@ const body = computed<CreateItemRequest>(() => {
   return {
     category,
     name: name.trim(),
-    quantity: Number(quantity),
+    quantity,
     ...(weightG !== null && !estimated.value && { weightG }),
     ...(location !== null && { location }),
     ...(personal.value && visible.value && { visible: true }),

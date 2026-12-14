@@ -3,10 +3,10 @@ import { gramsFromKgInput } from './format'
 
 type Item = components['schemas']['ItemResponse']
 
-/** 짐 추가·수정 화면의 칸. 무게는 kg 글자, 수량은 숫자(비면 ''). */
+/** 짐 추가·수정 화면의 칸. 무게는 kg 글자, 수량은 1 이상 정수(Stepper). */
 export interface ItemFormValue {
   name: string
-  quantity: number | ''
+  quantity: number
   weightKg: string
   category: Item['category']
   location: Item['location']
@@ -23,7 +23,7 @@ export function emptyItemForm(): ItemFormValue {
  */
 export function isValidItemForm(form: {
   name: string
-  quantity: number | ''
+  quantity: number
   weightKg: string
 }): boolean {
   const length = form.name.trim().length
@@ -31,7 +31,7 @@ export function isValidItemForm(form: {
     length >= 1 &&
     length <= 20 &&
     Number.isInteger(form.quantity) &&
-    Number(form.quantity) >= 1 &&
+    form.quantity >= 1 &&
     !Number.isNaN(gramsFromKgInput(form.weightKg))
   )
 }
