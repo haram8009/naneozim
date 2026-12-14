@@ -47,7 +47,7 @@ describe('Stepper', () => {
   it('1에서는 하나 줄이기가 잠긴다', async () => {
     const wrapper = mountWith(1)
 
-    expect(button(wrapper, '하나 줄이기').attributes('disabled')).toBeDefined()
+    expect(button(wrapper, '하나 줄이기').attributes('aria-disabled')).toBe('true')
     await button(wrapper, '하나 줄이기').trigger('click')
     expect(wrapper.vm.quantity).toBe(1)
   })

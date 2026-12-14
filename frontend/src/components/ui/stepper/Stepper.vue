@@ -4,7 +4,8 @@ import { useId } from 'vue'
 /**
  * 수를 하나씩 늘리고 줄이는 칸(Figma 내 짐 수정 · 개인 1122:8205의 '수량' Stepper, 132×54).
  * 이름표 `label`을 위에 두고 묶음 이름으로 잇는다. `min`(기본 1)보다 작게 줄일 수 없고 위로는 상한이 없다
- * (log '짐 입력 상한'). 바뀐 수는 화면 낭독기가 읽도록 알린다.
+ * (log '짐 입력 상한'). min에서 줄이기는 disabled가 아닌 aria-disabled로 잠가
+ * 키보드로 줄이던 포커스가 버튼에 남게 한다. 바뀐 수는 화면 낭독기가 읽도록 알린다.
  */
 const { label, min = 1 } = defineProps<{ label: string; min?: number }>()
 const model = defineModel<number>({ required: true })
@@ -22,9 +23,9 @@ const labelId = useId()
       <button
         type="button"
         aria-label="하나 줄이기"
-        :disabled="model <= min"
-        class="flex h-full w-11 items-center justify-center rounded-md text-20 text-ink focus-visible:outline-2 focus-visible:outline-brand disabled:text-line-strong"
-        @click="model = model - 1"
+        :aria-disabled="model <= min"
+        class="flex h-full w-11 items-center justify-center rounded-md text-20 text-ink focus-visible:outline-2 focus-visible:outline-brand aria-disabled:text-line-strong"
+        @click="model > min && (model = model - 1)"
       >
         −
       </button>
