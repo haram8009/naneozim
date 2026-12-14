@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia } from 'pinia'
@@ -7,6 +9,7 @@ import App from '../App.vue'
 import { createAppRouter } from '../router'
 import { server } from '../mocks/server'
 import type { components } from '../api/schema'
+import { deferred } from './deferred'
 
 type ErrorResponse = components['schemas']['ErrorResponse']
 
@@ -94,6 +97,67 @@ describe('사이트 진입', () => {
     meResponds({ lastTripId: null })
     const { router } = await open('/no/such/page')
     expect(router.currentRoute.value.fullPath).toBe('/trips/new')
+  })
+
+  it('내 정보를 기다리는 동안 흰 화면 대신 로고를 보이고, 응답이 오면 보낼 곳을 연다', async () => {
+    const gate = deferred()
+    server.use(
+      http.get('*/api/me', async () => {
+        await gate.promise
+        return HttpResponse.json({
+          lastTripId: null,
+        } satisfies components['schemas']['MeResponse'])
+      }),
+    )
+    const pinia = createPinia()
+    const router = createAppRouter(createMemoryHistory())
+    wrapper = mount(App, { global: { plugins: [pinia, router] }, attachTo: document.body })
+    const navigation = router.push('/')
+    await flushPromises()
+    expect(wrapper.find('[data-testid="entry-splash"]').text()).toBe('나너짐')
+
+    gate.resolve()
+    await navigation
+    await flushPromises()
+    expect(router.currentRoute.value.fullPath).toBe('/trips/new')
+    expect(wrapper.find('[data-testid="entry-splash"]').exists()).toBe(false)
+  })
+
+  describe('JS를 받는 동안 (index.html)', () => {
+    const html = readFileSync(join(process.cwd(), 'index.html'), 'utf8')
+    const doc = new DOMParser().parseFromString(html, 'text/html')
+    const splash = doc.querySelector('#app [data-testid="entry-splash"]')
+
+    it('같은 로고를 보인다', () => {
+      expect(splash?.textContent?.trim()).toBe('나너짐')
+      expect(doc.querySelector('#app style')?.textContent).toMatch(/body\s*\{\s*margin:\s*0;/)
+    })
+
+    it('로고 색이 테마 토큰과 같다', () => {
+      const css = readFileSync(join(process.cwd(), 'src/assets/main.css'), 'utf8')
+      const token = (name: string) =>
+        new RegExp(`--color-${name}:\\s*(#[0-9a-f]{6});`, 'i').exec(css)?.[1]?.toLowerCase()
+      const style = doc.querySelector('#app style')!.textContent!.toLowerCase()
+      const rule = (selector: string, prop: string) =>
+        new RegExp(`${selector.replace('.', '\\.')}\\s*\\{[^}]*${prop}:\\s*(#[0-9a-f]{6})`).exec(
+          style,
+        )?.[1]
+      const [mark, ...strokes] = [...splash!.querySelectorAll('svg > *')]
+      expect(rule('.entry-splash', 'background')).toBe(token('paper'))
+      expect(rule('.entry-splash p', 'color')).toBe(token('ink'))
+      expect(mark!.getAttribute('fill')?.toLowerCase()).toBe(token('brand'))
+      expect(strokes.map((path) => path.getAttribute('stroke')?.toLowerCase())).toEqual([
+        token('paper'),
+        token('sky'),
+      ])
+    })
+
+    it('글꼴 CSS를 기다리느라 로고를 늦게 그리지 않는다', () => {
+      const blocking = [...doc.querySelectorAll('head link[rel="stylesheet"]')].filter(
+        (link) => !link.closest('noscript'),
+      )
+      expect(blocking.map((link) => link.getAttribute('href'))).toEqual([])
+    })
   })
 
   it('토스트가 없으면 알림 영역을 비워 둔다', async () => {
