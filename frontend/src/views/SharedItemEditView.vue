@@ -5,6 +5,7 @@ import { ApiError, api, call, itemConflictLatest } from '@/api/client'
 import type { components } from '@/api/schema'
 import AssigneeField from '@/components/AssigneeField.vue'
 import ConfirmSheet from '@/components/ConfirmSheet.vue'
+import ExpenseAddSheet from '@/components/ExpenseAddSheet.vue'
 import ItemForm, { type ItemFormValue } from '@/components/ItemForm.vue'
 import NeedsPurchaseField from '@/components/NeedsPurchaseField.vue'
 import PageHeader from '@/components/PageHeader.vue'
@@ -15,6 +16,7 @@ import { useToastStore } from '@/stores/useToastStore'
 import { assigneeOptions } from '@/utils/assignee'
 import { isValidItemForm } from '@/utils/itemForm'
 import { gramsFromKgInput, kgInput } from '@/utils/format'
+import { newIdempotencyKey, type ExpenseFields } from '@/utils/expense'
 import { withCopula, withObjectParticle } from '@/utils/josa'
 import { formatWon } from '@/utils/settlement'
 
@@ -54,9 +56,15 @@ const form = ref<ItemFormValue>({
 const needsPurchase = ref(false)
 const assigneeId = ref<number | null>(null)
 const saving = ref(false)
+/** 열린 구매 금액 입력의 멱등키. 닫혀 있으면 null. 실패한 뒤 다시 보내도 같은 값을 쓴다(NT49). */
+const purchasing = ref<string | null>(null)
+const sendingPurchase = ref(false)
+/** 시트가 열려 있으면 뒤 화면을 inert로 막는다. */
+const sheetOpen = computed(() => confirmingDelete.value || purchasing.value !== null)
 const deleting = ref(false)
 const confirmingDelete = ref(false)
 const deleteButton = useTemplateRef('delete-button')
+const needsPurchaseField = useTemplateRef('needs-purchase')
 const purchase = computed(() => item.value?.purchaseExpense ?? null)
 /** 구매 지출이 있고 지울 수 없는 멤버면 삭제를 잠근다(NT49). 서버도 거부한다. */
 const deleteLocked = computed(() => !!purchase.value && !purchase.value.canDelete)
@@ -180,18 +188,115 @@ async function handleItemError(error: unknown) {
  * version만 바꾸면 그사이 남이 고친 칸을 옛 값으로 덮어쓰게 된다. 짐이 없어졌으면 목록으로.
  * 다시 부르지 못하면 옛 응답으로 되돌리지 않고 폼을 그대로 둔다. 다시 저장하면 서버가 다시 막는다.
  */
-async function reloadItem() {
+async function reloadItem({ keepForm = false } = {}): Promise<boolean> {
   let fresh: TripHome
   try {
     fresh = await call(api.GET('/trips/{tripId}', { params: { path: { tripId: target.tripId } } }))
   } catch {
-    return
+    return false
   }
-  if (!isCurrent()) return
+  if (!isCurrent()) return false
   home.value = fresh
   const found = fresh.sharedItems.find(({ id }) => id === target.itemId)
-  if (found) fill(found)
-  else void backToList('짐을 찾을 수 없어요.')
+  if (!found) void backToList('짐을 찾을 수 없어요.')
+  else if (keepForm) refill(found)
+  else fill(found)
+  return !!found
+}
+
+/**
+ * 최신 짐으로 다시 채우되 사용자가 고친 칸만 남긴다(log 12/14 '샀어요로 등록한 뒤').
+ * 고치지 않은 칸을 옛 값으로 두면 다음 저장이 남이 고친 값을 최신 version으로 덮어쓴다.
+ */
+function refill(next: Item) {
+  const edited = changes.value
+  const { name, weightKg, location } = form.value
+  const chosen = assigneeId.value
+  fill(next)
+  if ('name' in edited) form.value.name = name
+  if ('weightG' in edited) form.value.weightKg = weightKg
+  if ('location' in edited) form.value.location = location
+  if ('assigneeMemberId' in edited) assigneeId.value = chosen
+}
+
+/**
+ * 구매 금액 입력(Figma 1122:9483). 구매 지출이 없으면 준비 방법과 관계없이 열 수 있다(log 12/13).
+ * 결제자는 나, 나눌 사람은 전원으로 연다(S21). 등록하면 이 화면에 남아 지출 있음으로 바꾼다(log 12/14).
+ */
+function openPurchase() {
+  if (!home.value || !item.value || item.value.purchaseExpense) return
+  purchasing.value = newIdempotencyKey()
+}
+
+/** 취소하면 연 '샀어요'로, 등록돼 지출 있음으로 바뀌었으면 산 사람 안내로 포커스를 돌려준다. */
+async function closePurchase() {
+  purchasing.value = null
+  await nextTick()
+  if (item.value?.purchaseExpense) needsPurchaseField.value?.focusFact()
+  else needsPurchaseField.value?.focusPurchase()
+}
+
+/** 항목은 시트의 글자가 아니라 지금 짐 이름으로 보낸다. 충돌로 다시 채우면 이름이 바뀔 수 있다. */
+async function submitPurchase(fields: ExpenseFields) {
+  const key = purchasing.value
+  if (!isCurrent() || key === null || !item.value || sendingPurchase.value) return
+  sendingPurchase.value = true
+  try {
+    const created = await call(
+      api.POST('/trips/{tripId}/expenses', {
+        params: { path: { tripId: target.tripId }, header: { 'Idempotency-Key': key } },
+        body: {
+          ...fields,
+          title: item.value.name,
+          itemId: item.value.id,
+          itemVersion: item.value.version,
+        },
+      }),
+    )
+    if (!isCurrent()) return
+    if (!(await reloadItem({ keepForm: true })) && isCurrent() && item.value) {
+      // 다시 부르지 못했으면 등록 응답으로 지출 있음을 보인다. version은 옛 값이라 다음 저장은 서버가 확인한다.
+      const payer = home.value?.members.find((m) => m.memberId === created.payerMemberId)
+      item.value = {
+        ...item.value,
+        needsPurchase: true,
+        purchaseExpense: {
+          expenseId: created.id,
+          payerName: payer?.name ?? '',
+          amountWon: created.amountWon,
+          canDelete: created.canEdit,
+        },
+      }
+      needsPurchase.value = true
+    }
+    await closePurchase()
+  } catch (error) {
+    if (!isCurrent()) return
+    const latest = itemConflictLatest(error)
+    if (error instanceof ApiError && latest) {
+      // 짐이 바뀌어 보내지 않았다(NT64). 최신 짐으로 채우되 보내지 않은 내 수정은 남긴다.
+      toast.show(error.message)
+      refill(latest)
+      if (home.value) {
+        const items = home.value.sharedItems.map((it) => (it.id === latest.id ? latest : it))
+        home.value = { ...home.value, sharedItems: items }
+      }
+      // 그사이 누가 먼저 샀으면 시트를 닫는다. 아니면 다른 요청이라 새 멱등키로 다시 보낸다.
+      if (latest.purchaseExpense) await closePurchase()
+      else purchasing.value = newIdempotencyKey()
+    } else if (error instanceof ApiError && error.code === 'PURCHASE_EXPENSE_EXISTS') {
+      // 그사이 다른 사람이 먼저 샀다(NT49). 다시 불러 지출 있음으로 바꾼다.
+      toast.show(error.message)
+      await reloadItem({ keepForm: true })
+      await closePurchase()
+    } else if (error instanceof ApiError && error.code === 'ITEM_NOT_FOUND') {
+      void backToList(error.message)
+    } else {
+      handleError(error)
+    }
+  } finally {
+    sendingPurchase.value = false
+  }
 }
 
 async function save() {
@@ -268,11 +373,14 @@ const deleteLockedId = useId()
 </script>
 
 <template>
-  <PageHeader title="공용 짐 수정" :back="list" :inert="confirmingDelete" />
-  <main v-if="item" class="flex flex-col gap-6 px-5 pt-4 pb-safe-6" :inert="confirmingDelete">
+  <PageHeader title="공용 짐 수정" :back="list" :inert="sheetOpen" />
+  <main v-if="item" class="flex flex-col gap-6 px-5 pt-4 pb-safe-6" :inert="sheetOpen">
     <ItemForm v-model="form" :categories="[]" shared />
     <NeedsPurchaseField
+      ref="needs-purchase"
       v-model="needsPurchase"
+      purchasable
+      @purchase="openPurchase"
       :purchase-expense="item.purchaseExpense"
       :expense-to="
         purchase
@@ -312,6 +420,15 @@ const deleteLockedId = useId()
       </p>
     </div>
   </main>
+  <ExpenseAddSheet
+    v-if="item && home && purchasing !== null"
+    :members="home.members"
+    :payer-member-id="home.me.memberId"
+    :item-name="item.name"
+    :busy="sendingPurchase"
+    @submit="submitPurchase"
+    @close="closePurchase"
+  />
   <ConfirmSheet
     v-if="item && confirmingDelete"
     :title="`${withObjectParticle(item.name)} 지울까요?`"
