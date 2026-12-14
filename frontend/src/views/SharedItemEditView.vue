@@ -6,9 +6,10 @@ import type { components } from '@/api/schema'
 import AssigneeField from '@/components/AssigneeField.vue'
 import ConfirmSheet from '@/components/ConfirmSheet.vue'
 import ItemForm, { type ItemFormValue } from '@/components/ItemForm.vue'
+import NeedsPurchaseField from '@/components/NeedsPurchaseField.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import { useItemEditTarget } from '@/composables/useItemEditTarget'
-import { useTripHome } from '@/composables/useTripHome'
+import { useTripHome, type TripHome } from '@/composables/useTripHome'
 import { useTripErrorHandler } from '@/composables/useTripErrorHandler'
 import { useToastStore } from '@/stores/useToastStore'
 import { assigneeOptions } from '@/utils/assignee'
@@ -21,8 +22,9 @@ type UpdateItemRequest = components['schemas']['UpdateItemRequest']
 
 /**
  * 공용 짐 수정 · 지출 없음(Figma 1122:7344)과 삭제 확인(1122:7605).
- * 짐 하나를 주는 API가 없어 홈 응답에서 찾는다. 준비 방법(S21)은 그 이슈에서 더하고,
- * 구매 지출이 있는 짐은 삭제 버튼을 숨긴다(log 12/10 '공용 짐 수정 · 구매 지출 있음').
+ * 짐 하나를 주는 API가 없어 홈 응답에서 찾는다. 준비 방법은 다른 칸과 함께 저장한다(S21).
+ * 구매 지출이 있으면(1122:7430 · 1122:7517) 준비 방법을 잠그고 삭제 버튼은 숨긴다
+ * (log 12/10 '공용 짐 수정 · 구매 지출 있음', 지출 있음의 삭제는 #33 다음 PR).
  * 가져갈 사람은 다른 칸과 함께 PATCH 한 번으로 저장한다. '아직 미정'도 저장하기가 확인이다
  * (log 12/11 '공용 짐 수정 · 담당 비우기', 12/12 '공용 짐 수정의 담당자').
  */
@@ -47,6 +49,7 @@ const form = ref<ItemFormValue>({
   category: 'SHARED',
   location: null,
 })
+const needsPurchase = ref(false)
 const assigneeId = ref<number | null>(null)
 const saving = ref(false)
 const deleting = ref(false)
@@ -67,6 +70,7 @@ function fill(next: Item) {
     category: 'SHARED',
     location: next.location,
   }
+  needsPurchase.value = next.needsPurchase ?? false
   assigneeId.value = next.assigneeMemberId
 }
 
@@ -105,12 +109,16 @@ const changes = computed<Omit<UpdateItemRequest, 'version'>>(() => {
     ...(weightG !== null && weightG !== before.weightG && { weightG }),
     ...(location !== before.location && location !== null && { location }),
     ...(assigneeId.value !== before.assigneeMemberId && { assigneeMemberId: assigneeId.value }),
+    ...(!before.purchaseExpense &&
+      needsPurchase.value !== (before.needsPurchase ?? false) && {
+        needsPurchase: needsPurchase.value,
+      }),
   }
 })
 
 const valid = computed(() => isValidItemForm(form.value))
 
-function handleItemError(error: unknown) {
+async function handleItemError(error: unknown) {
   if (!isCurrent()) return
   const latest = itemConflictLatest(error)
   if (error instanceof ApiError && latest) {
@@ -118,9 +126,32 @@ function handleItemError(error: unknown) {
     fill(latest)
   } else if (error instanceof ApiError && error.code === 'ITEM_NOT_FOUND') {
     void backToList(error.message)
+  } else if (error instanceof ApiError && error.code === 'PURCHASE_EXPENSE_EXISTS') {
+    // 그사이 구매 지출이 생겼다(NT63). 응답에 latest가 없어 다시 불러 지출 있음으로 바꾼다.
+    toast.show(error.message)
+    await reloadItem()
   } else {
     handleError(error)
   }
+}
+
+/**
+ * 저장 충돌(409)이라 최신 짐으로 폼 전체를 다시 채운다(log 12/12 '짐 편집 대상 전환').
+ * version만 바꾸면 그사이 남이 고친 칸을 옛 값으로 덮어쓰게 된다. 짐이 없어졌으면 목록으로.
+ * 다시 부르지 못하면 옛 응답으로 되돌리지 않고 폼을 그대로 둔다. 다시 저장하면 서버가 다시 막는다.
+ */
+async function reloadItem() {
+  let fresh: TripHome
+  try {
+    fresh = await call(api.GET('/trips/{tripId}', { params: { path: { tripId: target.tripId } } }))
+  } catch {
+    return
+  }
+  if (!isCurrent()) return
+  home.value = fresh
+  const found = fresh.sharedItems.find(({ id }) => id === target.itemId)
+  if (found) fill(found)
+  else void backToList('짐을 찾을 수 없어요.')
 }
 
 async function save() {
@@ -136,7 +167,8 @@ async function save() {
     )
     await backToList()
   } catch (error) {
-    handleItemError(error)
+    // 다시 불러오는 동안에도 저장하기를 잠가 둔다.
+    await handleItemError(error)
   } finally {
     saving.value = false
   }
@@ -172,6 +204,7 @@ const deleteBody = computed(() => {
   <PageHeader title="공용 짐 수정" :back="list" :inert="confirmingDelete" />
   <main v-if="item" class="flex flex-col gap-6 px-5 pt-4 pb-safe-6" :inert="confirmingDelete">
     <ItemForm v-model="form" :categories="[]" shared />
+    <NeedsPurchaseField v-model="needsPurchase" :purchase-expense="item.purchaseExpense" />
     <AssigneeField v-model="assigneeId" :options="options" />
     <div class="flex gap-3">
       <button

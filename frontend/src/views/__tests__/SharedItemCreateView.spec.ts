@@ -97,7 +97,7 @@ describe('공용 짐 추가', () => {
     const labels = wrapper.findAll('label').map((l) => l.text())
     expect(labels).not.toContain('수량')
     expect(labels).not.toContain('몸에 지님')
-    expect(wrapper.text()).not.toContain('분류')
+    expect(wrapper.text()).not.toContain('어떤 짐인가요?')
   })
 
   it('이름만 넣으면 공용 짐으로 보내고 수량·무게·위치는 서버에 맡긴 뒤 홈으로 돌아간다', async () => {
@@ -108,6 +108,20 @@ describe('공용 짐 추가', () => {
     await flushPromises()
     expect(bodies).toEqual([{ category: 'SHARED', name: '전기포트' }])
     expect(router.currentRoute.value.fullPath).toBe('/trips/42')
+  })
+
+  it('준비 방법은 이미 있어요로 열고, 새로 사야 해요를 고르면 안내를 보이고 표시를 함께 보낸다', async () => {
+    const bodies = capturePost()
+    const { wrapper } = await open()
+    expect(radio(wrapper, '이미 있어요').element.checked).toBe(true)
+    expect(wrapper.text()).not.toContain('새로 사야 하는 짐으로 표시돼요.')
+    await field(wrapper, '무엇을 가져가나요?').setValue('전기포트')
+    await radio(wrapper, '새로 사야 해요').setValue(true)
+    expect(wrapper.text()).toContain('새로 사야 하는 짐으로 표시돼요.')
+    expect(wrapper.text()).not.toContain('샀어요, 금액 입력하기')
+    await button(wrapper, '공용 짐 추가').trigger('click')
+    await flushPromises()
+    expect(bodies).toEqual([{ category: 'SHARED', name: '전기포트', needsPurchase: true }])
   })
 
   it('넣은 무게와 위치를 함께 보낸다', async () => {

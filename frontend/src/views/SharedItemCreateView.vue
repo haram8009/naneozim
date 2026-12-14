@@ -5,6 +5,7 @@ import { api, call } from '@/api/client'
 import type { components } from '@/api/schema'
 import AssigneeField from '@/components/AssigneeField.vue'
 import ItemForm, { type ItemFormValue } from '@/components/ItemForm.vue'
+import NeedsPurchaseField from '@/components/NeedsPurchaseField.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import { useTripHome } from '@/composables/useTripHome'
 import { useTripErrorHandler } from '@/composables/useTripErrorHandler'
@@ -16,7 +17,7 @@ type CreateItemRequest = components['schemas']['CreateItemRequest']
 
 /**
  * 공용 짐 추가(Figma 1114:14377). 수량은 보내지 않아 1이 된다(log 12/10 '공용 짐 수량').
- * 무게와 위치를 비우면 서버가 채운다. 준비 방법(S21)은 그 이슈에서 더한다.
+ * 무게와 위치를 비우면 서버가 채운다. 준비 방법은 '이미 있어요'로 열고, '새로 사야 해요'일 때만 표시를 보낸다(S21).
  * 가져갈 사람은 '아직 미정'을 고른 채 열고, 그대로 추가하면 담당자 없이 만든다(log 12/11 '공용 짐 추가 · 처음 고른 담당자').
  */
 const route = useRoute()
@@ -34,6 +35,7 @@ const form = ref<ItemFormValue>({
   category: 'SHARED',
   location: null,
 })
+const needsPurchase = ref(false)
 const assigneeId = ref<number | null>(null)
 const sending = ref(false)
 
@@ -51,6 +53,7 @@ const body = computed<CreateItemRequest>(() => {
     name: name.trim(),
     ...(weightG !== null && { weightG }),
     ...(location !== null && { location }),
+    ...(needsPurchase.value && { needsPurchase: true }),
     ...(assigneeId.value !== null && { assigneeMemberId: assigneeId.value }),
   }
 })
@@ -81,6 +84,7 @@ async function create() {
   <PageHeader title="공용 짐 추가" :back="{ name: 'trip-home', params: { tripId } }" />
   <main class="flex flex-col gap-6 px-5 pt-4 pb-safe-6">
     <ItemForm v-model="form" :categories="[]" shared />
+    <NeedsPurchaseField v-model="needsPurchase" />
     <AssigneeField v-if="home" v-model="assigneeId" :options="options" />
     <button
       type="button"
