@@ -317,11 +317,11 @@ describe('dropTargets', () => {
     })
   })
 
-  it('놓으면 허용량을 넘는 칸은 무게 변화를 주황으로 보인다', () => {
+  it('놓으면 허용량을 넘는 칸은 무게 변화 글씨만 주황으로 보인다', () => {
     const entry = { item: item({ location: 'CHECKED', weightG: 6500 }), carriage: allowed }
     expect(byLocation(dropTargets(entry, base)).CABIN).toMatchObject({
       lines: ['0.6 → 7.1 kg'],
-      tone: 'warn',
+      tone: 'over',
     })
   })
 

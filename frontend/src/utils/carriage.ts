@@ -157,8 +157,8 @@ export interface DropTarget {
   location: Location
   label: string
   lines: string[]
-  /** `warn`은 주황(넣을 수 없음·허용량 넘음), `current`는 지금 들어 있는 칸 */
-  tone: 'normal' | 'warn' | 'current'
+  /** `warn`은 넣을 수 없는 칸(주황 칸), `over`는 놓으면 허용량을 넘는 칸(무게 글씨만 주황), `current`는 지금 칸 */
+  tone: 'normal' | 'warn' | 'over' | 'current'
 }
 
 const kgNumber = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 1 })
@@ -168,7 +168,7 @@ const ALLOWANCE_KEYS = { CABIN: 'cabinAllowanceG', CHECKED: 'checkedAllowanceG' 
 /**
  * 끄는 중 놓을 곳 세 칸(log 12/03 '위험 물품을 끌어 놓을 때', 12/14 '끄는 중 놓을 곳 문구').
  * 넣을 수 없는 칸도 막지 않고 '경고 후 / 들어가요', 가방 칸은 가방 합계가 '0.6 → 0.8 kg'로 바뀌는 것을,
- * 놓으면 허용량을 넘으면 주황으로. 몸에 지님은 '무게에서 / 빠져요'. 무게 없는 짐은 가방 칸 글씨를 비운다.
+ * 놓으면 허용량을 넘으면 그 글씨를 주황으로. 몸에 지님은 '무게에서 / 빠져요'. 무게 없는 짐은 가방 칸 글씨를 비운다.
  * 확정했으면 '옮기면 확정이 풀려요'를 덧붙이되 공용 짐은 풀리지 않아 뺀다(api.md S19).
  * 항공편 없음이면 위치가 필요 없어 끌지 않으므로 null.
  */
@@ -199,7 +199,7 @@ export function dropTargets(
       const over = limitG !== null && toG > limitG
       return {
         lines: [`${kgNumber.format(fromG / 1000)} → ${formatKg(toG)}`],
-        tone: over ? 'warn' : 'normal',
+        tone: over ? 'over' : 'normal',
       }
     })()
     if (unlocks) target.lines.push('옮기면 확정이 풀려요')

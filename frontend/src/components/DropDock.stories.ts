@@ -39,15 +39,15 @@ export const Forbidden: Story = {
   },
 }
 
-/** 놓으면 기내 허용량을 넘음: 무게 변화를 주황으로 */
+/** 놓으면 기내 허용량을 넘음: 무게 글씨만 주황, 손가락이 올라가 있음 */
 export const OverAllowance: Story = {
   args: {
     targets: [
-      { location: 'CABIN', label: '기내', lines: ['6.8 → 7.4 kg'], tone: 'warn' },
+      { location: 'CABIN', label: '기내', lines: ['6.8 → 7.4 kg'], tone: 'over' },
       { location: 'CHECKED', label: '위탁', lines: ['지금 여기'], tone: 'current' },
       { location: 'ON_BODY', label: '몸에 지님', lines: ['무게에서', '빠져요'], tone: 'normal' },
     ],
-    active: null,
+    active: 'CABIN',
   },
 }
 

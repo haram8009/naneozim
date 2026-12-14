@@ -42,3 +42,31 @@ describe('DropDock', () => {
     expect(zones(wrapper)[2]!.attributes('data-state')).toBe('current')
   })
 })
+
+describe('DropDock 경고 칸', () => {
+  it('넣을 수 없는 칸은 손가락이 올라가도 주황 경고로 남는다', () => {
+    const wrapper = mount(DropDock, { props: { targets, active: 'CHECKED' } })
+    expect(zones(wrapper)[1]!.attributes('data-state')).toBe('warn')
+  })
+
+  it('허용량을 넘는 칸은 손가락이 올라가면 놓을 곳으로 표시하되 무게 글씨는 주황으로 둔다', () => {
+    const over: DropTarget[] = [
+      { location: 'CABIN', label: '기내', lines: ['6.8 → 7.4 kg'], tone: 'over' },
+      targets[1]!,
+      targets[2]!,
+    ]
+    const wrapper = mount(DropDock, { props: { targets: over, active: 'CABIN' } })
+    expect(zones(wrapper)[0]!.attributes('data-state')).toBe('active')
+    expect(zones(wrapper)[0]!.findAll('span')[1]!.attributes('data-tone')).toBe('over')
+  })
+
+  it('두 자리 kg도 화살표 뒤에서만 줄이 바뀐다', () => {
+    const long: DropTarget[] = [
+      { location: 'CABIN', label: '기내', lines: ['12.5 → 13.1 kg'], tone: 'normal' },
+      targets[1]!,
+      targets[2]!,
+    ]
+    const wrapper = mount(DropDock, { props: { targets: long, active: null } })
+    expect(zones(wrapper)[0]!.findAll('span')[1]!.text()).toBe('12.5\u00a0→ 13.1\u00a0kg')
+  })
+})
