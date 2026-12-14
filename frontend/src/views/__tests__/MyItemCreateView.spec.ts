@@ -84,6 +84,9 @@ describe('내 짐 추가', () => {
     expect(field(wrapper, '수량').element.value).toBe('1')
     expect(field(wrapper, '무게 (1개) kg').element.value).toBe('')
     expect(radio(wrapper, '개인').element.checked).toBe(true)
+    expect(
+      radio(wrapper, '개인').element.closest('fieldset')?.querySelector('legend')?.textContent,
+    ).toBe('어떤 짐인가요?')
     expect(['기내', '위탁', '몸에 지님'].some((l) => radio(wrapper, l).element.checked)).toBe(false)
   })
 
