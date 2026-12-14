@@ -68,7 +68,7 @@
   },
   "msw": {
     "workerDirectory": [
-      "public"
+      "msw"
     ]
   }
 }

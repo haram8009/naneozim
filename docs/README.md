@@ -33,7 +33,7 @@
 | 예외 분기를 표시한 발표용 SVG | [모아보기](design/product-flows/branches/) · [여행방과 참여](design/product-flows/branches/room-branches.svg) · [짐 목록과 수하물](design/product-flows/branches/packing-branches.svg) · [공용 짐 분배와 출발 준비](design/product-flows/branches/departure-branches.svg) · [구매 지출과 정산](design/product-flows/branches/expenses-branches.svg) |
 | 화면 점검 기록 | [design/critique/](design/critique/) |
 | 프로토타입 | [design/prototypes/](design/prototypes/) |
-| 로고·앱 아이콘·파비콘 파일 | [design/brand/](design/brand/) |
+| 로고·앱 아이콘·파비콘·링크 미리보기 이미지 파일 | [design/brand/](design/brand/) |
 | 지난 분석·백업 (읽기만) | [archive/](archive/) |
 
 `PRODUCT.md`와 `GLOSSARY.md`는 impeccable·domain-modeling 스킬이 저장소 루트에서 찾으므로 루트에 둔다.
