@@ -18,3 +18,6 @@ export const Empty: Story = {}
 
 /** 보내는 중: 등록을 잠근다 */
 export const Busy: Story = { args: { busy: true } }
+
+/** 구매 금액 입력(Figma 1122:9483): 제목과 항목 칸이 고정된다 */
+export const Purchase: Story = { args: { itemName: '전기포트' } }

@@ -16,10 +16,13 @@ import MemberChips from './MemberChips.vue'
  * 지출 추가·상세의 금액·항목·결제자·나눌 사람 칸(Figma 지출 추가 1122:9707 · 1114:15739 · 1122:9632,
  * 지출 상세 1122:9802). 버튼은 시트마다 달라 연 쪽이 둔다.
  * 읽기 전용(1122:9954)은 같은 모양으로 그리고 칸을 누르면 `blocked`를 알린다(figma-map '구현할 때').
+ * `fixedTitle`을 주면 항목 칸을 '무엇을 샀나요?'로 바꿔 그 글자로 고정하고 비활성으로 둔다
+ * (구매 금액 입력 1122:9483, fe_log 12/13). 보낼 항목은 연 쪽이 정한다.
  */
 const props = defineProps<{
   members: Pick<components['schemas']['HomeMember'], 'memberId' | 'name'>[]
   readonly?: boolean
+  fixedTitle?: string
 }>()
 const draft = defineModel<ExpenseDraft>({ required: true })
 const emit = defineEmits<{ blocked: [] }>()
@@ -157,7 +160,15 @@ function blockedKey(event: KeyboardEvent) {
         <p v-if="error" :id="`${id}-amount-error`" class="mt-2 text-14 text-danger">{{ error }}</p>
       </div>
     </div>
-    <Field>
+    <Field v-if="fixedTitle !== undefined">
+      <FieldLabel>무엇을 샀나요?</FieldLabel>
+      <FieldInput
+        :model-value="fixedTitle"
+        disabled
+        class="disabled:bg-surface disabled:text-muted"
+      />
+    </Field>
+    <Field v-else>
       <FieldLabel>어디에 썼나요?</FieldLabel>
       <FieldInput
         v-model="title"

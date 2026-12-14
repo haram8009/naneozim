@@ -18,14 +18,14 @@ const meta = {
 export default meta
 type Story = StoryObj<typeof meta>
 
-function story(draft: ExpenseDraft, readonly = false): Story {
+function story(draft: ExpenseDraft, readonly = false, fixedTitle?: string): Story {
   return {
-    args: { members, readonly, modelValue: draft },
+    args: { members, readonly, fixedTitle, modelValue: draft },
     render: (args) => ({
       components: { ExpenseForm },
       setup: () => ({ args, draft: ref(args.modelValue) }),
       template:
-        '<div class="p-5"><ExpenseForm v-model="draft" :members="args.members" :readonly="args.readonly" /></div>',
+        '<div class="p-5"><ExpenseForm v-model="draft" :members="args.members" :readonly="args.readonly" :fixed-title="args.fixedTitle" /></div>',
     }),
   }
 }
@@ -58,4 +58,11 @@ export const AmountError = story({
 export const Readonly = story(
   { amountWon: 30000, title: '전기포트', payerMemberId: 1, shareMemberIds: [1, 2, 3, 4] },
   true,
+)
+
+/** 구매 금액 입력(Figma 1122:9483): 항목 칸 '무엇을 샀나요?'가 고정·비활성 */
+export const FixedTitle = story(
+  { amountWon: 30000, title: '전기포트', payerMemberId: 1, shareMemberIds: [1, 2, 3, 4] },
+  false,
+  '전기포트 (공용 짐)',
 )
