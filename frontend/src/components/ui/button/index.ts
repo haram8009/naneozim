@@ -19,8 +19,8 @@ export const buttonVariants = cva('rounded-md font-bold disabled:opacity-50', {
       danger: 'bg-danger text-on-brand',
     },
     size: {
-      /** 높이 52, 16 */
-      lg: 'h-13 text-16',
+      /** 높이 54(Figma Button), 16 */
+      lg: 'h-13.5 text-16',
       /** 높이 44(누르는 영역 최소), 14 */
       md: 'h-11 text-14',
     },

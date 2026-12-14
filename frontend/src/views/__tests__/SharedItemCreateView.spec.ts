@@ -97,7 +97,7 @@ describe('공용 짐 추가', () => {
     const labels = wrapper.findAll('label').map((l) => l.text())
     expect(labels).not.toContain('수량')
     expect(labels).not.toContain('몸에 지님')
-    expect(wrapper.text()).not.toContain('분류')
+    expect(wrapper.text()).not.toContain('어떤 짐인가요?')
   })
 
   it('이름만 넣으면 공용 짐으로 보내고 수량·무게·위치는 서버에 맡긴 뒤 홈으로 돌아간다', async () => {

@@ -76,4 +76,25 @@ describe('Field', () => {
     expect(input.attributes('placeholder')).toBe('예: 7')
     expect(input.attributes('aria-describedby')).toBe(unit.attributes('id'))
   })
+
+  it('오류와 못 쓰는 상태를 칸에 그대로 넘긴다', () => {
+    const wrapper = mount(
+      defineComponent({
+        components: { Field, FieldLabel, FieldInput },
+        setup: () => ({ name: ref('시온'), item: ref('전기포트') }),
+        template: `
+          <Field>
+            <FieldLabel>이름</FieldLabel>
+            <FieldInput v-model="name" aria-invalid="true" />
+          </Field>
+          <Field>
+            <FieldLabel>무엇을 샀나요?</FieldLabel>
+            <FieldInput v-model="item" disabled />
+          </Field>`,
+      }),
+    )
+
+    expect(field(wrapper, '이름').attributes('aria-invalid')).toBe('true')
+    expect(field(wrapper, '무엇을 샀나요?').element.disabled).toBe(true)
+  })
 })
