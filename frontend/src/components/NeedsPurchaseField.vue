@@ -15,8 +15,11 @@ import { formatWon } from '@/utils/settlement'
 const props = defineProps<{
   purchaseExpense?: components['schemas']['PurchaseExpenseSummary'] | null
   expenseTo?: RouteLocationRaw
+  /** 구매 지출이 없을 때 '샀어요, 금액 입력하기 ›'를 둔다(공용 짐 수정만, log 12/13 '샀어요 링크'). */
+  purchasable?: boolean
 }>()
 const needsPurchase = defineModel<boolean>({ required: true })
+const emit = defineEmits<{ purchase: [] }>()
 const id = useId()
 </script>
 
@@ -54,5 +57,13 @@ const id = useId()
       새로 사야 하는 짐으로 표시돼요.<br />산 사람이 실제 금액을 넣으면 구매 지출로 등록돼요.<br />표시는
       나중에 바꿀 수 있어요.
     </p>
+    <button
+      v-if="!props.purchaseExpense && props.purchasable"
+      type="button"
+      class="-my-3 inline-flex min-h-11 items-center self-start text-14 font-bold text-brand"
+      @click="emit('purchase')"
+    >
+      샀어요, 금액 입력하기 ›
+    </button>
   </div>
 </template>

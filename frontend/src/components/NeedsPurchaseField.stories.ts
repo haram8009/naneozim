@@ -32,3 +32,6 @@ export const 지출있음다른멤버: Story = {
     purchaseExpense: { expenseId: 9, payerName: '시온', amountWon: 30000, canDelete: false },
   },
 }
+
+/** 공용 짐 수정 · 지출 없음(1122:7344): 구매 지출이 없으면 '샀어요, 금액 입력하기 ›' */
+export const 샀어요링크: Story = { args: { modelValue: true, purchasable: true } }
