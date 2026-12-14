@@ -63,7 +63,7 @@ const locations = computed(() =>
 <template>
   <div class="flex flex-col gap-6">
     <Field>
-      <FieldLabel>{{ props.shared ? '무엇을 가져가나요?' : '이름' }}</FieldLabel>
+      <FieldLabel>{{ props.shared ? '무엇을 가져가나요?' : '무엇을 챙기나요?' }}</FieldLabel>
       <FieldInput v-model="form.name" maxlength="20" autocomplete="off" />
       <FieldHint v-if="props.nameHint">
         <template v-for="(line, index) in props.nameHint" :key="line">
@@ -108,7 +108,7 @@ const locations = computed(() =>
         <FieldInput v-model.number="form.quantity" type="number" min="1" inputmode="numeric" />
       </Field>
     </div>
-    <ChipGroup v-if="props.categories.length > 0" v-model="form.category" legend="분류">
+    <ChipGroup v-if="props.categories.length > 0" v-model="form.category" legend="어떤 짐인가요?">
       <Chip v-for="category in props.categories" :key="category" :value="category">
         {{ categoryLabel[category] }}
       </Chip>
