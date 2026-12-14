@@ -34,6 +34,8 @@ export const SecondaryDisabled: Story = {
 }
 
 /** 짐 수정의 '짐 삭제' */
+export const Danger: Story = { args: { default: '짐과 지출 지우기', variant: 'danger' } }
+
 export const Ghost: Story = { args: { default: '짐 삭제', variant: 'ghost', size: 'md' } }
 
 /** 짐 수정의 '짐 삭제' · 저장하는 중 */
