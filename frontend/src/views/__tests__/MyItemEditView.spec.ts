@@ -99,7 +99,7 @@ describe('내 짐 수정', () => {
       expect(router.currentRoute.value.fullPath).toBe('/trips/42/my-items/201'),
     )
     await flushPromises()
-    expect(field(wrapper, '이름').element.value).toBe('보조배터리 10000mAh')
+    expect(field(wrapper, '무엇을 챙기나요?').element.value).toBe('보조배터리 10000mAh')
     expect(field(wrapper, '수량').element.value).toBe('1')
     expect(field(wrapper, '무게 (1개) kg').element.value).toBe('0.2')
     expect(radio(wrapper, '개인').element.checked).toBe(true)
@@ -109,7 +109,7 @@ describe('내 짐 수정', () => {
   it('바꾼 칸만 받아 둔 version과 함께 보내고 내 짐으로 돌아간다', async () => {
     const bodies = capturePatch()
     const { router, wrapper } = await open()
-    await field(wrapper, '이름').setValue('보조배터리 20000mAh')
+    await field(wrapper, '무엇을 챙기나요?').setValue('보조배터리 20000mAh')
     await radio(wrapper, '위탁').setValue(true)
     await button(wrapper, '저장').trigger('click')
     await flushPromises()
@@ -138,9 +138,9 @@ describe('내 짐 수정', () => {
 
   it('이름이 비었거나 무게가 숫자가 아니면 저장할 수 없다', async () => {
     const { wrapper } = await open()
-    await field(wrapper, '이름').setValue('  ')
+    await field(wrapper, '무엇을 챙기나요?').setValue('  ')
     expect(button(wrapper, '저장').attributes('disabled')).toBeDefined()
-    await field(wrapper, '이름').setValue('보조배터리')
+    await field(wrapper, '무엇을 챙기나요?').setValue('보조배터리')
     await field(wrapper, '무게 (1개) kg').setValue('-1')
     expect(button(wrapper, '저장').attributes('disabled')).toBeDefined()
   })
@@ -248,7 +248,7 @@ describe('내 짐 수정', () => {
     await button(wrapper, '저장').trigger('click')
     await flushPromises()
     expect(wrapper.get('[role="status"]').text()).toBe('다른 멤버가 먼저 바꿨어요.')
-    expect(field(wrapper, '이름').element.value).toBe('보조배터리')
+    expect(field(wrapper, '무엇을 챙기나요?').element.value).toBe('보조배터리')
     expect(field(wrapper, '수량').element.value).toBe('2')
     expect(router.currentRoute.value.fullPath).toBe('/trips/42/my-items/201')
 
@@ -438,12 +438,12 @@ describe('#149 내 짐 편집 대상 전환', () => {
       }),
     )
     const { router, wrapper } = await open()
-    await field(wrapper, '이름').setValue('저장하지 않은 이름')
+    await field(wrapper, '무엇을 챙기나요?').setValue('저장하지 않은 이름')
     await router.push('/trips/42/my-items/101')
     await flushPromises()
-    const loadedName = field(wrapper, '이름').element.value
+    const loadedName = field(wrapper, '무엇을 챙기나요?').element.value
 
-    await field(wrapper, '이름').setValue('새 여권')
+    await field(wrapper, '무엇을 챙기나요?').setValue('새 여권')
     await button(wrapper, '저장').trigger('click')
     await flushPromises()
     expect(paths).toEqual(['/api/trips/42/items/101'])
@@ -468,18 +468,18 @@ describe('#149 내 짐 편집 대상 전환', () => {
       }),
     )
     const { router, wrapper } = await open()
-    await field(wrapper, '이름').setValue('이전 입력')
+    await field(wrapper, '무엇을 챙기나요?').setValue('이전 입력')
     await button(wrapper, '저장').trigger('click')
     await requested.promise
     await router.push('/trips/43/my-items/201')
     await router.push('/trips/42/my-items/201')
     await flushPromises()
-    await field(wrapper, '이름').setValue('현재 입력')
+    await field(wrapper, '무엇을 챙기나요?').setValue('현재 입력')
 
     respond.resolve()
     await flushPromises()
 
-    expect(field(wrapper, '이름').element.value).toBe('현재 입력')
+    expect(field(wrapper, '무엇을 챙기나요?').element.value).toBe('현재 입력')
     expect(wrapper.get('[role="status"]').text()).toBe('')
   })
 })
@@ -515,7 +515,7 @@ describe('내 짐 수정 · 예상 무게와 반입 안내', () => {
     const bodies = capturePatch()
     const { wrapper } = await open()
     expect(wrapper.text()).toContain('예상')
-    await field(wrapper, '이름').setValue('운동화')
+    await field(wrapper, '무엇을 챙기나요?').setValue('운동화')
     await vi.waitFor(() => expect(field(wrapper, '무게 (1개) kg').element.value).toBe('0.5'))
     await button(wrapper, '저장').trigger('click')
     await flushPromises()
@@ -526,7 +526,7 @@ describe('내 짐 수정 · 예상 무게와 반입 안내', () => {
     capturePreview()
     const bodies = capturePatch()
     const { wrapper } = await open()
-    await field(wrapper, '이름').setValue('드론 배터리')
+    await field(wrapper, '무엇을 챙기나요?').setValue('드론 배터리')
     await vi.waitFor(() => expect(field(wrapper, '무게 (1개) kg').element.value).toBe(''))
     await button(wrapper, '저장').trigger('click')
     await flushPromises()
