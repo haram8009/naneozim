@@ -526,6 +526,47 @@ describe('공용 짐 수정 · 구매 지출 있음', () => {
     expect(wrapper.text()).toContain('지우려면 등록한 사람이나 방장에게 말해 주세요.')
   })
 
+  it('연결이 끊겨 등록한 사람을 못 부르면 토스트 없이 이름 없이 알린다', async () => {
+    purchased(false, () => HttpResponse.error())
+    const { wrapper } = await open()
+    expect(wrapper.text()).toContain('지우려면 등록한 사람이나 방장에게 말해 주세요.')
+    expect(
+      wrapper.find('[role="status"]').exists() && wrapper.get('[role="status"]').text(),
+    ).toBeFalsy()
+  })
+
+  it('등록한 사람을 불러오는 동안은 안내를 비우고 삭제를 잠근다', async () => {
+    const answer = deferred()
+    purchased(true)
+    server.use(
+      http.get('*/api/trips/:tripId/expenses/:expenseId', async () => {
+        await answer.promise
+        return registeredBy(2)()
+      }),
+    )
+    const { wrapper } = await open()
+    expect(button(wrapper, '공용 짐 삭제')!.attributes('disabled')).toBeDefined()
+    answer.resolve()
+    await flushPromises()
+    expect(button(wrapper, '공용 짐 삭제')!.attributes('disabled')).toBeUndefined()
+  })
+
+  it('다른 멤버도 등록한 사람을 불러온 뒤에 안내를 보인다', async () => {
+    const answer = deferred()
+    purchased(false)
+    server.use(
+      http.get('*/api/trips/:tripId/expenses/:expenseId', async () => {
+        await answer.promise
+        return registeredBy(2)()
+      }),
+    )
+    const { wrapper } = await open()
+    expect(wrapper.text()).not.toContain('등록한 사람이나 방장')
+    answer.resolve()
+    await flushPromises()
+    expect(wrapper.text()).toContain('지우려면 하람 님이나 방장에게 말해 주세요.')
+  })
+
   it('등록한 사람을 부르다 로그인이 끊겼으면 로그인으로 보낸다', async () => {
     vi.mocked(goToLogin).mockClear()
     purchased(false, () =>

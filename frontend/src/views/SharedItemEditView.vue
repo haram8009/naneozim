@@ -60,13 +60,18 @@ const deleteButton = useTemplateRef('delete-button')
 const purchase = computed(() => item.value?.purchaseExpense ?? null)
 /** 구매 지출이 있고 지울 수 없는 멤버면 삭제를 잠근다(NT49). 서버도 거부한다. */
 const deleteLocked = computed(() => !!purchase.value && !purchase.value.canDelete)
+/** 잠금 이유는 등록한 사람을 불러온 뒤(못 불렀으면 이름 없이) 보인다. */
+const showLockedReason = computed(() => deleteLocked.value && !registrantLoading.value)
 /** 구매 지출을 등록한 사람의 이름. 불러오기 전이나 못 불렀으면 null. */
 const registrantName = ref<string | null>(null)
+/** 등록한 사람을 불러오는 중. 그동안은 이름 없는 문장을 보였다 바꾸지 않게 안내를 비우고 삭제를 잠근다. */
+const registrantLoading = ref(false)
 
 watch(
   () => purchase.value?.expenseId,
   async (expenseId) => {
     registrantName.value = null
+    registrantLoading.value = expenseId !== undefined
     if (expenseId === undefined) return
     try {
       const expense = await call(
@@ -81,8 +86,12 @@ watch(
       // 지출이 없거나 서버가 답하지 못하면 이름 없이 '등록한 사람'으로 알린다(log 12/14).
       // 로그인 끊김 같은 다른 오류는 공통 처리로 넘긴다.
       const quiet =
-        !(error instanceof ApiError) || error.code === 'EXPENSE_NOT_FOUND' || error.status >= 500
+        !(error instanceof ApiError) ||
+        error.code === 'EXPENSE_NOT_FOUND' ||
+        error.code === 'INTERNAL_ERROR'
       if (!quiet && isCurrent()) handleError(error)
+    } finally {
+      if (purchase.value?.expenseId === expenseId) registrantLoading.value = false
     }
   },
 )
@@ -278,8 +287,8 @@ const deleteLockedId = useId()
           ref="delete-button"
           type="button"
           class="h-13 flex-1 rounded-md bg-surface text-16 font-bold text-ink disabled:opacity-50"
-          :disabled="saving || deleteLocked"
-          :aria-describedby="deleteLocked ? deleteLockedId : undefined"
+          :disabled="saving || deleteLocked || registrantLoading"
+          :aria-describedby="showLockedReason ? deleteLockedId : undefined"
           @click="confirmingDelete = true"
         >
           공용 짐 삭제
@@ -294,7 +303,7 @@ const deleteLockedId = useId()
         </button>
       </div>
       <p
-        v-if="deleteLocked"
+        v-if="showLockedReason"
         :id="deleteLockedId"
         tabindex="-1"
         class="text-center text-14 break-keep text-muted"

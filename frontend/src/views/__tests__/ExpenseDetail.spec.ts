@@ -507,7 +507,7 @@ describe('경비에서 지출 보기로 연 경비', () => {
     await dialog(w, '지출 상세')!.trigger('keydown', { key: 'Escape' })
     await flushPromises()
     expect(dialog(w, '지출 상세')).toBeUndefined()
-    expect(document.activeElement?.hasAttribute('data-add-expense')).toBe(true)
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('지출 추가')
   })
 
   it('그사이 지워진 지출이면 열지 않고 서버 문구를 띄운다', async () => {
