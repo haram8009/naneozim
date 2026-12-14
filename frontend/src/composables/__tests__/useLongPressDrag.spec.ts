@@ -176,4 +176,32 @@ describe('useLongPressDrag', () => {
     row.dispatchEvent(menu)
     expect(menu.defaultPrevented).toBe(true)
   })
+
+  it('누르는 동안 링크 끌기가 시작되지 않게 막는다', () => {
+    const { drag } = setup()
+    press(drag)
+    const start = new Event('dragstart', { bubbles: true, cancelable: true })
+    row.querySelector('a')!.dispatchEvent(start)
+    expect(start.defaultPrevented).toBe(true)
+  })
+
+  it('든 뒤 브라우저가 누르기를 취소하면 놓지 않고 내려놓는다', () => {
+    const { drag, onDrop } = setup()
+    press(drag)
+    vi.advanceTimersByTime(LONG_PRESS_MS)
+    pointAtZone = true
+    pointer('pointermove', window, 50, 200)
+    pointer('pointercancel', window, 50, 200)
+    pointer('pointerup', window, 50, 200)
+    expect(onDrop).not.toHaveBeenCalled()
+    expect(drag.dragging.value).toBeNull()
+  })
+
+  it('화면을 떠나면 누르던 것을 풀어 나중에 들지 않는다', () => {
+    const { drag } = setup()
+    press(drag)
+    scope.stop()
+    vi.advanceTimersByTime(LONG_PRESS_MS)
+    expect(drag.dragging.value).toBeNull()
+  })
 })

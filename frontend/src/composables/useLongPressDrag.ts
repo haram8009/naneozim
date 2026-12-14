@@ -9,7 +9,7 @@ export const MOVE_TOLERANCE_PX = 8
  * 줄을 꾹 눌러 들고, 손가락 아래 `data-drop-location` 칸에 놓는다(S19, log 12/03 '내 짐 흐름 방향').
  * - 0.5초 안에 움직이거나 손을 떼면 들지 않는다. 짧은 누르기는 그대로 짐 수정을 연다.
  * - 버튼(체크 상자, '기내로')에서 시작한 누르기는 들지 않는다.
- * - 끄는 동안 화면 스크롤과 길게 누르기 메뉴를 막고, 손을 뗀 뒤 따라오는 누르기가 링크를 열지 않게 한다.
+ * - 누르는 동안 길게 누르기 메뉴와 링크 끌기를, 끄는 동안 화면 스크롤을 막고, 손을 뗀 뒤 따라오는 누르기가 링크를 열지 않게 한다.
  * - 칸 밖에서 손을 떼거나 Esc를 누르면 놓지 않는다.
  * `hitTest`는 손가락 아래 요소를 찾는다. 기본은 `document.elementFromPoint`.
  */
@@ -36,6 +36,7 @@ export function useLongPressDrag<K, T extends string>(options: {
     window.removeEventListener('keydown', onKey)
     window.removeEventListener('touchmove', preventDefault)
     window.removeEventListener('contextmenu', preventDefault, true)
+    window.removeEventListener('dragstart', preventDefault, true)
   }
 
   function press(key: K, event: PointerEvent) {
@@ -47,6 +48,8 @@ export function useLongPressDrag<K, T extends string>(options: {
     window.addEventListener('pointerup', onUp)
     window.addEventListener('pointercancel', reset)
     window.addEventListener('contextmenu', preventDefault, true)
+    // 줄 안 링크를 누른 채 움직이면 브라우저가 링크 끌기를 시작하고 pointercancel을 보내 들린 짐이 풀린다.
+    window.addEventListener('dragstart', preventDefault, true)
     timer = setTimeout(lift, LONG_PRESS_MS)
   }
 
