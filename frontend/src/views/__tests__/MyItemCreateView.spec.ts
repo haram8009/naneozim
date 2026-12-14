@@ -9,6 +9,7 @@ import { createAppRouter } from '@/router'
 import { PREVIEW_DELAY_MS } from '@/composables/useCarriagePreview'
 import { mockCarriagePreview, mockMyItems } from '@/mocks/handlers'
 import { server } from '@/mocks/server'
+import { setStepper, stepperValue } from '@/__tests__/stepper'
 import { goToLogin } from '@/router/goToLogin'
 
 type ErrorCode = components['schemas']['ErrorCode']
@@ -81,7 +82,7 @@ describe('내 짐 추가', () => {
     )
     await flushPromises()
     expect(field(wrapper, '이름').element.value).toBe('')
-    expect(field(wrapper, '수량').element.value).toBe('1')
+    expect(stepperValue(wrapper)).toBe('1')
     expect(field(wrapper, '무게 (1개) kg').element.value).toBe('')
     expect(radio(wrapper, '개인').element.checked).toBe(true)
     expect(['기내', '위탁', '몸에 지님'].some((l) => radio(wrapper, l).element.checked)).toBe(false)
@@ -102,7 +103,7 @@ describe('내 짐 추가', () => {
     const { wrapper } = await open()
     await field(wrapper, '이름').setValue('여행자 보험 증서')
     await field(wrapper, '무게 (1개) kg').setValue('0.05')
-    await field(wrapper, '수량').setValue('2')
+    await setStepper(wrapper, 2)
     await radio(wrapper, '필수').setValue(true)
     await radio(wrapper, '몸에 지님').setValue(true)
     await button(wrapper, '추가').trigger('click')
@@ -299,7 +300,7 @@ describe('내 짐 추가 · 예상 무게와 반입 안내', () => {
   it('NT20 합계는 무게 × 수량이다', async () => {
     const { wrapper } = await open()
     await field(wrapper, '무게 (1개) kg').setValue('0.3')
-    await field(wrapper, '수량').setValue('2')
+    await setStepper(wrapper, 2)
     expect(wrapper.text()).toContain('합계 0.6 kg')
   })
 

@@ -91,7 +91,7 @@ const changes = computed<Omit<UpdateItemRequest, 'version'>>(() => {
   const weightG = gramsFromKgInput(weightKg)
   return {
     ...(name.trim() !== before.name && { name: name.trim() }),
-    ...(quantity !== before.quantity && quantity !== '' && { quantity }),
+    ...(quantity !== before.quantity && { quantity }),
     ...(weightG !== null && weightG !== before.weightG && !estimated.value && { weightG }),
     ...(category !== before.category && { category }),
     ...(location !== before.location && location !== null && { location }),

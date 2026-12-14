@@ -15,7 +15,6 @@ describe('isValidItemForm', () => {
   })
 
   it('수량이 비었거나 1보다 작거나 정수가 아니면 틀리다', () => {
-    expect(isValidItemForm({ ...valid, quantity: '' })).toBe(false)
     expect(isValidItemForm({ ...valid, quantity: 0 })).toBe(false)
     expect(isValidItemForm({ ...valid, quantity: 1.5 })).toBe(false)
   })
