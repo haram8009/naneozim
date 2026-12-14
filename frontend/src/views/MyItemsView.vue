@@ -201,7 +201,11 @@ const { dragging, over, press } = useLongPressDrag<number, Location>({
   canStart: (id) => {
     const entry = entryOf(id)
     return (
-      movingId.value === null && !!entry && !!myItems.value && !!dropTargets(entry, myItems.value)
+      movingId.value === null &&
+      !confirming.value &&
+      !!entry &&
+      !!myItems.value &&
+      !!dropTargets(entry, myItems.value)
     )
   },
   // 지금 칸에 놓으면 옮기지 않는다. 그사이 짐이 사라졌으면 놓지 않는다.
@@ -250,11 +254,12 @@ const sections = computed<
 
 <template>
   <main class="flex flex-col gap-6 px-5 pt-4 pb-6" :inert="reviewing">
-    <!-- 끄는 동안은 위쪽 대신 놓을 곳 세 칸. 목록을 내려 본 채로 들어도 보이게 위에 붙인다. -->
+    <!-- 끄는 동안은 위쪽 대신 놓을 곳 세 칸. 목록을 내려 본 채로 들어도 보이게 위에 붙인다.
+         든 사이 다시 불러 짐이 빠지면 칸이 없어지므로 위쪽도 targets 하나로 되돌린다. -->
     <div v-if="targets" class="sticky top-0 z-20 -mx-5 -mt-1 bg-paper px-5 pt-1 pb-2">
       <DropDock :targets="targets" :active="over" />
     </div>
-    <div v-if="dragging === null" class="flex items-center justify-between gap-3">
+    <div v-if="!targets" class="flex items-center justify-between gap-3">
       <h1 class="text-26 font-bold text-ink">내 짐</h1>
       <RouterLink
         :to="{ name: 'my-item-create', params: { tripId: route.params.tripId } }"
@@ -265,7 +270,7 @@ const sections = computed<
         추가
       </RouterLink>
     </div>
-    <template v-if="myItems && dragging === null">
+    <template v-if="myItems && !targets">
       <section aria-labelledby="packing-progress" class="flex flex-col gap-2">
         <p id="packing-progress" class="text-14 text-muted">
           챙긴 짐<template v-if="progress.total > 0"> · {{ progress.percent }}%</template>
@@ -284,7 +289,7 @@ const sections = computed<
       <MyBagCard :trip-id="tripId" :baggage="myItems.baggage" :bag="myItems.bag" />
     </template>
     <!-- 목록 바로 위. 오른쪽에 종류별/가방별 칩(log 12/04 '내 짐 보기 바꾸는 자리'). -->
-    <div v-if="myItems && dragging === null" class="flex items-center justify-between gap-3">
+    <div v-if="myItems && !targets" class="flex items-center justify-between gap-3">
       <p class="text-16 font-bold text-ink">짐 {{ myItems.items.length }}개</p>
       <MyItemsViewSwitch v-model="view" />
     </div>

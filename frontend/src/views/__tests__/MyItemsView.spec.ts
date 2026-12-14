@@ -887,6 +887,56 @@ describe('내 짐 · 꾹 눌러 끌어 옮기기', () => {
     expect(wrapper.find('h1').text()).toBe('내 짐')
   })
 
+  it('위탁 불가 짐도 위탁 칸에 놓으면 옮기고 줄에 경고가 남는다', async () => {
+    const inCabin = batteryInChecked()
+    inCabin.items[5]!.item.location = 'CABIN'
+    const gets = countMyItems(() => (gets.value === 1 ? inCabin : batteryInChecked()))
+    const patches = patchesTo()
+    const { wrapper } = await open()
+    await lift(wrapper, '보조배터리 10000mAh')
+    await dropOn('CHECKED')
+    expect(patches).toEqual([{ itemId: '201', body: { version: 0, location: 'CHECKED' } }])
+    expect(row(wrapper, '보조배터리 10000mAh')!.text()).toContain('위탁에 넣을 수 없어요')
+  })
+
+  it('든 사이 다시 부른 응답에서 짐이 빠지면 위쪽 요약이 돌아온다', async () => {
+    myItemsAre(batteryInChecked())
+    const { wrapper } = await open()
+    await lift(wrapper, '보조배터리 10000mAh')
+    const body = batteryInChecked()
+    body.items.splice(5, 1)
+    myItemsAre(body)
+    document.dispatchEvent(new Event('visibilitychange'))
+    await flushPromises()
+    expect(wrapper.find('[data-drop-location]').exists()).toBe(false)
+    expect(wrapper.find('h1').text()).toBe('내 짐')
+    expect(wrapper.findComponent(ProgressBar).exists()).toBe(true)
+    await dropOn(null)
+  })
+
+  it('확정 취소 요청 중에는 꾹 눌러도 들지 않는다', async () => {
+    const body = batteryInChecked()
+    body.confirmedAt = '2026-12-14T01:00:00Z'
+    myItemsAre(body)
+    let finish = () => {}
+    server.use(
+      http.delete(
+        '*/api/trips/:tripId/me/confirmation',
+        () =>
+          new Promise<Response>((resolve) => {
+            finish = () => resolve(new HttpResponse(null, { status: 204 }))
+          }),
+      ),
+    )
+    const { wrapper } = await open()
+    await button(wrapper, '확정 취소').trigger('click')
+    await lift(wrapper, '보조배터리 10000mAh')
+    expect(wrapper.find('[data-drop-location]').exists()).toBe(false)
+    await dropOn(null)
+    finish()
+    await flushPromises()
+  })
+
   it('지금 칸에 놓으면 옮기지 않는다', async () => {
     myItemsAre(batteryInChecked())
     const patches = patchesTo()
