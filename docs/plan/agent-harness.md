@@ -132,7 +132,7 @@ backend/README.md                     쓰는 법
 
 | 종류 | 이름 | 하는 일 |
 |---|---|---|
-| hook | `hooks/fe-guard.mjs` | Node로 돈다. `src/api/schema.d.ts`·`public/mockServiceWorker.js`·`pnpm-lock.yaml` 직접 편집, `package-lock.json`·`yarn.lock`, npm·yarn 의존성 명령, `frontend/src`의 `.vue`·`.ts`에 색·간격 직접 값(`-[#…]`, `-[13px]`, `#hex`, `rgb()`)을 막는다. 테스트·mocks·`.css`는 보지 않는다 |
+| hook | `hooks/fe-guard.mjs` | Node로 돈다. `src/api/schema.d.ts`·`msw/mockServiceWorker.js`·`pnpm-lock.yaml` 직접 편집, `package-lock.json`·`yarn.lock`, npm·yarn 의존성 명령, `frontend/src`의 `.vue`·`.ts`에 색·간격 직접 값(`-[#…]`, `-[13px]`, `#hex`, `rgb()`)을 막는다. 테스트·mocks·`.css`는 보지 않는다 |
 | 에이전트 | `fe-reviewer-contract` | 생성 타입 사용, 명세 operation과 호출, `code` 분기·409 `latest`·중복 요청, 5초 폴링, MSW 가짜 응답과 오류 테스트 |
 | 에이전트 | `fe-reviewer-ui` | `[확정]` 화면만 구현, 인수 조건과 화면 상태, 디자인 토큰, 해요체·GLOSSARY, 접근성·모바일, 화면 상태 테스트 |
 

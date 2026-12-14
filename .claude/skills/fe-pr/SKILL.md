@@ -11,7 +11,7 @@ description: naneozim 프론트 작업의 PR 초안을 만들고 멈춘다. 줄 
 
 ```bash
 git fetch origin
-git diff --stat origin/main...HEAD -- . ':!frontend/src/api/schema.d.ts' ':!frontend/pnpm-lock.yaml' ':!frontend/public/mockServiceWorker.js'
+git diff --stat origin/main...HEAD -- . ':!frontend/src/api/schema.d.ts' ':!frontend/pnpm-lock.yaml' ':!frontend/msw/mockServiceWorker.js'
 ```
 
 - 바뀐 줄이 400줄을 넘으면(잠금 파일·MSW 워커 제외) 멈추고 나눌 곳을 제안한다.
