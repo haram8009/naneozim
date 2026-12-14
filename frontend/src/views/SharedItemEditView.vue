@@ -274,9 +274,13 @@ async function submitPurchase(fields: ExpenseFields) {
     if (!isCurrent()) return
     const latest = itemConflictLatest(error)
     if (error instanceof ApiError && latest) {
-      // 짐이 바뀌어 보내지 않았다(NT64). 최신 짐으로 채우고, 다른 요청이라 새 멱등키로 다시 보낸다.
+      // 짐이 바뀌어 보내지 않았다(NT64). 최신 짐으로 채우되 보내지 않은 내 수정은 남긴다.
       toast.show(error.message)
-      fill(latest)
+      refill(latest)
+      if (home.value) {
+        const items = home.value.sharedItems.map((it) => (it.id === latest.id ? latest : it))
+        home.value = { ...home.value, sharedItems: items }
+      }
       // 그사이 누가 먼저 샀으면 시트를 닫는다. 아니면 다른 요청이라 새 멱등키로 다시 보낸다.
       if (latest.purchaseExpense) await closePurchase()
       else purchasing.value = newIdempotencyKey()

@@ -990,12 +990,15 @@ describe('공용 짐 수정 · 샀어요', () => {
         ),
     ])
     const { wrapper } = await open()
+    await field(wrapper, '무게 (kg)').setValue('0.8')
     await purchaseLink(wrapper)!.trigger('click')
     await enterAmount(wrapper, '20000')
     await button(wrapper, '지출 등록')!.trigger('click')
     await flushPromises()
     expect(wrapper.get('[role="status"]').text()).toBe('다른 멤버가 먼저 바꿨어요.')
     expect(field(wrapper, '무엇을 가져가나요?').element.value).toBe('고데기')
+    // 보내지 않은 내 수정은 남긴다(log 12/14 '샀어요로 등록한 뒤').
+    expect(field(wrapper, '무게 (kg)').element.value).toBe('0.8')
     expect(sheet(wrapper)).toBeDefined()
     await button(wrapper, '지출 등록')!.trigger('click')
     await flushPromises()
