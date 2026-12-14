@@ -58,6 +58,6 @@ describe('Stepper', () => {
     await button(wrapper, '하나 늘리기').trigger('click')
 
     expect(wrapper.vm.quantity).toBe(1000)
-    expect(button(wrapper, '하나 늘리기').attributes('disabled')).toBeUndefined()
+    expect(button(wrapper, '하나 늘리기').attributes('aria-disabled')).not.toBe('true')
   })
 })
