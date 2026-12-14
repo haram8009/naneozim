@@ -73,7 +73,7 @@ CI를 거치고, 프론트가 쓰는 필드를 지우거나 바꾸면 그 PR에�
 
 Vitest에서도 같은 핸들러를 사용합니다. 개별 테스트에서는 `server.use(...)`로
 401 등의 응답을 지정할 수 있고, 테스트가 끝나면 기본 응답으로 복원됩니다.
-MSW 버전을 올린 뒤에는 `pnpm exec msw init public --save`로 워커도 갱신합니다.
+MSW 버전을 올린 뒤에는 `pnpm exec msw init msw --save`로 워커도 갱신합니다. 워커는 운영 빌드에 들어가지 않게 `public/`이 아니라 `msw/`에 두고, 개발 서버만 `/mockServiceWorker.js`로 내려 줍니다(`vite.config.ts`).
 
 ## Storybook과 CI
 

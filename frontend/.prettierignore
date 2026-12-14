@@ -3,5 +3,5 @@ dist/
 coverage/
 pnpm-lock.yaml
 storybook-static/
-public/mockServiceWorker.js
+msw/mockServiceWorker.js
 src/api/schema.d.ts
