@@ -348,12 +348,19 @@ describe('공용 짐 삭제', () => {
  * 헤어드라이어(4)에 시온이 산 30,000원 구매 지출(9)을 붙인다.
  * 등록한 사람은 결제자와 다른 하람(2)이다(log 12/02 '구매 금액 입력의 결제자').
  */
-function purchased(canDelete: boolean, expense: () => Response = registeredBy(2)) {
+function purchased(
+  canDelete: boolean,
+  expense: () => Response = registeredBy(2),
+  change: (item: Item) => Partial<Item> = () => ({}),
+  amountWon = 30000,
+) {
   homeIs((home) => {
+    const item = home.sharedItems[3]!
     home.sharedItems[3] = {
-      ...home.sharedItems[3]!,
+      ...item,
       needsPurchase: true,
-      purchaseExpense: { expenseId: 9, payerName: '시온', amountWon: 30000, canDelete },
+      purchaseExpense: { expenseId: 9, payerName: '시온', amountWon, canDelete },
+      ...change(item),
     }
   })
   server.use(http.get('*/api/trips/:tripId/expenses/:expenseId', expense))
@@ -821,6 +828,12 @@ describe('공용 짐 삭제 · 구매 지출 있음', () => {
 
 type CreateExpenseRequest = components['schemas']['CreateExpenseRequest']
 
+/** 포커스가 간 요소의 글자. body면 빈 글자다. */
+function focusedText() {
+  const active = document.activeElement
+  return active && active !== document.body ? (active.textContent ?? '') : ''
+}
+
 /** 구매 지출 등록 요청을 모은다. answers가 있으면 n번째 요청에 그 응답을 준다. */
 function captureExpense(answers: (() => Response)[] = []) {
   const sent: { body: CreateExpenseRequest; key: string | null }[] = []
@@ -831,7 +844,7 @@ function captureExpense(answers: (() => Response)[] = []) {
       const answer = answers[sent.length - 1]
       if (answer) return answer()
       // 등록되면 홈에 구매 지출이 붙는다.
-      purchased(true)
+      purchased(true, registeredBy(1), () => ({}), body.amountWon)
       return HttpResponse.json(
         {
           id: 9,
@@ -920,7 +933,9 @@ describe('공용 짐 수정 · 샀어요', () => {
     ])
     expect(sent[0]!.key).toBeTruthy()
     expect(sheet(wrapper)).toBeUndefined()
-    expect(wrapper.text()).toContain('시온 님이 30,000원에 샀어요.')
+    expect(wrapper.text()).toContain('시온 님이 20,000원에 샀어요.')
+    // 연 링크는 사라졌으니 산 사람 안내로 포커스를 옮긴다.
+    expect(focusedText()).toContain('시온 님이 20,000원에 샀어요.')
     // 고치던 칸은 그대로 둔다.
     expect(field(wrapper, '무엇을 가져가나요?').element.value).toBe('드라이기')
   })
@@ -1013,7 +1028,7 @@ describe('공용 짐 수정 · 샀어요', () => {
     expect(wrapper.text()).toContain('시온 님이 30,000원에 샀어요.')
   })
 
-  it('Esc를 누르면 보내지 않고 닫는다', async () => {
+  it('Esc를 누르면 보내지 않고 닫고 샀어요로 포커스를 돌려준다', async () => {
     const sent = captureExpense()
     const { wrapper } = await open()
     await purchaseLink(wrapper)!.trigger('click')
@@ -1021,5 +1036,138 @@ describe('공용 짐 수정 · 샀어요', () => {
     await flushPromises()
     expect(sheet(wrapper)).toBeUndefined()
     expect(sent).toEqual([])
+    expect(document.activeElement).toBe(purchaseLink(wrapper)!.element)
+  })
+
+  it('먼저 산 사람이 있어 다시 불러도 남이 고친 칸은 최신 값으로, 내가 고친 칸만 남긴다', async () => {
+    captureExpense([
+      () => {
+        // 그사이 민지(3)가 담당을 가져가고 먼저 샀다.
+        purchased(false, registeredBy(3), () => ({ assigneeMemberId: 3, version: 4 }))
+        return HttpResponse.json(
+          {
+            code: 'PURCHASE_EXPENSE_EXISTS',
+            message: '이미 구매 지출이 있어요.',
+          } satisfies ErrorResponse,
+          { status: 409 },
+        )
+      },
+    ])
+    const bodies = capturePatch()
+    const { wrapper } = await open()
+    await field(wrapper, '무엇을 가져가나요?').setValue('드라이기')
+    await purchaseLink(wrapper)!.trigger('click')
+    await enterAmount(wrapper, '20000')
+    await button(wrapper, '지출 등록')!.trigger('click')
+    await flushPromises()
+    expect(focusedText()).toContain('시온 님이 30,000원에 샀어요.')
+    expect(assignee(wrapper, '민지').element.checked).toBe(true)
+    await button(wrapper, '저장하기')!.trigger('click')
+    await flushPromises()
+    expect(bodies).toEqual([{ version: 4, name: '드라이기' }])
+  })
+
+  it('짐 충돌의 최신 짐에 이미 구매 지출이 있으면 시트를 닫는다', async () => {
+    const latest: Item = {
+      ...mockTripHome(42).sharedItems[3]!,
+      version: 5,
+      needsPurchase: true,
+      purchaseExpense: { expenseId: 9, payerName: '하람', amountWon: 25000, canDelete: false },
+    }
+    captureExpense([
+      () =>
+        HttpResponse.json(
+          { code: 'ITEM_VERSION_CONFLICT', message: '다른 멤버가 먼저 바꿨어요.', latest },
+          { status: 409 },
+        ),
+    ])
+    const { wrapper } = await open()
+    await purchaseLink(wrapper)!.trigger('click')
+    await enterAmount(wrapper, '20000')
+    await button(wrapper, '지출 등록')!.trigger('click')
+    await flushPromises()
+    expect(sheet(wrapper)).toBeUndefined()
+    expect(wrapper.text()).toContain('하람 님이 25,000원에 샀어요.')
+  })
+
+  it('등록한 뒤 다시 부르지 못하면 등록 응답으로 지출 있음을 보인다', async () => {
+    const { wrapper } = await open()
+    server.use(http.get('*/api/trips/:tripId', () => HttpResponse.json(null, { status: 500 })))
+    captureExpense([
+      () =>
+        HttpResponse.json(
+          {
+            id: 9,
+            title: '헤어드라이어',
+            amountWon: 20000,
+            payerMemberId: 1,
+            shareMemberIds: [1, 2, 3, 4],
+            itemId: 4,
+            itemName: '헤어드라이어',
+            registeredByMemberId: 1,
+            canEdit: true,
+            version: 0,
+          } satisfies components['schemas']['ExpenseResponse'],
+          { status: 201 },
+        ),
+    ])
+    await purchaseLink(wrapper)!.trigger('click')
+    await enterAmount(wrapper, '20000')
+    await button(wrapper, '지출 등록')!.trigger('click')
+    await flushPromises()
+    expect(sheet(wrapper)).toBeUndefined()
+    expect(wrapper.text()).toContain('시온 님이 20,000원에 샀어요.')
+    expect(purchaseLink(wrapper)).toBeUndefined()
+  })
+
+  it('그사이 짐이 지워졌으면 토스트를 띄우고 홈으로 돌아간다', async () => {
+    captureExpense([
+      () =>
+        HttpResponse.json(
+          { code: 'ITEM_NOT_FOUND', message: '짐을 찾을 수 없어요.' } satisfies ErrorResponse,
+          { status: 404 },
+        ),
+    ])
+    const { router, wrapper } = await open()
+    await purchaseLink(wrapper)!.trigger('click')
+    await enterAmount(wrapper, '20000')
+    await button(wrapper, '지출 등록')!.trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[role="status"]').text()).toBe('짐을 찾을 수 없어요.')
+    expect(router.currentRoute.value.fullPath).toBe('/trips/42')
+  })
+
+  it('서버가 입력을 거부하면 서버 문구를 띄우고 시트를 둔다', async () => {
+    captureExpense([
+      () =>
+        HttpResponse.json(
+          { code: 'INVALID_INPUT', message: '금액을 확인해 주세요.' } satisfies ErrorResponse,
+          { status: 400 },
+        ),
+    ])
+    const { wrapper } = await open()
+    await purchaseLink(wrapper)!.trigger('click')
+    await enterAmount(wrapper, '20000')
+    await button(wrapper, '지출 등록')!.trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[role="status"]').text()).toBe('금액을 확인해 주세요.')
+    expect(sheet(wrapper)).toBeDefined()
+  })
+
+  it('등록하다 로그인이 끊겼으면 로그인으로 보낸다', async () => {
+    vi.mocked(goToLogin).mockClear()
+    captureExpense([
+      () =>
+        HttpResponse.json(
+          { code: 'UNAUTHENTICATED', message: '로그인이 필요해요.' } satisfies ErrorResponse,
+          { status: 401 },
+        ),
+    ])
+    const { wrapper } = await open()
+    await purchaseLink(wrapper)!.trigger('click')
+    await enterAmount(wrapper, '20000')
+    await button(wrapper, '지출 등록')!.trigger('click')
+    await flushPromises()
+    expect(goToLogin).toHaveBeenCalledWith('/trips/42/shared-items/4')
   })
 })

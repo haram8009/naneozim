@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useId } from 'vue'
+import { useId, useTemplateRef } from 'vue'
 import { RouterLink, type RouteLocationRaw } from 'vue-router'
 import type { components } from '@/api/schema'
 import { Segment, SegmentOption } from '@/components/ui/segment'
@@ -20,6 +20,14 @@ const props = defineProps<{
 }>()
 const needsPurchase = defineModel<boolean>({ required: true })
 const emit = defineEmits<{ purchase: [] }>()
+
+const purchaseButton = useTemplateRef('purchase-button')
+const fact = useTemplateRef('fact')
+/** 구매 금액 입력을 닫은 뒤 연 쪽이 포커스를 돌려준다. 등록돼 링크가 사라졌으면 산 사람 안내로 옮긴다. */
+defineExpose({
+  focusPurchase: () => purchaseButton.value?.focus(),
+  focusFact: () => fact.value?.focus(),
+})
 const id = useId()
 </script>
 
@@ -35,7 +43,7 @@ const id = useId()
       <SegmentOption :value="true">새로 사야 해요</SegmentOption>
     </Segment>
     <div v-if="props.purchaseExpense" class="flex flex-col gap-1">
-      <p class="text-14 font-bold text-ink">
+      <p ref="fact" tabindex="-1" class="text-14 font-bold text-ink">
         {{ props.purchaseExpense.payerName }} 님이
         {{ formatWon(props.purchaseExpense.amountWon) }}원에 샀어요.
       </p>
@@ -59,6 +67,7 @@ const id = useId()
     </p>
     <button
       v-if="!props.purchaseExpense && props.purchasable"
+      ref="purchase-button"
       type="button"
       class="-my-3 inline-flex min-h-11 items-center self-start text-14 font-bold text-brand"
       @click="emit('purchase')"
