@@ -38,8 +38,9 @@ function setup(canStart = true) {
   return { drag, onDrop }
 }
 
-function pointer(type: string, target: EventTarget, x = 10, y = 10) {
+function pointer(type: string, target: EventTarget, x = 10, y = 10, pointerId = 1) {
   const event = new PointerEvent(type, {
+    pointerId,
     clientX: x,
     clientY: y,
     button: 0,
@@ -203,5 +204,35 @@ describe('useLongPressDrag', () => {
     scope.stop()
     vi.advanceTimersByTime(LONG_PRESS_MS)
     expect(drag.dragging.value).toBeNull()
+  })
+
+  it('Esc로 내려놓은 뒤 손을 떼어도 따라오는 누르기가 짐 수정을 열지 않는다', () => {
+    const { drag } = setup()
+    press(drag)
+    vi.advanceTimersByTime(LONG_PRESS_MS)
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    pointer('pointerup', window)
+    const click = new MouseEvent('click', { bubbles: true, cancelable: true })
+    row.querySelector('a')!.dispatchEvent(click)
+    expect(click.defaultPrevented).toBe(true)
+  })
+
+  it('짐을 든 채 다른 손가락이 닿았다 떨어져도 처음 손가락만 따른다', () => {
+    const { drag, onDrop } = setup()
+    press(drag)
+    vi.advanceTimersByTime(LONG_PRESS_MS)
+    pointAtZone = true
+    pointer('pointermove', window, 50, 200, 2)
+    expect(drag.over.value).toBeNull()
+    pointer('pointerup', window, 50, 200, 2)
+    expect(onDrop).not.toHaveBeenCalled()
+    expect(drag.dragging.value).toBe(7)
+  })
+
+  it('들기 전 터치 이동은 막지 않아 목록을 스크롤할 수 있다', () => {
+    setup()
+    const move = new Event('touchmove', { cancelable: true })
+    window.dispatchEvent(move)
+    expect(move.defaultPrevented).toBe(false)
   })
 })
