@@ -792,6 +792,8 @@ describe('내 짐 · 목록 확정', () => {
   })
 })
 
+const HINT = '짐을 꾹 눌러 다른 가방으로 옮길 수 있어요'
+
 describe('내 짐 · 꾹 눌러 끌어 옮기기', () => {
   /** 손가락 아래 칸. null이면 칸 밖. */
   let pointed: string | null = null
@@ -800,6 +802,7 @@ describe('내 짐 · 꾹 눌러 끌어 옮기기', () => {
     pointed = null
     document.elementFromPoint = original
     vi.useRealTimers()
+    localStorage.clear()
   })
 
   function pointer(type: string) {
@@ -935,6 +938,32 @@ describe('내 짐 · 꾹 눌러 끌어 옮기기', () => {
     await dropOn(null)
     finish()
     await flushPromises()
+  })
+
+  it('가방별 보기에만 꾹 누르기 안내 줄이 있고 끄는 동안은 숨는다', async () => {
+    myItemsAre(batteryInChecked())
+    const { wrapper } = await open()
+    expect(wrapper.text()).not.toContain(HINT)
+    await chooseView(wrapper, '가방별')
+    expect(wrapper.text()).toContain(HINT)
+    await lift(wrapper, '보조배터리 10000mAh')
+    expect(wrapper.text()).not.toContain(HINT)
+    await dropOn(null)
+    expect(wrapper.text()).toContain(HINT)
+  })
+
+  it('한 번 끌어 옮기면 이 기기에서는 안내 줄을 다시 띄우지 않는다', async () => {
+    myItemsAre(batteryInChecked())
+    patchesTo()
+    const first = await open()
+    await chooseView(first.wrapper, '가방별')
+    await lift(first.wrapper, '보조배터리 10000mAh')
+    await dropOn('CABIN')
+    expect(first.wrapper.text()).not.toContain(HINT)
+    first.wrapper.unmount()
+    const again = await open()
+    await chooseView(again.wrapper, '가방별')
+    expect(again.wrapper.text()).not.toContain(HINT)
   })
 
   it('지금 칸에 놓으면 옮기지 않는다', async () => {
