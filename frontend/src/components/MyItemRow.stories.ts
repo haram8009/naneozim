@@ -55,3 +55,13 @@ export const IssueWithFix: Story = {
     issue: { text: '위탁에 넣을 수 없어요', tone: 'danger', fixTo: 'CABIN' },
   },
 }
+
+/** 꾹 눌러 든 줄: 제자리에서 기울고 그림자(Figma 1127:5648 '보조배터리' 줄) */
+export const Lifted: Story = {
+  args: {
+    tripId: 42,
+    item: { ...items[5]!, location: 'CHECKED' },
+    issue: { text: '위탁에 넣을 수 없어요', tone: 'danger', fixTo: 'CABIN' },
+    lifted: true,
+  },
+}

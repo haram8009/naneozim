@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import { LONG_PRESS_MS } from '@/composables/useLongPressDrag'
 import { createPinia } from 'pinia'
 import { createMemoryHistory } from 'vue-router'
 import { delay, http, HttpResponse } from 'msw'
@@ -787,6 +788,168 @@ describe('내 짐 · 목록 확정', () => {
     await button(wrapper, '확정 취소').trigger('click')
     await flushPromises()
     expect(calls).toEqual(['DELETE'])
+    expect(gets.value).toBe(2)
+  })
+})
+
+describe('내 짐 · 꾹 눌러 끌어 옮기기', () => {
+  /** 손가락 아래 칸. null이면 칸 밖. */
+  let pointed: string | null = null
+  const original = document.elementFromPoint
+  afterEach(() => {
+    pointed = null
+    document.elementFromPoint = original
+    vi.useRealTimers()
+  })
+
+  function pointer(type: string) {
+    window.dispatchEvent(
+      new PointerEvent(type, { clientX: 50, clientY: 50, button: 0, isPrimary: true }),
+    )
+  }
+
+  /** 짐 줄을 꾹 눌러 든다. 손을 떼지 않는다. */
+  async function lift(w: VueWrapper, name: string) {
+    document.elementFromPoint = () =>
+      pointed ? document.querySelector(`[data-drop-location="${pointed}"]`) : document.body
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    row(w, name)!
+      .get('a')
+      .element.dispatchEvent(
+        new PointerEvent('pointerdown', {
+          clientX: 50,
+          clientY: 50,
+          button: 0,
+          isPrimary: true,
+          bubbles: true,
+        }),
+      )
+    vi.advanceTimersByTime(LONG_PRESS_MS)
+    await flushPromises()
+  }
+
+  /** 든 짐을 location 칸 위로 옮겨 놓는다. */
+  async function dropOn(location: string | null) {
+    pointed = location
+    pointer('pointermove')
+    pointer('pointerup')
+    vi.runOnlyPendingTimers()
+    vi.useRealTimers()
+    await flushPromises()
+  }
+
+  function patchesTo() {
+    const patches: { itemId: string; body: UpdateItemRequest }[] = []
+    server.use(
+      http.patch('*/api/trips/:tripId/items/:itemId', async ({ request, params }) => {
+        patches.push({
+          itemId: String(params.itemId),
+          body: (await request.json()) as UpdateItemRequest,
+        })
+        return HttpResponse.json(mockMyItems().items[5]!.item)
+      }),
+    )
+    return patches
+  }
+
+  it('꾹 누르면 위쪽 요약 자리에 놓을 곳 세 칸이 뜨고 줄은 제자리에서 들린다', async () => {
+    myItemsAre(batteryInChecked())
+    const { wrapper } = await open()
+    await lift(wrapper, '보조배터리 10000mAh')
+    expect(wrapper.text()).toContain('어느 가방에 넣을까요?')
+    expect(wrapper.findAll('[data-drop-location]')).toHaveLength(3)
+    expect(wrapper.find('h1').exists()).toBe(false)
+    expect(wrapper.findComponent(ProgressBar).exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('종류별')
+    expect(row(wrapper, '보조배터리 10000mAh')!.attributes('data-lifted')).toBe('true')
+    await dropOn(null)
+  })
+
+  it('놓을 곳 칸마다 놓으면 바뀌는 것을 미리 보인다', async () => {
+    myItemsAre(batteryInChecked())
+    const { wrapper } = await open()
+    await lift(wrapper, '보조배터리 10000mAh')
+    const zones = wrapper.findAll('[data-drop-location]').map((zone) => zone.text())
+    expect(zones[1]).toContain('지금 여기')
+    expect(zones[2]).toContain('무게에서')
+    await dropOn(null)
+  })
+
+  it('칸에 놓으면 그 위치로 옮기고 다시 부른 뒤 놓을 곳 칸을 거둔다', async () => {
+    const gets = countMyItems(batteryInChecked)
+    const patches = patchesTo()
+    const { wrapper } = await open()
+    await lift(wrapper, '보조배터리 10000mAh')
+    await dropOn('CABIN')
+    expect(patches).toEqual([{ itemId: '201', body: { version: 0, location: 'CABIN' } }])
+    expect(gets.value).toBe(2)
+    expect(wrapper.find('[data-drop-location]').exists()).toBe(false)
+    expect(wrapper.find('h1').text()).toBe('내 짐')
+  })
+
+  it('지금 칸에 놓으면 옮기지 않는다', async () => {
+    myItemsAre(batteryInChecked())
+    const patches = patchesTo()
+    const { wrapper } = await open()
+    await lift(wrapper, '보조배터리 10000mAh')
+    await dropOn('CHECKED')
+    expect(patches).toEqual([])
+  })
+
+  it('칸 밖에 놓으면 옮기지 않고 위쪽 요약이 돌아온다', async () => {
+    myItemsAre(batteryInChecked())
+    const patches = patchesTo()
+    const { wrapper } = await open()
+    await lift(wrapper, '보조배터리 10000mAh')
+    await dropOn(null)
+    expect(patches).toEqual([])
+    expect(wrapper.findComponent(ProgressBar).exists()).toBe(true)
+  })
+
+  it('가방별 보기에서도 꾹 눌러 옮긴다', async () => {
+    myItemsAre(batteryInChecked())
+    const patches = patchesTo()
+    const { wrapper } = await open()
+    await chooseView(wrapper, '가방별')
+    await lift(wrapper, '보조배터리 10000mAh')
+    await dropOn('ON_BODY')
+    expect(patches).toEqual([{ itemId: '201', body: { version: 0, location: 'ON_BODY' } }])
+  })
+
+  it('NT23 확정한 뒤 끌면 옮기면 확정이 풀린다고 알린다', async () => {
+    const body = batteryInChecked()
+    body.confirmedAt = '2026-12-14T01:00:00Z'
+    myItemsAre(body)
+    const { wrapper } = await open()
+    await lift(wrapper, '보조배터리 10000mAh')
+    expect(wrapper.get('[data-drop-location="CABIN"]').text()).toContain('옮기면 확정이 풀려요')
+    await dropOn(null)
+  })
+
+  it('항공편 없음이면 꾹 눌러도 들지 않는다', async () => {
+    const body: MyItemsResponse = mockMyItems()
+    body.baggage = { noFlight: true, cabinAllowanceG: null, checkedAllowanceG: null, bagWeightG: 0 }
+    myItemsAre(body)
+    const { wrapper } = await open()
+    await lift(wrapper, '보조배터리 10000mAh')
+    expect(wrapper.find('[data-drop-location]').exists()).toBe(false)
+    await dropOn(null)
+  })
+
+  it('짐이 먼저 바뀌었으면 서버 문구를 토스트로 띄우고 다시 부른다', async () => {
+    const gets = countMyItems(batteryInChecked)
+    server.use(
+      http.patch('*/api/trips/:tripId/items/:itemId', () =>
+        HttpResponse.json(
+          { code: 'ITEM_VERSION_CONFLICT', message: '다른 멤버가 먼저 바꿨어요.' },
+          { status: 409 },
+        ),
+      ),
+    )
+    const { wrapper } = await open()
+    await lift(wrapper, '보조배터리 10000mAh')
+    await dropOn('CABIN')
+    expect(document.body.textContent).toContain('다른 멤버가 먼저 바꿨어요.')
     expect(gets.value).toBe(2)
   })
 })
