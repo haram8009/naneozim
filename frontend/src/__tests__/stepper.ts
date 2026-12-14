@@ -1,13 +1,17 @@
 import type { VueWrapper } from '@vue/test-utils'
 
-/** 이름표가 `label`인 Stepper 묶음. */
+/** 묶음 이름(aria-labelledby가 가리키는 글자)이 `label`인 Stepper. 없으면 undefined. */
+export function findStepper(w: VueWrapper, label = '수량') {
+  return w.findAll('[role="group"]').find((group) => {
+    const id = group.attributes('aria-labelledby')
+    return id !== undefined && w.find(`[id="${id}"]`).text() === label
+  })
+}
+
 function stepper(w: VueWrapper, label: string) {
-  const id = w
-    .findAll('span')
-    .find((s) => s.text() === label)
-    ?.attributes('id')
-  if (!id) throw new Error(`'${label}' 스테퍼가 없다.`)
-  return w.get(`[role="group"][aria-labelledby="${id}"]`)
+  const group = findStepper(w, label)
+  if (!group) throw new Error(`'${label}' 스테퍼가 없다.`)
+  return group
 }
 
 /** 스테퍼 가운데의 수(글자). */

@@ -8,6 +8,7 @@ import type { components } from '@/api/schema'
 import { createAppRouter } from '@/router'
 import { mockTripHome } from '@/mocks/handlers'
 import { server } from '@/mocks/server'
+import { findStepper } from '@/__tests__/stepper'
 import { goToLogin } from '@/router/goToLogin'
 
 type ErrorCode = components['schemas']['ErrorCode']
@@ -98,8 +99,8 @@ describe('공용 짐 추가', () => {
     expect(labels).not.toContain('수량')
     expect(labels).not.toContain('몸에 지님')
     expect(wrapper.text()).not.toContain('어떤 짐인가요?')
-    // 수량 스테퍼는 이름표가 label이 아니라 묶음(group)으로 찾는다.
-    expect(wrapper.find('[role="group"]').exists()).toBe(false)
+    // 수량 스테퍼는 이름표가 label이 아니라 묶음 이름으로 찾는다.
+    expect(findStepper(wrapper, '수량')).toBeUndefined()
   })
 
   it('이름만 넣으면 공용 짐으로 보내고 수량·무게·위치는 서버에 맡긴 뒤 홈으로 돌아간다', async () => {
