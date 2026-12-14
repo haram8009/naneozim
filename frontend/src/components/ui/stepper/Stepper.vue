@@ -1,0 +1,44 @@
+<script setup lang="ts">
+import { useId } from 'vue'
+
+/**
+ * 수를 하나씩 늘리고 줄이는 칸(Figma 내 짐 수정 · 개인 1122:8205의 '수량' Stepper, 132×54).
+ * 이름표 `label`을 위에 두고 묶음 이름으로 잇는다. `min`(기본 1)보다 작게 줄일 수 없고 위로는 상한이 없다
+ * (log '짐 입력 상한'). 바뀐 수는 화면 낭독기가 읽도록 알린다.
+ */
+const { label, min = 1 } = defineProps<{ label: string; min?: number }>()
+const model = defineModel<number>({ required: true })
+const labelId = useId()
+</script>
+
+<template>
+  <div class="flex flex-col gap-2">
+    <span :id="labelId" class="text-14 font-bold text-ink-2">{{ label }}</span>
+    <div
+      role="group"
+      :aria-labelledby="labelId"
+      class="flex h-13.5 w-33 items-center rounded-md bg-paper border-control"
+    >
+      <button
+        type="button"
+        aria-label="하나 줄이기"
+        :disabled="model <= min"
+        class="flex h-full w-11 items-center justify-center rounded-md text-20 text-ink focus-visible:outline-2 focus-visible:outline-brand disabled:text-line-strong"
+        @click="model = model - 1"
+      >
+        −
+      </button>
+      <output aria-live="polite" class="flex-1 text-center text-16 font-bold text-ink">
+        {{ model }}
+      </output>
+      <button
+        type="button"
+        aria-label="하나 늘리기"
+        class="flex h-full w-11 items-center justify-center rounded-md text-20 text-ink focus-visible:outline-2 focus-visible:outline-brand"
+        @click="model = model + 1"
+      >
+        +
+      </button>
+    </div>
+  </div>
+</template>
