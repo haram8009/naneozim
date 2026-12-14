@@ -24,7 +24,10 @@ afterEach(() => {
 })
 
 /** 경비 화면을 연다. 지출 상세 GET은 detail이 돌려주는 값(없으면 mockExpense)을 준다. */
-async function open(detail: (id: number) => Expense | Response | undefined = mockExpense) {
+async function open(
+  detail: (id: number) => Expense | Response | undefined = mockExpense,
+  path = '/trips/42/expenses',
+) {
   const lists: ExpenseListResponse[] = [mockExpenses()]
   const listCalls: number[] = []
   server.use(
@@ -40,12 +43,12 @@ async function open(detail: (id: number) => Expense | Response | undefined = moc
   )
   const router = createAppRouter(createMemoryHistory())
   wrapper = mount(App, { global: { plugins: [createPinia(), router] }, attachTo: document.body })
-  await router.push('/trips/42/expenses')
+  await router.push(path)
   await router.isReady()
   await flushPromises()
   /** 다음 경비 조회부터 줄 응답. */
   const next = (list: ExpenseListResponse) => lists.push(list)
-  return { w: wrapper, next, listCalls }
+  return { w: wrapper, next, listCalls, router }
 }
 
 /** 보이는 시트 중 제목이 title인 것. */
@@ -487,5 +490,37 @@ describe('지출 삭제', () => {
     await flushPromises()
     expect(w.find('[role="dialog"]').exists()).toBe(false)
     expect(listCalls.length).toBe(before + 1)
+  })
+})
+
+describe('경비에서 지출 보기로 연 경비', () => {
+  it('주소의 지출로 상세를 열고 주소에서 지출을 뺀다', async () => {
+    const { w, router } = await open(mockExpense, '/trips/42/expenses?expense=1')
+    const sheet = dialog(w, '지출 상세')!
+    expect(sheet).toBeDefined()
+    expect(field(w, '어디에 썼나요?').element.value).toBe('110V 어댑터')
+    expect(router.currentRoute.value.fullPath).toBe('/trips/42/expenses')
+  })
+
+  it('닫으면 머리글의 지출 추가로 포커스를 둔다', async () => {
+    const { w } = await open(mockExpense, '/trips/42/expenses?expense=1')
+    await dialog(w, '지출 상세')!.trigger('keydown', { key: 'Escape' })
+    await flushPromises()
+    expect(dialog(w, '지출 상세')).toBeUndefined()
+    expect(document.activeElement?.hasAttribute('data-add-expense')).toBe(true)
+  })
+
+  it('그사이 지워진 지출이면 열지 않고 서버 문구를 띄운다', async () => {
+    const { w, router } = await open(
+      () =>
+        HttpResponse.json(
+          { code: 'EXPENSE_NOT_FOUND', message: '지출을 찾을 수 없어요.' } satisfies ErrorResponse,
+          { status: 404 },
+        ),
+      '/trips/42/expenses?expense=1',
+    )
+    expect(dialog(w, '지출 상세')).toBeUndefined()
+    expect(w.get('[role="status"]').text()).toBe('지출을 찾을 수 없어요.')
+    expect(router.currentRoute.value.fullPath).toBe('/trips/42/expenses')
   })
 })

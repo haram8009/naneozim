@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { api, ApiError, call } from '@/api/client'
 import type { components } from '@/api/schema'
 import cart from '@/assets/icons/cart.svg'
@@ -36,8 +36,11 @@ import { formatWon, personOf } from '@/utils/settlement'
  * 지출 줄은 그 지출을 불러와 상세 시트를 연다(S12). 고치면 받아 둔 version을 싣고, 409면 `latest`로
  * 다시 채우고 시트 안에 알린다(NT73). 지우기는 확인 시트를 거친다(NT43). 이미 지워진 지출이면
  * 시트를 닫고 목록을 다시 부른다.
+ * 주소에 `?expense=<id>`가 있으면(공용 짐 수정의 '경비에서 지출 보기', log 12/13) 그 지출의 상세를 열고
+ * 주소에서 뺀다. 뒤로 가거나 다시 열어도 시트가 다시 뜨지 않게 하려고서다.
  */
 const route = useRoute()
+const router = useRouter()
 const tripId = computed(() => Number(route.params.tripId))
 const { expenses, members, me, reload } = useExpenses(tripId)
 const handleError = useTripErrorHandler()
@@ -125,9 +128,10 @@ async function add(fields: ExpenseFields) {
   }
 }
 
-async function openDetail(event: Event, expenseId: number) {
+/** 연 버튼이 없으면(주소로 연 경우) 닫힌 뒤 머리글의 '+ 지출'로 포커스를 돌려준다. */
+async function openDetail(from: HTMLElement | null, expenseId: number) {
   if (opening.value !== null || !members.value) return
-  opener = event.currentTarget as HTMLElement
+  opener = from
   opening.value = expenseId
   const trip = tripId.value
   try {
@@ -147,6 +151,17 @@ async function openDetail(event: Event, expenseId: number) {
     opening.value = null
   }
 }
+
+watch(
+  [() => route.query.expense, members],
+  ([expense, loaded]) => {
+    if (typeof expense !== 'string' || !loaded) return
+    void router.replace({ query: { ...route.query, expense: undefined } })
+    const expenseId = Number(expense)
+    if (Number.isInteger(expenseId) && expenseId > 0) void openDetail(null, expenseId)
+  },
+  { immediate: true },
+)
 
 /**
  * 권한이 바뀌어 거부되면(방장이 바뀐 뒤 등) 지출을 다시 불러 읽기 전용으로 바꾼다.
@@ -298,7 +313,7 @@ async function remove() {
               type="button"
               class="flex min-h-16 w-full items-center gap-3 py-3 text-left aria-busy:opacity-50"
               :aria-busy="opening === expense.id ? 'true' : undefined"
-              @click="openDetail($event, expense.id)"
+              @click="openDetail($event.currentTarget as HTMLElement, expense.id)"
             >
               <span class="flex size-11 shrink-0 items-center justify-center rounded-md bg-surface">
                 <AppIcon :src="expense.itemId === null ? receipt : cart" class="size-6 text-ink" />
