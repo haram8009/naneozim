@@ -3,7 +3,7 @@ import check from '@/assets/icons/check.svg'
 import AppIcon from '@/components/atoms/app-icon/AppIcon.vue'
 
 /**
- * 짐 줄 앞의 챙김 상자. label(짐 이름)을 주면 누를 수 있는 체크 상자가 되고 change로 바꿀 값을 알린다(S8).
+ * 체크 상자(짐 줄 앞의 챙김 상자, S8). label을 주면 그 이름의 누를 수 있는 체크 상자가 되고 change로 바꿀 값을 알린다.
  * label이 없으면 모양만 보인다(다른 멤버가 가져가는 공용 짐 자리).
  * 상자는 28px이고 누르는 영역은 44px이라 바깥 여백을 음수로 둬서 줄 배치는 그대로다.
  */

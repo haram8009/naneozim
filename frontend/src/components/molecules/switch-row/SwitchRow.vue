@@ -2,6 +2,7 @@
 import { useId } from 'vue'
 import lock from '@/assets/icons/lock.svg'
 import AppIcon from '@/components/atoms/app-icon/AppIcon.vue'
+import Switch from '@/components/atoms/switch/Switch.vue'
 
 /**
  * Figma `Controls/Switch row`(내 짐 수정 · 개인 1122:8205의 '동행자에게 공개').
@@ -29,15 +30,6 @@ const descriptionId = useId()
       <span :id="labelId" class="text-16 font-bold text-ink">{{ label }}</span>
       <span :id="descriptionId" class="text-14 break-keep text-muted">{{ description }}</span>
     </span>
-    <span
-      aria-hidden="true"
-      class="flex h-7 w-12 shrink-0 items-center rounded-pill p-0.75 transition-colors"
-      :class="on ? 'bg-brand' : 'bg-line-control'"
-    >
-      <span
-        class="size-5.5 rounded-pill bg-paper transition-transform motion-reduce:transition-none"
-        :class="{ 'translate-x-5': on }"
-      />
-    </span>
+    <Switch :on="on" />
   </button>
 </template>

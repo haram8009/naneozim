@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useId } from 'vue'
 import type { AssigneeOption } from '@/utils/assignee'
+import Radio from '@/components/atoms/radio/Radio.vue'
 import MemberAvatar from '@/components/organisms/member-avatar/MemberAvatar.vue'
 
 /** '누가 가져갈까요?' 라디오 묶음(Figma Assignee option, 1127:6500 · 1122:7344). 이름은 `labelledby`의 제목. */
@@ -38,22 +39,7 @@ const name = useId()
         <span class="truncate text-16 font-bold text-ink">{{ option.label }}</span>
         <span class="text-14 text-muted">{{ option.hint }}</span>
       </span>
-      <input
-        v-model="selected"
-        type="radio"
-        :name="name"
-        :value="option.memberId"
-        class="peer sr-only"
-      />
-      <span
-        aria-hidden="true"
-        class="flex size-5.5 shrink-0 items-center justify-center rounded-pill border-2 border-line-control peer-checked:border-brand peer-checked:bg-brand peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand"
-      >
-        <span
-          class="size-2 rounded-pill bg-paper"
-          :class="selected !== option.memberId && 'invisible'"
-        />
-      </span>
+      <Radio v-model="selected" :name="name" :value="option.memberId" />
     </label>
   </div>
 </template>

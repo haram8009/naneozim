@@ -4,7 +4,7 @@ import { RouterLink } from 'vue-router'
 import type { components } from '@/api/schema'
 import type { ItemIssue } from '@/utils/carriage'
 import { formatItemWeight, LOCATION_LABELS } from '@/utils/format'
-import ItemCheckBox from '@/components/organisms/item-check-box/ItemCheckBox.vue'
+import Checkbox from '@/components/atoms/checkbox/Checkbox.vue'
 
 type Item = components['schemas']['ItemResponse']
 
@@ -69,7 +69,7 @@ const sub = computed(() => {
     class="flex min-h-16 touch-callout-none items-center gap-3 py-2 select-none"
     :class="lifted && 'relative z-10 rotate-2 rounded-md bg-paper shadow-lifted'"
   >
-    <ItemCheckBox :checked="item.checked" :label="item.name" @change="emit('check', $event)" />
+    <Checkbox :checked="item.checked" :label="item.name" @change="emit('check', $event)" />
     <div class="relative flex min-h-11 min-w-0 flex-1 flex-col justify-center">
       <RouterLink
         :to="to"
