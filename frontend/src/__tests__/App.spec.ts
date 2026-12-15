@@ -137,7 +137,7 @@ describe('사이트 진입', () => {
     const splash = doc.querySelector('#app [data-testid="entry-splash"]')
 
     it('같은 로고를 보인다', () => {
-      expect(splash?.textContent?.trim()).toBe('나너짐')
+      expect(splash?.querySelector(':scope > p')?.textContent?.trim()).toBe('나너짐')
       expect(doc.querySelector('#app style')?.textContent).toMatch(/body\s*\{\s*margin:\s*0;/)
     })
 
@@ -153,11 +153,47 @@ describe('사이트 진입', () => {
       const [mark, ...strokes] = [...splash!.querySelectorAll('svg > *')]
       expect(rule('.entry-splash', 'background')).toBe(token('paper'))
       expect(rule('.entry-splash p', 'color')).toBe(token('ink'))
+      expect(/\.entry-splash-note\s*\{[^}]*color:\s*(#[0-9a-f]{6})/.exec(style)?.[1]).toBe(
+        token('muted'),
+      )
       expect(mark!.getAttribute('fill')?.toLowerCase()).toBe(token('brand'))
       expect(strokes.map((path) => path.getAttribute('stroke')?.toLowerCase())).toEqual([
         token('paper'),
         token('sky'),
       ])
+    })
+
+    it('JavaScript가 꺼져 있으면 켜 달라고 안내한다', () => {
+      expect(splash?.querySelector('noscript')?.textContent?.trim()).toBe(
+        'JavaScript를 켜야 쓸 수 있어요.',
+      )
+    })
+
+    it('홈 화면에 추가하면 브랜드 아이콘과 이름을 쓰고 브라우저로 연다', () => {
+      expect(doc.querySelector('head link[rel="manifest"]')?.getAttribute('href')).toBe(
+        '/manifest.webmanifest',
+      )
+      const manifest = JSON.parse(
+        readFileSync(join(process.cwd(), 'public/manifest.webmanifest'), 'utf8'),
+      )
+      expect(manifest).toMatchObject({
+        name: '나눠, 짐!',
+        short_name: '나너짐',
+        display: 'browser',
+        start_url: '/',
+        lang: 'ko',
+      })
+      expect(manifest.theme_color).toBe(
+        doc.querySelector('meta[name="theme-color"]')?.getAttribute('content'),
+      )
+      expect(manifest.icons.map((icon: { sizes: string }) => icon.sizes)).toEqual([
+        '192x192',
+        '512x512',
+      ])
+      for (const icon of manifest.icons as { src: string; sizes: string }[]) {
+        const png = readFileSync(join(process.cwd(), 'public', icon.src))
+        expect(`${png.readUInt32BE(16)}x${png.readUInt32BE(20)}`).toBe(icon.sizes)
+      }
     })
 
     it('글꼴 CSS를 기다리느라 로고를 늦게 그리지 않는다', () => {

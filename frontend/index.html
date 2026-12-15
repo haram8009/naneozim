@@ -9,6 +9,8 @@
     <link rel="icon" href="/favicon.ico" sizes="32x32" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <!-- 안드로이드 '홈 화면에 추가'의 아이콘과 이름. 누르면 평소처럼 브라우저로 연다(log 12/15) -->
+    <link rel="manifest" href="/manifest.webmanifest" />
     <!-- 카카오톡 등 링크 미리보기. __ORIGIN__은 nginx.conf가 요청한 주소로 바꾼다(미리보기 이미지는 절대 주소여야 한다) -->
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="나너짐" />
@@ -64,6 +66,13 @@
           letter-spacing: -0.02em;
           font-weight: 700;
         }
+        .entry-splash .entry-splash-note {
+          color: #646b76;
+          font-size: 1rem;
+          line-height: 1.5rem;
+          letter-spacing: normal;
+          font-weight: 400;
+        }
       </style>
       <div class="entry-splash" data-testid="entry-splash">
         <svg width="56" height="56" viewBox="0 0 32 32" fill="none" aria-hidden="true">
@@ -84,6 +93,7 @@
           />
         </svg>
         <p>나너짐</p>
+        <noscript><p class="entry-splash-note">JavaScript를 켜야 쓸 수 있어요.</p></noscript>
       </div>
     </div>
     <script type="module" src="/src/main.ts"></script>
