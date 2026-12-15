@@ -20,7 +20,7 @@ export const PREVIEW_DELAY_MS = 300
  */
 export function useCarriagePreview(
   tripId: Ref<number>,
-  query: () => { name: string; quantity: number | ''; excludeItemId?: number },
+  query: () => { name: string; quantity: number; excludeItemId?: number },
 ) {
   const preview = ref<CarriagePreview | null>(null)
   const handleError = useTripErrorHandler()
@@ -46,8 +46,7 @@ export function useCarriagePreview(
             path: { tripId: tripId.value },
             query: {
               name: trimmed,
-              ...(Number.isInteger(quantity) &&
-                Number(quantity) >= 1 && { quantity: Number(quantity) }),
+              quantity,
               ...(excludeItemId !== undefined && { excludeItemId }),
             },
           },

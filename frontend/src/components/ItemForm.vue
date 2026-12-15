@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import type { components } from '@/api/schema'
 import { Chip, ChipGroup } from '@/components/ui/chip-group'
 import { Field, FieldHint, FieldInput, FieldLabel } from '@/components/ui/field'
+import { Stepper } from '@/components/ui/stepper'
 import { formatKg, gramsFromKgInput } from '@/utils/format'
 import type { ItemFormValue } from '@/utils/itemForm'
 
@@ -47,12 +48,11 @@ watch(
   },
   { immediate: true },
 )
-/** 무게 × 수량. 둘 중 하나라도 비었거나 맞지 않으면 null. */
+/** 무게 × 수량. 무게가 비었거나 맞지 않으면 null. */
 const totalG = computed(() => {
   const weightG = gramsFromKgInput(form.value.weightKg)
-  const { quantity } = form.value
-  if (weightG === null || Number.isNaN(weightG) || !Number.isInteger(quantity)) return null
-  return weightG * Number(quantity)
+  if (weightG === null || Number.isNaN(weightG)) return null
+  return weightG * form.value.quantity
 })
 
 const locations = computed(() =>
@@ -103,10 +103,7 @@ const locations = computed(() =>
           }}<span v-if="props.weightEstimated" class="sr-only"> · 예상 무게</span>
         </FieldHint>
       </Field>
-      <Field v-if="!props.shared" class="w-24">
-        <FieldLabel>수량</FieldLabel>
-        <FieldInput v-model.number="form.quantity" type="number" min="1" inputmode="numeric" />
-      </Field>
+      <Stepper v-if="!props.shared" v-model="form.quantity" label="수량" />
     </div>
     <ChipGroup v-if="props.categories.length > 0" v-model="form.category" legend="어떤 짐인가요?">
       <Chip v-for="category in props.categories" :key="category" :value="category">
