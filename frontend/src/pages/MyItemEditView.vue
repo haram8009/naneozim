@@ -1,0 +1,215 @@
+<script setup lang="ts">
+import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
+import { useRouter } from 'vue-router'
+import { ApiError, api, call, itemConflictLatest } from '@/api/client'
+import type { components } from '@/api/schema'
+import CarriageNotice from '@/components/organisms/carriage-notice/CarriageNotice.vue'
+import ConfirmSheet from '@/components/organisms/confirm-sheet/ConfirmSheet.vue'
+import ItemForm, { type ItemFormValue } from '@/components/organisms/item-form/ItemForm.vue'
+import PageHeader from '@/components/molecules/page-header/PageHeader.vue'
+import { Button } from '@/components/atoms/button'
+import VisibilitySwitch from '@/components/organisms/visibility-switch/VisibilitySwitch.vue'
+import { useItemFormCarriage } from '@/composables/useCarriagePreview'
+import { useItemEditTarget } from '@/composables/useItemEditTarget'
+import { useMyItems } from '@/composables/useMyItems'
+import { useTripErrorHandler } from '@/composables/useTripErrorHandler'
+import { useToastStore } from '@/stores/useToastStore'
+import { emptyItemForm, isValidItemForm } from '@/utils/itemForm'
+import { gramsFromKgInput, kgInput } from '@/utils/format'
+import { withObjectParticle } from '@/utils/josa'
+
+type Item = components['schemas']['ItemResponse']
+type UpdateItemRequest = components['schemas']['UpdateItemRequest']
+
+/**
+ * 내 짐 수정 · 개인/필수(Figma 1122:8205 · 1122:8282)와 삭제 확인(1122:8561 · 1122:9019).
+ * 짐 하나를 주는 API가 없어 내 짐 응답에서 찾는다. 공용 짐은 공용 짐 수정에서 고친다.
+ * 미리보기로 예상 무게와 고른 위치의 반입 안내를 보인다. 개수 제한 합계에서는 이 짐을 뺀다(S19·S10).
+ * 개인 짐은 '동행자에게 공개'를 고친다. 필수로 바꾸면 공개 칸이 사라지고 보내지 않는다(S17).
+ */
+const router = useRouter()
+const toast = useToastStore()
+const handleError = useTripErrorHandler()
+
+const { target, tripId, isCurrent } = useItemEditTarget()
+const { myItems } = useMyItems(tripId)
+
+const item = ref<Item | null>(null)
+const form = ref<ItemFormValue>(emptyItemForm())
+const visible = ref(false)
+const saving = ref(false)
+const deleting = ref(false)
+const confirmingDelete = ref(false)
+const deleteButton = useTemplateRef('delete-button')
+const { estimatedG, estimated, notice } = useItemFormCarriage(tripId, form, {
+  excludeItemId: () => item.value?.id,
+  fillEmpty: () => item.value?.weightEstimated === true,
+})
+
+// 시트가 닫히면 포커스를 짐 삭제 버튼으로 돌려준다.
+watch(confirmingDelete, (open) => {
+  if (!open) void nextTick(() => deleteButton.value?.focus())
+})
+
+function fill(next: Item) {
+  item.value = next
+  estimatedG.value = next.weightEstimated ? next.weightG : null
+  form.value = {
+    name: next.name,
+    quantity: next.quantity,
+    weightKg: kgInput(next.weightG),
+    category: next.category,
+    location: next.location,
+  }
+  visible.value = next.visible ?? false
+}
+
+function backToList(message?: string) {
+  if (!isCurrent()) return
+  if (message) toast.show(message)
+  return router.replace({ name: 'my-items', params: { tripId: tripId.value } })
+}
+
+// 처음 한 번만 채운다. 새로고침(S8)이 붙어도 고치던 칸을 덮지 않는다(ADR 0005).
+watch(myItems, (response) => {
+  if (!response || item.value) return
+  const found = response.items.find(
+    ({ item: i }) => i.id === target.itemId && i.category !== 'SHARED',
+  )
+  if (found) fill(found.item)
+  else void backToList('짐을 찾을 수 없어요.')
+})
+
+/**
+ * 바꾼 칸만. 무게 칸이 비면 보내지 않는다(log 12/10 '짐 수정의 빈 무게 칸').
+ * 예상 무게 그대로면 보내지 않는다. 이름을 바꾸면 서버가 새 품목의 예상 무게로 바꾼다(log 12/10 '짐 이름 바꾸기').
+ */
+const changes = computed<Omit<UpdateItemRequest, 'version'>>(() => {
+  const before = item.value
+  if (!before) return {}
+  const { name, quantity, weightKg, category, location } = form.value
+  const weightG = gramsFromKgInput(weightKg)
+  return {
+    ...(name.trim() !== before.name && { name: name.trim() }),
+    ...(quantity !== before.quantity && { quantity }),
+    ...(weightG !== null && weightG !== before.weightG && !estimated.value && { weightG }),
+    ...(category !== before.category && { category }),
+    ...(location !== before.location && location !== null && { location }),
+    ...(category === 'PERSONAL' &&
+      visible.value !== (before.visible ?? false) && { visible: visible.value }),
+  }
+})
+
+const valid = computed(() => isValidItemForm(form.value))
+
+function handleItemError(error: unknown) {
+  if (!isCurrent()) return
+  const latest = itemConflictLatest(error)
+  if (error instanceof ApiError && latest) {
+    toast.show(error.message)
+    fill(latest)
+  } else if (error instanceof ApiError && error.code === 'ITEM_NOT_FOUND') {
+    void backToList(error.message)
+  } else {
+    handleError(error)
+  }
+}
+
+async function save() {
+  if (!isCurrent() || !item.value || !valid.value || saving.value) return
+  if (Object.keys(changes.value).length === 0) return backToList()
+  saving.value = true
+  try {
+    await call(
+      api.PATCH('/trips/{tripId}/items/{itemId}', {
+        params: { path: target },
+        body: { version: item.value.version, ...changes.value },
+      }),
+    )
+    await backToList()
+  } catch (error) {
+    handleItemError(error)
+  } finally {
+    saving.value = false
+  }
+}
+
+async function remove() {
+  if (!isCurrent() || !item.value || deleting.value) return
+  deleting.value = true
+  try {
+    await call(
+      api.DELETE('/trips/{tripId}/items/{itemId}', {
+        params: { path: target },
+      }),
+    )
+    await backToList()
+  } catch (error) {
+    confirmingDelete.value = false
+    handleItemError(error)
+  } finally {
+    deleting.value = false
+  }
+}
+
+const required = computed(() => item.value?.category === 'REQUIRED')
+/** 지금 고른 분류. 공개 칸은 개인일 때만 보인다. */
+const personal = computed(() => form.value.category === 'PERSONAL')
+const deleteBody = computed(() =>
+  required.value
+    ? ['모두의 필수 목록에서 사라져요.', '다른 멤버가 이미 체크했어도 함께 사라져요.']
+    : ['내 짐에서 사라져요. 목록을 확정했다면 확정이 풀려요.'],
+)
+</script>
+
+<template>
+  <PageHeader
+    title="짐 수정"
+    :back="{ name: 'my-items', params: { tripId } }"
+    :inert="confirmingDelete"
+  />
+  <main v-if="item" class="flex flex-col gap-6 px-5 pt-4 pb-safe-6" :inert="confirmingDelete">
+    <ItemForm
+      v-model="form"
+      :categories="['PERSONAL', 'REQUIRED']"
+      :weight-estimated="estimated"
+      :name-hint="
+        required
+          ? ['이름을 바꾸면 모두의 목록에서 바뀌어요.', '수량과 무게는 내 것만 바뀌어요.']
+          : undefined
+      "
+    >
+      <template #location>
+        <CarriageNotice :notice="notice" class="not-empty:mt-3" />
+      </template>
+    </ItemForm>
+    <VisibilitySwitch v-if="personal" v-model="visible" />
+    <div class="flex flex-col gap-3">
+      <Button :disabled="!valid || saving" @click="save">저장</Button>
+      <Button
+        ref="delete-button"
+        variant="ghost"
+        size="md"
+        :disabled="saving"
+        @click="confirmingDelete = true"
+      >
+        짐 삭제
+      </Button>
+      <p v-if="required" class="text-center text-12 text-muted">
+        개인으로 바꾸면 다른 멤버 목록에서 빠져요.
+      </p>
+      <p v-else-if="personal" class="text-center text-12 text-muted">
+        공개 여부만 바꾸면 확정은 유지돼요
+      </p>
+    </div>
+  </main>
+  <ConfirmSheet
+    v-if="item && confirmingDelete"
+    :title="`${withObjectParticle(item.name)} 지울까요?`"
+    :body="deleteBody"
+    confirm-label="지우기"
+    :busy="deleting"
+    @confirm="remove"
+    @cancel="confirmingDelete = false"
+  />
+</template>

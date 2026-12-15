@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { RouterView, useRoute } from 'vue-router'
-import AppToast from '@/components/AppToast.vue'
-import EntrySplash from '@/components/EntrySplash.vue'
+import AppToast from '@/components/molecules/app-toast/AppToast.vue'
+import EntrySplash from '@/components/organisms/entry-splash/EntrySplash.vue'
 import { useToastStore } from '@/stores/useToastStore'
 
 const toast = useToastStore()

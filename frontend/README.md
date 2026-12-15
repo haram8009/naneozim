@@ -112,7 +112,8 @@ Claude Code에서 `[FE]` 이슈 번호 하나로 계획부터 PR 초안까지 �
 
 ## 소스 구조
 
-- `src/views/`: 페이지 컴포넌트
+- `src/pages/`: 페이지 컴포넌트(테스트는 `src/pages/__tests__/`)
+- `src/components/`: `atoms/`·`molecules/`·`organisms/`, 컴포넌트마다 폴더에 이야기·테스트를 같이 둔다
 - `src/router/`: 라우팅, 현재 `/` 시작 화면
 - `src/stores/`: Pinia 스토어를 추가할 위치
 - `src/assets/main.css`: Tailwind와 공통 스타일
