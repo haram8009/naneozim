@@ -65,16 +65,17 @@ export const Placeholder: Story = {
 
 /**
  * Figma Input state=error: aria-invalid면 danger 테두리(이름 입력 · 중복 오류 1122:6435의 칸).
- * 그 화면의 빨간 안내 글은 칸 밖이라 여기 없다.
+ * 안내 글에 error를 주면 빨간 글자로 이유를 알린다.
  */
 export const Invalid: Story = {
   render: () => ({
-    components: { Field, FieldLabel, FieldInput },
+    components: { Field, FieldLabel, FieldInput, FieldHint },
     setup: () => ({ name: ref('시온') }),
     template: `
       <div class="p-5"><Field>
         <FieldLabel>이름</FieldLabel>
-        <FieldInput v-model="name" aria-invalid="true" />
+        <FieldInput v-model="name" aria-invalid="true" unit="2/10" />
+        <FieldHint error>이미 쓰고 있는 이름이에요</FieldHint>
       </Field></div>`,
   }),
 }

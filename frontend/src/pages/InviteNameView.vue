@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, useId, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { ApiError, api, call } from '@/api/client'
 import type { components } from '@/api/schema'
@@ -7,6 +7,7 @@ import chevronRight from '@/assets/icons/chevron-right.svg'
 import AppIcon from '@/components/atoms/app-icon/AppIcon.vue'
 import MemberChip from '@/components/organisms/member-chip/MemberChip.vue'
 import { Button } from '@/components/atoms/button'
+import { Field, FieldHint, FieldInput, FieldLabel } from '@/components/molecules/field'
 import { goToLogin } from '@/router/goToLogin'
 import { useToastStore } from '@/stores/useToastStore'
 
@@ -26,7 +27,6 @@ const DUPLICATE = '이미 쓰고 있는 이름이에요'
 const route = useRoute()
 const router = useRouter()
 const toast = useToastStore()
-const id = useId()
 const token = computed(() => String(route.params.token))
 
 const destination = ref<string | null>(null)
@@ -157,41 +157,21 @@ async function join() {
         <h1 class="pb-2 text-26 font-bold text-ink">
           {{ destination }} 여행에서<br />뭐라고 부를까요?
         </h1>
-        <div class="flex flex-col gap-2">
-          <label :for="`${id}-name`" class="text-14 font-bold text-ink">이름</label>
-          <div class="relative">
-            <input
-              :id="`${id}-name`"
-              v-model="name"
-              :maxlength="NAME_MAX"
-              autocomplete="off"
-              placeholder="예: 준호"
-              :aria-invalid="duplicate"
-              :aria-describedby="`${id}-hint ${id}-count`"
-              class="h-13.5 w-full rounded-md border px-4 pr-16 text-16 text-ink placeholder:text-muted focus:outline-none"
-              :class="
-                duplicate
-                  ? 'border-danger ring-4 ring-danger-bg'
-                  : 'border-line-control focus:border-brand'
-              "
-              @keydown.enter="submitOnEnter"
-            />
-            <span
-              :id="`${id}-count`"
-              class="absolute top-1/2 right-4 -translate-y-1/2 text-16 text-muted"
-            >
-              {{ trimmed.length }}/{{ NAME_MAX }}
-            </span>
-          </div>
-          <p
-            :id="`${id}-hint`"
-            class="text-12"
-            :class="duplicate ? 'text-danger' : 'text-muted'"
-            aria-live="polite"
-          >
+        <Field>
+          <FieldLabel>이름</FieldLabel>
+          <FieldInput
+            v-model="name"
+            :maxlength="NAME_MAX"
+            autocomplete="off"
+            placeholder="예: 준호"
+            :aria-invalid="duplicate"
+            :unit="`${trimmed.length}/${NAME_MAX}`"
+            @keydown.enter="submitOnEnter"
+          />
+          <FieldHint :error="duplicate" aria-live="polite">
             {{ duplicate ? DUPLICATE : '1~10자로 입력해 주세요.' }}
-          </p>
-        </div>
+          </FieldHint>
+        </Field>
         <section v-if="memberNames.length" class="flex flex-col gap-2 pt-4">
           <h2 class="text-14 text-muted">이미 참여한 사람</h2>
           <ul class="flex flex-wrap gap-2">
