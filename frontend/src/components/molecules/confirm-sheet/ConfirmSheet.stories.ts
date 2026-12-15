@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import ConfirmSheet from './ConfirmSheet.vue'
 
 const meta = {
-  title: 'Organisms/ConfirmSheet',
+  title: 'Molecules/ConfirmSheet',
   component: ConfirmSheet,
   args: { confirmLabel: '지우기' },
 } satisfies Meta<typeof ConfirmSheet>

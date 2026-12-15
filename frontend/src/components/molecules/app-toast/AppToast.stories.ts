@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import AppToast from './AppToast.vue'
-import ConfirmSheet from '@/components/organisms/confirm-sheet/ConfirmSheet.vue'
+import ConfirmSheet from '@/components/molecules/confirm-sheet/ConfirmSheet.vue'
 
 const meta = {
   title: 'Molecules/AppToast',
