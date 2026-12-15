@@ -64,6 +64,29 @@ describe('Sheet', () => {
     expect(submitted).toBe(1)
   })
 
+  it('id를 주면 제목 id를 그것으로 만들어, 안의 다른 요소도 제목을 이름으로 쓸 수 있다', () => {
+    const w = open(`
+      <Sheet id="assignee">
+        <SheetTitle>누가 가져갈까요?</SheetTitle>
+        <div role="radiogroup" aria-labelledby="assignee-title" />
+      </Sheet>`)
+
+    expect(w.get('[role="dialog"]').attributes('aria-labelledby')).toBe('assignee-title')
+    expect(w.get('#assignee-title').text()).toBe('누가 가져갈까요?')
+    w.unmount()
+  })
+
+  it('id를 주지 않으면 시트마다 다른 id를 만든다', () => {
+    const w = open(`
+      <Sheet><SheetTitle>하나</SheetTitle></Sheet>
+      <Sheet><SheetTitle>둘</SheetTitle></Sheet>`)
+    const [first, second] = w.findAll('[role="dialog"]').map((d) => d.attributes('aria-labelledby'))
+
+    expect(first).not.toContain('undefined')
+    expect(first).not.toBe(second)
+    w.unmount()
+  })
+
   it('조각을 Sheet 밖에 두면 오류를 낸다', () => {
     expect(() => mount(SheetTitle)).toThrow('SheetTitle는 Sheet 안에 둔다.')
   })
