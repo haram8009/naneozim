@@ -63,6 +63,14 @@ describe('이름 입력 (S3, Figma 1122:5444)', () => {
     expect(submit(w).attributes('disabled')).toBeDefined()
   })
 
+  it('이름 칸은 안내 글과 글자 수를 설명으로 읽는다', async () => {
+    const { w } = await open()
+    const described = (nameInput(w).attributes('aria-describedby') ?? '')
+      .split(' ')
+      .map((id) => w.get(`#${id}`).text())
+    expect(described).toEqual(['1~10자로 입력해 주세요.', '0/10'])
+  })
+
   it('NT11 공백만 넣으면 참여할 수 없고, 10자보다 길게 넣을 수 없다', async () => {
     const { w } = await open()
     await nameInput(w).setValue('   ')
