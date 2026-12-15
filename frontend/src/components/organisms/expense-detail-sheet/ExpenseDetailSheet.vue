@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 import type { components } from '@/api/schema'
 import { Button } from '@/components/atoms/button'
-import { Sheet, SheetTitle } from '@/components/molecules/sheet'
+import { Sheet, SheetFooter, SheetTitle } from '@/components/molecules/sheet'
 import { expenseDraft, expenseFields, type ExpenseDraft, type ExpenseFields } from '@/utils/expense'
 import { personOf } from '@/utils/settlement'
 import ExpenseForm from '@/components/organisms/expense-form/ExpenseForm.vue'
@@ -79,7 +79,7 @@ function save() {
         말해 주세요.
       </p>
     </div>
-    <div v-if="expense.canEdit" class="mt-6 flex gap-2 px-5">
+    <SheetFooter v-if="expense.canEdit" class="mt-6 px-5">
       <Button
         variant="secondary"
         class="flex-1"
@@ -92,6 +92,6 @@ function save() {
       <Button v-if="changed || notice" type="submit" class="flex-1" :disabled="!fields || busy">
         저장
       </Button>
-    </div>
+    </SheetFooter>
   </Sheet>
 </template>
