@@ -3,6 +3,8 @@ import { computed, reactive, ref, useId } from 'vue'
 import { useRouter } from 'vue-router'
 import { api, ApiError, call } from '@/api/client'
 import type { components } from '@/api/schema'
+import { Field, FieldInput, FieldLabel } from '@/components/molecules/field'
+import { Segment, SegmentOption } from '@/components/molecules/segment'
 import DateRangeField from '@/components/molecules/date-range-field/DateRangeField.vue'
 import { useTripErrorHandler } from '@/composables/useTripErrorHandler'
 import { todayInSeoul } from '@/utils/calendar'
@@ -116,9 +118,6 @@ async function create() {
     sending.value = false
   }
 }
-
-const field =
-  'h-13.5 w-full rounded-md border border-line-control px-4 text-16 text-ink placeholder:text-muted focus:border-brand focus:outline-none'
 </script>
 
 <template>
@@ -127,37 +126,28 @@ const field =
       <h1 class="text-20 font-bold text-ink">새 여행방</h1>
     </header>
     <main class="flex flex-1 flex-col gap-6 px-5 pt-2">
-      <div class="flex flex-col gap-1.5">
-        <label :for="`${id}-destination`" class="text-14 font-bold text-ink">어디로 가나요?</label>
-        <input
-          :id="`${id}-destination`"
+      <Field>
+        <FieldLabel>어디로 가나요?</FieldLabel>
+        <FieldInput
           v-model="form.destination"
           maxlength="20"
           autocomplete="off"
           placeholder="예: 도쿄, 제주"
-          :class="field"
         />
-      </div>
+      </Field>
 
-      <fieldset class="flex flex-col gap-1.5">
-        <legend class="pb-1.5 text-14 font-bold text-ink">국내와 국제 중 어디인가요?</legend>
-        <div class="flex h-13 rounded-md bg-surface p-0.75">
-          <label
-            v-for="option in routes"
-            :key="option.value"
-            class="flex flex-1 cursor-pointer items-center justify-center rounded-sm text-16 font-medium text-muted has-checked:bg-paper has-checked:font-bold has-checked:text-ink has-focus-visible:outline-2 has-focus-visible:outline-brand"
-          >
-            <input
-              v-model="form.route"
-              type="radio"
-              :name="`${id}-route`"
-              :value="option.value"
-              class="sr-only"
-            />{{ option.label }}
-          </label>
-        </div>
-        <p class="text-14 text-muted">짐 목록과 반입 기준이 달라져요.</p>
-      </fieldset>
+      <div class="flex flex-col gap-2">
+        <Segment
+          v-model="form.route"
+          legend="국내와 국제 중 어디인가요?"
+          :aria-describedby="`${id}-route-hint`"
+        >
+          <SegmentOption v-for="option in routes" :key="option.value" :value="option.value">
+            {{ option.label }}
+          </SegmentOption>
+        </Segment>
+        <p :id="`${id}-route-hint`" class="text-14 text-muted">짐 목록과 반입 기준이 달라져요.</p>
+      </div>
 
       <DateRangeField
         v-model:start-date="form.startDate"
@@ -166,27 +156,16 @@ const field =
         :error="pastStart ? '출발일은 오늘이나 이후여야 해요' : undefined"
       />
 
-      <div class="flex flex-col gap-1.5">
-        <label :for="`${id}-name`" class="text-14 font-bold text-ink">여행방에서 쓸 내 이름</label>
-        <div class="relative">
-          <input
-            :id="`${id}-name`"
-            v-model="form.hostName"
-            :maxlength="NAME_MAX"
-            autocomplete="off"
-            placeholder="예: 시온"
-            :aria-describedby="`${id}-count`"
-            :class="field"
-            class="pr-16"
-          />
-          <span
-            :id="`${id}-count`"
-            class="absolute top-1/2 right-4 -translate-y-1/2 text-14 text-muted"
-          >
-            {{ form.hostName.trim().length }}/{{ NAME_MAX }}
-          </span>
-        </div>
-      </div>
+      <Field>
+        <FieldLabel>여행방에서 쓸 내 이름</FieldLabel>
+        <FieldInput
+          v-model="form.hostName"
+          :maxlength="NAME_MAX"
+          autocomplete="off"
+          placeholder="예: 시온"
+          :unit="`${form.hostName.trim().length}/${NAME_MAX}`"
+        />
+      </Field>
     </main>
     <footer class="sticky bottom-0 bg-paper px-5 pt-3 pb-safe-7">
       <button

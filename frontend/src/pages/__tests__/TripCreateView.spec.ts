@@ -105,6 +105,21 @@ describe('여행방 만들기', () => {
     expect(submit(w).attributes('disabled')).toBeDefined()
   })
 
+  it('내 이름 칸은 글자 수를 설명으로 읽는다', async () => {
+    const { w } = await open()
+    const id = input(w, '여행방에서 쓸 내 이름').attributes('aria-describedby')
+    expect(w.get(`#${id}`).text()).toBe('0/10')
+  })
+
+  it('국내·국제 묶음은 왜 고르는지를 설명으로 읽는다', async () => {
+    const { w } = await open()
+    const group = w
+      .findAll('fieldset')
+      .find((f) => f.get('legend').text() === '국내와 국제 중 어디인가요?')!
+    const id = group.attributes('aria-describedby')
+    expect(w.get(`#${id}`).text()).toBe('짐 목록과 반입 기준이 달라져요.')
+  })
+
   it('국내·국제는 화살표로 오갈 수 있게 한 라디오 묶음이다', async () => {
     const { w } = await open()
     const name = radio(w, '국내').attributes('name')
