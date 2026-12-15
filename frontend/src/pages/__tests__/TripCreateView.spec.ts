@@ -111,6 +111,12 @@ describe('여행방 만들기', () => {
     expect(w.get(`#${id}`).text()).toBe('0/10')
   })
 
+  it('국내·국제 묶음은 왜 고르는지를 설명으로 읽는다', async () => {
+    const { w } = await open()
+    const id = w.get('fieldset').attributes('aria-describedby')
+    expect(w.get(`#${id}`).text()).toBe('짐 목록과 반입 기준이 달라져요.')
+  })
+
   it('국내·국제는 화살표로 오갈 수 있게 한 라디오 묶음이다', async () => {
     const { w } = await open()
     const name = radio(w, '국내').attributes('name')

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, reactive, ref } from 'vue'
+import { computed, reactive, ref, useId } from 'vue'
 import { useRouter } from 'vue-router'
 import { api, ApiError, call } from '@/api/client'
 import type { components } from '@/api/schema'
@@ -19,6 +19,7 @@ type TripDraft = components['schemas']['CreateTripRequest']
  */
 const router = useRouter()
 const handleError = useTripErrorHandler()
+const id = useId()
 
 const NAME_MAX = 10
 const DRAFT_KEY = 'naneozim:trip-create-draft'
@@ -136,12 +137,16 @@ async function create() {
       </Field>
 
       <div class="flex flex-col gap-2">
-        <Segment v-model="form.route" legend="국내와 국제 중 어디인가요?">
+        <Segment
+          v-model="form.route"
+          legend="국내와 국제 중 어디인가요?"
+          :aria-describedby="`${id}-route-hint`"
+        >
           <SegmentOption v-for="option in routes" :key="option.value" :value="option.value">
             {{ option.label }}
           </SegmentOption>
         </Segment>
-        <p class="text-14 text-muted">짐 목록과 반입 기준이 달라져요.</p>
+        <p :id="`${id}-route-hint`" class="text-14 text-muted">짐 목록과 반입 기준이 달라져요.</p>
       </div>
 
       <DateRangeField
