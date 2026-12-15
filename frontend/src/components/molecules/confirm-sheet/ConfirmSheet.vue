@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { onMounted, useId, useTemplateRef } from 'vue'
+import { onMounted, useTemplateRef } from 'vue'
 import { Button } from '@/components/atoms/button'
+import { Sheet, SheetDescription, SheetFooter, SheetTitle } from '@/components/molecules/sheet'
 
 /**
  * 아래에서 올라오는 확인 시트(Figma 개인 짐 삭제 확인 1122:8561, 필수 짐 삭제 확인 1122:9019).
@@ -17,7 +18,6 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ confirm: []; cancel: [] }>()
 
-const id = useId()
 const cancelButton = useTemplateRef('cancel-button')
 onMounted(() => cancelButton.value?.focus())
 
@@ -28,43 +28,31 @@ function cancel() {
 </script>
 
 <template>
-  <div
-    class="fixed inset-0 z-10 flex items-end bg-scrim"
-    @click.self="cancel()"
-    @keydown.esc="cancel()"
-  >
-    <div
-      role="dialog"
-      aria-modal="true"
-      :aria-labelledby="`${id}-title`"
-      :aria-describedby="`${id}-body`"
-      class="w-full rounded-t-sheet bg-paper px-5 pt-7 pb-safe-6"
-    >
-      <h2 :id="`${id}-title`" class="text-20 font-bold text-ink">{{ title }}</h2>
-      <p :id="`${id}-body`" class="mt-2 text-16 break-keep text-ink-2">
-        <template v-for="(line, index) in body" :key="line"
-          ><br v-if="index > 0" />{{ line }}</template
-        >
-      </p>
-      <div class="mt-7 flex gap-2">
-        <Button
-          ref="cancel-button"
-          variant="secondary"
-          class="flex-1"
-          :disabled="busy"
-          @click="cancel()"
-        >
-          취소
-        </Button>
-        <Button
-          :variant="danger ? 'danger' : 'primary'"
-          class="flex-1"
-          :disabled="busy"
-          @click="emit('confirm')"
-        >
-          {{ confirmLabel }}
-        </Button>
-      </div>
-    </div>
-  </div>
+  <Sheet @close="cancel()">
+    <SheetTitle>{{ title }}</SheetTitle>
+    <SheetDescription class="mt-2">
+      <template v-for="(line, index) in body" :key="line"
+        ><br v-if="index > 0" />{{ line }}</template
+      >
+    </SheetDescription>
+    <SheetFooter class="mt-7">
+      <Button
+        ref="cancel-button"
+        variant="secondary"
+        class="flex-1"
+        :disabled="busy"
+        @click="cancel()"
+      >
+        취소
+      </Button>
+      <Button
+        :variant="danger ? 'danger' : 'primary'"
+        class="flex-1"
+        :disabled="busy"
+        @click="emit('confirm')"
+      >
+        {{ confirmLabel }}
+      </Button>
+    </SheetFooter>
+  </Sheet>
 </template>

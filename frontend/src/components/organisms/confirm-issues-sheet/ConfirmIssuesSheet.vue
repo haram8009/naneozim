@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { onMounted, useId, useTemplateRef } from 'vue'
+import { onMounted, useTemplateRef } from 'vue'
 import { Button } from '@/components/atoms/button'
+import { Sheet, SheetFooter, SheetTitle } from '@/components/molecules/sheet'
 import type { ConfirmWarningRow } from '@/utils/carriage'
 
 /**
@@ -11,7 +12,6 @@ import type { ConfirmWarningRow } from '@/utils/carriage'
 const props = defineProps<{ rows: ConfirmWarningRow[]; busy?: boolean }>()
 const emit = defineEmits<{ confirm: []; cancel: [] }>()
 
-const id = useId()
 const cancelButton = useTemplateRef('cancel-button')
 onMounted(() => cancelButton.value?.focus())
 
@@ -22,40 +22,27 @@ function cancel() {
 </script>
 
 <template>
-  <div
-    class="fixed inset-0 z-10 flex items-end bg-scrim"
-    @click.self="cancel()"
-    @keydown.esc="cancel()"
-  >
-    <div
-      role="dialog"
-      aria-modal="true"
-      :aria-labelledby="`${id}-title`"
-      class="flex max-h-svh w-full flex-col rounded-t-sheet bg-paper px-5 pt-7 pb-safe-6"
-    >
-      <h2 :id="`${id}-title`" class="text-20 font-bold text-ink">
-        확인할 짐이 {{ rows.length }}개 있어요
-      </h2>
-      <!-- 줄이 많으면 목록만 스크롤한다. 제목과 버튼은 늘 보인다. -->
-      <ul class="mt-4 flex min-h-0 flex-col gap-2 overflow-y-auto">
-        <li v-for="row in rows" :key="row.key" class="flex items-baseline justify-between gap-3">
-          <span class="min-w-0 text-14 font-medium wrap-break-word text-ink">{{ row.name }}</span>
-          <span class="shrink-0 text-12 text-danger">{{ row.reason }}</span>
-        </li>
-      </ul>
-      <p class="mt-3 text-12 text-muted">그대로 확정해도 나중에 고칠 수 있어요.</p>
-      <div class="mt-7 flex gap-2">
-        <Button
-          ref="cancel-button"
-          variant="secondary"
-          class="flex-1"
-          :disabled="busy"
-          @click="cancel()"
-        >
-          취소
-        </Button>
-        <Button class="flex-1" :disabled="busy" @click="emit('confirm')">그대로 확정</Button>
-      </div>
-    </div>
-  </div>
+  <Sheet @close="cancel()">
+    <SheetTitle>확인할 짐이 {{ rows.length }}개 있어요</SheetTitle>
+    <!-- 줄이 많으면 목록만 스크롤한다. 제목과 버튼은 늘 보인다. -->
+    <ul class="mt-4 flex min-h-0 flex-col gap-2 overflow-y-auto">
+      <li v-for="row in rows" :key="row.key" class="flex items-baseline justify-between gap-3">
+        <span class="min-w-0 text-14 font-medium wrap-break-word text-ink">{{ row.name }}</span>
+        <span class="shrink-0 text-12 text-danger">{{ row.reason }}</span>
+      </li>
+    </ul>
+    <p class="mt-3 text-12 text-muted">그대로 확정해도 나중에 고칠 수 있어요.</p>
+    <SheetFooter class="mt-7">
+      <Button
+        ref="cancel-button"
+        variant="secondary"
+        class="flex-1"
+        :disabled="busy"
+        @click="cancel()"
+      >
+        취소
+      </Button>
+      <Button class="flex-1" :disabled="busy" @click="emit('confirm')">그대로 확정</Button>
+    </SheetFooter>
+  </Sheet>
 </template>
