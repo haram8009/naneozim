@@ -93,10 +93,18 @@ describe('사이트 진입', () => {
     expect(wrapper.get('[role="status"]').text()).toBe('잠시 후 다시 시도해 주세요.')
   })
 
-  it('없는 주소는 진입으로 보내 다시 고른다', async () => {
+  it('없는 주소는 토스트를 띄우고 진입으로 보내 다시 고른다', async () => {
     meResponds({ lastTripId: null })
-    const { router } = await open('/no/such/page')
+    const { router, wrapper } = await open('/no/such/page')
     expect(router.currentRoute.value.fullPath).toBe('/trips/new')
+    expect(wrapper.get('[role="status"]').text()).toBe('열 수 없는 주소예요.')
+  })
+
+  it('없는 주소로 들어와도 마지막으로 연 방이 있으면 그 방 홈을 열고 토스트를 띄운다', async () => {
+    meResponds({ lastTripId: 42 })
+    const { router, wrapper } = await open('/abc')
+    expect(router.currentRoute.value.fullPath).toBe('/trips/42')
+    expect(wrapper.get('[role="status"]').text()).toBe('열 수 없는 주소예요.')
   })
 
   it('내 정보를 기다리는 동안 흰 화면 대신 로고를 보이고, 응답이 오면 보낼 곳을 연다', async () => {

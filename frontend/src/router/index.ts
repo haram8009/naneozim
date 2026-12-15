@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory, type RouterHistory } from 'vue-router'
+import { useToastStore } from '@/stores/useToastStore'
 import { enterSite } from './enterSite'
 
 declare module 'vue-router' {
@@ -91,7 +92,14 @@ export function createAppRouter(history: RouterHistory) {
         name: 'privacy',
         component: () => import('@/views/PrivacyView.vue'),
       },
-      { path: '/:pathMatch(.*)*', redirect: '/' },
+      {
+        // 없는 주소: 왜 다른 화면에 왔는지 알리고 입구가 다시 고르게 한다(log 12/15).
+        path: '/:pathMatch(.*)*',
+        redirect: () => {
+          useToastStore().show('열 수 없는 주소예요.')
+          return '/'
+        },
+      },
     ],
   })
 }
