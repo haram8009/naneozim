@@ -4,6 +4,7 @@ import {
   bagGroupTitle,
   carriageNotice,
   confirmWarningRows,
+  dropTargets,
   groupByBag,
   itemIssue,
 } from '../carriage'
@@ -274,5 +275,96 @@ describe('carriageNotice', () => {
     expect(carriageNotice(rule('ALLOWED', '1인 2개'))).toBeNull()
     expect(carriageNotice(rule('NOT_REQUIRED', null))).toBeNull()
     expect(carriageNotice(null)).toBeNull()
+  })
+})
+
+describe('dropTargets', () => {
+  const bag = { cabinTotalG: 600, checkedTotalG: 3500, cabinOverG: 0, checkedOverG: 0 }
+  const baggage = {
+    noFlight: false,
+    cabinAllowanceG: 7000,
+    checkedAllowanceG: 15000,
+    bagWeightG: 0,
+  }
+  const base = { bag, baggage, confirmedAt: null }
+  const allowed = carriage('ALLOWED', 'ALLOWED', 'ALLOWED')
+  const byLocation = (targets: ReturnType<typeof dropTargets>) =>
+    Object.fromEntries((targets ?? []).map((target) => [target.location, target]))
+
+  it('기내·위탁·몸에 지님 차례로 세 칸을 둔다', () => {
+    const targets = dropTargets({ item: item({ location: 'CABIN' }), carriage: allowed }, base)
+    expect(targets?.map((target) => target.label)).toEqual(['기내', '위탁', '몸에 지님'])
+  })
+
+  it('가방 칸은 놓으면 바뀌는 무게를, 몸에 지님은 무게에서 빠진다고 보인다(Figma 1127:5648)', () => {
+    const entry = { item: item({ location: null }), carriage: allowed }
+    const { CABIN, CHECKED, ON_BODY } = byLocation(dropTargets(entry, base))
+    expect(CABIN).toMatchObject({ lines: ['0.6 → 0.8 kg'], tone: 'normal' })
+    expect(CHECKED).toMatchObject({ lines: ['3.5 → 3.7 kg'], tone: 'normal' })
+    expect(ON_BODY).toMatchObject({ lines: ['무게에서', '빠져요'], tone: 'normal' })
+  })
+
+  it('무게는 수량만큼 더한다', () => {
+    const entry = { item: item({ location: 'ON_BODY', quantity: 3 }), carriage: allowed }
+    expect(byLocation(dropTargets(entry, base)).CABIN?.lines).toEqual(['0.6 → 1.2 kg'])
+  })
+
+  it('넣을 수 없는 칸은 막지 않고 주황으로 경고 후 들어간다고 한다', () => {
+    const entry = { item: item({ location: 'CABIN' }), carriage: battery }
+    expect(byLocation(dropTargets(entry, base)).CHECKED).toMatchObject({
+      lines: ['경고 후', '들어가요'],
+      tone: 'warn',
+    })
+  })
+
+  it('놓으면 허용량을 넘는 칸은 무게 변화 글씨만 주황으로 보인다', () => {
+    const entry = { item: item({ location: 'CHECKED', weightG: 6500 }), carriage: allowed }
+    expect(byLocation(dropTargets(entry, base)).CABIN).toMatchObject({
+      lines: ['0.6 → 7.1 kg'],
+      tone: 'over',
+    })
+  })
+
+  it('지금 들어 있는 칸은 지금 여기로 둔다', () => {
+    const entry = { item: item({ location: 'CHECKED' }), carriage: battery }
+    expect(byLocation(dropTargets(entry, base)).CHECKED).toMatchObject({
+      lines: ['지금 여기'],
+      tone: 'current',
+    })
+  })
+
+  it('무게가 없는 짐은 가방 칸의 보조 글씨를 비운다', () => {
+    const entry = { item: item({ location: 'ON_BODY', weightG: null }), carriage: allowed }
+    const { CABIN, CHECKED } = byLocation(dropTargets(entry, base))
+    expect(CABIN?.lines).toEqual([])
+    expect(CHECKED?.lines).toEqual([])
+  })
+
+  it('허용량을 정하지 않았으면 넘는지 보지 않는다', () => {
+    const entry = { item: item({ location: 'CHECKED', weightG: 9000 }), carriage: allowed }
+    const targets = dropTargets(entry, { ...base, baggage: null })
+    expect(byLocation(targets).CABIN?.tone).toBe('normal')
+  })
+
+  it('NT23 확정했으면 다른 칸에 옮기면 확정이 풀린다고 덧붙인다', () => {
+    const entry = { item: item({ location: 'CABIN' }), carriage: allowed }
+    const { CABIN, CHECKED, ON_BODY } = byLocation(
+      dropTargets(entry, { ...base, confirmedAt: '2026-12-14T01:00:00Z' }),
+    )
+    expect(CHECKED?.lines).toEqual(['3.5 → 3.7 kg', '옮기면 확정이 풀려요'])
+    expect(ON_BODY?.lines).toEqual(['무게에서', '빠져요', '옮기면 확정이 풀려요'])
+    expect(CABIN?.lines).toEqual(['지금 여기'])
+  })
+
+  it('공용 짐은 위치를 바꿔도 확정이 풀리지 않아 덧붙이지 않는다', () => {
+    const entry = { item: item({ category: 'SHARED', location: 'CABIN' }), carriage: allowed }
+    const targets = dropTargets(entry, { ...base, confirmedAt: '2026-12-14T01:00:00Z' })
+    expect(byLocation(targets).CHECKED?.lines).toEqual(['3.5 → 3.7 kg'])
+  })
+
+  it('항공편 없음이면 끌지 않아 칸이 없다', () => {
+    const entry = { item: item({ location: null }), carriage: null }
+    const noFlight = { ...baggage, noFlight: true, cabinAllowanceG: null, checkedAllowanceG: null }
+    expect(dropTargets(entry, { ...base, baggage: noFlight })).toBeNull()
   })
 })
