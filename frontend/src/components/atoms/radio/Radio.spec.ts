@@ -34,4 +34,13 @@ describe('Radio', () => {
     expect(wrapper.vm.picked).toBe(2)
     expect(radio(wrapper, '아직 미정').element.checked).toBe(false)
   })
+
+  it('넘긴 속성은 라디오 입력에 붙는다', () => {
+    const wrapper = mount(Radio, {
+      props: { modelValue: 1, value: 1, name: 'who' },
+      attrs: { 'aria-describedby': 'hint' },
+    })
+
+    expect(wrapper.get('input').attributes('aria-describedby')).toBe('hint')
+  })
 })

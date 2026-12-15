@@ -11,15 +11,16 @@ export default meta
 type Story = StoryObj<typeof meta>
 
 /** 감싸는 label이 줄 전체를 누르게 한다(담당자 고르기 1127:6500). */
-export const Group: Story = {
-  args: { value: null, name: 'who', modelValue: null },
-  render: () => ({
+export const Unchecked: Story = {
+  args: { value: 2, name: 'who', modelValue: null },
+  render: (args) => ({
     components: { Radio },
-    setup: () => ({ picked: ref<number | null>(2) }),
+    setup: () => ({ args, picked: ref(args.modelValue) }),
     template: `
-      <div class="flex flex-col gap-3 p-5">
-        <label class="flex items-center justify-between text-16 text-ink">아직 미정 <Radio v-model="picked" name="who" :value="null" /></label>
-        <label class="flex items-center justify-between text-16 text-ink">하람 <Radio v-model="picked" name="who" :value="2" /></label>
-      </div>`,
+      <label class="flex items-center justify-between p-5 text-16 text-ink">
+        하람 <Radio v-model="picked" :name="args.name" :value="args.value" />
+      </label>`,
   }),
 }
+
+export const Checked: Story = { ...Unchecked, args: { value: 2, name: 'who', modelValue: 2 } }
