@@ -113,7 +113,10 @@ describe('여행방 만들기', () => {
 
   it('국내·국제 묶음은 왜 고르는지를 설명으로 읽는다', async () => {
     const { w } = await open()
-    const id = w.get('fieldset').attributes('aria-describedby')
+    const group = w
+      .findAll('fieldset')
+      .find((f) => f.get('legend').text() === '국내와 국제 중 어디인가요?')!
+    const id = group.attributes('aria-describedby')
     expect(w.get(`#${id}`).text()).toBe('짐 목록과 반입 기준이 달라져요.')
   })
 

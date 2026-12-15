@@ -47,6 +47,25 @@ describe('Field', () => {
     expect(field(wrapper, '수량').attributes('aria-describedby')).toBeUndefined()
   })
 
+  it('오류 안내 글도 칸의 설명으로 이어진다', async () => {
+    const wrapper = mount(
+      defineComponent({
+        components: { Field, FieldLabel, FieldInput, FieldHint },
+        setup: () => ({ name: ref('시온') }),
+        template: `
+          <Field>
+            <FieldLabel>이름</FieldLabel>
+            <FieldInput v-model="name" aria-invalid="true" />
+            <FieldHint error>이미 쓰고 있는 이름이에요</FieldHint>
+          </Field>`,
+      }),
+    )
+    await nextTick()
+    const id = field(wrapper, '이름').attributes('aria-describedby')
+
+    expect(wrapper.get(`#${id}`).text()).toBe('이미 쓰고 있는 이름이에요')
+  })
+
   it('고친 값을 v-model로 돌려주고, .number면 숫자로 바꾼다', async () => {
     const wrapper = mount(Form)
 
