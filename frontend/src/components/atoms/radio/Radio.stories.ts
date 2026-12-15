@@ -17,7 +17,7 @@ export const Unchecked: Story = {
     components: { Radio },
     setup: () => ({ args, picked: ref(args.modelValue) }),
     template: `
-      <label class="flex items-center justify-between p-5 text-16 text-ink">
+      <label class="flex min-h-11 cursor-pointer items-center justify-between p-5 text-16 text-ink">
         하람 <Radio v-model="picked" :name="args.name" :value="args.value" />
       </label>`,
   }),
