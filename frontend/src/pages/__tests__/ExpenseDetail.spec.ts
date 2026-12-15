@@ -392,6 +392,14 @@ describe('지출 상세', () => {
     expect(goToLogin).toHaveBeenCalledWith('/trips/42/expenses')
   })
 
+  it('열면 지출 상세 제목에 포커스를 둔다', async () => {
+    const { w } = await open()
+    await row(w, '숙소 3박').trigger('click')
+    await flushPromises()
+    const title = w.findAll('h2').find((h) => h.text() === '지출 상세')!
+    expect(document.activeElement).toBe(title.element)
+  })
+
   it('Esc를 누르면 저장하지 않고 닫고 누른 줄로 포커스를 돌려준다', async () => {
     const sent = updateIs()
     const { w } = await open()
