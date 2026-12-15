@@ -27,7 +27,7 @@
 ## 2026-12-11
 | 항목 | 결정 | 반영한 곳 |
 |---|---|---|
-| 기본 UI 부품 | 여러 화면에 반복되는 버튼·입력 칸·칩은 `src/components/ui/<이름>/`에 shadcn처럼 둔다. 모양 차이는 `class-variance-authority`(cva)의 `variant`·`size` 속성으로 정의한다(`buttonVariants`). 폴더가 접두어 역할을 해서 한 단어 이름(`Button`)을 쓰고, 이 폴더만 `vue/multi-word-component-names`를 끈다. 사용자 정의 토큰(`text-16` 크기와 `text-on-brand` 색)을 같은 종류로 잘못 묶을 수 있어 `tailwind-merge`는 쓰지 않는다 | `frontend/src/components/ui/`, `frontend/eslint.config.ts`, `frontend/package.json`, [frontend/CLAUDE.md](../../frontend/CLAUDE.md) |
+| 기본 UI 부품 | 여러 화면에 반복되는 버튼·입력 칸·칩은 `src/components/ui/<이름>/`에 shadcn처럼 둔다. 모양 차이는 `class-variance-authority`(cva)의 `variant`·`size` 속성으로 정의한다(`buttonVariants`). 폴더가 접두어 역할을 해서 한 단어 이름(`Button`)을 쓰고, 이 폴더만 `vue/multi-word-component-names`를 끈다. 사용자 정의 토큰(`text-16` 크기와 `text-on-brand` 색)을 같은 종류로 잘못 묶을 수 있어 `tailwind-merge`는 쓰지 않는다 | `frontend/src/components/ui/`, `frontend/eslint.config.ts`, `frontend/package.json`, [frontend/CLAUDE.md](../../frontend/CLAUDE.md) | → 12/15에 바뀜
 | 컴파운드 UI 부품 | 여러 조각으로 이뤄진 부품은 부모가 provide/inject로 id·v-model을 나눠 주는 컴파운드 컴포넌트로 만든다. 입력 칸은 `Field`·`FieldLabel`·`FieldInput`·`FieldHint`(이름표가 칸을 가리키고, 안내 글은 칸의 `aria-describedby`로 이어진다), 하나 고르는 칩은 `ChipGroup`·`Chip`(Figma `Forms/Select chip` single)이다. 조각을 부모 밖에 두면 오류를 낸다 | `frontend/src/components/ui/field/`, `frontend/src/components/ui/chip-group/`, [frontend/CLAUDE.md](../../frontend/CLAUDE.md) |
 | 좁은 화면 중단점 | Figma 화면 폭 390px를 `@theme`의 `--breakpoint-xs`로 두고, 360px에서 깨지는 곳만 `xs:` 밖(좁을 때)과 안(390 이상)을 나눠 놓는다. Tailwind 기본 중단점(640 이상)으로는 360·390을 가를 수 없다 | `frontend/src/assets/main.css`, `MemberCard.vue` |
 | 진행 막대 색 | `ProgressBar`에 `tone="ink"`를 더해 홈 멤버 카드의 가방 남은 정도(Figma Display/Meter tone=bag)를 그린다 | `frontend/src/components/ProgressBar.vue` |
@@ -60,3 +60,11 @@
 |---|---|---|
 | 다른 화면에서 지출 상세 열기 | 경비 화면 주소에 `?expense=<id>`를 붙여 연다. 경비 화면은 멤버를 불러온 뒤 그 지출의 상세 시트를 열고 쿼리를 `replace`로 뺀다. 뒤로 가거나 다시 열어도 시트가 다시 뜨지 않게 하려고서다. 닫으면 포커스는 머리글의 '+ 지출'로 간다. 공용 짐 수정의 '경비에서 지출 보기 ›'가 쓴다 | `frontend/src/views/ExpensesView.vue`, GitHub #33 |
 | 꾹 누르기 안내 줄 기억 | 한 번 끌어 옮겼으면 기기의 localStorage에 남겨 안내 줄을 다시 띄우지 않는다. 확정 Figma(1127:5098)의 안내 줄은 닫기 버튼 없는 회색 글자 한 줄이라 닫기는 두지 않는다. API에 자리가 없고, 기기를 바꾸면 한 번 더 보이는 정도라 서버에 두지 않는다 | GitHub #165 |
+
+## 2026-12-15
+
+| 항목 | 결정 | 반영한 곳 |
+|---|---|---|
+| 컴포넌트 폴더 구조 (#96) | `src/components/`를 `atoms/`·`molecules/`·`organisms/`로 나눈다. atoms는 HTML 요소 하나를 감싸고 도메인을 모른다(`Button`, `AppIcon`, `ProgressBar`). molecules는 atom 몇 개를 묶어 입력·표시 하나를 맡고 도메인을 모른다(`Field`, `ChipGroup`, `Segment`, `Stepper`, `PageHeader`, `SwitchRow`, `AppToast`, `DateRangeField`, `ConfirmSheet`). 짐·멤버·지출 같은 도메인을 알거나 생성 타입·스토어를 쓰면 organisms다. 컴포넌트마다 kebab 이름 폴더(`organisms/item-form/`)에 `.vue`·이야기·테스트를 같이 둔다. 모양은 cva `variant`·`size`, 여러 조각은 컴파운드로 만들고 `tailwind-merge`는 쓰지 않는 것은 그대로다. 한 단어 이름은 atoms·molecules에서만 쓴다. Storybook 제목은 `Atoms/…`·`Molecules/…`·`Organisms/…` | `frontend/src/components/`, `frontend/eslint.config.ts`, [frontend/CLAUDE.md](../../frontend/CLAUDE.md), [frontend/README.md](../../frontend/README.md), fe 스킬 |
+| 페이지 폴더 이름 | 컨벤션 6장대로 `src/views/`를 `src/pages/`로 바꾼다. 화면 테스트는 `src/pages/__tests__/`에 둔다 | `frontend/src/pages/`, `frontend/src/__tests__/setup.ts`, [frontend/CLAUDE.md](../../frontend/CLAUDE.md), [frontend/README.md](../../frontend/README.md) |
+| 기본 컴포넌트 더 뽑기 (#96) | 화면마다 복사한 하단 시트는 컴파운드 molecule `Sheet`로, 체크 상자·라디오·스위치는 atom으로 뽑는다. 여행방 만들기·이름 입력·지출 폼의 입력 칸은 `Field`로 바꾼다. 출시(12/18) 전에 폴더 이동부터 PR을 나눠 한다 | GitHub #96 |

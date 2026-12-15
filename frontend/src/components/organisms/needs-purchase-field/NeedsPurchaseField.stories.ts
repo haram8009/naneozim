@@ -1,0 +1,40 @@
+import type { Meta, StoryObj } from '@storybook/vue3-vite'
+import NeedsPurchaseField from './NeedsPurchaseField.vue'
+
+const meta = {
+  title: 'Organisms/NeedsPurchaseField',
+  component: NeedsPurchaseField,
+  args: { modelValue: false },
+} satisfies Meta<typeof NeedsPurchaseField>
+
+export default meta
+type Story = StoryObj<typeof meta>
+
+/** 이미 있어요 */
+export const 이미있어요: Story = {}
+
+/** 공용 짐 수정 · 지출 없음(1122:7344), 공용 짐 추가(1114:14377) */
+export const 새로사야해요: Story = { args: { modelValue: true } }
+
+/** 공용 짐 수정 · 지출 있음 · 등록자·방장(1122:7430) */
+export const 지출있음등록자: Story = {
+  args: {
+    modelValue: true,
+    purchaseExpense: { expenseId: 9, payerName: '시온', amountWon: 30000, canDelete: true },
+    expenseTo: { name: 'expenses', params: { tripId: 42 }, query: { expense: 9 } },
+  },
+}
+
+/** 공용 짐 수정 · 지출 있음 · 다른 멤버(1122:7517) */
+export const 지출있음다른멤버: Story = {
+  args: {
+    modelValue: true,
+    purchaseExpense: { expenseId: 9, payerName: '시온', amountWon: 30000, canDelete: false },
+  },
+}
+
+/** 공용 짐 수정 · 지출 없음(1122:7344): 구매 지출이 없으면 '샀어요, 금액 입력하기 ›' */
+export const 샀어요링크: Story = { args: { modelValue: true, purchasable: true } }
+
+/** 이미 있어요여도 구매 지출이 없으면 링크만 보인다(log 12/13 '샀어요 링크') */
+export const 샀어요링크이미있어요: Story = { args: { modelValue: false, purchasable: true } }

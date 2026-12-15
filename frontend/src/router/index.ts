@@ -25,72 +25,72 @@ export function createAppRouter(history: RouterHistory) {
       {
         path: '/trips/new',
         name: 'trip-create',
-        component: () => import('@/views/TripCreateView.vue'),
+        component: () => import('@/pages/TripCreateView.vue'),
       },
       {
         path: '/trips/:tripId(\\d+)',
         component: () => import('@/layouts/TripLayout.vue'),
         meta: { tabBar: true },
         children: [
-          { path: '', name: 'trip-home', component: () => import('@/views/TripHomeView.vue') },
+          { path: '', name: 'trip-home', component: () => import('@/pages/TripHomeView.vue') },
           {
             path: 'my-items',
             name: 'my-items',
-            component: () => import('@/views/MyItemsView.vue'),
+            component: () => import('@/pages/MyItemsView.vue'),
           },
           {
             path: 'expenses',
             name: 'expenses',
-            component: () => import('@/views/ExpensesView.vue'),
+            component: () => import('@/pages/ExpensesView.vue'),
           },
         ],
       },
       {
         path: '/trips/:tripId(\\d+)/my-items/new',
         name: 'my-item-create',
-        component: () => import('@/views/MyItemCreateView.vue'),
+        component: () => import('@/pages/MyItemCreateView.vue'),
       },
       {
         path: '/trips/:tripId(\\d+)/my-items/baggage',
         name: 'baggage',
-        component: () => import('@/views/BaggageView.vue'),
+        component: () => import('@/pages/BaggageView.vue'),
       },
       {
         path: '/trips/:tripId(\\d+)/my-items/:itemId(\\d+)',
         name: 'my-item-edit',
         meta: { itemEditor: true },
-        component: () => import('@/views/MyItemEditView.vue'),
+        component: () => import('@/pages/MyItemEditView.vue'),
       },
       {
         path: '/trips/:tripId(\\d+)/members/:memberId(\\d+)',
         name: 'member-items',
-        component: () => import('@/views/MemberItemsView.vue'),
+        component: () => import('@/pages/MemberItemsView.vue'),
       },
       {
         path: '/trips/:tripId(\\d+)/shared-items/new',
         name: 'shared-item-create',
-        component: () => import('@/views/SharedItemCreateView.vue'),
+        component: () => import('@/pages/SharedItemCreateView.vue'),
       },
       {
         path: '/trips/:tripId(\\d+)/shared-items/:itemId(\\d+)',
         name: 'shared-item-edit',
         meta: { itemEditor: true },
-        component: () => import('@/views/SharedItemEditView.vue'),
+        component: () => import('@/pages/SharedItemEditView.vue'),
       },
       {
         path: '/invites/:token',
         name: 'invite-preview',
-        component: () => import('@/views/InvitePreviewView.vue'),
+        component: () => import('@/pages/InvitePreviewView.vue'),
       },
       {
         path: '/invites/:token/name',
         name: 'invite-name',
-        component: () => import('@/views/InviteNameView.vue'),
+        component: () => import('@/pages/InviteNameView.vue'),
       },
       {
         path: '/privacy',
         name: 'privacy',
-        component: () => import('@/views/PrivacyView.vue'),
+        component: () => import('@/pages/PrivacyView.vue'),
       },
       {
         // 없는 주소: 왜 다른 화면에 왔는지 알리고 입구가 다시 고르게 한다(log 12/15).

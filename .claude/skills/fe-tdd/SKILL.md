@@ -22,7 +22,7 @@ cd frontend && pnpm install --frozen-lockfile
 ## 순서 (화면이나 컴포넌트 하나씩)
 
 1. **가짜 응답.** 부를 operation의 정상 응답을 `src/mocks/handlers.ts`에 생성 타입으로(`satisfies components['schemas'][…]`) 더한다. 명세에 없는 필드를 넣지 않는다.
-2. **테스트 먼저.** 계획한 테스트를 쓴다. 파일은 `src/**/__tests__/*.spec.ts`.
+2. **테스트 먼저.** 계획한 테스트를 쓴다. 파일은 컴포넌트 폴더 안 `<이름>.spec.ts`, 화면은 `src/pages/__tests__/*.spec.ts`.
    - Vitest + Vue Test Utils. 보이는 글자와 역할(`getByRole`에 해당하는 `find('button')` + 글자)로 찾고 클래스 이름에 기대지 않는다.
    - 화면 상태: 불러오는 중, 비어 있음, 정상, 권한에 따른 모습(방장/멤버, 담당자/다른 멤버, 내 짐/남의 짐).
    - 오류: 이슈와 api.md의 경우마다 `server.use(...)`로 응답을 덮는다. 401은 로그인으로, 404는 정한 화면으로, 409는 토스트와 `latest`로 다시 채우기.

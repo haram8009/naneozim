@@ -16,6 +16,5 @@
 ## 기술
 
 - [ ] 서버 Swagger 페이지(`/docs/`)를 출시(12/18) 뒤에도 열어 둘지. 지금은 개발 동안 열어 둔다. 막으려면 nginx의 `location /docs/`를 끈다 (log 12/12, #155)
-- [ ] 프론트 페이지 폴더 이름: 컨벤션 6장은 `pages/`, 지금 코드는 `views/`. 정할 때까지 `views/`를 쓴다 (conventions, frontend/CLAUDE.md)
 
 12/18 이후 화면은 Figma에 `[이후]`로 남아 있다.

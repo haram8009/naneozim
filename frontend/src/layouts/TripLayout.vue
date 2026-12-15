@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { RouterView, useRoute } from 'vue-router'
-import TripTabBar from '@/components/TripTabBar.vue'
+import TripTabBar from '@/components/organisms/trip-tab-bar/TripTabBar.vue'
 import { provideTabBarInert } from '@/composables/useTabBarInert'
 
 /** 아래 탭이 있는 여행방 화면들(홈, 내 짐, 경비). */

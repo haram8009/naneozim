@@ -3,7 +3,7 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia } from 'pinia'
 import { createMemoryHistory } from 'vue-router'
 import App from '@/App.vue'
-import AppToast from '@/components/AppToast.vue'
+import AppToast from '@/components/molecules/app-toast/AppToast.vue'
 import { createAppRouter } from '@/router'
 
 let wrapper: VueWrapper | undefined

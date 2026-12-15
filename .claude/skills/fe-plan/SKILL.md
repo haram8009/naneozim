@@ -51,7 +51,7 @@ gh issue view <번호> --json number,title,body,milestone,labels
 ```
 ## 계획: #<번호> <제목>
 - 브랜치: feat/s5-item-list   (<종류>/<스토리>-<설명>, 영어 소문자·하이픈)
-- 화면: 화면 이름 (Figma node-id, [확정]) → 라우트 경로, 파일 src/views/…
+- 화면: 화면 이름 (Figma node-id, [확정]) → 라우트 경로, 파일 src/pages/…
 - 컴포넌트: 다시 쓰는 것 / 새로 만드는 것 (Figma 컴포넌트·variant → props), 각각 *.stories.ts
 - 상태: 스토어·컴포저블 (useXxxStore, useXxx), 5초 폴링이 필요한 화면
 - API: operation (GET /trips/{tripId}/items) → 쓰는 곳, 오류 code별 처리 (401/403/404/409 latest)
