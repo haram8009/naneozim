@@ -9,6 +9,7 @@ import { createAppRouter } from '@/router'
 import { mockMemberItems, mockTripHome } from '@/mocks/handlers'
 import { server } from '@/mocks/server'
 import { goToLogin } from '@/router/goToLogin'
+import { deferred } from '@/__tests__/deferred'
 
 type ErrorCode = components['schemas']['ErrorCode']
 type MemberItems = components['schemas']['MemberItemsResponse']
@@ -53,9 +54,28 @@ function section(w: VueWrapper, title: string) {
 }
 
 describe('다른 멤버의 짐', () => {
+  it('다른 멤버로 옮기면 불러오는 동안 앞 멤버 이름을 탭 제목에 남기지 않는다', async () => {
+    const { router } = await open()
+    const gate = deferred()
+    server.use(
+      http.get('*/api/trips/:tripId/members/:memberId/items', async ({ params }) => {
+        await gate.promise
+        return HttpResponse.json(mockMemberItems(42, Number(params.memberId)))
+      }),
+    )
+
+    await router.push('/trips/42/members/3')
+    await flushPromises()
+    expect(document.title).toBe('나눠, 짐!')
+
+    gate.resolve()
+    await vi.waitFor(() => expect(document.title).toBe('민지님의 짐 · 나눠, 짐!'))
+  })
+
   it('멤버 이름으로 제목을 단다', async () => {
     const { wrapper } = await open()
     expect(wrapper.get('header h1').text()).toBe('하람님의 짐')
+    expect(document.title).toBe('하람님의 짐 · 나눠, 짐!')
     expect(wrapper.text()).toContain('하람님이 공개한')
     expect(wrapper.text()).toContain('안 챙긴 필수 짐 말고는 체크한 내용이 보이지 않아요.')
   })

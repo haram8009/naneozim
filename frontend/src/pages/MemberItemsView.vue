@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import PageHeader from '@/components/molecules/page-header/PageHeader.vue'
+import { useDocumentTitle } from '@/composables/useDocumentTitle'
 import { useMemberItems } from '@/composables/useMemberItems'
 import { formatItemWeight, formatKg } from '@/utils/format'
 
@@ -14,6 +15,7 @@ const route = useRoute()
 const tripId = computed(() => Number(route.params.tripId))
 const memberId = computed(() => Number(route.params.memberId))
 const { memberItems, memberName: name } = useMemberItems(tripId, memberId)
+useDocumentTitle(() => (name.value ? `${name.value}님의 짐` : undefined))
 
 /** 공용 짐과 공개한 개인 짐. 위치와 체크는 보이지 않는다(log 12/13 '다른 멤버의 짐 · 줄의 위치'). */
 const visibleRows = computed(() => {
