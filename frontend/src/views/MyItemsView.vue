@@ -45,7 +45,8 @@ const groups: { category: Category; label: string }[] = [
  * 금지 줄의 '기내로'는 그 위치로 옮기고 다시 부른다. 목록 끝의 '목록 확정'은 확인할 짐이 있으면
  * 시트(1127:5452)로 한 번 묻고, 확정한 뒤에는 '확정 취소'가 된다(1127:5276, log 12/04 '목록 확정 결과 화면').
  * 줄을 꾹 눌러 들면 위쪽(제목·요약·내 가방 칸·보기 칩) 자리에 놓을 곳 세 칸이 뜨고, 칸에 놓으면 '기내로'와
- * 같게 옮긴다(Figma 1127:5648 · 1127:5845, #165). 꾹 누르기 안내 줄은 #165 다음 PR. 상자를 누르면 체크한다(S8).
+ * 같게 옮긴다(Figma 1127:5648 · 1127:5845, #165). 가방별 보기에는 꾹 누르기 안내 줄을 두고, 한 번 끌어
+ * 옮기면 이 기기에서는 다시 띄우지 않는다(log 12/07, fe_log 12/14). 상자를 누르면 체크한다(S8).
  */
 const route = useRoute()
 const tripId = computed(() => Number(route.params.tripId))
@@ -192,6 +193,25 @@ async function move(item: Item, location: NonNullable<Item['location']>) {
   document.querySelector<HTMLElement>(`#my-item-${item.id} a`)?.focus()
 }
 
+const HINT_KEY = 'naneozim:drag-hint-seen'
+/** 이 기기에서 끌어 옮긴 적이 있는지. 사생활 보호 모드처럼 저장소가 막혀 있으면 매번 띄운다. */
+const hintSeen = ref(readHintSeen())
+function readHintSeen() {
+  try {
+    return localStorage.getItem(HINT_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+function rememberHintSeen() {
+  hintSeen.value = true
+  try {
+    localStorage.setItem(HINT_KEY, '1')
+  } catch {
+    // 저장하지 못해도 이 화면에서는 숨긴다.
+  }
+}
+
 /** 들 수 있는 짐의 응답 줄. 항공편 없음이면 위치가 필요 없어 끌지 않는다(log 12/14). */
 function entryOf(id: number) {
   return myItems.value?.items.find(({ item }) => item.id === id)
@@ -211,7 +231,9 @@ const { dragging, over, press } = useLongPressDrag<number, Location>({
   // 지금 칸에 놓으면 옮기지 않는다. 그사이 짐이 사라졌으면 놓지 않는다.
   onDrop: (id, location) => {
     const entry = entryOf(id)
-    if (entry && entry.item.location !== location) void move(entry.item, location)
+    if (!entry || entry.item.location === location) return
+    rememberHintSeen()
+    void move(entry.item, location)
   },
 })
 
@@ -289,9 +311,18 @@ const sections = computed<
       <MyBagCard :trip-id="tripId" :baggage="myItems.baggage" :bag="myItems.bag" />
     </template>
     <!-- 목록 바로 위. 오른쪽에 종류별/가방별 칩(log 12/04 '내 짐 보기 바꾸는 자리'). -->
-    <div v-if="myItems && !targets" class="flex items-center justify-between gap-3">
-      <p class="text-16 font-bold text-ink">짐 {{ myItems.items.length }}개</p>
-      <MyItemsViewSwitch v-model="view" />
+    <div v-if="myItems && !targets" class="flex flex-col gap-2">
+      <div class="flex items-center justify-between gap-3">
+        <p class="text-16 font-bold text-ink">짐 {{ myItems.items.length }}개</p>
+        <MyItemsViewSwitch v-model="view" />
+      </div>
+      <!-- 가방별에만 있는 안내 줄(Figma 1127:5098). 닫기 버튼 없이 회색 글자 한 줄. 항공편 없음이면 끌지 않으므로 없다. -->
+      <p
+        v-if="view === 'bag' && !hintSeen && !myItems.baggage?.noFlight"
+        class="text-14 text-muted"
+      >
+        짐을 꾹 눌러 다른 가방으로 옮길 수 있어요
+      </p>
     </div>
     <section
       v-for="section in sections"
