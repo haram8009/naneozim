@@ -99,6 +99,9 @@
     }
   }
 
+  /* 꾹 눌러 든 짐 줄(Figma 1127:5648 '보조배터리' 줄의 Drop shadow 0 4 4 #000 25%). */
+  --shadow-lifted: 0 4px 4px rgb(0 0 0 / 0.25);
+
   /* Figma 화면 폭(390). 이보다 좁으면(360 등) 넘치는 곳만 다르게 놓는다(xs:). */
   --breakpoint-xs: 24.375rem;
 }
@@ -114,6 +117,14 @@
 
 @utility pb-safe-* {
   padding-bottom: calc(--spacing(--value(number)) + env(safe-area-inset-bottom));
+}
+
+/*
+ * 꾹 누르는 줄. 카카오톡 인앱 브라우저 등 iOS WebKit은 꾹 누르면 링크 미리보기·메뉴를 먼저 띄우므로 막는다
+ * (my-bag-flow 구현 메모). 글자 선택은 select-none으로 함께 막는다.
+ */
+@utility touch-callout-none {
+  -webkit-touch-callout: none;
 }
 
 @utility inset-x-safe-4 {

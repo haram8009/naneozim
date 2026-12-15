@@ -20,6 +20,8 @@ const FIX_LABELS = { CABIN: '기내로', CHECKED: '위탁으로', ON_BODY: '몸�
  * 줄을 누르면 짐 수정이 열린다(log 12/03 '내 짐 짧게 누르기'). 공용 짐은 공용 짐 수정이 열리고
  * 내 짐으로 돌아온다(log 12/10 '내 짐의 공용 짐 줄'). 버튼을 링크 밖에 두려고 링크는 이름에만 걸고
  * 글자 칸 전체로 누르는 영역을 넓힌다.
+ * 꾹 눌러 든 줄(`lifted`)은 제자리에서 기울고 그림자가 진다(Figma 1127:5648 · 1127:5845, log 12/07 '종류별 끄는 중 화면').
+ * 꾹 누를 때 글자 선택과 길게 누르기 메뉴가 먼저 뜨지 않게 막는다.
  */
 const props = withDefaults(
   defineProps<{
@@ -29,8 +31,10 @@ const props = withDefaults(
     by?: 'category' | 'bag'
     /** 옮기는 요청 중이면 버튼을 잠근다 */
     moving?: boolean
+    /** 꾹 눌러 든 줄 */
+    lifted?: boolean
   }>(),
-  { issue: null, by: 'category', moving: false },
+  { issue: null, by: 'category', moving: false, lifted: false },
 )
 const emit = defineEmits<{
   check: [checked: boolean]
@@ -59,7 +63,12 @@ const sub = computed(() => {
 </script>
 
 <template>
-  <li :id="`my-item-${item.id}`" class="flex min-h-16 items-center gap-3 py-2">
+  <li
+    :id="`my-item-${item.id}`"
+    :data-lifted="lifted || undefined"
+    class="flex min-h-16 touch-callout-none items-center gap-3 py-2 select-none"
+    :class="lifted && 'relative z-10 rotate-2 rounded-md bg-paper shadow-lifted'"
+  >
     <ItemCheckBox :checked="item.checked" :label="item.name" @change="emit('check', $event)" />
     <div class="relative flex min-h-11 min-w-0 flex-1 flex-col justify-center">
       <RouterLink

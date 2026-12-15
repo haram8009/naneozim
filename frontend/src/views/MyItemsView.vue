@@ -6,12 +6,14 @@ import AppIcon from '@/components/AppIcon.vue'
 import { ApiError, api, call } from '@/api/client'
 import type { components } from '@/api/schema'
 import ConfirmIssuesSheet from '@/components/ConfirmIssuesSheet.vue'
+import DropDock from '@/components/DropDock.vue'
 import MyBagCard from '@/components/MyBagCard.vue'
 import MyItemRow from '@/components/MyItemRow.vue'
 import MyItemsViewSwitch from '@/components/MyItemsViewSwitch.vue'
 import ProgressBar from '@/components/ProgressBar.vue'
 import { Button } from '@/components/ui/button'
 import { useItemCheck } from '@/composables/useItemCheck'
+import { useLongPressDrag } from '@/composables/useLongPressDrag'
 import { useMyItems } from '@/composables/useMyItems'
 import { useTabBarInert } from '@/composables/useTabBarInert'
 import { useTripErrorHandler } from '@/composables/useTripErrorHandler'
@@ -19,6 +21,7 @@ import { useToastStore } from '@/stores/useToastStore'
 import {
   bagGroupTitle,
   confirmWarningRows,
+  dropTargets,
   groupByBag,
   itemIssue,
   type ItemIssue,
@@ -28,6 +31,7 @@ import { floorPercent } from '@/utils/format'
 type Item = components['schemas']['ItemResponse']
 type ConfirmIssue = components['schemas']['ConfirmIssue']
 type Category = Item['category']
+type Location = NonNullable<Item['location']>
 
 const groups: { category: Category; label: string }[] = [
   { category: 'SHARED', label: '공용' },
@@ -40,7 +44,8 @@ const groups: { category: Category; label: string }[] = [
  * 가방별 보기(1127:5098)는 기내 · 위탁 · 몸에 지님으로 묶고 위치 없는 짐은 따로 둔다(log 12/13).
  * 금지 줄의 '기내로'는 그 위치로 옮기고 다시 부른다. 목록 끝의 '목록 확정'은 확인할 짐이 있으면
  * 시트(1127:5452)로 한 번 묻고, 확정한 뒤에는 '확정 취소'가 된다(1127:5276, log 12/04 '목록 확정 결과 화면').
- * 꾹 누르기 안내 줄과 끌어 옮기기는 #165(log 12/10). 상자를 누르면 체크한다(S8).
+ * 줄을 꾹 눌러 들면 위쪽(제목·요약·내 가방 칸·보기 칩) 자리에 놓을 곳 세 칸이 뜨고, 칸에 놓으면 '기내로'와
+ * 같게 옮긴다(Figma 1127:5648 · 1127:5845, #165). 꾹 누르기 안내 줄은 #165 다음 PR. 상자를 누르면 체크한다(S8).
  */
 const route = useRoute()
 const tripId = computed(() => Number(route.params.tripId))
@@ -187,6 +192,45 @@ async function move(item: Item, location: NonNullable<Item['location']>) {
   document.querySelector<HTMLElement>(`#my-item-${item.id} a`)?.focus()
 }
 
+/** 들 수 있는 짐의 응답 줄. 항공편 없음이면 위치가 필요 없어 끌지 않는다(log 12/14). */
+function entryOf(id: number) {
+  return myItems.value?.items.find(({ item }) => item.id === id)
+}
+
+const { dragging, over, press } = useLongPressDrag<number, Location>({
+  canStart: (id) => {
+    const entry = entryOf(id)
+    return (
+      movingId.value === null &&
+      !confirming.value &&
+      !!entry &&
+      !!myItems.value &&
+      !!dropTargets(entry, myItems.value)
+    )
+  },
+  // 지금 칸에 놓으면 옮기지 않는다. 그사이 짐이 사라졌으면 놓지 않는다.
+  onDrop: (id, location) => {
+    const entry = entryOf(id)
+    if (entry && entry.item.location !== location) void move(entry.item, location)
+  },
+})
+
+/** 든 짐의 놓을 곳 세 칸. 든 사이 다시 불러도 최신 응답으로 다시 계산한다. */
+const targets = computed(() => {
+  const entry = dragging.value === null ? undefined : entryOf(dragging.value)
+  return entry && myItems.value ? dropTargets(entry, myItems.value) : null
+})
+
+// 위쪽을 놓을 곳 칸으로 바꾸거나 되돌리면 목록이 위아래로 밀리므로, 든 줄이 손가락 아래에 남게 스크롤을 맞춘다.
+watch(dragging, async (id, previous) => {
+  const row = document.getElementById(`my-item-${id ?? previous}`)
+  const before = row?.getBoundingClientRect().top
+  await nextTick()
+  const after = row?.getBoundingClientRect().top
+  const scroller = document.scrollingElement
+  if (scroller && before !== undefined && after !== undefined) scroller.scrollTop += after - before
+})
+
 /** 지금 보기의 묶음. 짐이 있는 묶음만 둔다. */
 const sections = computed<
   { key: string; label: string; count: number; detail: string | null; items: Item[] }[]
@@ -210,7 +254,12 @@ const sections = computed<
 
 <template>
   <main class="flex flex-col gap-6 px-5 pt-4 pb-6" :inert="reviewing">
-    <div class="flex items-center justify-between gap-3">
+    <!-- 끄는 동안은 위쪽 대신 놓을 곳 세 칸. 목록을 내려 본 채로 들어도 보이게 위에 붙인다.
+         든 사이 다시 불러 짐이 빠지면 칸이 없어지므로 위쪽도 targets 하나로 되돌린다. -->
+    <div v-if="targets" class="sticky top-0 z-20 -mx-5 -mt-1 bg-paper px-5 pt-1 pb-2">
+      <DropDock :targets="targets" :active="over" />
+    </div>
+    <div v-if="!targets" class="flex items-center justify-between gap-3">
       <h1 class="text-26 font-bold text-ink">내 짐</h1>
       <RouterLink
         :to="{ name: 'my-item-create', params: { tripId: route.params.tripId } }"
@@ -221,7 +270,7 @@ const sections = computed<
         추가
       </RouterLink>
     </div>
-    <template v-if="myItems">
+    <template v-if="myItems && !targets">
       <section aria-labelledby="packing-progress" class="flex flex-col gap-2">
         <p id="packing-progress" class="text-14 text-muted">
           챙긴 짐<template v-if="progress.total > 0"> · {{ progress.percent }}%</template>
@@ -240,7 +289,7 @@ const sections = computed<
       <MyBagCard :trip-id="tripId" :baggage="myItems.baggage" :bag="myItems.bag" />
     </template>
     <!-- 목록 바로 위. 오른쪽에 종류별/가방별 칩(log 12/04 '내 짐 보기 바꾸는 자리'). -->
-    <div v-if="myItems" class="flex items-center justify-between gap-3">
+    <div v-if="myItems && !targets" class="flex items-center justify-between gap-3">
       <p class="text-16 font-bold text-ink">짐 {{ myItems.items.length }}개</p>
       <MyItemsViewSwitch v-model="view" />
     </div>
@@ -262,6 +311,8 @@ const sections = computed<
           :issue="issues.get(item.id)"
           :by="view"
           :moving="movingId !== null"
+          :lifted="dragging === item.id"
+          @pointerdown="press(item.id, $event)"
           @check="toggle(item, $event)"
           @move="(location) => move(item, location)"
         />
