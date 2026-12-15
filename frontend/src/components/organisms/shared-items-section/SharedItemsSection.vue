@@ -5,10 +5,10 @@ import type { components } from '@/api/schema'
 import chevronRight from '@/assets/icons/chevron-right.svg'
 import plus from '@/assets/icons/plus.svg'
 import { floorPercent } from '@/utils/format'
-import AppIcon from '../../atoms/app-icon/AppIcon.vue'
-import MemberAvatar from '../member-avatar/MemberAvatar.vue'
-import ProgressBar from '../../atoms/progress-bar/ProgressBar.vue'
-import SharedItemRow, { type SharedItemAssignee } from '../shared-item-row/SharedItemRow.vue'
+import AppIcon from '@/components/atoms/app-icon/AppIcon.vue'
+import MemberAvatar from '@/components/organisms/member-avatar/MemberAvatar.vue'
+import ProgressBar from '@/components/atoms/progress-bar/ProgressBar.vue'
+import SharedItemRow, { type SharedItemAssignee } from '@/components/organisms/shared-item-row/SharedItemRow.vue'
 
 type Home = components['schemas']['TripHomeResponse']
 type Item = components['schemas']['ItemResponse']

@@ -4,9 +4,9 @@ import { RouterLink } from 'vue-router'
 import type { components } from '@/api/schema'
 import { formatItemWeight } from '@/utils/format'
 import plus from '@/assets/icons/plus.svg'
-import AppIcon from '../../atoms/app-icon/AppIcon.vue'
-import MemberAvatar from '../member-avatar/MemberAvatar.vue'
-import ItemCheckBox from '../item-check-box/ItemCheckBox.vue'
+import AppIcon from '@/components/atoms/app-icon/AppIcon.vue'
+import MemberAvatar from '@/components/organisms/member-avatar/MemberAvatar.vue'
+import ItemCheckBox from '@/components/organisms/item-check-box/ItemCheckBox.vue'
 
 export type SharedItemAssignee =
   | { kind: 'none' }

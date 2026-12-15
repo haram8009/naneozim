@@ -2,7 +2,7 @@
 import { RouterLink, type RouteLocationRaw } from 'vue-router'
 import chevronRight from '@/assets/icons/chevron-right.svg'
 import x from '@/assets/icons/x.svg'
-import AppIcon from '../../atoms/app-icon/AppIcon.vue'
+import AppIcon from '@/components/atoms/app-icon/AppIcon.vue'
 
 /**
  * 아래 탭이 없는 화면의 앱 바. 기본은 뒤로 + 제목(짐 추가·수정).

@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 import type { components } from '@/api/schema'
 import { barPercent, formatKg, formatKgOf } from '@/utils/format'
-import ProgressBar from '../../atoms/progress-bar/ProgressBar.vue'
+import ProgressBar from '@/components/atoms/progress-bar/ProgressBar.vue'
 
 type Schemas = components['schemas']
 

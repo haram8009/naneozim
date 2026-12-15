@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useId } from 'vue'
 import type { AssigneeOption } from '@/utils/assignee'
-import MemberAvatar from '../member-avatar/MemberAvatar.vue'
+import MemberAvatar from '@/components/organisms/member-avatar/MemberAvatar.vue'
 
 /** '누가 가져갈까요?' 라디오 묶음(Figma Assignee option, 1127:6500 · 1122:7344). 이름은 `labelledby`의 제목. */
 defineProps<{ options: AssigneeOption[]; labelledby: string }>()

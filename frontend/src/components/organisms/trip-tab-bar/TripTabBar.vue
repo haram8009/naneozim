@@ -3,7 +3,7 @@ import { RouterLink } from 'vue-router'
 import bag from '@/assets/icons/bag.svg'
 import coins from '@/assets/icons/coins.svg'
 import users from '@/assets/icons/users.svg'
-import AppIcon from '../../atoms/app-icon/AppIcon.vue'
+import AppIcon from '@/components/atoms/app-icon/AppIcon.vue'
 
 /** Figma TabBar. 여행방 / 내 짐 / 경비. */
 defineProps<{ tripId: number }>()

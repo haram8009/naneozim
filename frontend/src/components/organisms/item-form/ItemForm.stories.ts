@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { ref } from 'vue'
-import CarriageNotice from '../carriage-notice/CarriageNotice.vue'
+import CarriageNotice from '@/components/organisms/carriage-notice/CarriageNotice.vue'
 import ItemForm, { type ItemFormValue } from './ItemForm.vue'
 
 const meta = {

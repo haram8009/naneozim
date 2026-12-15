@@ -5,9 +5,9 @@ import type { components } from '@/api/schema'
 import alertBadge from '@/assets/icons/alert-badge.svg'
 import chevronRight from '@/assets/icons/chevron-right.svg'
 import { floorPercent } from '@/utils/format'
-import AppIcon from '../../atoms/app-icon/AppIcon.vue'
-import MemberAvatar from '../member-avatar/MemberAvatar.vue'
-import ProgressBar from '../../atoms/progress-bar/ProgressBar.vue'
+import AppIcon from '@/components/atoms/app-icon/AppIcon.vue'
+import MemberAvatar from '@/components/organisms/member-avatar/MemberAvatar.vue'
+import ProgressBar from '@/components/atoms/progress-bar/ProgressBar.vue'
 
 /**
  * 홈 '멤버별 준비'의 멤버 카드(Figma 1127:6073). 준비 진행률과 가방이 남은 정도를 보인다.

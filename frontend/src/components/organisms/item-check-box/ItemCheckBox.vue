@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import check from '@/assets/icons/check.svg'
-import AppIcon from '../../atoms/app-icon/AppIcon.vue'
+import AppIcon from '@/components/atoms/app-icon/AppIcon.vue'
 
 /**
  * 짐 줄 앞의 챙김 상자. label(짐 이름)을 주면 누를 수 있는 체크 상자가 되고 change로 바꿀 값을 알린다(S8).

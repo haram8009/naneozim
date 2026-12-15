@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import MemberAvatar from '../member-avatar/MemberAvatar.vue'
+import MemberAvatar from '@/components/organisms/member-avatar/MemberAvatar.vue'
 
 /**
  * Figma Display/Member chip. 점선 테두리 안에 아바타와 이름.

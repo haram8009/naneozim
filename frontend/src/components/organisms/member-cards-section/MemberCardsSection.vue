@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { components } from '@/api/schema'
-import MemberCard from '../member-card/MemberCard.vue'
+import MemberCard from '@/components/organisms/member-card/MemberCard.vue'
 
 /**
  * 홈 '멤버별 준비'(Figma 1127:6068). 카드 두 장씩, 멤버 색은 멤버 목록 순서(MemberAvatar).

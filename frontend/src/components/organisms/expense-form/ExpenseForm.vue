@@ -10,7 +10,7 @@ import {
   type ExpenseDraft,
 } from '@/utils/expense'
 import { formatWon } from '@/utils/settlement'
-import MemberChips from '../member-chips/MemberChips.vue'
+import MemberChips from '@/components/organisms/member-chips/MemberChips.vue'
 
 /**
  * 지출 추가·상세의 금액·항목·결제자·나눌 사람 칸(Figma 지출 추가 1122:9707 · 1114:15739 · 1122:9632,

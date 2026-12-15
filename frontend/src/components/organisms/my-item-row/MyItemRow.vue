@@ -4,7 +4,7 @@ import { RouterLink } from 'vue-router'
 import type { components } from '@/api/schema'
 import type { ItemIssue } from '@/utils/carriage'
 import { formatItemWeight, LOCATION_LABELS } from '@/utils/format'
-import ItemCheckBox from '../item-check-box/ItemCheckBox.vue'
+import ItemCheckBox from '@/components/organisms/item-check-box/ItemCheckBox.vue'
 
 type Item = components['schemas']['ItemResponse']
 

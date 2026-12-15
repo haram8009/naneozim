@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useId } from 'vue'
 import type { AssigneeOption } from '@/utils/assignee'
-import AssigneeOptions from '../assignee-options/AssigneeOptions.vue'
+import AssigneeOptions from '@/components/organisms/assignee-options/AssigneeOptions.vue'
 
 /**
  * 공용 짐 추가·수정의 '누가 가져갈까요?' 칸(Figma 1114:14377 · 1122:7344). 테두리 상자 안에 줄을 둔다.

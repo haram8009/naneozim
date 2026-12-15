@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import alertTriangle from '@/assets/icons/alert-triangle.svg'
 import type { CarriageNotice } from '@/utils/carriage'
-import AppIcon from '../../atoms/app-icon/AppIcon.vue'
+import AppIcon from '@/components/atoms/app-icon/AppIcon.vue'
 
 /**
  * 짐 추가·수정에서 고른 위치의 반입 안내(Figma 내 짐 수정 1122:8205, log 12/13 '짐 추가·수정의 반입 경고').

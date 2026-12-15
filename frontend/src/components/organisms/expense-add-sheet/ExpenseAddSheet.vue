@@ -3,7 +3,7 @@ import { computed, onMounted, ref, useId, useTemplateRef } from 'vue'
 import type { components } from '@/api/schema'
 import { Button } from '@/components/atoms/button'
 import { expenseFields, type ExpenseDraft, type ExpenseFields } from '@/utils/expense'
-import ExpenseForm from '../expense-form/ExpenseForm.vue'
+import ExpenseForm from '@/components/organisms/expense-form/ExpenseForm.vue'
 
 /**
  * 지출 추가 시트(Figma 지출 추가 · 입력 전 1122:9707, 남는 원 있음 1114:15739, 금액 오류 1122:9632).

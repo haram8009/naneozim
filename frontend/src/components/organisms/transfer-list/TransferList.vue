@@ -3,8 +3,8 @@ import { computed, useId } from 'vue'
 import type { components } from '@/api/schema'
 import arrowRight from '@/assets/icons/arrow-right.svg'
 import { formatWon, personOf, type SettlementPeople } from '@/utils/settlement'
-import AppIcon from '../../atoms/app-icon/AppIcon.vue'
-import MemberAvatar from '../member-avatar/MemberAvatar.vue'
+import AppIcon from '@/components/atoms/app-icon/AppIcon.vue'
+import MemberAvatar from '@/components/organisms/member-avatar/MemberAvatar.vue'
 
 type Transfer = components['schemas']['Transfer']
 

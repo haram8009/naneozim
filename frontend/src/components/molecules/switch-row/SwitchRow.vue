@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useId } from 'vue'
 import lock from '@/assets/icons/lock.svg'
-import AppIcon from '../../atoms/app-icon/AppIcon.vue'
+import AppIcon from '@/components/atoms/app-icon/AppIcon.vue'
 
 /**
  * Figma `Controls/Switch row`(내 짐 수정 · 개인 1122:8205의 '동행자에게 공개').

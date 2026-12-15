@@ -4,7 +4,7 @@ import type { components } from '@/api/schema'
 import { Button } from '@/components/atoms/button'
 import { expenseDraft, expenseFields, type ExpenseDraft, type ExpenseFields } from '@/utils/expense'
 import { personOf } from '@/utils/settlement'
-import ExpenseForm from '../expense-form/ExpenseForm.vue'
+import ExpenseForm from '@/components/organisms/expense-form/ExpenseForm.vue'
 
 /**
  * 지출 상세 시트(Figma 지출 상세 1122:9880, 고치는 중 1122:9802, 읽기 전용 1122:9954, 동시 수정 충돌 1122:10012).

@@ -13,7 +13,7 @@ import {
   shortDate,
   weekdayName,
 } from '@/utils/calendar'
-import AppIcon from '../../atoms/app-icon/AppIcon.vue'
+import AppIcon from '@/components/atoms/app-icon/AppIcon.vue'
 
 /**
  * 여행방 만들기의 '언제 가나요?'(Figma Date range field, 1122:5542 · 5601 · 5824 · 5947 · 5778 · 5800).

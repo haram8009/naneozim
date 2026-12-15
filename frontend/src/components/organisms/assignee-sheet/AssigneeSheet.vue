@@ -2,7 +2,7 @@
 import { onMounted, ref, useId, useTemplateRef } from 'vue'
 import { Button } from '@/components/atoms/button'
 import type { AssigneeOption } from '@/utils/assignee'
-import AssigneeOptions from '../assignee-options/AssigneeOptions.vue'
+import AssigneeOptions from '@/components/organisms/assignee-options/AssigneeOptions.vue'
 
 /**
  * 담당자 선택 시트(Figma 1127:6500, log 12/06 '담당자 선택'). 지금 담당자를 골라 둔 채 열고,
