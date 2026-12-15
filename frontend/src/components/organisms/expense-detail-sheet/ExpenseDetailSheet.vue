@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, useId, useTemplateRef, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 import type { components } from '@/api/schema'
 import { Button } from '@/components/atoms/button'
+import { Sheet, SheetTitle } from '@/components/molecules/sheet'
 import { expenseDraft, expenseFields, type ExpenseDraft, type ExpenseFields } from '@/utils/expense'
 import { personOf } from '@/utils/settlement'
 import ExpenseForm from '@/components/organisms/expense-form/ExpenseForm.vue'
@@ -22,7 +23,6 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ save: [fields: ExpenseFields]; delete: []; close: [] }>()
 
-const id = useId()
 const draft = ref<ExpenseDraft>(expenseDraft(props.expense))
 watch(
   () => props.expense,
@@ -35,7 +35,7 @@ const changed = computed(
 const registrar = computed(() => personOf(props.members, props.expense.registeredByMemberId).name)
 
 const title = useTemplateRef('title')
-onMounted(() => title.value?.focus())
+onMounted(() => (title.value?.$el as HTMLElement | undefined)?.focus())
 
 /** 읽기 전용 칸을 누르면 안내를 잠깐 진하게 한다(figma-map '구현할 때'). */
 const flashing = ref(false)
@@ -56,61 +56,42 @@ function save() {
 </script>
 
 <template>
-  <div
-    class="fixed inset-0 z-10 flex items-end bg-scrim"
-    @click.self="close()"
-    @keydown.esc="close()"
-  >
-    <form
-      role="dialog"
-      aria-modal="true"
-      :aria-labelledby="`${id}-title`"
-      class="flex max-h-full w-full flex-col rounded-t-sheet bg-paper pt-7 pb-safe-6"
-      @submit.prevent="save()"
-    >
-      <h2
-        :id="`${id}-title`"
-        ref="title"
-        tabindex="-1"
-        class="px-5 text-20 font-bold text-ink focus:outline-none"
+  <Sheet as="form" :inset="false" @close="close()" @submit.prevent="save()">
+    <SheetTitle ref="title" tabindex="-1" class="px-5 focus:outline-none">지출 상세</SheetTitle>
+    <div aria-live="polite" class="px-5">
+      <p v-if="notice" class="mt-2 text-14 break-keep text-danger">{{ notice }}</p>
+    </div>
+    <div class="mt-4 min-h-0 overflow-y-auto px-5">
+      <ExpenseForm
+        v-model="draft"
+        :members="members"
+        :readonly="!expense.canEdit"
+        @blocked="flash()"
+      />
+      <p
+        v-if="!expense.canEdit"
+        data-readonly-notice
+        :data-flashing="flashing ? 'true' : undefined"
+        class="mt-6 text-14 break-keep transition-colors"
+        :class="flashing ? 'font-bold text-ink' : 'text-muted'"
       >
-        지출 상세
-      </h2>
-      <div aria-live="polite" class="px-5">
-        <p v-if="notice" class="mt-2 text-14 break-keep text-danger">{{ notice }}</p>
-      </div>
-      <div class="mt-4 min-h-0 overflow-y-auto px-5">
-        <ExpenseForm
-          v-model="draft"
-          :members="members"
-          :readonly="!expense.canEdit"
-          @blocked="flash()"
-        />
-        <p
-          v-if="!expense.canEdit"
-          data-readonly-notice
-          :data-flashing="flashing ? 'true' : undefined"
-          class="mt-6 text-14 break-keep transition-colors"
-          :class="flashing ? 'font-bold text-ink' : 'text-muted'"
-        >
-          {{ registrar }} 님이 등록한 지출이에요. 고치거나 지우려면 {{ registrar }} 님이나 방장에게
-          말해 주세요.
-        </p>
-      </div>
-      <div v-if="expense.canEdit" class="mt-6 flex gap-2 px-5">
-        <Button
-          variant="secondary"
-          class="flex-1"
-          data-delete-expense
-          :disabled="busy"
-          @click="emit('delete')"
-        >
-          지출 삭제
-        </Button>
-        <Button v-if="changed || notice" type="submit" class="flex-1" :disabled="!fields || busy">
-          저장
-        </Button>
-      </div>
-    </form>
-  </div>
+        {{ registrar }} 님이 등록한 지출이에요. 고치거나 지우려면 {{ registrar }} 님이나 방장에게
+        말해 주세요.
+      </p>
+    </div>
+    <div v-if="expense.canEdit" class="mt-6 flex gap-2 px-5">
+      <Button
+        variant="secondary"
+        class="flex-1"
+        data-delete-expense
+        :disabled="busy"
+        @click="emit('delete')"
+      >
+        지출 삭제
+      </Button>
+      <Button v-if="changed || notice" type="submit" class="flex-1" :disabled="!fields || busy">
+        저장
+      </Button>
+    </div>
+  </Sheet>
 </template>
