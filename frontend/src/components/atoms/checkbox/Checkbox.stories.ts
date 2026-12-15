@@ -1,10 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
-import ItemCheckBox from './ItemCheckBox.vue'
+import Checkbox from './Checkbox.vue'
 
 const meta = {
-  title: 'Organisms/ItemCheckBox',
-  component: ItemCheckBox,
-} satisfies Meta<typeof ItemCheckBox>
+  title: 'Atoms/Checkbox',
+  component: Checkbox,
+} satisfies Meta<typeof Checkbox>
 
 export default meta
 type Story = StoryObj<typeof meta>

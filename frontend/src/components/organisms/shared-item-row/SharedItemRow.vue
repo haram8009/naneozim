@@ -6,7 +6,7 @@ import { formatItemWeight } from '@/utils/format'
 import plus from '@/assets/icons/plus.svg'
 import AppIcon from '@/components/atoms/app-icon/AppIcon.vue'
 import MemberAvatar from '@/components/organisms/member-avatar/MemberAvatar.vue'
-import ItemCheckBox from '@/components/organisms/item-check-box/ItemCheckBox.vue'
+import Checkbox from '@/components/atoms/checkbox/Checkbox.vue'
 
 export type SharedItemAssignee =
   | { kind: 'none' }
@@ -47,13 +47,8 @@ const sub = computed(() => {
 <template>
   <li class="flex min-h-16 items-center gap-3 py-2" :data-shared-item="item.id">
     <!-- 남의 짐은 누를 수 없고(log 12/03), 상자를 숨기되 자리는 남겨 이름 줄을 맞춘다. -->
-    <ItemCheckBox v-if="assignee.kind === 'other'" :checked="item.checked" class="invisible" />
-    <ItemCheckBox
-      v-else
-      :checked="item.checked"
-      :label="item.name"
-      @change="emit('check', $event)"
-    />
+    <Checkbox v-if="assignee.kind === 'other'" :checked="item.checked" class="invisible" />
+    <Checkbox v-else :checked="item.checked" :label="item.name" @change="emit('check', $event)" />
     <RouterLink
       :to="{ name: 'shared-item-edit', params: { tripId, itemId: item.id } }"
       class="flex min-h-11 min-w-0 flex-1 flex-col justify-center"
