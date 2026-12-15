@@ -56,6 +56,7 @@ describe('다른 멤버의 짐', () => {
   it('멤버 이름으로 제목을 단다', async () => {
     const { wrapper } = await open()
     expect(wrapper.get('header h1').text()).toBe('하람님의 짐')
+    expect(document.title).toBe('하람님의 짐 · 나눠, 짐!')
     expect(wrapper.text()).toContain('하람님이 공개한')
     expect(wrapper.text()).toContain('안 챙긴 필수 짐 말고는 체크한 내용이 보이지 않아요.')
   })

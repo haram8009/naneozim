@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory, type RouterHistory } from 'vue-router'
+import { pageTitle } from '@/composables/useDocumentTitle'
 import { useToastStore } from '@/stores/useToastStore'
 import { enterSite } from './enterSite'
 
@@ -8,11 +9,13 @@ declare module 'vue-router' {
     tabBar?: boolean
     /** 방이나 짐이 달라지면 편집 폼을 새로 연다(#149). */
     itemEditor?: boolean
+    /** 탭 제목의 화면 이름. 없으면 서비스 이름만 단다(log 12/15 '탭 제목'). */
+    title?: string
   }
 }
 
 export function createAppRouter(history: RouterHistory) {
-  return createRouter({
+  const router = createRouter({
     history,
     routes: [
       {
@@ -25,6 +28,7 @@ export function createAppRouter(history: RouterHistory) {
       {
         path: '/trips/new',
         name: 'trip-create',
+        meta: { title: '새 여행방' },
         component: () => import('@/pages/TripCreateView.vue'),
       },
       {
@@ -32,15 +36,22 @@ export function createAppRouter(history: RouterHistory) {
         component: () => import('@/layouts/TripLayout.vue'),
         meta: { tabBar: true },
         children: [
-          { path: '', name: 'trip-home', component: () => import('@/pages/TripHomeView.vue') },
+          {
+            path: '',
+            name: 'trip-home',
+            meta: { title: '여행방' },
+            component: () => import('@/pages/TripHomeView.vue'),
+          },
           {
             path: 'my-items',
             name: 'my-items',
+            meta: { title: '내 짐' },
             component: () => import('@/pages/MyItemsView.vue'),
           },
           {
             path: 'expenses',
             name: 'expenses',
+            meta: { title: '경비' },
             component: () => import('@/pages/ExpensesView.vue'),
           },
         ],
@@ -48,17 +59,19 @@ export function createAppRouter(history: RouterHistory) {
       {
         path: '/trips/:tripId(\\d+)/my-items/new',
         name: 'my-item-create',
+        meta: { title: '짐 추가' },
         component: () => import('@/pages/MyItemCreateView.vue'),
       },
       {
         path: '/trips/:tripId(\\d+)/my-items/baggage',
         name: 'baggage',
+        meta: { title: '수하물 허용량' },
         component: () => import('@/pages/BaggageView.vue'),
       },
       {
         path: '/trips/:tripId(\\d+)/my-items/:itemId(\\d+)',
         name: 'my-item-edit',
-        meta: { itemEditor: true },
+        meta: { title: '짐 수정', itemEditor: true },
         component: () => import('@/pages/MyItemEditView.vue'),
       },
       {
@@ -69,27 +82,31 @@ export function createAppRouter(history: RouterHistory) {
       {
         path: '/trips/:tripId(\\d+)/shared-items/new',
         name: 'shared-item-create',
+        meta: { title: '공용 짐 추가' },
         component: () => import('@/pages/SharedItemCreateView.vue'),
       },
       {
         path: '/trips/:tripId(\\d+)/shared-items/:itemId(\\d+)',
         name: 'shared-item-edit',
-        meta: { itemEditor: true },
+        meta: { title: '공용 짐 수정', itemEditor: true },
         component: () => import('@/pages/SharedItemEditView.vue'),
       },
       {
         path: '/invites/:token',
         name: 'invite-preview',
+        meta: { title: '여행방 초대' },
         component: () => import('@/pages/InvitePreviewView.vue'),
       },
       {
         path: '/invites/:token/name',
         name: 'invite-name',
+        meta: { title: '이름 입력' },
         component: () => import('@/pages/InviteNameView.vue'),
       },
       {
         path: '/privacy',
         name: 'privacy',
+        meta: { title: '개인정보 처리방침' },
         component: () => import('@/pages/PrivacyView.vue'),
       },
       {
@@ -102,6 +119,11 @@ export function createAppRouter(history: RouterHistory) {
       },
     ],
   })
+  // 화면마다 탭 제목을 바꾼다. 불러온 값으로 정하는 제목은 화면이 useDocumentTitle로 덮는다.
+  router.afterEach((to, _from, failure) => {
+    if (!failure) document.title = pageTitle(to.meta.title)
+  })
+  return router
 }
 
 export default createAppRouter(createWebHistory(import.meta.env.BASE_URL))
