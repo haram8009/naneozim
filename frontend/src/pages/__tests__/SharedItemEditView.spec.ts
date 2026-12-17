@@ -6,6 +6,7 @@ import { delay, http, HttpResponse } from 'msw'
 import { deferred } from '@/__tests__/deferred'
 import App from '@/App.vue'
 import type { components } from '@/api/schema'
+import { PREVIEW_DELAY_MS } from '@/composables/useCarriagePreview'
 import { createAppRouter } from '@/router'
 import { mockTripHome } from '@/mocks/handlers'
 import { server } from '@/mocks/server'
@@ -89,6 +90,14 @@ describe('공용 짐 수정', () => {
     expect(wrapper.text()).toContain('예상')
     await field(wrapper, '무게 kg').setValue('0.5')
     expect(wrapper.text()).not.toContain('예상')
+  })
+
+  it('예상 무게인 공용 짐을 열고 미리보기가 와도 무게와 예상을 그대로 둔다(가짜 응답이 홈과 같은 예상 무게)', async () => {
+    const { wrapper } = await open('/trips/42/shared-items/1')
+    await new Promise((resolve) => setTimeout(resolve, PREVIEW_DELAY_MS + 50))
+    await flushPromises()
+    expect(field(wrapper, '무게 kg').element.value).toBe('0.4')
+    expect(wrapper.text()).toContain('예상')
   })
 
   it('직접 넣은 무게인 공용 짐은 예상을 붙이지 않는다', async () => {

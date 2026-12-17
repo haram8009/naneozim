@@ -277,7 +277,11 @@ export function mockCarriagePreview(name: string) {
       },
     } satisfies components['schemas']['CarriagePreviewResponse']
   }
-  const known = ['옷', '세면', '충전기', '운동화', '카메라'].some((word) => name.includes(word))
+  // 홈 예시에서 예상 무게인 공용 짐(멀티탭·구급상자)은 같은 예상 무게를 준다. 서버도 같은 품목이면 같은 값이다.
+  const homeEstimated: Record<string, number> = { 멀티탭: 400, 구급상자: 600 }
+  const known =
+    name in homeEstimated ||
+    ['옷', '세면', '충전기', '운동화', '카메라'].some((word) => name.includes(word))
   const verdict = {
     result: known ? 'NOT_REQUIRED' : 'NEEDS_REVIEW',
     note: null,
@@ -286,7 +290,7 @@ export function mockCarriagePreview(name: string) {
   } as const
   return {
     catalogMatched: known,
-    estimatedWeightG: known ? 500 : null,
+    estimatedWeightG: known ? (homeEstimated[name] ?? 500) : null,
     restricted: false,
     carriage: { CABIN: verdict, CHECKED: verdict, ON_BODY: verdict },
   } satisfies components['schemas']['CarriagePreviewResponse']
