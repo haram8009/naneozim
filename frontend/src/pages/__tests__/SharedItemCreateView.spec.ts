@@ -87,7 +87,7 @@ describe('공용 짐 추가', () => {
     await flushPromises()
     expect(wrapper.get('h1').text()).toBe('공용 짐 추가')
     expect(field(wrapper, '무엇을 가져가나요?').element.value).toBe('')
-    expect(field(wrapper, '무게 (kg)').element.value).toBe('')
+    expect(field(wrapper, '무게 kg').element.value).toBe('')
     expect(['기내', '위탁'].some((l) => radio(wrapper, l).element.checked)).toBe(false)
   })
 
@@ -131,7 +131,7 @@ describe('공용 짐 추가', () => {
     const bodies = capturePost()
     const { wrapper } = await open()
     await field(wrapper, '무엇을 가져가나요?').setValue('전기포트')
-    await field(wrapper, '무게 (kg)').setValue('0.9')
+    await field(wrapper, '무게 kg').setValue('0.9')
     await radio(wrapper, '위탁').setValue(true)
     await button(wrapper, '공용 짐 추가').trigger('click')
     await flushPromises()
@@ -140,12 +140,35 @@ describe('공용 짐 추가', () => {
     ])
   })
 
+  it('이름을 넣으면 예상 무게를 채워 예상을 붙이고, 그대로 추가하면 무게는 서버에 맡긴다(1114:14377)', async () => {
+    const bodies = capturePost()
+    const { wrapper } = await open()
+    await field(wrapper, '무엇을 가져가나요?').setValue('카메라')
+    await vi.waitFor(() => expect(field(wrapper, '무게 kg').element.value).toBe('0.5'))
+    expect(wrapper.text()).toContain('예상')
+    await button(wrapper, '공용 짐 추가').trigger('click')
+    await flushPromises()
+    expect(bodies).toEqual([{ category: 'SHARED', name: '카메라' }])
+  })
+
+  it('무게를 직접 고치면 예상을 떼고 그 무게를 보낸다', async () => {
+    const bodies = capturePost()
+    const { wrapper } = await open()
+    await field(wrapper, '무엇을 가져가나요?').setValue('카메라')
+    await vi.waitFor(() => expect(field(wrapper, '무게 kg').element.value).toBe('0.5'))
+    await field(wrapper, '무게 kg').setValue('0.7')
+    expect(wrapper.text()).not.toContain('예상')
+    await button(wrapper, '공용 짐 추가').trigger('click')
+    await flushPromises()
+    expect(bodies).toEqual([{ category: 'SHARED', name: '카메라', weightG: 700 }])
+  })
+
   it('이름이 비었거나 무게가 숫자가 아니면 추가할 수 없다', async () => {
     const { wrapper } = await open()
     expect(button(wrapper, '공용 짐 추가').attributes('disabled')).toBeDefined()
     await field(wrapper, '무엇을 가져가나요?').setValue('전기포트')
     expect(button(wrapper, '공용 짐 추가').attributes('disabled')).toBeUndefined()
-    await field(wrapper, '무게 (kg)').setValue('abc')
+    await field(wrapper, '무게 kg').setValue('abc')
     expect(button(wrapper, '공용 짐 추가').attributes('disabled')).toBeDefined()
   })
 

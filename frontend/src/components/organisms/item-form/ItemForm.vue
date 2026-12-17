@@ -15,10 +15,10 @@ type Item = components['schemas']['ItemResponse']
 /**
  * 짐 추가·수정의 이름·수량·무게·분류·위치 칸(Figma 내 짐 수정 1122:8205 · 1122:8282).
  * 공개(S17)는 내 짐 추가·수정 화면이 이 칸들 아래에 둔다. 반입 안내는 `location` 슬롯으로 위치 칸 바로 아래에 받는다.
- * 내 짐(shared가 아님)은 무게 칸이 '무게 (1개)'에 칸 안 'kg'·'예상'(weightEstimated), 아래 '합계 N kg'이고
+ * 무게 칸은 칸 안에 'kg'·'예상'(weightEstimated)을 둔다. 내 짐(shared가 아님)은 제목이 '무게 (1개)'이고 아래 '합계 N kg',
  * 위치 칸 아래 '몸에 지니는 짐은 수하물 무게에서 빠져요.'를 둔다(Figma 1122:9111 · 1122:8205, S19).
  * categories가 비면 분류 칸을 두지 않는다. shared는 공용 짐 추가·수정(Figma 1114:14377 · 1122:7344):
- * 이름 칸 제목이 '무엇을 가져가나요?'이고 수량 칸이 없다(log 12/10 '공용 짐 수량'). '몸에 지님'은
+ * 이름 칸 제목이 '무엇을 가져가나요?', 무게 칸 제목이 '무게'이고 수량 칸과 합계가 없다(log 12/10 '공용 짐 수량'). '몸에 지님'은
  * 위치가 이미 몸에 지님인 짐에만 보이고, 한 번 보이면 다른 칸을 골라도 남는다(log 12/10 '공용 짐 위치').
  */
 const props = defineProps<{
@@ -72,12 +72,10 @@ const locations = computed(() =>
       </FieldHint>
     </Field>
     <div class="flex gap-3">
-      <Field v-if="props.shared" class="min-w-0 flex-1">
-        <FieldLabel>무게 (kg)</FieldLabel>
-        <FieldInput v-model="form.weightKg" inputmode="decimal" autocomplete="off" />
-      </Field>
-      <Field v-else class="min-w-0 flex-1">
-        <FieldLabel>무게 (1개)<span class="sr-only"> kg</span></FieldLabel>
+      <Field class="min-w-0 flex-1">
+        <FieldLabel
+          >{{ props.shared ? '무게' : '무게 (1개)' }}<span class="sr-only"> kg</span></FieldLabel
+        >
         <div class="relative">
           <FieldInput
             v-model="form.weightKg"
@@ -98,7 +96,7 @@ const locations = computed(() =>
             </span>
           </span>
         </div>
-        <FieldHint v-if="totalG !== null">
+        <FieldHint v-if="!props.shared && totalG !== null">
           합계 {{ formatKg(totalG)
           }}<span v-if="props.weightEstimated" class="sr-only"> · 예상 무게</span>
         </FieldHint>

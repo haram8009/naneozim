@@ -9,6 +9,7 @@ import ExpenseAddSheet from '@/components/organisms/expense-add-sheet/ExpenseAdd
 import ItemForm, { type ItemFormValue } from '@/components/organisms/item-form/ItemForm.vue'
 import NeedsPurchaseField from '@/components/organisms/needs-purchase-field/NeedsPurchaseField.vue'
 import PageHeader from '@/components/molecules/page-header/PageHeader.vue'
+import { useItemFormCarriage } from '@/composables/useCarriagePreview'
 import { useItemEditTarget } from '@/composables/useItemEditTarget'
 import { useTripHome, type TripHome } from '@/composables/useTripHome'
 import { useTripErrorHandler } from '@/composables/useTripErrorHandler'
@@ -53,6 +54,11 @@ const form = ref<ItemFormValue>({
   weightKg: '',
   category: 'SHARED',
   location: null,
+})
+// 예상 무게는 내 짐 수정과 같은 규칙이다. 공용 짐에는 반입 안내를 두지 않는다(Figma 1122:7344).
+const { estimatedG, estimated } = useItemFormCarriage(tripId, form, {
+  excludeItemId: () => item.value?.id,
+  fillEmpty: () => item.value?.weightEstimated === true,
 })
 const needsPurchase = ref(false)
 const assigneeId = ref<number | null>(null)
@@ -112,6 +118,7 @@ watch(confirmingDelete, (open) => {
 
 function fill(next: Item) {
   item.value = next
+  estimatedG.value = next.weightEstimated ? next.weightG : null
   form.value = {
     name: next.name,
     quantity: next.quantity,
@@ -155,7 +162,7 @@ const changes = computed<Omit<UpdateItemRequest, 'version'>>(() => {
   const weightG = gramsFromKgInput(weightKg)
   return {
     ...(name.trim() !== before.name && { name: name.trim() }),
-    ...(weightG !== null && weightG !== before.weightG && { weightG }),
+    ...(weightG !== null && weightG !== before.weightG && !estimated.value && { weightG }),
     ...(location !== before.location && location !== null && { location }),
     ...(assigneeId.value !== before.assigneeMemberId && { assigneeMemberId: assigneeId.value }),
     ...(!before.purchaseExpense &&
@@ -378,7 +385,7 @@ const deleteLockedId = useId()
 <template>
   <PageHeader title="공용 짐 수정" :back="list" :inert="sheetOpen" />
   <main v-if="item" class="flex flex-col gap-6 px-5 pt-4 pb-safe-6" :inert="sheetOpen">
-    <ItemForm v-model="form" :categories="[]" shared />
+    <ItemForm v-model="form" :categories="[]" shared :weight-estimated="estimated" />
     <NeedsPurchaseField
       ref="needs-purchase"
       v-model="needsPurchase"
