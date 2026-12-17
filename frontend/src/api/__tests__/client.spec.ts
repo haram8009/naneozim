@@ -7,6 +7,7 @@ import { api, ApiError, call, confirmationBlockers, itemConflictLatest, loginUrl
 type ErrorResponse = components['schemas']['ErrorResponse']
 type ItemConflictResponse = components['schemas']['ItemConflictResponse']
 type ItemResponse = components['schemas']['ItemResponse']
+type ConfirmIssue = components['schemas']['ConfirmIssue']
 
 function setCookie(value: string) {
   document.cookie = value
@@ -144,7 +145,7 @@ describe('itemConflictLatest', () => {
 })
 
 describe('confirmationBlockers', () => {
-  const latest = [{ type: 'LOCATION_REQUIRED', itemId: 3 }]
+  const latest = [{ type: 'LOCATION_REQUIRED', itemId: 3 }] satisfies ConfirmIssue[]
 
   it('확정이 막히면 막은 짐들을 돌려준다', () => {
     const error = new ApiError(409, 'CONFIRMATION_BLOCKED', '확인할 짐이 있어요.', latest)
