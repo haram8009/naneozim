@@ -12,6 +12,7 @@ import { useTripErrorHandler } from '@/composables/useTripErrorHandler'
 import { assigneeOptions } from '@/utils/assignee'
 import { isValidItemForm } from '@/utils/itemForm'
 import { gramsFromKgInput } from '@/utils/format'
+import { Button } from '@/components/atoms/button'
 
 type CreateItemRequest = components['schemas']['CreateItemRequest']
 
@@ -86,13 +87,6 @@ async function create() {
     <ItemForm v-model="form" :categories="[]" shared />
     <NeedsPurchaseField v-model="needsPurchase" />
     <AssigneeField v-if="home" v-model="assigneeId" :options="options" />
-    <button
-      type="button"
-      class="h-13 rounded-md bg-brand text-16 font-bold text-on-brand disabled:opacity-50"
-      :disabled="!valid || sending"
-      @click="create"
-    >
-      공용 짐 추가
-    </button>
+    <Button :disabled="!valid || sending" @click="create">공용 짐 추가</Button>
   </main>
 </template>

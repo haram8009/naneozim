@@ -19,6 +19,7 @@ import { gramsFromKgInput, kgInput } from '@/utils/format'
 import { newIdempotencyKey, type ExpenseFields } from '@/utils/expense'
 import { withCopula, withObjectParticle } from '@/utils/josa'
 import { formatWon } from '@/utils/settlement'
+import { Button } from '@/components/atoms/button'
 
 type Item = components['schemas']['ItemResponse']
 type UpdateItemRequest = components['schemas']['UpdateItemRequest']
@@ -392,24 +393,17 @@ const deleteLockedId = useId()
     <AssigneeField v-model="assigneeId" :options="options" />
     <div class="flex flex-col gap-3">
       <div class="flex gap-3">
-        <button
+        <Button
           ref="delete-button"
-          type="button"
-          class="h-13 flex-1 rounded-md bg-surface text-16 font-bold text-ink disabled:opacity-50"
+          variant="secondary"
+          class="flex-1"
           :disabled="saving || deleteLocked || registrantLoading"
           :aria-describedby="showLockedReason ? deleteLockedId : undefined"
           @click="confirmingDelete = true"
         >
           공용 짐 삭제
-        </button>
-        <button
-          type="button"
-          class="h-13 flex-1 rounded-md bg-brand text-16 font-bold text-on-brand disabled:opacity-50"
-          :disabled="!valid || saving"
-          @click="save"
-        >
-          저장하기
-        </button>
+        </Button>
+        <Button class="flex-1" :disabled="!valid || saving" @click="save">저장하기</Button>
       </div>
       <p
         v-if="showLockedReason"
