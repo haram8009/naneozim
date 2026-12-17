@@ -4,6 +4,7 @@ import { useRoute } from 'vue-router'
 import { ApiError, api, call } from '@/api/client'
 import type { components } from '@/api/schema'
 import brandMark from '@/assets/brand-mark.svg'
+import chevronRight from '@/assets/icons/chevron-right.svg'
 import shareIcon from '@/assets/icons/share.svg'
 import AppIcon from '@/components/atoms/app-icon/AppIcon.vue'
 import AssigneeSheet from '@/components/organisms/assignee-sheet/AssigneeSheet.vue'
@@ -20,6 +21,7 @@ import { useTripHome } from '@/composables/useTripHome'
 import { useToastStore } from '@/stores/useToastStore'
 import { assigneeOptions, clearAssigneeBody } from '@/utils/assignee'
 import { LOCATION_LABELS } from '@/utils/format'
+import { formatWon } from '@/utils/settlement'
 
 type Item = components['schemas']['ItemResponse']
 
@@ -27,7 +29,7 @@ type Item = components['schemas']['ItemResponse']
  * 여행방 홈(Figma 1127:6040). 불러오는 동안은 비워 둔다(log 12/10).
  * 공용 짐의 점선 +와 담당자를 누르면 담당자 선택 시트(1127:6500)가 열린다.
  * 앱 바의 '초대'와, 나 혼자인 방의 '동행자 초대하기'(1122:6615)로 초대 링크를 보낸다(S2).
- * 여행 금액은 아직 없다.
+ * 맨 아래 '여행 금액'(등록된 지출 합계, S3·S11)을 누르면 경비 화면으로 간다.
  */
 const route = useRoute()
 const toast = useToastStore()
@@ -171,6 +173,16 @@ async function assign(memberId: number | null) {
         :my-member-id="home.me.memberId"
         :trip-id="home.trip.id"
       />
+      <RouterLink
+        :to="{ name: 'expenses', params: { tripId: home.trip.id } }"
+        class="flex items-center gap-3 rounded-md bg-surface px-4 py-4"
+      >
+        <span class="flex flex-col">
+          <span class="text-14 text-muted">여행 금액</span>
+          <span class="text-20 font-bold text-ink">{{ formatWon(home.tripAmountWon) }}원</span>
+        </span>
+        <AppIcon :src="chevronRight" class="ml-auto size-5 text-muted" />
+      </RouterLink>
     </template>
   </main>
   <AssigneeSheet
