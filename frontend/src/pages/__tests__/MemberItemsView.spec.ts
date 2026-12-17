@@ -1,6 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia } from 'pinia'
+import bag from '@/assets/icons/bag.svg'
+import dryer from '@/assets/icons/dryer.svg'
+import passport from '@/assets/icons/passport.svg'
 import { createMemoryHistory } from 'vue-router'
 import { http, HttpResponse } from 'msw'
 import App from '@/App.vue'
@@ -104,6 +107,21 @@ describe('다른 멤버의 짐', () => {
     const required = section(wrapper, '안 챙긴 필수 짐 1')!
     expect(required.text()).toContain('여권')
     expect(required.text()).toContain('필수 짐 · 아직 안 챙겼어요')
+  })
+
+  it('짐 줄마다 이름으로 고른 아이콘을 두고, 안 챙긴 필수 짐에만 빨간 느낌표를 붙인다(1122:9241)', async () => {
+    const { wrapper } = await open()
+    const icon = (li: { find: VueWrapper['find'] }) =>
+      li.find('[aria-hidden="true"]').attributes('style') ?? ''
+    const required = section(wrapper, '안 챙긴 필수 짐 1')!.get('li')
+    expect(icon(required)).toContain(passport)
+    expect(required.find('img').exists()).toBe(true)
+    const visible = section(wrapper, '공개한 짐 2')!.findAll('li')
+    const dryerRow = visible.find((li) => li.text().includes('헤어드라이어'))!
+    const bottleRow = visible.find((li) => li.text().includes('보온병'))!
+    expect(icon(dryerRow)).toContain(dryer)
+    expect(icon(bottleRow)).toContain(bag)
+    expect(dryerRow.find('img').exists()).toBe(false)
   })
 
   it('안 챙긴 필수 짐이 없으면 그 칸이 없다', async () => {
