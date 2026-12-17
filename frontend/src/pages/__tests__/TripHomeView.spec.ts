@@ -304,4 +304,17 @@ describe('여행방 홈', () => {
     await amount.trigger('click')
     await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('expenses'))
   })
+
+  it('지출이 없으면 여행 금액을 0원으로 보인다(1122:6615)', async () => {
+    const { mockTripHome } = await import('@/mocks/handlers')
+    server.use(
+      http.get('*/api/trips/:tripId', () =>
+        HttpResponse.json({ ...mockTripHome(42), tripAmountWon: 0 }),
+      ),
+    )
+    const { wrapper } = await open('/trips/42')
+    const amount = wrapper.findAll('a').find((a) => a.text().includes('여행 금액'))!
+    expect(amount.text()).toContain('0원')
+    expect(amount.text()).not.toContain('1,284,000')
+  })
 })
