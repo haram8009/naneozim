@@ -335,7 +335,8 @@ async function remove() {
       // 그사이 권한이 바뀌었으면(방장이 바뀜 등) 다시 불러 지출 있음 · 다른 멤버로 잠근다.
       // 같은 code의 다른 거부(CSRF 등)면 다시 불러도 그대로라 서버 문구만 남는다.
       toast.show(error.message)
-      await reloadItem()
+      // 저장 충돌이 아니라 삭제가 막힌 것이라 고치던 칸은 남긴다.
+      await reloadItem({ keepForm: true })
       // 잠긴 버튼은 포커스를 받지 못해 이유 문단으로 옮긴다.
       if (deleteLocked.value) {
         await nextTick()

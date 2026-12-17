@@ -824,6 +824,28 @@ describe('공용 짐 삭제 · 구매 지출 있음', () => {
     // 잠긴 버튼은 포커스를 받지 못하니 이유로 포커스를 옮긴다.
     expect(document.activeElement?.id).toBe(remove.attributes('aria-describedby'))
   })
+
+  it('그사이 지울 수 없게 돼 다시 불러도 고치던 칸은 남긴다', async () => {
+    purchased(true)
+    const { wrapper } = await open()
+    purchased(false)
+    server.use(
+      http.delete('*/api/trips/:tripId/items/:itemId', () =>
+        HttpResponse.json(
+          { code: 'FORBIDDEN', message: '지울 수 없어요.' } satisfies ErrorResponse,
+          { status: 403 },
+        ),
+      ),
+    )
+    await field(wrapper, '무엇을 가져가나요?').setValue('드라이기')
+    await button(wrapper, '공용 짐 삭제')!.trigger('click')
+    await button(wrapper, '짐과 지출 지우기')!.trigger('click')
+    await flushPromises()
+    expect(button(wrapper, '공용 짐 삭제')!.attributes('disabled')).toBeDefined()
+    expect((field(wrapper, '무엇을 가져가나요?').element as HTMLInputElement).value).toBe(
+      '드라이기',
+    )
+  })
 })
 
 type CreateExpenseRequest = components['schemas']['CreateExpenseRequest']
