@@ -3,7 +3,7 @@ import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import plus from '@/assets/icons/plus.svg'
 import AppIcon from '@/components/atoms/app-icon/AppIcon.vue'
-import { ApiError, api, call } from '@/api/client'
+import { ApiError, api, call, confirmationBlockers } from '@/api/client'
 import type { components } from '@/api/schema'
 import ConfirmIssuesSheet from '@/components/organisms/confirm-issues-sheet/ConfirmIssuesSheet.vue'
 import DropDock from '@/components/organisms/drop-dock/DropDock.vue'
@@ -136,7 +136,7 @@ async function confirm() {
       return handleError(error)
     }
     toast.show(error.message)
-    blocker = (error.latest as ConfirmIssue[] | undefined)?.[0]
+    blocker = confirmationBlockers(error)[0]
   }
   await reload()
   confirming.value = false

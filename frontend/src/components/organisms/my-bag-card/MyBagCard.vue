@@ -4,6 +4,7 @@ import { RouterLink } from 'vue-router'
 import type { components } from '@/api/schema'
 import { barPercent, formatKg, formatKgOf } from '@/utils/format'
 import ProgressBar from '@/components/atoms/progress-bar/ProgressBar.vue'
+import { buttonVariants } from '@/components/atoms/button'
 
 type Schemas = components['schemas']
 
@@ -90,7 +91,7 @@ const baggageRoute = computed(() => ({ name: 'baggage', params: { tripId: props.
     </div>
     <RouterLink
       :to="baggageRoute"
-      class="flex h-13 items-center justify-center rounded-md bg-surface text-16 font-bold text-ink"
+      :class="[buttonVariants({ variant: 'secondary' }), 'flex items-center justify-center']"
     >
       허용량 넣기
     </RouterLink>

@@ -3,6 +3,7 @@ import type { components, paths } from './schema'
 
 type ErrorCode = components['schemas']['ErrorCode']
 type ItemConflictLatest = NonNullable<components['schemas']['ItemConflictResponse']['latest']>
+type ConfirmIssue = components['schemas']['ConfirmIssue']
 /** 오류 본문. 409는 operation마다 `latest`의 타입이 다르다(`ItemConflictResponse` 등). */
 type ErrorResponse = components['schemas']['ErrorResponse'] & { latest?: unknown }
 
@@ -78,6 +79,15 @@ export async function call<T>(
 export function itemConflictLatest(error: unknown): ItemConflictLatest | null {
   if (!(error instanceof ApiError) || error.code !== 'ITEM_VERSION_CONFLICT') return null
   return (error.latest as ItemConflictLatest | undefined) ?? null
+}
+
+/**
+ * 확정이 막혔을 때(409 `CONFIRMATION_BLOCKED`) 막은 짐들. 아니면 빈 목록.
+ * 이 code는 명세의 `ConfirmationBlockedResponse`(내 짐 확정)에만 오고 그때 `latest`는 ConfirmIssue 목록이다.
+ */
+export function confirmationBlockers(error: unknown): ConfirmIssue[] {
+  if (!(error instanceof ApiError) || error.code !== 'CONFIRMATION_BLOCKED') return []
+  return (error.latest as ConfirmIssue[] | undefined) ?? []
 }
 
 /** 카카오 로그인으로 보내는 주소. 로그인 뒤 `redirect`(같은 사이트의 경로)로 돌아온다. */

@@ -9,6 +9,7 @@ import ExpenseAddSheet from '@/components/organisms/expense-add-sheet/ExpenseAdd
 import ItemForm, { type ItemFormValue } from '@/components/organisms/item-form/ItemForm.vue'
 import NeedsPurchaseField from '@/components/organisms/needs-purchase-field/NeedsPurchaseField.vue'
 import PageHeader from '@/components/molecules/page-header/PageHeader.vue'
+import { useItemFormCarriage } from '@/composables/useCarriagePreview'
 import { useItemEditTarget } from '@/composables/useItemEditTarget'
 import { useTripHome, type TripHome } from '@/composables/useTripHome'
 import { useTripErrorHandler } from '@/composables/useTripErrorHandler'
@@ -19,6 +20,7 @@ import { gramsFromKgInput, kgInput } from '@/utils/format'
 import { newIdempotencyKey, type ExpenseFields } from '@/utils/expense'
 import { withCopula, withObjectParticle } from '@/utils/josa'
 import { formatWon } from '@/utils/settlement'
+import { Button } from '@/components/atoms/button'
 
 type Item = components['schemas']['ItemResponse']
 type UpdateItemRequest = components['schemas']['UpdateItemRequest']
@@ -52,6 +54,11 @@ const form = ref<ItemFormValue>({
   weightKg: '',
   category: 'SHARED',
   location: null,
+})
+// 예상 무게는 내 짐 수정과 같은 규칙이다. 공용 짐에는 반입 안내를 두지 않는다(Figma 1122:7344).
+const { estimatedG, estimated } = useItemFormCarriage(tripId, form, {
+  excludeItemId: () => item.value?.id,
+  fillEmpty: () => item.value?.weightEstimated === true,
 })
 const needsPurchase = ref(false)
 const assigneeId = ref<number | null>(null)
@@ -111,6 +118,7 @@ watch(confirmingDelete, (open) => {
 
 function fill(next: Item) {
   item.value = next
+  estimatedG.value = next.weightEstimated ? next.weightG : null
   form.value = {
     name: next.name,
     quantity: next.quantity,
@@ -154,7 +162,7 @@ const changes = computed<Omit<UpdateItemRequest, 'version'>>(() => {
   const weightG = gramsFromKgInput(weightKg)
   return {
     ...(name.trim() !== before.name && { name: name.trim() }),
-    ...(weightG !== null && weightG !== before.weightG && { weightG }),
+    ...(weightG !== null && weightG !== before.weightG && !estimated.value && { weightG }),
     ...(location !== before.location && location !== null && { location }),
     ...(assigneeId.value !== before.assigneeMemberId && { assigneeMemberId: assigneeId.value }),
     ...(!before.purchaseExpense &&
@@ -184,7 +192,8 @@ async function handleItemError(error: unknown) {
 }
 
 /**
- * 저장 충돌(409)이라 최신 짐으로 폼 전체를 다시 채운다(log 12/12 '짐 편집 대상 전환').
+ * 최신 짐으로 다시 채운다. 저장 충돌(409)이면 폼 전체를(log 12/12 '짐 편집 대상 전환'),
+ * keepForm이면(구매 지출 등록 뒤, 삭제가 막혔을 때) 사용자가 고친 칸은 남긴다(refill).
  * version만 바꾸면 그사이 남이 고친 칸을 옛 값으로 덮어쓰게 된다. 짐이 없어졌으면 목록으로.
  * 다시 부르지 못하면 옛 응답으로 되돌리지 않고 폼을 그대로 둔다. 다시 저장하면 서버가 다시 막는다.
  */
@@ -335,7 +344,8 @@ async function remove() {
       // 그사이 권한이 바뀌었으면(방장이 바뀜 등) 다시 불러 지출 있음 · 다른 멤버로 잠근다.
       // 같은 code의 다른 거부(CSRF 등)면 다시 불러도 그대로라 서버 문구만 남는다.
       toast.show(error.message)
-      await reloadItem()
+      // 저장 충돌이 아니라 삭제가 막힌 것이라 고치던 칸은 남긴다.
+      await reloadItem({ keepForm: true })
       // 잠긴 버튼은 포커스를 받지 못해 이유 문단으로 옮긴다.
       if (deleteLocked.value) {
         await nextTick()
@@ -375,7 +385,7 @@ const deleteLockedId = useId()
 <template>
   <PageHeader title="공용 짐 수정" :back="list" :inert="sheetOpen" />
   <main v-if="item" class="flex flex-col gap-6 px-5 pt-4 pb-safe-6" :inert="sheetOpen">
-    <ItemForm v-model="form" :categories="[]" shared />
+    <ItemForm v-model="form" :categories="[]" shared :weight-estimated="estimated" />
     <NeedsPurchaseField
       ref="needs-purchase"
       v-model="needsPurchase"
@@ -391,24 +401,17 @@ const deleteLockedId = useId()
     <AssigneeField v-model="assigneeId" :options="options" />
     <div class="flex flex-col gap-3">
       <div class="flex gap-3">
-        <button
+        <Button
           ref="delete-button"
-          type="button"
-          class="h-13 flex-1 rounded-md bg-surface text-16 font-bold text-ink disabled:opacity-50"
+          variant="secondary"
+          class="flex-1"
           :disabled="saving || deleteLocked || registrantLoading"
           :aria-describedby="showLockedReason ? deleteLockedId : undefined"
           @click="confirmingDelete = true"
         >
           공용 짐 삭제
-        </button>
-        <button
-          type="button"
-          class="h-13 flex-1 rounded-md bg-brand text-16 font-bold text-on-brand disabled:opacity-50"
-          :disabled="!valid || saving"
-          @click="save"
-        >
-          저장하기
-        </button>
+        </Button>
+        <Button class="flex-1" :disabled="!valid || saving" @click="save">저장하기</Button>
       </div>
       <p
         v-if="showLockedReason"

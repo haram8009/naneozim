@@ -8,6 +8,7 @@ import { Segment, SegmentOption } from '@/components/molecules/segment'
 import DateRangeField from '@/components/molecules/date-range-field/DateRangeField.vue'
 import { useTripErrorHandler } from '@/composables/useTripErrorHandler'
 import { todayInSeoul } from '@/utils/calendar'
+import { Button } from '@/components/atoms/button'
 
 type Route = components['schemas']['Route']
 type TripDraft = components['schemas']['CreateTripRequest']
@@ -168,14 +169,7 @@ async function create() {
       </Field>
     </main>
     <footer class="sticky bottom-0 bg-paper px-5 pt-3 pb-safe-7">
-      <button
-        type="button"
-        class="h-13.5 w-full rounded-md bg-brand text-16 font-bold text-on-brand disabled:opacity-50"
-        :disabled="!valid || sending"
-        @click="create"
-      >
-        여행방 만들기
-      </button>
+      <Button class="w-full" :disabled="!valid || sending" @click="create">여행방 만들기</Button>
     </footer>
   </div>
 </template>

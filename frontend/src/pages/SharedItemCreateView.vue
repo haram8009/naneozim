@@ -7,17 +7,19 @@ import AssigneeField from '@/components/organisms/assignee-field/AssigneeField.v
 import ItemForm, { type ItemFormValue } from '@/components/organisms/item-form/ItemForm.vue'
 import NeedsPurchaseField from '@/components/organisms/needs-purchase-field/NeedsPurchaseField.vue'
 import PageHeader from '@/components/molecules/page-header/PageHeader.vue'
+import { useItemFormCarriage } from '@/composables/useCarriagePreview'
 import { useTripHome } from '@/composables/useTripHome'
 import { useTripErrorHandler } from '@/composables/useTripErrorHandler'
 import { assigneeOptions } from '@/utils/assignee'
 import { isValidItemForm } from '@/utils/itemForm'
 import { gramsFromKgInput } from '@/utils/format'
+import { Button } from '@/components/atoms/button'
 
 type CreateItemRequest = components['schemas']['CreateItemRequest']
 
 /**
  * 공용 짐 추가(Figma 1114:14377). 수량은 보내지 않아 1이 된다(log 12/10 '공용 짐 수량').
- * 무게와 위치를 비우면 서버가 채운다. 준비 방법은 '이미 있어요'로 열고, '새로 사야 해요'일 때만 표시를 보낸다(S21).
+ * 무게와 위치를 비우면 서버가 채운다. 이름을 넣으면 예상 무게를 채워 '예상'을 붙이고, 예상 무게는 보내지 않는다. 준비 방법은 '이미 있어요'로 열고, '새로 사야 해요'일 때만 표시를 보낸다(S21).
  * 가져갈 사람은 '아직 미정'을 고른 채 열고, 그대로 추가하면 담당자 없이 만든다(log 12/11 '공용 짐 추가 · 처음 고른 담당자').
  */
 const route = useRoute()
@@ -35,6 +37,8 @@ const form = ref<ItemFormValue>({
   category: 'SHARED',
   location: null,
 })
+// 공용 짐에는 반입 안내를 두지 않아(Figma 1114:14377) 예상 무게만 쓴다.
+const { estimated } = useItemFormCarriage(tripId, form)
 const needsPurchase = ref(false)
 const assigneeId = ref<number | null>(null)
 const sending = ref(false)
@@ -51,7 +55,7 @@ const body = computed<CreateItemRequest>(() => {
   return {
     category: 'SHARED',
     name: name.trim(),
-    ...(weightG !== null && { weightG }),
+    ...(weightG !== null && !estimated.value && { weightG }),
     ...(location !== null && { location }),
     ...(needsPurchase.value && { needsPurchase: true }),
     ...(assigneeId.value !== null && { assigneeMemberId: assigneeId.value }),
@@ -83,16 +87,9 @@ async function create() {
 <template>
   <PageHeader title="공용 짐 추가" :back="{ name: 'trip-home', params: { tripId } }" />
   <main class="flex flex-col gap-6 px-5 pt-4 pb-safe-6">
-    <ItemForm v-model="form" :categories="[]" shared />
+    <ItemForm v-model="form" :categories="[]" shared :weight-estimated="estimated" />
     <NeedsPurchaseField v-model="needsPurchase" />
     <AssigneeField v-if="home" v-model="assigneeId" :options="options" />
-    <button
-      type="button"
-      class="h-13 rounded-md bg-brand text-16 font-bold text-on-brand disabled:opacity-50"
-      :disabled="!valid || sending"
-      @click="create"
-    >
-      공용 짐 추가
-    </button>
+    <Button :disabled="!valid || sending" @click="create">공용 짐 추가</Button>
   </main>
 </template>

@@ -294,4 +294,27 @@ describe('여행방 홈', () => {
     expect(wrapper.get('[role="status"]').text()).toBe('잠시 후 다시 시도해 주세요.')
     expect(wrapper.text()).not.toContain('오사카 여행')
   })
+
+  it('여행 금액(등록된 지출 합계)을 보이고, 누르면 경비 화면으로 간다(S3·S11)', async () => {
+    const { router, wrapper } = await open('/trips/42')
+    // 아래 탭의 '경비'도 같은 주소라 글자로 고른다.
+    const amount = wrapper.findAll('a').find((a) => a.text().includes('여행 금액'))!
+    expect(amount.attributes('href')).toBe('/trips/42/expenses')
+    expect(amount.text()).toContain('1,284,000원')
+    await amount.trigger('click')
+    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('expenses'))
+  })
+
+  it('지출이 없으면 여행 금액을 0원으로 보인다(1122:6615)', async () => {
+    const { mockTripHome } = await import('@/mocks/handlers')
+    server.use(
+      http.get('*/api/trips/:tripId', () =>
+        HttpResponse.json({ ...mockTripHome(42), tripAmountWon: 0 }),
+      ),
+    )
+    const { wrapper } = await open('/trips/42')
+    const amount = wrapper.findAll('a').find((a) => a.text().includes('여행 금액'))!
+    expect(amount.text()).toContain('0원')
+    expect(amount.text()).not.toContain('1,284,000')
+  })
 })

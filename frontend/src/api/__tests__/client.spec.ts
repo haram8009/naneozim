@@ -2,11 +2,12 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { http, HttpResponse } from 'msw'
 import { server } from '../../mocks/server'
 import type { components } from '../schema'
-import { api, ApiError, call, itemConflictLatest, loginUrl } from '../client'
+import { api, ApiError, call, confirmationBlockers, itemConflictLatest, loginUrl } from '../client'
 
 type ErrorResponse = components['schemas']['ErrorResponse']
 type ItemConflictResponse = components['schemas']['ItemConflictResponse']
 type ItemResponse = components['schemas']['ItemResponse']
+type ConfirmIssue = components['schemas']['ConfirmIssue']
 
 function setCookie(value: string) {
   document.cookie = value
@@ -140,5 +141,22 @@ describe('itemConflictLatest', () => {
     expect(itemConflictLatest(new ApiError(409, 'ITEM_VERSION_CONFLICT', '충돌'))).toBeNull()
     expect(itemConflictLatest(new ApiError(404, 'ITEM_NOT_FOUND', '없음', latest))).toBeNull()
     expect(itemConflictLatest(new Error('x'))).toBeNull()
+  })
+})
+
+describe('confirmationBlockers', () => {
+  const latest = [{ type: 'LOCATION_REQUIRED', itemId: 3 }] satisfies ConfirmIssue[]
+
+  it('확정이 막히면 막은 짐들을 돌려준다', () => {
+    const error = new ApiError(409, 'CONFIRMATION_BLOCKED', '확인할 짐이 있어요.', latest)
+    expect(confirmationBlockers(error)).toBe(latest)
+  })
+
+  it('다른 오류이거나 막은 짐이 없으면 빈 목록이다', () => {
+    expect(confirmationBlockers(new ApiError(409, 'CONFIRMATION_BLOCKED', '막힘'))).toEqual([])
+    expect(
+      confirmationBlockers(new ApiError(409, 'ITEM_VERSION_CONFLICT', '충돌', latest)),
+    ).toEqual([])
+    expect(confirmationBlockers(new Error('x'))).toEqual([])
   })
 })

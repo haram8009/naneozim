@@ -77,7 +77,7 @@ export const NoLocation: Story = {
   },
 }
 
-/** 공용 짐 추가·수정: 이름 칸 제목이 다르고 수량·분류가 없다. 위치는 기내·위탁 두 칸 */
+/** 공용 짐 추가·수정(1122:7344): 이름·무게 칸 제목이 다르고 수량·분류·합계가 없다. 위치는 기내·위탁 두 칸, 예상 무게면 '예상' */
 export const Shared: Story = {
   args: {
     modelValue: {
@@ -89,6 +89,7 @@ export const Shared: Story = {
     },
     categories: [],
     shared: true,
+    weightEstimated: true,
   },
 }
 

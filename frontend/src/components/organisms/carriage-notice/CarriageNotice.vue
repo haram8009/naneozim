@@ -20,11 +20,15 @@ defineProps<{ notice: CarriageNotice | null }>()
         <AppIcon :src="alertTriangle" class="mt-0.5 size-4 text-warn" />
         {{ notice.note }}
       </p>
-      <!-- 조각 사이 공백이 늘지 않게 한 줄씩 붙인다. -->
+      <!-- 조각 사이 공백이 늘지 않게 한 줄씩 붙인다. 출처 링크는 줄 높이를 그대로 두고 누르는 영역만 위아래로 44px까지 넓힌다. -->
       <p class="text-12 text-muted">
         <template v-if="notice.effectiveDate">기준 {{ notice.effectiveDate }} · </template
         ><template v-if="notice.sourceUrl"
-          ><a :href="notice.sourceUrl" target="_blank" rel="noopener noreferrer" class="underline"
+          ><a
+            :href="notice.sourceUrl"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="-my-3.5 inline-block py-3.5 underline"
             >출처<span class="sr-only"> (새 탭)</span></a
           >
           · </template
