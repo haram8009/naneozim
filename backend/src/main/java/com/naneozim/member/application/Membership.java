@@ -22,6 +22,14 @@ public class Membership {
         .orElseThrow(() -> ApiException.of(ErrorCode.TRIP_NOT_FOUND));
   }
 
+  /**
+   * 담당자로 정할 멤버가 나가지 않았는지 보고, 커밋할 때까지 나가지 못하게 멤버 행을 잠근다(#173). 나가기는 trip → member → item 순서로 잠그므로, 짐
+   * 행을 잠근 뒤 부르되 담당자가 실제로 바뀔 때만 부른다. 지금 담당자를 다시 잠그면 그 멤버의 나가기와 교착한다.
+   */
+  public boolean lockActiveMember(long memberId, long tripId) {
+    return members.lockActive(memberId, tripId).isPresent();
+  }
+
   public boolean isActiveMember(long memberId, long tripId) {
     return members.existsByIdAndTripIdAndLeftAtIsNull(memberId, tripId);
   }

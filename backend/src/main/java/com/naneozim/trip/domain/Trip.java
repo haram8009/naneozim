@@ -68,6 +68,12 @@ public class Trip {
     this.hostMemberId = memberId;
   }
 
+  /** 마지막 멤버가 나가면 닫는다. 닫힌 방에는 방장이 없다(S22). */
+  public void close() {
+    this.hostMemberId = null;
+    this.closedAt = Instant.now();
+  }
+
   public Long getId() {
     return id;
   }

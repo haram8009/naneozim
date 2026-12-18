@@ -6,6 +6,7 @@ import com.naneozim.item.domain.Item;
 import com.naneozim.item.domain.ItemRepository;
 import com.naneozim.item.domain.SharedItem;
 import com.naneozim.member.application.Membership;
+import java.util.List;
 import java.util.Objects;
 import java.util.function.Function;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -53,11 +54,11 @@ public class SharedItemAssigner {
     if (!(lock(tripId, itemId, me) instanceof SharedItem item)) {
       throw ApiException.withMessage(ErrorCode.INVALID_INPUT, "공용 짐에서만 할 수 있어요.");
     }
-    if (assignee != null && !membership.isActiveMember(assignee, tripId)) {
-      throw ApiException.of(ErrorCode.INVALID_INPUT);
-    }
     if (Objects.equals(assignee, item.getAssigneeMemberId())) {
       return own(item, me);
+    }
+    if (assignee != null && !membership.lockActiveMember(assignee, tripId)) {
+      throw ApiException.of(ErrorCode.INVALID_INPUT);
     }
     requireVersion(item, version, me, view);
     item.assign(assignee, defaults.location(assignee, item.getCatalogItemId()));
@@ -85,6 +86,10 @@ public class SharedItemAssigner {
       if (!checked) {
         return own(item, me);
       }
+      // 체크한 사람이 담당자가 되니, 그 사람의 나가기와 겹치지 않게 멤버 행을 잠근다(#173)
+      if (!membership.lockActiveMember(me, item.getTripId())) {
+        throw ApiException.of(ErrorCode.TRIP_NOT_FOUND);
+      }
       item.assign(me, defaults.location(me, item.getCatalogItemId()));
     } else if (assignee != me) {
       throw ApiException.withMessage(ErrorCode.FORBIDDEN, "가져가는 사람만 체크할 수 있어요.");
@@ -92,6 +97,27 @@ public class SharedItemAssigner {
     item.check(checked);
     items.flush();
     return own(item, me);
+  }
+
+  /** 나가는 멤버가 맡은 공용 짐을 미정으로 돌린다(S22). 체크도 풀린다. 나가기 트랜잭션이 멤버 행을 고친 뒤 부른다. */
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void unassignAll(long tripId, long memberId) {
+    List<Long> ids =
+        jdbc.sql(
+                """
+                select id from item where trip_id = :tripId and assignee_member_id = :member
+                order by id for no key update
+                """)
+            .param("tripId", tripId)
+            .param("member", memberId)
+            .query(Long.class)
+            .list();
+    for (Item item : items.findAllById(ids)) {
+      if (item instanceof SharedItem shared) {
+        shared.assign(null, defaults.location(null, shared.getCatalogItemId()));
+      }
+    }
+    items.flush();
   }
 
   /** 담당자가 있으면 "담당자가 {이름}(으)로 먼저 정해졌어요."(조사는 이름의 끝 글자로 맞춘다), 없으면 "다른 멤버가 먼저 바꿨어요." */

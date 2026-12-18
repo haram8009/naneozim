@@ -30,11 +30,24 @@ public interface MemberRepository extends JpaRepository<Member, Long> {
       "update Member m set m.lastOpenedAt = :openedAt where m.id = :memberId and m.leftAt is null")
   void markOpened(long memberId, Instant openedAt);
 
+  /** 방에서 나간다(S22). left_at만 고쳐 그 사이 커밋된 확정·이름을 덮지 않는다. 다시 참여하면 이 행을 다시 쓴다. */
+  @Modifying
+  @Query("update Member m set m.leftAt = :leftAt where m.id = :memberId and m.leftAt is null")
+  void markLeft(long memberId, Instant leftAt);
+
   /** 나가지 않은 멤버. 참여한 순서(방장이 먼저)다. */
   List<Member> findByTripIdAndLeftAtIsNullOrderByJoinedAtAscIdAsc(long tripId);
 
   /** 나간 멤버도 찾는다. 다시 참여하면 이 행을 이어 쓴다(member_trip_user_uk). */
   Optional<Member> findByTripIdAndUserId(long tripId, long userId);
+
+  /** 나가지 않은 멤버 행을 FOR SHARE로 잠근다. 나가기의 left_at UPDATE와 차례대로 실행된다(#173). */
+  @Query(
+      value =
+          "select id from member where id = :memberId and trip_id = :tripId and left_at is null"
+              + " for share",
+      nativeQuery = true)
+  Optional<Long> lockActive(long memberId, long tripId);
 
   boolean existsByIdAndTripIdAndLeftAtIsNull(long id, long tripId);
 }

@@ -166,8 +166,16 @@ public class ItemService {
     }
     boolean badVisible = in.category() == ItemCategory.REQUIRED && in.visible() != null;
     boolean badLocation = shared && in.location() == ItemLocation.ON_BODY;
+    if (in.assigneeMemberId() != null) {
+      // 나가기는 trip → member 순서로 잠근다. 담당 멤버 행을 잡은 채 INSERT의 여행방 FK 잠금을 기다리지 않게 먼저 잡는다(#150, #173)
+      jdbc.sql("select id from trip where id = :tripId for key share")
+          .param("tripId", tripId)
+          .query(Long.class)
+          .single();
+    }
     boolean badAssignee =
-        in.assigneeMemberId() != null && !membership.isActiveMember(in.assigneeMemberId(), tripId);
+        in.assigneeMemberId() != null
+            && !membership.lockActiveMember(in.assigneeMemberId(), tripId);
     if (badVisible || badLocation || badAssignee) {
       throw ApiException.of(ErrorCode.INVALID_INPUT);
     }
