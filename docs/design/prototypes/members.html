@@ -1,0 +1,154 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>방과 멤버 시안 (S22·S4)</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap">
+<style>
+/* 토큰은 frontend/src/assets/main.css @theme 값 그대로 */
+:root{--paper:#fff;--surface:#f4f6f8;--line:#e5e8ec;--line-strong:#d4d8de;--control:#868d97;--ink:#16191e;--ink2:#3b414a;--muted:#646b76;--brand:#0b679c;--brand-soft:#e6f2f9;--brand-ink:#063e5e;--danger:#b42318;--danger-bg:#fdecea;--warn:#a44a07;--warn-bg:#fff4e0;--scrim:#0e11166b;--m1:#a3266b;--m2:#0b679c;--m3:#6b4fa8;--m4:#1a7f44;--m5:#a44a07;--m6:#4a5568;--e:cubic-bezier(.22,.8,.24,1)}
+*{box-sizing:border-box}body{margin:0;background:#e9ecef;color:var(--ink);font-family:'Noto Sans KR',system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;-webkit-font-smoothing:antialiased}
+button,input{font:inherit;color:inherit}button{background:none;border:0;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+button:focus-visible,input:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.ctl{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 14px;padding:14px 16px 4px;max-width:900px}
+.ctl fieldset{border:0;margin:0;padding:0;display:flex;align-items:center;gap:4px}.ctl legend{float:left;font-size:13px;color:var(--muted);margin-right:4px}
+.ctl button{height:36px;padding:0 12px;border:1px solid var(--line-strong);border-radius:18px;background:#fff;font-size:14px}.ctl button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.note{max-width:640px;margin:6px 16px 12px;font-size:14px;color:var(--ink2);line-height:1.6;text-align:center}
+.ph{position:relative;width:390px;max-width:100vw;height:844px;background:var(--paper);overflow:hidden;display:flex;flex-direction:column;margin-bottom:32px;box-shadow:0 2px 16px #0001}
+.scr{flex:1;min-height:0;overflow:auto;scrollbar-width:none}.scr::-webkit-scrollbar{display:none}
+header{height:56px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 20px}
+.logo{display:flex;align-items:center;gap:8px;font-size:20px;font-weight:700}.logo i{width:28px;height:28px;border-radius:8px;background:var(--brand);display:grid;place-items:center;color:#fff;font-style:normal;font-size:13px}
+.hb{display:flex;align-items:center;gap:2px;margin-right:-8px}.hb button{height:44px;min-width:44px;padding:0 8px;display:flex;align-items:center;justify-content:center;gap:4px;font-size:16px;font-weight:500}
+.ic{width:20px;height:20px;flex:none}
+.top{height:56px;flex:none;display:grid;grid-template-columns:56px 1fr 56px;align-items:center}.top h1{margin:0;text-align:center;font-size:18px;font-weight:700}.top button{height:56px;display:grid;place-items:center}
+main{display:flex;flex-direction:column;gap:28px;padding:0 20px 24px}
+.hero{display:flex;align-items:center;gap:12px;border-radius:14px;background:var(--surface);padding:8px 16px 8px 8px}.hero .th{width:56px;height:56px;border-radius:10px;background:linear-gradient(135deg,#22b5e6,#0b679c)}.hero b{display:block;font-size:16px}.hero small{font-size:14px;color:var(--muted)}.pill{margin-left:auto;border-radius:999px;background:var(--brand-soft);color:var(--brand-ink);font-size:14px;font-weight:700;padding:4px 10px;white-space:nowrap}
+h2{margin:0;font-size:20px;font-weight:700}
+.rows{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:14px}.rows>div{display:flex;align-items:center;gap:10px;min-height:56px;padding:0 14px}.rows>div+div{border-top:1px solid var(--line)}
+.un{font-size:14px;color:var(--muted);border:1.5px dashed var(--line-strong);border-radius:999px;padding:2px 10px}
+.av{flex:none;display:grid;place-items:center;border-radius:999px;color:#fff;font-weight:700;width:32px;height:32px;font-size:14px}.av.s{width:26px;height:26px;font-size:12px}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:10px}.card{border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px}.card .n{display:flex;align-items:center;gap:8px;min-width:0}.card .n b{font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar{height:6px;border-radius:3px;background:var(--line)}.bar i{display:block;height:100%;border-radius:3px;background:var(--brand)}
+.tag{flex:none;font-size:12px;font-weight:700;color:var(--brand-ink);background:var(--brand-soft);border-radius:999px;padding:1px 7px}.tag.new{background:var(--brand);color:#fff;animation:pop .5s var(--e)}
+.left{flex:none;font-size:12px;font-weight:500;color:var(--muted);background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:0 6px}
+.amt{display:flex;align-items:center;border-radius:14px;background:var(--surface);padding:16px;width:100%;text-align:left}.amt small{display:block;font-size:14px;color:var(--muted)}.amt b{font-size:20px}
+.list{display:flex;flex-direction:column}.list>button,.list>div{display:flex;align-items:center;gap:12px;min-height:60px;padding:0 20px;text-align:left;width:100%}.list>*+*{border-top:1px solid var(--line)}
+.list .nm{flex:1;min-width:0;display:flex;align-items:center;gap:6px;font-size:16px;font-weight:500}.list .nm span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sec{font-size:14px;font-weight:700;color:var(--muted);padding:20px 20px 6px}
+.chev{color:var(--muted)}.dz{color:var(--danger)!important}
+.scrim{position:absolute;inset:0;z-index:10;background:var(--scrim);display:flex;align-items:flex-end;animation:fade .2s}
+.sheet{width:100%;max-height:100%;overflow:auto;background:var(--paper);border-radius:24px 24px 0 0;padding:28px 20px 24px;animation:up .28s var(--e)}
+.sheet h2{font-size:20px;word-break:keep-all}.sheet p.d{margin:8px 0 0;font-size:16px;line-height:1.5;color:var(--ink2);word-break:keep-all}
+.ft{display:flex;gap:8px;margin-top:28px}.btn{flex:1;height:54px;border-radius:14px;font-size:17px;font-weight:700;background:var(--brand);color:#fff}.btn.sec2{background:var(--surface);color:var(--ink)}.btn.dg{background:var(--danger)}.btn:disabled{background:var(--line);color:var(--muted)}
+.menu{display:flex;flex-direction:column;margin:8px -20px 0}.menu button{display:flex;align-items:center;gap:12px;height:56px;padding:0 20px;font-size:17px;font-weight:500;text-align:left}.menu hr{border:0;border-top:8px solid var(--surface);margin:4px 0}
+.opt{display:flex;flex-direction:column;margin-top:16px;gap:8px}.opt label{display:flex;align-items:center;gap:12px;min-height:56px;padding:0 14px;border:1.5px solid var(--line-strong);border-radius:14px;font-size:16px;font-weight:500;cursor:pointer}.opt label:has(input:checked){border-color:var(--brand);background:var(--brand-soft)}.opt input{accent-color:var(--brand);width:20px;height:20px;margin:0}.opt small{display:block;font-size:14px;color:var(--muted);font-weight:400}
+.lnk{display:block;margin:16px auto 0;height:44px;font-size:15px;font-weight:500;color:var(--brand);text-decoration:underline;text-underline-offset:3px}
+.fld{margin-top:16px;height:54px;border-radius:14px;box-shadow:inset 0 0 0 1.5px var(--control);display:flex;align-items:center;padding:0 16px;gap:8px}.fld.err{box-shadow:inset 0 0 0 1.5px var(--danger)}.fld input{flex:1;border:0;outline:0;font-size:17px;min-width:0;background:none}.fld small{color:var(--muted);font-size:14px}
+.em{margin-top:6px;font-size:14px;color:var(--danger)}
+.toast{position:absolute;z-index:20;left:16px;right:16px;bottom:24px;background:var(--ink);color:#fff;border-radius:14px;padding:14px 16px;font-size:15px;line-height:1.45;animation:up .3s var(--e)}
+.trips{display:flex;flex-direction:column;gap:10px;padding:8px 20px}.empty{padding:60px 28px;text-align:center;color:var(--muted)}
+.exp{display:flex;align-items:center;gap:12px;padding:14px 20px}.exp+.exp{border-top:1px solid var(--line)}.exp .t{flex:1;min-width:0}.exp .t b{display:block;font-size:16px;font-weight:500}.exp .t small{display:flex;align-items:center;gap:4px;font-size:14px;color:var(--muted)}.exp>b{font-size:16px}
+@keyframes up{from{transform:translateY(24px);opacity:0}}@keyframes fade{from{opacity:0}}@keyframes pop{0%{transform:scale(.6)}60%{transform:scale(1.12)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style></head><body>
+<div class="ctl" id="ctl"></div>
+<p class="note" id="note"></p>
+<div class="ph" id="ph"></div>
+<svg width="0" height="0" style="position:absolute"><defs>
+<symbol id="dots" viewBox="0 0 24 24"><circle cx="5" cy="12" r="2" fill="currentColor"/><circle cx="12" cy="12" r="2" fill="currentColor"/><circle cx="19" cy="12" r="2" fill="currentColor"/></symbol>
+<symbol id="share" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 15V3m0 0L7 8m5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></symbol>
+<symbol id="users" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.5a6.5 6.5 0 0 1 3.5 5.5"/></symbol>
+<symbol id="gear" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
+<symbol id="back" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m15 5-7 7 7 7"/></symbol>
+<symbol id="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m9 5 7 7-7 7"/></symbol>
+<symbol id="trips" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="4" y="7" width="16" height="13" rx="2"/><path d="M9 7V4h6v3"/></symbol>
+<symbol id="me" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+<symbol id="edit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/></symbol>
+<symbol id="crown" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="m3 8 4.5 4L12 5l4.5 7L21 8l-2 11H5z"/></symbol>
+<symbol id="out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M10 16l-4-4 4-4M6 12h10"/></symbol>
+<symbol id="kick" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 12.5-4.3M16 15l5 5m0-5-5 5"/></symbol>
+</defs></svg>
+<script>
+(()=>{
+const $=s=>document.querySelector(s),ic=(n,c='ic')=>`<svg class="${c}" aria-hidden="true"><use href="#${n}"/></svg>`;
+const NOTE={A:'<b>A안 · 시트 중심.</b> 홈 머리글의 ⋯에서 메뉴 시트를 열고, 멤버 관리 화면에서 멤버를 누르면 그 멤버에게 할 일(이름 고치기·방장 넘기기·내보내기)이 시트로 뜬다. 방장이 나가면 확인 시트에 무작위 승계를 알리고 "방장 먼저 넘기기"를 둔다. 새 방장은 모두에게 토스트로 알린다.',
+B:'<b>B안 · 관리 화면 중심.</b> 홈 머리글의 ⚙(여행방 관리)에서 여행·멤버·나가기를 한 화면에 모은다. 방장 넘기기는 따로 고르는 화면이 있고, 방장이 나가면 확인 시트에서 다음 방장을 고르거나 "아무에게나"를 고른다. 새 방장은 멤버 카드의 \'새 방장\' 배지로 한동안 보인다.'};
+const C=['var(--m1)','var(--m2)','var(--m3)','var(--m4)','var(--m5)','var(--m6)'];
+let S;
+function reset(keep){const v=keep||{};S={plan:v.plan||'A',viewer:v.viewer||'host',solo:v.solo||false,w:v.w||390,
+ members:[{id:1,name:'시온',c:0},{id:2,name:'하람',c:1},{id:3,name:'지현',c:2},{id:4,name:'민준',c:3}],host:1,newHost:null,left:[],
+ shared:[{n:'멀티탭',a:2},{n:'구급상자',a:1},{n:'우산',a:3}],screen:'home',sheet:null,toast:null,nameErr:'',pick:null};
+ if(S.solo)S.members=S.members.slice(0,1);render()}
+const me=()=>S.viewer=='host'?1:2,isHost=()=>S.host==me(),M=id=>S.members.find(m=>m.id==id)||S.left.find(m=>m.id==id),others=()=>S.members.filter(m=>m.id!=me());
+const av=(m,s='')=>`<span class="av ${s}" style="background:${C[m.c]}">${m.name[0]}</span>`;
+function ctl(){const g=(k,l,o)=>`<fieldset><legend>${l}</legend>${o.map(([v,t])=>`<button data-c="${k}" data-v="${v}" aria-pressed="${S[k]+''==v+''}">${t}</button>`).join('')}</fieldset>`;
+ $('#ctl').innerHTML=g('plan','안',[['A','A · 시트'],['B','B · 관리 화면']])+g('viewer','보는 사람',[['host','방장 시온'],['member','멤버 하람']])+g('solo','인원',[[false,'4명'],[true,'나 혼자']])+g('w','폭',[[390,'390'],[360,'360']])+`<fieldset><button data-a="sim">다른 기기에서 방장이 나감</button><button data-a="reset">처음으로</button></fieldset>`;
+ $('#note').innerHTML=NOTE[S.plan];$('#ph').style.width=S.w+'px'}
+function home(){const m=S.members,mine=me();
+ return `<header><span class="logo"><i>ㄴㄴ</i>나너짐</span><span class="hb"><button>${ic('share')}초대</button>${S.plan=='A'?`<button data-a="menu" aria-label="여행방 메뉴">${ic('dots','ic')}</button>`:`<button data-a="manage" aria-label="여행방 관리">${ic('gear')}</button>`}</span></header>
+ <main><div class="hero"><span class="th"></span><span><b>도쿄 여행</b><small>12/20(토) – 12/23(화) · ${m.length}명</small></span><span class="pill">D-2</span></div>
+ <section style="display:flex;flex-direction:column;gap:12px"><h2>공용 짐</h2><div class="rows">${S.shared.map(s=>{const a=S.members.find(x=>x.id==s.a);return `<div><span style="flex:1;font-size:16px;font-weight:500">${s.n}</span>${a?`${av(a,'s')}<span style="font-size:15px">${a.name}</span>`:'<span class="un">미정</span>'}</div>`}).join('')}</div></section>
+ <section style="display:flex;flex-direction:column;gap:12px"><h2>멤버별 준비</h2><div class="cards">${m.map((x,i)=>`<article class="card" ${m.length==1?'style="grid-column:span 2"':''}><div class="n">${av(x)}<b>${x.name}</b>${x.id==mine?'<span style="flex:none">(나)</span>':''}</div><small style="font-size:14px;color:var(--muted);display:flex;align-items:center;gap:6px">${x.id==S.host?`<span class="tag ${S.plan=='B'&&S.newHost==x.id?'new':''}">${S.plan=='B'&&S.newHost==x.id?'새 방장':'방장'}</span>`:''}${[5,3,7,2][i]}/8 · 확정 전</small><div class="bar"><i style="width:${[62,38,88,25][i]}%"></i></div></article>`).join('')}</div></section>
+ <button class="amt" data-a="exp"><span><small>여행 금액</small><b>186,000원</b></span><span class="chev" style="margin-left:auto">${ic('chev')}</span></button></main>`}
+function top(t,back='home'){return `<div class="top"><button data-go="${back}" aria-label="뒤로">${ic('back')}</button><h1>${t}</h1><span></span></div>`}
+function memberRows(tap){return S.members.map(x=>`<button ${tap?`data-a="mem" data-id="${x.id}"`:''}>${av(x)}<span class="nm"><span>${x.name}</span>${x.id==me()?'<span style="flex:none;font-weight:400">(나)</span>':''}${x.id==S.host?'<span class="tag">방장</span>':''}</span>${tap&&(isHost()||x.id==me())?`<span class="chev">${ic('chev')}</span>`:''}</button>`).join('')}
+function members(){return top('멤버 관리')+`<div class="sec">멤버 ${S.members.length}/6</div><div class="list">${memberRows(true)}</div>`+(isHost()?'':`<p style="padding:12px 20px;font-size:14px;color:var(--muted)">다른 멤버의 이름 고치기와 내보내기는 방장만 할 수 있어요.</p>`)}
+function manage(){const h=isHost();return top('여행방 관리')+`<div class="sec">여행</div><div class="list"><button ${h?'':'disabled style="color:var(--muted)"'}>${ic('edit')}<span class="nm">여행 정보 수정</span>${h?`<span class="chev">${ic('chev')}</span>`:'<small style="font-size:14px">방장만</small>'}</button></div>
+ <div class="sec">멤버 ${S.members.length}/6</div><div class="list">${memberRows(true)}</div>
+ ${h&&S.members.length>1?`<div class="list" style="border-top:8px solid var(--surface)"><button data-a="pickHost">${ic('crown')}<span class="nm">방장 넘기기</span><span class="chev">${ic('chev')}</span></button></div>`:''}
+ <div class="list" style="border-top:8px solid var(--surface)"><button data-a="trips">${ic('trips')}<span class="nm">내 여행</span><span class="chev">${ic('chev')}</span></button><button>${ic('me')}<span class="nm">계정 설정</span><span class="chev">${ic('chev')}</span></button></div>
+ <div class="list" style="border-top:8px solid var(--surface)"><button data-a="leave" class="dz">${ic('out')}<span class="nm">방 나가기</span></button></div>`}
+function pickHost(){const o=others();return top('방장 넘기기','manage')+`<div style="padding:8px 20px 0"><p style="margin:0;font-size:16px;color:var(--ink2)">넘기면 나는 일반 멤버가 돼요.</p><div class="opt">${o.map((x,i)=>`<label><input type="radio" name="h" value="${x.id}" ${S.pick==x.id?'checked':''}>${av(x)}<span>${x.name}</span></label>`).join('')}</div></div><div style="padding:24px 20px"><button class="btn" style="width:100%" data-a="pickGo" ${S.pick?'':'disabled'}>방장 넘기기</button></div>`}
+function trips(){const t=S.leftTrip?[]:[1];return `<div class="top"><span></span><h1>내 여행</h1><span></span></div><div class="sec">다가오는 여행</div><div class="trips">${S.screen=='trips'&&S.gone?'':`<div class="hero"><span class="th"></span><span><b>도쿄 여행</b><small>12/20 – 12/23 · ${S.members.length}명</small></span><span class="pill">D-2</span></div>`}<div class="hero"><span class="th" style="background:linear-gradient(135deg,#1a7f44,#22b5e6)"></span><span><b>제주 여행</b><small>1/17 – 1/19 · 3명</small></span><span class="pill">D-30</span></div></div><div class="sec">지난 여행</div><div class="trips"><div class="hero"><span class="th" style="background:linear-gradient(135deg,#a44a07,#6b4fa8)"></span><span><b>부산 여행</b><small>10/3 – 10/5 · 4명</small></span></div></div><div style="padding:16px 20px"><button class="btn sec2" style="width:100%">새 여행방 만들기</button></div>`}
+function exp(){const gone=S.left[0];const p=gone||S.members[1]||S.members[0];return top('경비')+`<div class="sec">지출</div><div>
+ <div class="exp"><span class="t"><b>스시 저녁</b><small>${p.name}${gone?'<span class="left">나감</span>':''} 님이 냄 · 4명</small></span><b>96,000원</b></div>
+ <div class="exp"><span class="t"><b>멀티탭</b><small>${S.members[0].name} 님이 냄 · 4명</small></span><b>18,000원</b></div>
+ <div class="exp"><span class="t"><b>공항 리무진</b><small>지현 님이 냄 · ${gone?`시온, 하람, 지현, ${gone.name}<span class="left">나감</span>`:'4명'}</small></span><b>72,000원</b></div></div>
+ <div class="sec">정산</div><div class="exp"><span class="t"><b style="display:flex;align-items:center;gap:4px">${gone?gone.name+'<span class="left">나감</span>':'민준'} → 시온</b><small>앱 밖에서 보내요</small></span><b>28,500원</b></div>
+ <p style="padding:8px 20px;font-size:14px;color:var(--muted)">${gone?'나간 멤버의 지출과 정산 금액은 그대로 남아요.':'멤버를 내보내거나 누가 나가면 여기서 \'나감\' 표시를 볼 수 있어요.'}</p>`}
+function sheet(){const s=S.sheet;if(!s)return'';const T=me(),mm=M(s.id||T);let h='';
+ const assigned=id=>S.shared.filter(x=>x.a==id).length;
+ if(s.k=='menu')h=`<h2>도쿄 여행</h2><div class="menu"><button data-a="trips">${ic('trips')}내 여행</button><button>${ic('me')}계정 설정</button><hr><button data-a="members">${ic('users')}멤버 관리</button>${isHost()?`<button>${ic('edit')}여행 정보 수정</button>`:''}<hr><button data-a="leave" class="dz">${ic('out')}방 나가기</button></div>`;
+ if(s.k=='mem'){const self=s.id==T;h=`<h2 style="display:flex;align-items:center;gap:10px">${av(mm)}${mm.name}${self?' (나)':''}</h2><div class="menu">${self||isHost()?`<button data-a="rename" data-id="${s.id}">${ic('edit')}이름 고치기</button>`:''}${isHost()&&!self&&S.plan=='A'?`<button data-a="give" data-id="${s.id}">${ic('crown')}방장 넘기기</button>`:''}${isHost()&&!self?`<button data-a="kick" data-id="${s.id}" class="dz">${ic('kick')}내보내기</button>`:''}${self?`<button data-a="leave" class="dz">${ic('out')}방 나가기</button>`:''}</div>`}
+ if(s.k=='rename')h=`<h2>${s.id==T?'방에서 쓸 내 이름':mm.name+' 님 이름 고치기'}</h2><p class="d">이 여행방에서만 바뀌어요.</p><div class="fld ${S.nameErr?'err':''}"><input id="nm" value="${s.v??mm.name}" maxlength="10" aria-label="이름" aria-invalid="${!!S.nameErr}"><small id="cnt">${[...(s.v??mm.name)].length}/10</small></div>${S.nameErr?`<p class="em">${S.nameErr}</p>`:''}<div class="ft"><button class="btn sec2" data-a="close">취소</button><button class="btn" data-a="renameGo" data-id="${s.id}">저장</button></div>`;
+ if(s.k=='give')h=`<h2>${mm.name} 님에게 방장을 넘길까요?</h2><p class="d">넘기면 ${M(T).name} 님은 일반 멤버가 돼요. 여행 정보 수정과 멤버 내보내기는 ${mm.name} 님만 할 수 있어요.</p><div class="ft"><button class="btn sec2" data-a="${s.back||'close'}">취소</button><button class="btn" data-a="giveGo" data-id="${s.id}">넘기기</button></div>`;
+ if(s.k=='kick'){const n=assigned(s.id);h=`<h2>${mm.name} 님을 내보낼까요?</h2><p class="d">${n?`${mm.name} 님이 가져가기로 한 공용 짐 ${n}개는 미정이 돼요. `:''}지출과 정산 기록은 '나감'으로 남아요. 초대 링크는 새로 바뀌어서 지금 링크로는 다시 들어올 수 없어요.</p><div class="ft"><button class="btn sec2" data-a="close">취소</button><button class="btn dg" data-a="kickGo" data-id="${s.id}">내보내기</button></div>`}
+ if(s.k=='leave'){const n=assigned(T),last=S.members.length==1,host=isHost();
+  if(last)h=`<h2>나가면 여행방이 닫혀요</h2><p class="d">마지막 멤버라 나가면 도쿄 여행방이 닫혀요. 초대 링크로도 다시 들어올 수 없고, 짐과 지출 기록도 볼 수 없어요.</p><div class="ft"><button class="btn sec2" data-a="close">취소</button><button class="btn dg" data-a="leaveGo">나가고 닫기</button></div>`;
+  else if(host&&S.plan=='A')h=`<h2>도쿄 여행방에서 나갈까요?</h2><p class="d">방장이 나가면 남은 멤버 중 한 명이 무작위로 방장이 돼요.${n?` 가져가기로 한 공용 짐 ${n}개는 미정이 돼요.`:''} 지출과 정산 기록은 남아요.</p><button class="lnk" data-a="members">방장 먼저 넘기기</button><div class="ft" style="margin-top:12px"><button class="btn sec2" data-a="close">취소</button><button class="btn dg" data-a="leaveGo">나가기</button></div>`;
+  else if(host)h=`<h2>누가 방장을 맡을까요?</h2><p class="d">나가기 전에 다음 방장을 골라 주세요.${n?` 가져가기로 한 공용 짐 ${n}개는 미정이 돼요.`:''}</p><div class="opt">${others().map(x=>`<label><input type="radio" name="nh" value="${x.id}" ${S.pick==x.id?'checked':''}>${av(x)}<span>${x.name}</span></label>`).join('')}<label><input type="radio" name="nh" value="0" ${S.pick==0?'checked':''}><span class="av" style="background:var(--paper);color:var(--muted);box-shadow:inset 0 0 0 1.5px var(--line-strong)" aria-hidden="true">?</span><span>아무에게나<small>남은 멤버 중 한 명이 무작위로 맡아요</small></span></label></div><div class="ft"><button class="btn sec2" data-a="close">취소</button><button class="btn dg" data-a="leaveGo" ${S.pick===null?'disabled':''}>나가기</button></div>`;
+  else h=`<h2>도쿄 여행방에서 나갈까요?</h2><p class="d">${n?`가져가기로 한 공용 짐 ${n}개는 미정이 돼요. `:''}지출과 정산 기록은 남아요. 초대 링크로 다시 들어오면 내 짐이 이어져요.</p><div class="ft"><button class="btn sec2" data-a="close">취소</button><button class="btn dg" data-a="leaveGo">나가기</button></div>`}
+ return `<div class="scrim" data-a="close">${`<div class="sheet" role="dialog" aria-modal="true">${h}</div>`}</div>`}
+function render(){ctl();const v={home,members,manage,pickHost,trips,exp}[S.screen]();
+ $('#ph').innerHTML=`<div class="scr">${v}</div>${sheet()}${S.toast?`<div class="toast" role="status">${S.toast}</div>`:''}`;
+ const n=$('#nm');if(n){n.focus();n.oninput=()=>{S.sheet.v=n.value;$('#cnt').textContent=[...n.value].length+'/10'}}}
+let tt;function toast(t){S.toast=t;clearTimeout(tt);tt=setTimeout(()=>{S.toast=null;render()},3200)}
+function unassign(id){S.shared.forEach(s=>{if(s.a==id)s.a=null})}
+function remove(id){const m=M(id);S.members=S.members.filter(x=>x.id!=id);S.left.push(m);unassign(id)}
+function setHost(id,how){S.host=id;S.newHost=id;const n=M(id).name;
+ if(how=='random'){toast(S.plan=='A'?`${M(1).name} 님이 나가서 ${n} 님이 방장이 됐어요.`:null)}}
+document.addEventListener('change',e=>{if(e.target.name=='h'||e.target.name=='nh'){S.pick=+e.target.value;render()}});
+document.addEventListener('click',e=>{const c=e.target.closest('[data-c]');if(c){const k=c.dataset.c,v=c.dataset.v,val=v=='true'?true:v=='false'?false:isNaN(v)?v:+v;
+  if(k=='plan'||k=='viewer'||k=='solo')reset({...S,[k]:val});else{S[k]=val;render()}return}
+ const g=e.target.closest('[data-go]');if(g){S.screen=g.dataset.go;S.sheet=null;S.pick=null;render();return}
+ const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,id=+b.dataset.id;
+ if(a=='close'){if(e.target!==b&&b.classList.contains('scrim'))return;S.sheet=null;S.nameErr='';S.pick=null}
+ else if(a=='reset')reset({plan:S.plan,viewer:S.viewer,solo:S.solo,w:S.w});
+ else if(a=='sim'){reset({plan:S.plan,viewer:'member',solo:false,w:S.w});remove(1);const n=S.members[Math.floor(Math.random()*S.members.length)];S.host=n.id;S.newHost=n.id;
+   S.plan=='A'?toast(`시온 님이 나가서 ${n.name} 님이 방장이 됐어요.`):null}
+ else if(a=='menu')S.sheet={k:'menu'};
+ else if(a=='manage')S.screen='manage';
+ else if(a=='members'){S.sheet=null;S.screen=S.plan=='A'?'members':'manage'}
+ else if(a=='trips'){S.sheet=null;S.screen='trips'}
+ else if(a=='exp')S.screen='exp';
+ else if(a=='mem'){if(!(isHost()||id==me()))return;S.sheet={k:'mem',id}}
+ else if(a=='rename'){S.sheet={k:'rename',id};S.nameErr=''}
+ else if(a=='renameGo'){const v=(S.sheet.v??M(id).name).trim();if(!v){S.nameErr='이름을 입력해 주세요.'}else if(S.members.some(x=>x.id!=id&&x.name==v)){S.nameErr='이 방에 같은 이름이 있어요.'}else{M(id).name=v;S.sheet=null;S.nameErr='';toast('이름을 바꿨어요.')}}
+ else if(a=='give')S.sheet={k:'give',id};
+ else if(a=='giveGo'){setHost(id);S.sheet=null;S.screen=S.plan=='A'?'members':'home';S.pick=null;toast(`이제 ${M(id).name} 님이 방장이에요.`)}
+ else if(a=='pickHost'){S.screen='pickHost';S.pick=null}
+ else if(a=='pickGo')S.sheet={k:'give',id:S.pick,back:'close'};
+ else if(a=='kick')S.sheet={k:'kick',id};
+ else if(a=='kickGo'){const n=M(id).name;remove(id);S.sheet=null;toast(`${n} 님을 내보냈어요.`)}
+ else if(a=='leave'){S.sheet={k:'leave'};S.pick=null}
+ else if(a=='leaveGo'){const last=S.members.length==1;S.sheet=null;S.screen='trips';S.gone=true;toast(last?'도쿄 여행방을 닫았어요.':'도쿄 여행방에서 나왔어요.')}
+ render()});
+reset();
+})();
+</script></body></html>
