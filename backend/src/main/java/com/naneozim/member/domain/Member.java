@@ -68,11 +68,6 @@ public class Member {
     this.lastOpenedAt = Instant.now();
   }
 
-  /** 방에서 나간다(S22). 다시 참여하면 {@link #rejoin}으로 이 행을 다시 쓴다. */
-  public void leave() {
-    this.leftAt = Instant.now();
-  }
-
   public Long getId() {
     return id;
   }

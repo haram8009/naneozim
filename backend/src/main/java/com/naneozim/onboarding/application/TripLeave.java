@@ -8,6 +8,7 @@ import com.naneozim.member.domain.Member;
 import com.naneozim.member.domain.MemberRepository;
 import com.naneozim.trip.domain.Trip;
 import com.naneozim.trip.domain.TripRepository;
+import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.ThreadLocalRandom;
@@ -52,8 +53,7 @@ public class TripLeave {
       requireOther(others, me, nextHostMemberId);
     }
 
-    me.leave();
-    members.flush();
+    members.markLeft(me.getId(), Instant.now());
     shared.unassignAll(tripId, me.getId());
     if (others.isEmpty()) {
       trip.close();

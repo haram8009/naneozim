@@ -30,6 +30,11 @@ public interface MemberRepository extends JpaRepository<Member, Long> {
       "update Member m set m.lastOpenedAt = :openedAt where m.id = :memberId and m.leftAt is null")
   void markOpened(long memberId, Instant openedAt);
 
+  /** 방에서 나간다(S22). left_at만 고쳐 그 사이 커밋된 확정·이름을 덮지 않는다. 다시 참여하면 이 행을 다시 쓴다. */
+  @Modifying
+  @Query("update Member m set m.leftAt = :leftAt where m.id = :memberId and m.leftAt is null")
+  void markLeft(long memberId, Instant leftAt);
+
   /** 나가지 않은 멤버. 참여한 순서(방장이 먼저)다. */
   List<Member> findByTripIdAndLeftAtIsNullOrderByJoinedAtAscIdAsc(long tripId);
 
