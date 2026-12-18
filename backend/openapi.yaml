@@ -98,7 +98,6 @@ paths:
     post:
       tags: [Member]
       operationId: leaveTrip
-      x-not-implemented: true
       description: |
         방에서 나간다(S22). `member.left_at`을 적고, 맡은 공용 짐은 미정으로 돌린다.
         방장이면 `nextHostMemberId`가 다음 방장이 되고, null이면 남은 멤버 중 무작위 한 명이 된다. 방장이 아니면 무시한다.

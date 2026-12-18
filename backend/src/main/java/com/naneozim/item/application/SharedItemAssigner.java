@@ -6,6 +6,7 @@ import com.naneozim.item.domain.Item;
 import com.naneozim.item.domain.ItemRepository;
 import com.naneozim.item.domain.SharedItem;
 import com.naneozim.member.application.Membership;
+import java.util.List;
 import java.util.Objects;
 import java.util.function.Function;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -92,6 +93,27 @@ public class SharedItemAssigner {
     item.check(checked);
     items.flush();
     return own(item, me);
+  }
+
+  /** 나가는 멤버가 맡은 공용 짐을 미정으로 돌린다(S22). 체크도 풀린다. 나가기 트랜잭션이 멤버 행을 고친 뒤 부른다. */
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void unassignAll(long tripId, long memberId) {
+    List<Long> ids =
+        jdbc.sql(
+                """
+                select id from item where trip_id = :tripId and assignee_member_id = :member
+                order by id for no key update
+                """)
+            .param("tripId", tripId)
+            .param("member", memberId)
+            .query(Long.class)
+            .list();
+    for (Item item : items.findAllById(ids)) {
+      if (item instanceof SharedItem shared) {
+        shared.assign(null, defaults.location(null, shared.getCatalogItemId()));
+      }
+    }
+    items.flush();
   }
 
   /** 담당자가 있으면 "담당자가 {이름}(으)로 먼저 정해졌어요."(조사는 이름의 끝 글자로 맞춘다), 없으면 "다른 멤버가 먼저 바꿨어요." */
