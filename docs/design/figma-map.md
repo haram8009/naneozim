@@ -36,6 +36,8 @@ Figma UXUI 파일에서 어떤 화면이 어디에 있는지와 작업 규칙만
   - 새 컴포넌트 `Forms/Select chip`(520:416, '변하는 부분'): `type` single·multi × `selected` true·false. 기존 Chip 인스턴스를 높이 44px 틀(위아래 2px)로 감싸 누르는 영역만 넓혔다. single 선택은 brand 채움 + on-brand 글자, multi 선택은 기존 모습(brand-soft + 체크). Chip 정의는 고치지 않았다.
   - 새 컴포넌트 `List/Shared check row`(969:10401, '변하는 부분'): 홈의 공용 짐 체크 줄. 속성 `상태` 8개: 담당 없음 · 체크 가능, 담당 없음 · 체크 가능 · 물음표, 담당 없음 · 체크 가능 · 점선 +, 담당 없음 · 체크 불가, 내가 가져감 · 안 챙김, 내가 가져감 · 챙김, 다른 멤버 · 안 챙김, 다른 멤버 · 챙김. 왼쪽은 Pack row 인스턴스(다른 멤버 짐은 interaction disabled, 안 챙긴 짐 이름은 ink로 덮어씀), 오른쪽은 이름(13 Bold) + Avatar sm로 동그라미가 오른쪽 끝에 줄을 맞춘다. 빈 담당은 '가져갈 사람 없음'(status/danger), 물음표(line 채움 + muted '?'), 점선 +(line-control 1.5 점선 3·2 + icon/plus muted) 중 하나.
   - 새 아이콘 컴포넌트 `icon/meal`(523:473), `icon/bed`(523:486), `icon/train`(526:450), '변하는 부분' 섹션. 24px, ink 1.8, 끝·이음 Round. 기존 아이콘 세트에 식사·숙소·교통이 없어 만들었다.
+  - 새 아이콘 컴포넌트 `icon/settings`(1304:4572), `icon/edit`(1304:4576), `icon/crown`(1304:4579), `icon/leave`(1304:4584), `icon/user-remove`(1304:4589), `icon/user`(1304:4593), '변하는 부분' 섹션(12/19). 24px, ink 1.8, 끝·이음 Round. 여행방 관리(S22·S4)에 썼다.
+  - `Navigation/App bar`에 variant `logo-manage`(1308:4557)를 더했다(12/19). `logo`를 복제해 '초대' 오른쪽에 `icon/settings`(22px, 간격 16)를 둔 여행방 홈 머리글이다. 12/18 `[확정]` 화면이 쓰는 `logo`는 그대로다.
   - 새 아이콘 컴포넌트 `icon/circle`(1123:4774, '변하는 부분'): 빈 원(지름 18, ink 1.8). 아직 하지 않은 상태용. 상태 표시 B 시안(`[미사용]`)에만 썼고 `[확정]` 화면에서는 쓰지 않는다.
   - 새 컴포넌트 `List/Shared check row · 남의 짐`(1123:4828, '변하는 부분', `List/Shared check row` 오른쪽): 홈 공용 짐에서 다른 멤버가 가져가는 줄. 속성 `표시` 4개: 상자 없음 · 안 챙김, 상자 없음 · 챙김, 상태 글자 · 안 챙김, 상태 글자 · 챙김. `List/Shared check row`의 '다른 멤버 · …' variant를 복제해 Pack row 안 체크 상자를 투명하게 했다(자리는 남아 이름 줄이 맞는다). 상태 글자 variant는 무게 뒤에 ' · 아직 안 챙김' / ' · 챙김'. 원래 컴포넌트 정의는 그대로다. `[확정]` 화면은 '상태 글자 · …' variant만 쓴다.
 - 아래 탭: 기존 공용 컴포넌트 `TabBar`(390x88, 속성 `active` room 등). 여행방·내 짐·경비 세 칸이고 켜진 칸은 brand 글자·아이콘에 밑줄. 코드는 `frontend/src/components/TripTabBar.vue`. 노드 번호는 아직 적지 않았다.
@@ -368,6 +370,27 @@ Figma UXUI 파일에서 어떤 화면이 어디에 있는지와 작업 규칙만
 | 360 · 멤버 카드 | `[확정]` 여행방 홈 · 360 · B 확정 상태를 이름 아래로 (log 12/11. 12/11에 노드를 찾을 수 없어 코드는 이 설명대로 만듦) | 1146:4577 | 1127:6040 | 카드 인스턴스를 떼어 '확정 전/확정함'을 이름 아래 줄로, 준비 줄은 '8/25'와 '32%'만. 카드 높이 134→154 |
 | 360 · 놓을 곳 칸 | `[확정]` 내 짐 · 가방별 · 끄는 중 · 360 · A 칸 여백 줄임 (log 12/14) | 1146:4852 | 1127:5648 | 놓을 곳 세 칸의 좌우 여백 12→8 |
 | 360 · 놓을 곳 칸 | `[미사용]` 내 짐 · 가방별 · 끄는 중 · 360 · B 두 줄 문구 (A로 정함, log 12/14) | 1146:5037 | 1127:5648 | '기내' 칸 문구를 '0.6kg에서 / 0.8kg로' |
+
+### 여행방 관리 (S22·S4, 12/19)
+
+여행방 섹션 아래 `여행방 관리` 섹션(1304:5537). [log 12/19](../decisions/log.md#2026-12-19) B안이고 [시안](prototypes/members.html)을 옮겼다. 12/18 이후 구현할 화면이지만 정했으므로 `[확정]`이다. 예시 멤버는 시온(방장)·하람·민지·준호.
+
+| 화면 | 노드 | 내용 |
+|---|---|---|
+| [`[확정]` 여행방 관리 · 방장](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1304-5538) | 1304:5538 | 여행 정보 수정, 멤버 4/6(방장 배지), 방장 넘기기, 내 여행·계정 설정, 방 나가기 |
+| [`[확정]` 여행방 관리 · 멤버](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1304-5622) | 1304:5622 | 하람(나) 기준. 여행 정보 수정은 '방장만'으로 잠기고 방장 넘기기 묶음이 없다. 내 줄에만 › |
+| [`[확정]` 멤버 할 일 · 방장](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1304-5691) | 1304:5691 | 멤버 줄을 누르면 뜨는 시트. 이름 고치기, 내보내기(danger) |
+| [`[확정]` 이름 고치기](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1304-5777) | 1304:5777 | 확인 시트(1127:6864) 복제 + Input. '이 여행방에서만 바뀌어요.' |
+| [`[확정]` 이름 고치기 · 이미 쓰는 이름](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1304-5854) | 1304:5854 | Input error + '이미 쓰고 있는 이름이에요'(이름 입력 1122:6435와 같은 문구) |
+| [`[확정]` 내보내기 확인](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1304-5933) | 1304:5933 | 공용 짐이 미정이 되고, 지출·정산은 '나감'으로 남고, 초대 링크가 바뀐다는 안내 |
+| [`[확정]` 방장 넘기기](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1304-6003) | 1304:6003 | Option row로 멤버를 고르고 아래 '방장 넘기기' |
+| [`[확정]` 방장 넘기기 확인](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1304-6040) | 1304:6040 | 넘긴 뒤 권한 안내, primary '넘기기' |
+| [`[확정]` 방 나가기 확인 · 멤버](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1304-6063) | 1304:6063 | 여행방 관리 · 멤버 위. 공용 짐 미정, 기록 남음, 다시 들어오면 짐이 이어짐 |
+| [`[확정]` 방 나가기 확인 · 방장](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1304-6124) | 1304:6124 | 담당자 선택 시트(1127:6541) 복제. 멤버 + '아무에게나'(무작위)를 골라야 나간다 |
+| [`[확정]` 방 나가기 확인 · 마지막 멤버](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1304-6287) | 1304:6287 | '나가면 여행방이 닫혀요', danger '나가고 닫기' |
+| [`[확정]` 여행방 홈 · 관리 버튼 · 부분](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1304-6336) | 1304:6336 | `Navigation/App bar` variant `logo-manage` 인스턴스. '초대' 오른쪽 ⚙(`icon/settings`) |
+| [`[확정]` 여행방 홈 · 새 방장 · 부분](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1304-6364) | 1304:6364 | 민지가 나가고 하람이 새 방장. 하람 카드 이름 옆 brand 채움 '새 방장' 태그(카드 인스턴스 분리) |
+| [`[확정]` 경비 · 나간 멤버 · 부분](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1304-6480) | 1304:6480 | 경비 · 정산 펼침(1114:15433) 복제. 송금 줄과 결제자 이름 옆 '나감' 태그(brand-soft) |
 
 ## 구현할 때
 
