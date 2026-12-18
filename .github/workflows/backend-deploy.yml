@@ -31,20 +31,27 @@ jobs:
       SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
     steps:
       # CI가 커밋 순서와 다르게 끝나도 옛 커밋이 latest를 덮어쓰지 않게, 이 커밋 뒤에 main에서
-      # backend-ci가 보는 경로(`backend/`·`infra/`·backend-ci.yml)가 또 바뀌었으면 건너뛴다. 그 커밋의 backend-ci가 끝나면 그 배포가 돈다.
+      # backend-ci가 보는 경로가 또 바뀌었으면 건너뛴다. Terraform 경로는 backend-ci의 push 필터와 같이 제외한다.
       # 다른 경로만 바뀐 커밋이 뒤에 있으면 그 커밋은 backend-ci를 돌리지 않으므로 이 배포를 그대로 한다
       - name: main에 더 새 변경이 없는지
         id: latest
         env:
           GH_TOKEN: ${{ github.token }}
-          PATHS_RE: '^(backend/|infra/|\.github/workflows/backend-ci\.yml$)'
+        shell: bash
         run: |
           head=$(gh api "repos/${{ github.repository }}/commits/main" --jq .sha)
           newer=""
           if [ "$head" != "$SHA" ]; then
-            newer=$(gh api "repos/${{ github.repository }}/compare/$SHA...$head" \
+            changed_paths=$(gh api "repos/${{ github.repository }}/compare/$SHA...$head" \
               --jq '.files[].filename')
-            newer=$(printf '%s\n' "$newer" | grep -E "$PATHS_RE" || true)
+            while IFS= read -r path; do
+              case "$path" in
+                infra/terraform/*) ;;
+                backend/*|infra/*|.github/workflows/backend-ci.yml)
+                  newer+="${path}"$'\n'
+                  ;;
+              esac
+            done <<< "$changed_paths"
           fi
           if [ -z "$newer" ]; then echo "deploy=true" >> "$GITHUB_OUTPUT"
           else echo "main 끝($head)에 더 새 변경이 있어 건너뛴다: $SHA"; echo "$newer"; echo "deploy=false" >> "$GITHUB_OUTPUT"; fi

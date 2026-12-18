@@ -18,6 +18,7 @@ jobs:
     outputs:
       frontend: ${{ steps.paths.outputs.frontend }}
       backend: ${{ steps.paths.outputs.backend }}
+      terraform: ${{ steps.paths.outputs.terraform }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -32,6 +33,7 @@ jobs:
         run: |
           frontend=false
           backend=false
+          terraform=false
           changed_paths="$RUNNER_TEMP/ci-changed-paths"
           # Check both names on a rename so moving a core file out still requires CI.
           git diff --no-renames --name-only -z "$BASE_SHA...$HEAD_SHA" > "$changed_paths"
@@ -39,7 +41,15 @@ jobs:
           while IFS= read -r -d '' path; do
             case "$path" in
               *.md) ;;
-              backend/openapi.yaml|.github/workflows/ci-required.yml|.gitattributes|infra/deploy/*)
+              .github/workflows/ci-required.yml)
+                frontend=true
+                backend=true
+                terraform=true
+                ;;
+              infra/terraform/*|.github/workflows/terraform-ci.yml)
+                terraform=true
+                ;;
+              backend/openapi.yaml|.gitattributes|infra/deploy/*)
                 frontend=true
                 backend=true
                 ;;
@@ -57,7 +67,7 @@ jobs:
             esac
           done < "$changed_paths"
 
-          printf 'frontend=%s\nbackend=%s\n' "$frontend" "$backend" >> "$GITHUB_OUTPUT"
+          printf 'frontend=%s\nbackend=%s\nterraform=%s\n' "$frontend" "$backend" "$terraform" >> "$GITHUB_OUTPUT"
 
   frontend:
     name: Frontend
@@ -71,9 +81,15 @@ jobs:
     if: needs.changes.outputs.backend == 'true'
     uses: ./.github/workflows/backend-ci.yml
 
+  terraform:
+    name: Terraform
+    needs: changes
+    if: needs.changes.outputs.terraform == 'true'
+    uses: ./.github/workflows/terraform-ci.yml
+
   required:
     name: CI Required
-    needs: [changes, frontend, backend]
+    needs: [changes, frontend, backend, terraform]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     steps:
@@ -85,6 +101,8 @@ jobs:
           FRONTEND_RESULT: ${{ needs.frontend.result }}
           BACKEND_REQUIRED: ${{ needs.changes.outputs.backend }}
           BACKEND_RESULT: ${{ needs.backend.result }}
+          TERRAFORM_REQUIRED: ${{ needs.changes.outputs.terraform }}
+          TERRAFORM_RESULT: ${{ needs.terraform.result }}
         run: |
           if [[ "$CHANGES_RESULT" != success ]]; then
             echo "::error::Change detection finished with result: $CHANGES_RESULT"
@@ -105,4 +123,5 @@ jobs:
           status=0
           require_success Frontend "$FRONTEND_REQUIRED" "$FRONTEND_RESULT" || status=1
           require_success Backend "$BACKEND_REQUIRED" "$BACKEND_RESULT" || status=1
+          require_success Terraform "$TERRAFORM_REQUIRED" "$TERRAFORM_RESULT" || status=1
           exit "$status"

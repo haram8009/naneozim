@@ -7,6 +7,7 @@ on:
     paths:
       - "backend/**"
       - "infra/**"
+      - "!infra/terraform/**"
       - ".github/workflows/backend-ci.yml"
 
 concurrency:
