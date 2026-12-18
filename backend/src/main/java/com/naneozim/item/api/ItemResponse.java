@@ -27,9 +27,9 @@ public record ItemResponse(
     Long assigneeMemberId,
     PurchaseExpenseSummary purchaseExpense) {
 
-  /** 구매 지출(S21). canDelete는 보는 사람 기준이라 OwnItem을 만든 쪽이 보는 사람으로 채운다. */
+  /** 구매 지출(S21). canDelete는 보는 사람 기준이라 OwnItem을 만든 쪽이 보는 사람으로 채운다. payerLeft는 결제자가 나갔는지(S22). */
   public record PurchaseExpenseSummary(
-      long expenseId, String payerName, long amountWon, boolean canDelete) {}
+      long expenseId, String payerName, boolean payerLeft, long amountWon, boolean canDelete) {}
 
   /** 조립기(view)는 공용 짐 목록에만 쓴다. */
   public static ItemResponse of(OwnItem own) {
@@ -54,6 +54,7 @@ public record ItemResponse(
             : new PurchaseExpenseSummary(
                 own.purchase().expenseId(),
                 own.purchase().payerName(),
+                own.purchase().payerLeft(),
                 own.purchase().amountWon(),
                 own.purchase().canDelete()));
   }

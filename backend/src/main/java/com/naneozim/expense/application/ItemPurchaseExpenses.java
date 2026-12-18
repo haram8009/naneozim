@@ -22,7 +22,8 @@ class ItemPurchaseExpenses implements PurchaseExpenses {
   private static final String SELECT =
       """
       select e.item_id, e.id, m.name, e.amount_won,
-             coalesce(e.registered_by_member_id = :me or t.host_member_id = :me, false)
+             coalesce(e.registered_by_member_id = :me or t.host_member_id = :me, false),
+             m.left_at is not null
       from expense e
         join member m on m.id = e.payer_member_id
         join trip t on t.id = e.trip_id
@@ -50,7 +51,8 @@ class ItemPurchaseExpenses implements PurchaseExpenses {
   }
 
   private static Purchase purchase(ResultSet rs) throws SQLException {
-    return new Purchase(rs.getLong(2), rs.getString(3), rs.getLong(4), rs.getBoolean(5));
+    return new Purchase(
+        rs.getLong(2), rs.getString(3), rs.getBoolean(6), rs.getLong(4), rs.getBoolean(5));
   }
 
   @Override

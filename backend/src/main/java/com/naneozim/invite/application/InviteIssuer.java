@@ -20,6 +20,13 @@ public class InviteIssuer {
     this.invites = invites;
   }
 
+  /** 지금 링크를 폐기하고 새로 만든다. 내보낸 사람이 이전 링크로 다시 참여하지 못한다(S4). 내보내기 트랜잭션 안에서만 부른다. */
+  @Transactional(propagation = Propagation.MANDATORY)
+  public Invite reissue(long tripId) {
+    invites.revokeActive(tripId);
+    return issue(tripId);
+  }
+
   /** 방 만들기 트랜잭션 안에서만 부른다. */
   @Transactional(propagation = Propagation.MANDATORY)
   public Invite issue(long tripId) {

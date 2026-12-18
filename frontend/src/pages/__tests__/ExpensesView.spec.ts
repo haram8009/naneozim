@@ -43,6 +43,7 @@ function expensesAre(...bodies: ExpenseListResponse[]) {
 const empty: ExpenseListResponse = {
   items: [],
   tripAmountWon: 0,
+  members: [],
   settlement: { members: [], transfers: [] },
 }
 

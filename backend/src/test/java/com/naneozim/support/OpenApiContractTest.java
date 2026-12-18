@@ -289,7 +289,17 @@ class OpenApiContractTest {
       item.put("assigneeMemberId", 7);
       item.put(
           "purchaseExpense",
-          Map.of("expenseId", 5, "payerName", "민지", "amountWon", 12000, "canDelete", true));
+          Map.of(
+              "expenseId",
+              5,
+              "payerName",
+              "민지",
+              "payerLeft",
+              false,
+              "amountWon",
+              12000,
+              "canDelete",
+              true));
       return item;
     }
 
