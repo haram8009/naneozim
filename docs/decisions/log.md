@@ -249,7 +249,7 @@ naneozim에서 정한 것을 날짜순으로 모은 곳이다. **제품·화면 
 | 로그인 없이 사이트 열기 | 초대 링크 없이 사이트를 연 사람이 로그인하지 않았으면(`GET /me` 401) 여행방 만들기 처음 화면을 보여 준다. '만들기'를 누를 때 카카오 로그인으로 보내고, 입력한 값은 브라우저 탭 저장소(sessionStorage)에 두었다가 돌아오면 다시 채운다. 열자마자 카카오로 보내지 않는다(로그인을 취소하면 다시 카카오로 가는 반복이 생긴다) | S3, flows, test-scenarios NT80 |
 | 로그인 실패 알림 | `/?loginError`로 돌아오면 그 화면에 토스트 '카카오 로그인에 실패했어요. 다시 시도해 주세요.'를 띄우고 주소에서 `loginError`를 지운다. 따로 화면을 두지 않는다 | S3, test-scenarios NT81 |
 | 배포 서버 | SSAFY EC2 대신 이미 있는 OCI 서버(Ampere A1, arm64, Ubuntu 26.04)에 올린다. 백엔드 이미지는 arm 러너(`ubuntu-24.04-arm`)에서 arm64로 빌드한다. 배포 secrets 이름은 `EC2_*` 대신 `DEPLOY_*` | [tech-stack.md](../plan/tech-stack.md), [infra/README.md](../../infra/README.md), [conventions.md](../plan/conventions.md), `backend-deploy.yml` |
-| 도메인 | 개발 단계는 도메인 없이 Cloudflare 빠른 터널 주소로 연다. 주소를 고정해야 할 때(초대 링크를 실제로 보내기 전) DuckDNS 서브도메인과 Nginx의 Let's Encrypt 인증서로 바꾼다(#58). IP와 HTTP로는 열지 않는다(세션·CSRF 쿠키가 `Secure`) | [tech-stack.md](../plan/tech-stack.md), [infra/README.md](../../infra/README.md), #58 |
+| 도메인 | 개발 단계는 도메인 없이 Cloudflare 빠른 터널 주소로 연다. 주소를 고정해야 할 때(초대 링크를 실제로 보내기 전) DuckDNS 서브도메인과 Nginx의 Let's Encrypt 인증서로 바꾼다(#58). IP와 HTTP로는 열지 않는다(세션·CSRF 쿠키가 `Secure`) → 12/19에 바뀜 | [tech-stack.md](../plan/tech-stack.md), [infra/README.md](../../infra/README.md), #58 |
 | 프론트 배포 | 프론트 이미지(`frontend/Dockerfile`, Vite 빌드 → Nginx 정적 파일)와 `frontend-deploy` 워크플로는 infra(B)가 만든다. main의 `Frontend`가 통과하면 arm 러너에서 이미지를 GHCR에 올리고 서버에서 frontend만 다시 띄운다. compose의 `frontend`는 profile 없이 늘 띄운다 | [infra/README.md](../../infra/README.md), `frontend-deploy.yml`, #19 |
 | 배포를 건너뛰는 조건 | 배포 워크플로는 그 커밋 뒤 main에 자기 CI가 보는 경로가 또 바뀌었을 때만 건너뛴다(그 커밋의 배포가 돈다). 끝 커밋이 아니라는 이유만으로 건너뛰면, 뒤에 다른 영역만 바꾼 커밋이 들어왔을 때 배포가 빠진다 | `backend-deploy.yml`, `frontend-deploy.yml`, [infra/README.md](../../infra/README.md) |
 | 사이트 진입 대기 | 사이트 주소를 열고 `GET /me` 응답을 기다리는 동안은 흰 화면으로 둔다. 불러오는 중 표시를 두지 않는다. 느린 망에서 문제가 되면 그때 정한다 → 12/14에 바뀜 | flows |
@@ -401,6 +401,13 @@ naneozim에서 정한 것을 날짜순으로 모은 곳이다. **제품·화면 
 | 항목 | 결정 | 반영한 곳 |
 |---|---|---|
 | 초대 링크 미리보기 카드 (#218) | 초대 링크(`/invites/{token}`)의 카드에 목적지와 날짜를 보인다. 제목 '{목적지} 여행 · {날짜}'(공유 창 문구와 같은 형식, 예: '도쿄 여행 · 12월 20일 – 23일'), 설명 '나눠, 짐!에서 함께 짐을 준비해요'. 이미지는 모든 주소에 같은 브랜드 이미지다. 미리보기 봇은 JavaScript를 실행하지 않으므로 프론트 컨테이너 Nginx의 njs가 공개 API `GET /api/invites/{token}`을 불러 HTML의 태그를 채운다. 그 응답의 목적지·날짜만 쓰고 '자리 다 참'·멤버 정보는 넣지 않는다. 없는 토큰·오류·1초 안에 답이 없으면 기본 카드다. 백엔드와 명세는 바꾸지 않는다. 다른 주소의 카드는 그대로다 | `frontend/nginx.conf`, `frontend/nginx/`, GitHub #218 |
+
+## 2026-12-19
+
+| 항목 | 결정 | 반영한 곳 |
+|---|---|---|
+| 운영 HTTPS | DuckDNS 고정 주소가 OCI 호스트의 Caddy로 연결된다. 임시 주소가 바뀌어 배포 검사가 실패했던 문제를 해결하고 초대 URL과 카카오 콜백을 고정한다. Caddy가 인증서를 관리하고 Compose Nginx가 앱 라우팅을 맡는다 | [HTTPS와 도메인](../../infra/README.md#https와-도메인), #58 |
+| 외부 백업과 복원 | 서버 디스크 장애 때도 가져올 수 있게 PostgreSQL 덤프를 OCI 비공개 버킷에 매일 올리고 7일 후 만료한다. 운영 인스턴스는 객체 생성 권한을 사용하고, 복원 검증에는 대상 객체의 임시 읽기 권한을 사용한다 | [백업과 복원](../../infra/README.md#postgresql-외부-백업과-복원), #67 |
 
 ## 기술 결정 (ADR)
 
