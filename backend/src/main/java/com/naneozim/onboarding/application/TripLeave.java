@@ -3,6 +3,7 @@ package com.naneozim.onboarding.application;
 import com.naneozim.common.error.ApiException;
 import com.naneozim.common.error.ErrorCode;
 import com.naneozim.item.application.SharedItemAssigner;
+import com.naneozim.member.application.Membership;
 import com.naneozim.member.domain.Member;
 import com.naneozim.member.domain.MemberRepository;
 import com.naneozim.trip.domain.Trip;
@@ -23,11 +24,17 @@ public class TripLeave {
   static final String NOT_IN_TRIP = "그 멤버는 이 방에 없어요. 다시 골라 주세요.";
   static final String PICK_OTHER = "다른 멤버를 골라 주세요.";
 
+  private final Membership membership;
   private final TripRepository trips;
   private final MemberRepository members;
   private final SharedItemAssigner shared;
 
-  TripLeave(TripRepository trips, MemberRepository members, SharedItemAssigner shared) {
+  TripLeave(
+      Membership membership,
+      TripRepository trips,
+      MemberRepository members,
+      SharedItemAssigner shared) {
+    this.membership = membership;
     this.trips = trips;
     this.members = members;
     this.shared = shared;
@@ -36,7 +43,7 @@ public class TripLeave {
   /** 방장이면 nextHostMemberId가, null이면 남은 멤버 중 무작위 한 명이 방장이 된다. 방장이 아니면 무시한다. 마지막 멤버면 방을 닫는다. */
   @Transactional
   public void leave(long tripId, long userId, Long nextHostMemberId) {
-    Trip trip = lock(tripId);
+    Trip trip = lock(tripId, userId);
     List<Member> active = members.findByTripIdAndLeftAtIsNullOrderByJoinedAtAscIdAsc(tripId);
     Member me = caller(active, userId);
     List<Member> others = active.stream().filter(m -> m != me).toList();
@@ -58,7 +65,9 @@ public class TripLeave {
     }
   }
 
-  private Trip lock(long tripId) {
+  /** 멤버가 아니면 잠그기 전에 거른다. 잠금을 기다리는 동안 나갔을 수 있어 잠근 뒤 {@link #caller}로 다시 본다. */
+  private Trip lock(long tripId, long userId) {
+    membership.requireMemberId(tripId, userId);
     return trips.findForUpdate(tripId).orElseThrow(() -> ApiException.of(ErrorCode.TRIP_NOT_FOUND));
   }
 

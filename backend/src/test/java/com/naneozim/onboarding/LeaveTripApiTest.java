@@ -74,8 +74,10 @@ class LeaveTripApiTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"checked\":true,\"version\":" + version(tent) + "}"))
         .andExpect(status().isOk());
+    long before = version(tent);
 
-    leave(minji, null).andExpect(status().isNoContent());
+    // 방장이 아니면 다음 방장은 방에 없는 멤버여도 무시한다
+    leave(minji, 999_999_999L).andExpect(status().isNoContent());
 
     assertThat(
             jdbc.queryForObject(
@@ -84,6 +86,7 @@ class LeaveTripApiTest {
     assertThat(jdbc.queryForMap("select assignee_member_id, checked from item where id = ?", tent))
         .containsEntry("assignee_member_id", null)
         .containsEntry("checked", false);
+    assertThat(version(tent)).isGreaterThan(before);
     assertThat(host()).isEqualTo(haramId);
     mvc.perform(get("/trips/{t}", tripId).cookie(minji))
         .andExpect(status().isNotFound())
@@ -104,17 +107,6 @@ class LeaveTripApiTest {
     Cookie minji = loginAs(minjiId);
     leave(minji, null).andExpect(status().isNoContent());
     assertThat(host()).isEqualTo(junhoId);
-  }
-
-  @Test
-  @DisplayName("방장이 아닌 멤버가 보낸 다음 방장은 무시한다")
-  void 방장이_아니면_다음_방장을_무시한다() throws Exception {
-    Cookie minji = login();
-    join(minji, "민지");
-    long junhoId = join(login(), "준호");
-
-    leave(minji, junhoId).andExpect(status().isNoContent());
-    assertThat(host()).isEqualTo(haramId);
   }
 
   @Test
@@ -215,7 +207,6 @@ class LeaveTripApiTest {
     return jdbc.queryForObject("select host_member_id from trip where id = ?", Long.class, tripId);
   }
 
-  /** 이 테스트의 로그인은 카카오 ID와 멤버가 1:1이라, 멤버 ID로 그 사람의 카카오 ID를 찾아 다시 로그인한다. */
   private Cookie loginAs(long memberId) throws Exception {
     long kakaoId =
         jdbc.queryForObject(
