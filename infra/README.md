@@ -171,8 +171,8 @@ sudo journalctl -u naneozim-postgres-backup.service -n 20 --no-pager
 
 2026-12-19에 `naneozim-20261218T171544Z.dump`를 버킷에서 내려받아 SHA-256 일치를 확인했다. 네트워크를 차단한 임시 PostgreSQL 17에 복원해 여행방과 지출 테이블을 조회했고, 임시 환경과 읽기 정책을 제거했다. [백업 작업 #67](https://github.com/haram8009/naneozim/issues/67)
 
-### Terraform 도입 제안
+### Terraform으로 관리하는 OCI 리소스
 
-첫 범위는 OCI 버킷, 객체 만료 정책, Dynamic Group, IAM 정책이다. OCI 콘솔에서 만든 운영 리소스는 Terraform에 [import](https://docs.hashicorp.com/terraform/language/import)로 인수한다. 상태 저장 위치와 접근 권한을 먼저 정하고, 생성·수정·교체·삭제가 없는 계획을 리뷰한 뒤 인수한다. 첫 인수 검증은 새 백업 업로드 1회와 버킷에서 받은 파일의 복원 1회로 한다.
+OCI 버킷, 객체 만료 정책, Dynamic Group, IAM 정책은 도쿄 리전의 OCI Resource Manager 스택 `naneozim-postgres-backup-tf`가 관리한다. [import](https://docs.hashicorp.com/terraform/language/import)로 기존 리소스 네 개를 상태에 등록했다. 인수 계획과 적용 결과 모두 리소스 생성·수정·삭제가 0건이었고, 후속 계획에서 차이가 없음을 확인했다. 인수 직후 새 운영 덤프를 업로드하고 버킷에서 내려받아 검증했다.
 
-호스트 실행 파일과 systemd 유닛, Caddy 설정은 저장소에서 배포할 수 있는 파일과 설치 스크립트로 버전 관리하는 편이 확인과 복구에 유리하다. DuckDNS와 카카오 콘솔 변경은 이관 초기에는 위 운영 절차를 사용한다. Terraform 인수와 호스트 설치 자동화는 제안 단계다.
+호스트 실행 파일과 systemd 유닛, Caddy 설정을 저장소 파일과 설치 스크립트로 관리하는 것은 후속 작업이다. DuckDNS와 카카오 콘솔 변경에는 위 운영 절차를 사용한다.
