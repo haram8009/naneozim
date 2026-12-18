@@ -393,7 +393,7 @@ function purchased(
     home.sharedItems[3] = {
       ...item,
       needsPurchase: true,
-      purchaseExpense: { expenseId: 9, payerName: '시온', amountWon, canDelete },
+      purchaseExpense: { expenseId: 9, payerName: '시온', payerLeft: false, amountWon, canDelete },
       ...change(item),
     }
   })
@@ -477,7 +477,13 @@ describe('공용 짐 수정 · 준비 방법', () => {
         name: '드라이기',
         version: 2,
         needsPurchase: true,
-        purchaseExpense: { expenseId: 9, payerName: '시온', amountWon: 30000, canDelete: true },
+        purchaseExpense: {
+          expenseId: 9,
+          payerName: '시온',
+          payerLeft: false,
+          amountWon: 30000,
+          canDelete: true,
+        },
       }
     })
     await button(wrapper, '저장하기')!.trigger('click')
@@ -1131,7 +1137,13 @@ describe('공용 짐 수정 · 샀어요', () => {
       ...mockTripHome(42).sharedItems[3]!,
       version: 5,
       needsPurchase: true,
-      purchaseExpense: { expenseId: 9, payerName: '하람', amountWon: 25000, canDelete: false },
+      purchaseExpense: {
+        expenseId: 9,
+        payerName: '하람',
+        payerLeft: false,
+        amountWon: 25000,
+        canDelete: false,
+      },
     }
     captureExpense([
       () =>

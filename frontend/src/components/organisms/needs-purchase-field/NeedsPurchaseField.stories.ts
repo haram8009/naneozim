@@ -20,7 +20,13 @@ export const 새로사야해요: Story = { args: { modelValue: true } }
 export const 지출있음등록자: Story = {
   args: {
     modelValue: true,
-    purchaseExpense: { expenseId: 9, payerName: '시온', amountWon: 30000, canDelete: true },
+    purchaseExpense: {
+      expenseId: 9,
+      payerName: '시온',
+      payerLeft: false,
+      amountWon: 30000,
+      canDelete: true,
+    },
     expenseTo: { name: 'expenses', params: { tripId: 42 }, query: { expense: 9 } },
   },
 }
@@ -29,7 +35,13 @@ export const 지출있음등록자: Story = {
 export const 지출있음다른멤버: Story = {
   args: {
     modelValue: true,
-    purchaseExpense: { expenseId: 9, payerName: '시온', amountWon: 30000, canDelete: false },
+    purchaseExpense: {
+      expenseId: 9,
+      payerName: '시온',
+      payerLeft: false,
+      amountWon: 30000,
+      canDelete: false,
+    },
   },
 }
 

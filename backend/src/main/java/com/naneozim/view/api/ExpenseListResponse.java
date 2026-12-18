@@ -4,13 +4,18 @@ import com.naneozim.expense.application.ExpenseList;
 import java.util.List;
 
 /** openapi ExpenseListResponse. settlement는 차액 합계가 0이 아니면 null이다(S13). */
-record ExpenseListResponse(List<ExpenseSummary> items, long tripAmountWon, Settlement settlement) {
+record ExpenseListResponse(
+    List<ExpenseSummary> items,
+    long tripAmountWon,
+    Settlement settlement,
+    List<ExpenseList.MemberName> members) {
 
   static ExpenseListResponse of(ExpenseList list) {
     return new ExpenseListResponse(
         list.rows().stream().map(ExpenseSummary::of).toList(),
         list.tripAmountWon(),
-        Settlement.of(list.settlement()));
+        Settlement.of(list.settlement()),
+        list.members());
   }
 
   record ExpenseSummary(

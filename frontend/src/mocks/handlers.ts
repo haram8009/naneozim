@@ -191,6 +191,12 @@ export function mockExpenses() {
       expense(1, '110V 어댑터', 24000, 1, 3),
     ],
     tripAmountWon: 1284000,
+    members: [
+      { memberId: 1, name: '시온', left: false },
+      { memberId: 2, name: '하람', left: false },
+      { memberId: 3, name: '민지', left: false },
+      { memberId: 4, name: '준호', left: false },
+    ],
     settlement: {
       members: [
         { memberId: 1, paidWon: 904000, owedWon: 321000, balanceWon: 583000 },

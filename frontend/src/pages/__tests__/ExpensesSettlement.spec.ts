@@ -126,6 +126,7 @@ describe('경비 · 정산', () => {
     expensesAre({
       items: [{ ...rentcar!, title: '렌터카', amountWon: 100000, payerMemberId: 2, shareCount: 3 }],
       tripAmountWon: 100000,
+      members: mockExpenses().members,
       settlement: {
         members: [row(1, 0, 0), row(2, 100000, 33334), row(3, 0, 33333), row(4, 0, 33333)],
         transfers: [3, 4].map((from) => ({ fromMemberId: from, toMemberId: 2, amountWon: 33333 })),
@@ -146,7 +147,7 @@ describe('경비 · 정산', () => {
   })
 
   it('NT47 지출이 없으면 송금할 것이 없다고 하고 송금 목록·정산 자세히·송금 버튼·계좌 입력란이 없다', async () => {
-    expensesAre({ items: [], tripAmountWon: 0, settlement: even(0) })
+    expensesAre({ items: [], tripAmountWon: 0, members: [], settlement: even(0) })
     const w = await open()
     expect(cardText(w)).toBe('시온 님은 송금할 것이 없어요')
     expect(transfers(w)).toBeNull()

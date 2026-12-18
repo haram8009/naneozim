@@ -182,6 +182,7 @@ describe('지출 추가', () => {
     const { w, next } = await open({
       items: [],
       tripAmountWon: 0,
+      members: [],
       settlement: { members: [], transfers: [] },
     })
     await button(w, '첫 지출 추가').trigger('click')

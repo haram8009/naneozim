@@ -134,7 +134,6 @@ paths:
     patch:
       tags: [Member]
       operationId: renameMember
-      x-not-implemented: true
       description: 방에서 쓰는 이름을 고친다(S4). 자기 이름은 누구나, 다른 멤버 이름은 방장만
       requestBody:
         required: true
@@ -151,7 +150,6 @@ paths:
     delete:
       tags: [Member]
       operationId: removeMember
-      x-not-implemented: true
       description: |
         방장이 멤버를 내보낸다(S4). 나가기와 같은 규칙으로 `left_at`을 적고 맡은 공용 짐을 미정으로 돌린다.
         초대 링크를 새로 만들어 이전 링크로는 참여할 수 없다.
@@ -696,10 +694,11 @@ components:
           allOf: [ { $ref: '#/components/schemas/PurchaseExpenseSummary' } ]
     PurchaseExpenseSummary:
       type: object
-      required: [expenseId, payerName, amountWon, canDelete]
+      required: [expenseId, payerName, payerLeft, amountWon, canDelete]
       properties:
         expenseId: { type: integer, format: int64 }
         payerName: { type: string }
+        payerLeft: { type: boolean, description: 결제자가 방에서 나갔으면 true. 이름 옆에 '나감'(S22) }
         amountWon: { type: integer, format: int64 }
         canDelete: { type: boolean, description: 보는 사람이 지출의 등록자나 방장일 때만 true }
     CreateItemRequest:
@@ -868,14 +867,25 @@ components:
     # ---- 경비·정산 ----
     ExpenseListResponse:
       type: object
-      required: [items, tripAmountWon, settlement]
+      required: [items, tripAmountWon, settlement, members]
       properties:
         items: { type: array, items: { $ref: '#/components/schemas/ExpenseSummary' } }
+        members:
+          type: array
+          description: 나가지 않은 멤버와, 나갔어도 지출에 나오는 멤버. 경비 화면은 이 목록으로 이름을 찾는다(S22)
+          items: { $ref: '#/components/schemas/ExpenseMember' }
         tripAmountWon: { type: integer, format: int64 }
         settlement:
           nullable: true
           description: 차액 합계가 0이 아니면 null(서버가 오류를 기록한다)
           allOf: [ { $ref: '#/components/schemas/Settlement' } ]
+    ExpenseMember:
+      type: object
+      required: [memberId, name, left]
+      properties:
+        memberId: { type: integer, format: int64 }
+        name: { type: string }
+        left: { type: boolean, description: 나간 멤버면 true. 이름 옆에 '나감'(S22) }
     ExpenseSummary:
       type: object
       required: [id, title, amountWon, payerMemberId, shareCount, itemId, registeredByMemberId]
