@@ -48,8 +48,8 @@
 ## 운영
 
 - **배포 환경:** OCI 서버(Ampere A1, arm64) 한 대에 Docker Compose로 Nginx, Spring, PostgreSQL을 올린다. 프론트와 API는 같은 도메인을 쓴다. 구성과 서버 준비는 [infra/README.md](../../infra/README.md).
-- **도메인과 HTTPS:** 주소는 환경변수(`PUBLIC_ORIGIN`) 하나로만 다룬다. 개발 단계는 도메인 없이 Cloudflare 빠른 터널 임시 주소로 연다. 주소를 고정해야 할 때 DuckDNS 서브도메인과 Let's Encrypt 인증서로 바꾼다([#58](https://github.com/haram8009/naneozim/issues/58)).
-- **백업:** 하루 한 번 `pg_dump`를 서버 밖으로 옮기고 7일치를 보관한다. 복원도 한 번 실제로 해 본다. 보관 위치는 SSAFY에서 S3를 쓸 수 있는지 확인한 뒤 정한다.
+- **도메인과 HTTPS:** 운영은 DuckDNS 고정 주소를 사용한다. OCI 호스트의 Caddy가 HTTPS를 처리하고 Compose Nginx로 연결한다. 앱의 운영 주소는 `PUBLIC_ORIGIN`으로 관리한다. [운영 구성](../../infra/README.md#https와-도메인)
+- **백업:** 운영 PostgreSQL 덤프를 매일 OCI Object Storage 비공개 버킷에 올리고, 7일 후 만료시킨다. 버킷에서 받은 실제 파일을 별도 PostgreSQL 17에 복원했다. [백업과 복원](../../infra/README.md#postgresql-외부-백업과-복원)
 - **모니터링:** Actuator health, JSON 로그(`docker logs`), 5xx와 정산 차액 오류는 Sentry 무료 플랜으로 알린다.
 
 ## 분담
@@ -58,4 +58,4 @@ A는 프론트, B는 백엔드와 인프라를 맡는다. B가 `backend/openapi.
 
 ## 남은 확인
 
-- [ ] 백업 보관 위치 (서버를 OCI로 옮겨 SSAFY S3 대신 다시 정한다)
+- [ ] 외부 백업 실패 알림 연결

@@ -15,12 +15,17 @@ OCI 서버(Ampere A1, arm64, Ubuntu) 한 대에 Docker Compose로 Nginx · Sprin
 
 ## HTTPS와 도메인
 
-세션 쿠키와 `XSRF-TOKEN`이 `Secure`라서 브라우저와는 HTTPS로만 주고받는다. Nginx는 서버 밖으로 포트를 열지 않고(`127.0.0.1:8000`), 밖에서는 Cloudflare Tunnel로만 들어온다.
+운영 주소는 [naneozim.duckdns.org](https://naneozim.duckdns.org/)다. DuckDNS의 A 레코드가 OCI 서버의 공개 IP를 가리킨다. 호스트의 Caddy가 TCP 80·443을 받고 Let's Encrypt 인증서 발급과 자동 갱신을 맡는다. Caddy는 요청을 `127.0.0.1:8000`의 Compose Nginx로 넘긴다. 세션과 CSRF 쿠키는 HTTPS를 사용한다.
 
-- **지금(SP1 폰 테스트·베타):** compose의 `tunnel` profile이 cloudflared 빠른 터널을 띄운다. 계정·도메인 없이 `https://….trycloudflare.com` 임시 주소가 생긴다.
-  - 서버에서 따로 띄우지 않고 compose에 둔 것은 같은 네트워크의 `nginx`로 바로 넘기고, 스택과 함께 다시 뜨게 하려는 것이다
-  - 임시 주소는 `tunnel` 컨테이너를 다시 띄울 때마다 바뀐다. 바뀌면 아래 '주소가 바뀌면'을 한다
-- **주소를 고정할 때:** DuckDNS 서브도메인과 Nginx의 Let's Encrypt 인증서로 바꾼다([#58](https://github.com/haram8009/naneozim/issues/58)). 주소는 `.env`의 `PUBLIC_ORIGIN` 하나만 바꾼다.
+호스트의 `/etc/caddy/Caddyfile`과 `/etc/iptables/rules.v4`가 공개 경로를 구성한다. OCI 네트워크와 호스트 방화벽에서 TCP 80·443으로 접속할 수 있어야 한다. 공개 TLS를 호스트에 두면 앱 배포 중 Nginx 설정과 컨테이너를 교체해도 인증서 설정을 따로 유지할 수 있다.
+
+```caddyfile
+naneozim.duckdns.org {
+    reverse_proxy 127.0.0.1:8000
+}
+```
+
+운영 `.env`의 `PUBLIC_ORIGIN`은 `https://naneozim.duckdns.org`이고, 카카오 앱의 REST API 키에 `https://naneozim.duckdns.org/api/auth/kakao/callback`을 등록한다. 주소를 바꿀 때는 DNS와 인증서, 두 설정을 함께 확인한다. 빠른 터널은 테스트용으로 쓸 수 있다. 운영 전환에서 홈과 API HTTP 200, Actuator `UP`, 카카오 로그인 후 기존 여행방 복귀를 확인했다. [도메인 작업 #58](https://github.com/haram8009/naneozim/issues/58)
 
 ## 서버 처음 준비 (사람이 할 일)
 
@@ -42,7 +47,7 @@ OCI 서버(Ampere A1, arm64, Ubuntu) 한 대에 Docker Compose로 Nginx · Sprin
 6. **카카오 콘솔:** 터널 주소(또는 도메인)로 `PUBLIC_ORIGIN`을 정하고 다음을 등록한다.
    - Redirect URI: `${PUBLIC_ORIGIN}/api/auth/kakao/callback`
    - 사이트 도메인: `${PUBLIC_ORIGIN}`
-7. **도메인:** 개발 단계는 빠른 터널 주소를 쓴다. 고정은 #58(위 'HTTPS와 도메인').
+7. **공개 HTTPS:** 운영은 위 [HTTPS와 도메인](#https와-도메인)의 Caddy와 방화벽을 재현하고 공개 주소에서 홈·API를 확인한다.
 
 ### 주소가 바뀌면 (빠른 터널)
 
@@ -128,30 +133,46 @@ frontend가 떠 있지 않으면 `/`는 502다. `/api`는 그대로 동작한다
 
 ## PostgreSQL 외부 백업과 복원
 
-운영 서버와 다른 저장소에 PostgreSQL 덤프를 매일 보낸다. S3 호환 버킷의 백업 전용 prefix에 **7일 만료 정책**을 설정하고, 서버의 업로드 자격 증명은 해당 prefix의 쓰기 권한만 준다. 복원에는 그 prefix의 읽기 권한을 따로 사용한다. 운영 버킷이나 권한이 준비되면 아래 절차를 적용한다.
+### 운영 구성
 
-1. 운영 서버의 Compose 파일 옆에 `backup-postgres.sh`를 복사한다. 배포 스크립트와 같은 계정으로 실행하고 AWS CLI를 설치한다.
-2. 백업 전용 설정 파일을 `chmod 600`으로 보호한 뒤 다음 환경변수를 설정한다. AWS 인증은 해당 계정의 AWS CLI 자격 증명이나 런타임 IAM으로 설정한다.
+| 항목 | 운영 값 |
+|---|---|
+| 외부 저장소 | OCI Object Storage 도쿄(`ap-tokyo-1`)의 비공개 버킷 `naneozim-postgres-backup` |
+| 파일 | `naneozim/postgres/naneozim-<UTC 시각>.dump`, PostgreSQL 커스텀 덤프 |
+| 일정 | `naneozim-postgres-backup.timer`, 매일 03:15 UTC(12:15 KST), 중단으로 놓친 실행은 서버 복귀 후 실행 |
+| 보관 | `expire-postgres-after-7-days`가 백업 prefix의 객체를 7일 후 만료 |
+| 업로드 권한 | 운영 인스턴스 한 대로 제한한 `naneozim-backup-instance` Dynamic Group과 `naneozim-postgres-backup` IAM 정책의 `OBJECT_CREATE` 권한 |
+| 실행 파일 | 호스트의 `~/.local/lib/naneozim-backup/backup.sh`와 `object_storage.py`, `/etc/systemd/system/naneozim-postgres-backup.{service,timer}` |
 
-   ```sh
-   export BACKUP_S3_URI=s3://bucket-name/naneozim/postgres
-   export BACKUP_S3_ENDPOINT_URL=https://s3-compatible.example   # 일반 AWS S3에서는 생략
-   export BACKUP_DISCORD_WEBHOOK_URL=                            # 운영 알림 웹후크
-   ```
+앱과 PostgreSQL이 같은 서버에 있으므로 서버 디스크를 잃어도 덤프를 가져올 수 있게 Object Storage에 보관한다. OCI SDK의 인스턴스 인증을 사용해 백업 서버에 장기 저장소 키를 둘 필요가 없다. 복원은 별도 읽기 권한이 있는 작업자가 수행하거나, 검증 대상 객체 하나에만 임시 읽기 권한을 부여한다. 서버가 하루에 한 번 덤프를 만들기 때문에 장애 시 마지막 성공 백업 이후의 쓰기는 유실될 수 있다.
 
-3. 백업을 먼저 수동 실행해 업로드와 오류 알림을 확인한다. 실행할 때 설정 파일을 읽도록 운영 계정의 cron에 등록한다. 다음은 서버 시간대 기준 매일 03:15 실행하는 예다. cron의 기본 PATH에 AWS CLI와 Docker가 없다면 명령 시작 전에 실제 설치 경로를 PATH에 넣는다.
+호스트에서 `pg_dump -Fc`를 실행해 임시 파일로 받고, OCI SDK가 체크섬을 포함해 객체를 업로드한다. 서비스 로그에 객체 이름과 SHA-256을 남기고 임시 파일을 정리한다. 실행 실패는 systemd에 기록된다. 외부 Discord 알림 연결은 남아 있다. 저장소의 [S3 전송 스크립트](backup-postgres.sh)는 S3 호환 환경에서 쓸 수 있다.
 
-   ```cron
-   15 3 * * * . /path/to/backup.env && /bin/bash /path/to/naneozim/backup-postgres.sh
-   ```
+```bash
+systemctl list-timers naneozim-postgres-backup.timer
+sudo systemctl start naneozim-postgres-backup.service
+sudo journalctl -u naneozim-postgres-backup.service -n 20 --no-pager
+```
 
-4. 운영 DB와 별개인 PostgreSQL 17에 복원한다. 버킷에서 덤프를 내려받고 대상이 빈 DB인지 확인한 뒤 실행한다. S3 호환 저장소라면 다운로드할 때도 같은 endpoint를 지정한다. 복원된 여행방·지출 데이터를 조회해서 검증하고, 시험 날짜와 사용한 덤프 시각을 #14에 기록한다. 운영 자료를 사용한 테스트 DB와 로컬 덤프는 검증 후 정리한다.
+### 복원 리허설
 
-   ```sh
-   aws s3 cp s3://bucket-name/naneozim/postgres/naneozim-YYYYMMDDTHHMMSSZ.dump ./restore.dump
+1. 버킷에서 사용할 덤프의 객체 이름과 백업 실행 로그의 SHA-256을 확인한다. 해당 객체에 읽기 권한이 있는 OCI 세션으로 복원 전용 환경에 다운로드한다. 파일은 접근을 제한한 작업 디렉터리에 보관한다.
+2. 파일의 SHA-256이 업로드 기록과 일치하는지 확인한다. 운영 DB와 다른 빈 PostgreSQL 17 인스턴스를 복원 대상으로 확인한 뒤 아래 명령을 실행한다.
+
+   ```bash
+   umask 077
+   oci os object get --bucket-name naneozim-postgres-backup --name "$BACKUP_OBJECT" --file ./restore.dump
+   sha256sum ./restore.dump
    pg_restore --exit-on-error --no-owner --no-privileges --dbname="$RESTORE_DATABASE_URL" ./restore.dump
+   psql "$RESTORE_DATABASE_URL" -v ON_ERROR_STOP=1 -c 'SELECT count(*) FROM public.trip;' -c 'SELECT count(*) FROM public.expense;'
    ```
 
-5. 자동 실행 한 번이 끝난 뒤에도 새 객체가 버킷에 들어왔는지 확인한다. 구성상 하루 한 번 백업하므로 정상 일정 기준 마지막 백업 이후의 쓰기는 복구되지 않을 수 있다.
+3. 덤프 이름과 복원 결과를 기록하고 임시 DB, 다운로드 파일, 검증용 읽기 권한을 정리한다.
 
-5xx 알림은 운영 상태 감시에서 다룬다.
+2026-12-19에 `naneozim-20261218T171544Z.dump`를 버킷에서 내려받아 SHA-256 일치를 확인했다. 네트워크를 차단한 임시 PostgreSQL 17에 복원해 여행방과 지출 테이블을 조회했고, 임시 환경과 읽기 정책을 제거했다. [백업 작업 #67](https://github.com/haram8009/naneozim/issues/67)
+
+### Terraform으로 관리하는 OCI 리소스
+
+OCI 버킷, 객체 만료 정책, Dynamic Group, IAM 정책은 도쿄 리전의 OCI Resource Manager 스택 `naneozim-postgres-backup-tf`가 관리한다. [import](https://docs.hashicorp.com/terraform/language/import)로 기존 리소스 네 개를 상태에 등록했다. 인수 계획과 적용 결과 모두 리소스 생성·수정·삭제가 0건이었고, 후속 계획에서 차이가 없음을 확인했다. 인수 직후 새 운영 덤프를 업로드하고 버킷에서 내려받아 검증했다.
+
+호스트 실행 파일과 systemd 유닛, Caddy 설정을 저장소 파일과 설치 스크립트로 관리하는 것은 후속 작업이다. DuckDNS와 카카오 콘솔 변경에는 위 운영 절차를 사용한다.
