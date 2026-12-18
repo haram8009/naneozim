@@ -156,6 +156,8 @@ class RoomMembersApiTest {
     remove(login(), junhoId)
         .andExpect(status().isNotFound())
         .andExpect(jsonPath("$.code").value("TRIP_NOT_FOUND"));
+    mvc.perform(delete("/trips/{t}/members/{m}", tripId, junhoId).with(csrf()))
+        .andExpect(status().isUnauthorized());
     assertThat(names()).containsExactly("하람", "민지", "준호");
   }
 
@@ -208,10 +210,12 @@ class RoomMembersApiTest {
     long cooler = sharedItem(null, true);
     buy(minji, cooler).andExpect(status().isCreated());
     leave(minji);
+    // 지출에 나오지 않는 나간 멤버는 경비 members에서도 빠진다
+    remove(haram, junhoId).andExpect(status().isNoContent());
 
     mvc.perform(get("/trips/{t}", tripId).cookie(haram))
         .andExpect(jsonPath("$.members[*].memberId", Matchers.not(Matchers.hasItem((int) minjiId))))
-        .andExpect(jsonPath("$.members.length()").value(2));
+        .andExpect(jsonPath("$.members.length()").value(1));
     mvc.perform(get("/trips/{t}/expenses", tripId).cookie(haram))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.members.length()").value(3))
@@ -222,6 +226,34 @@ class RoomMembersApiTest {
         .andExpect(
             jsonPath("$.sharedItems[?(@.id == %d)].purchaseExpense.payerLeft".formatted(cooler))
                 .value(true));
+  }
+
+  @Test
+  @DisplayName("NT92 내보내기와 그 멤버를 담당자로 정하기가 겹쳐도 내보낸 멤버는 담당자가 아니다")
+  void 내보내기와_담당자_정하기가_겹쳐도_담당자가_아니다() throws Exception {
+    for (int round = 0; round < 20; round++) {
+      setUp();
+      long tent = sharedItem(null, false);
+      long version = jdbc.queryForObject("select version from item where id = ?", Long.class, tent);
+      java.util.List<Integer> statuses =
+          com.naneozim.support.Concurrent.atOnce(
+              java.util.List.<java.util.concurrent.Callable<Integer>>of(
+                  () ->
+                      send(
+                              post("/trips/{t}/items/{i}/assignee", tripId, tent),
+                              minji,
+                              "{\"assigneeMemberId\":%d,\"version\":%d}"
+                                  .formatted(minjiId, version))
+                          .andReturn()
+                          .getResponse()
+                          .getStatus(),
+                  () -> remove(haram, minjiId).andReturn().getResponse().getStatus()));
+      assertThat(statuses).doesNotContain(500);
+      assertThat(
+              jdbc.queryForObject(
+                  "select assignee_member_id from item where id = ?", Long.class, tent))
+          .isNull();
+    }
   }
 
   private ResultActions rename(Cookie who, long memberId, String name) throws Exception {

@@ -46,7 +46,8 @@ public class MemberRename {
             .filter(m -> m.getId() == memberId)
             .findFirst()
             .orElseThrow(() -> ApiException.of(ErrorCode.NOT_FOUND));
-    if (target != caller && !Objects.equals(trip.getHostMemberId(), caller.getId())) {
+    if (target.getId().longValue() != caller.getId()
+        && !Objects.equals(trip.getHostMemberId(), caller.getId())) {
       throw ApiException.withMessage(ErrorCode.FORBIDDEN, "다른 멤버 이름은 방장만 고칠 수 있어요.");
     }
     String name = validName(rawName);

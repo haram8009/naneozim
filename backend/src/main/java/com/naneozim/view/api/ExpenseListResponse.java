@@ -8,15 +8,20 @@ record ExpenseListResponse(
     List<ExpenseSummary> items,
     long tripAmountWon,
     Settlement settlement,
-    List<ExpenseList.MemberName> members) {
+    List<ExpenseMember> members) {
 
   static ExpenseListResponse of(ExpenseList list) {
     return new ExpenseListResponse(
         list.rows().stream().map(ExpenseSummary::of).toList(),
         list.tripAmountWon(),
         Settlement.of(list.settlement()),
-        list.members());
+        list.members().stream()
+            .map(m -> new ExpenseMember(m.memberId(), m.name(), m.left()))
+            .toList());
   }
+
+  /** openapi ExpenseMember. 나간 멤버도 지출에 나오면 left로 남는다(S22). */
+  record ExpenseMember(long memberId, String name, boolean left) {}
 
   record ExpenseSummary(
       long id,
