@@ -16,7 +16,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * 방 나가기(S22, api.md 방과 멤버). 참여와 같이 trip 행을 먼저 잠가, 방장 승계와 다른 나가기가 겹쳐도 방장이 남은 멤버 한 명이게 한다. 잠금 순서는
+ * 방 나가기와 방장 넘기기(S22, api.md 방과 멤버). 참여와 같이 trip 행을 먼저 잠가, 넘기기와 나가기가 겹쳐도 방장이 남은 멤버 한 명이게 한다. 잠금 순서는
  * trip → member → item이다.
  */
 @Service
@@ -63,6 +63,19 @@ public class TripLeave {
               ? nextHostMemberId
               : others.get(ThreadLocalRandom.current().nextInt(others.size())).getId());
     }
+  }
+
+  /** 방장만 넘긴다. 보낸 사람은 일반 멤버가 된다. */
+  @Transactional
+  public void transferHost(long tripId, long userId, long memberId) {
+    Trip trip = lock(tripId, userId);
+    List<Member> active = members.findByTripIdAndLeftAtIsNullOrderByJoinedAtAscIdAsc(tripId);
+    Member me = caller(active, userId);
+    if (!Objects.equals(trip.getHostMemberId(), me.getId())) {
+      throw ApiException.withMessage(ErrorCode.FORBIDDEN, "방장만 할 수 있어요.");
+    }
+    requireOther(active, me, memberId);
+    trip.assignHost(memberId);
   }
 
   /** 멤버가 아니면 잠그기 전에 거른다. 잠금을 기다리는 동안 나갔을 수 있어 잠근 뒤 {@link #caller}로 다시 본다. */

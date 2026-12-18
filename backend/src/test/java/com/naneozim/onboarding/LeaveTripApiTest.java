@@ -4,15 +4,19 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import com.naneozim.support.Concurrent;
 import com.naneozim.support.IntegrationTest;
 import com.naneozim.support.Sessions;
 import jakarta.servlet.http.Cookie;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.List;
+import java.util.concurrent.Callable;
 import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -23,7 +27,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
-// 방 나가기(api.md 방과 멤버, S22, NT82~NT84). 모든 응답은 계약 검사가 openapi.yaml과 대조한다
+// 방 나가기와 방장 넘기기(api.md 방과 멤버, S22, NT82~NT87). 모든 응답은 계약 검사가 openapi.yaml과 대조한다
 @IntegrationTest
 class LeaveTripApiTest {
 
@@ -162,9 +166,118 @@ class LeaveTripApiTest {
         .andExpect(status().isUnauthorized());
   }
 
+  @Test
+  @DisplayName("NT85 방장을 넘기면 받은 멤버가 방장이 되고 보낸 사람은 일반 멤버가 된다")
+  void 방장을_넘긴다() throws Exception {
+    Cookie minji = login();
+    long minjiId = join(minji, "민지");
+
+    transfer(haram, minjiId).andExpect(status().isNoContent());
+    assertThat(host()).isEqualTo(minjiId);
+
+    transfer(haram, minjiId)
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.code").value("FORBIDDEN"))
+        .andExpect(jsonPath("$.message").value("방장만 할 수 있어요."));
+  }
+
+  @Test
+  @DisplayName("자기 자신이나 나간 멤버, 다른 방 멤버에게는 방장을 넘길 수 없다")
+  void 방에_없는_멤버에게는_넘길_수_없다() throws Exception {
+    Cookie minji = login();
+    long minjiId = join(minji, "민지");
+    leave(minji, null).andExpect(status().isNoContent());
+
+    transfer(haram, haramId)
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.message").value("다른 멤버를 골라 주세요."));
+    for (long other : new long[] {minjiId, 999_999_999L}) {
+      transfer(haram, other)
+          .andExpect(status().isBadRequest())
+          .andExpect(jsonPath("$.message").value("그 멤버는 이 방에 없어요. 다시 골라 주세요."));
+    }
+    transfer(login(), haramId).andExpect(status().isNotFound());
+    assertThat(host()).isEqualTo(haramId);
+  }
+
+  @Test
+  @DisplayName("NT86 방장 넘기기와 받을 멤버의 나가기, 방장의 나가기가 겹쳐도 방장은 남은 멤버 한 명이다")
+  void 넘기기와_나가기가_겹쳐도_방장은_한_명이다() throws Exception {
+    for (int round = 0; round < 10; round++) {
+      setUp();
+      Cookie minji = login();
+      long minjiId = join(minji, "민지");
+      Cookie junho = login();
+      join(junho, "준호");
+
+      List<Integer> statuses =
+          Concurrent.atOnce(
+              List.<Callable<Integer>>of(
+                  () -> transfer(haram, minjiId).andReturn().getResponse().getStatus(),
+                  () -> leave(minji, null).andReturn().getResponse().getStatus(),
+                  () -> leave(haram, null).andReturn().getResponse().getStatus()));
+      assertThat(statuses).doesNotContain(500);
+
+      Long host = host();
+      assertThat(host).isNotNull();
+      assertThat(
+              jdbc.queryForObject(
+                  "select left_at is null from member where id = ? and trip_id = ?",
+                  Boolean.class,
+                  host,
+                  tripId))
+          .isTrue();
+    }
+  }
+
+  @Test
+  @DisplayName("NT87 나가기와 담당자 정하기, 미정 짐 체크가 겹쳐도 나간 멤버가 담당자로 남지 않는다")
+  void 나가기와_담당자_정하기가_겹쳐도_나간_멤버는_담당자가_아니다() throws Exception {
+    for (int round = 0; round < 10; round++) {
+      setUp();
+      Cookie minji = login();
+      long minjiId = join(minji, "민지");
+      long tent = sharedItem(null);
+      long stove = sharedItem(null);
+
+      List<Integer> statuses =
+          Concurrent.atOnce(
+              List.<Callable<Integer>>of(
+                  () -> assign(haram, tent, minjiId).andReturn().getResponse().getStatus(),
+                  () -> check(minji, stove).andReturn().getResponse().getStatus(),
+                  () -> leave(minji, null).andReturn().getResponse().getStatus()));
+      assertThat(statuses).doesNotContain(500);
+      assertThat(
+              jdbc.queryForObject(
+                  "select count(*) from item where trip_id = ? and assignee_member_id = ?",
+                  Integer.class,
+                  tripId,
+                  minjiId))
+          .isZero();
+    }
+  }
+
   private ResultActions leave(Cookie who, Long nextHost) throws Exception {
     return send(
         post("/trips/{t}/me/leave", tripId), who, "{\"nextHostMemberId\":" + nextHost + "}");
+  }
+
+  private ResultActions transfer(Cookie who, long memberId) throws Exception {
+    return send(put("/trips/{t}/host", tripId), who, "{\"memberId\":" + memberId + "}");
+  }
+
+  private ResultActions assign(Cookie who, long itemId, long memberId) throws Exception {
+    return send(
+        post("/trips/{t}/items/{i}/assignee", tripId, itemId),
+        who,
+        "{\"assigneeMemberId\":" + memberId + ",\"version\":" + version(itemId) + "}");
+  }
+
+  private ResultActions check(Cookie who, long itemId) throws Exception {
+    return send(
+        post("/trips/{t}/items/{i}/check", tripId, itemId),
+        who,
+        "{\"checked\":true,\"version\":" + version(itemId) + "}");
   }
 
   private ResultActions send(
@@ -186,12 +299,16 @@ class LeaveTripApiTest {
     return ((Number) JsonPath.read(body, "$.memberId")).longValue();
   }
 
-  private long sharedItem(long assignee) throws Exception {
+  private long sharedItem(Long assignee) throws Exception {
     String body =
         send(
                 post("/trips/{t}/items", tripId),
                 haram,
-                "{\"category\":\"SHARED\",\"name\":\"텐트\",\"assigneeMemberId\":" + assignee + "}")
+                assignee == null
+                    ? "{\"category\":\"SHARED\",\"name\":\"텐트\"}"
+                    : "{\"category\":\"SHARED\",\"name\":\"텐트\",\"assigneeMemberId\":"
+                        + assignee
+                        + "}")
             .andExpect(status().isCreated())
             .andReturn()
             .getResponse()

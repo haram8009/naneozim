@@ -116,7 +116,6 @@ paths:
     put:
       tags: [Member]
       operationId: transferHost
-      x-not-implemented: true
       description: 방장을 다른 멤버에게 넘긴다(S22). 보낸 사람은 일반 멤버가 된다
       requestBody:
         required: true
