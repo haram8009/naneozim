@@ -1,12 +1,17 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { components } from '@/api/schema'
 import { formatTripDates } from '@/utils/format'
 // njs 모듈(frontend/nginx.conf). 타입 검사 밖이라 쓰는 모양만 여기서 적는다
 // @ts-expect-error JS 모듈이라 선언 파일이 없다
 import inviteOg from '../invite-og.js'
 
-type Preview = { destination: string; startDate: string; endDate: string }
+// 명세의 미리보기 응답 모양을 따른다. 필드 이름이 바뀌면 여기서 타입 오류가 난다
+type Preview = Pick<
+  components['schemas']['InvitePreviewResponse'],
+  'destination' | 'startDate' | 'endDate'
+>
 const fill = inviteOg.fill as (html: string, preview: Preview) => string
 
 const indexHtml = readFileSync(resolve(__dirname, '../../index.html'), 'utf8')
@@ -21,7 +26,7 @@ vi.mock('fs', async (importOriginal) => {
     )
   return { ...actual, default: { ...actual, readFileSync }, readFileSync }
 })
-const tokyo = { destination: '도쿄', startDate: '2026-12-20', endDate: '2026-12-23' }
+const tokyo: Preview = { destination: '도쿄', startDate: '2026-12-20', endDate: '2026-12-23' }
 
 function meta(html: string, property: string) {
   const match = html.match(new RegExp(`<meta property="${property}" content="([^"]*)" />`))
