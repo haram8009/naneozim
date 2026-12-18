@@ -414,6 +414,9 @@ naneozim에서 정한 것을 날짜순으로 모은 곳이다. **제품·화면 
 | 운영 HTTPS | DuckDNS 고정 주소가 OCI 호스트의 Caddy로 연결된다. 임시 주소가 바뀌어 배포 검사가 실패했던 문제를 해결하고 초대 URL과 카카오 콜백을 고정한다. Caddy가 인증서를 관리하고 Compose Nginx가 앱 라우팅을 맡는다 | [HTTPS와 도메인](../../infra/README.md#https와-도메인), #58 |
 | 외부 백업과 복원 | 서버 디스크 장애 때도 가져올 수 있게 PostgreSQL 덤프를 OCI 비공개 버킷에 매일 올리고 7일 후 만료한다. 운영 인스턴스는 객체 생성 권한을 사용하고, 복원 검증에는 대상 객체의 임시 읽기 권한을 사용한다 | [백업과 복원](../../infra/README.md#postgresql-외부-백업과-복원), #67 |
 | 방과 멤버 화면 (B안) | 홈 머리글의 ⚙로 '여행방 관리' 화면을 연다. 위에서부터 여행 정보 수정, 멤버 목록, 방장 넘기기, 내 여행·계정 설정, 방 나가기다. 멤버 줄을 누르면 이름 고치기·내보내기 시트가 뜬다. 방장 넘기기는 멤버를 고르는 화면이 따로 있다. 방장이 나갈 때는 확인 시트에서 다음 방장이나 '아무에게나'(무작위)를 골라야 한다. 새 방장은 홈 멤버 카드의 '새 방장' 배지로 보인다. 메뉴·멤버 줄을 시트로 여는 A안은 쓰지 않는다 | [전체 사용자 흐름](../design/full-user-flows.md#3-내-여행과-여행방-안-이동), [시안](../design/prototypes/members.html), S22·S4 |
+| 나가기 주소 | `POST /trips/{t}/me/leave`, 본문 `{ nextHostMemberId \| null }`. null이면 남은 멤버 중 무작위. 방장 넘기기는 `PUT /trips/{t}/host`, 이름 고치기·내보내기는 `PATCH`·`DELETE /trips/{t}/members/{memberId}` | [api.md](../plan/api.md#방과-멤버-s22s4-1218-이후), openapi(`x-not-implemented`) |
+| 나간 멤버 이름 | 경비 응답에 `members: [{ memberId, name, left }]`(나간 멤버 포함)를 더하고 경비 화면은 이 목록으로 이름을 찾는다. 공용 짐의 구매 지출에는 `payerLeft`. 둘 다 구현하는 PR에서 openapi에 더한다 | [api.md](../plan/api.md#방과-멤버-s22s4-1218-이후) |
+| '새 방장' 배지 기간 | 보는 사람이 바뀐 방장을 처음 볼 때 한 번. 프론트가 방마다 마지막으로 본 방장을 브라우저에 기억한다. API는 바꾸지 않는다 | [api.md](../plan/api.md#방과-멤버-s22s4-1218-이후) |
 
 ## 기술 결정 (ADR)
 
