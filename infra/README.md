@@ -68,43 +68,26 @@ docker compose logs tunnel | grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' | 
 
 ### 자동
 
-**백엔드:** main에 머지되어 `backend-ci`(check)가 통과하면 [`backend-deploy`](../.github/workflows/backend-deploy.yml)가 다음을 한다. `backend-ci`는 `backend/**`·`infra/**`가 바뀔 때 돈다.
+`main`에서 CI를 통과한 서비스는 ARM64 이미지를 GHCR에 올린다. 서버에는 해당 실행이 만든 **이미지 digest**를 전달한다. 백엔드 배포만 Compose·Nginx 설정과 Swagger 문서를 반영한다. 두 배포는 같은 서버 잠금을 사용하므로 이미지 빌드는 병렬로 실행하고 서버 반영은 한 번에 하나씩 실행한다.
 
-1. `backend/` 이미지를 `ghcr.io/haram8009/naneozim-backend:latest`와 커밋 SHA 태그로 올린다
-2. 서버의 `docker-compose.yml`과 `nginx/default.conf`를 저장소 것으로 맞춘다
-3. `docker compose pull backend && docker compose up -d backend`
-4. backend 헬스 체크가 healthy가 될 때까지 기다린다
+서버의 배포 사용자에게 Docker Compose, `flock`, `curl`, `jq`가 필요하다. 전환 전에 기존 방식의 프론트·백엔드 배포가 모두 끝났는지 확인한다. 이후 frontend·backend·Nginx를 띄운 상태에서 `.env`의 `PUBLIC_ORIGIN`이 공개 HTTPS 주소인지 확인한다. 처음 시작할 때 공개 주소를 검사하고 현재 이미지와 설정을 복구 기준으로 보관한다. 이후 `docker-compose.override.yml`은 배포 스크립트가 관리한다.
 
-**프론트:** main에 머지되어 `Frontend`(check·build)가 통과하면 [`frontend-deploy`](../.github/workflows/frontend-deploy.yml)가 같은 순서로 `ghcr.io/haram8009/naneozim-frontend`를 올리고 frontend만 다시 띄운다. `Frontend`는 `frontend/**`·`backend/openapi.yaml`이 바뀔 때 돈다.
+1. GitHub Actions가 운영 파일을 임시 경로에 전송한다. 서버에서 Compose를 파싱하고 백엔드 배포라면 Nginx 설정도 검사한다.
+2. 새 이미지를 받은 뒤 대상 컨테이너를 교체하고 Compose 헬스 체크를 기다린다. 공통 설정을 반영할 때는 백엔드·프론트·Nginx를 맞춘다. DB·터널 자체의 구성 변경은 별도 점검에서 적용한다.
+3. 공개 HTTPS의 `/`와 `/api/actuator/health`를 확인한다. API 응답은 `UP`이어야 한다.
+4. 검사에 성공하면 이미지와 설정을 정상 릴리스로 기록한다. 실패하면 이전 정상 릴리스를 적용하고 공개 주소를 다시 검사한다. 복구에 성공해도 원래 배포는 실패로 표시한다.
 
-두 워크플로 모두 arm 러너에서 빌드하고(서버가 arm64), CI가 늦게 끝나 옛 이미지로 덮어쓰지 않게 그 커밋 뒤 main에 같은 경로가 또 바뀌었으면 건너뛴다(그 커밋의 배포가 돈다).
+[배포 실패 알림](../.github/workflows/deploy-notify.yml)은 원래 실행 링크를 보낸다. 실행에서 결과가 기록된 경우 Discord에서도 배포 SHA와 복구 상태를 확인할 수 있다. 이미지 digest는 배포 실행 로그에 남는다. 잠금이 풀리기 전에 실행이 중단된 경우 다음 배포는 기록된 정상 릴리스를 먼저 복구한다. `.deploy/last-good`과 `.deploy/previous`에는 마지막 정상 릴리스와 그 직전 릴리스 디렉터리 이름이 들어 있다.
 
-Actions 탭에서 손으로 돌릴 수도 있다(workflow_dispatch). `workflow_run`은 main에 있는 워크플로만 돌므로, 이 PR이 머지된 뒤부터 동작한다. nginx나 frontend, tunnel 설정이 바뀌면 서버에서 그 서비스도 다시 띄운다(아래).
-
-**실패 알림:** main에서 `backend-ci`·`Frontend`가 실패하면(배포하지 않았다), 또는 `backend-deploy`·`frontend-deploy`가 실패하면 [`deploy-notify`](../.github/workflows/deploy-notify.yml)가 배포 알림 채널에 커밋과 실행 링크를 올린다. 새 push로 취소된 CI는 알리지 않는다. Actions 탭에서 `deploy-notify`를 손으로 돌리면 시험 메시지가 간다.
+Flyway 변경은 머지 전에 새 스키마에서 직전 앱의 읽기·쓰기가 가능한지 확인한다. 호환되지 않는 변경은 호환 기간을 두고 나눠 배포한다. 별도 점검 시간과 DB 복구 절차를 정한 경우에만 한 번에 적용한다. 앱 이미지를 되돌려도 적용된 DB 마이그레이션은 남는다.
 
 ### 수동
 
-```bash
-cd ~/naneozim
-docker compose --profile tunnel up -d                  # 처음, 또는 전부 다시
-docker compose pull backend && docker compose up -d backend   # backend만 (frontend도 같은 방식)
-docker compose up -d --force-recreate nginx            # nginx 설정을 바꿨을 때
-BACKEND_IMAGE=ghcr.io/haram8009/naneozim-backend:previous docker compose up -d backend     # 바로 전 버전으로 되돌리기(서버에 있어 받지 않는다)
-BACKEND_IMAGE=ghcr.io/haram8009/naneozim-backend:<커밋 SHA> docker compose up -d backend   # 그보다 전으로 되돌리기(GHCR에서 받는다). FRONTEND_IMAGE도 같은 방식
-```
+- 기존 환경의 재배포는 Actions에서 `main`을 선택해 실행한다.
+- 새 서버는 Compose와 Nginx 파일을 복사하고 DB·앱·Nginx를 먼저 띄운다. 임시 터널을 쓰는 환경은 `docker compose --profile tunnel up -d`로 시작할 수 있다.
+- 자동 복구까지 실패하면 배포 로그에 나온 `.deploy/release.*` 스냅샷을 확인한다. 배포가 실행 중이지 않을 때 운영 파일을 해당 스냅샷의 Compose·override·Nginx·Swagger 파일로 맞춘다. `docker compose up -d --wait backend frontend` 후 Nginx 설정 검사와 재시작, 공개 HTTPS 검사를 한다. 이전 릴리스의 이미지가 로컬에 없으면 스냅샷에 기록된 digest를 GHCR에서 받는다.
 
-되돌린 뒤 다음 자동 배포는 다시 `latest`를 띄운다. `.env`에 `BACKEND_IMAGE`를 적어 두면 자동 배포도 그 이미지를 받으려 하므로 되돌릴 때는 위처럼 명령 앞에만 붙인다.
-
-### 이미지 정리
-
-배포가 healthy가 되면 워크플로가 우리 라벨(`org.opencontainers.image.source=https://github.com/haram8009/naneozim`, 두 Dockerfile)이 붙은 이름 없는 이미지만 지운다. 서비스마다 `latest`(지금)와 `previous`(배포 직전에 떠 있던 것)만 남는다. 같은 서버의 다른 프로젝트 이미지, Build Cache, 볼륨은 건드리지 않는다. 헬스 체크가 실패하면 지우지 않는다.
-
-```bash
-sudo docker system df                      # 쌓인 양
-sudo docker images | grep naneozim         # latest·previous
-sudo docker images -f dangling=true        # 비어 있어야 한다(라벨 전 이미지는 손으로 지운다)
-```
+배포가 정상일 때만 이 저장소 라벨이 붙은 dangling 이미지를 정리한다.
 
 ### API 문서 (`/docs/`)
 
@@ -143,10 +126,32 @@ docker compose down -v               # 볼륨까지 지운다
 
 frontend가 떠 있지 않으면 `/`는 502다. `/api`는 그대로 동작한다.
 
-## 정해지면 할 일
+## PostgreSQL 외부 백업과 복원
 
-- **백업:** 하루 한 번 `pg_dump`를 서버 밖으로 옮기고 7일치를 보관한다(tech-stack 운영). 보관 위치(SSAFY S3 사용 가능 여부)가 정해지면 스크립트와 cron을 더하고 복원을 한 번 해 본다. 그 전까지는 필요할 때 손으로 한다.
-  ```bash
-  docker compose exec -T db pg_dump -U naneozim -Fc naneozim > naneozim-$(date +%F).dump
-  ```
-- **5xx 알림:** Sentry(tech-stack 모니터링)는 따로 한다.
+운영 서버와 다른 저장소에 PostgreSQL 덤프를 매일 보낸다. S3 호환 버킷의 백업 전용 prefix에 **7일 만료 정책**을 설정하고, 서버의 업로드 자격 증명은 해당 prefix의 쓰기 권한만 준다. 복원에는 그 prefix의 읽기 권한을 따로 사용한다. 운영 버킷이나 권한이 준비되면 아래 절차를 적용한다.
+
+1. 운영 서버의 Compose 파일 옆에 `backup-postgres.sh`를 복사한다. 배포 스크립트와 같은 계정으로 실행하고 AWS CLI를 설치한다.
+2. 백업 전용 설정 파일을 `chmod 600`으로 보호한 뒤 다음 환경변수를 설정한다. AWS 인증은 해당 계정의 AWS CLI 자격 증명이나 런타임 IAM으로 설정한다.
+
+   ```sh
+   export BACKUP_S3_URI=s3://bucket-name/naneozim/postgres
+   export BACKUP_S3_ENDPOINT_URL=https://s3-compatible.example   # 일반 AWS S3에서는 생략
+   export BACKUP_DISCORD_WEBHOOK_URL=                            # 운영 알림 웹후크
+   ```
+
+3. 백업을 먼저 수동 실행해 업로드와 오류 알림을 확인한다. 실행할 때 설정 파일을 읽도록 운영 계정의 cron에 등록한다. 다음은 서버 시간대 기준 매일 03:15 실행하는 예다. cron의 기본 PATH에 AWS CLI와 Docker가 없다면 명령 시작 전에 실제 설치 경로를 PATH에 넣는다.
+
+   ```cron
+   15 3 * * * . /path/to/backup.env && /bin/bash /path/to/naneozim/backup-postgres.sh
+   ```
+
+4. 운영 DB와 별개인 PostgreSQL 17에 복원한다. 버킷에서 덤프를 내려받고 대상이 빈 DB인지 확인한 뒤 실행한다. S3 호환 저장소라면 다운로드할 때도 같은 endpoint를 지정한다. 복원된 여행방·지출 데이터를 조회해서 검증하고, 시험 날짜와 사용한 덤프 시각을 #14에 기록한다. 운영 자료를 사용한 테스트 DB와 로컬 덤프는 검증 후 정리한다.
+
+   ```sh
+   aws s3 cp s3://bucket-name/naneozim/postgres/naneozim-YYYYMMDDTHHMMSSZ.dump ./restore.dump
+   pg_restore --exit-on-error --no-owner --no-privileges --dbname="$RESTORE_DATABASE_URL" ./restore.dump
+   ```
+
+5. 자동 실행 한 번이 끝난 뒤에도 새 객체가 버킷에 들어왔는지 확인한다. 구성상 하루 한 번 백업하므로 정상 일정 기준 마지막 백업 이후의 쓰기는 복구되지 않을 수 있다.
+
+5xx 알림은 운영 상태 감시에서 다룬다.

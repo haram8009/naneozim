@@ -10,7 +10,8 @@ on:
     branches: [main]
   workflow_dispatch:
 
-permissions: {}
+permissions:
+  actions: read
 
 jobs:
   notify:
@@ -26,6 +27,9 @@ jobs:
       - name: 디스코드에 올리기
         env:
           WEBHOOK: ${{ secrets.DISCORD_DEPLOY_WEBHOOK_URL }}
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
           RUN_NAME: ${{ github.event.workflow_run.name }}
           RUN_URL: ${{ github.event.workflow_run.html_url }}
           CONCLUSION: ${{ github.event.workflow_run.conclusion }}
@@ -49,8 +53,27 @@ jobs:
               *)               title="❌ $RUN_NAME 실패" ;;
             esac
             [ "$CONCLUSION" = timed_out ] && title="$title (시간 초과)"
-            subject=$(printf '%s' "$COMMIT_MSG" | head -n1)
-            desc="[\`${SHA:0:7}\`]($REPO_URL/commit/$SHA) $subject"$'\n'"by $AUTHOR"
+            case "$RUN_NAME" in
+              backend-deploy|frontend-deploy)
+                result_dir=$(mktemp -d)
+                desc="실행 로그에서 배포와 복구 결과를 확인하세요."
+                if gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" \
+                  --name "deployment-result-$RUN_ATTEMPT" --dir "$result_dir" &&
+                  deploy_sha=$(jq -er '.sha | select(test("^[a-f0-9]{40}$"))' "$result_dir/deployment-result.json"); then
+                  rollback=$(jq -r '.rollback' "$result_dir/deployment-result.json")
+                  case "$rollback" in
+                    verified) result="이전 정상 버전 복구 및 확인 완료" ;;
+                    failed) result="자동 복구 실패" ;;
+                    *) result="복구 결과는 실행 로그에서 확인" ;;
+                  esac
+                  desc="[${deploy_sha:0:7}]($REPO_URL/commit/$deploy_sha) · $result"
+                fi
+                ;;
+              *)
+                subject=$(printf '%s' "$COMMIT_MSG" | head -n1)
+                desc="[${SHA:0:7}]($REPO_URL/commit/$SHA) $subject"$'\n'"by $AUTHOR"
+                ;;
+            esac
             url="$RUN_URL"
           fi
 
