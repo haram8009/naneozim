@@ -20,6 +20,8 @@ zip config.zip main.tf imports.generated.tf
 
 ## 변경 검토
 
+Terraform 파일만 바뀐 PR에서는 별도 Terraform 검사에서 `fmt`와 `validate`를 실행한다. 운영 변경의 계획과 적용은 OCI Resource Manager 스택에서 실행한다.
+
 1. 이 디렉터리의 Terraform 설정을 버전 관리하고, 대상 스택에서 계획을 실행한다.
 2. 운영 데이터에 영향을 주는 버킷, 보관 기간, 권한 변경을 확인한다. 기존 환경의 최초 인수 계획에는 네 리소스의 import만 있어야 한다.
 3. 계획과 같은 구성으로 적용하고, 후속 계획에서 적용 결과를 확인한다.
