@@ -41,5 +41,13 @@ public interface MemberRepository extends JpaRepository<Member, Long> {
   /** 나간 멤버도 찾는다. 다시 참여하면 이 행을 이어 쓴다(member_trip_user_uk). */
   Optional<Member> findByTripIdAndUserId(long tripId, long userId);
 
+  /** 나가지 않은 멤버 행을 FOR SHARE로 잠근다. 나가기의 left_at UPDATE와 차례대로 실행된다(#173). */
+  @Query(
+      value =
+          "select id from member where id = :memberId and trip_id = :tripId and left_at is null"
+              + " for share",
+      nativeQuery = true)
+  Optional<Long> lockActive(long memberId, long tripId);
+
   boolean existsByIdAndTripIdAndLeftAtIsNull(long id, long tripId);
 }

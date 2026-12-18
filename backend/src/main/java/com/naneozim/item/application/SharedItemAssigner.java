@@ -54,11 +54,11 @@ public class SharedItemAssigner {
     if (!(lock(tripId, itemId, me) instanceof SharedItem item)) {
       throw ApiException.withMessage(ErrorCode.INVALID_INPUT, "공용 짐에서만 할 수 있어요.");
     }
-    if (assignee != null && !membership.isActiveMember(assignee, tripId)) {
-      throw ApiException.of(ErrorCode.INVALID_INPUT);
-    }
     if (Objects.equals(assignee, item.getAssigneeMemberId())) {
       return own(item, me);
+    }
+    if (assignee != null && !membership.lockActiveMember(assignee, tripId)) {
+      throw ApiException.of(ErrorCode.INVALID_INPUT);
     }
     requireVersion(item, version, me, view);
     item.assign(assignee, defaults.location(assignee, item.getCatalogItemId()));
@@ -85,6 +85,10 @@ public class SharedItemAssigner {
     if (assignee == null) {
       if (!checked) {
         return own(item, me);
+      }
+      // 체크한 사람이 담당자가 되니, 그 사람의 나가기와 겹치지 않게 멤버 행을 잠근다(#173)
+      if (!membership.lockActiveMember(me, item.getTripId())) {
+        throw ApiException.of(ErrorCode.TRIP_NOT_FOUND);
       }
       item.assign(me, defaults.location(me, item.getCatalogItemId()));
     } else if (assignee != me) {

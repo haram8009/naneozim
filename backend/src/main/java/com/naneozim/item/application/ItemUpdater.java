@@ -90,7 +90,7 @@ public class ItemUpdater {
             && !Objects.equals(in.assigneeMemberId(), shared.getAssigneeMemberId());
     if (reassign
         && in.assigneeMemberId() != null
-        && !membership.isActiveMember(in.assigneeMemberId(), tripId)) {
+        && !membership.lockActiveMember(in.assigneeMemberId(), tripId)) {
       throw ApiException.of(ErrorCode.INVALID_INPUT);
     }
     if (item.getVersion() != in.version()) {

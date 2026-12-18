@@ -167,7 +167,8 @@ public class ItemService {
     boolean badVisible = in.category() == ItemCategory.REQUIRED && in.visible() != null;
     boolean badLocation = shared && in.location() == ItemLocation.ON_BODY;
     boolean badAssignee =
-        in.assigneeMemberId() != null && !membership.isActiveMember(in.assigneeMemberId(), tripId);
+        in.assigneeMemberId() != null
+            && !membership.lockActiveMember(in.assigneeMemberId(), tripId);
     if (badVisible || badLocation || badAssignee) {
       throw ApiException.of(ErrorCode.INVALID_INPUT);
     }
