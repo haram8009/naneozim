@@ -148,7 +148,7 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 | `PATCH …/items/{id}` `{ needsPurchase }` | 누구나 | 짐 PATCH 그대로 | 409 `PURCHASE_EXPENSE_EXISTS` | `item.version` | S21 |
 | `DELETE …/items/{id}` (구매 지출 있음) | 그 지출의 등록자, 방장 | → 204. 같은 트랜잭션에서 지출부터 지운다 | 403 `FORBIDDEN` | | S21 |
 | `POST /trips/{t}/expenses` + `itemId`, `itemVersion` | 누구나 | 짐이 공용 짐이고 구매 지출이 아직 없어야 한다. 짐 행의 `version`을 확인하며 `needsPurchase`를 함께 켠다 | 400 `INVALID_INPUT`, 409 `PURCHASE_EXPENSE_EXISTS` · `ITEM_VERSION_CONFLICT`(+`latest`: 짐) | `expense.item_id` UNIQUE, 멱등키, `item.version` | S21, NT64 |
-| 홈 (덧붙임) | 멤버 | `sharedItems: Item[]`(짐마다 `purchaseExpense { expenseId, payerName, amountWon, canDelete } \| null`), `sharedProgress { checkedCount, totalCount }`. 공용 짐 수정 화면도 이 값으로 그린다 | | | S3, S6, S21 |
+| 홈 (덧붙임) | 멤버 | `sharedItems: Item[]`(짐마다 `purchaseExpense { expenseId, payerName, payerLeft, amountWon, canDelete } \| null`), `sharedProgress { checkedCount, totalCount }`. 공용 짐 수정 화면도 이 값으로 그린다 | | | S3, S6, S21 |
 
 - **보는 사람에 따라 달라지는 것:** `canDelete`는 보는 사람이 그 지출의 등록자나 방장일 때만 `true`.
 - **충돌 message:** 담당자가 있으면 "담당자가 {이름}(으)로 먼저 정해졌어요."(서버가 조사를 맞춘다), 비었거나 담당자가 부른 사람 자신이면 "다른 멤버가 먼저 바꿨어요."
@@ -171,7 +171,7 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 
 ### 방과 멤버 (S22·S4, 12/18 이후)
 
-화면은 [여행방 관리](../design/figma-map.md#여행방-관리-s22s4-1219)(log 12/19). openapi에는 `x-not-implemented`로 먼저 두었다.
+화면은 [여행방 관리](../design/figma-map.md#여행방-관리-s22s4-1219)(log 12/19).
 
 | 메서드·경로 | 누가 | 요청 → 응답 | 오류 | 동시성 | 근거 |
 |---|---|---|---|---|---|
@@ -179,10 +179,9 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 | `PUT /trips/{t}/host` | 방장 | `{ memberId }` → 204. 보낸 사람은 일반 멤버 | 400 `INVALID_INPUT`(자기 자신, 나가지 않은 멤버가 아님), 403 `FORBIDDEN`, 404 | `trip` 행을 잠근다 | S22 |
 | `PATCH /trips/{t}/members/{memberId}` | 본인, 방장 | `{ name }` → 200 `{ memberId, name }` | 400, 403 `FORBIDDEN`, 404 `NOT_FOUND`(그 방의 나가지 않은 멤버가 아님), 409 `MEMBER_NAME_DUPLICATE` | 이름 UNIQUE(`left_at IS NULL`) | S4 |
 | `DELETE /trips/{t}/members/{memberId}` | 방장 | → 204. 나가기와 같은 규칙으로 `left_at`, 공용 짐 미정. 초대 토큰을 새로 만든다 | 400 `INVALID_INPUT`(자기 자신), 403 `FORBIDDEN`, 404 `NOT_FOUND` | `trip` 행을 잠근다 | S4 |
-| 경비 (덧붙임, 구현 때) | 멤버 | `GET /trips/{t}/expenses`에 `members: [{ memberId, name, left }]`(나간 멤버 포함). 경비 화면은 이 목록으로 이름을 찾는다 | | | S22, log 12/19 |
-| 공용 짐 (덧붙임, 구현 때) | 멤버 | `purchaseExpense.payerLeft` | | | S22 |
+| 경비 (덧붙임) | 멤버 | `GET /trips/{t}/expenses`에 `members: [{ memberId, name, left }]`(나간 멤버 포함). 경비 화면은 이 목록으로 이름을 찾는다 | | | S22, log 12/19 |
+| 공용 짐 (덧붙임) | 멤버 | `purchaseExpense.payerLeft` | | | S22 |
 
-- **덧붙임 필드는 구현하는 PR에서 openapi에 더한다.** 필수 필드라 먼저 더하면 백엔드 계약 테스트와 프론트 목 응답이 깨진다.
 - **나간 사람:** 나가거나 내보내진 사람의 다음 요청은 멤버가 아니므로 404 `TRIP_NOT_FOUND`다. 다시 참여하면 `UNIQUE (trip_id, user_id)` 행을 다시 쓴다(data-model).
 - **'새 방장' 배지:** API에 없다. 프론트가 방마다 마지막으로 본 방장을 브라우저에 기억해 바뀐 방장을 처음 볼 때 한 번 보인다(log 12/19).
 
