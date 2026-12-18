@@ -93,6 +93,77 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
 
+  /trips/{tripId}/me/leave:
+    parameters: [ { $ref: '#/components/parameters/TripId' } ]
+    post:
+      tags: [Member]
+      operationId: leaveTrip
+      x-not-implemented: true
+      description: |
+        방에서 나간다(S22). `member.left_at`을 적고, 맡은 공용 짐은 미정으로 돌린다.
+        방장이면 `nextHostMemberId`가 다음 방장이 되고, null이면 남은 멤버 중 무작위 한 명이 된다. 방장이 아니면 무시한다.
+        마지막 멤버면 여행방을 닫는다(`closed_at`).
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/LeaveTripRequest' } } }
+      responses:
+        '204': { description: 나감 }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /trips/{tripId}/host:
+    parameters: [ { $ref: '#/components/parameters/TripId' } ]
+    put:
+      tags: [Member]
+      operationId: transferHost
+      x-not-implemented: true
+      description: 방장을 다른 멤버에게 넘긴다(S22). 보낸 사람은 일반 멤버가 된다
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/TransferHostRequest' } } }
+      responses:
+        '204': { description: 넘김 }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /trips/{tripId}/members/{memberId}:
+    parameters:
+      - { $ref: '#/components/parameters/TripId' }
+      - { $ref: '#/components/parameters/MemberId' }
+    patch:
+      tags: [Member]
+      operationId: renameMember
+      x-not-implemented: true
+      description: 방에서 쓰는 이름을 고친다(S4). 자기 이름은 누구나, 다른 멤버 이름은 방장만
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/RenameMemberRequest' } } }
+      responses:
+        '200':
+          description: 고침
+          content: { application/json: { schema: { $ref: '#/components/schemas/MemberNameResponse' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+    delete:
+      tags: [Member]
+      operationId: removeMember
+      x-not-implemented: true
+      description: |
+        방장이 멤버를 내보낸다(S4). 나가기와 같은 규칙으로 `left_at`을 적고 맡은 공용 짐을 미정으로 돌린다.
+        초대 링크를 새로 만들어 이전 링크로는 참여할 수 없다.
+      responses:
+        '204': { description: 내보냄 }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
   /trips/{tripId}/invite:
     parameters: [ { $ref: '#/components/parameters/TripId' } ]
     get:
@@ -392,6 +463,7 @@ components:
     TripId: { name: tripId, in: path, required: true, schema: { type: integer, format: int64 } }
     ItemId: { name: itemId, in: path, required: true, schema: { type: integer, format: int64 } }
     InviteToken: { name: token, in: path, required: true, schema: { type: string } }
+    MemberId: { name: memberId, in: path, required: true, schema: { type: integer, format: int64 } }
 
   responses:
     BadRequest:
@@ -533,6 +605,31 @@ components:
       properties:
         tripId: { type: integer, format: int64 }
         memberId: { type: integer, format: int64 }
+    LeaveTripRequest:
+      type: object
+      required: [nextHostMemberId]
+      properties:
+        nextHostMemberId:
+          type: integer
+          format: int64
+          nullable: true
+          description: 방장만 쓴다. 나가지 않은 다른 멤버. null이면 남은 멤버 중 무작위
+    TransferHostRequest:
+      type: object
+      required: [memberId]
+      properties:
+        memberId: { type: integer, format: int64, description: 나가지 않은 다른 멤버 }
+    RenameMemberRequest:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 10 }
+    MemberNameResponse:
+      type: object
+      required: [memberId, name]
+      properties:
+        memberId: { type: integer, format: int64 }
+        name: { type: string }
 
     # ---- 홈 ----
     TripHomeResponse:
