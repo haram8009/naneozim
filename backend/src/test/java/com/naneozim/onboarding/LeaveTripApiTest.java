@@ -3,6 +3,7 @@ package com.naneozim.onboarding;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -197,6 +198,15 @@ class LeaveTripApiTest {
           .andExpect(jsonPath("$.message").value("그 멤버는 이 방에 없어요. 다시 골라 주세요."));
     }
     transfer(login(), haramId).andExpect(status().isNotFound());
+    send(put("/trips/{t}/host", tripId), haram, "{}")
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+    mvc.perform(
+            put("/trips/{t}/host", tripId)
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"memberId\":" + haramId + "}"))
+        .andExpect(status().isUnauthorized());
     assertThat(host()).isEqualTo(haramId);
   }
 
@@ -231,20 +241,43 @@ class LeaveTripApiTest {
   }
 
   @Test
-  @DisplayName("NT87 나가기와 담당자 정하기, 미정 짐 체크가 겹쳐도 나간 멤버가 담당자로 남지 않는다")
+  @DisplayName("NT87 나가기와 담당자를 정하는 요청(정하기, 수정, 만들기, 미정 짐 체크, 넘겨주기)이 겹쳐도 나간 멤버는 담당자가 아니다")
   void 나가기와_담당자_정하기가_겹쳐도_나간_멤버는_담당자가_아니다() throws Exception {
-    for (int round = 0; round < 10; round++) {
+    for (int round = 0; round < 30; round++) {
       setUp();
       Cookie minji = login();
       long minjiId = join(minji, "민지");
+      long junhoId = join(login(), "준호");
       long tent = sharedItem(null);
       long stove = sharedItem(null);
+      long cooler = sharedItem(null);
+      long lamp = sharedItem(minjiId);
 
       List<Integer> statuses =
           Concurrent.atOnce(
               List.<Callable<Integer>>of(
                   () -> assign(haram, tent, minjiId).andReturn().getResponse().getStatus(),
                   () -> check(minji, stove).andReturn().getResponse().getStatus(),
+                  () ->
+                      send(
+                              patch("/trips/{t}/items/{i}", tripId, cooler),
+                              haram,
+                              "{\"assigneeMemberId\":%d,\"version\":%d}"
+                                  .formatted(minjiId, version(cooler)))
+                          .andReturn()
+                          .getResponse()
+                          .getStatus(),
+                  () ->
+                      send(
+                              post("/trips/{t}/items", tripId),
+                              haram,
+                              "{\"category\":\"SHARED\",\"name\":\"의자\",\"assigneeMemberId\":"
+                                  + minjiId
+                                  + "}")
+                          .andReturn()
+                          .getResponse()
+                          .getStatus(),
+                  () -> assign(haram, lamp, junhoId).andReturn().getResponse().getStatus(),
                   () -> leave(minji, null).andReturn().getResponse().getStatus()));
       assertThat(statuses).doesNotContain(500);
       assertThat(
@@ -254,6 +287,13 @@ class LeaveTripApiTest {
                   tripId,
                   minjiId))
           .isZero();
+      // 나가기 전에 준호에게 넘어간 짐은 나가기가 미정으로 덮지 않는다
+      if (statuses.get(4) == 200) {
+        assertThat(
+                jdbc.queryForObject(
+                    "select assignee_member_id from item where id = ?", Long.class, lamp))
+            .isEqualTo(junhoId);
+      }
     }
   }
 
