@@ -19,6 +19,9 @@ RUN pnpm install --offline --frozen-lockfile && pnpm build-only
 FROM nginx:1.29-alpine
 # 배포 뒤 서버에서 우리 이미지만 골라 정리하는 표시(backend-deploy·frontend-deploy). GHCR 패키지도 저장소에 이어진다
 LABEL org.opencontainers.image.source=https://github.com/haram8009/naneozim
+# 초대 링크 미리보기 카드(#218)는 njs로 채운다. 모듈은 이미지에 있고 맨 위에서 싣기만 한다
+RUN sed -i '1i load_module modules/ngx_http_js_module.so;' /etc/nginx/nginx.conf
 COPY frontend/nginx.conf /etc/nginx/conf.d/default.conf
+COPY frontend/nginx/invite-og.js /etc/nginx/njs/invite-og.js
 COPY --from=build /repo/frontend/dist /usr/share/nginx/html
 EXPOSE 80
