@@ -5,6 +5,7 @@ import chevronRight from '@/assets/icons/chevron-right.svg'
 import { balanceText, formatWon, personOf, type SettlementPeople } from '@/utils/settlement'
 import AppIcon from '@/components/atoms/app-icon/AppIcon.vue'
 import MemberAvatar from '@/components/organisms/member-avatar/MemberAvatar.vue'
+import { Tag } from '@/components/atoms/tag'
 
 type SettlementMember = components['schemas']['SettlementMember']
 
@@ -57,7 +58,10 @@ const rows = computed(() =>
           <li v-for="row in rows" :key="row.memberId" class="flex items-center gap-3 py-2.5">
             <MemberAvatar :name="row.person.name" :color-index="row.person.colorIndex" />
             <span class="flex min-w-0 flex-1 flex-col">
-              <span class="truncate text-16 font-bold text-ink">{{ row.person.name }}</span>
+              <span class="flex items-center gap-1">
+                <span class="truncate text-16 font-bold text-ink">{{ row.person.name }}</span>
+                <Tag v-if="row.person.left">나감</Tag>
+              </span>
               <span class="text-14 text-muted">낸 돈 {{ row.paid }}</span>
               <span class="text-14 text-muted">내 몫 {{ row.owed }}</span>
             </span>

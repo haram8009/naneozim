@@ -43,7 +43,8 @@ function expensesAre(...bodies: ExpenseListResponse[]) {
 const empty: ExpenseListResponse = {
   items: [],
   tripAmountWon: 0,
-  members: [],
+  // 지출이 없어도 나가지 않은 멤버는 모두 온다
+  members: mockExpenses().members,
   settlement: { members: [], transfers: [] },
 }
 
@@ -110,58 +111,38 @@ describe('경비', () => {
     expect(w.text()).not.toContain('아직 등록된 지출이 없어요')
   })
 
-  it('다시 부른 지출의 결제자가 처음 보는 멤버면 홈을 다시 불러 이름을 채운다', async () => {
-    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
-    const home = mockTripHome(42)
-    homeIs(home, {
-      ...home,
-      members: [...home.members, { ...home.members[0]!, memberId: 5, name: '서연' }],
-    })
-    const base = mockExpenses()
-    expensesAre(base, { ...base, items: [{ ...base.items[0]!, payerMemberId: 5 }] })
-    const w = (await open()).wrapper
-    await vi.advanceTimersByTimeAsync(5000)
-    await flushPromises()
-    expect(rows(w)[0]).toBe('숙소 3박 서연 결제 · 4명 880,000원')
-    expect(w.text()).toContain('지출 1건 · 멤버 5명')
-  })
-
-  it('홈에 없는 결제자는 나간 멤버로 보이고 그 멤버로 홈을 다시 부르지 않는다', async () => {
+  it('다시 부른 경비에 새 멤버가 있으면 경비 응답의 이름으로 보이고 홈은 다시 부르지 않는다', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
     const calls = homeIs(mockTripHome(42))
     const base = mockExpenses()
-    expensesAre({ ...base, items: [{ ...base.items[0]!, payerMemberId: 9 }] })
+    expensesAre(base, {
+      ...base,
+      items: [{ ...base.items[0]!, payerMemberId: 5 }],
+      members: [...base.members, { memberId: 5, name: '서연', left: false }],
+    })
     const w = (await open()).wrapper
-    expect(rows(w)[0]).toBe('숙소 3박 나간 멤버 결제 · 4명 880,000원')
     await vi.advanceTimersByTimeAsync(10000)
     await flushPromises()
+    expect(rows(w)[0]).toBe('숙소 3박 서연 결제 · 4명 880,000원')
+    expect(w.text()).toContain('지출 1건 · 멤버 5명')
     expect(calls.count).toBe(1)
   })
 
-  it('지출 없이 새 멤버가 참여하면 다음 조회에서 멤버 수를 바꾼다', async () => {
-    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
-    const home = mockTripHome(42)
-    homeIs(home, {
-      ...home,
-      members: [...home.members, { ...home.members[0]!, memberId: 5, name: '서연' }],
-    })
+  it('NT91 나간 멤버는 결제자·송금 줄·정산 자세히에서 이름 옆에 나감을 보인다', async () => {
     const base = mockExpenses()
-    const joined = {
+    expensesAre({
       ...base,
-      settlement: {
-        ...base.settlement,
-        members: [
-          ...base.settlement.members,
-          { memberId: 5, paidWon: 0, owedWon: 0, balanceWon: 0 },
-        ],
-      },
-    }
-    expensesAre(base, joined)
+      members: base.members.map((m) => (m.memberId === 2 ? { ...m, left: true } : m)),
+    })
     const w = (await open()).wrapper
-    expect(w.text()).toContain('멤버 4명')
-    await vi.advanceTimersByTimeAsync(5000)
-    await flushPromises()
-    expect(w.text()).toContain('지출 4건 · 멤버 5명')
+    expect(rows(w)[2]).toBe('공항철도 하람 나감 결제 · 4명 120,000원')
+    const transfer = w.findAll('li').find((li) => li.text().includes('201,000원'))!
+    expect(transfer.findAll('span').map((span) => span.text())).toContain('나감')
+    expect(w.text()).toContain('지출 4건 · 멤버 4명')
+    const details = w.findAll('button').find((b) => b.text() === '정산 자세히 보기')!
+    await details.trigger('click')
+    const haram = w.findAll('li').find((li) => li.text().includes('낸 돈 120,000'))!
+    expect(haram.text()).toContain('하람나감')
   })
 
   it('5초마다 다시 불러 다른 멤버가 넣은 지출을 보인다', async () => {

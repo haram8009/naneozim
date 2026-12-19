@@ -13,6 +13,20 @@ type Story = StoryObj<typeof meta>
 /** 이미 있어요 */
 export const 이미있어요: Story = {}
 
+/** 산 사람이 나간 경우(S22): 이름 옆에 '나감' */
+export const 지출있음산사람나감: Story = {
+  args: {
+    modelValue: true,
+    purchaseExpense: {
+      expenseId: 9,
+      payerName: '하람',
+      payerLeft: true,
+      amountWon: 30000,
+      canDelete: true,
+    },
+  },
+}
+
 /** 공용 짐 수정 · 지출 없음(1122:7344), 공용 짐 추가(1114:14377) */
 export const 새로사야해요: Story = { args: { modelValue: true } }
 

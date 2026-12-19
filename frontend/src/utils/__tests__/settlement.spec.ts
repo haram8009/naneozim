@@ -26,14 +26,18 @@ describe('balanceText', () => {
 describe('personOf', () => {
   const members = [
     { memberId: 7, name: '시온' },
-    { memberId: 9, name: '하람' },
+    { memberId: 9, name: '하람', left: true },
   ]
 
   it('멤버 목록 순서로 이름과 색 번호를 찾는다', () => {
-    expect(personOf(members, 9)).toEqual({ name: '하람', colorIndex: 1 })
+    expect(personOf(members, 7)).toEqual({ name: '시온', colorIndex: 0, left: false })
   })
 
-  it('목록에 없는 멤버(나간 멤버)는 회색으로 보인다', () => {
-    expect(personOf(members, 3)).toEqual({ name: '나간 멤버', colorIndex: 5 })
+  it('나간 멤버도 자기 색을 그대로 쓰고 left로 알린다', () => {
+    expect(personOf(members, 9)).toEqual({ name: '하람', colorIndex: 1, left: true })
+  })
+
+  it('목록에 없는 멤버는 회색으로 보인다', () => {
+    expect(personOf(members, 3)).toEqual({ name: '나간 멤버', colorIndex: 5, left: false })
   })
 })

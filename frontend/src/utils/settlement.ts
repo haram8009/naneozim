@@ -14,24 +14,26 @@ export function balanceText(balanceWon: number): { text: string; receives: boole
   return { text: '송금할 것이 없어요', receives: false }
 }
 
-/** 이름을 찾을 멤버 목록. 홈의 `members`를 그대로 넘긴다. */
-export type SettlementPeople = readonly Pick<
-  components['schemas']['HomeMember'],
+/** 이름을 찾을 멤버 목록. 경비 응답의 `members`(나간 멤버 포함)를 그대로 넘긴다. */
+export type SettlementPeople = readonly (Pick<
+  components['schemas']['ExpenseMember'],
   'memberId' | 'name'
->[]
+> & { left?: boolean })[]
 
 /** 멤버 색 member-6(회색). 목록에 없는 멤버에 쓴다. */
 const LEFT_COLOR_INDEX = 5
 
 /**
- * 정산의 `memberId`를 이름과 멤버 색 번호로. 색은 멤버 목록 순서로 정한다(MemberAvatar).
- * 나간 멤버는 정산에 남지만 멤버 목록에 없어 '나간 멤버'로 보인다(GLOSSARY, 12/18에는 나가기가 없다).
+ * 정산의 `memberId`를 이름, 멤버 색 번호, 나갔는지로. 색은 멤버 목록 순서로 정한다(MemberAvatar).
+ * 나간 멤버도 목록에 있어 자기 색을 쓰고 이름 옆에 '나감'을 단다(S22, Figma 1304:6480).
+ * 목록에 없으면 '나간 멤버'로 보인다(GLOSSARY).
  */
 export function personOf(
   members: SettlementPeople,
   memberId: number,
-): { name: string; colorIndex: number } {
+): { name: string; colorIndex: number; left: boolean } {
   const index = members.findIndex((m) => m.memberId === memberId)
-  if (index === -1) return { name: '나간 멤버', colorIndex: LEFT_COLOR_INDEX }
-  return { name: members[index]!.name, colorIndex: index }
+  if (index === -1) return { name: '나간 멤버', colorIndex: LEFT_COLOR_INDEX, left: false }
+  const member = members[index]!
+  return { name: member.name, colorIndex: index, left: member.left ?? false }
 }

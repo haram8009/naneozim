@@ -19,6 +19,7 @@ import { useTabBarInert } from '@/composables/useTabBarInert'
 import { useTripErrorHandler } from '@/composables/useTripErrorHandler'
 import { useToastStore } from '@/stores/useToastStore'
 import IconTile from '@/components/molecules/icon-tile/IconTile.vue'
+import { Tag } from '@/components/atoms/tag'
 import {
   deleteExpenseBody,
   expenseConflictLatest,
@@ -52,6 +53,8 @@ const settlement = computed(() => expenses.value?.settlement ?? null)
 const myBalanceWon = computed(
   () => settlement.value?.members.find((member) => member.memberId === me.value)?.balanceWon ?? 0,
 )
+/** 지출 추가에서 고를 수 있는 멤버. 나간 멤버는 새 지출에 들어가지 않는다(S22). */
+const activeMembers = computed(() => members.value?.filter((member) => !member.left) ?? null)
 const myName = computed(
   () => members.value?.find((member) => member.memberId === me.value)?.name ?? null,
 )
@@ -326,9 +329,10 @@ async function remove() {
                     >공용 짐 구매</span
                   >
                 </span>
-                <span class="text-14 text-muted"
-                  >{{ personOf(members, expense.payerMemberId).name }} 결제 ·
-                  {{ expense.shareCount }}명</span
+                <span class="flex items-center gap-1 text-14 text-muted"
+                  ><span class="truncate">{{ personOf(members, expense.payerMemberId).name }}</span
+                  ><Tag v-if="personOf(members, expense.payerMemberId).left">나감</Tag
+                  ><span class="shrink-0">결제 · {{ expense.shareCount }}명</span></span
                 >
               </span>
               <span class="shrink-0 text-16 font-bold text-ink"
@@ -353,8 +357,8 @@ async function remove() {
     </template>
   </main>
   <ExpenseAddSheet
-    v-if="adding !== null && members && me !== null"
-    :members="members"
+    v-if="adding !== null && activeMembers && me !== null"
+    :members="activeMembers"
     :payer-member-id="me"
     :busy="saving"
     @submit="add"

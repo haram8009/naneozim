@@ -5,6 +5,7 @@ import arrowRight from '@/assets/icons/arrow-right.svg'
 import { formatWon, personOf, type SettlementPeople } from '@/utils/settlement'
 import AppIcon from '@/components/atoms/app-icon/AppIcon.vue'
 import MemberAvatar from '@/components/organisms/member-avatar/MemberAvatar.vue'
+import { Tag } from '@/components/atoms/tag'
 
 type Transfer = components['schemas']['Transfer']
 
@@ -39,10 +40,15 @@ const rows = computed(() =>
       >
         <!-- 화면 읽기 프로그램은 '준호 님이 시온 님에게 321,000원'으로 읽는다. -->
         <MemberAvatar :name="row.from.name" :color-index="row.from.colorIndex" />
-        <span class="truncate">{{ row.from.name }}<span class="sr-only"> 님이 </span></span>
+        <span class="truncate">{{ row.from.name }}</span>
+        <Tag v-if="row.from.left">나감</Tag>
+        <span class="sr-only"> 님이 </span>
         <AppIcon :src="arrowRight" class="size-4 text-muted" />
         <MemberAvatar :name="row.to.name" :color-index="row.to.colorIndex" />
-        <span class="flex-1 truncate">{{ row.to.name }}<span class="sr-only"> 님에게 </span></span>
+        <span class="truncate">{{ row.to.name }}</span>
+        <Tag v-if="row.to.left">나감</Tag>
+        <span class="sr-only"> 님에게 </span>
+        <span class="flex-1" />
         <span class="shrink-0 font-bold">{{ row.amount }}</span>
       </li>
     </ul>
