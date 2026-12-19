@@ -14,6 +14,10 @@
 | 발표용 유스케이스 SVG | [여행방과 참여](product/use-cases/room.svg) · [짐 목록과 수하물](product/use-cases/packing.svg) · [공용 짐 분배와 출발 준비](product/use-cases/departure.svg) · [구매 지출과 정산](product/use-cases/expenses.svg) |
 | 12/18 테스트 시나리오 | [product/test-scenarios.md](product/test-scenarios.md) |
 | 일정과 가용량 | [plan/sprint-plan.md](plan/sprint-plan.md) |
+| AI 짐 추천 제안과 개발 공수 | [기획](product/ai-packing-proposal.md) · [설계](plan/ai-packing.md) · [설계 검토](plan/ai-packing-review.md) · [작업표와 일정](plan/ai-packing-wbs.md) |
+| AI 일정 추출 검증 | [JSON 스키마](plan/packing-intent.schema.json) · [개발용 사례](plan/packing-intent.cases.jsonl) |
+| 공용 짐 자동 분배와 자연어 조건 | [시온·하람 분배 예시와 적용 기준](product/ai-distribution-proposal.md) |
+| AI 분배와 추천을 함께 개발할 때 | [통합 설계 검토·58개 작업·출시 일정](plan/ai-integrated-wbs.md) |
 | 12/18 출시 작업 분해와 간트 차트 | [계획 문서](plan/wbs-gantt.md) · [엑셀](plan/wbs-gantt.xlsx) |
 | 할 일과 진행 상황 | [GitHub 마일스톤](https://github.com/haram8009/naneozim/milestones)·이슈 (규칙은 conventions 4장) |
 | 스택, 백엔드 원칙, 분담 | [plan/tech-stack.md](plan/tech-stack.md) |

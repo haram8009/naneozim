@@ -1,0 +1,98 @@
+{
+  "type": "object",
+  "properties": {
+    "activities": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "WATER",
+              "HIKING",
+              "PHOTO",
+              "BUSINESS",
+              "SIGHTSEEING",
+              "SHOPPING",
+              "OTHER"
+            ]
+          },
+          "intent": {
+            "type": "string",
+            "enum": [
+              "YES",
+              "NO",
+              "MAYBE"
+            ]
+          },
+          "days": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "evidence": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "intent",
+          "days",
+          "evidence"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "laundry": {
+      "type": [
+        "boolean",
+        "null"
+      ]
+    },
+    "minimal": {
+      "type": [
+        "boolean",
+        "null"
+      ]
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "intent": {
+            "type": "string",
+            "enum": [
+              "SKIP",
+              "RENT",
+              "OWN",
+              "BRING",
+              "UNSURE"
+            ]
+          },
+          "evidence": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "intent",
+          "evidence"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "activities",
+    "laundry",
+    "minimal",
+    "items"
+  ],
+  "additionalProperties": false
+}
