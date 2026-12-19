@@ -60,7 +60,7 @@ const rows = computed(() =>
             <span class="flex min-w-0 flex-1 flex-col">
               <span class="flex items-center gap-1">
                 <span class="truncate text-16 font-bold text-ink">{{ row.person.name }}</span>
-                <Tag v-if="row.person.left">나감</Tag>
+                <template v-if="row.person.left">{{ ' ' }}<Tag>나감</Tag></template>
               </span>
               <span class="text-14 text-muted">낸 돈 {{ row.paid }}</span>
               <span class="text-14 text-muted">내 몫 {{ row.owed }}</span>

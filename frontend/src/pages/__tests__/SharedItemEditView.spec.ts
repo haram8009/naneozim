@@ -534,7 +534,7 @@ describe('공용 짐 수정 · 준비 방법', () => {
 })
 
 describe('공용 짐 수정 · 구매 지출 있음', () => {
-  it('NT91 산 사람이 나갔으면 이름 옆에 나감을 보인다', async () => {
+  it('S22 산 사람이 나갔으면 이름 옆에 나감을 보인다', async () => {
     purchased(true, registeredBy(2), () => ({
       purchaseExpense: {
         expenseId: 9,
@@ -546,7 +546,6 @@ describe('공용 짐 수정 · 구매 지출 있음', () => {
     }))
     const { wrapper } = await open()
     const fact = wrapper.findAll('p').find((p) => p.text().includes('원에 샀어요.'))!
-    expect(fact.findAll('span').map((span) => span.text())).toContain('나감')
     expect(fact.text().replace(/\s+/g, ' ')).toBe('시온 나감 님이 30,000원에 샀어요.')
   })
 

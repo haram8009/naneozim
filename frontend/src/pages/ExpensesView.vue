@@ -331,7 +331,8 @@ async function remove() {
                 </span>
                 <span class="flex items-center gap-1 text-14 text-muted"
                   ><span class="truncate">{{ personOf(members, expense.payerMemberId).name }}</span
-                  ><Tag v-if="personOf(members, expense.payerMemberId).left">나감</Tag
+                  ><template v-if="personOf(members, expense.payerMemberId).left"
+                    >{{ ' ' }}<Tag>나감</Tag></template
                   ><span class="shrink-0">결제 · {{ expense.shareCount }}명</span></span
                 >
               </span>

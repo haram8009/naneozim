@@ -128,7 +128,7 @@ describe('경비', () => {
     expect(calls.count).toBe(1)
   })
 
-  it('NT91 나간 멤버는 결제자·송금 줄·정산 자세히에서 이름 옆에 나감을 보인다', async () => {
+  it('S22 나간 멤버는 결제자·송금 줄·정산 자세히에서 이름 옆에 나감을 보인다', async () => {
     const base = mockExpenses()
     expensesAre({
       ...base,
@@ -137,12 +137,12 @@ describe('경비', () => {
     const w = (await open()).wrapper
     expect(rows(w)[2]).toBe('공항철도 하람 나감 결제 · 4명 120,000원')
     const transfer = w.findAll('li').find((li) => li.text().includes('201,000원'))!
-    expect(transfer.findAll('span').map((span) => span.text())).toContain('나감')
+    expect(transfer.text()).toContain('하람 나감')
     expect(w.text()).toContain('지출 4건 · 멤버 4명')
     const details = w.findAll('button').find((b) => b.text() === '정산 자세히 보기')!
     await details.trigger('click')
     const haram = w.findAll('li').find((li) => li.text().includes('낸 돈 120,000'))!
-    expect(haram.text()).toContain('하람나감')
+    expect(haram.text()).toContain('하람 나감')
   })
 
   it('5초마다 다시 불러 다른 멤버가 넣은 지출을 보인다', async () => {
