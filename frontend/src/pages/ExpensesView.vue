@@ -32,7 +32,7 @@ import { formatWon, personOf } from '@/utils/settlement'
  * 경비 · 정산 접힘(Figma 1122:9361)과 지출 없음 D(1122:9316)의 뼈대. 불러오는 동안은 비워 둔다.
  * 내 정산 카드·송금 목록·'정산 자세히'(S13, Figma 1114:15433)는 서버가 준 정산을 그대로 그린다.
  * 정산이 null이면(차액 합계가 0이 아님) 정산 부분을 숨기고 토스트로 한 번 알린다(log 12/13, NT46).
- * 멤버 이름과 수는 홈 응답에서 가져온다(useExpenses).
+ * 멤버 이름과 수는 경비 응답의 members(나간 멤버 포함)에서, 보는 멤버만 홈에서 가져온다(useExpenses).
  * '+ 지출'과 '첫 지출 추가'는 지출 추가 시트를 연다. 멱등키는 시트를 열 때 한 번 만들어
  * 실패한 뒤 다시 보내도 같은 값을 쓴다(S11, NT41). 보내는 동안은 등록을 잠근다.
  * 지출 줄은 그 지출을 불러와 상세 시트를 연다(S12). 고치면 받아 둔 version을 싣고, 409면 `latest`로
@@ -53,7 +53,7 @@ const settlement = computed(() => expenses.value?.settlement ?? null)
 const myBalanceWon = computed(
   () => settlement.value?.members.find((member) => member.memberId === me.value)?.balanceWon ?? 0,
 )
-/** 지출 추가에서 고를 수 있는 멤버. 나간 멤버는 새 지출에 들어가지 않는다(S22). */
+/** 지출 추가·수정에서 고를 수 있는 멤버. 나간 멤버는 고를 수 없다(S22, 서버 ExpenseRules). */
 const activeMembers = computed(() => members.value?.filter((member) => !member.left) ?? null)
 const myName = computed(
   () => members.value?.find((member) => member.memberId === me.value)?.name ?? null,
@@ -365,9 +365,10 @@ async function remove() {
     @close="closeAdd"
   />
   <ExpenseDetailSheet
-    v-if="detail && members"
+    v-if="detail && members && activeMembers"
     v-show="!confirming"
     :members="members"
+    :choices="activeMembers"
     :expense="detail"
     :notice="notice"
     :busy="saving"

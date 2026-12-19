@@ -38,7 +38,7 @@ const rows = computed(() =>
         :key="index"
         class="flex h-14 items-center gap-2.5 border-t border-line text-16 text-ink first:border-t-0"
       >
-        <!-- 화면 읽기 프로그램은 '준호 님이 시온 님에게 321,000원'으로 읽는다. -->
+        <!-- 화면 읽기 프로그램은 '준호 님이 시온 님에게 321,000원', 나갔으면 '하람 나감 님이 …'로 읽는다. -->
         <MemberAvatar :name="row.from.name" :color-index="row.from.colorIndex" />
         <span class="truncate">{{ row.from.name }}</span>
         <Tag v-if="row.from.left">나감</Tag>

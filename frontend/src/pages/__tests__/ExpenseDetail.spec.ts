@@ -27,8 +27,9 @@ afterEach(() => {
 async function open(
   detail: (id: number) => Expense | Response | undefined = mockExpense,
   path = '/trips/42/expenses',
+  list: ExpenseListResponse = mockExpenses(),
 ) {
-  const lists: ExpenseListResponse[] = [mockExpenses()]
+  const lists: ExpenseListResponse[] = [list]
   const listCalls: number[] = []
   server.use(
     http.get('*/api/trips/:tripId/expenses', () => {
@@ -145,6 +146,24 @@ describe('지출 상세', () => {
     expect(hasButton(w, '지출 삭제')).toBe(true)
     expect(hasButton(w, '저장')).toBe(false)
     expect(w.get('main').attributes('inert')).toBeDefined()
+  })
+
+  it('S22 나간 멤버는 고칠 때 결제자·나눌 사람 후보에 없다', async () => {
+    const base = mockExpenses()
+    const left = {
+      ...base,
+      members: base.members.map((m) => (m.memberId === 4 ? { ...m, left: true } : m)),
+    }
+    const { w } = await open(
+      (id) => ({ ...mockExpense(id)!, shareMemberIds: [1, 2, 3] }),
+      undefined,
+      left,
+    )
+    await row(w, '숙소 3박').trigger('click')
+    await flushPromises()
+    const sheet = dialog(w, '지출 상세')!
+    expect(sheet.findAll('label').map((l) => l.text().trim())).not.toContain('준호')
+    expect(sheet.text()).toContain('나눌 사람 · 3명, 1명당 293,333원')
   })
 
   it('NT72 고친 값을 받아 둔 version과 함께 저장하고, 시트를 닫고 여행 금액을 다시 불러온다', async () => {

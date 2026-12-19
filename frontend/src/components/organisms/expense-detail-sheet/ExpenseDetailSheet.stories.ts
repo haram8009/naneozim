@@ -22,7 +22,7 @@ const expense = {
 const meta = {
   title: 'Organisms/ExpenseDetailSheet',
   component: ExpenseDetailSheet,
-  args: { members: home.members, expense },
+  args: { members: home.members, choices: home.members, expense },
 } satisfies Meta<typeof ExpenseDetailSheet>
 
 export default meta

@@ -33,8 +33,13 @@ describe('personOf', () => {
     expect(personOf(members, 7)).toEqual({ name: '시온', colorIndex: 0, left: false })
   })
 
-  it('나간 멤버도 자기 색을 그대로 쓰고 left로 알린다', () => {
-    expect(personOf(members, 9)).toEqual({ name: '하람', colorIndex: 1, left: true })
+  it('나간 멤버는 회색이고 left로 알린다', () => {
+    expect(personOf(members, 9)).toEqual({ name: '하람', colorIndex: 5, left: true })
+  })
+
+  it('나간 멤버 뒤의 멤버는 홈처럼 나가지 않은 멤버 순서로 색을 정한다', () => {
+    const withLeft = [...members, { memberId: 11, name: '민지', left: false }]
+    expect(personOf(withLeft, 11)).toEqual({ name: '민지', colorIndex: 1, left: false })
   })
 
   it('목록에 없는 멤버는 회색으로 보인다', () => {

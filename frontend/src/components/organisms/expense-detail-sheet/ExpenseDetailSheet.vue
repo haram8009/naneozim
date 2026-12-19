@@ -15,7 +15,10 @@ import ExpenseForm from '@/components/organisms/expense-form/ExpenseForm.vue'
  * 보내기, 삭제 확인, 닫힌 뒤 포커스를 돌려주는 것, 뒤 화면을 inert로 막는 것은 연 쪽이 한다.
  */
 const props = defineProps<{
-  members: Pick<components['schemas']['HomeMember'], 'memberId' | 'name'>[]
+  /** 이름을 찾을 멤버(나간 멤버 포함). 등록한 사람 안내에 쓴다. */
+  members: Pick<components['schemas']['ExpenseMember'], 'memberId' | 'name'>[]
+  /** 결제자·나눌 사람으로 고를 수 있는 멤버. 나간 멤버는 뺀다(S22). */
+  choices: Pick<components['schemas']['ExpenseMember'], 'memberId' | 'name'>[]
   expense: components['schemas']['ExpenseResponse']
   /** 폼 위의 빨간 안내. 동시 수정 충돌에 쓴다. */
   notice?: string | null
@@ -64,7 +67,7 @@ function save() {
     <div class="mt-4 min-h-0 overflow-y-auto px-5">
       <ExpenseForm
         v-model="draft"
-        :members="members"
+        :members="choices"
         :readonly="!expense.canEdit"
         @blocked="flash()"
       />
