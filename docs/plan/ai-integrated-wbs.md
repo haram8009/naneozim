@@ -1,10 +1,10 @@
 # AI 자동 분배와 짐 추천 통합 개발 계획
 
-[공용 짐 분배](../product/ai-distribution-proposal.md) · [개인 짐 설계 검토](ai-packing-review.md) · [기존 추천 단독 작업표](ai-packing-wbs.md) · [S19·S20 인수 조건](../product/stories.md)
+[공용 짐 분배](../product/ai-distribution-proposal.md) · [개인 짐 설계 검토](ai-packing-review.md) · [작업표](ai-packing-wbs.md) · [S19·S20 인수 조건](../product/stories.md)
 
 **권장 순서**(제안, [결정 대기](../decisions/open.md))는 정확한 분배 → 자연어 조건 → 개인 짐 추천이다. 가장 불확실한 계산 성능을 먼저 확인하고, 기존 수동 배정으로 돌아갈 수 있는 상태에서 단계별로 연다. 이 문서는 계획안이다. 이슈 등록, 구현, 모델 평가, 배포 환경 성능 측정은 아직 하지 않았다.
 
-> **12/20 범위 변경** — AI는 문장 해석 대신 여행지 맞춤 초기 짐 제안과 모호한 이름 매칭에 쓴다([결정 기록](../decisions/log.md) 12/20, [기획](../product/ai-packing-proposal.md)). 이 문서의 일정 메모 분석·활동 추천·분배 조건 부분은 범위에서 빠졌고, 다시 산정하기 전까지 참고용이다.
+> **12/20 범위 변경** — 작업표와 공수는 [작업표](ai-packing-wbs.md)로 옮겼다. 이 문서는 2장(분배 설계 허점과 계산 규칙)과 4장의 D03·R08·D15 점검 기준만 유효하다. 자연어 조건(C)·개인 추천(P·M) 부분은 범위에서 빠졌다.
 
 ## 1. 인력과 일정
 
