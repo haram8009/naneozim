@@ -6,7 +6,7 @@
 
 ## 1. 모델 선택
 
-첫 평가 대상으로 [GPT-5.4 nano](https://developers.openai.com/api/docs/models/gpt-5.4-nano)를 쓴다. 분류와 정보 추출에 맞는 모델이고 구조화 출력을 지원한다. 같은 한국어 평가셋으로 [GPT-5.4 mini](https://developers.openai.com/api/docs/models/gpt-5.4-mini)를 비교한다. 실시간으로 두 모델을 연속 호출하지 않는다.
+모델 이름·버전·단가는 2026-12 작성 시점의 값이라 M07 전에 공식 페이지에서 다시 확인한다. 첫 평가 대상으로 [GPT-5.4 nano](https://developers.openai.com/api/docs/models/gpt-5.4-nano)를 쓴다. 분류와 정보 추출에 맞는 모델이고 구조화 출력을 지원한다. 같은 한국어 평가셋으로 [GPT-5.4 mini](https://developers.openai.com/api/docs/models/gpt-5.4-mini)를 비교한다. 실시간으로 두 모델을 연속 호출하지 않는다.
 
 기획안에서 AI에 맡겼던 순위와 설명은 첫 버전에서 서버의 점수와 문구로 처리한다. 모델은 문장의 의미를 추출한다. 이렇게 하면 전체 보유 짐, 여행방 정보, 반입 규칙을 모델에 보내지 않아도 된다. 초기에는 별도 학습, 벡터 DB, 웹 검색을 사용하지 않는다.
 
@@ -73,7 +73,7 @@ HTTP 성공 외에도 status가 completed인지 검사한다. output 배열에�
 ## 4. 서버 변경 범위
 
 - [의존 방향](../decisions/adr/0007-package-dependency-direction.md)에 맞춰 최상위에 recommendation 패키지를 추가하는 안이다. PackingRecommendationService가 membership 확인 → 트랜잭션 밖에서 모델 요청 → 최신 멤버 권한과 내 목록 재조회 → 후보 계산을 맡는다. PackingIntentClient 인터페이스로 외부 요청과 테스트 대역을 교체한다.
-- reference에 activity_item(activity_code, catalog_item_id, purpose, priority, quantity_mode, shareable, reviewed_at)을 추가한다. 복합 키는 활동·품목·용도다. purpose는 PACK 또는 ASK, quantity_mode는 ONCE 또는 PER_DAY다. 검토한 행만 쓴다. 개인별 숨김은 멤버 ID와 품목 ID 쌍으로 저장하고 여행방 탈퇴 시 삭제한다.
+- reference에 activity_item(activity_code, catalog_item_id, purpose, priority, quantity_mode, optional, shareable, reviewed_at)을 추가한다. 복합 키는 활동·품목·용도다. purpose는 PACK 또는 ASK, quantity_mode는 ONCE 또는 PER_DAY다. optional은 짐 최소화를 고르면 접는 편의품이다. 검토한 행만 쓴다. 개인별 숨김은 멤버 ID와 품목 ID 쌍으로 저장하고 여행방 탈퇴 시 삭제한다.
 - 같은 품목은 활동별 계산량 중 최댓값을 사용하고 사용자가 수량을 수정할 수 있게 한다. 내 짐·필수 짐·숨긴 품목·제외 품목과 공용으로 대체 가능한 짐을 제거한다. priority 내림차순, 일치 활동 수 내림차순, 품목 ID 오름차순으로 정렬한다. PACK 최대 5개, ASK 최대 3개다. 항공편이 없으면 항공 관련 ASK를 뺀다.
 - 별칭 미일치 시 POST /trips/{t}/me/catalog-suggestions에 이름만 받는다. 초기에는 검토된 소규모 품목 사전에서 번호와 표준명만 전달하고 별도 스키마로 후보 번호 배열만 받는다. 없는 번호는 버린다. 선택하면 기존 이름 입력란을 표준명으로 바꾼다고 안내하고 동의 후 기존 carriage-preview를 호출한다. 원래 이름 보존과 별도 품목 ID 연결은 후속으로 둔다. 미선택 시 확인 필요를 유지한다.
 - 여러 품목은 POST /trips/{t}/me/packing-preview와 POST /trips/{t}/me/packing-apply로 나눈다. 두 API 모두 품목 ID, 수량, 위치를 받아 서버가 표준명과 무게를 다시 조회한다. 중복 품목 ID는 거부하고 기존 짐에 미치는 영향까지 계산하도록 carriage 안에서 전체 선택분을 합쳐 검사한다. 적용할 때 본인 권한과 중복을 재검증하고 변경 충돌 시 409로 재검토를 요청한다. 동일 요청 키의 재전송은 한 번만 저장한다. 기존 짐 생성 로직을 한 트랜잭션에서 호출하고 개인·비공개·미체크를 강제한다.
