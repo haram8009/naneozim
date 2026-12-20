@@ -4,6 +4,8 @@
 
 **2차 검토 반영** · [판정·저장 상세 계약과 출시 조건](ai-packing-review.md) · [한국어 검증 사례 12건](packing-intent.cases.jsonl)
 
+> **12/20 범위 변경** — AI는 문장 해석 대신 여행지 맞춤 초기 짐 제안과 모호한 이름 매칭에 쓴다([결정 기록](../decisions/log.md) 12/20, [기획](../product/ai-packing-proposal.md)). 이 문서의 일정 메모 분석·활동 추천·분배 조건 부분은 범위에서 빠졌고, 다시 산정하기 전까지 참고용이다.
+
 ## 1. 모델 선택
 
 모델 이름·버전·단가는 2026-12 작성 시점의 값이라 M07 전에 공식 페이지에서 다시 확인한다. 첫 평가 대상으로 [GPT-5.4 nano](https://developers.openai.com/api/docs/models/gpt-5.4-nano)를 쓴다. 분류와 정보 추출에 맞는 모델이고 구조화 출력을 지원한다. 같은 한국어 평가셋으로 [GPT-5.4 mini](https://developers.openai.com/api/docs/models/gpt-5.4-mini)를 비교한다. 실시간으로 두 모델을 연속 호출하지 않는다.
