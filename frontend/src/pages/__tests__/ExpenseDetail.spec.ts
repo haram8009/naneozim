@@ -246,7 +246,7 @@ describe('지출 상세', () => {
     document.dispatchEvent(new Event('visibilitychange'))
     await flushPromises()
     expect(button(w, '저장').attributes('disabled')).toBeDefined()
-    expect(w.text()).toContain('나눌 사람 중 나간 멤버를 제외해 주세요.')
+    expect(w.text()).toContain('준호 님이 나갔어요. 나눌 사람에서 빼 주세요.')
   })
 
   it('수정 중 새로 고른 결제자가 나가면 저장 전에 다시 고르게 한다', async () => {
