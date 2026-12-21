@@ -2,13 +2,14 @@
 import { useId, useTemplateRef } from 'vue'
 import { RouterLink, type RouteLocationRaw } from 'vue-router'
 import type { components } from '@/api/schema'
+import { Tag } from '@/components/atoms/tag'
 import { Segment, SegmentOption } from '@/components/molecules/segment'
 import { formatWon } from '@/utils/settlement'
 
 /**
  * 공용 짐 추가·수정의 '준비 방법'(Figma 공용 짐 수정 · 지출 없음 1122:7344, 지출 있음 1122:7430 · 1122:7517,
  * 공용 짐 추가 1114:14377). '새로 사야 해요'를 고르면 세 줄 안내를 둔다.
- * 구매 지출이 있으면 칸을 잠그고 산 사람과 금액을 알린다. 지울 수 있는 사람(`canDelete`)에게는
+ * 구매 지출이 있으면 칸을 잠그고 산 사람과 금액을 알린다. 산 사람이 나갔으면 이름 옆에 '나감'(S22). 지울 수 있는 사람(`canDelete`)에게는
  * 지우면 바꿀 수 있다는 줄과, `expenseTo`가 있으면 '경비에서 지출 보기 ›'를 더한다(log 12/13).
  * 링크는 글자 높이로 그리고 누르는 영역만 44px로 넓힌다(figma-map '구현할 때').
  */
@@ -44,8 +45,11 @@ const id = useId()
     </Segment>
     <div v-if="props.purchaseExpense" class="flex flex-col gap-1">
       <p ref="fact" tabindex="-1" class="text-14 font-bold text-ink">
-        {{ props.purchaseExpense.payerName }} 님이
-        {{ formatWon(props.purchaseExpense.amountWon) }}원에 샀어요.
+        {{ props.purchaseExpense.payerName
+        }}<template v-if="props.purchaseExpense.payerLeft"
+          >{{ ' ' }}<Tag class="align-text-bottom">나감</Tag></template
+        >
+        님이 {{ formatWon(props.purchaseExpense.amountWon) }}원에 샀어요.
       </p>
       <p :id="`${id}-locked`" class="text-14 break-keep text-muted">
         구매 지출이 있어서 준비 방법은 바꿀 수 없어요.<template

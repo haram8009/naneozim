@@ -19,3 +19,10 @@ export const Default: Story = { args: { transfers: mockSettlement.transfers, mem
 
 /** 송금이 없으면(지출 없음, 모두 똑같이 냄) 아무것도 그리지 않는다. */
 export const Empty: Story = { args: { transfers: [], members } }
+
+export const LeftMembers: Story = {
+  args: {
+    transfers: [{ fromMemberId: 1, toMemberId: 2, amountWon: 321000 }],
+    members: members.map((m) => ({ ...m, left: true })),
+  },
+}
