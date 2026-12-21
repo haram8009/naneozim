@@ -56,7 +56,7 @@ function close() {
 </script>
 
 <template>
-  <Sheet :inset="false" @close="close()">
+  <Sheet :inset="false" peek @close="close()">
     <SheetTitle ref="title" tabindex="-1" class="px-5 pb-3 outline-none">
       내 짐은 무엇을 챙길까요?
     </SheetTitle>
