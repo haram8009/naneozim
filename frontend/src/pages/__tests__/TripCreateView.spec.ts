@@ -130,7 +130,7 @@ async function startLogin() {
 }
 
 describe('여행방 만들기', () => {
-  it('빌드 설정 없이도 다음을 누르면 짐 제안을 부른다', async () => {
+  it('다음을 누르면 방을 바로 만들지 않고 짐 제안을 불러온다', async () => {
     vi.stubEnv('VITE_API_MOCKING', 'false')
     const suggestions = captureSuggestions(() => HttpResponse.json(mockPackingSuggestion))
     const trips = capturePost()
@@ -157,7 +157,25 @@ describe('여행방 만들기', () => {
     expect(router.currentRoute.value.name).toBe('privacy')
   })
 
-  it('처음에는 모든 칸이 비어 있고 만들기 버튼이 잠겨 있다', async () => {
+  it('제안을 불러오는 중 화면을 떠나면 그 요청을 끊는다', async () => {
+    let signal: AbortSignal | undefined
+    server.use(
+      http.post('*/api/packing-suggestions', async ({ request }) => {
+        signal = request.signal
+        await delay(200)
+        return HttpResponse.json(mockPackingSuggestion)
+      }),
+    )
+    const { router, w } = await open()
+    await fill(w)
+    await submit(w).trigger('click')
+    await vi.waitFor(() => expect(signal).toBeDefined())
+    await router.push({ name: 'privacy' })
+    await flushPromises()
+    await vi.waitFor(() => expect(signal!.aborted).toBe(true))
+  })
+
+  it('처음에는 모든 칸이 비어 있고 다음 버튼이 잠겨 있다', async () => {
     const { w } = await open()
     expect(w.get('h1').text()).toBe('새 여행방')
     expect(w.find('a[aria-label="뒤로"]').exists()).toBe(false)

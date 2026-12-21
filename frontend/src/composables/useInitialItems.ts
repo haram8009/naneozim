@@ -67,6 +67,8 @@ export function useInitialItems(tripId: Ref<number>, destination?: () => string 
   async function choose(catalogItemIds: number[]): Promise<boolean> {
     if (sending.value) return false
     sending.value = true
+    const request = latest
+    const id = tripId.value
     try {
       await call(
         api.POST('/trips/{tripId}/me/initial-items', {
@@ -77,6 +79,8 @@ export function useInitialItems(tripId: Ref<number>, destination?: () => string 
       open.value = false
       return true
     } catch (error) {
+      // 보내는 사이 다른 방으로 옮겼으면 앞 방의 결과는 버린다.
+      if (request !== latest || id !== tripId.value) return false
       if (error instanceof ApiError && error.code === 'INVALID_INPUT') {
         toast.show(error.message)
         // 다시 물은 뒤에 닫혔는지 알 수 있게 기다린다(그사이 다른 기기에서 골랐으면 닫힌다).

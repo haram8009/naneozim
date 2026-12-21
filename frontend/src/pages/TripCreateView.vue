@@ -120,8 +120,11 @@ const checkedIds = ref<Set<number>>(new Set())
 let submitted: TripDraft | null = null
 /** 응답이 늦게 와도 지금 보이는 단계의 요청만 쓴다. 기본 짐으로 가거나 폼으로 돌아가거나 화면을 떠나면 올린다. */
 let requestSeq = 0
+/** 지금 불러오는 제안 요청. 화면을 떠나면 끊는다. */
+let inflight: AbortController | undefined
 onScopeDispose(() => {
   requestSeq += 1
+  inflight?.abort()
 })
 
 /** '다음'으로 들어올 때만 true. 기기 뒤로·앞으로로 들어오면 고친 폼과 어긋날 수 있어 폼으로 돌린다. */
@@ -198,6 +201,7 @@ async function load(retry: boolean) {
   const failed = retry ? 'failedAgain' : 'failed'
   try {
     const controller = new AbortController()
+    inflight = controller
     const timer = setTimeout(
       () => controller.abort(),
       retry ? CLIENT_TIMEOUT_MS.retry : CLIENT_TIMEOUT_MS.first,

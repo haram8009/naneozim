@@ -99,6 +99,53 @@ describe('참여 직후 개인 짐 시트', () => {
     expect(sheet(w).exists()).toBe(false)
   })
 
+  it('시트가 열린 채 고를 짐이 없는 방으로 옮기면 화면 제목으로 포커스를 돌려준다', async () => {
+    server.use(
+      http.get('*/api/trips/:tripId/me/initial-items', ({ params }) =>
+        HttpResponse.json(
+          params.tripId === '42'
+            ? mockInitialItems
+            : ({ pending: false, items: [] } satisfies InitialItemsResponse),
+        ),
+      ),
+    )
+    const { router, w } = await mountApp()
+    await router.push('/trips/42/my-items')
+    await router.isReady()
+    await vi.waitFor(() => expect(sheet(w).exists()).toBe(true))
+    await router.push('/trips/43/my-items')
+    await vi.waitFor(() => expect(sheet(w).exists()).toBe(false))
+    await vi.waitFor(() => expect(document.activeElement?.textContent).toBe('내 짐'))
+  })
+
+  it('고른 짐을 보내는 중 다른 방으로 옮기면 앞 방의 거절 문구를 띄우지 않는다', async () => {
+    server.use(
+      http.get('*/api/trips/:tripId/me/initial-items', ({ params }) =>
+        HttpResponse.json(
+          params.tripId === '42'
+            ? mockInitialItems
+            : ({ pending: false, items: [] } satisfies InitialItemsResponse),
+        ),
+      ),
+      http.post('*/api/trips/:tripId/me/initial-items', async () => {
+        await delay(100)
+        return HttpResponse.json(
+          { code: 'INVALID_INPUT', message: '고를 수 없는 짐이 있어요.' } satisfies ErrorResponse,
+          { status: 400 },
+        )
+      }),
+    )
+    const { router, w } = await mountApp()
+    await router.push('/trips/42/my-items')
+    await router.isReady()
+    await vi.waitFor(() => expect(sheet(w).exists()).toBe(true))
+    await button(w, '선택한 짐으로 설정')!.trigger('click')
+    await router.push('/trips/43/my-items')
+    await new Promise((resolve) => setTimeout(resolve, 250))
+    await flushPromises()
+    expect(w.get('[role="status"]').text()).toBe('')
+  })
+
   it('참여하거나 방을 만든 직후 홈에 시트를 띄우고 추천 짐, 늘 챙기는 짐 두 칸을 보인다', async () => {
     const { w } = await openSheetAtHome()
     const text = sheet(w).text()
