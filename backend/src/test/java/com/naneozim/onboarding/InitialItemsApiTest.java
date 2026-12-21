@@ -41,7 +41,7 @@ class InitialItemsApiTest {
   private static final LocalDate JUNE = LocalDate.of(TODAY.getYear() + 1, 6, 10);
   private static final String DESTINATION = "참여섬";
   private static final String HOT_BEACH =
-      "{\"known\":true,\"tags\":[\"HOT\",\"RAINY\",\"STRONG_SUN\",\"MOSQUITO\",\"WATER\"]}";
+      "{\"known\":true,\"destinationTags\":[],\"monthTags\":[\"HOT\",\"RAINY\",\"STRONG_SUN\",\"MOSQUITO\",\"WATER\"]}";
   private static final String NOT_CHOOSABLE = "고를 수 없는 짐이 있어요. 다시 불러와 주세요.";
 
   @Autowired MockMvc mvc;

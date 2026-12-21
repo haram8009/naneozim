@@ -41,8 +41,10 @@ class CreateTripInitialItemsApiTest {
   /** 다음 해 6월: 오늘이 언제든 지난 날짜가 아니고 출발 월은 6이다. */
   private static final LocalDate JUNE = LocalDate.of(TODAY.getYear() + 1, 6, 10);
 
-  private static final String OKINAWA_TAGS =
-      "{\"known\":true,\"tags\":[\"HOT\",\"RAINY\",\"STRONG_SUN\",\"MOSQUITO\",\"WATER\"]}";
+  /** 미리 만든 여행지가 아닌 이름(가상섬)에 줄 AI 답. */
+  private static final String ISLAND_TAGS =
+      "{\"known\":true,\"destinationTags\":[],\"monthTags\":[\"HOT\",\"RAINY\",\"STRONG_SUN\",\"MOSQUITO\",\"WATER\"]}";
+
   private static final String NOT_CHOOSABLE = "고를 수 없는 짐이 있어요. 다시 불러와 주세요.";
   private static final String CHECK_INPUT = "입력한 내용을 다시 확인해 주세요.";
 
@@ -61,7 +63,7 @@ class CreateTripInitialItemsApiTest {
   @Test
   @DisplayName("NT98 오키나와에서 기본 공용·필수 짐과 모기 기피제만 체크하면 그 짐들만 생기고 방장의 개인 짐은 고를 차례로 남는다")
   void 체크한_공용_필수_짐만_만들고_방장의_개인_짐은_만들지_않는다() throws Exception {
-    fake.respondWith(OKINAWA_TAGS);
+    // 오키나와는 미리 만든 여행지(V14)라 저장된 태그를 쓴다
     Cookie session = login();
     List<Map<String, Object>> suggested = suggest(session, "오키나와", JUNE, JUNE.plusDays(3), "READY");
     List<Long> chosen = new ArrayList<>();
@@ -101,45 +103,52 @@ class CreateTripInitialItemsApiTest {
         .isEqualTo(3);
     assertThat(recommendation(tripId))
         .containsEntry("status", "READY")
-        .containsEntry("tags", "{HOT,RAINY,STRONG_SUN,MOSQUITO,WATER}");
-    assertThat(fake.calls()).as("방 만들기는 AI를 부르지 않는다").hasSize(1);
+        .containsEntry(
+            "tags",
+            jdbc.queryForObject(
+                "select tags::text from destination_profile where destination_key = '오키나와'"
+                    + " and route = 'INTERNATIONAL' and start_month = 6 and source = 'SEEDED'"
+                    // 태그 버전을 올리면 버전마다 SEEDED 행이 있다(V14·V15). 지금 읽는 것은 가장 높은 버전이다
+                    + " and tag_version = (select max(tag_version) from destination_profile)",
+                String.class));
+    assertThat(fake.calls()).as("미리 만든 여행지는 제안도 방 만들기도 AI를 부르지 않는다").isEmpty();
   }
 
   @Test
   @DisplayName("NT104 제안에 없던 품목을 넣으면 거부하고 아무것도 만들지 않는다")
   void 제안에_없던_품목은_거부한다() throws Exception {
-    fake.respondWith(OKINAWA_TAGS);
+    fake.respondWith(ISLAND_TAGS);
     Cookie session = login();
-    suggest(session, "오키나와", JUNE, JUNE.plusDays(3), "READY");
+    suggest(session, "가상섬", JUNE, JUNE.plusDays(3), "READY");
 
     // 다른 노선의 제안에만 있는 품목(국내에는 멀티 어댑터가 없다)
     rejected(
-        bodyWithRoute("오키나와", "DOMESTIC", JUNE, JUNE.plusDays(3), List.of(catalogId("멀티 어댑터"))),
+        bodyWithRoute("가상섬", "DOMESTIC", JUNE, JUNE.plusDays(3), List.of(catalogId("멀티 어댑터"))),
         NOT_CHOOSABLE);
     // 사전에 없는 품목
-    rejected(body("오키나와", JUNE, JUNE.plusDays(3), List.of(999_999_999L)), NOT_CHOOSABLE);
+    rejected(body("가상섬", JUNE, JUNE.plusDays(3), List.of(999_999_999L)), NOT_CHOOSABLE);
     // 다른 출발 월이면 저장된 결과가 없어 기본 짐만 고를 수 있다
     rejected(
-        body("오키나와", JUNE.plusMonths(1), JUNE.plusMonths(1), List.of(catalogId("모기 기피제"))),
+        body("가상섬", JUNE.plusMonths(1), JUNE.plusMonths(1), List.of(catalogId("모기 기피제"))),
         NOT_CHOOSABLE);
     assertThat(fake.calls()).hasSize(1);
   }
 
   @Test
   void 개인_짐_품목을_보내면_거부한다() throws Exception {
-    fake.respondWith(OKINAWA_TAGS);
+    fake.respondWith(ISLAND_TAGS);
     Cookie session = login();
-    suggest(session, "오키나와", JUNE, JUNE.plusDays(3), "READY");
+    suggest(session, "가상섬", JUNE, JUNE.plusDays(3), "READY");
 
     // 기본 개인 짐(속옷)과 추천 개인 짐(수영복)은 방 만들기에서 고르지 않는다
-    rejected(body("오키나와", JUNE, JUNE.plusDays(3), List.of(catalogId("속옷"))), NOT_CHOOSABLE);
-    rejected(body("오키나와", JUNE, JUNE.plusDays(3), List.of(catalogId("수영복"))), NOT_CHOOSABLE);
+    rejected(body("가상섬", JUNE, JUNE.plusDays(3), List.of(catalogId("속옷"))), NOT_CHOOSABLE);
+    rejected(body("가상섬", JUNE, JUNE.plusDays(3), List.of(catalogId("수영복"))), NOT_CHOOSABLE);
   }
 
   @Test
   @DisplayName("NT100 여행지를 모르면 NONE으로 남기고 추천 짐은 고를 수 없다")
   void 여행지를_모르면_NONE이다() throws Exception {
-    fake.respondWith("{\"known\":false,\"tags\":[]}");
+    fake.respondWith("{\"known\":false,\"destinationTags\":[],\"monthTags\":[]}");
     Cookie session = login();
     List<Long> defaults = ids(suggest(session, "모르는섬", JUNE, JUNE.plusDays(3), "NONE"));
 

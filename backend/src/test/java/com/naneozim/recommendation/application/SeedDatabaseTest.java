@@ -13,7 +13,9 @@ import com.naneozim.support.FakeResponsesClient;
 import com.naneozim.support.IntegrationTest;
 import com.naneozim.trip.domain.Route;
 import java.time.Duration;
+import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -43,7 +45,7 @@ class SeedDatabaseTest {
 
   @Test
   void 실시간_추천과_같은_지시문으로_부르되_계정당_분당_횟수_제한은_거치지_않는다() {
-    fake.respondWith("{\"known\":true,\"tags\":[\"HOT\",\"HOT\"]}");
+    fake.respondWith("{\"known\":true,\"destinationTags\":[],\"monthTags\":[\"HOT\",\"HOT\"]}");
     DestinationSeeder.TagSource source = SeedTagSource.of(profiles, store, fake, json);
 
     for (int month = 1; month <= 7; month++) {
@@ -67,10 +69,10 @@ class SeedDatabaseTest {
   void 태그가_없는_답은_모르는_곳인지_태그만_없는지_가려_돌려준다() {
     DestinationSeeder.TagSource source = SeedTagSource.of(profiles, store, fake, json);
 
-    fake.respondWith("{\"known\":false,\"tags\":[]}");
+    fake.respondWith("{\"known\":false,\"destinationTags\":[],\"monthTags\":[]}");
     assertThat(source.lookup("가상시드없음", Route.DOMESTIC, 1))
         .isEqualTo(new Answer.Tags(false, List.of()));
-    fake.respondWith("{\"known\":true,\"tags\":[]}");
+    fake.respondWith("{\"known\":true,\"destinationTags\":[],\"monthTags\":[]}");
     assertThat(source.lookup("가상시드조용", Route.DOMESTIC, 1))
         .isEqualTo(new Answer.Tags(true, List.of()));
     fake.setEnabled(false);
@@ -82,8 +84,7 @@ class SeedDatabaseTest {
   void 만든_SQL은_제약을_지키고_먼저_있던_GENERATED_행을_SEEDED로_바꾼다() {
     store.saveGenerated(
         new DestinationProfile.Key("가상시드", Route.DOMESTIC, 1, TagPrompt.TAG_VERSION),
-        true,
-        List.of(HOT));
+        new TagAnswer(true, List.of(), List.of(HOT)));
     SeedDestination destination =
         new SeedDestination("가상시드", Route.DOMESTIC, List.of("가상시드", "virtualseed"));
     List<SeedCell> cells =
@@ -91,8 +92,10 @@ class SeedDatabaseTest {
             SeedCell.found("가상시드", Route.DOMESTIC, 1, true, List.of(COLD)),
             SeedCell.found("가상시드", Route.DOMESTIC, 2, false, List.of()));
 
-    jdbc.execute(SeedOutputs.sql(List.of(destination), cells));
-    jdbc.execute(SeedOutputs.sql(List.of(destination), cells)); // 두 번 넣어도 같다
+    Map<String, LocalDate> reviews = Map.of("가상시드", LocalDate.of(2026, 12, 21));
+
+    jdbc.execute(SeedOutputs.sql(List.of(destination), cells, reviews));
+    jdbc.execute(SeedOutputs.sql(List.of(destination), cells, reviews)); // 두 번 넣어도 같다
 
     assertThat(jdbc.queryForObject("SELECT count(*)" + TEST_KEYS, Integer.class)).isEqualTo(4);
     DestinationProfile january =
@@ -101,7 +104,7 @@ class SeedDatabaseTest {
             .orElseThrow();
     assertThat(january.getSource()).isEqualTo(Source.SEEDED);
     assertThat(january.getTags()).containsExactly(COLD);
-    assertThat(january.getReviewedAt()).isNull();
+    assertThat(january.getReviewedAt()).isEqualTo(LocalDate.of(2026, 12, 21));
     DestinationProfile alias =
         profiles
             .findById(
