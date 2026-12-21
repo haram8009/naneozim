@@ -86,7 +86,7 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 | `GET /trips/{t}/invite` | 멤버 | → `{ inviteUrl }`. 도메인 환경변수로 만든다. 공유 문구는 프론트가 만든다 | 404 | | S2, NT04~06 |
 | `GET /invites/{token}` | 누구나 | → `{ destination, startDate, endDate, full, joinedTripId \| null }`. `joinedTripId`는 로그인한 사람이 이미 멤버일 때만 | 404 `INVITE_NOT_FOUND` | | S3, NT06, NT07, NT12 |
 | `GET /invites/{token}/members` | 로그인 | → `{ memberNames, full, joinedTripId \| null }` | 401, 404 | | S3 |
-| `POST /invites/{token}/join` | 로그인 | `{ name }` → 201 `{ tripId, memberId }`. 이미 멤버면 200과 같은 응답(이름 검사 안 함). 필수 짐 값 행, 개인 짐 기본 목록, `last_opened_at`을 함께 만든다 | 400 `INVALID_INPUT`, 409 `MEMBER_NAME_DUPLICATE` · `TRIP_FULL`, 404, 401 | `trip` 행을 잠그고 인원과 이름을 센다 | S3, S5, NT09, NT11~13 |
+| `POST /invites/{token}/join` | 로그인 | `{ name }` → 201 `{ tripId, memberId }`. 이미 멤버면 200과 같은 응답(이름 검사 안 함). 필수 짐 값 행과 `last_opened_at`을 함께 만든다. 개인 짐은 아래 '처음 짐 고르기'에서 고른다 | 400 `INVALID_INPUT`, 409 `MEMBER_NAME_DUPLICATE` · `TRIP_FULL`, 404, 401 | `trip` 행을 잠그고 인원과 이름을 센다 | S3, S5, NT09, NT11~13 |
 
 - **보는 사람에 따라 빠지는 것:** 미리보기는 멤버 이름·인원·금액·짐을 담지 않는다(`full`만). 이름 입력 조회는 이름만 담는다.
 - **입력 규칙:** 목적지는 앞뒤 공백을 지운 1~20자, 이름은 1~10자(코드 포인트로 센다)이고 나가지 않은 멤버끼리 겹치지 않는다.
@@ -187,7 +187,7 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 
 ### 처음 짐 고르기 (AI·T, 12/18 이후)
 
-화면은 [AI 짐 추천·분배](../design/figma-map.md#ai-짐-추천분배-1220-기획)(log 12/21), 설계는 [AI 짐 추천 설계](ai-packing.md#7-여행지-맞춤-초기-짐-추천) 7장. `POST /packing-suggestions`는 T09, `POST /trips`의 `initialItems`는 T10에서 구현했다. 참여의 개인 짐 변경과 `…/me/initial-items`는 T11에서 구현하며, 그때까지 명세에 `x-not-implemented: true`로 표시한다.
+화면은 [AI 짐 추천·분배](../design/figma-map.md#ai-짐-추천분배-1220-기획)(log 12/21), 설계는 [AI 짐 추천 설계](ai-packing.md#7-여행지-맞춤-초기-짐-추천) 7장. `POST /packing-suggestions`는 T09, `POST /trips`의 `initialItems`는 T10, 참여의 개인 짐 변경과 `…/me/initial-items`는 T11에서 구현했다.
 
 | 메서드·경로 | 누가 | 요청 → 응답 | 오류 | 동시성 | 근거 |
 |---|---|---|---|---|---|

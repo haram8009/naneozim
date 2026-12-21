@@ -12,7 +12,7 @@ public record SuggestedItem(
     boolean recommended,
     boolean carriageCaution) {
 
-  static SuggestedItem from(SuggestedLine line) {
+  public static SuggestedItem from(SuggestedLine line) {
     return new SuggestedItem(
         line.catalogItemId(),
         line.name(),

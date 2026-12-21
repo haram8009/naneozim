@@ -164,6 +164,14 @@ class RoomMembersApiTest {
   @Test
   @DisplayName("NT90 나갔다 다시 참여하면 짐과 체크가 이어지고 확정·방장·공용 짐은 돌아오지 않는다")
   void 다시_참여하면_짐이_이어진다() throws Exception {
+    // 참여한 뒤 처음 개인 짐을 고른다(AI·T)
+    long underwear =
+        jdbc.queryForObject("select id from catalog_item where name = '속옷'", Long.class);
+    send(
+            post("/trips/{t}/me/initial-items", tripId),
+            minji,
+            "{\"catalogItemIds\":[" + underwear + "]}")
+        .andExpect(status().isNoContent());
     long personal = firstPersonalItem(minjiId);
     send(post("/trips/{t}/items/{i}/check", tripId, personal), minji, "{\"checked\":true}")
         .andExpect(status().isOk());

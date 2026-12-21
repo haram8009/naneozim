@@ -13,8 +13,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * 초대 링크로 참여(S3, NT09·NT11~13). trip 행을 잠그고 인원과 이름을 센다. 멤버, 필수 짐 값, 개인 짐 기본 목록을 한 트랜잭션에서 만든다(api.md
- * POST /invites/{token}/join, ADR 0007 onboarding).
+ * 초대 링크로 참여(S3, NT09·NT11~13). trip 행을 잠그고 인원과 이름을 센다. 멤버와 필수 짐 값을 한 트랜잭션에서 만든다(api.md POST
+ * /invites/{token}/join, ADR 0007 onboarding). 개인 짐은 참여한 뒤 고른다(api.md 처음 짐 고르기, {@link
+ * InitialItemsChoice}).
  */
 @Service
 public class TripJoin {
@@ -65,7 +66,7 @@ public class TripJoin {
     }
 
     if (existing.isPresent()) {
-      // 다시 참여: 개인 짐은 이어지고, 나간 동안 생긴 필수 짐의 값만 만든다(DefaultItemList)
+      // 다시 참여: 개인 짐과 고른 기록은 이어지고, 나간 동안 생긴 필수 짐의 값만 만든다(DefaultItemList)
       Member member = existing.get();
       member.rejoin(name);
       members.flush();
@@ -73,7 +74,7 @@ public class TripJoin {
       return new Joined(tripId, member.getId(), true);
     }
     Member member = members.saveAndFlush(new Member(tripId, userId, name));
-    defaults.createForNewMember(tripId, member.getId());
+    defaults.createRequiredStates(tripId, member.getId());
     return new Joined(tripId, member.getId(), true);
   }
 }
