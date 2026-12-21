@@ -8,10 +8,13 @@ import type { components } from '@/api/schema'
 import { createAppRouter } from '@/router'
 import { server } from '@/mocks/server'
 import { goToLogin } from '@/router/goToLogin'
+import { mockPackingSuggestion } from '@/mocks/handlers'
 
 type CreateTripRequest = components['schemas']['CreateTripRequest']
 type CreateTripResponse = components['schemas']['CreateTripResponse']
 type ErrorResponse = components['schemas']['ErrorResponse']
+type SuggestionRequest = components['schemas']['PackingSuggestionRequest']
+type SuggestionResponse = components['schemas']['PackingSuggestionResponse']
 
 vi.mock('@/router/goToLogin', () => ({ goToLogin: vi.fn<(path: string) => void>() }))
 
@@ -21,10 +24,12 @@ const DRAFT_KEY = 'naneozim:trip-create-draft'
 
 let wrapper: VueWrapper | undefined
 beforeEach(() => {
+  vi.stubEnv('VITE_INITIAL_ITEMS', 'true')
   vi.useFakeTimers({ toFake: ['Date'] })
   setToday('2026-12-03')
 })
 afterEach(() => {
+  vi.unstubAllEnvs()
   wrapper?.unmount()
   window.sessionStorage.removeItem(DRAFT_KEY)
   vi.useRealTimers()
@@ -53,7 +58,36 @@ const radio = (w: VueWrapper, label: string) =>
     .findAll('label')
     .find((l) => l.text() === label)!
     .get<HTMLInputElement>('input')
-const submit = (w: VueWrapper) => w.findAll('button').find((b) => b.text() === '여행방 만들기')!
+const button = (w: VueWrapper, text: string) => w.findAll('button').find((b) => b.text() === text)
+const submit = (w: VueWrapper) => button(w, '다음')!
+const confirm = (w: VueWrapper) => button(w, '선택한 짐으로 설정')!
+/** 오키나와 예시의 기본 짐(공용 5, 필수 3) */
+const DEFAULT_IDS = [1, 2, 3, 4, 5, 11, 12, 13]
+
+/** 폼을 채우고 '다음'을 눌러 짐 제안이 보일 때까지 기다린다. */
+async function toPicker(w: VueWrapper) {
+  await fill(w)
+  await submit(w).trigger('click')
+  await vi.waitFor(() => expect(confirm(w).attributes('disabled')).toBeUndefined())
+}
+
+function captureSuggestions(respond: (body: SuggestionRequest) => Response | Promise<Response>) {
+  const bodies: SuggestionRequest[] = []
+  server.use(
+    http.post('*/api/packing-suggestions', async ({ request }) => {
+      const body = (await request.json()) as SuggestionRequest
+      bodies.push(body)
+      return respond(body)
+    }),
+  )
+  return bodies
+}
+
+const defaultsOnly = (status: SuggestionResponse['status']) =>
+  HttpResponse.json({
+    status,
+    items: mockPackingSuggestion.items.filter((i) => !i.recommended),
+  } satisfies SuggestionResponse)
 
 async function pickDates(w: VueWrapper, ...labels: string[]) {
   await w.get('button[aria-expanded]').trigger('click')
@@ -88,13 +122,28 @@ function loginRequired() {
 }
 
 async function startLogin() {
+  const bodies = captureSuggestions(loginRequired)
   const { w } = await open()
   await fill(w)
   await submit(w).trigger('click')
   await vi.waitFor(() => expect(goToLogin).toHaveBeenCalledWith('/trips/new'))
+  return bodies
 }
 
 describe('여행방 만들기', () => {
+  it('추천 API 배포 전에는 제안을 요청하지 않고 기존 방식으로 방을 만든다', async () => {
+    vi.stubEnv('VITE_INITIAL_ITEMS', 'false')
+    vi.stubEnv('VITE_API_MOCKING', 'false')
+    const suggestions = captureSuggestions(loginRequired)
+    const trips = capturePost()
+    const { w } = await open()
+    await fill(w)
+    await button(w, '여행방 만들기')!.trigger('click')
+    await vi.waitFor(() => expect(trips).toHaveLength(1))
+    expect(trips[0]).not.toHaveProperty('initialItems')
+    expect(suggestions).toHaveLength(0)
+  })
+
   it('처음에는 모든 칸이 비어 있고 만들기 버튼이 잠겨 있다', async () => {
     const { w } = await open()
     expect(w.get('h1').text()).toBe('새 여행방')
@@ -127,12 +176,21 @@ describe('여행방 만들기', () => {
     expect(radio(w, '국제').attributes('name')).toBe(name)
   })
 
-  it('NT01 모두 넣고 만들면 다듬은 값을 보내고 만든 방의 홈으로 간다', async () => {
+  it('NT01 모두 넣고 짐을 고르면 다듬은 값과 고른 짐으로 방을 만들고 홈으로 간다', async () => {
+    const suggestions = captureSuggestions(() => HttpResponse.json(mockPackingSuggestion))
     const bodies = capturePost()
     const { router, w } = await open()
-    await fill(w)
-    expect(w.text()).toContain('2/10')
-    await submit(w).trigger('click')
+    await toPicker(w)
+    expect(suggestions).toEqual([
+      {
+        destination: '도쿄',
+        route: 'INTERNATIONAL',
+        startDate: '2026-12-03',
+        endDate: '2026-12-06',
+        retry: false,
+      },
+    ])
+    await confirm(w).trigger('click')
     await flushPromises()
     expect(bodies).toEqual([
       {
@@ -141,13 +199,14 @@ describe('여행방 만들기', () => {
         startDate: '2026-12-03',
         endDate: '2026-12-06',
         hostName: '시온',
+        initialItems: { catalogItemIds: DEFAULT_IDS },
       },
     ])
     await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/trips/7'))
   })
 
   it.each(['어디로 가나요?', '여행방에서 쓸 내 이름'])(
-    'NT02 %s 칸이 비거나 공백뿐이면 만들 수 없다',
+    'NT02 %s 칸이 비거나 공백뿐이면 다음으로 갈 수 없다',
     async (label) => {
       const { w } = await open()
       await fill(w)
@@ -156,7 +215,7 @@ describe('여행방 만들기', () => {
     },
   )
 
-  it('NT02 국내·국제나 날짜를 고르지 않으면 만들 수 없다', async () => {
+  it('NT02 국내·국제나 날짜를 고르지 않으면 다음으로 갈 수 없다', async () => {
     const { w } = await open()
     await input(w, '어디로 가나요?').setValue('제주')
     await input(w, '여행방에서 쓸 내 이름').setValue('시온')
@@ -173,24 +232,26 @@ describe('여행방 만들기', () => {
     await pickDates(w, '12월 5일 토요일', '12월 5일 토요일')
     await input(w, '여행방에서 쓸 내 이름').setValue('시온')
     await submit(w).trigger('click')
+    await vi.waitFor(() => expect(confirm(w).attributes('disabled')).toBeUndefined())
+    await confirm(w).trigger('click')
     await flushPromises()
     expect(bodies[0]).toMatchObject({ startDate: '2026-12-05', endDate: '2026-12-05' })
   })
 
   it('NT54 고른 출발일이 그사이 어제가 되면 이유를 보이고 보내지 않는다', async () => {
-    const bodies = capturePost()
+    const suggestions = captureSuggestions(() => HttpResponse.json(mockPackingSuggestion))
     const { w } = await open()
     await fill(w)
     setToday('2026-12-04')
     await submit(w).trigger('click')
     await flushPromises()
-    expect(bodies).toEqual([])
+    expect(suggestions).toEqual([])
     expect(w.text()).toContain('출발일은 오늘이나 이후여야 해요')
     expect(submit(w).attributes('disabled')).toBeDefined()
   })
 
   it('보내는 동안 버튼을 잠가 두 번 눌러도 한 번만 만든다', async () => {
-    const bodies = capturePost()
+    const bodies: CreateTripRequest[] = []
     server.use(
       http.post('*/api/trips', async ({ request }) => {
         bodies.push((await request.json()) as CreateTripRequest)
@@ -199,30 +260,27 @@ describe('여행방 만들기', () => {
       }),
     )
     const { w } = await open()
-    await fill(w)
-    await submit(w).trigger('click')
-    expect(submit(w).attributes('disabled')).toBeDefined()
-    await submit(w).trigger('click')
+    await toPicker(w)
+    await confirm(w).trigger('click')
+    expect(confirm(w).attributes('disabled')).toBeDefined()
+    expect(button(w, '기본 짐만 쓰기')!.attributes('disabled')).toBeDefined()
+    await confirm(w).trigger('click')
     await vi.waitFor(() => expect(bodies).toHaveLength(1))
   })
 
-  it('서버가 입력을 거절하면 문구를 토스트로 띄우고 다시 누를 수 있다', async () => {
-    capturePost(() =>
+  it('짐 제안이 입력을 거절하면 토스트를 띄우고 폼으로 돌아간다', async () => {
+    captureSuggestions(() =>
       HttpResponse.json(
-        {
-          code: 'INVALID_INPUT',
-          message: '지난 날짜는 출발일로 고를 수 없어요.',
-        } satisfies ErrorResponse,
+        { code: 'INVALID_INPUT', message: '입력을 확인해 주세요.' } satisfies ErrorResponse,
         { status: 400 },
       ),
     )
     const { router, w } = await open()
     await fill(w)
     await submit(w).trigger('click')
-    await flushPromises()
-    expect(w.get('[role="status"]').text()).toBe('지난 날짜는 출발일로 고를 수 없어요.')
+    await vi.waitFor(() => expect(w.get('[role="status"]').text()).toBe('입력을 확인해 주세요.'))
     expect(router.currentRoute.value.fullPath).toBe('/trips/new')
-    expect(submit(w).attributes('disabled')).toBeUndefined()
+    expect(input(w, '어디로 가나요?').element.value).toBe('  도쿄 ')
   })
 
   it.each([
@@ -236,9 +294,8 @@ describe('여행방 만들기', () => {
   ])(
     'NT80 카카오 로그인 $result 후 입력을 복원하고 새 요청을 보내지 않는다',
     async ({ path, toast }) => {
-      const bodies = capturePost(loginRequired)
       server.use(http.get('*/api/me', loginRequired))
-      await startLogin()
+      const bodies = await startLogin()
 
       const { router, w } = await open(path)
       expect(router.currentRoute.value.fullPath).toBe('/trips/new')
@@ -255,14 +312,25 @@ describe('여행방 만들기', () => {
   )
 
   it('NT80 다시 눌러 방을 만들고 생성 성공 후 다음 폼을 빈 상태로 연다', async () => {
-    const initialBodies = capturePost(loginRequired)
     await startLogin()
 
+    captureSuggestions(() => HttpResponse.json(mockPackingSuggestion))
     const bodies = capturePost()
     const { router, w } = await open()
     await submit(w).trigger('click')
+    await vi.waitFor(() => expect(confirm(w).attributes('disabled')).toBeUndefined())
+    await confirm(w).trigger('click')
     await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/trips/7'))
-    expect(bodies).toEqual(initialBodies)
+    expect(bodies).toEqual([
+      {
+        destination: '도쿄',
+        route: 'INTERNATIONAL',
+        startDate: '2026-12-03',
+        endDate: '2026-12-06',
+        hostName: '시온',
+        initialItems: { catalogItemIds: DEFAULT_IDS },
+      },
+    ])
     await router.push('/trips/new')
     expect(input(w, '어디로 가나요?').element.value).toBe('')
     expect(submit(w).attributes('disabled')).toBeDefined()
@@ -270,8 +338,8 @@ describe('여행방 만들기', () => {
   })
 
   it('NT80 생성에 실패한 뒤 새로고침해도 고친 입력을 복원한다', async () => {
-    capturePost(loginRequired)
     await startLogin()
+    captureSuggestions(() => HttpResponse.json(mockPackingSuggestion))
     capturePost(() =>
       HttpResponse.json(
         { code: 'INVALID_INPUT', message: '입력을 확인해 주세요.' },
@@ -281,6 +349,8 @@ describe('여행방 만들기', () => {
     const { w } = await open()
     await input(w, '여행방에서 쓸 내 이름').setValue('하람')
     await submit(w).trigger('click')
+    await vi.waitFor(() => expect(confirm(w).attributes('disabled')).toBeUndefined())
+    await confirm(w).trigger('click')
     await vi.waitFor(() => expect(w.get('[role="status"]').text()).toBe('입력을 확인해 주세요.'))
 
     const { w: reloaded } = await open()
@@ -289,13 +359,322 @@ describe('여행방 만들기', () => {
   })
 
   it('NT80 로그인 중 자정이 지나면 날짜를 복원하고 출발일 수정을 기다린다', async () => {
-    const bodies = capturePost(loginRequired)
-    await startLogin()
+    const bodies = await startLogin()
 
     setToday('2026-12-04')
     const { w } = await open()
     expect(w.text()).toContain('출발일은 오늘이나 이후여야 해요')
     expect(submit(w).attributes('disabled')).toBeDefined()
     expect(bodies).toHaveLength(1)
+  })
+
+  it('짐을 고르는 사이 로그인이 풀리면 입력을 남기고 로그인으로 보낸다', async () => {
+    capturePost(loginRequired)
+    const { w } = await open()
+    await toPicker(w)
+    await confirm(w).trigger('click')
+    await vi.waitFor(() => expect(goToLogin).toHaveBeenCalledWith('/trips/new'))
+    expect(JSON.parse(window.sessionStorage.getItem(DRAFT_KEY)!)).toMatchObject({
+      destination: '  도쿄 ',
+      hostName: ' 시온',
+    })
+  })
+})
+
+describe('여행방 만들기 · 처음 짐 고르기', () => {
+  const names = (w: VueWrapper) =>
+    w.findAll('input[type="checkbox"]').map((c) => c.attributes('aria-label'))
+  const box = (w: VueWrapper, name: string) =>
+    w.get<HTMLInputElement>(`input[type="checkbox"][aria-label="${name}"]`)
+
+  it('불러오는 동안 목적지와 출발 월을 알리고 설정 버튼을 잠근다', async () => {
+    let release!: () => void
+    captureSuggestions(async () => {
+      await new Promise<void>((resolve) => (release = resolve))
+      return HttpResponse.json(mockPackingSuggestion)
+    })
+    const { w } = await open()
+    await fill(w)
+    await submit(w).trigger('click')
+    await vi.waitFor(() => expect(w.text()).toContain('12월 도쿄에 맞는 짐을 찾는 중이에요…'))
+    expect(w.get('h2').text()).toBe('추천 짐으로 시작할까요?')
+    expect(confirm(w).attributes('disabled')).toBeDefined()
+    expect(button(w, '기본 짐만 쓰기')).toBeUndefined()
+    release()
+    await vi.waitFor(() => expect(confirm(w).attributes('disabled')).toBeUndefined())
+  })
+
+  it('추천이 있으면 칸마다 기본 짐은 체크하고 추천 짐은 체크하지 않은 채 끝에 둔다', async () => {
+    const { w } = await open()
+    await toPicker(w)
+    expect(w.get('h2').text()).toBe('추천 짐으로 시작할까요?')
+    expect(names(w)).toEqual(mockPackingSuggestion.items.map((i) => i.name))
+    expect(box(w, '상비약').element.checked).toBe(true)
+    expect(box(w, '모기 기피제').element.checked).toBe(false)
+    expect(w.text()).toContain('5/7 선택')
+    expect(w.text()).toContain('3/3 선택')
+    expect(button(w, '기본 짐만 쓰기')).toBeDefined()
+  })
+
+  it('NT98 추천 짐 중 모기 기피제만 더 체크하고 설정하면 그 짐까지 보낸다', async () => {
+    const bodies = capturePost()
+    const { w } = await open()
+    await toPicker(w)
+    await box(w, '모기 기피제').setValue(true)
+    expect(w.text()).toContain('6/7 선택')
+    await confirm(w).trigger('click')
+    await flushPromises()
+    expect(bodies[0]!.initialItems).toEqual({ catalogItemIds: [1, 2, 3, 4, 5, 6, 11, 12, 13] })
+  })
+
+  it('체크를 풀면 그 짐을 빼고 보낸다', async () => {
+    const bodies = capturePost()
+    const { w } = await open()
+    await toPicker(w)
+    await box(w, '멀티탭').setValue(false)
+    expect(w.text()).toContain('4/7 선택')
+    await confirm(w).trigger('click')
+    await flushPromises()
+    expect(bodies[0]!.initialItems!.catalogItemIds).not.toContain(2)
+  })
+
+  it('기본 짐만 쓰기는 체크와 상관없이 기본 짐을 모두 보낸다', async () => {
+    const bodies = capturePost()
+    const { w } = await open()
+    await toPicker(w)
+    await box(w, '모기 기피제').setValue(true)
+    await box(w, '멀티탭').setValue(false)
+    await button(w, '기본 짐만 쓰기')!.trigger('click')
+    await flushPromises()
+    expect(bodies[0]!.initialItems).toEqual({ catalogItemIds: DEFAULT_IDS })
+  })
+
+  it('반입 규칙이 있는 짐은 줄 끝에 반입 주의를 단다', async () => {
+    captureSuggestions(() =>
+      HttpResponse.json({
+        status: 'READY',
+        items: [
+          {
+            catalogItemId: 1,
+            name: '상비약',
+            category: 'SHARED',
+            quantity: 1,
+            recommended: false,
+            carriageCaution: false,
+          },
+          {
+            catalogItemId: 9,
+            name: '손소독제',
+            category: 'SHARED',
+            quantity: 2,
+            recommended: true,
+            carriageCaution: true,
+          },
+        ],
+      } satisfies SuggestionResponse),
+    )
+    const { w } = await open()
+    await toPicker(w)
+    const rows = w.findAll('li')
+    expect(rows[1]!.text()).toContain('손소독제')
+    expect(rows[1]!.text()).toContain('2개')
+    expect(rows[1]!.text()).toContain('반입 주의')
+    expect(rows[0]!.text()).not.toContain('반입 주의')
+    expect(w.text()).not.toContain('필수 짐')
+  })
+
+  it('NT99 추천이 오지 않으면 다시 불러오고, 다시 실패하면 기본 짐으로만 진행한다', async () => {
+    const suggestions = captureSuggestions(() => defaultsOnly('FAILED'))
+    const bodies = capturePost()
+    const { router, w } = await open()
+    await fill(w)
+    await submit(w).trigger('click')
+    await vi.waitFor(() => expect(w.get('h2').text()).toBe('추천 짐을 불러오지 못했어요'))
+    expect(button(w, '다시 불러오기')).toBeDefined()
+    expect(button(w, '기본 짐 목록으로 진행하기')).toBeDefined()
+
+    await button(w, '다시 불러오기')!.trigger('click')
+    await vi.waitFor(() => expect(w.get('h2').text()).toBe('이번에도 불러오지 못했어요'))
+    expect(suggestions.map((s) => s.retry)).toEqual([false, true])
+    expect(button(w, '다시 불러오기')).toBeUndefined()
+
+    await button(w, '기본 짐 목록으로 진행하기')!.trigger('click')
+    expect(w.get('h2').text()).toBe('기본 짐으로 시작할까요?')
+    expect(w.text()).toContain('5/5 선택')
+    expect(button(w, '기본 짐만 쓰기')).toBeUndefined()
+    await confirm(w).trigger('click')
+    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/trips/7'))
+    expect(bodies[0]!.initialItems).toEqual({ catalogItemIds: DEFAULT_IDS })
+  })
+
+  it('다시 불러오는 동안 버튼이 불러오는 중을 알리고, 기본 짐으로 가면 늦은 응답은 버린다', async () => {
+    let release!: () => void
+    let calls = 0
+    captureSuggestions(async () => {
+      calls += 1
+      if (calls === 1) return defaultsOnly('FAILED')
+      await new Promise<void>((resolve) => (release = resolve))
+      return HttpResponse.json(mockPackingSuggestion)
+    })
+    const { w } = await open()
+    await fill(w)
+    await submit(w).trigger('click')
+    await vi.waitFor(() => expect(button(w, '다시 불러오기')).toBeDefined())
+    await button(w, '다시 불러오기')!.trigger('click')
+    await vi.waitFor(() => expect(release).toBeTypeOf('function'))
+    expect(button(w, '불러오는 중…')!.attributes('disabled')).toBeDefined()
+    await button(w, '기본 짐 목록으로 진행하기')!.trigger('click')
+    release()
+    await flushPromises()
+    expect(w.get('h2').text()).toBe('기본 짐으로 시작할까요?')
+    expect(names(w)).not.toContain('모기 기피제')
+  })
+
+  it('요청이 아예 실패해도 같은 실패 화면을 보이고, 기본 짐으로 진행하면 기본 목록으로 만든다', async () => {
+    captureSuggestions(() => HttpResponse.error())
+    const bodies = capturePost()
+    const { router, w } = await open()
+    await fill(w)
+    await submit(w).trigger('click')
+    await vi.waitFor(() => expect(w.get('h2').text()).toBe('추천 짐을 불러오지 못했어요'))
+    await button(w, '기본 짐 목록으로 진행하기')!.trigger('click')
+    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/trips/7'))
+    expect(bodies[0]!.initialItems).toBeUndefined()
+  })
+
+  it('NT100 여행지를 알아보지 못하면 기본 짐만 보이고 다시 불러오기가 없다', async () => {
+    captureSuggestions(() => defaultsOnly('NONE'))
+    const { w } = await open()
+    await toPicker(w)
+    expect(w.get('h2').text()).toBe('기본 짐으로 시작할까요?')
+    expect(w.text()).toContain('여행지 정보를 찾지 못해 기본 짐만 보여드려요')
+    expect(button(w, '다시 불러오기')).toBeUndefined()
+    expect(button(w, '기본 짐만 쓰기')).toBeUndefined()
+    expect(names(w)).toHaveLength(8)
+  })
+
+  it('추천 기능이 꺼져 있으면 문구 없이 기본 짐만 보인다', async () => {
+    captureSuggestions(() => defaultsOnly('OFF'))
+    const { w } = await open()
+    await toPicker(w)
+    expect(w.get('h2').text()).toBe('기본 짐으로 시작할까요?')
+    expect(w.text()).not.toContain('여행지 정보를 찾지 못해')
+  })
+
+  it('뒤로를 누르면 입력이 남은 폼으로 돌아간다', async () => {
+    const { router, w } = await open()
+    await toPicker(w)
+    await w.get('button[aria-label="뒤로"]').trigger('click')
+    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/trips/new'))
+    expect(input(w, '어디로 가나요?').element.value).toBe('  도쿄 ')
+    expect(submit(w).attributes('disabled')).toBeUndefined()
+  })
+  it.each([
+    { status: 404, code: 'NOT_FOUND' },
+    { status: 500, code: 'INTERNAL_ERROR' },
+  ] as const)(
+    '짐 제안이 $status $code면 실패 화면을 보이고 방은 만들 수 있다',
+    async ({ status, code }) => {
+      captureSuggestions(() =>
+        HttpResponse.json(
+          { code, message: '잠시 후 다시 시도해 주세요.' } satisfies ErrorResponse,
+          { status },
+        ),
+      )
+      const bodies = capturePost()
+      const { router, w } = await open()
+      await fill(w)
+      await submit(w).trigger('click')
+      await vi.waitFor(() => expect(w.get('h2').text()).toBe('추천 짐을 불러오지 못했어요'))
+      await button(w, '기본 짐 목록으로 진행하기')!.trigger('click')
+      await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/trips/7'))
+      expect(bodies[0]!.initialItems).toBeUndefined()
+    },
+  )
+
+  it('앞선 시도의 기본 짐을 다른 입력의 요청에 쓰지 않는다', async () => {
+    let calls = 0
+    captureSuggestions(() => (++calls === 1 ? defaultsOnly('FAILED') : HttpResponse.error()))
+    const bodies = capturePost()
+    const { router, w } = await open()
+    await fill(w)
+    await submit(w).trigger('click')
+    await vi.waitFor(() => expect(button(w, '다시 불러오기')).toBeDefined())
+    await w.get('button[aria-label="뒤로"]').trigger('click')
+    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/trips/new'))
+    await radio(w, '국내').setValue(true)
+    await submit(w).trigger('click')
+    await vi.waitFor(() => expect(button(w, '다시 불러오기')).toBeDefined())
+    await button(w, '기본 짐 목록으로 진행하기')!.trigger('click')
+    await vi.waitFor(() => expect(bodies).toHaveLength(1))
+    expect(bodies[0]!.route).toBe('DOMESTIC')
+    expect(bodies[0]!.initialItems).toBeUndefined()
+  })
+
+  it('NT104 고른 짐을 서버가 거절하면 토스트를 띄우고 폼으로 돌아가 다시 부르게 한다', async () => {
+    capturePost(() =>
+      HttpResponse.json(
+        {
+          code: 'INVALID_INPUT',
+          message: '고를 수 없는 짐이 있어요. 다시 불러와 주세요.',
+        } satisfies ErrorResponse,
+        { status: 400 },
+      ),
+    )
+    const { router, w } = await open()
+    await toPicker(w)
+    await confirm(w).trigger('click')
+    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/trips/new'))
+    expect(w.get('[role="status"]').text()).toBe('고를 수 없는 짐이 있어요. 다시 불러와 주세요.')
+    expect(submit(w).attributes('disabled')).toBeUndefined()
+  })
+
+  it('뒤로 간 뒤 기기 앞으로로 짐 고르기에 다시 들어오면 폼으로 돌린다', async () => {
+    const { router, w } = await open()
+    await toPicker(w)
+    await w.get('button[aria-label="뒤로"]').trigger('click')
+    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/trips/new'))
+    router.forward()
+    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/trips/new'))
+    await flushPromises()
+    expect(w.find('h2').exists()).toBe(false)
+  })
+
+  it('단계가 바뀌면 제목으로 포커스를 옮긴다', async () => {
+    captureSuggestions(() => defaultsOnly('FAILED'))
+    const { w } = await open()
+    await fill(w)
+    await submit(w).trigger('click')
+    await vi.waitFor(() => expect(w.get('h2').text()).toBe('추천 짐을 불러오지 못했어요'))
+    await vi.waitFor(() => expect(document.activeElement).toBe(w.get('h2').element))
+  })
+  it('응답 없이 멈추면 브라우저 쪽 제한 시간 뒤에 실패 화면을 보인다', async () => {
+    captureSuggestions(() => new Promise<Response>(() => {}))
+    const { w } = await open()
+    await fill(w)
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
+    await submit(w).trigger('click')
+    await vi.advanceTimersByTimeAsync(7_000)
+    expect(w.get('h2').text()).toBe('추천 짐으로 시작할까요?')
+    await vi.advanceTimersByTimeAsync(2_000)
+    await vi.waitFor(() => expect(w.get('h2').text()).toBe('추천 짐을 불러오지 못했어요'))
+  })
+  it('짐 제안이 403이면 서버 문구를 띄우고 폼으로 돌아간다', async () => {
+    captureSuggestions(() =>
+      HttpResponse.json(
+        {
+          code: 'FORBIDDEN',
+          message: '페이지를 새로 고친 뒤 다시 시도해 주세요.',
+        } satisfies ErrorResponse,
+        { status: 403 },
+      ),
+    )
+    const { router, w } = await open()
+    await fill(w)
+    await submit(w).trigger('click')
+    await vi.waitFor(() =>
+      expect(w.get('[role="status"]').text()).toBe('페이지를 새로 고친 뒤 다시 시도해 주세요.'),
+    )
+    expect(router.currentRoute.value.fullPath).toBe('/trips/new')
   })
 })

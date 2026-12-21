@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, reactive, ref, useId } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, nextTick, reactive, ref, useId, useTemplateRef, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { api, ApiError, call } from '@/api/client'
 import type { components } from '@/api/schema'
 import { Field, FieldInput, FieldLabel } from '@/components/molecules/field'
@@ -9,15 +9,25 @@ import DateRangeField from '@/components/molecules/date-range-field/DateRangeFie
 import { useTripErrorHandler } from '@/composables/useTripErrorHandler'
 import { todayInSeoul } from '@/utils/calendar'
 import { Button } from '@/components/atoms/button'
+import PageHeader from '@/components/molecules/page-header/PageHeader.vue'
+import InitialItemList from '@/components/organisms/initial-item-list/InitialItemList.vue'
 
 type Route = components['schemas']['Route']
-type TripDraft = components['schemas']['CreateTripRequest']
+type TripDraft = Omit<components['schemas']['CreateTripRequest'], 'initialItems'>
+type SuggestedItem = components['schemas']['SuggestedItem']
+type SuggestionStatus = components['schemas']['SuggestionStatus']
+type ErrorCode = components['schemas']['ErrorCode']
 
 /**
  * 여행방 만들기 · 처음 진입 / 기본(Figma 1122:5481 · 1122:5542). 여행 유형은 12/18에 받지 않는다(log 12/07).
  * '뒤로'는 돌아갈 화면이 없어 그리지 않는다(log 12/11). 빈 칸이 있으면 버튼을 잠근다.
  * 멱등키가 없는 만들기라 보내는 동안 버튼을 잠근다(log '여행방 만들기 중복 요청').
  */
+// T09·T10 배포 전에는 기존 방 만들기를 유지한다. 배포 후 VITE_INITIAL_ITEMS=true로 빌드한다.
+const pickerEnabled =
+  import.meta.env.VITE_INITIAL_ITEMS === 'true' ||
+  (import.meta.env.DEV && import.meta.env.VITE_API_MOCKING === 'true')
+const route = useRoute()
 const router = useRouter()
 const handleError = useTripErrorHandler()
 const id = useId()
@@ -88,33 +98,166 @@ const valid = computed(
     !pastStart.value,
 )
 
-async function create() {
+/**
+ * 처음 짐 고르기(Figma 초기 짐 고르기 · 방 만들기 1314:5110, log 12/21). '다음'을 누르면 같은 화면의
+ * `?step=items`로 가서 공용·필수 짐 제안을 부르고, 고른 짐으로 방을 만든다. 제안은 화면에만 있으므로
+ * 새로고침으로 제안 없이 이 단계에 들어오면 폼으로 돌린다.
+ */
+type Phase = 'loading' | 'list' | 'failed' | 'retrying' | 'failedAgain'
+const picking = computed(() => route.query.step === 'items')
+const phase = ref<Phase>('loading')
+const shown = ref<{ status: SuggestionStatus; items: SuggestedItem[] } | null>(null)
+/** 추천을 못 만들었을 때 받은 기본 짐. 요청이 아예 실패했으면 null이고 기본 목록 전부로 만든다. */
+const fallback = ref<SuggestedItem[] | null>(null)
+const checkedIds = ref<Set<number>>(new Set())
+let submitted: TripDraft | null = null
+/** 응답이 늦게 와도 지금 보이는 단계의 요청만 쓴다. 기본 짐으로 가거나 폼으로 돌아가면 올린다. */
+let requestSeq = 0
+
+/** '다음'으로 들어올 때만 true. 기기 뒤로·앞으로로 들어오면 고친 폼과 어긋날 수 있어 폼으로 돌린다. */
+let entering = false
+if (picking.value) void router.replace({ name: 'trip-create' })
+watch(picking, (now) => {
+  if (!now) requestSeq += 1
+  else if (!entering) void router.replace({ name: 'trip-create' })
+  entering = false
+})
+
+/** 단계가 바뀌면 제목으로 포커스를 옮겨 화면 낭독기가 새 상태를 읽게 한다. */
+const heading = useTemplateRef('heading')
+watch([picking, phase], () => void nextTick(() => heading.value?.focus()))
+
+const trimmed = (d: TripDraft) => ({
+  destination: d.destination.trim(),
+  route: d.route,
+  startDate: d.startDate,
+  endDate: d.endDate,
+})
+
+const title = computed(() => {
+  if (phase.value === 'failed' || phase.value === 'retrying') return '추천 짐을 불러오지 못했어요'
+  if (phase.value === 'failedAgain') return '이번에도 불러오지 못했어요'
+  if (phase.value === 'list' && shown.value?.status !== 'READY') return '기본 짐으로 시작할까요?'
+  return '추천 짐으로 시작할까요?'
+})
+const subtitle = computed(() => {
+  if (phase.value === 'loading' && submitted) {
+    const month = Number(submitted.startDate.slice(5, 7))
+    return `${month}월 ${submitted.destination.trim()}에 맞는 짐을 찾는 중이에요…`
+  }
+  if (phase.value === 'list' && shown.value?.status === 'NONE')
+    return '여행지 정보를 찾지 못해 기본 짐만 보여드려요'
+  return null
+})
+
+async function next() {
   today.value = todayInSeoul()
   if (!valid.value || sending.value) return
-  const submitted: TripDraft = {
+  submitted = {
     destination: form.destination,
     route: form.route!,
     startDate: form.startDate!,
     endDate: form.endDate!,
     hostName: form.hostName,
   }
-  sending.value = true
   if (draft) storeDraft(submitted)
+  if (!pickerEnabled) return create(null)
+  entering = true
+  await router.push({ name: 'trip-create', query: { step: 'items' } })
+  void load(false)
+}
+
+/**
+ * 폼으로 돌려 서버 문구를 보일 오류. 401은 입력을 남기고 로그인으로, 400은 입력을 고치게,
+ * 403(CSRF)은 새로 고치게 한다. 그 밖의 오류(끊김, 404, 5xx)는 추천을 못 만든 것과 같이 다룬다.
+ */
+const BACK_TO_FORM = new Set<ErrorCode>(['UNAUTHENTICATED', 'INVALID_INPUT', 'FORBIDDEN'])
+/** 서버가 4초·8초 안에 FAILED로 답한다. 응답이 아예 멈추면 여유를 더해 브라우저가 끊는다. */
+const CLIENT_TIMEOUT_MS = { first: 8_000, retry: 12_000 }
+
+async function backToForm(error: ApiError) {
+  if (error.code === 'UNAUTHENTICATED' && submitted) storeDraft(submitted)
+  await router.replace({ name: 'trip-create' })
+  handleError(error)
+}
+
+async function load(retry: boolean) {
+  if (!submitted) return
+  const seq = ++requestSeq
+  phase.value = retry ? 'retrying' : 'loading'
+  if (!retry) fallback.value = null
+  const failed = retry ? 'failedAgain' : 'failed'
+  try {
+    const controller = new AbortController()
+    const timer = setTimeout(
+      () => controller.abort(),
+      retry ? CLIENT_TIMEOUT_MS.retry : CLIENT_TIMEOUT_MS.first,
+    )
+    const result = await call(
+      api.POST('/packing-suggestions', {
+        body: { ...trimmed(submitted), retry },
+        signal: controller.signal,
+      }),
+    ).finally(() => clearTimeout(timer))
+    if (seq !== requestSeq) return
+    if (result.status === 'FAILED') {
+      fallback.value = result.items
+      phase.value = failed
+      return
+    }
+    show(result.status, result.items)
+  } catch (error) {
+    if (seq !== requestSeq) return
+    // 끊김·서버 오류도 추천을 못 만든 것과 같다. 어느 경우에도 방은 만들 수 있다(S5).
+    if (error instanceof ApiError && BACK_TO_FORM.has(error.code)) return backToForm(error)
+    phase.value = failed
+  }
+}
+
+function show(status: SuggestionStatus, items: SuggestedItem[]) {
+  shown.value = { status, items }
+  checkedIds.value = new Set(items.filter((i) => !i.recommended).map((i) => i.catalogItemId))
+  phase.value = 'list'
+}
+
+function proceedWithDefaults() {
+  requestSeq += 1
+  if (fallback.value) show('FAILED', fallback.value)
+  else void create(null)
+}
+
+function toggle(catalogItemId: number, checked: boolean) {
+  const ids = new Set(checkedIds.value)
+  if (checked) ids.add(catalogItemId)
+  else ids.delete(catalogItemId)
+  checkedIds.value = ids
+}
+
+const chosenIds = () =>
+  (shown.value?.items ?? []).map((i) => i.catalogItemId).filter((id) => checkedIds.value.has(id))
+const defaultIds = () =>
+  (shown.value?.items ?? []).filter((i) => !i.recommended).map((i) => i.catalogItemId)
+
+/** 고른 짐으로 만든다. null이면 `initialItems` 없이 기본 목록 전부다(제안을 하나도 받지 못한 경우). */
+async function create(catalogItemIds: number[] | null) {
+  if (!submitted || sending.value) return
+  sending.value = true
   try {
     const { tripId } = await call(
       api.POST('/trips', {
         body: {
-          ...submitted,
-          destination: submitted.destination.trim(),
+          ...trimmed(submitted),
           hostName: submitted.hostName.trim(),
+          ...(catalogItemIds && { initialItems: { catalogItemIds } }),
         },
       }),
     )
     storeDraft(null)
     await router.replace({ name: 'trip-home', params: { tripId } })
   } catch (error) {
-    if (error instanceof ApiError && error.code === 'UNAUTHENTICATED') storeDraft(submitted)
-    handleError(error)
+    // 고른 짐을 거절하면(저장된 제안이 바뀜) 폼에서 '다음'으로 제안을 다시 부르게 한다(NT104).
+    if (error instanceof ApiError && BACK_TO_FORM.has(error.code)) await backToForm(error)
+    else handleError(error)
   } finally {
     sending.value = false
   }
@@ -122,7 +265,63 @@ async function create() {
 </script>
 
 <template>
-  <div class="flex min-h-dvh flex-col">
+  <div v-if="picking" class="flex min-h-dvh flex-col">
+    <PageHeader title="새 여행방" center @back="router.back()" />
+    <main class="flex flex-1 flex-col px-5 pt-2 pb-6">
+      <h2
+        ref="heading"
+        tabindex="-1"
+        class="text-20 font-bold text-ink outline-none"
+        :aria-describedby="subtitle ? `${id}-subtitle` : undefined"
+      >
+        {{ title }}
+      </h2>
+      <p v-if="subtitle" :id="`${id}-subtitle`" class="pt-1.5 text-14 text-brand-ink">
+        {{ subtitle }}
+      </p>
+      <InitialItemList
+        v-if="phase === 'loading' || phase === 'list'"
+        class="pt-6"
+        :items="phase === 'list' ? shown!.items : null"
+        :checked-ids="checkedIds"
+        :categories="['SHARED', 'REQUIRED']"
+        @toggle="toggle"
+      />
+    </main>
+    <footer class="sticky bottom-0 bg-paper px-5 pt-3 pb-safe-7">
+      <div v-if="phase === 'failed' || phase === 'retrying'" class="flex flex-col gap-2">
+        <Button :disabled="phase === 'retrying'" @click="load(true)">
+          {{ phase === 'retrying' ? '불러오는 중…' : '다시 불러오기' }}
+        </Button>
+        <Button variant="secondary" :disabled="sending" @click="proceedWithDefaults">
+          기본 짐 목록으로 진행하기
+        </Button>
+      </div>
+      <Button
+        v-else-if="phase === 'failedAgain'"
+        class="w-full"
+        :disabled="sending"
+        @click="proceedWithDefaults"
+      >
+        기본 짐 목록으로 진행하기
+      </Button>
+      <div v-else class="flex gap-2.5">
+        <Button
+          v-if="phase === 'list' && shown?.status === 'READY'"
+          class="flex-1"
+          variant="secondary"
+          :disabled="sending"
+          @click="create(defaultIds())"
+        >
+          기본 짐만 쓰기
+        </Button>
+        <Button class="flex-1" :disabled="phase !== 'list' || sending" @click="create(chosenIds())">
+          선택한 짐으로 설정
+        </Button>
+      </div>
+    </footer>
+  </div>
+  <div v-else class="flex min-h-dvh flex-col">
     <header class="sticky top-0 z-10 flex h-14 shrink-0 items-center bg-paper justify-center">
       <h1 class="text-20 font-bold text-ink">새 여행방</h1>
     </header>
@@ -169,7 +368,9 @@ async function create() {
       </Field>
     </main>
     <footer class="sticky bottom-0 bg-paper px-5 pt-3 pb-safe-7">
-      <Button class="w-full" :disabled="!valid || sending" @click="create">여행방 만들기</Button>
+      <Button class="w-full" :disabled="!valid || sending" @click="next">
+        {{ pickerEnabled ? '다음' : '여행방 만들기' }}
+      </Button>
     </footer>
   </div>
 </template>

@@ -1,7 +1,36 @@
-import { http, HttpResponse } from 'msw'
+import { delay, http, HttpResponse } from 'msw'
 import type { components } from '../api/schema'
 
 type Item = components['schemas']['ItemResponse']
+
+type SuggestedItem = components['schemas']['SuggestedItem']
+
+function suggested(
+  catalogItemId: number,
+  name: string,
+  category: SuggestedItem['category'],
+  recommended = false,
+  carriageCaution = false,
+): SuggestedItem {
+  return { catalogItemId, name, category, quantity: 1, recommended, carriageCaution }
+}
+
+/** 6월 오키나와(국제) 짐 제안(Figma 초기 짐 고르기 · 추천 있음 1314:5111). 분류별로 기본 짐, 추천 짐 순서. */
+export const mockPackingSuggestion = {
+  status: 'READY',
+  items: [
+    suggested(1, '상비약', 'SHARED'),
+    suggested(2, '멀티탭', 'SHARED'),
+    suggested(3, '물티슈', 'SHARED'),
+    suggested(4, '지퍼백', 'SHARED'),
+    suggested(5, '멀티 어댑터', 'SHARED'),
+    suggested(6, '모기 기피제', 'SHARED', true),
+    suggested(7, '돗자리', 'SHARED', true),
+    suggested(11, '여권', 'REQUIRED'),
+    suggested(12, '휴대폰 충전기', 'REQUIRED'),
+    suggested(13, '지갑', 'REQUIRED'),
+  ],
+} satisfies components['schemas']['PackingSuggestionResponse']
 
 export const mockMe = { lastTripId: null } satisfies components['schemas']['MeResponse']
 
@@ -331,6 +360,19 @@ export const handlers = [
       )
     }
     return HttpResponse.json({ ...mockInvitePreview, full: params.token === 'full' })
+  }),
+  // 처음 짐 고르기(AI·T): 6월 오키나와의 추천을 돌려준다. 목적지가 '느림'이면 3초 뒤에, '실패'면 추천을
+  // 못 만들고(다시 불러오기도 실패), '없는곳'이면 여행지를 알아보지 못한다. 화면 상태를 개발 서버에서 보려고 둔다.
+  http.post('*/api/packing-suggestions', async ({ request }) => {
+    const { destination } =
+      (await request.json()) as components['schemas']['PackingSuggestionRequest']
+    await delay(destination === '느림' ? 3000 : undefined)
+    const defaults = mockPackingSuggestion.items.filter((i) => !i.recommended)
+    if (destination === '실패')
+      return HttpResponse.json({ status: 'FAILED' as const, items: defaults })
+    if (destination === '없는곳')
+      return HttpResponse.json({ status: 'NONE' as const, items: defaults })
+    return HttpResponse.json(mockPackingSuggestion)
   }),
   // 여행방 만들기: 언제나 42번 방을 만든 것처럼 돌려준다. 그 홈은 아래 GET이 그린다.
   http.post('*/api/trips', () =>
