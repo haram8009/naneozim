@@ -13,10 +13,11 @@ import { useToastStore } from '@/stores/useToastStore'
 /**
  * 방장 넘기기(Figma 1304:6003)와 확인 시트(1304:6040). 여행방 관리의 '방장 넘기기' 줄로 연다(S22).
  * 고르는 화면이라 다시 불러오지 않는다(fe_log 12/13). 방장이 아니면 관리 화면으로 돌려보낸다.
+ * 넘길 멤버가 없을 때도(혼자 남은 방장) 관리 화면으로 보낸다. 관리 화면도 그때는 이 줄을 보이지 않는다.
  * 넘기면 토스트를 띄우고 홈으로 간다(시안 B안). 이미 방장이 아니거나(403) 고른 멤버가 나갔으면(400)
  * 서버 문구를 띄우고 관리 화면으로 가서 지금 권한을 보인다.
  */
-const BACK_ON: ReadonlySet<string> = new Set(['FORBIDDEN', 'INVALID_INPUT', 'NOT_FOUND'])
+const BACK_ON: ReadonlySet<string> = new Set(['FORBIDDEN', 'INVALID_INPUT'])
 
 const route = useRoute()
 const router = useRouter()
@@ -27,7 +28,8 @@ const { home } = useTripHome(tripId)
 const manage = computed(() => ({ name: 'trip-manage', params: { tripId: tripId.value } }))
 
 watch(home, (current) => {
-  if (current && !current.me.isHost) void router.replace(manage.value)
+  if (current && (!current.me.isHost || current.members.length < 2))
+    void router.replace(manage.value)
 })
 
 const candidates = computed(() =>
@@ -64,13 +66,13 @@ async function transfer() {
       }),
     )
   } catch (error) {
+    sending.value = false
     confirming.value = false
     if (!(error instanceof ApiError) || !BACK_ON.has(error.code)) return handleError(error)
     toast.show(error.message)
     return void router.replace(manage.value)
-  } finally {
-    sending.value = false
   }
+  // 성공하면 홈으로 옮길 때까지 버튼을 꺼 둔다. 두 번째 넘기기는 403이라 엉뚱한 토스트가 뜬다.
   toast.show(`이제 ${next.name} 님이 방장이에요.`)
   await router.replace({ name: 'trip-home', params: { tripId: tripId.value } })
 }
@@ -84,7 +86,13 @@ async function transfer() {
         <p id="host-transfer-guide" class="text-16 text-ink-2">
           넘기면 나는 일반 멤버가 돼요. 여행 정보 수정과 멤버 내보내기를 할 수 없어요.
         </p>
-        <HostOptions v-model="picked" :candidates="candidates" labelledby="host-transfer-guide" />
+        <h2 id="host-transfer-options" class="sr-only">다음 방장</h2>
+        <HostOptions
+          v-model="picked"
+          :candidates="candidates"
+          labelledby="host-transfer-options"
+          describedby="host-transfer-guide"
+        />
       </main>
       <footer class="sticky bottom-0 bg-paper px-5 pt-3 pb-safe-7">
         <Button ref="open-button" class="w-full" :disabled="!target" @click="confirming = true">

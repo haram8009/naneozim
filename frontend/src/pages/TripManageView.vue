@@ -217,6 +217,7 @@ async function leave(nextHostMemberId: number | null) {
       }),
     )
   } catch (error) {
+    sending.value = false
     departing.value = false
     void closeLeave()
     if (error instanceof ApiError && error.code === 'INVALID_INPUT') {
@@ -224,9 +225,8 @@ async function leave(nextHostMemberId: number | null) {
       return void reload()
     }
     return handleError(error)
-  } finally {
-    sending.value = false
   }
+  // 성공하면 입구로 옮길 때까지 버튼을 꺼 둔다. 두 번째 나가기는 404라 엉뚱한 토스트가 뜬다.
   const { destination } = current.trip
   toast.show(last ? `${destination} 여행방을 닫았어요.` : `${destination} 여행방에서 나왔어요.`)
   await router.replace({ name: 'entry' })

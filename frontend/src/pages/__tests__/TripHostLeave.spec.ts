@@ -8,6 +8,9 @@ import App from '@/App.vue'
 import { mockTripHome } from '@/mocks/handlers'
 import { server } from '@/mocks/server'
 import { createAppRouter } from '@/router'
+import { goToLogin } from '@/router/goToLogin'
+
+vi.mock('@/router/goToLogin', () => ({ goToLogin: vi.fn<(path: string) => void>() }))
 
 type TripHome = components['schemas']['TripHomeResponse']
 type ErrorCode = components['schemas']['ErrorCode']
@@ -15,6 +18,7 @@ type ErrorCode = components['schemas']['ErrorCode']
 let wrapper: VueWrapper | undefined
 afterEach(() => {
   wrapper?.unmount()
+  vi.mocked(goToLogin).mockClear()
   vi.useRealTimers()
 })
 
@@ -190,6 +194,44 @@ describe('방장 넘기기', () => {
     },
   )
 
+  it('NT82 넘기는 사이 방이 없어졌으면(404 TRIP_NOT_FOUND) 서버 문구를 띄우고 사이트 입구로 간다', async () => {
+    recordTransfer(404, { code: 'TRIP_NOT_FOUND', message: '여행방을 찾을 수 없어요.' })
+    const w = await open('/trips/42/manage/host')
+    await choose(w.get('main'), '하람')
+    await button(w, '방장 넘기기').trigger('click')
+    await button(dialog(w), '넘기기').trigger('click')
+    await flushPromises()
+    expect(w.text()).toContain('여행방을 찾을 수 없어요.')
+    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('trip-create'))
+  })
+
+  it('로그인이 풀렸으면(401) 이 화면 주소를 들고 로그인으로 보낸다', async () => {
+    recordTransfer(401, { code: 'UNAUTHENTICATED', message: '다시 로그인해 주세요.' })
+    const w = await open('/trips/42/manage/host')
+    await choose(w.get('main'), '하람')
+    await button(w, '방장 넘기기').trigger('click')
+    await button(dialog(w), '넘기기').trigger('click')
+    await flushPromises()
+    expect(goToLogin).toHaveBeenCalledWith('/trips/42/manage/host')
+  })
+
+  it('넘길 멤버가 없으면 관리 화면으로 보낸다', async () => {
+    homes(alone())
+    await open('/trips/42/manage/host')
+    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('trip-manage'))
+  })
+
+  it('후보 묶음의 이름은 짧은 제목이고 안내 문장은 설명으로 붙는다', async () => {
+    const w = await open('/trips/42/manage/host')
+    const group = w.get('[role="radiogroup"]')
+    expect(document.getElementById(group.attributes('aria-labelledby')!)?.textContent?.trim()).toBe(
+      '다음 방장',
+    )
+    expect(
+      document.getElementById(group.attributes('aria-describedby')!)?.textContent?.trim(),
+    ).toBe('넘기면 나는 일반 멤버가 돼요. 여행 정보 수정과 멤버 내보내기를 할 수 없어요.')
+  })
+
   it('방장이 아닌 사람이 주소로 열면 관리 화면으로 보낸다', async () => {
     homes(asMember())
     await open('/trips/42/manage/host')
@@ -310,6 +352,36 @@ describe('나가기·넘기기 중 화면', () => {
     await flushPromises()
     expect(w.text()).toContain('도쿄 여행방에서 나왔어요.')
     expect(w.text()).not.toContain('여행방을 찾을 수 없어요.')
+  })
+
+  it('나가기가 끝나고 입구로 옮기는 동안 나가기 버튼을 다시 누를 수 없다', async () => {
+    const sent = recordLeave()
+    homes(asMember())
+    const w = await open()
+    let release!: () => void
+    router.beforeEach(() => new Promise<void>((resolve) => (release = resolve)))
+    await button(w.get('main'), '방 나가기').trigger('click')
+    await button(dialog(w), '나가기').trigger('click')
+    await flushPromises()
+    expect(w.text()).toContain('도쿄 여행방에서 나왔어요.')
+    expect(button(dialog(w), '나가기').attributes('disabled')).toBeDefined()
+    expect(sent).toHaveLength(1)
+    release()
+  })
+
+  it('넘기기가 끝나고 홈으로 옮기는 동안 넘기기 버튼을 다시 누를 수 없다', async () => {
+    const sent = recordTransfer()
+    const w = await open('/trips/42/manage/host')
+    let release!: () => void
+    router.beforeEach(() => new Promise<void>((resolve) => (release = resolve)))
+    await choose(w.get('main'), '하람')
+    await button(w, '방장 넘기기').trigger('click')
+    await button(dialog(w), '넘기기').trigger('click')
+    await flushPromises()
+    expect(w.text()).toContain('이제 하람 님이 방장이에요.')
+    expect(button(dialog(w), '넘기기').attributes('disabled')).toBeDefined()
+    expect(sent).toHaveLength(1)
+    release()
   })
 
   it('고른 다음 방장이 다시 불러온 목록에서 빠지면 다시 고르게 한다', async () => {

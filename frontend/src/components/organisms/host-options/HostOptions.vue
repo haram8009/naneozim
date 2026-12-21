@@ -13,9 +13,14 @@ export interface HostCandidate {
 /**
  * 다음 방장 라디오 묶음(Figma Option row, 방장 넘기기 1304:6003 · 방 나가기 확인 · 방장 1304:6124).
  * `anyone`이면 맨 아래에 '아무에게나'(남은 멤버 중 무작위)를 둔다. 고른 값은 memberId, '아무에게나'는 'anyone',
- * 고르기 전은 null이다. 이름은 `labelledby`의 제목.
+ * 고르기 전은 null이다. 이름은 `labelledby`의 제목, 덧붙일 안내가 있으면 `describedby`.
  */
-defineProps<{ candidates: HostCandidate[]; anyone?: boolean; labelledby: string }>()
+defineProps<{
+  candidates: HostCandidate[]
+  anyone?: boolean
+  labelledby: string
+  describedby?: string
+}>()
 const selected = defineModel<number | 'anyone' | null>({ required: true })
 
 const name = useId()
@@ -24,7 +29,12 @@ const ANYONE: number | 'anyone' | null = 'anyone'
 </script>
 
 <template>
-  <div role="radiogroup" :aria-labelledby="labelledby" class="flex flex-col">
+  <div
+    role="radiogroup"
+    :aria-labelledby="labelledby"
+    :aria-describedby="describedby"
+    class="flex flex-col"
+  >
     <label
       v-for="candidate in candidates"
       :key="candidate.memberId"

@@ -399,8 +399,14 @@ export const handlers = [
       : expenseNotFound(),
   ),
   // 방장 넘기기·방 나가기: 받은 것처럼 돌려준다. 홈 예시는 그대로다.
-  http.put('*/api/trips/:tripId/host', () => new HttpResponse(null, { status: 204 })),
-  http.post('*/api/trips/:tripId/me/leave', () => new HttpResponse(null, { status: 204 })),
+  http.put<{ tripId: string }, components['schemas']['TransferHostRequest']>(
+    '*/api/trips/:tripId/host',
+    () => new HttpResponse(null, { status: 204 }),
+  ),
+  http.post<{ tripId: string }, components['schemas']['LeaveTripRequest']>(
+    '*/api/trips/:tripId/me/leave',
+    () => new HttpResponse(null, { status: 204 }),
+  ),
   // 이름 고치기: 보낸 이름으로 고친 것처럼 돌려준다. 홈 예시는 그대로다.
   http.patch<{ tripId: string; memberId: string }, components['schemas']['RenameMemberRequest']>(
     '*/api/trips/:tripId/members/:memberId',
