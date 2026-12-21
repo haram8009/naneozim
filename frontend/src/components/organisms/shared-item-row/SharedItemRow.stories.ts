@@ -20,27 +20,47 @@ export const Unassigned: Story = {
 
 /** 담당 없음 · 챙김 (펼친 '챙긴 짐' 안) */
 export const UnassignedChecked: Story = {
-  args: { tripId: 'tokyoTrip_42', item: { ...items[0]!, checked: true }, assignee: { kind: 'none' } },
+  args: {
+    tripId: 'tokyoTrip_42',
+    item: { ...items[0]!, checked: true },
+    assignee: { kind: 'none' },
+  },
 }
 
 /** 내가 가져감 · 안 챙김 */
 export const MineUnchecked: Story = {
-  args: { tripId: 'tokyoTrip_42', item: items[2]!, assignee: { kind: 'me', name: '시온', colorIndex: 0 } },
+  args: {
+    tripId: 'tokyoTrip_42',
+    item: items[2]!,
+    assignee: { kind: 'me', name: '시온', colorIndex: 0 },
+  },
 }
 
 /** 내가 가져감 · 챙김 */
 export const MineChecked: Story = {
-  args: { tripId: 'tokyoTrip_42', item: items[5]!, assignee: { kind: 'me', name: '시온', colorIndex: 0 } },
+  args: {
+    tripId: 'tokyoTrip_42',
+    item: items[5]!,
+    assignee: { kind: 'me', name: '시온', colorIndex: 0 },
+  },
 }
 
 /** 남의 짐 · 상태 글자 · 안 챙김 */
 export const OtherUnchecked: Story = {
-  args: { tripId: 'tokyoTrip_42', item: items[3]!, assignee: { kind: 'other', name: '하람', colorIndex: 1 } },
+  args: {
+    tripId: 'tokyoTrip_42',
+    item: items[3]!,
+    assignee: { kind: 'other', name: '하람', colorIndex: 1 },
+  },
 }
 
 /** 남의 짐 · 상태 글자 · 챙김 */
 export const OtherChecked: Story = {
-  args: { tripId: 'tokyoTrip_42', item: items[6]!, assignee: { kind: 'other', name: '민지', colorIndex: 2 } },
+  args: {
+    tripId: 'tokyoTrip_42',
+    item: items[6]!,
+    assignee: { kind: 'other', name: '민지', colorIndex: 2 },
+  },
 }
 
 /** 무게를 모르는 짐 */

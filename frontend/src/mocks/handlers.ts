@@ -435,9 +435,12 @@ export const handlers = [
   // 여행방 만들기: 언제나 공개 ID tokyoTrip_42 방을 만든 것처럼 돌려준다. 그 홈은 아래 GET이 그린다.
   http.post('*/api/trips', () => {
     initialItemsPending = true
-    return HttpResponse.json({ tripId: 'tokyoTrip_42' } satisfies components['schemas']['CreateTripResponse'], {
-      status: 201,
-    })
+    return HttpResponse.json(
+      { tripId: 'tokyoTrip_42' } satisfies components['schemas']['CreateTripResponse'],
+      {
+        status: 201,
+      },
+    )
   }),
   http.get('*/api/trips/:tripId/me/initial-items', () =>
     HttpResponse.json(

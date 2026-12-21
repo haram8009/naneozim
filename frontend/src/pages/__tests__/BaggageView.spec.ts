@@ -133,7 +133,9 @@ describe('수하물 허용량', () => {
     expect(bodies).toEqual([
       { noFlight: false, cabinAllowanceG: 7000, checkedAllowanceG: 15000, bagWeightG: 0 },
     ])
-    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/trips/tokyoTrip_42/my-items'))
+    await vi.waitFor(() =>
+      expect(router.currentRoute.value.fullPath).toBe('/trips/tokyoTrip_42/my-items'),
+    )
   })
 
   it('100kg을 넘거나 숫자가 아니면 저장할 수 없다', async () => {
@@ -235,6 +237,8 @@ describe('수하물 허용량', () => {
   it('닫기를 누르면 저장하지 않고 내 짐으로 간다', async () => {
     const { router, wrapper } = await open()
     await wrapper.get('a[aria-label="닫기"]').trigger('click')
-    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/trips/tokyoTrip_42/my-items'))
+    await vi.waitFor(() =>
+      expect(router.currentRoute.value.fullPath).toBe('/trips/tokyoTrip_42/my-items'),
+    )
   })
 })

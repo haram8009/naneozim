@@ -34,7 +34,9 @@ function recordAssign() {
       async ({ params, request }) => {
         const body = await request.json()
         sent.push({ itemId: params.itemId, body })
-        const item = mockTripHome('tokyoTrip_42').sharedItems.find(({ id }) => id === Number(params.itemId))!
+        const item = mockTripHome('tokyoTrip_42').sharedItems.find(
+          ({ id }) => id === Number(params.itemId),
+        )!
         return HttpResponse.json({ ...item, assigneeMemberId: body.assigneeMemberId, version: 1 })
       },
     ),
@@ -48,7 +50,9 @@ function homeAfterReload(memberId = 3) {
   after.sharedItems[0]!.assigneeMemberId = memberId
   let loads = 0
   server.use(
-    http.get('*/api/trips/:tripId', () => HttpResponse.json(loads++ ? after : mockTripHome('tokyoTrip_42'))),
+    http.get('*/api/trips/:tripId', () =>
+      HttpResponse.json(loads++ ? after : mockTripHome('tokyoTrip_42')),
+    ),
   )
 }
 
@@ -123,7 +127,9 @@ describe('여행방 홈 · 담당자 선택 시트', () => {
     Object.assign(after.sharedItems[5]!, { assigneeMemberId: 3, checked: false })
     let loads = 0
     server.use(
-      http.get('*/api/trips/:tripId', () => HttpResponse.json(loads++ ? after : mockTripHome('tokyoTrip_42'))),
+      http.get('*/api/trips/:tripId', () =>
+        HttpResponse.json(loads++ ? after : mockTripHome('tokyoTrip_42')),
+      ),
     )
     const w = await open()
     await w
@@ -229,7 +235,11 @@ describe('여행방 홈 · 담당자 선택 시트', () => {
   ] as const)(
     '%s 서버 문구를 토스트로 띄우고 시트를 닫은 뒤 최신 홈을 보인다',
     async (_, status, code, message, row) => {
-      const latest = { ...mockTripHome('tokyoTrip_42').sharedItems[0]!, assigneeMemberId: 3, version: 1 }
+      const latest = {
+        ...mockTripHome('tokyoTrip_42').sharedItems[0]!,
+        assigneeMemberId: 3,
+        version: 1,
+      }
       server.use(
         http.post('*/api/trips/:tripId/items/:itemId/assignee', () =>
           HttpResponse.json({ code, message, ...(status === 409 && { latest }) }, { status }),

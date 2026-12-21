@@ -365,7 +365,9 @@ describe('여행방 관리', () => {
       await flushPromises()
       expect(w.find('[role="dialog"]').exists()).toBe(false)
       expect(w.text()).toContain('여행방을 찾을 수 없어요.')
-      await vi.waitFor(() => expect(router.currentRoute.value.path).not.toBe('/trips/tokyoTrip_42/manage'))
+      await vi.waitFor(() =>
+        expect(router.currentRoute.value.path).not.toBe('/trips/tokyoTrip_42/manage'),
+      )
     })
 
     it('로그인이 풀렸으면(401) 이 화면으로 돌아오게 로그인으로 보낸다', async () => {
@@ -441,7 +443,9 @@ describe('여행방 관리', () => {
     await vi.advanceTimersByTimeAsync(5000)
     await flushPromises()
     expect(w.text()).toContain('여행방을 찾을 수 없어요.')
-    await vi.waitFor(() => expect(router.currentRoute.value.path).not.toBe('/trips/tokyoTrip_42/manage'))
+    await vi.waitFor(() =>
+      expect(router.currentRoute.value.path).not.toBe('/trips/tokyoTrip_42/manage'),
+    )
   })
 
   it('응답 전에 내보내기를 두 번 눌러도 한 번만 보낸다', async () => {

@@ -52,16 +52,22 @@ describe('여행방 홈 · 멤버별 준비', () => {
   it('다른 멤버의 카드를 누르면 그 멤버의 짐이 열린다', async () => {
     const section = await openSection()
     await cardOf(section, '하람').trigger('click')
-    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/trips/tokyoTrip_42/members/2'), {
-      timeout: 3000,
-    })
+    await vi.waitFor(
+      () => expect(router.currentRoute.value.fullPath).toBe('/trips/tokyoTrip_42/members/2'),
+      {
+        timeout: 3000,
+      },
+    )
   })
 
   it('내 카드를 누르면 내 짐 탭이 열린다', async () => {
     const section = await openSection()
     await cardOf(section, '시온 (나)').trigger('click')
-    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/trips/tokyoTrip_42/my-items'), {
-      timeout: 3000,
-    })
+    await vi.waitFor(
+      () => expect(router.currentRoute.value.fullPath).toBe('/trips/tokyoTrip_42/my-items'),
+      {
+        timeout: 3000,
+      },
+    )
   })
 })

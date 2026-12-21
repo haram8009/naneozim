@@ -203,7 +203,11 @@ describe('폼 화면은 다시 부르지 않는다', () => {
     ['수하물 허용량', '/trips/tokyoTrip_42/my-items/baggage', screens[1]!],
     ['공용 짐 추가', '/trips/tokyoTrip_42/shared-items/new', screens[0]!],
     ['내 짐 수정', `/trips/tokyoTrip_42/my-items/${mockMyItems().items[5]!.item.id}`, screens[1]!],
-    ['공용 짐 수정', `/trips/tokyoTrip_42/shared-items/${mockTripHome('tokyoTrip_42').sharedItems[0]!.id}`, screens[0]!],
+    [
+      '공용 짐 수정',
+      `/trips/tokyoTrip_42/shared-items/${mockTripHome('tokyoTrip_42').sharedItems[0]!.id}`,
+      screens[0]!,
+    ],
   ])('%s 화면은 5초가 지나도 고치는 내용을 덮을 조회를 하지 않는다', async (_, path, screen) => {
     const requests = serve(screen)
     await open(path)

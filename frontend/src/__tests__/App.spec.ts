@@ -113,7 +113,8 @@ describe('사이트 진입', () => {
       meResponds({ lastTripId: 'tokyoTrip_42' })
       const tripRequests: string[] = []
       server.events.on('request:start', ({ request }) => {
-        if (new URL(request.url).pathname.startsWith('/api/trips/37')) tripRequests.push(request.url)
+        if (new URL(request.url).pathname.startsWith('/api/trips/37'))
+          tripRequests.push(request.url)
       })
       const { router, wrapper } = await open(path)
       server.events.removeAllListeners('request:start')

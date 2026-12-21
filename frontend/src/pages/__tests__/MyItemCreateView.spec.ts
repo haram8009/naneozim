@@ -386,7 +386,9 @@ describe('내 짐 추가 · 예상 무게와 반입 안내', () => {
     previewFails(401, 'UNAUTHENTICATED', '다시 로그인해 주세요.')
     const { wrapper } = await open()
     await field(wrapper, '무엇을 챙기나요?').setValue('보조배터리')
-    await vi.waitFor(() => expect(goToLogin).toHaveBeenCalledWith('/trips/tokyoTrip_42/my-items/new'))
+    await vi.waitFor(() =>
+      expect(goToLogin).toHaveBeenCalledWith('/trips/tokyoTrip_42/my-items/new'),
+    )
   })
 
   it('NT08 미리보기에서 멤버가 아닌 여행방이면 토스트를 띄우고 사이트 입구로 보낸다', async () => {

@@ -23,7 +23,9 @@ export const Checked: Story = { args: { tripId: 'tokyoTrip_42', item: items[2]! 
 export const SharedKnownWeight: Story = { args: { tripId: 'tokyoTrip_42', item: items[0]! } }
 
 /** 무게를 모르는 짐 */
-export const NoWeight: Story = { args: { tripId: 'tokyoTrip_42', item: { ...items[3]!, weightG: null } } }
+export const NoWeight: Story = {
+  args: { tripId: 'tokyoTrip_42', item: { ...items[3]!, weightG: null } },
+}
 
 /** 띄어쓰기 없는 긴 이름(최대 20자) */
 export const LongName: Story = {

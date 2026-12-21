@@ -102,7 +102,8 @@ async function fill(w: VueWrapper) {
 }
 
 function capturePost(
-  respond = () => HttpResponse.json({ tripId: 'newTrip_0007' } satisfies CreateTripResponse, { status: 201 }),
+  respond = () =>
+    HttpResponse.json({ tripId: 'newTrip_0007' } satisfies CreateTripResponse, { status: 201 }),
 ) {
   const bodies: CreateTripRequest[] = []
   server.use(
@@ -256,7 +257,9 @@ describe('여행방 만들기', () => {
       http.post('*/api/trips', async ({ request }) => {
         bodies.push((await request.json()) as CreateTripRequest)
         await delay(50)
-        return HttpResponse.json({ tripId: 'newTrip_0007' } satisfies CreateTripResponse, { status: 201 })
+        return HttpResponse.json({ tripId: 'newTrip_0007' } satisfies CreateTripResponse, {
+          status: 201,
+        })
       }),
     )
     const { w } = await open()

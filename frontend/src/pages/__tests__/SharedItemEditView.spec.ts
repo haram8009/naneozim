@@ -168,7 +168,11 @@ describe('공용 짐 수정', () => {
   })
 
   it('다른 멤버가 먼저 고쳤으면 토스트를 띄우고 최신 값으로 다시 채운다', async () => {
-    const latest: Item = { ...mockTripHome('tokyoTrip_42').sharedItems[3]!, name: '고데기', version: 3 }
+    const latest: Item = {
+      ...mockTripHome('tokyoTrip_42').sharedItems[3]!,
+      name: '고데기',
+      version: 3,
+    }
     patchFails(409, {
       code: 'ITEM_VERSION_CONFLICT',
       message: '다른 멤버가 먼저 바꿨어요.',
@@ -234,7 +238,9 @@ describe('내 짐에서 연 공용 짐 수정', () => {
 
   it('뒤로는 내 짐으로 간다', async () => {
     const { wrapper } = await open(fromMyItems)
-    expect(wrapper.get('a[aria-label="뒤로"]').attributes('href')).toBe('/trips/tokyoTrip_42/my-items')
+    expect(wrapper.get('a[aria-label="뒤로"]').attributes('href')).toBe(
+      '/trips/tokyoTrip_42/my-items',
+    )
   })
 
   it('지우면 내 짐으로 돌아간다', async () => {
@@ -811,7 +817,11 @@ describe('공용 짐 수정 · 누가 가져갈까요?', () => {
   })
 
   it('다른 멤버가 먼저 담당자를 바꿨으면 최신 담당자로 다시 고른다', async () => {
-    const latest: Item = { ...mockTripHome('tokyoTrip_42').sharedItems[3]!, assigneeMemberId: 4, version: 2 }
+    const latest: Item = {
+      ...mockTripHome('tokyoTrip_42').sharedItems[3]!,
+      assigneeMemberId: 4,
+      version: 2,
+    }
     patchFails(409, {
       code: 'ITEM_VERSION_CONFLICT',
       message: '다른 멤버가 먼저 바꿨어요.',
@@ -1058,7 +1068,11 @@ describe('공용 짐 수정 · 샀어요', () => {
   })
 
   it('NT64 그사이 짐이 바뀌었으면 토스트를 띄우고 최신 짐으로 채운 뒤 최신 version으로 다시 보낸다', async () => {
-    const latest: Item = { ...mockTripHome('tokyoTrip_42').sharedItems[3]!, name: '고데기', version: 5 }
+    const latest: Item = {
+      ...mockTripHome('tokyoTrip_42').sharedItems[3]!,
+      name: '고데기',
+      version: 5,
+    }
     const sent = captureExpense([
       () =>
         HttpResponse.json(
