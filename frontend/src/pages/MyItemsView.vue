@@ -57,21 +57,19 @@ const { shown, toggle } = useItemCheck(tripId, reload)
 const toast = useToastStore()
 const handleError = useTripErrorHandler()
 
-/** 개인 짐을 아직 고르지 않았으면 들어올 때마다 고르는 시트를 띄운다(log 12/21, NT102). */
+/** 개인 짐을 아직 고르지 않았으면 들어올 때마다(다른 방으로 옮길 때도) 고르는 시트를 띄운다(log 12/21, NT102). */
 const initial = useInitialItems(tripId)
-void initial.check()
+watch(tripId, () => void initial.check(), { immediate: true })
 const pageTitle = useTemplateRef('page-title')
-/** 저절로 뜬 시트라 돌아갈 버튼이 없다. 닫히면 화면 제목으로 포커스를 돌려준다. */
-function afterInitial() {
-  if (!initial.open.value) void nextTick(() => pageTitle.value?.focus())
-}
+/** 저절로 뜬 시트라 돌아갈 버튼이 없다. 닫히면(다른 방으로 옮겨 닫혀도) 화면 제목으로 포커스를 돌려준다. */
+watch(initial.open, (now) => {
+  if (!now) void nextTick(() => pageTitle.value?.focus())
+})
 function closeInitial() {
   initial.close()
-  afterInitial()
 }
 async function chooseInitial(catalogItemIds: number[]) {
   if (await initial.choose(catalogItemIds)) void reload()
-  afterInitial()
 }
 
 /** 누른 값을 반영한 내 짐. 진행률과 목록은 이 값으로 그린다. */

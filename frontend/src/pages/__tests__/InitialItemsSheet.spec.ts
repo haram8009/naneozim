@@ -77,6 +77,103 @@ async function openSheetAtHome() {
 }
 
 describe('참여 직후 개인 짐 시트', () => {
+  it('내 짐에서 다른 방으로 옮기면 앞 방의 시트를 닫고 새 방의 고를 짐을 묻는다', async () => {
+    const asked: string[] = []
+    server.use(
+      http.get('*/api/trips/:tripId/me/initial-items', ({ params }) => {
+        asked.push(String(params.tripId))
+        return HttpResponse.json(
+          params.tripId === 'tokyoTrip_42'
+            ? mockInitialItems
+            : ({ pending: false, items: [] } satisfies InitialItemsResponse),
+        )
+      }),
+    )
+    const { router, w } = await mountApp()
+    await router.push('/trips/tokyoTrip_42/my-items')
+    await router.isReady()
+    await vi.waitFor(() => expect(sheet(w).exists()).toBe(true))
+    await router.push('/trips/osakaTrip_43/my-items')
+    await vi.waitFor(() => expect(asked).toEqual(['tokyoTrip_42', 'osakaTrip_43']))
+    await flushPromises()
+    expect(sheet(w).exists()).toBe(false)
+  })
+
+  it('시트가 열린 채 고를 짐이 없는 방으로 옮기면 화면 제목으로 포커스를 돌려준다', async () => {
+    server.use(
+      http.get('*/api/trips/:tripId/me/initial-items', ({ params }) =>
+        HttpResponse.json(
+          params.tripId === 'tokyoTrip_42'
+            ? mockInitialItems
+            : ({ pending: false, items: [] } satisfies InitialItemsResponse),
+        ),
+      ),
+    )
+    const { router, w } = await mountApp()
+    await router.push('/trips/tokyoTrip_42/my-items')
+    await router.isReady()
+    await vi.waitFor(() => expect(sheet(w).exists()).toBe(true))
+    await router.push('/trips/osakaTrip_43/my-items')
+    await vi.waitFor(() => expect(sheet(w).exists()).toBe(false))
+    await vi.waitFor(() => expect(document.activeElement?.textContent).toBe('내 짐'))
+  })
+
+  it('고른 짐을 보내는 중 다른 방으로 옮기면 앞 방의 거절 문구를 띄우지 않는다', async () => {
+    server.use(
+      http.get('*/api/trips/:tripId/me/initial-items', ({ params }) =>
+        HttpResponse.json(
+          params.tripId === 'tokyoTrip_42'
+            ? mockInitialItems
+            : ({ pending: false, items: [] } satisfies InitialItemsResponse),
+        ),
+      ),
+      http.post('*/api/trips/:tripId/me/initial-items', async () => {
+        await delay(100)
+        return HttpResponse.json(
+          { code: 'INVALID_INPUT', message: '고를 수 없는 짐이 있어요.' } satisfies ErrorResponse,
+          { status: 400 },
+        )
+      }),
+    )
+    const { router, w } = await mountApp()
+    await router.push('/trips/tokyoTrip_42/my-items')
+    await router.isReady()
+    await vi.waitFor(() => expect(sheet(w).exists()).toBe(true))
+    await button(w, '선택한 짐으로 설정')!.trigger('click')
+    await router.push('/trips/osakaTrip_43/my-items')
+    await new Promise((resolve) => setTimeout(resolve, 250))
+    await flushPromises()
+    expect(w.get('[role="status"]').text()).toBe('')
+  })
+
+  it('고른 짐을 보내는 중 다른 방으로 옮기면 앞 방의 성공 응답이 새 방의 시트를 닫지 않는다', async () => {
+    server.use(
+      http.get('*/api/trips/:tripId/me/initial-items', () => HttpResponse.json(mockInitialItems)),
+      http.post('*/api/trips/:tripId/me/initial-items', async () => {
+        await delay(100)
+        return new HttpResponse(null, { status: 204 })
+      }),
+    )
+    const { router, w } = await mountApp()
+    await router.push('/trips/tokyoTrip_42/my-items')
+    await router.isReady()
+    await vi.waitFor(() => expect(sheet(w).exists()).toBe(true))
+    await button(w, '선택한 짐으로 설정')!.trigger('click')
+    await router.push('/trips/osakaTrip_43/my-items')
+    await vi.waitFor(() => expect(sheet(w).exists()).toBe(true))
+    expect(button(w, '선택한 짐으로 설정')!.attributes('disabled')).toBeUndefined()
+    await new Promise((resolve) => setTimeout(resolve, 250))
+    await flushPromises()
+    expect(sheet(w).exists()).toBe(true)
+  })
+
+  it('홈에서 시트가 열린 채 다른 방 홈으로 옮기면 화면 제목으로 포커스를 돌려준다', async () => {
+    const { router, w } = await openSheetAtHome()
+    await router.push('/trips/osakaTrip_43')
+    await vi.waitFor(() => expect(sheet(w).exists()).toBe(false))
+    await vi.waitFor(() => expect(document.activeElement?.textContent).toBe('여행방 홈'))
+  })
+
   it('참여하거나 방을 만든 직후 홈에 시트를 띄우고 추천 짐, 늘 챙기는 짐 두 칸을 보인다', async () => {
     const { w } = await openSheetAtHome()
     const text = sheet(w).text()
@@ -207,7 +304,6 @@ describe('참여 직후 개인 짐 시트', () => {
   })
 
   it('방을 만든 직후 홈에서 방장에게도 시트를 띄운다', async () => {
-    vi.stubEnv('VITE_INITIAL_ITEMS', 'true')
     serve()
     const { router, w } = await mountApp()
     window.sessionStorage.setItem(
