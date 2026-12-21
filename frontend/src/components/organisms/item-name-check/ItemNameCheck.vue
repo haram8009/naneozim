@@ -72,8 +72,15 @@ function change() {
 
 function confirm({ candidate, rename }: { candidate: CatalogCandidate | null; rename: boolean }) {
   sheet.value = null
+  // 이름을 바꾸면 이름 확인이 사라지므로 포커스를 이름 칸으로 돌려준다. 이름 칸은 이 표시를 감싼 칸에 있다.
+  // 시트도 이 안에 그려지므로 시트 밖의 입력만 찾는다.
+  const outside = (el: Element) =>
+    [...el.querySelectorAll('input')].find((i) => !i.closest('[role="dialog"]'))
+  let field = notice.value?.$el.parentElement
+  while (field && !outside(field)) field = field.parentElement
   emit('choose', candidate, rename)
   notFound.value = !candidate
+  if (candidate && rename) void nextTick(() => (field && outside(field))?.focus())
 }
 </script>
 

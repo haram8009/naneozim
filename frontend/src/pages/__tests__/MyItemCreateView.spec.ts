@@ -493,6 +493,9 @@ describe('내 짐 추가 · 이름 확인', () => {
     await dialog(wrapper).get('input[type="checkbox"]').setValue(true)
     await press(wrapper, '이 품목으로 확인')
     expect(field(wrapper, '무엇을 챙기나요?').element.value).toBe('보조배터리')
+    // 먼저 고른 품목과 같은 이름이라 미리보기를 다시 받지 않아도 예상 무게를 채우고, 포커스는 이름 칸으로 돌아간다.
+    await vi.waitFor(() => expect(field(wrapper, '무게 (1개) kg').element.value).toBe('0.2'))
+    expect(document.activeElement).toBe(field(wrapper, '무엇을 챙기나요?').element)
     await vi.waitFor(() => expect(notice(wrapper).text()).toContain('위탁 수하물에 넣을 수 없어요'))
     expect(wrapper.text()).not.toContain('확인 필요')
   })

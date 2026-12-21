@@ -118,13 +118,15 @@ export function useItemFormCarriage(
   const estimated = computed(
     () => estimatedG.value !== null && gramsFromKgInput(form.value.weightKg) === estimatedG.value,
   )
-  watch(preview, (next) => {
-    // 고른 품목의 예상 무게는 저장되지 않으므로 칸을 채우지 않는다(log 12/22).
-    if (!next || chosen.value) return
+  function fill(next: CarriagePreview) {
     const empty = form.value.weightKg.trim() === ''
     if (empty ? !fillEmpty() : !estimated.value) return
     estimatedG.value = next.estimatedWeightG
     form.value.weightKg = kgInput(next.estimatedWeightG)
+  }
+  watch(preview, (next) => {
+    // 고른 품목의 예상 무게는 저장되지 않으므로 칸을 채우지 않는다(log 12/22).
+    if (next && !chosen.value) fill(next)
   })
   // 이름을 지우면 그 이름으로 채운 예상 무게도 지운다. 직접 넣은 무게는 남긴다.
   watch(
@@ -135,9 +137,14 @@ export function useItemFormCarriage(
       form.value.weightKg = ''
     },
   )
+  // 이름이 바뀌면 고른 품목을 잊는다. 고른 품목과 같은 이름이면 미리보기를 다시 받지 않으므로 지금 판정으로 무게를 채운다.
   watch(
     () => form.value.name.trim(),
-    () => (chosen.value = null),
+    (name) => {
+      const before = chosen.value
+      chosen.value = null
+      if (before?.name === name && preview.value) fill(preview.value)
+    },
   )
   /**
    * 이름을 바꾸는 데 동의했으면 표준명으로 바꾸고, 아니면 원문을 두고 고른 품목으로 미리 본다.
