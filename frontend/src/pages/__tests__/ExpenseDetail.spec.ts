@@ -193,35 +193,49 @@ describe('지출 상세', () => {
     expect(sent).toEqual([{ version: 0, title: '숙소 수정', amountWon: 880000 }])
   })
 
-  it('NT93 원래 있던 나간 분담자를 남긴 채 다른 사람을 빼고 저장한다', async () => {
+  it('NT93 원래 있던 나간 분담자를 남긴 채 다른 사람을 더해 저장한다', async () => {
+    const sent = updateIs()
+    const base = mockExpenses()
+    const { w } = await open(
+      (id) => ({ ...mockExpense(id)!, payerMemberId: 4, shareMemberIds: [1, 2, 4] }),
+      undefined,
+      { ...base, members: base.members.map((m) => ({ ...m, left: m.memberId === 4 })) },
+    )
+    await row(w, '숙소 3박').trigger('click')
+    await flushPromises()
+    const shares = dialog(w, '지출 상세')!.findAll('fieldset')[1]!
+    await shares.get<HTMLInputElement>('input[value="3"]').setValue(true)
+    expect(shares.text()).toContain('나눌 사람 · 4명, 1명당 220,000원')
+    expect(w.text()).not.toContain('나간 멤버를 제외해 주세요')
+    await button(w, '저장').trigger('click')
+    await flushPromises()
+    expect(sent[0]?.shareMemberIds).toEqual([1, 2, 4, 3])
+    expect(sent[0]).not.toHaveProperty('payerMemberId')
+  })
+
+  it('원래 있던 나간 분담자를 남긴 채 다른 사람을 빼고 저장한다', async () => {
     const sent = updateIs()
     const w = await openWithLeftMember(true)
     const shares = dialog(w, '지출 상세')!.findAll('fieldset')[1]!
     await shares.get<HTMLInputElement>('input[value="2"]').setValue(false)
-    expect(w.text()).not.toContain('나간 멤버')
     expect(button(w, '저장').attributes('disabled')).toBeUndefined()
     await button(w, '저장').trigger('click')
     await flushPromises()
     expect(sent[0]?.shareMemberIds).toEqual([1, 3, 4])
-    expect(sent[0]).not.toHaveProperty('payerMemberId')
   })
 
-  it('원래 있던 나간 분담자는 뺀 뒤에도 나감 표시와 함께 남아 다시 넣을 수 있다', async () => {
+  it('나간 분담자는 뺄 수만 있고, 빼면 칩이 사라진다', async () => {
     const sent = updateIs()
     const w = await openWithLeftMember(true)
     const shares = dialog(w, '지출 상세')!.findAll('fieldset')[1]!
     await shares.get<HTMLInputElement>('input[value="4"]').setValue(false)
-    expect(chosen(w, 1)).not.toContain('준호 나감')
-    expect(shares.text()).toContain('준호 나감')
-    await shares.get<HTMLInputElement>('input[value="4"]').setValue(true)
-    expect(chosen(w, 1)).toContain('준호 나감')
-    await shares.get<HTMLInputElement>('input[value="4"]').setValue(false)
+    expect(shares.findAll('label').map((l) => l.text().trim())).toEqual(['시온', '하람', '민지'])
     await button(w, '저장').trigger('click')
     await flushPromises()
     expect(sent[0]?.shareMemberIds).toEqual([1, 2, 3])
   })
 
-  it('NT94 수정 중 새로 넣은 분담자가 나가면 안내하고 저장을 막는다', async () => {
+  it('수정 중 새로 넣은 분담자가 나가면 안내하고 저장을 막는다', async () => {
     const { w, next } = await open((id) => ({ ...mockExpense(id)!, shareMemberIds: [1, 2, 3] }))
     await row(w, '숙소 3박').trigger('click')
     await flushPromises()
@@ -232,7 +246,7 @@ describe('지출 상세', () => {
     document.dispatchEvent(new Event('visibilitychange'))
     await flushPromises()
     expect(button(w, '저장').attributes('disabled')).toBeDefined()
-    expect(w.text()).toContain('나간 멤버는 새로 넣을 수 없어요. 제외해 주세요.')
+    expect(w.text()).toContain('나눌 사람 중 나간 멤버를 제외해 주세요.')
   })
 
   it('수정 중 새로 고른 결제자가 나가면 저장 전에 다시 고르게 한다', async () => {

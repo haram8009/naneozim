@@ -93,14 +93,13 @@ function save() {
         v-model="draft"
         :members="members"
         :readonly="!expense.canEdit"
-        :original="expense"
         @blocked="flash()"
       />
       <p v-if="invalidPayer" role="alert" class="mt-2 text-14 text-danger">
         결제자를 다시 선택해 주세요.
       </p>
       <p v-if="invalidShares" role="alert" class="mt-2 text-14 text-danger">
-        나간 멤버는 새로 넣을 수 없어요. 제외해 주세요.
+        나눌 사람 중 나간 멤버를 제외해 주세요.
       </p>
       <p
         v-if="!expense.canEdit"

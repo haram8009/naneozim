@@ -65,15 +65,6 @@ export const ReadonlyShareMembers = story({
   readonly: true,
 })
 
-/** 지출을 고칠 때 원래 있던 나간 멤버: 빼도 '나감'과 함께 남아 다시 넣을 수 있다(S22, log 12/21) */
-export const KeptLeftMember = story({
-  legend: '나눌 사람',
-  summary: '3명, 1명당 10,000원',
-  members: four.map((m) => (m.memberId === 4 ? { ...m, left: true } : m)),
-  modelValue: [1, 2, 3],
-  kept: [1, 2, 3, 4],
-})
-
 /** 나눌 사람이 한 명만 남음: 그 칩은 뺄 수 없다(log 12/13) */
 export const LastShareMember = story({
   legend: '나눌 사람',

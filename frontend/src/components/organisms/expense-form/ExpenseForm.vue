@@ -25,8 +25,6 @@ const props = defineProps<{
   })[]
   readonly?: boolean
   fixedTitle?: string
-  /** 고치는 지출의 원래 결제자·나눌 사람. 나갔어도 칩을 남겨 다시 고를 수 있다(S22, log 12/21). */
-  original?: Pick<ExpenseDraft, 'payerMemberId' | 'shareMemberIds'>
 }>()
 const draft = defineModel<ExpenseDraft>({ required: true })
 const emit = defineEmits<{ blocked: [] }>()
@@ -204,7 +202,6 @@ function blockedKey(event: KeyboardEvent) {
       legend="누가 냈나요?"
       :members="members"
       :readonly="readonly"
-      :kept="original ? [original.payerMemberId] : undefined"
       @blocked="emit('blocked')"
     />
     <MemberChips
@@ -213,7 +210,6 @@ function blockedKey(event: KeyboardEvent) {
       :summary="summary"
       :members="members"
       :readonly="readonly"
-      :kept="original?.shareMemberIds"
       @blocked="emit('blocked')"
     />
     <p v-if="removed" role="status" class="text-14 text-muted">
