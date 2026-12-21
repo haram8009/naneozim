@@ -4,15 +4,22 @@ import com.naneozim.common.error.ApiException;
 import com.naneozim.common.error.ErrorCode;
 import com.naneozim.invite.application.InviteIssuer;
 import com.naneozim.item.application.DefaultItemList;
+import com.naneozim.item.application.DefaultItemList.ChosenItem;
 import com.naneozim.member.domain.Member;
 import com.naneozim.member.domain.MemberRepository;
+import com.naneozim.recommendation.application.InitialPacking;
+import com.naneozim.recommendation.application.InitialPacking.Replay;
 import com.naneozim.trip.application.TripInputRules;
 import com.naneozim.trip.domain.Trip;
 import com.naneozim.trip.domain.TripRepository;
+import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** 여행방 만들기(S1). 방, 방장, 초대, 기본 목록을 한 트랜잭션에서 만든다(api.md POST /trips, ADR 0007 onboarding). */
+/**
+ * 여행방 만들기(S1). 방, 방장, 초대, 처음 짐을 한 트랜잭션에서 만든다(api.md POST /trips, ADR 0007 onboarding). 처음 짐을 골랐으면
+ * 고른 공용·필수 짐과 추천 상태를, 아니면 기본 목록 전부를 만든다.
+ */
 @Service
 public class TripCreation {
 
@@ -20,16 +27,19 @@ public class TripCreation {
   private final MemberRepository members;
   private final InviteIssuer invites;
   private final DefaultItemList defaults;
+  private final InitialPacking initialPacking;
 
   TripCreation(
       TripRepository trips,
       MemberRepository members,
       InviteIssuer invites,
-      DefaultItemList defaults) {
+      DefaultItemList defaults,
+      InitialPacking initialPacking) {
     this.trips = trips;
     this.members = members;
     this.invites = invites;
     this.defaults = defaults;
+    this.initialPacking = initialPacking;
   }
 
   /** 만든 방의 ID. */
@@ -41,17 +51,38 @@ public class TripCreation {
       throw ApiException.withMessage(ErrorCode.INVALID_INPUT, "이름은 1~10자로 써 주세요.");
     }
     TripInputRules.dates(input.startDate(), input.endDate());
+    // 고른 짐은 방을 만들기 전에 검사한다. 저장된 결과로만 다시 만들고 AI는 부르지 않는다(api.md POST /trips 덧붙임)
+    Replay replay = null;
+    List<ChosenItem> chosen = null;
+    if (input.initialCatalogItemIds() != null) {
+      replay =
+          initialPacking.replay(destination, input.route(), input.startDate(), input.endDate());
+      chosen =
+          replay.pick(input.initialCatalogItemIds()).stream()
+              .map(line -> new ChosenItem(line.catalogItemId(), line.category(), line.quantity()))
+              .toList();
+    }
 
     // trip(방장 없이) → 방장 member → host_member_id 순서(data-model trip)
     Trip trip =
         trips.save(new Trip(destination, input.route(), input.startDate(), input.endDate()));
-    Member host = members.save(new Member(trip.getId(), userId, hostName));
+    Member host = new Member(trip.getId(), userId, hostName);
+    if (replay != null) {
+      // 방장도 방을 만든 뒤 개인 짐을 고른다(log 12/21 처음 짐 고르기 API)
+      host.awaitInitialItems();
+    }
+    host = members.save(host);
     trip.assignHost(host.getId());
     // 기본 목록은 SQL로 trip 행을 읽으므로 먼저 넣는다
     trips.flush();
 
     invites.issue(trip.getId());
-    defaults.createForTrip(trip.getId(), host.getId());
+    if (replay == null) {
+      defaults.createForTrip(trip.getId(), host.getId());
+    } else {
+      defaults.createChosenForTrip(trip.getId(), host.getId(), chosen);
+      initialPacking.record(trip.getId(), replay);
+    }
     return trip.getId();
   }
 }
