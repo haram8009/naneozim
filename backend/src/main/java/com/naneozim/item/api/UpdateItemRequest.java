@@ -19,7 +19,8 @@ public record UpdateItemRequest(
     Boolean visible,
     Boolean needsPurchase,
     ItemCategory category,
-    AssigneeChange assigneeMemberId) {
+    AssigneeChange assigneeMemberId,
+    Long catalogItemId) {
 
   ItemChange toChange() {
     return new ItemChange(
@@ -32,6 +33,7 @@ public record UpdateItemRequest(
         needsPurchase,
         category,
         assigneeMemberId != null,
-        assigneeMemberId == null ? null : assigneeMemberId.memberId());
+        assigneeMemberId == null ? null : assigneeMemberId.memberId(),
+        catalogItemId);
   }
 }

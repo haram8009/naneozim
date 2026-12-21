@@ -40,6 +40,7 @@ public class ItemUpdater {
   private final EntityManager em;
   private final PackingDefaults defaults;
   private final PurchaseExpenses purchases;
+  private final CatalogChoices choices;
 
   ItemUpdater(
       ItemRepository items,
@@ -50,7 +51,8 @@ public class ItemUpdater {
       JdbcClient jdbc,
       EntityManager em,
       PackingDefaults defaults,
-      PurchaseExpenses purchases) {
+      PurchaseExpenses purchases,
+      CatalogChoices choices) {
     this.items = items;
     this.states = states;
     this.requiredStates = requiredStates;
@@ -60,6 +62,7 @@ public class ItemUpdater {
     this.em = em;
     this.defaults = defaults;
     this.purchases = purchases;
+    this.choices = choices;
   }
 
   @Transactional
@@ -67,7 +70,10 @@ public class ItemUpdater {
       long tripId, long userId, long itemId, ItemChange in, Function<OwnItem, Record> view) {
     long me = membership.requireMemberId(tripId, userId);
     boolean recategorize = in.category() != null;
-    if (recategorize || in.name() != null) {
+    // 고른 품목은 잠그기 전에 찾고, 사전에 없으면 짐을 찾은 뒤(남의 개인 짐은 404 먼저) 400으로 던진다
+    boolean choosing = in.catalogItemId() != null;
+    Optional<CatalogMatch> chosen = choosing ? choices.find(in.catalogItemId()) : Optional.empty();
+    if (recategorize || in.name() != null || choosing) {
       // 분류 바꾸기는 값 행을 만들거나 지우고, 필수 짐 이름 바꾸기는 모든 값 행의 예상 무게를 바꾼다. 참여·필수 짐 추가와 같은
       // 순서가 되도록 trip 행부터 잠근다. 잠그지 않으면 같은 때 참여한 멤버의 값 행에 옛 품목의 무게가 남는다
       requiredStates.lockTrip(tripId);
@@ -83,6 +89,9 @@ public class ItemUpdater {
             .findVisible(itemId, tripId, me)
             .orElseThrow(() -> ApiException.of(ErrorCode.ITEM_NOT_FOUND));
     validate(item.getCategory(), in);
+    if (choosing && chosen.isEmpty()) {
+      throw CatalogChoices.unknown();
+    }
     // 지금 담당자를 그대로 보내면 바꾸지 않으니 나간 멤버여도 다른 필드는 고칠 수 있다
     boolean reassign =
         item instanceof SharedItem shared
@@ -97,14 +106,16 @@ public class ItemUpdater {
       throw ApiException.conflict(ErrorCode.ITEM_VERSION_CONFLICT, view.apply(own(item, me)));
     }
     String oldName = item.getName();
+    Long oldCatalogId = item.getCatalogItemId();
     if (recategorize && in.category() != item.getCategory()) {
       if (in.category() == ItemCategory.REQUIRED) {
         defaults.releaseAll(tripId);
       }
       item = recategorize(item, me, in.category());
     }
-    if (in.name() != null) {
-      rename(item, ItemService.validName(in.name()));
+    if (in.name() != null || chosen.isPresent()) {
+      String name = in.name() == null ? item.getName() : ItemService.validName(in.name());
+      rename(item, name, chosen);
     }
     if (item instanceof SharedItem shared) {
       shared.changeValues(change(shared.getValues(), in));
@@ -118,7 +129,9 @@ public class ItemUpdater {
         shared.assign(assignee, defaults.location(assignee, shared.getCatalogItemId()));
       }
     } else if (item instanceof PersonalItem personal) {
-      if (changesBag(personal.getValues(), in) || !oldName.equals(item.getName())) {
+      if (changesBag(personal.getValues(), in)
+          || !oldName.equals(item.getName())
+          || !Objects.equals(oldCatalogId, item.getCatalogItemId())) {
         defaults.release(me);
       }
       personal.changeValues(change(personal.getValues(), in));
@@ -133,6 +146,10 @@ public class ItemUpdater {
       mine.changeValues(change(mine.getValues(), in));
     }
     items.flush();
+    // 지금과 같은 품목을 다시 보낸 것은 선택으로 세지 않는다
+    if (chosen.isPresent() && !Objects.equals(oldCatalogId, item.getCatalogItemId())) {
+      choices.countAfterCommit("update");
+    }
     return own(item, me);
   }
 
@@ -155,12 +172,17 @@ public class ItemUpdater {
     return values.with(in.quantity(), in.weightG(), in.location());
   }
 
-  /** 이름이 바뀌면 품목을 다시 찾고, 직접 넣지 않은 무게를 새 품목의 예상 무게로 바꾼다. 필수 짐은 모든 멤버의 값에 같은 규칙. */
-  private void rename(Item item, String name) {
-    if (name.equals(item.getName())) {
+  /**
+   * 이름이 바뀌면 품목을 다시 찾고, 직접 넣지 않은 무게를 새 품목의 예상 무게로 바꾼다. 이름 확인에서 고른 품목이 있으면 이름으로 찾지 않고 그 품목으로 정한다(log
+   * 12/22). 필수 짐은 모든 멤버의 값에 같은 규칙.
+   */
+  private void rename(Item item, String name, Optional<CatalogMatch> chosen) {
+    boolean sameItem =
+        chosen.map(c -> Objects.equals(c.catalogItemId(), item.getCatalogItemId())).orElse(true);
+    if (name.equals(item.getName()) && sameItem) {
       return;
     }
-    Optional<CatalogMatch> match = catalog.match(name);
+    Optional<CatalogMatch> match = chosen.isPresent() ? chosen : catalog.match(name);
     Integer estimate = match.map(CatalogMatch::defaultWeightG).orElse(null);
     item.rename(name, match.map(CatalogMatch::catalogItemId).orElse(null));
     if (item instanceof SharedItem shared) {
