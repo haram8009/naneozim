@@ -64,4 +64,22 @@ public interface MemberRepository extends JpaRepository<Member, Long> {
   List<Long> lockActiveAll(long tripId, Collection<Long> ids);
 
   boolean existsByIdAndTripIdAndLeftAtIsNull(long id, long tripId);
+
+  /** 나가지 않은 멤버 행을 FOR UPDATE로 잠근다. 처음 개인 짐 고르기를 두 번 보내도 차례대로 실행된다. 잠금 순서 trip → member. */
+  @Query(
+      value =
+          "select id from member where trip_id = :tripId and user_id = :userId and left_at is null"
+              + " for update",
+      nativeQuery = true)
+  Optional<Long> lockActiveForUpdate(long tripId, long userId);
+
+  /** 처음 개인 짐을 고른 때를 적는다. 이미 골랐으면 고치지 않고 0을 준다. 엔티티로 쓰면 행 전체를 다시 써서 그 사이 커밋된 확정·이름을 덮는다. */
+  @Modifying
+  @Query(
+      "update Member m set m.initialItemsChosenAt = :chosenAt"
+          + " where m.id = :memberId and m.initialItemsChosenAt is null")
+  int markInitialItemsChosen(long memberId, Instant chosenAt);
+
+  @Query("select m.initialItemsChosenAt is not null from Member m where m.id = :memberId")
+  boolean hasChosenInitialItems(long memberId);
 }

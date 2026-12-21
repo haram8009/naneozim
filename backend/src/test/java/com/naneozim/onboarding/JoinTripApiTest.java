@@ -66,8 +66,8 @@ class JoinTripApiTest {
   }
 
   @Test
-  @DisplayName("NT09 이름을 넣어 참여하면 멤버가 되고 필수 짐 값과 개인 짐 기본 목록이 생긴다")
-  void 참여하면_멤버와_기본_목록이_생긴다() throws Exception {
+  @DisplayName("NT09 이름을 넣어 참여하면 멤버가 되고 필수 짐 값이 생긴다. 개인 짐은 참여한 뒤 고른다(AI·T)")
+  void 참여하면_멤버와_필수_짐_값이_생긴다() throws Exception {
     Cookie minji = login();
     long memberId = joinedMemberId(join(minji, " 민지 ").andExpect(status().isCreated()));
 
@@ -81,7 +81,14 @@ class JoinTripApiTest {
     assertThat(count("select count(*) from required_item_state where member_id = ?", memberId))
         .isPositive()
         .isEqualTo(count("select count(*) from item where trip_id = ? and category = 'REQUIRED'"));
-    assertThat(personalItems(memberId)).isPositive();
+    assertThat(personalItems(memberId)).isZero();
+    assertThat(
+            jdbc.queryForObject(
+                "select initial_items_chosen_at is null from member where id = ?",
+                Boolean.class,
+                memberId))
+        .as("개인 짐을 고를 차례")
+        .isTrue();
 
     // NT12 이미 멤버면 이름을 검사하지 않고 같은 응답을 200으로 준다
     join(minji, "하람")
@@ -138,8 +145,8 @@ class JoinTripApiTest {
   }
 
   @Test
-  @DisplayName("같은 사람이 같은 링크로 동시에 두 번 참여하면 멤버 하나와 기본 목록 한 벌만 생긴다")
-  void 같은_사람이_동시에_두_번_참여하면_멤버_하나와_기본_목록_한_벌만_생긴다() throws Exception {
+  @DisplayName("같은 사람이 같은 링크로 동시에 두 번 참여하면 멤버 하나와 필수 짐 값 한 벌만 생긴다")
+  void 같은_사람이_동시에_두_번_참여하면_멤버_하나와_필수_짐_값_한_벌만_생긴다() throws Exception {
     Cookie minji = login();
     String[] names = {"민지", "민지2"};
     List<MockHttpServletResponse> responses = joinAtOnce(List.of(minji, minji), names);
@@ -161,8 +168,7 @@ class JoinTripApiTest {
         .isEqualTo(winner);
     assertThat(count("select count(*) from required_item_state where member_id = ?", memberId))
         .isEqualTo(count("select count(*) from item where trip_id = ? and category = 'REQUIRED'"));
-    long once = joinedMemberId(join(login(), "수아").andExpect(status().isCreated()));
-    assertThat(personalItems(memberId)).isPositive().isEqualTo(personalItems(once));
+    assertThat(personalItems(memberId)).isZero();
   }
 
   /** 새 사람마다 이름 하나로 동시에 참여한다. 성공은 상태 코드, 실패는 오류 code. */
@@ -194,11 +200,26 @@ class JoinTripApiTest {
   }
 
   @Test
-  @DisplayName("나간 멤버가 다시 참여하면 같은 멤버 행을 이어 쓰고 개인 짐은 두 벌이 되지 않는다")
+  @DisplayName("나간 멤버가 다시 참여하면 같은 멤버 행을 이어 쓰고 개인 짐과 고른 기록이 그대로다")
   void 나간_멤버는_같은_행으로_다시_참여한다() throws Exception {
     Cookie minji = login();
     long memberId = joinedMemberId(join(minji, "민지"));
+    mvc.perform(
+            post("/trips/{t}/me/initial-items", tripId)
+                .cookie(minji)
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    "{\"catalogItemIds\":[%d]}"
+                        .formatted(
+                            jdbc.queryForObject(
+                                "select id from catalog_item where name = '속옷'", Long.class))))
+        .andExpect(status().isNoContent());
     long personal = personalItems(memberId);
+    assertThat(personal).isEqualTo(1);
+    Object chosenAt =
+        jdbc.queryForObject(
+            "select initial_items_chosen_at from member where id = ?", Object.class, memberId);
     jdbc.update("update member set left_at = now(), confirmed_at = now() where id = ?", memberId);
     // 나간 동안 생긴 필수 짐: 다시 참여하면 값 행이 생긴다
     jdbc.update(
@@ -220,6 +241,10 @@ class JoinTripApiTest {
         .containsEntry("left_at", null)
         .containsEntry("confirmed_at", null);
     assertThat(personalItems(memberId)).isEqualTo(personal);
+    assertThat(
+            jdbc.queryForObject(
+                "select initial_items_chosen_at from member where id = ?", Object.class, memberId))
+        .isEqualTo(chosenAt);
     assertThat(count("select count(*) from required_item_state where member_id = ?", memberId))
         .isEqualTo(count("select count(*) from item where trip_id = ? and category = 'REQUIRED'"));
   }
