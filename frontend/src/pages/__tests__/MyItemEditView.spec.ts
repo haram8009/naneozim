@@ -608,7 +608,11 @@ describe('내 짐 수정 · 예상 무게와 반입 안내', () => {
     server.use(
       http.post('*/api/trips/:tripId/catalog-suggestions', () => {
         sent += 1
-        return HttpResponse.json({ status: 'OFF', candidates: [], keepsDetail: false })
+        return HttpResponse.json({
+          status: 'OFF',
+          candidates: [],
+          keepsDetail: false,
+        } satisfies components['schemas']['CatalogSuggestionResponse'])
       }),
     )
     const { wrapper } = await open()

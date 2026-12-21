@@ -628,6 +628,7 @@ describe('내 짐 추가 · 이름 확인', () => {
     captureSuggest({ status: 'OFF', candidates: [], keepsDetail: false })
     const { wrapper } = await open()
     await unmatched(wrapper, '배터리')
+    expect(wrapper.find('[role="status"] [tabindex]').exists()).toBe(false)
     ;(button(wrapper, '비슷한 품목 찾기').element as HTMLButtonElement).focus()
     await press(wrapper, '비슷한 품목 찾기')
     await vi.waitFor(() =>
