@@ -22,13 +22,18 @@ function readConsent(): boolean {
  * 후보 없음으로 두고 토스트를 띄우지 않는다. 이 기능은 저장·확정을 막지 않아 사용자가 실패를 알 필요가 없다.
  * 로그인 끊김과 멤버가 아닌 여행방만 여행방 화면 규칙대로 처리한다.
  * 요청마다 순번을 올리고, 이름이나 방이 바뀌면 받은 후보와 기다리던 응답을 버린다.
+ * `off`를 넘기면 꺼짐을 거기에 기억한다. 이 컴포저블을 쓰는 표시가 다시 그려져도 꺼짐을 잊지 않게 할 때 쓴다.
  */
-export function useCatalogSuggestion(tripId: Ref<string>, name: () => string) {
+export function useCatalogSuggestion(
+  tripId: Ref<string>,
+  name: () => string,
+  options: { off?: Ref<boolean> } = {},
+) {
   const consented = ref(readConsent())
   const searching = ref(false)
   const result = ref<CatalogSuggestion | null>(null)
   /** 서버가 기능을 꺼 두었으면(OFF) 찾기 링크를 숨긴다. */
-  const off = ref(false)
+  const off = options.off ?? ref(false)
   const handleError = useTripErrorHandler()
   let latest = 0
 

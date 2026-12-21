@@ -153,6 +153,25 @@ describe('useCatalogSuggestion', () => {
     scope.stop()
   })
 
+  it('넘긴 off에 꺼짐을 기억해 다시 만들어도 꺼진 채로 둔다', async () => {
+    respond({ status: 'OFF', candidates: [], keepsDetail: false })
+    const off = ref(false)
+    const scope = effectScope()
+    const first = scope.run(() =>
+      useCatalogSuggestion(ref('okinawaTrip_7'), () => '배터리', { off }),
+    )!
+    first.consent()
+    await first.search()
+    scope.stop()
+    expect(off.value).toBe(true)
+    const again = effectScope()
+    const second = again.run(() =>
+      useCatalogSuggestion(ref('okinawaTrip_7'), () => '배터리팩', { off }),
+    )!
+    expect(second.off.value).toBe(true)
+    again.stop()
+  })
+
   it('다른 여행방으로 바뀌면 꺼짐을 잊는다', async () => {
     respond({ status: 'OFF', candidates: [], keepsDetail: false })
     const { tripId, consent, search, off, scope } = start()

@@ -45,14 +45,11 @@ const confirmingDelete = ref(false)
 const checkingName = ref(false)
 const sheetOpen = computed(() => confirmingDelete.value || checkingName.value)
 const deleteButton = useTemplateRef('delete-button')
-const { estimatedG, estimated, notice, chosen, nameCheck, choose } = useItemFormCarriage(
-  tripId,
-  form,
-  {
+const { estimatedG, estimated, notice, chosen, nameCheck, choose, catalogOff } =
+  useItemFormCarriage(tripId, form, {
     excludeItemId: () => item.value?.id,
     fillEmpty: () => item.value?.weightEstimated === true,
-  },
-)
+  })
 
 // 시트가 닫히면 포커스를 짐 삭제 버튼으로 돌려준다.
 watch(confirmingDelete, (open) => {
@@ -193,6 +190,7 @@ const deleteBody = computed(() =>
           <ItemNameCheck
             v-if="nameCheck"
             v-model:open="checkingName"
+            v-model:off="catalogOff"
             :trip-id="tripId"
             :name="form.name"
             :state="nameCheck"
