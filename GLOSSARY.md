@@ -33,8 +33,8 @@ _Avoid_: 게스트, 방문자
 ## 여행방
 
 **여행방**:
-한 번의 여행을 함께 준비하는 공간. 줄여서 '방'이라고 해도 된다.
-_English_: `Trip`
+한 번의 여행을 함께 준비하는 공간. 줄여서 '방'이라고 해도 된다. 주소와 API에는 DB 순번이 아닌 공개 ID(무작위 12자)로 나온다([ADR 0009](docs/decisions/adr/0009-trip-public-id.md)).
+_English_: `Trip`, `publicId`
 _Avoid_: 트립, 룸, 그룹
 
 **여행 정보**:

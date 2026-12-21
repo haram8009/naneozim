@@ -17,5 +17,6 @@
 
 - 명세의 경로 `{tripId}`와 방 ID를 내보내는 응답 필드(`CreateTripResponse.tripId`, `JoinTripResponse.tripId`, `MeResponse.lastTripId`, `InvitePreviewResponse`·`InviteMembersResponse.joinedTripId`, `TripSummary.id`)가 string이 된다. 프론트와 함께 배포해야 하는 깨지는 변경이다.
 - 실제 사용자가 거의 없을 때 바꾸므로 숫자 ID를 한동안 같이 받지 않고, 이미 퍼진 숫자 주소는 돌려보내지 않고 404다.
+- 공개 ID가 겹치면 다시 뽑지 않으므로 그 방 만들기는 UNIQUE 위반으로 500 `INTERNAL_ERROR`가 되고, 사용자가 다시 누르면 새 ID로 만들어진다. 확률이 약 1e-10이라 받아들인다.
 - 짐·지출·멤버 ID는 여전히 서비스 전체 순번이다. 방 안에서만 쓰이고 방 ID와 함께 찾으므로 이번에는 바꾸지 않는다.
 - 모든 여행방 요청이 공개 ID로 방을 한 번 찾는다. 멤버 확인과 같은 쿼리(`trip`·`member` 조인, `public_id` UNIQUE 인덱스)라 요청당 쿼리 수는 그대로다.
