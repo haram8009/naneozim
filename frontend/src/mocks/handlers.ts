@@ -399,6 +399,19 @@ export const handlers = [
       : expenseNotFound(),
   ),
   // 다른 멤버의 짐: 홈의 멤버가 아니면(나간 멤버 등) 404 NOT_FOUND(log 12/11 '다른 멤버의 짐 · 없는 멤버').
+  // 이름 고치기: 보낸 이름으로 고친 것처럼 돌려준다. 홈 예시는 그대로다.
+  http.patch<{ tripId: string; memberId: string }, components['schemas']['RenameMemberRequest']>(
+    '*/api/trips/:tripId/members/:memberId',
+    async ({ params, request }) =>
+      HttpResponse.json({
+        memberId: Number(params.memberId),
+        name: (await request.json()).name,
+      } satisfies components['schemas']['MemberNameResponse']),
+  ),
+  http.delete(
+    '*/api/trips/:tripId/members/:memberId',
+    () => new HttpResponse(null, { status: 204 }),
+  ),
   http.get('*/api/trips/:tripId/members/:memberId/items', ({ params }) => {
     const tripId = Number(params.tripId)
     const memberId = Number(params.memberId)

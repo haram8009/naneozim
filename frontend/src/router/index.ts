@@ -57,6 +57,18 @@ export function createAppRouter(history: RouterHistory) {
         ],
       },
       {
+        path: '/trips/:tripId(\\d+)/manage',
+        name: 'trip-manage',
+        meta: { title: '여행방 관리' },
+        component: () => import('@/pages/TripManageView.vue'),
+      },
+      {
+        // 여행방 관리에서 가는, 아직 화면이 없는 곳. 제목은 화면이 정한다.
+        path: '/trips/:tripId(\\d+)/manage/:section(trip|trips|account)',
+        name: 'trip-coming-soon',
+        component: () => import('@/pages/ComingSoonView.vue'),
+      },
+      {
         path: '/trips/:tripId(\\d+)/my-items/new',
         name: 'my-item-create',
         meta: { title: '짐 추가' },
