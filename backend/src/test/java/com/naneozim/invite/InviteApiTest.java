@@ -44,10 +44,15 @@ class InviteApiTest {
   void setUp() throws Exception {
     fixtures = new TripFixtures(jdbc);
     host = Sessions.login(mvc, KAKAO_IDS.incrementAndGet());
+    tripId = createTrip(host);
+    token = inviteToken(tripId);
+  }
+
+  private long createTrip(Cookie user) throws Exception {
     String created =
         mvc.perform(
                 post("/trips")
-                    .cookie(host)
+                    .cookie(user)
                     .with(csrf())
                     .contentType(MediaType.APPLICATION_JSON)
                     .content(
@@ -60,8 +65,11 @@ class InviteApiTest {
             .andReturn()
             .getResponse()
             .getContentAsString();
-    tripId = ((Number) JsonPath.read(created, "$.tripId")).longValue();
-    token = jdbc.queryForObject("select token from invite where trip_id = ?", String.class, tripId);
+    return ((Number) JsonPath.read(created, "$.tripId")).longValue();
+  }
+
+  private String inviteToken(long trip) {
+    return jdbc.queryForObject("select token from invite where trip_id = ?", String.class, trip);
   }
 
   @Test
@@ -70,6 +78,10 @@ class InviteApiTest {
     mvc.perform(get("/trips/{tripId}/invite", tripId).cookie(host))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.inviteUrl").value("http://localhost:5173/invites/" + token));
+    // 방 ID가 없다는 것은 InviteIssuer가 tripId 없이 32바이트 무작위 값만 쓰는 구조로 보장한다.
+    // 여기서는 그 결과가 256비트 base64url 형식이고 방마다 다른지만 본다(#273).
+    assertThat(token).matches("[A-Za-z0-9_-]{43}");
+    assertThat(inviteToken(createTrip(host))).isNotEqualTo(token);
   }
 
   @Test
@@ -176,7 +188,6 @@ class InviteApiTest {
     mvc.perform(get("/invites/{token}/members", "nope").cookie(host))
         .andExpect(status().isNotFound())
         .andExpect(jsonPath("$.code").value("INVITE_NOT_FOUND"));
-    assertThat(token).doesNotContain(String.valueOf(tripId));
   }
 
   private void expectInviteNotFound(String value) throws Exception {
