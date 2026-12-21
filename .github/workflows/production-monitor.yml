@@ -1,8 +1,9 @@
 name: production-monitor
 
 on:
+  # 예약은 main의 이 파일이 바뀌어야 다시 등록된다. 예약 실행이 안 생기면 cron 줄을 고쳐 다시 올린다(#330).
   schedule:
-    - cron: '4,14,24,34,44,54 * * * *'
+    - cron: '7,17,27,37,47,57 * * * *'
   workflow_dispatch:
     inputs:
       test_discord:
