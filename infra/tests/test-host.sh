@@ -101,4 +101,36 @@ if grep -rqE 'ocid1\.|User=[a-z]|/home/' "$host/systemd"; then exit 1; fi
 grep -qx 'User=@DEPLOY_USER@' "$host/systemd/naneozim-postgres-backup.service"
 grep -qx 'EnvironmentFile=@DEPLOY_HOME@/naneozim/.env' "$host/systemd/naneozim-postgres-backup.service"
 
+# 7. 공백이 있는 SSH 제한을 전체 허용으로 해석하지 않는다.
+printf '  SSH_ALLOW_CIDR = "192.0.2.0/24"  \n' >> "$work/.env"
+[[ $(env_value SSH_ALLOW_CIDR "$work/.env") == 192.0.2.0/24 ]]
+if (env_value SSH_ALLOW_CIDR "$work/missing.env") 2>/dev/null; then exit 1; fi
+printf 'SSH_ALLOW_CIDR: 192.0.2.0/24\n' >> "$work/.env"
+if (env_value SSH_ALLOW_CIDR "$work/.env") 2>/dev/null; then exit 1; fi
+
+# 8. 호출자가 변경 없음(1)을 무시하더라도 복사 오류는 실행을 중단한다.
+if (install() { return 1; }; put "$work/.env" "$work/dst" 600 "$(id -un)" || true) > "$work/put.log" 2>&1; then
+  exit 1
+fi
+if grep -q '바꿈:' "$work/put.log"; then exit 1; fi
+
+# 9. Caddy reload가 실패하면 같은 설정으로 재시도하고 성공 뒤에는 건너뛴다.
+(
+  caddy() { return 0; }
+  put() {
+    cmp -s "$1" "$work/Caddyfile" && return 1
+    cp "$1" "$work/Caddyfile"
+  }
+  systemctl() {
+    [[ $1 == reload ]] || return 0
+    echo reload >> "$work/reloads"
+    [[ -f $work/ready ]]
+  }
+  if (install_caddy "$work/Caddyfile") 2>/dev/null; then exit 1; fi
+  touch "$work/ready"
+  install_caddy "$work/Caddyfile"
+  install_caddy "$work/Caddyfile"
+  [[ $(wc -l < "$work/reloads") -eq 2 ]]
+)
+
 echo 'Host iptables rendering and merge, .env parsing, backup upload settings passed.'

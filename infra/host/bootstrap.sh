@@ -19,9 +19,14 @@ changed() { changes+=("$1"); say "바꿈: $1"; }
 # .env에서 KEY의 마지막 값을 읽는다. 감싼 따옴표는 벗긴다. 파일을 셸로 실행하지 않는다.
 env_value() {
   local line
-  line=$(grep -E "^$1=" "$2" 2>/dev/null | tail -n 1) || true
-  line=${line#*=}
-  line=${line%$'\r'}
+  line=$(awk -v key="$1" '
+    { sub(/^[[:space:]]*/, ""); sub(/^export[[:space:]]+/, "") }
+    $0 ~ ("^" key "([^[:alnum:]_]|$)") {
+      if (!sub("^" key "[[:space:]]*=[[:space:]]*", "")) exit 2
+      sub(/[[:space:]]*$/, "")
+      value = $0
+    }
+    END { print value }' "$2") || die "$2에서 $1 값을 읽지 못했다"
   if [[ $line == \"*\" || $line == \'*\' ]]; then line=${line:1:${#line}-2}; fi
   printf '%s' "$line"
 }
@@ -55,11 +60,11 @@ merge_rules_v4() {
 # 파일이 내용·권한·주인까지 같으면 1(바꾸지 않음), 다르면 설치하고 0
 put() {
   local src=$1 dst=$2 mode=$3 owner=$4 group
-  group=$(id -gn "$owner")
+  group=$(id -gn "$owner") || die "그룹 조회 실패: $owner"
   if [[ -f $dst ]] && cmp -s "$src" "$dst" && [[ $(stat -c '%a %U:%G' "$dst") == "$mode $owner:$group" ]]; then
     return 1
   fi
-  install -m "$mode" -o "$owner" -g "$group" "$src" "$dst"
+  install -m "$mode" -o "$owner" -g "$group" "$src" "$dst" || die "설치 실패: $dst"
   changed "$dst"
 }
 
@@ -110,16 +115,20 @@ install_docker() {
 }
 
 install_caddy() {
-  local src="$here/caddy/Caddyfile"
-  if ! cmp -s "$src" /etc/caddy/Caddyfile; then
+  local src="$here/caddy/Caddyfile" dst=${1:-/etc/caddy/Caddyfile}
+  local pending="$dst.reload-pending"
+  if ! cmp -s "$src" "$dst"; then
     # 검사가 root 홈에 파일을 남기지 않게 작업 폴더를 쓴다
     HOME="$work" XDG_DATA_HOME="$work" XDG_CONFIG_HOME="$work" \
       caddy validate --adapter caddyfile --config "$src" >/dev/null 2>&1 \
       || die 'Caddyfile 검사 실패: caddy validate로 확인한다'
   fi
   enable_now caddy
-  if put "$src" /etc/caddy/Caddyfile 644 root; then
-    systemctl reload caddy
+  # 파일이 같아도 이전 실행에서 reload가 실패했다면 다시 적용한다.
+  if put "$src" "$dst" 644 root || [[ -e $pending ]]; then
+    touch "$pending"
+    systemctl reload caddy || die "Caddy 설정 적용 실패"
+    rm -f -- "$pending"
   fi
 }
 
