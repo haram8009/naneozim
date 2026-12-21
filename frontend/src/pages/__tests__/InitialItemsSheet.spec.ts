@@ -77,6 +77,28 @@ async function openSheetAtHome() {
 }
 
 describe('참여 직후 개인 짐 시트', () => {
+  it('내 짐에서 다른 방으로 옮기면 앞 방의 시트를 닫고 새 방의 고를 짐을 묻는다', async () => {
+    const asked: string[] = []
+    server.use(
+      http.get('*/api/trips/:tripId/me/initial-items', ({ params }) => {
+        asked.push(String(params.tripId))
+        return HttpResponse.json(
+          params.tripId === '42'
+            ? mockInitialItems
+            : ({ pending: false, items: [] } satisfies InitialItemsResponse),
+        )
+      }),
+    )
+    const { router, w } = await mountApp()
+    await router.push('/trips/42/my-items')
+    await router.isReady()
+    await vi.waitFor(() => expect(sheet(w).exists()).toBe(true))
+    await router.push('/trips/43/my-items')
+    await vi.waitFor(() => expect(asked).toEqual(['42', '43']))
+    await flushPromises()
+    expect(sheet(w).exists()).toBe(false)
+  })
+
   it('참여하거나 방을 만든 직후 홈에 시트를 띄우고 추천 짐, 늘 챙기는 짐 두 칸을 보인다', async () => {
     const { w } = await openSheetAtHome()
     const text = sheet(w).text()

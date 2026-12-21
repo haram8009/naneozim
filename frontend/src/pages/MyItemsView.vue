@@ -57,9 +57,9 @@ const { shown, toggle } = useItemCheck(tripId, reload)
 const toast = useToastStore()
 const handleError = useTripErrorHandler()
 
-/** 개인 짐을 아직 고르지 않았으면 들어올 때마다 고르는 시트를 띄운다(log 12/21, NT102). */
+/** 개인 짐을 아직 고르지 않았으면 들어올 때마다(다른 방으로 옮길 때도) 고르는 시트를 띄운다(log 12/21, NT102). */
 const initial = useInitialItems(tripId)
-void initial.check()
+watch(tripId, () => void initial.check(), { immediate: true })
 const pageTitle = useTemplateRef('page-title')
 /** 저절로 뜬 시트라 돌아갈 버튼이 없다. 닫히면 화면 제목으로 포커스를 돌려준다. */
 function afterInitial() {

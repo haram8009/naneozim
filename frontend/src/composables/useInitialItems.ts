@@ -1,4 +1,4 @@
-import { onScopeDispose, ref, type Ref } from 'vue'
+import { onScopeDispose, ref, watch, type Ref } from 'vue'
 import { ApiError, api, call } from '@/api/client'
 import type { components } from '@/api/schema'
 import { useToastStore } from '@/stores/useToastStore'
@@ -23,6 +23,12 @@ export function useInitialItems(tripId: Ref<number>, destination?: () => string 
   let latest = 0
   onScopeDispose(() => {
     latest += 1
+  })
+  // 같은 화면에서 다른 방으로 옮기면 앞 방의 시트와 짐을 버린다. 새 방은 화면이 다시 묻는다.
+  watch(tripId, () => {
+    latest += 1
+    open.value = false
+    items.value = []
   })
 
   /** 아직 고르지 않았으면 시트를 연다. 묻다가 실패하면 열지 않는다(화면은 자기 조회로 오류를 보인다). */
