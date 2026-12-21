@@ -35,3 +35,8 @@ export const RuleWithoutSource: Story = {
 
 /** 안내 없음: 낭독기용 자리만 비어 있다 */
 export const Empty: Story = { args: { notice: null } }
+
+/** 이름 확인으로 고른 품목이 이 위치에 금지(Figma 고른 뒤 판정 1314:8051) */
+export const Blocked: Story = {
+  args: { notice: { kind: 'blocked', text: '위탁에는 넣을 수 없어요' } },
+}

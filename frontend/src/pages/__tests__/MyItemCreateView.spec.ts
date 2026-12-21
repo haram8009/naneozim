@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia } from 'pinia'
 import { createMemoryHistory } from 'vue-router'
@@ -7,7 +7,8 @@ import App from '@/App.vue'
 import type { components } from '@/api/schema'
 import { createAppRouter } from '@/router'
 import { PREVIEW_DELAY_MS } from '@/composables/useCarriagePreview'
-import { mockCarriagePreview, mockMyItems } from '@/mocks/handlers'
+import { CONSENT_KEY } from '@/composables/useCatalogSuggestion'
+import { mockCarriagePreview, mockCatalogSuggestion, mockMyItems } from '@/mocks/handlers'
 import { server } from '@/mocks/server'
 import { setStepper, stepperValue } from '@/__tests__/stepper'
 import { goToLogin } from '@/router/goToLogin'
@@ -256,9 +257,10 @@ function capturePreview() {
   return queries
 }
 
-/** 위치 칸 아래 반입 안내. 토스트도 status라 본문 안에서 찾는다. */
+/** 위치 칸 아래 반입 안내. 토스트도 status라 본문 안에서 찾고, 이름 칸 아래 이름 확인보다 뒤에 있다. */
 function notice(w: VueWrapper) {
-  return w.get('main').find('[role="status"]')
+  const all = w.get('main').findAll('[role="status"]')
+  return all[all.length - 1]!
 }
 
 function previewFails(status: number, code: ErrorCode, message: string) {
@@ -322,16 +324,14 @@ describe('내 짐 추가 · 예상 무게와 반입 안내', () => {
     expect(source.attributes('target')).toBe('_blank')
   })
 
-  it('NT28 규칙에 없는 이름은 위치를 고르면 상자 없이 회색 한 줄로 알린다', async () => {
+  it('NT28 규칙에 없는 이름은 회색 한 줄 대신 이름 칸 아래에 확인 필요를 보인다', async () => {
     const { wrapper } = await open()
     await field(wrapper, '무엇을 챙기나요?').setValue('드론 배터리')
     await radio(wrapper, '기내').setValue(true)
     await vi.waitFor(() =>
-      expect(notice(wrapper).text()).toBe(
-        '반입 규칙에 없는 짐이에요. 위험한 물건이면 항공사에서 확인해 주세요.',
-      ),
+      expect(wrapper.text()).toContain('이름만으로는 반입 규칙을 확인할 수 없어요.'),
     )
-    expect(notice(wrapper).find('a').exists()).toBe(false)
+    expect(notice(wrapper).text()).toBe('')
   })
 
   it('반입 안내 자리는 처음부터 두어 처음 뜨는 경고도 낭독기에 알린다', async () => {
@@ -405,5 +405,162 @@ describe('내 짐 추가 · 예상 무게와 반입 안내', () => {
     await radio(wrapper, '위탁').setValue(true)
     await vi.waitFor(() => expect(field(wrapper, '무게 (1개) kg').element.value).toBe('0.5'))
     expect(notice(wrapper).text()).toBe('')
+  })
+})
+
+type SuggestionRequest = components['schemas']['CatalogSuggestionRequest']
+
+/** 이름 매칭 요청 본문을 받아 둔다. 응답은 기본 가짜 응답이나 덮은 응답이다. */
+function captureSuggest(body?: components['schemas']['CatalogSuggestionResponse']) {
+  const sent: SuggestionRequest[] = []
+  server.use(
+    http.post('*/api/trips/:tripId/catalog-suggestions', async ({ request }) => {
+      const json = (await request.json()) as SuggestionRequest
+      sent.push(json)
+      return HttpResponse.json(body ?? mockCatalogSuggestion(json.name))
+    }),
+  )
+  return sent
+}
+
+/** 이름을 넣고 위치를 골라 이름 확인이 뜰 때까지 기다린다. */
+async function unmatched(w: VueWrapper, name: string, location = '위탁') {
+  await field(w, '무엇을 챙기나요?').setValue(name)
+  await radio(w, location).setValue(true)
+  await vi.waitFor(() => expect(w.text()).toContain('확인 필요'))
+}
+
+/** 시트 버튼을 누르고 응답을 기다린다. */
+async function press(w: VueWrapper, text: string) {
+  await button(w, text).trigger('click')
+  await flushPromises()
+}
+
+const dialog = (w: VueWrapper) => w.find('[role="dialog"]')
+
+describe('내 짐 추가 · 이름 확인', () => {
+  beforeEach(() => localStorage.clear())
+
+  it('NT105 처음 찾을 때 외부 처리 안내를 열고 안 할래요는 요청하지 않는다', async () => {
+    const sent = captureSuggest()
+    const { wrapper } = await open()
+    await unmatched(wrapper, '배터리')
+    await press(wrapper, '비슷한 품목 찾기')
+    expect(dialog(wrapper).text()).toContain('비슷한 품목을 AI로 찾아볼까요?')
+    await press(wrapper, '안 할래요')
+    expect(dialog(wrapper).exists()).toBe(false)
+    expect(sent).toHaveLength(0)
+  })
+
+  it('NT105 찾아보기로 동의하면 후보를 보이고, 고르면 그 품목으로 위탁 금지를 보이되 이름은 그대로 둔다', async () => {
+    const sent = captureSuggest()
+    const queries = capturePreview()
+    const bodies = capturePost()
+    const { wrapper } = await open()
+    await unmatched(wrapper, '배터리')
+    await press(wrapper, '비슷한 품목 찾기')
+    await press(wrapper, '찾아보기')
+    expect(sent).toEqual([{ name: '배터리', externalProcessing: true }])
+    expect(dialog(wrapper).get('h2').text()).toBe('어떤 배터리인가요?')
+    await press(wrapper, '이 품목으로 확인')
+    await vi.waitFor(() => expect(wrapper.text()).toContain('위탁에는 넣을 수 없어요'))
+    expect(wrapper.text()).toContain('보조배터리로 확인했어요')
+    expect(queries[queries.length - 1]).toMatchObject({ name: '보조배터리' })
+    expect(field(wrapper, '무엇을 챙기나요?').element.value).toBe('배터리')
+    await press(wrapper, '추가')
+    expect(bodies[0]).toMatchObject({ name: '배터리', location: 'CHECKED' })
+  })
+
+  it('NT105 바꾸기를 누르면 후보 시트로 돌아가고 이름 바꾸기에 동의하면 이름을 바꾼다', async () => {
+    captureSuggest()
+    const { wrapper } = await open()
+    await unmatched(wrapper, '배터리')
+    await press(wrapper, '비슷한 품목 찾기')
+    await press(wrapper, '찾아보기')
+    await press(wrapper, '이 품목으로 확인')
+    await vi.waitFor(() => expect(wrapper.text()).toContain('보조배터리로 확인했어요'))
+    await press(wrapper, '바꾸기')
+    expect(dialog(wrapper).get('h2').text()).toBe('어떤 배터리인가요?')
+    await dialog(wrapper).get('input[type="checkbox"]').setValue(true)
+    await press(wrapper, '이 품목으로 확인')
+    expect(field(wrapper, '무엇을 챙기나요?').element.value).toBe('보조배터리')
+    await vi.waitFor(() => expect(notice(wrapper).text()).toContain('위탁 수하물에 넣을 수 없어요'))
+    expect(wrapper.text()).not.toContain('확인 필요')
+  })
+
+  it('NT105 숫자가 있는 이름은 이름 바꾸기를 묻지 않고 원문을 둔다', async () => {
+    localStorage.setItem(CONSENT_KEY, '1')
+    captureSuggest()
+    const { wrapper } = await open()
+    await unmatched(wrapper, '샤오미 배터리 20000mAh')
+    await press(wrapper, '비슷한 품목 찾기')
+    expect(dialog(wrapper).get('h2').text()).toBe('어떤 물건인가요?')
+    expect(dialog(wrapper).find('input[type="checkbox"]').exists()).toBe(false)
+    await press(wrapper, '이 품목으로 확인')
+    await vi.waitFor(() => expect(wrapper.text()).toContain('위탁에는 넣을 수 없어요'))
+    expect(field(wrapper, '무엇을 챙기나요?').element.value).toBe('샤오미 배터리 20000mAh')
+  })
+
+  it('동의는 기억해 다음에는 안내 없이 찾는다', async () => {
+    localStorage.setItem(CONSENT_KEY, '1')
+    const sent = captureSuggest()
+    const { wrapper } = await open()
+    await unmatched(wrapper, '배터리')
+    await press(wrapper, '비슷한 품목 찾기')
+    expect(sent).toHaveLength(1)
+    expect(dialog(wrapper).get('h2').text()).toBe('어떤 배터리인가요?')
+  })
+
+  it.each([['NONE'], ['FAILED']] as const)(
+    'NT106 %s면 후보 없음을 보이고 그대로 두기로 확인 필요로 돌아간다',
+    async (status) => {
+      localStorage.setItem(CONSENT_KEY, '1')
+      captureSuggest({ status, candidates: [], keepsDetail: false })
+      const bodies = capturePost()
+      const { wrapper } = await open()
+      await unmatched(wrapper, '드론')
+      await press(wrapper, '비슷한 품목 찾기')
+      expect(dialog(wrapper).exists()).toBe(false)
+      expect(wrapper.text()).toContain('비슷한 품목을 찾지 못했어요.')
+      await press(wrapper, '그대로 두기')
+      expect(wrapper.text()).toContain('이름만으로는 반입 규칙을 확인할 수 없어요.')
+      await press(wrapper, '추가')
+      expect(bodies[0]).toMatchObject({ name: '드론' })
+    },
+  )
+
+  it('잘 모르겠어요로 확인하면 후보 없음을 보인다', async () => {
+    localStorage.setItem(CONSENT_KEY, '1')
+    captureSuggest()
+    const { wrapper } = await open()
+    await unmatched(wrapper, '배터리')
+    await press(wrapper, '비슷한 품목 찾기')
+    await radio(wrapper, '잘 모르겠어요').setValue(true)
+    await press(wrapper, '이 품목으로 확인')
+    expect(wrapper.text()).toContain('비슷한 품목을 찾지 못했어요.')
+  })
+
+  it('기능이 꺼져 있으면 찾기 링크를 숨기고 확인 필요만 둔다', async () => {
+    localStorage.setItem(CONSENT_KEY, '1')
+    captureSuggest({ status: 'OFF', candidates: [], keepsDetail: false })
+    const { wrapper } = await open()
+    await unmatched(wrapper, '배터리')
+    await press(wrapper, '비슷한 품목 찾기')
+    expect(wrapper.text()).toContain('이름만으로는 반입 규칙을 확인할 수 없어요.')
+    expect(button(wrapper, '비슷한 품목 찾기')).toBeUndefined()
+  })
+
+  it('항공편이 없는 방은 이름 확인을 보이지 않는다', async () => {
+    server.use(
+      http.get('*/api/trips/:tripId/me/carriage-preview', () =>
+        HttpResponse.json({ ...mockCarriagePreview('드론'), carriage: null }),
+      ),
+    )
+    const { wrapper } = await open()
+    await field(wrapper, '무엇을 챙기나요?').setValue('드론')
+    await vi.waitFor(() => expect(field(wrapper, '무게 (1개) kg').element.value).toBe(''))
+    await new Promise((resolve) => setTimeout(resolve, PREVIEW_DELAY_MS + 50))
+    await flushPromises()
+    expect(wrapper.text()).not.toContain('확인 필요')
   })
 })

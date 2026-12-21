@@ -2,11 +2,12 @@ import { computed, onScopeDispose, ref, watch, type Ref } from 'vue'
 import { ApiError, api, call } from '@/api/client'
 import type { components } from '@/api/schema'
 import { carriageNotice } from '@/utils/carriage'
-import { gramsFromKgInput, kgInput } from '@/utils/format'
+import { gramsFromKgInput, kgInput, LOCATION_LABELS } from '@/utils/format'
 import type { ItemFormValue } from '@/utils/itemForm'
 import { useTripErrorHandler } from './useTripErrorHandler'
 
 export type CarriagePreview = components['schemas']['CarriagePreviewResponse']
+type CatalogCandidate = components['schemas']['CatalogCandidate']
 
 /** 입력을 멈춘 뒤 부르기까지 기다리는 시간. 글자마다 부르지 않는다. */
 export const PREVIEW_DELAY_MS = 300
@@ -89,6 +90,10 @@ export function useCarriagePreview(
  * `estimatedG`는 지금 칸에 채운 예상 무게(g). 짐 수정은 처음 채울 때 짐의 예상 무게를 넣는다.
  * 짐 수정에서 직접 넣은 무게가 있던 짐(`fillEmpty`가 false)은 빈 칸을 채우지 않는다. 비우고 저장하면
  * 서버가 그 무게를 그대로 두므로(log 12/10 '짐 수정의 빈 무게 칸') 예상 무게를 보이면 저장 결과와 달라진다.
+ *
+ * 이름 확인(N03, log 12/22): 사전에 없는 이름이고 항공편이 있으면 `nameCheck`가 'unmatched'다.
+ * 후보를 고르면(`choose`) 이름을 바꾸지 않는 한 고른 품목 이름으로 미리 보고 'chosen'이 된다.
+ * 고른 품목은 저장에 쓰지 않는다. 짐 이름이 바뀌면 고른 품목을 잊는다.
  */
 export function useItemFormCarriage(
   tripId: Ref<string>,
@@ -97,8 +102,9 @@ export function useItemFormCarriage(
 ) {
   const { excludeItemId, fillEmpty = () => true } = options
   const estimatedG = ref<number | null>(null)
+  const chosen = ref<CatalogCandidate | null>(null)
   const { preview } = useCarriagePreview(tripId, () => ({
-    name: form.value.name,
+    name: chosen.value?.name ?? form.value.name,
     quantity: form.value.quantity,
     excludeItemId: excludeItemId?.(),
   }))
@@ -121,11 +127,30 @@ export function useItemFormCarriage(
       form.value.weightKg = ''
     },
   )
+  watch(
+    () => form.value.name.trim(),
+    () => (chosen.value = null),
+  )
+  /** 이름을 바꾸는 데 동의했으면 표준명으로 바꾸고, 아니면 원문을 두고 고른 품목으로 미리 본다. */
+  function choose(candidate: CatalogCandidate, rename: boolean) {
+    if (rename) form.value.name = candidate.name
+    else chosen.value = candidate
+  }
+  const nameCheck = computed<'unmatched' | 'chosen' | null>(() => {
+    if (chosen.value) return 'chosen'
+    const next = preview.value
+    return next && !next.catalogMatched && next.carriage ? 'unmatched' : null
+  })
   /** 고른 위치의 반입 안내. 위치를 고르지 않았거나 항공편 없음이면 null. */
   const notice = computed(() => {
     const { location } = form.value
     const carriage = preview.value?.carriage
-    return carriageNotice(location && carriage ? carriage[location] : null)
+    const verdict = location && carriage ? carriage[location] : null
+    // 고른 품목이 금지면 위치 아래 빨간 한 줄, 이름 확인이 보이면 같은 뜻의 회색 줄은 뺀다(log 12/22).
+    if (location && chosen.value && verdict?.result === 'FORBIDDEN')
+      return { kind: 'blocked', text: `${LOCATION_LABELS[location]}에는 넣을 수 없어요` } as const
+    const next = carriageNotice(verdict)
+    return next?.kind === 'unknown' && nameCheck.value ? null : next
   })
-  return { estimatedG, estimated, notice }
+  return { estimatedG, estimated, notice, chosen, nameCheck, choose }
 }

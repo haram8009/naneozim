@@ -8,6 +8,7 @@ import App from '@/App.vue'
 import type { components } from '@/api/schema'
 import { createAppRouter } from '@/router'
 import { mockCarriagePreview, mockMyItems } from '@/mocks/handlers'
+import { CONSENT_KEY } from '@/composables/useCatalogSuggestion'
 import { server } from '@/mocks/server'
 import { setStepper, stepperValue } from '@/__tests__/stepper'
 import { goToLogin } from '@/router/goToLogin'
@@ -552,5 +553,37 @@ describe('내 짐 수정 · 예상 무게와 반입 안내', () => {
     await button(wrapper, '저장').trigger('click')
     await flushPromises()
     expect(bodies).toEqual([{ version: 0, quantity: 2 }])
+  })
+})
+
+describe('내 짐 수정 · 이름 확인', () => {
+  it('NT105 사전에 없는 이름으로 고치면 고른 품목으로 미리 보고 이름은 그대로 저장한다', async () => {
+    localStorage.setItem(CONSENT_KEY, '1')
+    const queries: Record<string, string>[] = []
+    server.use(
+      http.get('*/api/trips/:tripId/me/carriage-preview', ({ request }) => {
+        const params = Object.fromEntries(new URL(request.url).searchParams)
+        queries.push(params)
+        return HttpResponse.json(mockCarriagePreview(params.name ?? ''))
+      }),
+    )
+    const bodies = capturePatch()
+    const { wrapper } = await open()
+    await field(wrapper, '무엇을 챙기나요?').setValue('배터리')
+    await vi.waitFor(() => expect(wrapper.text()).toContain('확인 필요'))
+    await button(wrapper, '비슷한 품목 찾기').trigger('click')
+    await flushPromises()
+    await button(wrapper, '이 품목으로 확인').trigger('click')
+    await vi.waitFor(() => expect(wrapper.text()).toContain('보조배터리로 확인했어요'))
+    await vi.waitFor(() =>
+      expect(queries[queries.length - 1]).toMatchObject({
+        name: '보조배터리',
+        excludeItemId: '201',
+      }),
+    )
+    await button(wrapper, '저장').trigger('click')
+    await flushPromises()
+    expect(bodies[0]).toMatchObject({ name: '배터리' })
+    localStorage.clear()
   })
 })
