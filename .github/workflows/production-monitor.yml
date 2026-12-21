@@ -1,0 +1,69 @@
+name: production-monitor
+
+on:
+  schedule:
+    - cron: '4,14,24,34,44,54 * * * *'
+  workflow_dispatch:
+    inputs:
+      test_discord:
+        description: '실제 검사 대신 Discord로 모의 장애 및 복구 알림 보내기'
+        type: boolean
+        default: false
+  pull_request:
+    paths:
+      - '.github/monitor/**'
+      - '.github/workflows/production-monitor.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s .github/monitor
+
+  monitor:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency:
+      group: production-monitor
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/monitor
+      - name: Discord 전송 시험
+        if: inputs.test_discord
+        env:
+          WEBHOOK: ${{ secrets.DISCORD_DEPLOY_WEBHOOK_URL }}
+        run: python3 .github/monitor/monitor.py --test-discord
+
+      - name: 이전 장애 상태 읽기
+        if: ${{ !inputs.test_discord }}
+        uses: actions/cache/restore@v4
+        with:
+          path: monitor-state.json
+          key: production-monitor-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: production-monitor-v1-
+      - name: 운영 HTTPS, 인증서, 디스크 검사
+        if: ${{ !inputs.test_discord }}
+        id: check
+        env:
+          WEBHOOK: ${{ secrets.DISCORD_DEPLOY_WEBHOOK_URL }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          TARGET: ${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}
+        run: python3 .github/monitor/monitor.py
+      - name: 알림 전송 후 변경된 상태만 저장
+        if: steps.check.outputs.changed == 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: monitor-state.json
+          key: production-monitor-v1-${{ github.run_id }}-${{ github.run_attempt }}

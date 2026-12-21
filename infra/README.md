@@ -131,6 +131,24 @@ docker compose down -v               # 볼륨까지 지운다
 
 frontend가 떠 있지 않으면 `/`는 502다. `/api`는 그대로 동작한다.
 
+## 운영 감시와 Discord 알림
+
+[production-monitor](../.github/workflows/production-monitor.yml)는 main에 반영되면 GitHub 호스팅 러너에서 매시 04분부터 10분 간격으로 실행된다. 배포와 독립적이며 Actions가 밀리면 실제 간격은 길어질 수 있다. 기존 저장소 시크릿 `DISCORD_DEPLOY_WEBHOOK_URL`, `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS`를 사용한다. 서버에 웹훅을 복사하지 않는다.
+
+| 검사 | 알림 기준 |
+|---|---|
+| 공개 HTTPS | 홈과 `/api/actuator/health`가 각각 200이어야 하고 API JSON의 `status`가 `UP`이어야 한다. 실패하면 5초 간격으로 두 번 더 확인한다. |
+| 인증서 | 운영 도메인이 제공하는 인증서의 남은 유효기간이 14일 이하이면 만료 시각과 남은 일수를 보낸다. |
+| OCI 디스크 | 배포 계정으로 SSH 접속해 `df`로 로컬 ext4·xfs·btrfs 중 최소 여유 비율을 본다. 10% 미만이 처음 관측되고 10분 이상 지나 다시 10% 미만이면 알린다. |
+
+장애별 최초 알림과 복구 알림을 보낸다. 인증서·디스크 조회 실패는 별도로 알리며 기존 경보를 해제하지 않는다. Actions 캐시에는 검사 이름, 최초 감지 시각과 알림 여부만 보관한다. 캐시가 삭제되면 진행 중인 장애를 다시 알리거나 복구 알림이 누락될 수 있다. 웹훅 전송 실패 시 실행이 실패하고 상태를 저장하지 않는다. 다음 검사에서도 장애가 지속되면 재전송한다.
+
+### 확인 방법
+
+1. 저장소 루트에서 `python3 -m unittest discover -s .github/monitor`로 경계값과 중복 억제를 검사한다.
+2. main 반영 뒤 Actions → production-monitor → Run workflow에서 main과 Discord 전송 시험을 선택한다. 기존 배포 채널에 ‘모의 시험’으로 표시된 장애와 복구 메시지 두 개가 도착하는지 확인한다. 이 실행은 운영 상태를 바꾸지 않는다.
+3. 시험 옵션을 끄고 실행해 로그에서 홈·API 오류 없음(`None`), 인증서 만료일, 디스크 여유 비율을 확인한다. 조회 실패 시 배포 시크릿, SSH 호스트 키와 접속 권한을 확인한다. 이후 예약 실행 기록도 확인한다.
+
 ## PostgreSQL 외부 백업과 복원
 
 ### 운영 구성
