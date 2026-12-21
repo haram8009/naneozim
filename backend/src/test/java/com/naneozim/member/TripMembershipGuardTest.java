@@ -74,7 +74,9 @@ class TripMembershipGuardTest {
 
   record Endpoint(RequestMethod method, String pattern) {
     String uri(long tripId) {
-      return pattern.replace("{tripId}", Long.toString(tripId)).replaceAll("\\{[^}]+}", "1");
+      return pattern
+          .replace("{tripId}", TripFixtures.publicId(tripId))
+          .replaceAll("\\{[^}]+}", "1");
     }
   }
 
@@ -129,7 +131,7 @@ class TripMembershipGuardTest {
 
   @Test
   void 여행방_아래_없는_주소는_멤버가_아니어도_없는_주소_404다() throws Exception {
-    mvc.perform(get("/trips/{t}/no-such-path", tripId).cookie(outsider))
+    mvc.perform(get("/trips/{t}/no-such-path", TripFixtures.publicId(tripId)).cookie(outsider))
         .andExpect(status().isNotFound())
         .andExpect(jsonPath("$.code").value("NOT_FOUND"));
   }

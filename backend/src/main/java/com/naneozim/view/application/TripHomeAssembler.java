@@ -91,7 +91,7 @@ public class TripHomeAssembler {
 
     return new TripHomeResponse(
         new TripSummary(
-            trip.getId(),
+            trip.getPublicId(),
             trip.getDestination(),
             trip.getRoute(),
             trip.getStartDate(),

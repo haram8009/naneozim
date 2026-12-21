@@ -1,6 +1,7 @@
 package com.naneozim.expense;
 
 import static com.naneozim.expense.ExpenseCreateApiTest.body;
+import static com.naneozim.support.TripFixtures.publicId;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -88,7 +89,7 @@ class ExpenseReadApiTest {
     long othersExpense =
         idOf(
             mvc.perform(
-                post("/trips/{t}/expenses", other)
+                post("/trips/{t}/expenses", publicId(other))
                     .cookie(Sessions.login(mvc, kakaoOther))
                     .with(csrf())
                     .header("Idempotency-Key", UUID.randomUUID().toString())
@@ -102,8 +103,8 @@ class ExpenseReadApiTest {
     list(kakaoOther)
         .andExpect(status().isNotFound())
         .andExpect(jsonPath("$.code").value("TRIP_NOT_FOUND"));
-    mvc.perform(get("/trips/{t}/expenses", trip)).andExpect(status().isUnauthorized());
-    mvc.perform(get("/trips/{t}/expenses/{id}", trip, othersExpense))
+    mvc.perform(get("/trips/{t}/expenses", publicId(trip))).andExpect(status().isUnauthorized());
+    mvc.perform(get("/trips/{t}/expenses/{id}", publicId(trip), othersExpense))
         .andExpect(status().isUnauthorized());
   }
 
@@ -119,7 +120,7 @@ class ExpenseReadApiTest {
 
   private ResultActions create(long kakaoUserId, UUID key, String body) throws Exception {
     return mvc.perform(
-        post("/trips/{t}/expenses", trip)
+        post("/trips/{t}/expenses", publicId(trip))
             .cookie(Sessions.login(mvc, kakaoUserId))
             .with(csrf())
             .header("Idempotency-Key", key.toString())
@@ -128,12 +129,14 @@ class ExpenseReadApiTest {
   }
 
   private ResultActions list(long kakaoUserId) throws Exception {
-    return mvc.perform(get("/trips/{t}/expenses", trip).cookie(Sessions.login(mvc, kakaoUserId)));
+    return mvc.perform(
+        get("/trips/{t}/expenses", publicId(trip)).cookie(Sessions.login(mvc, kakaoUserId)));
   }
 
   private ResultActions detail(long kakaoUserId, long id) throws Exception {
     return mvc.perform(
-        get("/trips/{t}/expenses/{id}", trip, id).cookie(Sessions.login(mvc, kakaoUserId)));
+        get("/trips/{t}/expenses/{id}", publicId(trip), id)
+            .cookie(Sessions.login(mvc, kakaoUserId)));
   }
 
   private long idOf(ResultActions result) throws Exception {

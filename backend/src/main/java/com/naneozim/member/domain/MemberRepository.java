@@ -11,19 +11,31 @@ import org.springframework.data.jpa.repository.Query;
 
 public interface MemberRepository extends JpaRepository<Member, Long> {
 
-  /** 사용자가 나가지 않았고 닫히지 않은 방의 ID. 마지막으로 연 때가 늦은 순이고, 연 적이 없는 방은 뒤에 나중에 참여한 순으로 둔다(GET /me, S3). */
+  /**
+   * 사용자가 나가지 않았고 닫히지 않은 방의 공개 ID(ADR 0009). 마지막으로 연 때가 늦은 순이고, 연 적이 없는 방은 뒤에 나중에 참여한 순으로 둔다(GET
+   * /me, S3).
+   */
   @Query(
       """
-      select m.tripId from Member m, Trip t
+      select t.publicId from Member m, Trip t
       where t.id = m.tripId
         and m.userId = :userId and m.leftAt is null and t.closedAt is null
       order by m.lastOpenedAt desc nulls last, m.joinedAt desc, m.id desc
       """)
-  List<Long> findOpenTripIdsByLastOpened(long userId, Limit limit);
+  List<String> findOpenTripPublicIdsByLastOpened(long userId, Limit limit);
 
   @Query(
       "select m.id from Member m where m.tripId = :tripId and m.userId = :userId and m.leftAt is null")
   Optional<Long> findActiveMemberId(long tripId, long userId);
+
+  /** 공개 ID의 방에서 사용자가 나가지 않은 멤버이면 그 방의 내부 ID(#305). 멤버 확인과 공개 ID 바꾸기를 한 쿼리로 한다. */
+  @Query(
+      """
+      select t.id from Member m, Trip t
+      where t.id = m.tripId and t.publicId = :publicTripId
+        and m.userId = :userId and m.leftAt is null
+      """)
+  Optional<Long> findActiveTripId(String publicTripId, long userId);
 
   /** 마지막으로 연 때만 고친다. 엔티티로 고치면 행 전체를 다시 써서 그 사이 커밋된 확정·나가기를 덮는다. 그 사이 나갔으면 고치지 않는다. */
   @Modifying

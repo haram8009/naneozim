@@ -15,7 +15,12 @@ public record TripHomeResponse(
     long tripAmountWon) {
 
   public record TripSummary(
-      long id, String destination, Route route, LocalDate startDate, LocalDate endDate, int dDay) {}
+      String id,
+      String destination,
+      Route route,
+      LocalDate startDate,
+      LocalDate endDate,
+      int dDay) {}
 
   public record MeSummary(long memberId, boolean isHost) {}
 

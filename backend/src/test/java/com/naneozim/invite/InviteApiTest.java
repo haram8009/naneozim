@@ -1,5 +1,6 @@
 package com.naneozim.invite;
 
+import static com.naneozim.support.TripFixtures.publicId;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -65,7 +66,7 @@ class InviteApiTest {
             .andReturn()
             .getResponse()
             .getContentAsString();
-    return ((Number) JsonPath.read(created, "$.tripId")).longValue();
+    return TripFixtures.adopt(jdbc, JsonPath.read(created, "$.tripId"));
   }
 
   private String inviteToken(long trip) {
@@ -75,7 +76,7 @@ class InviteApiTest {
   @Test
   @DisplayName("NT04 멤버는 방 ID가 없는 토큰 링크를 받는다")
   void 멤버는_토큰이_든_초대_링크를_받는다() throws Exception {
-    mvc.perform(get("/trips/{tripId}/invite", tripId).cookie(host))
+    mvc.perform(get("/trips/{tripId}/invite", publicId(tripId)).cookie(host))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.inviteUrl").value("http://localhost:5173/invites/" + token));
     // 방 ID가 없다는 것은 InviteIssuer가 tripId 없이 32바이트 무작위 값만 쓰는 구조로 보장한다.
@@ -89,16 +90,17 @@ class InviteApiTest {
   void 멤버가_아니면_초대_링크는_404다() throws Exception {
     Cookie stranger = Sessions.login(mvc, KAKAO_IDS.incrementAndGet());
     String notMember =
-        mvc.perform(get("/trips/{tripId}/invite", tripId).cookie(stranger))
+        mvc.perform(get("/trips/{tripId}/invite", publicId(tripId)).cookie(stranger))
             .andExpect(status().isNotFound())
             .andExpect(jsonPath("$.code").value("TRIP_NOT_FOUND"))
             .andReturn()
             .getResponse()
             .getContentAsString();
-    mvc.perform(get("/trips/{tripId}/invite", Long.MAX_VALUE).cookie(stranger))
+    mvc.perform(get("/trips/{tripId}/invite", publicId(Long.MAX_VALUE)).cookie(stranger))
         .andExpect(status().isNotFound())
         .andExpect(content().json(notMember, JsonCompareMode.STRICT));
-    mvc.perform(get("/trips/{tripId}/invite", tripId)).andExpect(status().isUnauthorized());
+    mvc.perform(get("/trips/{tripId}/invite", publicId(tripId)))
+        .andExpect(status().isUnauthorized());
   }
 
   @Test
@@ -123,7 +125,7 @@ class InviteApiTest {
   void 이미_멤버면_미리보기에_joinedTripId가_있다() throws Exception {
     mvc.perform(get("/invites/{token}", token).cookie(host))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.joinedTripId").value(tripId));
+        .andExpect(jsonPath("$.joinedTripId").value(TripFixtures.publicId(tripId)));
 
     Cookie stranger = Sessions.login(mvc, KAKAO_IDS.incrementAndGet());
     // 로그인한 비멤버도 비로그인과 같은 키만 받는다(NT08)
@@ -176,7 +178,7 @@ class InviteApiTest {
         .andExpect(jsonPath("$.full").value(true));
     mvc.perform(get("/invites/{token}", token)).andExpect(jsonPath("$.full").value(true));
     mvc.perform(get("/invites/{token}/members", token).cookie(host))
-        .andExpect(jsonPath("$.joinedTripId").value(tripId));
+        .andExpect(jsonPath("$.joinedTripId").value(TripFixtures.publicId(tripId)));
   }
 
   @Test

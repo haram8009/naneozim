@@ -1,6 +1,7 @@
 package com.naneozim.expense;
 
 import static com.naneozim.expense.ExpenseCreateApiTest.body;
+import static com.naneozim.support.TripFixtures.publicId;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -79,7 +80,7 @@ class ExpenseLeaveRaceApiTest {
             pool.submit(
                 () ->
                     status(
-                        patch("/trips/{t}/expenses/{id}", trip, id)
+                        patch("/trips/{t}/expenses/{id}", publicId(trip), id)
                             .cookie(haramLogin)
                             .with(csrf())
                             .contentType(MediaType.APPLICATION_JSON)
@@ -119,7 +120,7 @@ class ExpenseLeaveRaceApiTest {
             pool.submit(
                 () ->
                     status(
-                        post("/trips/{t}/expenses", trip)
+                        post("/trips/{t}/expenses", publicId(trip))
                             .cookie(haramLogin)
                             .with(csrf())
                             .header("Idempotency-Key", key.toString())
@@ -170,7 +171,7 @@ class ExpenseLeaveRaceApiTest {
                 () -> {
                   var response =
                       mvc.perform(
-                              post("/trips/{t}/expenses", trip)
+                              post("/trips/{t}/expenses", publicId(trip))
                                   .cookie(haramLogin)
                                   .with(csrf())
                                   .header("Idempotency-Key", key.toString())
@@ -205,7 +206,7 @@ class ExpenseLeaveRaceApiTest {
               List.<Callable<Integer>>of(
                   () ->
                       status(
-                          patch("/trips/{t}/expenses/{id}", trip, id)
+                          patch("/trips/{t}/expenses/{id}", publicId(trip), id)
                               .cookie(haramLogin)
                               .with(csrf())
                               .contentType(MediaType.APPLICATION_JSON)
@@ -231,7 +232,7 @@ class ExpenseLeaveRaceApiTest {
               List.<Callable<Integer>>of(
                   () ->
                       status(
-                          post("/trips/{t}/expenses", trip)
+                          post("/trips/{t}/expenses", publicId(trip))
                               .cookie(haramLogin)
                               .with(csrf())
                               .header("Idempotency-Key", UUID.randomUUID().toString())
@@ -251,7 +252,7 @@ class ExpenseLeaveRaceApiTest {
 
   private int leaveJunho() throws Exception {
     return status(
-        post("/trips/{t}/me/leave", trip)
+        post("/trips/{t}/me/leave", publicId(trip))
             .cookie(junhoLogin)
             .with(csrf())
             .contentType(MediaType.APPLICATION_JSON)
@@ -267,7 +268,7 @@ class ExpenseLeaveRaceApiTest {
   private long create(String body) throws Exception {
     String json =
         mvc.perform(
-                post("/trips/{t}/expenses", trip)
+                post("/trips/{t}/expenses", publicId(trip))
                     .cookie(haramLogin)
                     .with(csrf())
                     .header("Idempotency-Key", UUID.randomUUID().toString())

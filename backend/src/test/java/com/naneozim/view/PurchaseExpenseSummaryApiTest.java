@@ -1,5 +1,6 @@
 package com.naneozim.view;
 
+import static com.naneozim.support.TripFixtures.publicId;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -86,11 +87,11 @@ class PurchaseExpenseSummaryApiTest {
   @Test
   void 다른_멤버의_짐과_내_짐에도_보는_사람_기준으로_채운다() throws Exception {
     mvc.perform(
-            get("/trips/{t}/members/{m}/items", trip, junho)
+            get("/trips/{t}/members/{m}/items", publicId(trip), junho)
                 .cookie(Sessions.login(mvc, kakaoMinji)))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.sharedItems[0].purchaseExpense.canDelete").value(true));
-    mvc.perform(get("/trips/{t}/me/items", trip).cookie(Sessions.login(mvc, kakaoJunho)))
+    mvc.perform(get("/trips/{t}/me/items", publicId(trip)).cookie(Sessions.login(mvc, kakaoJunho)))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.items[0].item.purchaseExpense.payerName").value("민지"))
         .andExpect(jsonPath("$.items[0].item.purchaseExpense.canDelete").value(false));
@@ -99,22 +100,28 @@ class PurchaseExpenseSummaryApiTest {
   @Test
   @DisplayName("NT50 구매 뒤 담당자를 바꿔도 결제자는 그대로이고, 짐을 바꾼 응답에도 구매 지출이 있다")
   void 짐을_바꾼_응답에도_구매_지출이_있다() throws Exception {
-    send(kakaoJunho, patch("/trips/{t}/items/{i}", trip, item), "{\"version\":0,\"quantity\":2}")
+    send(
+            kakaoJunho,
+            patch("/trips/{t}/items/{i}", publicId(trip), item),
+            "{\"version\":0,\"quantity\":2}")
         .andExpect(jsonPath("$.purchaseExpense.canDelete").value(false));
     send(
             kakaoJunho,
-            post("/trips/{t}/items/{i}/check", trip, item),
+            post("/trips/{t}/items/{i}/check", publicId(trip), item),
             "{\"checked\":true,\"version\":1}")
         .andExpect(jsonPath("$.purchaseExpense.expenseId").value(expense));
     send(
             kakaoMinji,
-            post("/trips/{t}/items/{i}/assignee", trip, item),
+            post("/trips/{t}/items/{i}/assignee", publicId(trip), item),
             "{\"assigneeMemberId\":" + minji + ",\"version\":2}")
         .andExpect(jsonPath("$.assigneeMemberId").value(minji))
         .andExpect(jsonPath("$.purchaseExpense.payerName").value("민지"))
         .andExpect(jsonPath("$.purchaseExpense.canDelete").value(true));
     // 409의 latest도 부른 사람 기준이다
-    send(kakaoJunho, patch("/trips/{t}/items/{i}", trip, item), "{\"version\":0,\"quantity\":3}")
+    send(
+            kakaoJunho,
+            patch("/trips/{t}/items/{i}", publicId(trip), item),
+            "{\"version\":0,\"quantity\":3}")
         .andExpect(status().isConflict())
         .andExpect(jsonPath("$.latest.purchaseExpense.canDelete").value(false));
   }
@@ -133,7 +140,7 @@ class PurchaseExpenseSummaryApiTest {
   }
 
   private ResultActions home(long kakaoUserId) throws Exception {
-    return mvc.perform(get("/trips/{t}", trip).cookie(Sessions.login(mvc, kakaoUserId)))
+    return mvc.perform(get("/trips/{t}", publicId(trip)).cookie(Sessions.login(mvc, kakaoUserId)))
         .andExpect(status().isOk());
   }
 

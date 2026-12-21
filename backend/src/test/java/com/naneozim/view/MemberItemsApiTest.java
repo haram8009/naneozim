@@ -1,5 +1,6 @@
 package com.naneozim.view;
 
+import static com.naneozim.support.TripFixtures.publicId;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.hasSize;
@@ -157,7 +158,7 @@ class MemberItemsApiTest {
     memberItems(kakaoJunho + 7, minji)
         .andExpect(status().isNotFound())
         .andExpect(jsonPath("$.code").value("TRIP_NOT_FOUND"));
-    mvc.perform(get("/trips/{t}/members/{m}/items", trip, minji))
+    mvc.perform(get("/trips/{t}/members/{m}/items", publicId(trip), minji))
         .andExpect(status().isUnauthorized());
   }
 
@@ -182,14 +183,14 @@ class MemberItemsApiTest {
 
   private ResultActions memberItems(long kakaoUserId, long memberId) throws Exception {
     return mvc.perform(
-        get("/trips/{t}/members/{m}/items", trip, memberId)
+        get("/trips/{t}/members/{m}/items", publicId(trip), memberId)
             .cookie(Sessions.login(mvc, kakaoUserId)));
   }
 
   private long create(long kakaoUserId, String body) throws Exception {
     String json =
         mvc.perform(
-                post("/trips/{t}/items", trip)
+                post("/trips/{t}/items", publicId(trip))
                     .cookie(Sessions.login(mvc, kakaoUserId))
                     .with(csrf())
                     .contentType(MediaType.APPLICATION_JSON)
@@ -203,7 +204,7 @@ class MemberItemsApiTest {
 
   private ResultActions update(long kakaoUserId, long id, String body) throws Exception {
     return mvc.perform(
-        patch("/trips/{t}/items/{id}", trip, id)
+        patch("/trips/{t}/items/{id}", publicId(trip), id)
             .cookie(Sessions.login(mvc, kakaoUserId))
             .with(csrf())
             .contentType(MediaType.APPLICATION_JSON)

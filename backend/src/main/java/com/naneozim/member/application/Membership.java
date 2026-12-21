@@ -3,6 +3,7 @@ package com.naneozim.member.application;
 import com.naneozim.common.error.ApiException;
 import com.naneozim.common.error.ErrorCode;
 import com.naneozim.member.domain.MemberRepository;
+import com.naneozim.trip.domain.TripPublicId;
 import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
@@ -22,6 +23,19 @@ public class Membership {
   public long requireMemberId(long tripId, long userId) {
     return members
         .findActiveMemberId(tripId, userId)
+        .orElseThrow(() -> ApiException.of(ErrorCode.TRIP_NOT_FOUND));
+  }
+
+  /**
+   * 경로의 공개 ID(ADR 0009)로 방을 찾아, 부른 사람이 나가지 않은 멤버이면 그 방의 내부 ID를 준다. 모양이 틀리거나 없는 공개 ID, 멤버가 아닌 방은 모두
+   * 없는 방과 같은 404 TRIP_NOT_FOUND다.
+   */
+  public long requireMemberTripId(String publicTripId, long userId) {
+    if (!TripPublicId.isWellFormed(publicTripId)) {
+      throw ApiException.of(ErrorCode.TRIP_NOT_FOUND);
+    }
+    return members
+        .findActiveTripId(publicTripId, userId)
         .orElseThrow(() -> ApiException.of(ErrorCode.TRIP_NOT_FOUND));
   }
 
