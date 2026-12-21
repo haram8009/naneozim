@@ -216,6 +216,11 @@ _Avoid_: 위험 물품 검사, 위험물 체크
 _English_: `NEEDS_REVIEW`
 _Avoid_: 통과, 알 수 없음
 
+**비슷한 품목 찾기**:
+**확인 필요**인 짐 이름에 대해 사용자가 누를 때만 AI가 **품목** 사전 안의 후보를 0~3개 고르는 것. 판정은 하지 않고, 고른 품목으로 기존 반입 검사를 다시 한다([AI 짐 추천 설계](docs/plan/ai-packing.md) 5장).
+_English_: `CatalogSuggestion` (후보 `CatalogCandidate`, 이름별 결과 저장 `catalog_suggestion`, 표준명으로 바꾸면 수치가 사라지는지 `keepsDetail`)
+_Avoid_: 자동 매칭, AI 판정
+
 **검사 불필요**:
 기본 목록에서 온 **짐** 중 **반입 규칙**이 없는 것의 상태. 아무 표시도 하지 않는다.
 _English_: `NOT_REQUIRED`
