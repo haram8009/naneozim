@@ -16,6 +16,7 @@ type Route = components['schemas']['Route']
 type TripDraft = Omit<components['schemas']['CreateTripRequest'], 'initialItems'>
 type SuggestedItem = components['schemas']['SuggestedItem']
 type SuggestionStatus = components['schemas']['SuggestionStatus']
+type ErrorCode = components['schemas']['ErrorCode']
 
 /**
  * 여행방 만들기 · 처음 진입 / 기본(Figma 1122:5481 · 1122:5542). 여행 유형은 12/18에 받지 않는다(log 12/07).
@@ -161,7 +162,14 @@ async function next() {
   void load(false)
 }
 
-/** 401은 입력을 남기고 로그인으로, 400은 토스트를 띄우고 폼에서 고치게 한다. */
+/**
+ * 폼으로 돌려 서버 문구를 보일 오류. 401은 입력을 남기고 로그인으로, 400은 입력을 고치게,
+ * 403(CSRF)은 새로 고치게 한다. 그 밖의 오류(끊김, 404, 5xx)는 추천을 못 만든 것과 같이 다룬다.
+ */
+const BACK_TO_FORM = new Set<ErrorCode>(['UNAUTHENTICATED', 'INVALID_INPUT', 'FORBIDDEN'])
+/** 서버가 4초·8초 안에 FAILED로 답한다. 응답이 아예 멈추면 여유를 더해 브라우저가 끊는다. */
+const CLIENT_TIMEOUT_MS = { first: 8_000, retry: 12_000 }
+
 async function backToForm(error: ApiError) {
   if (error.code === 'UNAUTHENTICATED' && submitted) storeDraft(submitted)
   await router.replace({ name: 'trip-create' })
@@ -175,9 +183,17 @@ async function load(retry: boolean) {
   if (!retry) fallback.value = null
   const failed = retry ? 'failedAgain' : 'failed'
   try {
-    const result = await call(
-      api.POST('/packing-suggestions', { body: { ...trimmed(submitted), retry } }),
+    const controller = new AbortController()
+    const timer = setTimeout(
+      () => controller.abort(),
+      retry ? CLIENT_TIMEOUT_MS.retry : CLIENT_TIMEOUT_MS.first,
     )
+    const result = await call(
+      api.POST('/packing-suggestions', {
+        body: { ...trimmed(submitted), retry },
+        signal: controller.signal,
+      }),
+    ).finally(() => clearTimeout(timer))
     if (seq !== requestSeq) return
     if (result.status === 'FAILED') {
       fallback.value = result.items
@@ -188,11 +204,7 @@ async function load(retry: boolean) {
   } catch (error) {
     if (seq !== requestSeq) return
     // 끊김·서버 오류도 추천을 못 만든 것과 같다. 어느 경우에도 방은 만들 수 있다(S5).
-    if (
-      error instanceof ApiError &&
-      (error.code === 'UNAUTHENTICATED' || error.code === 'INVALID_INPUT')
-    )
-      return backToForm(error)
+    if (error instanceof ApiError && BACK_TO_FORM.has(error.code)) return backToForm(error)
     phase.value = failed
   }
 }
@@ -239,11 +251,7 @@ async function create(catalogItemIds: number[] | null) {
     await router.replace({ name: 'trip-home', params: { tripId } })
   } catch (error) {
     // 고른 짐을 거절하면(저장된 제안이 바뀜) 폼에서 '다음'으로 제안을 다시 부르게 한다(NT104).
-    if (
-      error instanceof ApiError &&
-      (error.code === 'UNAUTHENTICATED' || error.code === 'INVALID_INPUT')
-    )
-      await backToForm(error)
+    if (error instanceof ApiError && BACK_TO_FORM.has(error.code)) await backToForm(error)
     else handleError(error)
   } finally {
     sending.value = false

@@ -4,7 +4,8 @@ import type { components } from '@/api/schema'
 import Checkbox from '@/components/atoms/checkbox/Checkbox.vue'
 
 type SuggestedItem = components['schemas']['SuggestedItem']
-type Category = SuggestedItem['category']
+/** 방 만들기의 공용·필수 칸. 개인 짐 시트는 칸 이름이 달라 여기서 다루지 않는다(T13). */
+type Category = Exclude<SuggestedItem['category'], 'PERSONAL'>
 
 /**
  * 처음 짐 고르기의 체크 목록(Figma 초기 짐 고르기 · 방 만들기 1314:5111, `List/Suggest check row`).
@@ -21,13 +22,11 @@ const emit = defineEmits<{ toggle: [catalogItemId: number, checked: boolean] }>(
 const LABELS: Record<Category, string> = {
   SHARED: '공용 짐',
   REQUIRED: '필수 짐',
-  PERSONAL: '개인 짐',
 }
 /** 불러오는 중 빈 줄의 이름 자리 너비(Figma 그대로). */
 const SKELETON: Record<Category, string[]> = {
   SHARED: ['w-30', 'w-24', 'w-35', 'w-27.5'],
   REQUIRED: ['w-22.5', 'w-32.5'],
-  PERSONAL: ['w-30', 'w-24', 'w-35'],
 }
 
 const groups = computed(() =>

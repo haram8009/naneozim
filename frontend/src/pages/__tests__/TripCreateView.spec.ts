@@ -633,4 +633,33 @@ describe('여행방 만들기 · 처음 짐 고르기', () => {
     await vi.waitFor(() => expect(w.get('h2').text()).toBe('추천 짐을 불러오지 못했어요'))
     await vi.waitFor(() => expect(document.activeElement).toBe(w.get('h2').element))
   })
+  it('응답 없이 멈추면 브라우저 쪽 제한 시간 뒤에 실패 화면을 보인다', async () => {
+    captureSuggestions(() => new Promise<Response>(() => {}))
+    const { w } = await open()
+    await fill(w)
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
+    await submit(w).trigger('click')
+    await vi.advanceTimersByTimeAsync(7_000)
+    expect(w.get('h2').text()).toBe('추천 짐으로 시작할까요?')
+    await vi.advanceTimersByTimeAsync(2_000)
+    await vi.waitFor(() => expect(w.get('h2').text()).toBe('추천 짐을 불러오지 못했어요'))
+  })
+  it('짐 제안이 403이면 서버 문구를 띄우고 폼으로 돌아간다', async () => {
+    captureSuggestions(() =>
+      HttpResponse.json(
+        {
+          code: 'FORBIDDEN',
+          message: '페이지를 새로 고친 뒤 다시 시도해 주세요.',
+        } satisfies ErrorResponse,
+        { status: 403 },
+      ),
+    )
+    const { router, w } = await open()
+    await fill(w)
+    await submit(w).trigger('click')
+    await vi.waitFor(() =>
+      expect(w.get('[role="status"]').text()).toBe('페이지를 새로 고친 뒤 다시 시도해 주세요.'),
+    )
+    expect(router.currentRoute.value.fullPath).toBe('/trips/new')
+  })
 })
