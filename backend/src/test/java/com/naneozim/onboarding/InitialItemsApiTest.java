@@ -268,6 +268,9 @@ class InitialItemsApiTest {
     choose(minji, tripId, List.of(underwear, underwear))
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+    choose(minji, tripId, java.util.stream.LongStream.rangeClosed(1, 51).boxed().toList())
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
     send(minji, tripId, "{}").andExpect(status().isBadRequest());
     send(minji, tripId, "{\"catalogItemIds\":[null]}").andExpect(status().isBadRequest());
 
