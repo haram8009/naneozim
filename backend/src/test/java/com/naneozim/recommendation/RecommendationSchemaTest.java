@@ -180,7 +180,7 @@ class RecommendationSchemaTest {
   // member
 
   @Test
-  void 새로_참여한_멤버는_처음_짐을_아직_고르지_않았다() {
+  void 처음_짐을_고른_시각의_DB_기본값은_비어_있다() {
     long member = fixtures.member(fixtures.trip(), fixtures.user(8801), "하람", null);
     assertThat(
             jdbc.queryForObject(
