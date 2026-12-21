@@ -6,6 +6,7 @@ import com.atlassian.oai.validator.model.SimpleResponse;
 import com.atlassian.oai.validator.report.MessageResolver;
 import com.atlassian.oai.validator.report.ValidationReport;
 import com.atlassian.oai.validator.schema.SchemaValidator;
+import com.naneozim.common.security.InternalPort;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.media.Schema;
 import io.swagger.v3.parser.OpenAPIV3Parser;
@@ -91,6 +92,7 @@ public final class OpenApiContract implements ResultMatcher {
       return;
     }
     if ((path.equals(METRICS_PATH) || path.startsWith(METRICS_PATH + "/"))
+        && request.getLocalPort() == InternalPort.PORT
         && request.getMethod().equals("GET")
         && status == 200) {
       return;

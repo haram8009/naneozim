@@ -12,14 +12,16 @@ import org.springframework.stereotype.Component;
  * <p>보는 법: {@code docker compose exec backend curl -s localhost:8081/api/actuator/metrics/<이름>}
  */
 @Component
-class InternalPort implements WebServerFactoryCustomizer<TomcatServletWebServerFactory> {
+public class InternalPort implements WebServerFactoryCustomizer<TomcatServletWebServerFactory> {
 
-  static final int PORT = 8081;
+  public static final int PORT = 8081;
 
   @Override
   public void customize(TomcatServletWebServerFactory factory) {
     Connector connector = new Connector(TomcatServletWebServerFactory.DEFAULT_PROTOCOL);
     connector.setPort(PORT);
+    // 루프백에만 묶는다. Docker 네트워크의 다른 컨테이너(nginx, tunnel 등)도 들어오지 못한다
+    connector.setProperty("address", "127.0.0.1");
     factory.addAdditionalConnectors(connector);
   }
 }
