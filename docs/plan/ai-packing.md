@@ -277,7 +277,7 @@ output: {"known":true,"tags":["HOT","RAINY","STRONG_SUN","MOSQUITO","WATER"]}
 | 테이블 | 키 | 내용 |
 |---|---|---|
 | destination_profile | 목적지 키, 노선, 출발 월, 태그 버전 | known, tags, 출처 SEEDED(미리 만들고 검토) 또는 GENERATED(실시간), reviewed_at, 만든 시각 |
-| trip_recommendation | trip_id | 그 방에서 쓴 태그, 상태 READY / NONE(known=false·태그 0개) / SKIPPED(실패 후 기본 짐으로 진행) |
+| trip_recommendation | trip_id | 그 방에서 쓴 태그, 상태 READY / NONE(known=false·태그 0개) / SKIPPED(실패 후 기본 짐으로 진행) / OFF(추천 기능 꺼짐) |
 
 - 목적지 키는 입력을 정규화한 문자열(NFC, 공백 제거, 영문 소문자)이다. 미리 만드는 여행지에는 별칭(오키나와·okinawa·나하)을 함께 넣는다.
 - 멤버가 참여하면 trip_recommendation의 태그로 개인 추천을 만들고 AI를 다시 부르지 않는다. SKIPPED·NONE이면 기본 개인 짐만 보인다.
