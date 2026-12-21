@@ -53,7 +53,7 @@ public class ModelCaller {
     if (!client.isEnabled()) {
       return new Failure<>(ModelFailure.OFF);
     }
-    if (!limiter.tryAcquire(userId)) {
+    if (!limiter.tryAcquire(request.schemaName(), userId)) {
       log.info(
           "model call skipped schema={} reason={}",
           request.schemaName(),

@@ -85,7 +85,7 @@ HTTP 성공 외에도 status가 completed인지 검사한다. output 배열에�
 - [의존 방향](../decisions/adr/0007-package-dependency-direction.md)에 맞춰 최상위에 recommendation 패키지를 추가하는 안이다. PackingRecommendationService가 membership 확인 → 트랜잭션 밖에서 모델 요청 → 최신 멤버 권한과 내 목록 재조회 → 후보 계산을 맡는다. PackingIntentClient 인터페이스로 외부 요청과 테스트 대역을 교체한다.
 - reference에 activity_item(activity_code, catalog_item_id, purpose, priority, quantity_mode, optional, shareable, reviewed_at)을 추가한다. 복합 키는 활동·품목·용도다. purpose는 PACK 또는 ASK, quantity_mode는 ONCE 또는 PER_DAY다. optional은 짐 최소화를 고르면 접는 편의품이다. 검토한 행만 쓴다. 개인별 숨김은 멤버 ID와 품목 ID 쌍으로 저장하고 여행방 탈퇴 시 삭제한다.
 - 같은 품목은 활동별 계산량 중 최댓값을 사용하고 사용자가 수량을 수정할 수 있게 한다. 내 짐·필수 짐·숨긴 품목·제외 품목과 공용으로 대체 가능한 짐을 제거한다. priority 내림차순, 일치 활동 수 내림차순, 품목 ID 오름차순으로 정렬한다. PACK 최대 5개, ASK 최대 3개다. 항공편이 없으면 항공 관련 ASK를 뺀다.
-- 별칭 미일치 시 POST /trips/{t}/me/catalog-suggestions로 사전 후보를 찾는다. 흐름은 [5장](#5-낯선-이름을-품목에-맞추는-흐름)을 따른다. 원래 이름 보존과 별도 품목 ID 연결은 후속으로 둔다.
+- 별칭 미일치 시 POST /trips/{t}/catalog-suggestions로 사전 후보를 찾는다. 흐름은 [5장](#5-낯선-이름을-품목에-맞추는-흐름)을 따른다. 원래 이름 보존과 별도 품목 ID 연결은 후속으로 둔다.
 - 여러 품목은 POST /trips/{t}/me/packing-preview와 POST /trips/{t}/me/packing-apply로 나눈다. 두 API 모두 품목 ID, 수량, 위치를 받아 서버가 표준명과 무게를 다시 조회한다. 중복 품목 ID는 거부하고 기존 짐에 미치는 영향까지 계산하도록 carriage 안에서 전체 선택분을 합쳐 검사한다. 적용할 때 본인 권한과 중복을 재검증하고 변경 충돌 시 409로 재검토를 요청한다. 동일 요청 키의 재전송은 한 번만 저장한다. 기존 짐 생성 로직을 한 트랜잭션에서 호출하고 개인·비공개·미체크를 강제한다.
 - Vue의 MyItemsView에 추천 시트를 붙인다. Pinia에는 현재 여행방의 검토 중인 선택만 두고 방 전환·로그아웃 시 비운다. 내 짐 폴링과 모델 호출은 분리한다. 구현할 때 backend/openapi.yaml과 MockMvc 계약 테스트를 함께 갱신한다.
 
@@ -123,11 +123,12 @@ sequenceDiagram
 | 순서 | 검사 | 실패하면 |
 |---|---|---|
 | 1 | 세션 멤버가 이 방의 활성 멤버인지 | 404 |
-| 2 | externalProcessing이 true인지, 이름 길이 | 400 |
-| 3 | 별칭 재검색. 그사이 별칭이 생겼을 수 있다 | 찾으면 모델 없이 그 품목을 돌려준다 |
-| 4 | 계정당 분당 5회 | 429, 화면은 확인 필요 유지 |
-| 5 | 숫자열·연락처 같은 민감정보 제거 | 지운 뒤 비면 모델을 부르지 않는다 |
-| 6 | 검토된 품목만 `번호. 표준명` 목록으로 만든다 | - |
+| 2 | externalProcessing이 true인지, 앞뒤 공백을 지운 이름이 1~20자인지 | 400 |
+| 3 | 별칭 재검색. 그사이 별칭이 생겼을 수 있다 | 찾으면 모델 없이 그 품목을 돌려준다(`MATCHED`) |
+| 4 | 같은 이름의 저장된 결과(`catalog_suggestion`) | 있으면 모델 없이 돌려주고 횟수에 넣지 않는다 |
+| 5 | 계정당 분당 5회(처음 짐 고르기와 따로 센다) | 200 `FAILED`, 화면은 확인 필요 유지 |
+| 6 | 숫자열·연락처 같은 민감정보 제거 | 지운 뒤 비면 모델 없이 `NONE` |
+| 7 | 검토된 품목만 `번호. 표준명` 목록으로 만든다 | - |
 
 **3. 모델 호출** — 트랜잭션 밖에서 [3장](#3-모델-연결)과 같은 Responses API 설정으로 부르고 자동 재시도는 없다. 아래 지시문과 스키마는 초안이다.
 
@@ -140,10 +141,10 @@ sequenceDiagram
 
 max_output_tokens는 100이다. input에는 이름과 후보 목록만 넣는다.
 
-**4. 응답 검증** — status가 completed인지 확인하고 output_text를 파싱한다. 보낸 목록에 없는 번호, 중복, 넷째 이후는 버린다. 남은 번호를 catalogItemId와 표준명으로 바꿔 돌려준다. 이 단계에서 판정하지 않는다. 이름·응답 본문·키는 로그에 남기지 않고 토큰 수, 지연, 실패 유형만 남긴다. 응답 필드는 초안이다.
+**4. 응답 검증** — status가 completed인지 확인하고 output_text를 파싱한다. 보낸 목록에 없는 번호, 중복, 넷째 이후는 버린다. 남은 번호를 catalogItemId와 표준명으로 바꿔 돌려주고, 후보 있음·없음 결과를 같은 이름으로 저장한다. 이 단계에서 판정하지 않는다. 이름·응답 본문·키는 로그에 남기지 않고 토큰 수, 지연, 실패 유형만 남긴다. 응답은 실패해도 200과 상태다([api.md](api.md#이름-매칭-ain-1218-이후), log 12/21).
 
 ```json
-{"candidates":[{"catalogItemId":12,"name":"보조배터리"},{"catalogItemId":13,"name":"카메라 배터리"}],"keepsDetail":true}
+{"status":"READY","candidates":[{"catalogItemId":12,"name":"보조배터리"},{"catalogItemId":13,"name":"카메라 배터리"}],"keepsDetail":true}
 ```
 
 **5. 선택과 판정** — 후보와 '잘 모르겠어요'를 보인다. 후보 고르기와 이름 바꾸기는 따로 묻는다. 입력에 용량·수치·세부 종류가 있어 표준명으로 바꾸면 사라지는 경우(keepsDetail)에는 이름을 바꾸지 않는다. 바꾸면 기존 carriage-preview가 표준명으로 판정한다. 고른 결과는 그 짐에만 쓰고 전체 별칭으로 등록하지 않는다. 자주 나오는 이름은 사람이 검토해 새 마이그레이션으로 별칭에 더한다.
