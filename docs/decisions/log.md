@@ -452,6 +452,7 @@ naneozim에서 정한 것을 날짜순으로 모은 곳이다. **제품·화면 
 | Codex 작업 지침 | 공통 규칙은 CLAUDE.md에서 관리하고 AGENTS.md에서 읽는다. Codex 스킬과 리뷰 역할은 .codex에 따로 두고 .agents/skills는 각 작업 환경에서 연결한다 | [AGENTS.md](../../AGENTS.md), [.codex](../../.codex) → 12/21에 바뀜 |
 | Codex 스킬 탐색 | Codex CLI 0.179.0-alpha.5.1에서 `.codex/skills`를 직접 인식해 `.agents/skills` 연결과 연결 스크립트를 제거한다. 스킬 목록에 표시되지 않는 환경에서는 AGENTS.md 안내에 따라 스킬 파일을 직접 읽는다 | [AGENTS.md](../../AGENTS.md), [스킬](../../.codex/skills) |
 | 미리 만든 여행지 태그의 출력 (T07) | 30곳 × 12개월은 실시간 추천과 같은 지시문·경로로 만들되 계정당 횟수 제한은 거치지 않고 순서대로 부른다. 칸별 결과 JSON을 원본으로 두고, 여기서 검토 표와 SEEDED 적재 SQL을 만든다. SQL은 별칭 키마다 한 행이고 같은 키의 GENERATED 행을 SEEDED로 덮으며, 검토(T08) 전에는 `reviewed_at`이 비어 있다. SQL은 Flyway 경로 밖에 두고 T08 뒤 마이그레이션으로 옮긴다. 검토에서 고칠 때는 JSON을 고치고 다시 만든다 | [backend/seed](../../backend/seed/README.md), [검토 표](../plan/ai-destination-tags.md), GitHub #261 |
+| 여행방 경로의 멤버 확인 (#304) | `/trips/{tripId}/**`의 모든 API는 컨트롤러보다 먼저 인터셉터가 멤버인지 보고, 아니면 404 `TRIP_NOT_FOUND`다. 서비스의 멤버 확인(`requireMemberId`)은 내 멤버 ID와 잠근 뒤 다시 보기에 쓰므로 그대로 둔다. 본문 검증보다 먼저라 멤버가 아니면 본문이 틀려도 404다. 이유: 여행방 ID는 1씩 느는 DB 순번이라 주소만 보고 다른 방 번호를 쉽게 짐작할 수 있다. 지금은 API마다 서비스 첫 줄에서 확인해 막혀 있지만, 새 API가 한 줄을 빠뜨리면 모든 방이 바로 열린다. 그래서 확인을 한곳에서 강제하고, `{tripId}`가 든 모든 핸들러를 모아 비멤버 404를 보는 테스트로 지킨다. 순번이 보여 방 수가 드러나는 것은 보안 구멍이 아니라 우선순위를 낮춰 공개용 ID로 따로 다룬다(#305) | [api.md](../plan/api.md#공통), [backend/CLAUDE.md](../../backend/CLAUDE.md), GitHub #304 |
 
 ## 기술 결정 (ADR)
 
