@@ -487,6 +487,8 @@ describe('#149 내 짐 편집 대상 전환', () => {
 })
 
 describe('내 짐 수정 · 예상 무게와 반입 안내', () => {
+  afterEach(() => localStorage.clear())
+
   /** 반입 미리보기에 간 질의를 모은다. 응답은 기본 가짜 응답과 같다. */
   function capturePreview() {
     const queries: Record<string, string>[] = []
@@ -575,6 +577,6 @@ describe('내 짐 수정 · 예상 무게와 반입 안내', () => {
     await button(wrapper, '저장').trigger('click')
     await flushPromises()
     expect(bodies[0]).toMatchObject({ name: '배터리' })
-    localStorage.clear()
+    expect(bodies[0]).not.toHaveProperty('weightG')
   })
 })

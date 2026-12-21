@@ -449,6 +449,7 @@ describe('내 짐 추가 · 이름 확인', () => {
     expect(dialog(wrapper).text()).toContain('비슷한 품목을 AI로 찾아볼까요?')
     await press(wrapper, '안 할래요')
     expect(dialog(wrapper).exists()).toBe(false)
+    expect(document.activeElement?.textContent?.trim()).toBe('비슷한 품목 찾기')
     expect(sent).toHaveLength(0)
   })
 
@@ -467,8 +468,16 @@ describe('내 짐 추가 · 이름 확인', () => {
     expect(wrapper.text()).toContain('보조배터리로 확인했어요')
     expect(queries[queries.length - 1]).toMatchObject({ name: '보조배터리' })
     expect(field(wrapper, '무엇을 챙기나요?').element.value).toBe('배터리')
+    // 고른 품목은 판정에만 쓰고 무게 칸은 그대로 둔다(log 12/22). 저장 결과와 같게 보인다.
+    expect(field(wrapper, '무게 (1개) kg').element.value).toBe('')
+    expect(document.activeElement?.textContent?.trim()).toBe('바꾸기')
     await press(wrapper, '추가')
-    expect(bodies[0]).toMatchObject({ name: '배터리', location: 'CHECKED' })
+    expect(bodies[0]).toEqual({
+      category: 'PERSONAL',
+      name: '배터리',
+      quantity: 1,
+      location: 'CHECKED',
+    })
   })
 
   it('NT105 바꾸기를 누르면 후보 시트로 돌아가고 이름 바꾸기에 동의하면 이름을 바꾼다', async () => {
@@ -519,6 +528,23 @@ describe('내 짐 추가 · 이름 확인', () => {
       expect(bodies[0]).toMatchObject({ name: '드론' })
     },
   )
+
+  it('고른 뒤 바꾸기에서 잘 모르겠어요로 확인하면 고른 품목을 잊고 후보 없음을 보인다', async () => {
+    localStorage.setItem(CONSENT_KEY, '1')
+    captureSuggest()
+    const { wrapper } = await open()
+    await unmatched(wrapper, '배터리')
+    await press(wrapper, '비슷한 품목 찾기')
+    await press(wrapper, '이 품목으로 확인')
+    await vi.waitFor(() => expect(wrapper.text()).toContain('위탁에는 넣을 수 없어요'))
+    await press(wrapper, '바꾸기')
+    await radio(wrapper, '잘 모르겠어요').setValue(true)
+    await press(wrapper, '이 품목으로 확인')
+    await vi.waitFor(() => expect(wrapper.text()).not.toContain('위탁에는 넣을 수 없어요'))
+    expect(wrapper.text()).toContain('비슷한 품목을 찾지 못했어요.')
+    expect(wrapper.text()).not.toContain('보조배터리로 확인했어요')
+    expect(document.activeElement?.textContent?.trim()).toBe('비슷한 품목 찾기')
+  })
 
   it('잘 모르겠어요로 확인하면 후보 없음을 보인다', async () => {
     localStorage.setItem(CONSENT_KEY, '1')

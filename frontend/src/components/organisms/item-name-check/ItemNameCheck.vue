@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, toRef, watch } from 'vue'
+import { computed, nextTick, ref, toRef, useTemplateRef, watch } from 'vue'
 import type { components } from '@/api/schema'
 import CatalogCandidateSheet from '@/components/organisms/catalog-candidate-sheet/CatalogCandidateSheet.vue'
 import CatalogConsentSheet from '@/components/organisms/catalog-consent-sheet/CatalogConsentSheet.vue'
@@ -12,7 +12,7 @@ type CatalogCandidate = components['schemas']['CatalogCandidate']
  * 짐 추가·수정의 이름 칸 아래 이름 확인 흐름(N03, Figma 이름 확인 6장, log 12/22).
  * [비슷한 품목 찾기] → 처음이면 외부 처리 안내 → 후보 고르기, 후보가 없거나 실패하거나 '잘 모르겠어요'면 후보 없음.
  * 기능이 꺼져 있으면(OFF) 찾기 링크를 숨긴다. 고르면 `choose`로 후보와 이름 바꾸기 동의를 알리고,
- * 화면이 'chosen'으로 돌려주면 '보조배터리로 확인했어요 · 바꾸기'를 보인다. [바꾸기]는 후보 시트를 다시 연다.
+ * '잘 모르겠어요'면 null로 알려 고른 품목을 잊게 한다. 화면이 'chosen'으로 돌려주면 '보조배터리로 확인했어요 · 바꾸기'를 보인다. [바꾸기]는 후보 시트를 다시 연다.
  * 짐 이름이 바뀌면 후보 없음과 열린 시트를 닫는다.
  */
 const props = defineProps<{
@@ -21,7 +21,7 @@ const props = defineProps<{
   state: 'unmatched' | 'chosen'
   chosenName?: string
 }>()
-const emit = defineEmits<{ choose: [candidate: CatalogCandidate, rename: boolean] }>()
+const emit = defineEmits<{ choose: [candidate: CatalogCandidate | null, rename: boolean] }>()
 
 const { consented, consent, searching, result, found, off, search } = useCatalogSuggestion(
   toRef(() => props.tripId),
@@ -36,6 +36,15 @@ watch(
     sheet.value = null
   },
 )
+
+// 시트가 닫히거나 누른 버튼이 사라지면 지금 보이는 첫 버튼([바꾸기]나 [비슷한 품목 찾기])으로 포커스를 옮긴다.
+const notice = useTemplateRef<{ $el: HTMLElement }>('notice')
+function focusNotice() {
+  void nextTick(() => notice.value?.$el.querySelector('button')?.focus())
+}
+watch(sheet, (now, before) => {
+  if (before && !now) focusNotice()
+})
 
 const shown = computed(() =>
   props.state === 'chosen' ? 'chosen' : notFound.value ? 'notFound' : 'unmatched',
@@ -63,19 +72,20 @@ function change() {
 
 function confirm({ candidate, rename }: { candidate: CatalogCandidate | null; rename: boolean }) {
   sheet.value = null
-  if (candidate) emit('choose', candidate, rename)
-  else notFound.value = true
+  emit('choose', candidate, rename)
+  notFound.value = !candidate
 }
 </script>
 
 <template>
   <NameCheckNotice
+    ref="notice"
     :state="shown"
     :chosen-name="chosenName"
     :searchable="!off"
     :busy="searching && sheet !== 'consent'"
     @search="consented ? run() : (sheet = 'consent')"
-    @keep="notFound = false"
+    @keep="((notFound = false), focusNotice())"
     @change="change"
   />
   <CatalogConsentSheet

@@ -2,7 +2,7 @@ import { computed, onScopeDispose, ref, watch, type Ref } from 'vue'
 import { ApiError, api, call } from '@/api/client'
 import type { components } from '@/api/schema'
 import { carriageNotice } from '@/utils/carriage'
-import { gramsFromKgInput, kgInput, LOCATION_LABELS } from '@/utils/format'
+import { gramsFromKgInput, kgInput } from '@/utils/format'
 import type { ItemFormValue } from '@/utils/itemForm'
 import { useTripErrorHandler } from './useTripErrorHandler'
 
@@ -11,6 +11,13 @@ type CatalogCandidate = components['schemas']['CatalogCandidate']
 
 /** 입력을 멈춘 뒤 부르기까지 기다리는 시간. 글자마다 부르지 않는다. */
 export const PREVIEW_DELAY_MS = 300
+
+/** 이름 확인으로 고른 품목이 금지인 위치 아래 한 줄(Figma 1314:8051 '위탁에는 넣을 수 없어요'). */
+const BLOCKED_TEXT = {
+  CABIN: '기내에는 넣을 수 없어요',
+  CHECKED: '위탁에는 넣을 수 없어요',
+  ON_BODY: '몸에 지닐 수 없어요',
+} as const
 
 /**
  * 짐 추가·수정에서 저장 전에 이름으로 예상 무게와 세 위치의 반입 판정을 받는다(log 12/09 '저장 전 반입 판정').
@@ -112,7 +119,8 @@ export function useItemFormCarriage(
     () => estimatedG.value !== null && gramsFromKgInput(form.value.weightKg) === estimatedG.value,
   )
   watch(preview, (next) => {
-    if (!next) return
+    // 고른 품목의 예상 무게는 저장되지 않으므로 칸을 채우지 않는다(log 12/22).
+    if (!next || chosen.value) return
     const empty = form.value.weightKg.trim() === ''
     if (empty ? !fillEmpty() : !estimated.value) return
     estimatedG.value = next.estimatedWeightG
@@ -131,24 +139,33 @@ export function useItemFormCarriage(
     () => form.value.name.trim(),
     () => (chosen.value = null),
   )
-  /** 이름을 바꾸는 데 동의했으면 표준명으로 바꾸고, 아니면 원문을 두고 고른 품목으로 미리 본다. */
-  function choose(candidate: CatalogCandidate, rename: boolean) {
-    if (rename) form.value.name = candidate.name
+  /**
+   * 이름을 바꾸는 데 동의했으면 표준명으로 바꾸고, 아니면 원문을 두고 고른 품목으로 미리 본다.
+   * null('잘 모르겠어요')이면 고른 품목을 잊는다.
+   */
+  function choose(candidate: CatalogCandidate | null, rename: boolean) {
+    if (candidate && rename) form.value.name = candidate.name
     else chosen.value = candidate
   }
+  // 사전에 없다고 판정받은 이름. 고른 품목을 잊어 미리보기를 다시 받는 동안에도 이름 확인을 그대로 둔다.
+  const unmatchedName = ref<string | null>(null)
+  watch(preview, (next) => {
+    if (next && !chosen.value)
+      unmatchedName.value = !next.catalogMatched && next.carriage ? form.value.name.trim() : null
+  })
   const nameCheck = computed<'unmatched' | 'chosen' | null>(() => {
     if (chosen.value) return 'chosen'
-    const next = preview.value
-    return next && !next.catalogMatched && next.carriage ? 'unmatched' : null
+    return unmatchedName.value === form.value.name.trim() ? 'unmatched' : null
   })
   /** 고른 위치의 반입 안내. 위치를 고르지 않았거나 항공편 없음이면 null. */
   const notice = computed(() => {
     const { location } = form.value
     const carriage = preview.value?.carriage
     const verdict = location && carriage ? carriage[location] : null
-    // 고른 품목이 금지면 위치 아래 빨간 한 줄, 이름 확인이 보이면 같은 뜻의 회색 줄은 뺀다(log 12/22).
+    // 고른 품목이 금지면 위치 아래 빨간 한 줄, 조건부 허용은 노란 상자 그대로(log 12/22).
+    // 이름 확인이 보이면 같은 뜻의 회색 줄은 뺀다.
     if (location && chosen.value && verdict?.result === 'FORBIDDEN')
-      return { kind: 'blocked', text: `${LOCATION_LABELS[location]}에는 넣을 수 없어요` } as const
+      return { kind: 'blocked', text: BLOCKED_TEXT[location] } as const
     const next = carriageNotice(verdict)
     return next?.kind === 'unknown' && nameCheck.value ? null : next
   })
