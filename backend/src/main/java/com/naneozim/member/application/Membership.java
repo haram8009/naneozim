@@ -3,6 +3,8 @@ package com.naneozim.member.application;
 import com.naneozim.common.error.ApiException;
 import com.naneozim.common.error.ErrorCode;
 import com.naneozim.member.domain.MemberRepository;
+import java.util.Collection;
+import java.util.Objects;
 import org.springframework.stereotype.Service;
 
 /** 경로의 여행방에서 부른 사람이 멤버인지 확인한다(api.md 공통 멤버 확인). */
@@ -28,6 +30,19 @@ public class Membership {
    */
   public boolean lockActiveMember(long memberId, long tripId) {
     return members.lockActive(memberId, tripId).isPresent();
+  }
+
+  /**
+   * 지출에 넣을 멤버 중 나가지 않은 멤버의 행을 커밋할 때까지 FOR SHARE로 잠근다(#281). 나간 멤버는 건너뛰고, 판정은 잠근 뒤 {@link
+   * #isActiveMember}로 한다. 잠금 순서 trip → member → item → expense에 맞춰 짐·지출 행보다 먼저 부른다. 여러 지출이 같은 멤버들을
+   * 잠가도 ID 순서라 서로 기다리지 않는다.
+   */
+  public void lockActiveMembers(long tripId, Collection<Long> memberIds) {
+    memberIds.stream()
+        .filter(Objects::nonNull)
+        .distinct()
+        .sorted()
+        .forEach(id -> members.lockActive(id, tripId));
   }
 
   public boolean isActiveMember(long memberId, long tripId) {

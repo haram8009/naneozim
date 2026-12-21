@@ -15,8 +15,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * 지출 수정·삭제(api.md 경비·정산, S12). 지출 행을 잠근 뒤 404 → 400 → version(409) → 결제자·나눌 사람(400) → 등록자·방장(403)
- * 순서로 본다 (backend/CLAUDE.md 오류). 지출은 모든 멤버에게 보이므로 409의 latest로 새는 것은 없다.
+ * 지출 수정·삭제(api.md 경비·정산, S12). 넣을 멤버 행과 지출 행을 잠근 뒤 404 → 400 → version(409) → 결제자·나눌 사람(400) →
+ * 등록자·방장(403) 순서로 본다 (backend/CLAUDE.md 오류). 지출은 모든 멤버에게 보이므로 409의 latest로 새는 것은 없다.
  */
 @Service
 public class ExpenseEditor {
@@ -51,6 +51,9 @@ public class ExpenseEditor {
       ExpenseChange in,
       Function<ExpenseDetail, Record> view) {
     long me = membership.requireMemberId(tripId, userId);
+    // 새로 넣는 멤버가 그 사이 나가지 못하게 지출 행보다 먼저 잠근다(#281). 지출을 읽기 전이라 원래 있던 멤버도 함께 잠근다
+    membership.lockActiveMembers(
+        tripId, ExpenseService.requested(in.payerMemberId(), in.shareMemberIds()));
     lock(tripId, expenseId);
     Expense expense = expenses.find(tripId, expenseId);
     if (in.version() == null) {
