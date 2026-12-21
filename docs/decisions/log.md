@@ -477,6 +477,7 @@ naneozim에서 정한 것을 날짜순으로 모은 곳이다. **제품·화면 
 | 여행지 태그 지시문 나누기 (BE #318) | 한 번 호출에서 늘 붙는 태그(TAP_WATER·LONG_FLIGHT·DRESS_CODE·WALKING·SHOPPING·THEME_PARK·DRIVE·HIKING·CAMPING)와 달마다 태그(날씨 6, MOSQUITO·DUST·WATER·SNOW_SPORT)를 다른 배열로 받는다. 같은 여행지·노선·태그 버전에 known=true인 다른 달 행이 있으면 늘 붙는 태그는 그 행 것을 쓰고(SEEDED 먼저) 달마다 태그만 새 답에서 쓴다. 태그 버전은 2다. 이유: 달마다 따로 부르면 여행지로 정해지는 태그가 달마다 달랐다(T08) | [설계 7장](../plan/ai-packing.md#7-여행지-맞춤-초기-짐-추천), `TagPrompt`·`DestinationTags` |
 | 태그 버전 1의 행 (BE #318) | 버전 1의 GENERATED 행은 지우지 않고 두며 더 읽지 않는다. 같은 키는 다음 요청 때 버전 2로 새로 만든다. 검토한 `destination-tags.json`은 버전과 관계없이 그대로 두고 #311이 버전 2의 SEEDED로 넣는다 | [설계 7장](../plan/ai-packing.md#7-여행지-맞춤-초기-짐-추천), `backend/seed/README.md` |
 | 태그 지시문 평가 (BE #318) | 바꾼 지시문으로 30곳 × 12개월을 실제 GMS로 다시 불러 검토한 JSON과 칸 일치율을 잰다. 고치기 전 값은 #301의 AI 결과로 잰다. 칸 완전 일치, 늘 붙는 태그 일치, 달마다 태그 일치를 따로 적는다 | [검토 규칙](../plan/ai-destination-review.md), `backend/seed/eval/` |
+| 태그 지시문의 기준 예시 (BE #318) | 지시문에는 어디에나 통하는 기준만 두고 지역별 예시(동남아는 COLD 아님 등)는 넣지 않는다. 이유: 여행지마다 기후가 달라 끝없이 늘어나고, 예시가 검토한 30곳에서 나와 평가가 부푼다. 날씨 태그의 정확도는 평년 기후 데이터로 계산하는 쪽을 따로 본다 | `TagPrompt`, [검토 규칙](../plan/ai-destination-review.md) 지시문 평가 |
 
 ## 기술 결정 (ADR)
 
