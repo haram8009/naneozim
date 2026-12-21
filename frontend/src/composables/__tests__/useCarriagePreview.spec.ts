@@ -59,9 +59,9 @@ describe('useItemFormCarriage · 늦은 미리보기', () => {
     release()
     await settle()
 
-    // 보조배터리로 채운 예상 무게나 위탁 금지가 '배터리'에 붙지 않는다(issue #374).
+    // 보조배터리로 채운 예상 무게나 위탁 금지 상자가 '배터리'에 붙지 않는다(issue #374).
     expect(form.value.weightKg).toBe('')
-    expect(notice.value?.kind).not.toBe('blocked')
+    expect(notice.value).toBeNull()
     expect(nameCheck.value).toBe('unmatched')
 
     await vi.waitFor(() => expect(names[names.length - 1]).toBe('배터리'))
