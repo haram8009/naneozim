@@ -83,18 +83,18 @@ describe('참여 직후 개인 짐 시트', () => {
       http.get('*/api/trips/:tripId/me/initial-items', ({ params }) => {
         asked.push(String(params.tripId))
         return HttpResponse.json(
-          params.tripId === '42'
+          params.tripId === 'tokyoTrip_42'
             ? mockInitialItems
             : ({ pending: false, items: [] } satisfies InitialItemsResponse),
         )
       }),
     )
     const { router, w } = await mountApp()
-    await router.push('/trips/42/my-items')
+    await router.push('/trips/tokyoTrip_42/my-items')
     await router.isReady()
     await vi.waitFor(() => expect(sheet(w).exists()).toBe(true))
-    await router.push('/trips/43/my-items')
-    await vi.waitFor(() => expect(asked).toEqual(['42', '43']))
+    await router.push('/trips/osakaTrip_43/my-items')
+    await vi.waitFor(() => expect(asked).toEqual(['tokyoTrip_42', 'osakaTrip_43']))
     await flushPromises()
     expect(sheet(w).exists()).toBe(false)
   })
@@ -103,17 +103,17 @@ describe('참여 직후 개인 짐 시트', () => {
     server.use(
       http.get('*/api/trips/:tripId/me/initial-items', ({ params }) =>
         HttpResponse.json(
-          params.tripId === '42'
+          params.tripId === 'tokyoTrip_42'
             ? mockInitialItems
             : ({ pending: false, items: [] } satisfies InitialItemsResponse),
         ),
       ),
     )
     const { router, w } = await mountApp()
-    await router.push('/trips/42/my-items')
+    await router.push('/trips/tokyoTrip_42/my-items')
     await router.isReady()
     await vi.waitFor(() => expect(sheet(w).exists()).toBe(true))
-    await router.push('/trips/43/my-items')
+    await router.push('/trips/osakaTrip_43/my-items')
     await vi.waitFor(() => expect(sheet(w).exists()).toBe(false))
     await vi.waitFor(() => expect(document.activeElement?.textContent).toBe('내 짐'))
   })
@@ -122,7 +122,7 @@ describe('참여 직후 개인 짐 시트', () => {
     server.use(
       http.get('*/api/trips/:tripId/me/initial-items', ({ params }) =>
         HttpResponse.json(
-          params.tripId === '42'
+          params.tripId === 'tokyoTrip_42'
             ? mockInitialItems
             : ({ pending: false, items: [] } satisfies InitialItemsResponse),
         ),
@@ -136,11 +136,11 @@ describe('참여 직후 개인 짐 시트', () => {
       }),
     )
     const { router, w } = await mountApp()
-    await router.push('/trips/42/my-items')
+    await router.push('/trips/tokyoTrip_42/my-items')
     await router.isReady()
     await vi.waitFor(() => expect(sheet(w).exists()).toBe(true))
     await button(w, '선택한 짐으로 설정')!.trigger('click')
-    await router.push('/trips/43/my-items')
+    await router.push('/trips/osakaTrip_43/my-items')
     await new Promise((resolve) => setTimeout(resolve, 250))
     await flushPromises()
     expect(w.get('[role="status"]').text()).toBe('')
@@ -155,11 +155,11 @@ describe('참여 직후 개인 짐 시트', () => {
       }),
     )
     const { router, w } = await mountApp()
-    await router.push('/trips/42/my-items')
+    await router.push('/trips/tokyoTrip_42/my-items')
     await router.isReady()
     await vi.waitFor(() => expect(sheet(w).exists()).toBe(true))
     await button(w, '선택한 짐으로 설정')!.trigger('click')
-    await router.push('/trips/43/my-items')
+    await router.push('/trips/osakaTrip_43/my-items')
     await vi.waitFor(() => expect(sheet(w).exists()).toBe(true))
     expect(button(w, '선택한 짐으로 설정')!.attributes('disabled')).toBeUndefined()
     await new Promise((resolve) => setTimeout(resolve, 250))
@@ -169,7 +169,7 @@ describe('참여 직후 개인 짐 시트', () => {
 
   it('홈에서 시트가 열린 채 다른 방 홈으로 옮기면 화면 제목으로 포커스를 돌려준다', async () => {
     const { router, w } = await openSheetAtHome()
-    await router.push('/trips/43')
+    await router.push('/trips/osakaTrip_43')
     await vi.waitFor(() => expect(sheet(w).exists()).toBe(false))
     await vi.waitFor(() => expect(document.activeElement?.textContent).toBe('여행방 홈'))
   })
