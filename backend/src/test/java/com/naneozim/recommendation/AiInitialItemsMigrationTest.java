@@ -87,12 +87,16 @@ class AiInitialItemsMigrationTest {
         """,
         host);
     List<Map<String, Object>> itemsBefore = jdbc.queryForList("select * from item order by id");
+    List<Map<String, Object>> membersBefore = jdbc.queryForList("select * from member order by id");
     List<Map<String, Object>> baggageBefore = jdbc.queryForList("select * from member_baggage");
     Map<String, Object> tripBefore = jdbc.queryForMap("select * from trip where id = ?", trip);
 
     flyway(upgrade, "10").migrate();
 
     assertThat(jdbc.queryForList("select * from item order by id")).isEqualTo(itemsBefore);
+    List<Map<String, Object>> membersAfter = jdbc.queryForList("select * from member order by id");
+    membersAfter.forEach(row -> row.remove("initial_items_chosen_at"));
+    assertThat(membersAfter).isEqualTo(membersBefore);
     assertThat(jdbc.queryForList("select * from member_baggage")).isEqualTo(baggageBefore);
     assertThat(jdbc.queryForMap("select * from trip where id = ?", trip)).isEqualTo(tripBefore);
     assertThat(chosenAt(jdbc, host)).isEqualTo(JOINED);

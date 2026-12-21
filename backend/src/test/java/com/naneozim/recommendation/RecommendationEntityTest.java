@@ -86,13 +86,15 @@ class RecommendationEntityTest {
   }
 
   @Test
-  void 새_멤버는_처음_짐을_아직_고르지_않았다() {
+  // 처음 짐 고르기(T11) 전까지 참여는 개인 짐을 바로 만든다. 그 사이 참여한 멤버가 T11 뒤 다시 고르면 개인 짐이 두 벌 생기므로
+  // 참여 시각에 고른 것으로 둔다(api.md 기존 데이터)
+  void 처음_짐_고르기_전에는_참여한_멤버가_참여_시각에_짐을_고른_것으로_둔다() {
     long trip = new TripFixtures(jdbc).trip();
     long user = new TripFixtures(jdbc).user(8811);
     Member member = members.save(new Member(trip, user, "하람"));
     em.flush();
     em.clear();
 
-    assertThat(members.findById(member.getId()).orElseThrow().hasChosenInitialItems()).isFalse();
+    assertThat(members.findById(member.getId()).orElseThrow().hasChosenInitialItems()).isTrue();
   }
 }
