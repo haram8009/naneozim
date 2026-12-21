@@ -1,41 +1,57 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
-import { mockPackingSuggestion } from '@/mocks/handlers'
-import InitialItemList from './InitialItemList.vue'
+import { mockInitialItems, mockPackingSuggestion } from '@/mocks/handlers'
+import InitialItemList, { type InitialItemSection } from './InitialItemList.vue'
 
 const items = mockPackingSuggestion.items
-const defaults = new Set(items.filter((i) => !i.recommended).map((i) => i.catalogItemId))
+const checked = (list: { catalogItemId: number; recommended: boolean }[]) =>
+  new Set(list.filter((i) => !i.recommended).map((i) => i.catalogItemId))
+const byCategory = (list: typeof items): InitialItemSection[] => [
+  { id: 'shared', title: '공용 짐', items: list.filter((i) => i.category === 'SHARED') },
+  { id: 'required', title: '필수 짐', items: list.filter((i) => i.category === 'REQUIRED') },
+]
 
 const meta = {
   title: 'Organisms/InitialItemList',
   component: InitialItemList,
-  args: { items, checkedIds: defaults, categories: ['SHARED', 'REQUIRED'] },
+  args: { sections: byCategory(items), checkedIds: checked(items) },
 } satisfies Meta<typeof InitialItemList>
 
 export default meta
 type Story = StoryObj<typeof meta>
 
-/** 추천 있음(1314:5111). 기본 짐은 체크, 추천 짐은 칸 끝에 체크하지 않은 채. */
+/** 방 만들기 · 추천 있음(1314:5111). 기본 짐은 체크, 추천 짐은 칸 끝에 체크하지 않은 채. */
 export const Recommended: Story = {}
 
-/** 불러오는 중(1314:5216). */
-export const Loading: Story = { args: { items: null } }
-
-/** 기본 짐만(1314:5389). */
-export const DefaultsOnly: Story = { args: { items: items.filter((i) => !i.recommended) } }
-
-/** 반입 규칙이 있는 짐은 줄 끝에 '반입 주의'. */
-export const CarriageCaution: Story = {
+/** 방 만들기 · 불러오는 중(1314:5216). */
+export const Loading: Story = {
   args: {
-    items: [
-      ...items.filter((i) => i.category === 'SHARED'),
+    sections: [
+      { id: 'shared', title: '공용 짐', items: null, skeleton: ['w-30', 'w-24', 'w-35', 'w-27.5'] },
+      { id: 'required', title: '필수 짐', items: null, skeleton: ['w-22.5', 'w-32.5'] },
+    ],
+  },
+}
+
+/** 방 만들기 · 기본 짐만(1314:5389). */
+export const DefaultsOnly: Story = {
+  args: { sections: byCategory(items.filter((i) => !i.recommended)) },
+}
+
+/** 참여 직후 개인 짐(1314:5713). 추천 칸과 늘 챙기는 짐 칸, 반입 주의. */
+export const Personal: Story = {
+  args: {
+    sections: [
       {
-        catalogItemId: 9,
-        name: '손소독제',
-        category: 'SHARED',
-        quantity: 2,
-        recommended: true,
-        carriageCaution: true,
+        id: 'recommended',
+        title: '오키나와라서 챙기면 좋은 짐',
+        items: mockInitialItems.items.filter((i) => i.recommended),
+      },
+      {
+        id: 'defaults',
+        title: '늘 챙기는 짐',
+        items: mockInitialItems.items.filter((i) => !i.recommended),
       },
     ],
+    checkedIds: checked(mockInitialItems.items),
   },
 }

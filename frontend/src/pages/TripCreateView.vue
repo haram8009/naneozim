@@ -10,7 +10,9 @@ import { useTripErrorHandler } from '@/composables/useTripErrorHandler'
 import { todayInSeoul } from '@/utils/calendar'
 import { Button } from '@/components/atoms/button'
 import PageHeader from '@/components/molecules/page-header/PageHeader.vue'
-import InitialItemList from '@/components/organisms/initial-item-list/InitialItemList.vue'
+import InitialItemList, {
+  type InitialItemSection,
+} from '@/components/organisms/initial-item-list/InitialItemList.vue'
 
 type Route = components['schemas']['Route']
 type TripDraft = Omit<components['schemas']['CreateTripRequest'], 'initialItems'>
@@ -233,6 +235,22 @@ function toggle(catalogItemId: number, checked: boolean) {
   checkedIds.value = ids
 }
 
+/** 공용·필수 칸. 불러오는 동안은 Figma(1314:5216)의 빈 줄 너비로 보인다. */
+const sections = computed<InitialItemSection[]>(() => {
+  const items = phase.value === 'list' ? (shown.value?.items ?? []) : null
+  const of = (category: SuggestedItem['category']) =>
+    items && items.filter((i) => i.category === category)
+  return [
+    {
+      id: 'shared',
+      title: '공용 짐',
+      items: of('SHARED'),
+      skeleton: ['w-30', 'w-24', 'w-35', 'w-27.5'],
+    },
+    { id: 'required', title: '필수 짐', items: of('REQUIRED'), skeleton: ['w-22.5', 'w-32.5'] },
+  ]
+})
+
 const chosenIds = () =>
   (shown.value?.items ?? []).map((i) => i.catalogItemId).filter((id) => checkedIds.value.has(id))
 const defaultIds = () =>
@@ -253,7 +271,12 @@ async function create(catalogItemIds: number[] | null) {
       }),
     )
     storeDraft(null)
-    await router.replace({ name: 'trip-home', params: { tripId } })
+    // 방장도 방을 만든 직후 홈에서 개인 짐을 고른다(log 12/21)
+    await router.replace({
+      name: 'trip-home',
+      params: { tripId },
+      state: { pickInitialItems: true },
+    })
   } catch (error) {
     // 고른 짐을 거절하면(저장된 제안이 바뀜) 폼에서 '다음'으로 제안을 다시 부르게 한다(NT104).
     if (error instanceof ApiError && BACK_TO_FORM.has(error.code)) await backToForm(error)
@@ -282,9 +305,8 @@ async function create(catalogItemIds: number[] | null) {
       <InitialItemList
         v-if="phase === 'loading' || phase === 'list'"
         class="pt-6"
-        :items="phase === 'list' ? shown!.items : null"
+        :sections="sections"
         :checked-ids="checkedIds"
-        :categories="['SHARED', 'REQUIRED']"
         @toggle="toggle"
       />
     </main>

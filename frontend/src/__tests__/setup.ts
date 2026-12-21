@@ -10,7 +10,11 @@ vi.resetModules()
 
 // 테스트 파일과 같은 MSW 서버를 쓰도록 모듈을 비운 뒤에 불러온다.
 const { server } = await import('../mocks/server')
+const { resetMockState } = await import('../mocks/handlers')
 
 beforeAll(() => server.listen({ onUnhandledRequest: 'error' }))
-afterEach(() => server.resetHandlers())
+afterEach(() => {
+  server.resetHandlers()
+  resetMockState()
+})
 afterAll(() => server.close())

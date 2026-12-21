@@ -62,8 +62,13 @@ public class Member {
     this.name = name;
     this.joinedAt = Instant.now();
     this.lastOpenedAt = joinedAt;
-    // 처음 짐 고르기(#261 T11) 전까지 참여는 개인 짐을 바로 만들므로 참여 시각에 고른 것으로 둔다. T11에서 null로 바꾼다
-    this.initialItemsChosenAt = joinedAt;
+    // 처음 개인 짐은 참여한 뒤 고른다(api.md 처음 짐 고르기)
+    this.initialItemsChosenAt = null;
+  }
+
+  /** 처음 개인 짐을 지금 고른 것으로 둔다. 기본 목록 전부로 방을 만든 방장(옛 POST /trips)이 쓴다. */
+  public void markInitialItemsChosen() {
+    this.initialItemsChosenAt = Instant.now();
   }
 
   /** 나간 멤버가 다시 참여한다. 확정은 풀리고 지금 방을 연 것으로 둔다(S22, log 다시 참여한 멤버). */

@@ -20,3 +20,8 @@ export function withObjectParticle(word: string): string {
 export function withCopula(word: string): string {
   return `${word}${endsWithFinalConsonant(word) ? '이에요' : '예요'}`
 }
+
+/** 이름 뒤에 이라서/라서를 붙인다. '부산이라서 챙기면 좋은 짐', '오키나와라서 챙기면 좋은 짐' */
+export function withReason(word: string): string {
+  return `${word}${endsWithFinalConsonant(word) ? '이라서' : '라서'}`
+}

@@ -9,7 +9,7 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 - **경로:** 모두 `/api`로 시작한다. 아래 표에서는 `/api`를 생략하고, 여행방 ID는 `{t}`로 쓴다. 짐과 지출은 여행방 아래에 둔다(`/trips/{t}/items/{id}`, `/trips/{t}/expenses/{id}`).
 - **인증:** 카카오 로그인 후 세션 쿠키([ADR 0003](../decisions/adr/0003-session-cookie-over-jwt.md)). 로그인이 없으면 401 `UNAUTHENTICATED`. 바꾸는 요청(POST·PUT·PATCH·DELETE)은 `XSRF-TOKEN` 쿠키 값을 `X-XSRF-TOKEN` 헤더로 보낸다. 로그인한 요청에서 없거나 틀리면 403 `FORBIDDEN`. 로그인이 없으면 CSRF 검사보다 먼저 401 `UNAUTHENTICATED`.
 - **운영 주소(명세 밖):** `GET /actuator/health`는 배포 뒤 확인용으로 로그인 없이 200 `{ "status": "UP" }`, 내려가 있으면 503 `{ "status": "DOWN" }`만 준다(이 주소만 `ErrorResponse`가 아니다). 그 밖의 `/actuator/**`는 로그인이 없으면 401, 있으면 403 `FORBIDDEN`. 프론트는 부르지 않는다.
-- **멤버 확인:** 경로의 `{t}`에서 한 번 확인한다. 짐·지출이 그 여행방 것인지도 확인한다.
+- **멤버 확인:** 경로의 `{t}`에서 확인한다. `/trips/{t}/**`는 컨트롤러보다 먼저 인터셉터가 한 번 더 보므로, 멤버가 아니면 본문이 틀려도 400보다 404가 먼저다(순서: 401 → CSRF 403 → 404 → 400. 숫자가 아닌 `{t}`, 허용하지 않는 메서드는 멤버 확인 전에 지금처럼 400·405). 짐·지출이 그 여행방 것인지도 확인한다.
 - **없음과 권한 없음:**
   - 멤버가 아닌 여행방은 404 `TRIP_NOT_FOUND`
   - 다른 멤버의 개인 짐을 고치거나 지우거나 체크하면 공개 여부와 관계없이 404 `ITEM_NOT_FOUND`
@@ -86,7 +86,7 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 | `GET /trips/{t}/invite` | 멤버 | → `{ inviteUrl }`. 도메인 환경변수로 만든다. 공유 문구는 프론트가 만든다 | 404 | | S2, NT04~06 |
 | `GET /invites/{token}` | 누구나 | → `{ destination, startDate, endDate, full, joinedTripId \| null }`. `joinedTripId`는 로그인한 사람이 이미 멤버일 때만 | 404 `INVITE_NOT_FOUND` | | S3, NT06, NT07, NT12 |
 | `GET /invites/{token}/members` | 로그인 | → `{ memberNames, full, joinedTripId \| null }` | 401, 404 | | S3 |
-| `POST /invites/{token}/join` | 로그인 | `{ name }` → 201 `{ tripId, memberId }`. 이미 멤버면 200과 같은 응답(이름 검사 안 함). 필수 짐 값 행, 개인 짐 기본 목록, `last_opened_at`을 함께 만든다 | 400 `INVALID_INPUT`, 409 `MEMBER_NAME_DUPLICATE` · `TRIP_FULL`, 404, 401 | `trip` 행을 잠그고 인원과 이름을 센다 | S3, S5, NT09, NT11~13 |
+| `POST /invites/{token}/join` | 로그인 | `{ name }` → 201 `{ tripId, memberId }`. 이미 멤버면 200과 같은 응답(이름 검사 안 함). 필수 짐 값 행과 `last_opened_at`을 함께 만든다. 개인 짐은 아래 '처음 짐 고르기'에서 고른다 | 400 `INVALID_INPUT`, 409 `MEMBER_NAME_DUPLICATE` · `TRIP_FULL`, 404, 401 | `trip` 행을 잠그고 인원과 이름을 센다 | S3, S5, NT09, NT11~13 |
 
 - **보는 사람에 따라 빠지는 것:** 미리보기는 멤버 이름·인원·금액·짐을 담지 않는다(`full`만). 이름 입력 조회는 이름만 담는다.
 - **입력 규칙:** 목적지는 앞뒤 공백을 지운 1~20자, 이름은 1~10자(코드 포인트로 센다)이고 나가지 않은 멤버끼리 겹치지 않는다.
@@ -187,7 +187,7 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 
 ### 처음 짐 고르기 (AI·T, 12/18 이후)
 
-화면은 [AI 짐 추천·분배](../design/figma-map.md#ai-짐-추천분배-1220-기획)(log 12/21), 설계는 [AI 짐 추천 설계](ai-packing.md#7-여행지-맞춤-초기-짐-추천) 7장. 새 operation은 구현 전이라 명세에 `x-not-implemented: true`로 표시했다. `POST /trips`의 `initialItems`는 T10, 참여의 개인 짐 변경은 T11에서 구현한다.
+화면은 [AI 짐 추천·분배](../design/figma-map.md#ai-짐-추천분배-1220-기획)(log 12/21), 설계는 [AI 짐 추천 설계](ai-packing.md#7-여행지-맞춤-초기-짐-추천) 7장. `POST /packing-suggestions`는 T09, `POST /trips`의 `initialItems`는 T10, 참여의 개인 짐 변경과 `…/me/initial-items`는 T11에서 구현했다.
 
 | 메서드·경로 | 누가 | 요청 → 응답 | 오류 | 동시성 | 근거 |
 |---|---|---|---|---|---|
@@ -195,7 +195,7 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 | `POST /trips` (덧붙임) | 로그인 | `initialItems: { catalogItemIds }`가 있으면 그 공용·필수 짐만 만들고 방장의 개인 짐은 만들지 않는다(방장도 처음 개인 짐을 고른다). 서버는 같은 목적지·노선·출발 월의 제안을 저장된 결과로 다시 만들어 보낸 품목이 그 안에 있는지 보고, 그 방의 추천 상태(`READY`·`NONE`·`SKIPPED`·`OFF`)를 남긴다. 저장된 결과가 없으면 `SKIPPED`(기본 짐만). 없으면 지금처럼 기본 목록 전부 | 400 `INVALID_INPUT`(제안에 없는 품목) | | S5, NT98, NT104 |
 | `POST /invites/{token}/join` (바뀜) | 로그인 | 필수 짐 값 행만 만들고 개인 짐은 만들지 않는다. 개인 짐은 아래에서 고른다 | | | S5, NT101 |
 | `GET /trips/{t}/me/initial-items` | 멤버 | → `{ pending, items }`. `pending`이면 고를 개인 짐을 추천 짐, 기본 짐 순서로. 방의 추천 상태가 `READY`가 아니면 기본 짐만. AI를 다시 부르지 않는다 | 404 | | S5, NT101~NT103 |
-| `POST /trips/{t}/me/initial-items` | 멤버 | `{ catalogItemIds }` → 204. 고른 짐만 개인 짐(비공개·체크 안 됨)으로 만들고 `member.initial_items_chosen_at`을 적는다. 이미 골랐으면 아무것도 바꾸지 않고 204 | 400 `INVALID_INPUT`(고를 짐에 없는 품목), 404 | `member` 행을 잠가 두 번 보내도 한 번만 만든다 | S5, S17, NT101 |
+| `POST /trips/{t}/me/initial-items` | 멤버 | `{ catalogItemIds }` → 204. 고른 짐만 개인 짐(비공개·체크 안 됨)으로 만들고 `member.initial_items_chosen_at`을 적는다. 이미 골랐으면 아무것도 바꾸지 않고 204 | 400 `INVALID_INPUT`(고를 짐에 없는 품목), 404 | `trip` → `member` 순서로 잠가(나가기와 같은 순서) 두 번 보내도 한 번만 만든다 | S5, S17, NT101 |
 
 - **화면 흐름:** 새 여행방 '다음' → `POST /packing-suggestions`(로그인이 없으면 먼저 카카오 로그인) → `FAILED`면 '다시 불러오기'가 `retry: true`로 다시 부르고, 다시 `FAILED`면 기본 짐으로만 진행 → '선택한 짐으로 설정'이 `POST /trips` → 홈에서 `GET …/me/initial-items`의 `pending`이면 시트. 시트를 닫으면 API를 부르지 않고, 내 짐에 들어올 때 다시 `pending`을 본다.
 - **기존 데이터:** 이 기능 전에 참여한 멤버는 개인 짐이 이미 있으므로 마이그레이션에서 `initial_items_chosen_at`을 참여 시각으로 채운다(`pending` false). 나갔다 다시 참여한 멤버는 고른 기록을 그대로 쓴다.

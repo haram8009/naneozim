@@ -2,7 +2,8 @@ package com.naneozim.recommendation.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.naneozim.recommendation.application.TagLookup.Found;
+import com.naneozim.recommendation.application.TagLookup.None;
+import com.naneozim.recommendation.application.TagLookup.Ready;
 import com.naneozim.support.TestcontainersConfiguration;
 import com.naneozim.trip.domain.Route;
 import org.junit.jupiter.api.Test;
@@ -28,8 +29,8 @@ class DestinationTagsLiveCheck {
     TagLookup gibberish = destinationTags.lookup(1L, "ㅁㄴㅇㄹ", Route.INTERNATIONAL, 6, Attempt.FIRST);
 
     System.out.printf("GMS_LIVE okinawa=%s gibberish=%s%n", okinawa, gibberish);
-    assertThat(okinawa).isInstanceOfSatisfying(Found.class, f -> assertThat(f.known()).isTrue());
+    assertThat(okinawa).isInstanceOf(Ready.class);
     assertThat(okinawa.hasTags()).isTrue();
-    assertThat(gibberish).isEqualTo(new Found(false, java.util.List.of()));
+    assertThat(gibberish).isEqualTo(new None());
   }
 }

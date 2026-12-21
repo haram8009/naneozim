@@ -1,5 +1,7 @@
 package com.naneozim.item.application;
 
+import com.naneozim.item.domain.ItemCategory;
+import java.util.List;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -64,9 +66,59 @@ public class DefaultItemList {
     createForNewMember(tripId, hostMemberId);
   }
 
+  /** 처음 짐 고르기에서 고른 공용·필수 짐 한 줄. 수량은 공용 짐에만 쓴다(필수 짐 수량은 멤버마다의 값). */
+  public record ChosenItem(long catalogItemId, ItemCategory category, int quantity) {
+    public ChosenItem {
+      if (category == ItemCategory.PERSONAL) {
+        throw new IllegalArgumentException("방 만들기에서는 공용·필수 짐만 고른다");
+      }
+    }
+  }
+
   /**
-   * 멤버가 처음 참여할 때: 모든 필수 짐의 값과 개인 짐 기본 목록. 다시 참여한 멤버에게 부르면 개인 짐이 두 벌 생기므로 그때는 {@link
-   * #createRequiredStates}만 부른다. 참여 트랜잭션 안에서만 부른다(값 행을 만들 때 trip 행을 잠근다).
+   * 처음 짐을 골라 방을 만들 때(api.md POST /trips 덧붙임): 고른 공용·필수 짐을 받은 순서로 만들고, 방장에게는 필수 짐 값만 만든다. 개인 짐은 방장이
+   * 방을 만든 뒤 고른다. 방 만들기 트랜잭션 안에서만 부른다.
+   */
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void createChosenForTrip(long tripId, long hostMemberId, List<ChosenItem> chosen) {
+    for (ChosenItem item : chosen) {
+      if (item.category() == ItemCategory.SHARED) {
+        jdbc.sql(
+                """
+                insert into item (trip_id, category, name, catalog_item_id, quantity, weight_g,
+                                  weight_estimated, location, needs_purchase, checked, version,
+                                  created_at, updated_at)
+                select :tripId, 'SHARED', c.name, c.id, :quantity, c.default_weight_g, true,
+                """
+                    + PackingDefaults.locationSql("c.id", "null")
+                    + """
+                    , false, false, 0, now(), now()
+                from catalog_item c where c.id = :catalogItemId
+                """)
+            .param("tripId", tripId)
+            .param("quantity", item.quantity())
+            .param("catalogItemId", item.catalogItemId())
+            .update();
+      } else {
+        jdbc.sql(
+                """
+                insert into item (trip_id, category, name, catalog_item_id, version, created_at,
+                                  updated_at)
+                select :tripId, 'REQUIRED', c.name, c.id, 0, now(), now()
+                from catalog_item c where c.id = :catalogItemId
+                """)
+            .param("tripId", tripId)
+            .param("catalogItemId", item.catalogItemId())
+            .update();
+      }
+    }
+    createRequiredStates(tripId, hostMemberId);
+  }
+
+  /**
+   * 기본 목록 전부로 방을 만든 방장에게: 모든 필수 짐의 값과 개인 짐 기본 목록. 참여한 멤버는 필수 짐 값만 만들고({@link
+   * #createRequiredStates}) 개인 짐은 {@link #createChosenPersonal}로 고른다. 트랜잭션 안에서만 부른다(값 행을 만들 때 trip
+   * 행을 잠근다).
    */
   @Transactional(propagation = Propagation.MANDATORY)
   public void createForNewMember(long tripId, long memberId) {
@@ -88,6 +140,36 @@ public class DefaultItemList {
         .param("memberId", memberId)
         .param("category", "PERSONAL")
         .update();
+  }
+
+  /** 처음 개인 짐 고르기에서 고른 개인 짐 한 줄. */
+  public record ChosenPersonalItem(long catalogItemId, int quantity) {}
+
+  /**
+   * 처음 개인 짐을 고를 때(api.md POST /trips/{t}/me/initial-items): 고른 짐을 받은 순서로 그 멤버의 개인 짐으로 만든다. 비공개·체크 안
+   * 됨이고 무게·위치는 기본 목록과 같다. 트랜잭션 안에서만 부른다.
+   */
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void createChosenPersonal(long tripId, long memberId, List<ChosenPersonalItem> chosen) {
+    for (ChosenPersonalItem item : chosen) {
+      jdbc.sql(
+              """
+              insert into item (trip_id, category, name, catalog_item_id, owner_member_id, quantity,
+                                weight_g, weight_estimated, location, visible, checked, version,
+                                created_at, updated_at)
+              select :tripId, 'PERSONAL', c.name, c.id, :memberId, :quantity, c.default_weight_g, true,
+              """
+                  + PackingDefaults.locationSql("c.id", ":memberId")
+                  + """
+                  , false, false, 0, now(), now()
+              from catalog_item c where c.id = :catalogItemId
+              """)
+          .param("tripId", tripId)
+          .param("memberId", memberId)
+          .param("quantity", item.quantity())
+          .param("catalogItemId", item.catalogItemId())
+          .update();
+    }
   }
 
   /**

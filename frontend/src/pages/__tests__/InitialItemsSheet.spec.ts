@@ -1,0 +1,312 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import { createPinia } from 'pinia'
+import { createMemoryHistory, type Router } from 'vue-router'
+import { delay, http, HttpResponse } from 'msw'
+import App from '@/App.vue'
+import type { components } from '@/api/schema'
+import { createAppRouter } from '@/router'
+import { mockInitialItems } from '@/mocks/handlers'
+import { server } from '@/mocks/server'
+import { goToLogin } from '@/router/goToLogin'
+
+type InitialItemsResponse = components['schemas']['InitialItemsResponse']
+type ChooseInitialItemsRequest = components['schemas']['ChooseInitialItemsRequest']
+type ErrorResponse = components['schemas']['ErrorResponse']
+
+vi.mock('@/router/goToLogin', () => ({ goToLogin: vi.fn<(path: string) => void>() }))
+
+let wrapper: VueWrapper | undefined
+afterEach(() => {
+  wrapper?.unmount()
+  wrapper = undefined
+  vi.mocked(goToLogin).mockClear()
+  vi.unstubAllEnvs()
+})
+
+const RECOMMENDED = mockInitialItems.items.filter((i) => i.recommended)
+const DEFAULTS = mockInitialItems.items.filter((i) => !i.recommended)
+const idOf = (name: string) => mockInitialItems.items.find((i) => i.name === name)!.catalogItemId
+
+/** GET은 pending이 끝나기 전까지 body를, POST를 받으면 다 고른 것으로 답한다. 부른 횟수와 보낸 본문을 모은다. */
+function serve(body: InitialItemsResponse = mockInitialItems) {
+  const calls = { get: 0, posts: [] as ChooseInitialItemsRequest[] }
+  let chosen = false
+  server.use(
+    http.get('*/api/trips/:tripId/me/initial-items', () => {
+      calls.get += 1
+      return HttpResponse.json(chosen ? { pending: false, items: [] } : body)
+    }),
+    http.post('*/api/trips/:tripId/me/initial-items', async ({ request }) => {
+      calls.posts.push((await request.json()) as ChooseInitialItemsRequest)
+      chosen = true
+      return new HttpResponse(null, { status: 204 })
+    }),
+  )
+  return calls
+}
+
+async function mountApp() {
+  const router = createAppRouter(createMemoryHistory())
+  wrapper = mount(App, { global: { plugins: [createPinia(), router] }, attachTo: document.body })
+  return { router, w: wrapper }
+}
+
+/** 참여하거나 방을 만든 직후처럼 홈으로 간다. */
+async function arriveHome(router: Router) {
+  await router.push({
+    name: 'trip-home',
+    params: { tripId: 42 },
+    state: { pickInitialItems: true },
+  })
+  await router.isReady()
+  await flushPromises()
+}
+
+const sheet = (w: VueWrapper) => w.find('[role="dialog"]')
+const button = (w: VueWrapper, text: string) => w.findAll('button').find((b) => b.text() === text)
+const box = (w: VueWrapper, name: string) =>
+  sheet(w).get<HTMLInputElement>(`input[type="checkbox"][aria-label="${name}"]`)
+
+async function openSheetAtHome() {
+  const calls = serve()
+  const { router, w } = await mountApp()
+  await arriveHome(router)
+  await vi.waitFor(() => expect(sheet(w).exists()).toBe(true))
+  return { calls, router, w }
+}
+
+describe('참여 직후 개인 짐 시트', () => {
+  it('참여하거나 방을 만든 직후 홈에 시트를 띄우고 추천 짐, 늘 챙기는 짐 두 칸을 보인다', async () => {
+    const { w } = await openSheetAtHome()
+    const text = sheet(w).text()
+    expect(text).toContain('내 짐은 무엇을 챙길까요?')
+    expect(text).toContain('도쿄라서 챙기면 좋은 짐')
+    expect(text).toContain(`0/${RECOMMENDED.length} 선택`)
+    expect(text).toContain('늘 챙기는 짐')
+    expect(text).toContain(`${DEFAULTS.length}/${DEFAULTS.length} 선택`)
+    expect(box(w, '수영복').element.checked).toBe(false)
+    expect(box(w, '상의').element.checked).toBe(true)
+    expect(text).toContain('3개')
+    expect(text).toContain('반입 주의')
+    expect(button(w, '기본 짐만 쓰기')).toBeDefined()
+  })
+
+  it('그냥 홈을 열면 개인 짐을 묻지 않는다', async () => {
+    const calls = serve()
+    const { router, w } = await mountApp()
+    await router.push('/trips/42')
+    await router.isReady()
+    await flushPromises()
+    expect(calls.get).toBe(0)
+    expect(sheet(w).exists()).toBe(false)
+  })
+
+  it('다 고른 방이면 홈에 시트를 띄우지 않는다', async () => {
+    serve({ pending: false, items: [] })
+    const { router, w } = await mountApp()
+    await arriveHome(router)
+    expect(sheet(w).exists()).toBe(false)
+  })
+
+  it('NT101 수영복·샌들을 더하고 상의를 빼서 설정하면 고른 짐만 보내고 시트를 닫는다', async () => {
+    const { calls, w } = await openSheetAtHome()
+    await box(w, '수영복').setValue(true)
+    await box(w, '샌들').setValue(true)
+    await box(w, '상의').setValue(false)
+    await button(w, '선택한 짐으로 설정')!.trigger('click')
+    await vi.waitFor(() => expect(sheet(w).exists()).toBe(false))
+    expect(calls.posts).toEqual([
+      {
+        catalogItemIds: [
+          idOf('수영복'),
+          idOf('샌들'),
+          ...DEFAULTS.filter((i) => i.name !== '상의').map((i) => i.catalogItemId),
+        ],
+      },
+    ])
+  })
+
+  it('기본 짐만 쓰기는 체크와 상관없이 늘 챙기는 짐을 모두 보낸다', async () => {
+    const { calls, w } = await openSheetAtHome()
+    await box(w, '수영복').setValue(true)
+    await box(w, '상의').setValue(false)
+    await button(w, '기본 짐만 쓰기')!.trigger('click')
+    await vi.waitFor(() => expect(calls.posts).toHaveLength(1))
+    expect(calls.posts[0]!.catalogItemIds).toEqual(DEFAULTS.map((i) => i.catalogItemId))
+  })
+
+  it('NT102 시트를 닫으면 아무것도 보내지 않고, 내 짐에 들어오면 다시 띄운다. 고른 뒤에는 띄우지 않는다', async () => {
+    const { calls, router, w } = await openSheetAtHome()
+    await sheet(w).trigger('keydown', { key: 'Escape' })
+    expect(sheet(w).exists()).toBe(false)
+    expect(calls.posts).toEqual([])
+
+    await router.push('/trips/42/my-items')
+    await vi.waitFor(() => expect(sheet(w).exists()).toBe(true))
+    expect(sheet(w).text()).toContain('도쿄라서 챙기면 좋은 짐')
+    await button(w, '선택한 짐으로 설정')!.trigger('click')
+    await vi.waitFor(() => expect(sheet(w).exists()).toBe(false))
+
+    await router.push('/trips/42')
+    await router.push('/trips/42/my-items')
+    await flushPromises()
+    expect(sheet(w).exists()).toBe(false)
+  })
+
+  it('NT103 추천이 없는 방이면 늘 챙기는 짐만 보이고 설정 버튼 하나만 둔다', async () => {
+    serve({ pending: true, items: DEFAULTS })
+    const { router, w } = await mountApp()
+    await arriveHome(router)
+    await vi.waitFor(() => expect(sheet(w).exists()).toBe(true))
+    expect(sheet(w).text()).not.toContain('챙기면 좋은 짐')
+    expect(sheet(w).text()).toContain('늘 챙기는 짐')
+    expect(button(w, '기본 짐만 쓰기')).toBeUndefined()
+    expect(button(w, '선택한 짐으로 설정')).toBeDefined()
+  })
+
+  it('보내는 동안 버튼을 잠그고 시트를 닫지 않는다', async () => {
+    const calls = serve()
+    server.use(
+      http.post('*/api/trips/:tripId/me/initial-items', async ({ request }) => {
+        calls.posts.push((await request.json()) as ChooseInitialItemsRequest)
+        await delay(50)
+        return new HttpResponse(null, { status: 204 })
+      }),
+    )
+    const { router, w } = await mountApp()
+    await arriveHome(router)
+    await vi.waitFor(() => expect(sheet(w).exists()).toBe(true))
+    await button(w, '선택한 짐으로 설정')!.trigger('click')
+    expect(button(w, '선택한 짐으로 설정')!.attributes('disabled')).toBeDefined()
+    await sheet(w).trigger('keydown', { key: 'Escape' })
+    expect(sheet(w).exists()).toBe(true)
+    await vi.waitFor(() => expect(sheet(w).exists()).toBe(false))
+    expect(calls.posts).toHaveLength(1)
+  })
+
+  it('고른 짐을 서버가 거절하면 문구를 띄우고 고를 짐을 다시 불러온다', async () => {
+    const calls = serve()
+    server.use(
+      http.post('*/api/trips/:tripId/me/initial-items', () =>
+        HttpResponse.json(
+          { code: 'INVALID_INPUT', message: '고를 수 없는 짐이 있어요.' } satisfies ErrorResponse,
+          { status: 400 },
+        ),
+      ),
+    )
+    const { router, w } = await mountApp()
+    await arriveHome(router)
+    await vi.waitFor(() => expect(sheet(w).exists()).toBe(true))
+    await button(w, '선택한 짐으로 설정')!.trigger('click')
+    await vi.waitFor(() =>
+      expect(w.get('[role="status"]').text()).toBe('고를 수 없는 짐이 있어요.'),
+    )
+    await vi.waitFor(() => expect(calls.get).toBe(2))
+    expect(sheet(w).exists()).toBe(true)
+  })
+
+  it('방을 만든 직후 홈에서 방장에게도 시트를 띄운다', async () => {
+    vi.stubEnv('VITE_INITIAL_ITEMS', 'true')
+    serve()
+    const { router, w } = await mountApp()
+    window.sessionStorage.setItem(
+      'naneozim:trip-create-draft',
+      JSON.stringify({
+        destination: '도쿄',
+        route: 'INTERNATIONAL',
+        startDate: '2099-06-10',
+        endDate: '2099-06-13',
+        hostName: '시온',
+      }),
+    )
+    await router.push('/trips/new')
+    await router.isReady()
+    await flushPromises()
+    await button(w, '다음')!.trigger('click')
+    await vi.waitFor(() =>
+      expect(button(w, '선택한 짐으로 설정')!.attributes('disabled')).toBeUndefined(),
+    )
+    await button(w, '선택한 짐으로 설정')!.trigger('click')
+    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/trips/42'))
+    await vi.waitFor(() => expect(sheet(w).exists()).toBe(true))
+    expect(sheet(w).text()).toContain('내 짐은 무엇을 챙길까요?')
+  })
+  it('홈에서 한 번 물은 뒤에는 같은 기록으로 돌아오거나 새로 고쳐도 다시 묻지 않는다', async () => {
+    const { calls, router, w } = await openSheetAtHome()
+    // 브라우저 기록은 state를 덮어쓰기만 하므로 키가 false로 남아야 한다.
+    expect(router.options.history.state.pickInitialItems).toBe(false)
+    await sheet(w).trigger('keydown', { key: 'Escape' })
+    await router.push('/trips/42/my-items')
+    await vi.waitFor(() => expect(sheet(w).exists()).toBe(true))
+    await sheet(w).trigger('keydown', { key: 'Escape' })
+    router.back()
+    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/trips/42'))
+    await flushPromises()
+    expect(sheet(w).exists()).toBe(false)
+    expect(calls.get).toBe(2)
+  })
+
+  it('시트를 닫으면 포커스를 화면 제목으로 돌려준다', async () => {
+    const { router, w } = await openSheetAtHome()
+    await sheet(w).trigger('keydown', { key: 'Escape' })
+    await vi.waitFor(() => expect(document.activeElement?.textContent).toBe('여행방 홈'))
+    await router.push('/trips/42/my-items')
+    await vi.waitFor(() => expect(sheet(w).exists()).toBe(true))
+    await sheet(w).trigger('keydown', { key: 'Escape' })
+    await vi.waitFor(() => expect(document.activeElement?.textContent).toBe('내 짐'))
+  })
+
+  it('거절된 뒤 다시 물었더니 이미 골랐으면 시트를 닫고 제목으로 포커스를 돌려준다', async () => {
+    let gets = 0
+    server.use(
+      http.get('*/api/trips/:tripId/me/initial-items', () =>
+        HttpResponse.json(++gets === 1 ? mockInitialItems : { pending: false, items: [] }),
+      ),
+      http.post('*/api/trips/:tripId/me/initial-items', () =>
+        HttpResponse.json(
+          { code: 'INVALID_INPUT', message: '고를 수 없는 짐이 있어요.' } satisfies ErrorResponse,
+          { status: 400 },
+        ),
+      ),
+    )
+    const { router, w } = await mountApp()
+    await arriveHome(router)
+    await vi.waitFor(() => expect(sheet(w).exists()).toBe(true))
+    await button(w, '선택한 짐으로 설정')!.trigger('click')
+    await vi.waitFor(() => expect(sheet(w).exists()).toBe(false))
+    await vi.waitFor(() => expect(document.activeElement?.textContent).toBe('여행방 홈'))
+  })
+
+  it('고를 짐을 물을 때 로그인이 풀렸으면 로그인으로 보낸다', async () => {
+    server.use(
+      http.get('*/api/trips/:tripId/me/initial-items', () =>
+        HttpResponse.json(
+          { code: 'UNAUTHENTICATED', message: '로그인해 주세요.' } satisfies ErrorResponse,
+          { status: 401 },
+        ),
+      ),
+    )
+    const { router } = await mountApp()
+    await arriveHome(router)
+    await vi.waitFor(() => expect(goToLogin).toHaveBeenCalledWith('/trips/42'))
+  })
+
+  it('고르는 사이 방에서 빠졌으면 문구를 띄우고 입구로 보낸다', async () => {
+    serve()
+    server.use(
+      http.post('*/api/trips/:tripId/me/initial-items', () =>
+        HttpResponse.json(
+          { code: 'TRIP_NOT_FOUND', message: '여행방을 찾을 수 없어요.' } satisfies ErrorResponse,
+          { status: 404 },
+        ),
+      ),
+    )
+    const { router, w } = await mountApp()
+    await arriveHome(router)
+    await vi.waitFor(() => expect(sheet(w).exists()).toBe(true))
+    await button(w, '선택한 짐으로 설정')!.trigger('click')
+    await vi.waitFor(() => expect(w.get('[role="status"]').text()).toBe('여행방을 찾을 수 없어요.'))
+    await vi.waitFor(() => expect(router.currentRoute.value.name).not.toBe('trip-home'))
+  })
+})

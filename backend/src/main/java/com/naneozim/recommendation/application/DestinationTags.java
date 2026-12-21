@@ -3,7 +3,9 @@ package com.naneozim.recommendation.application;
 import com.naneozim.recommendation.application.ModelResult.Failure;
 import com.naneozim.recommendation.application.ModelResult.Success;
 import com.naneozim.recommendation.application.TagLookup.Failed;
-import com.naneozim.recommendation.application.TagLookup.Found;
+import com.naneozim.recommendation.application.TagLookup.None;
+import com.naneozim.recommendation.application.TagLookup.Off;
+import com.naneozim.recommendation.application.TagLookup.Ready;
 import com.naneozim.recommendation.domain.DestinationProfile;
 import com.naneozim.recommendation.domain.DestinationProfileRepository;
 import com.naneozim.recommendation.infra.ModelFailure;
@@ -13,6 +15,7 @@ import com.naneozim.reference.domain.PackingTag;
 import com.naneozim.trip.domain.Route;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.stereotype.Service;
 
 /**
@@ -50,20 +53,13 @@ public class DestinationTags {
    */
   public TagLookup lookup(
       long userId, String destination, Route route, int startMonth, Attempt attempt) {
+    Optional<TagLookup> stored = stored(destination, route, startMonth);
+    if (stored.isPresent()) {
+      return stored.get();
+    }
     String trimmed = destination.strip();
     DestinationProfile.Key key =
         new DestinationProfile.Key(key(trimmed), route, startMonth, TagPrompt.TAG_VERSION);
-    if (key.destinationKey().isEmpty()) {
-      throw new IllegalArgumentException("목적지가 비어 있다");
-    }
-    if (key.destinationKey().length() > MAX_KEY_LENGTH) {
-      // 20자 입력이 소문자로 바꾸며 길어진 경우뿐이다('İ' 등). 여행지 이름으로 보기 어려워 모르는 곳으로 둔다
-      return new Found(false, List.of());
-    }
-    var cached = profiles.findById(key);
-    if (cached.isPresent()) {
-      return found(cached.get());
-    }
     ResponsesRequest request =
         new ResponsesRequest(
             TagPrompt.INSTRUCTIONS,
@@ -73,12 +69,31 @@ public class DestinationTags {
             TagPrompt.MAX_OUTPUT_TOKENS);
     ModelResult<TagAnswer> result = modelCaller.call(userId, request, TagAnswer.class, attempt);
     return switch (result) {
-      case Failure<TagAnswer> failure -> new Failed(failure.reason());
+      case Failure<TagAnswer> failure ->
+          failure.reason() == ModelFailure.OFF ? new Off() : new Failed(failure.reason());
       case Success<TagAnswer> success ->
           success.value().isComplete()
               ? save(key, success.value())
               : new Failed(ModelFailure.PARSE_ERROR);
     };
+  }
+
+  /**
+   * 저장된 결과만 본다. 모델을 부르지 않아 트랜잭션 안에서 불러도 된다. {@link #lookup}이 모델 없이 정할 수 있는 결과(캐시, 키가 너무 긴 목적지의
+   * None)를 주고, 그 밖에는 빈 값이다.
+   */
+  public Optional<TagLookup> stored(String destination, Route route, int startMonth) {
+    String key = key(destination.strip());
+    if (key.isEmpty()) {
+      throw new IllegalArgumentException("목적지가 비어 있다");
+    }
+    if (key.length() > MAX_KEY_LENGTH) {
+      // 20자 입력이 소문자로 바꾸며 길어진 경우뿐이다('İ' 등). 여행지 이름으로 보기 어려워 모르는 곳으로 둔다
+      return Optional.of(new None());
+    }
+    return profiles
+        .findById(new DestinationProfile.Key(key, route, startMonth, TagPrompt.TAG_VERSION))
+        .map(DestinationTags::found);
   }
 
   private TagLookup save(DestinationProfile.Key key, TagAnswer answer) {
@@ -88,7 +103,8 @@ public class DestinationTags {
     return found(store.saveGenerated(key, known, tags));
   }
 
-  private static Found found(DestinationProfile profile) {
-    return new Found(profile.isKnown(), profile.getTags());
+  private static TagLookup found(DestinationProfile profile) {
+    // known=false면 태그가 없다(V10 destination_profile_known_ck)
+    return profile.getTags().isEmpty() ? new None() : new Ready(profile.getTags());
   }
 }

@@ -8,12 +8,16 @@ import { sheetKey } from '.'
  * 넘긴 속성(class, @submit …)은 패널이 받는다. `as="form"`이면 패널이 폼이 된다.
  * `inset`을 끄면 패널의 좌우 여백을 빼서, 안쪽 칸이 스크롤 영역까지 여백을 직접 준다.
  * `id`를 주면 제목 id가 `<id>-title`이 되어, 시트 안의 다른 요소도 제목을 이름으로 쓸 수 있다.
+ * `peek`이면 내용이 길어도 위에 뒤 화면을 84px 남긴다(초기 짐 고르기 · 참여 직후 1314:5713).
  */
 defineOptions({ inheritAttrs: false })
-const props = withDefaults(defineProps<{ as?: 'div' | 'form'; inset?: boolean; id?: string }>(), {
-  as: 'div',
-  inset: true,
-})
+const props = withDefaults(
+  defineProps<{ as?: 'div' | 'form'; inset?: boolean; id?: string; peek?: boolean }>(),
+  {
+    as: 'div',
+    inset: true,
+  },
+)
 const emit = defineEmits<{ close: [] }>()
 
 const id = props.id ?? useId()
@@ -28,6 +32,7 @@ defineExpose({ panel })
 <template>
   <div
     class="fixed inset-0 z-10 flex items-end bg-scrim"
+    :class="{ 'pt-21': props.peek }"
     @click.self="emit('close')"
     @keydown.esc="emit('close')"
   >
