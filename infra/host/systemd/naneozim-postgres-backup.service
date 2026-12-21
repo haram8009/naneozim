@@ -1,0 +1,12 @@
+[Unit]
+Description=Upload a PostgreSQL backup to OCI Object Storage
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=@DEPLOY_USER@
+Environment=HOME=@DEPLOY_HOME@
+EnvironmentFile=@DEPLOY_HOME@/naneozim/.env
+ExecStart=/bin/bash @DEPLOY_HOME@/.local/lib/naneozim-backup/backup.sh
+TimeoutStartSec=300

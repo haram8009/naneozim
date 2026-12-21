@@ -34,3 +34,4 @@ jobs:
         run: |
           bash infra/tests/test-backup.sh
           bash infra/tests/test-deploy.sh
+          bash infra/tests/test-host.sh
