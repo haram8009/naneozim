@@ -21,7 +21,6 @@
 방향은 [결정 기록](log.md) 12/20, 흐름은 [여행지 맞춤 추천 기획](../product/ai-packing-proposal.md)에 있다.
 
 - [ ] 착수일. 순서는 정했다(log 12/20). [작업표](../plan/ai-packing-wbs.md) 기준 첫 출시(여행지 맞춤 초기 짐)는 착수 후 15근무일, 여유 포함 18근무일
-- [ ] tag_item 1차 초안 검토, 새 품목(핫팩·방수팩·아쿠아슈즈·스카프)의 예상 무게와 별칭
 - [ ] GMS에서 쓸 모델 두 개(평가 대상). GMS 콘솔의 모델 목록에서 고르고, 구조화 출력(strict json_schema)과 `store=false`가 GMS를 거쳐도 그대로 되는지 T05에서 확인한다 ([설계](../plan/ai-packing.md) 1·3장)
 - [ ] SSAFY 과정이 끝난 뒤에도 운영한다면 GMS 키를 OpenAI 직접 키로 언제 바꿀지 ([ADR 0008](adr/0008-ai-provider-gms.md))
 - [ ] 이름 매칭의 외부 처리 안내 문구와 검토 담당. 요청이 SSAFY GMS를 거쳐 OpenAI로 가고, OpenAI가 오남용 모니터링 로그를 최대 30일 보관할 수 있다는 점을 알릴지. GMS의 보관 기간은 확인이 필요하다

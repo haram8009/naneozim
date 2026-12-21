@@ -428,7 +428,7 @@ naneozim에서 정한 것을 날짜순으로 모은 곳이다. **제품·화면 
 | 추천을 불러오지 못했을 때 | 첫 시도는 최대 4초 기다린다. 실패하면 [다시 불러오기]와 [기본 짐 목록으로 진행하기]를 보인다. 다시 불러오기는 최대 8초 기다리고, 이것도 실패하면 [기본 짐 목록으로 진행하기]만 남는다. 방 만들기는 막지 않는다 | [여행지 맞춤 추천 기획](../product/ai-packing-proposal.md) 2장 |
 | 처음 개인 짐 | 멤버가 여행방에 참여한 직후(방장은 방을 만든 직후) 기본 개인 짐과 여행지 추천 개인 짐을 체크박스로 보이고, 체크한 짐만 본인 개인 짐으로 등록한다. 여행방을 만들 때 정한 여행 프로필을 다시 쓴다 | [여행지 맞춤 추천 기획](../product/ai-packing-proposal.md) 2장 |
 | 초기 짐 선택의 처음 체크 상태 | 공용·필수 짐과 개인 짐 모두 기본 짐은 체크, 여행지 추천 짐은 미선택으로 시작한다 | [여행지 맞춤 추천 기획](../product/ai-packing-proposal.md) 1장 |
-| 여행지 태그와 품목표 | 날씨 6(HOT·COLD·RAINY·TEMP_GAP·STRONG_SUN·DRY), 환경 5(MOSQUITO·DUST·TAP_WATER·LONG_FLIGHT·DRESS_CODE), 활동 가능성 8(WATER·HIKING·WALKING·SHOPPING·THEME_PARK·SNOW_SPORT·CAMPING·DRIVE)의 19개. AI는 태그만 고르고 품목·분류·수량·이유는 검토한 tag_item 표(국내/국제 칸 포함)에서 정한다 | [설계 7장](../plan/ai-packing.md#7-여행지-맞춤-초기-짐-추천) |
+| 여행지 태그와 품목표 | 날씨 6(HOT·COLD·RAINY·TEMP_GAP·STRONG_SUN·DRY), 환경 5(MOSQUITO·DUST·TAP_WATER·LONG_FLIGHT·DRESS_CODE), 활동 가능성 8(WATER·HIKING·WALKING·SHOPPING·THEME_PARK·SNOW_SPORT·CAMPING·DRIVE)의 19개. AI는 태그만 고르고 품목·분류·수량·이유는 검토한 tag_item 표(국내/국제 칸 포함)에서 정한다 | [설계 7장](../plan/ai-packing.md#7-여행지-맞춤-초기-짐-추천) | → 12/21에 바뀜
 | 여행지 태그의 기준 월 | 출발 월 | [설계 7장](../plan/ai-packing.md#7-여행지-맞춤-초기-짐-추천) |
 | 미리 만들 여행지 | 한국 출발 인기 여행지 약 30곳 × 12개월을 출시 전에 만들고 사람이 검토한다. 그 밖의 여행지는 실시간으로 AI를 부르고 결과를 저장해 다시 쓴다 | [설계 7장](../plan/ai-packing.md#7-여행지-맞춤-초기-짐-추천) |
 | 여행지를 알아보지 못할 때 | AI가 known=false나 태그 0개를 내면 실패가 아니다. '여행지 정보를 찾지 못해 기본 짐만 보여드려요'와 기본 짐만 보이고 다시 불러오기는 없다 | [기획](../product/ai-packing-proposal.md) 2장, [설계 7장](../plan/ai-packing.md#7-여행지-맞춤-초기-짐-추천) |
@@ -448,6 +448,7 @@ naneozim에서 정한 것을 날짜순으로 모은 곳이다. **제품·화면 
 | 미리 만들 여행지 | 출시 전에 미리 만들고 검토할 여행지는 국내 5(제주·부산·강릉·경주·여수), 일본 8, 동남아 11, 중화권 4, 괌·사이판 2의 30곳이다. 아고다 2025 결산과 인천공항 2025 지역별 여객 비중을 따랐고, 유럽·미국 본토는 실시간 호출로 둔다. 별칭은 같은 날씨를 쓰는 같은 곳의 이름만 두고, 나라·지역 이름은 '대만 → 타이베이', '홋카이도 → 삿포로'만 둔다 | [미리 만들 여행지](../plan/ai-destinations.md), GitHub #262 |
 | AI 추천 패키지 위치 | 새 `recommendation` 패키지는 의존 순서에서 `onboarding`·`view` 바로 아래, `settlement` 위에 둔다: `onboarding`·`view` → `recommendation` → `settlement` → … → `reference`. destination_profile은 키에 노선(trip)이 들어가 reference가 아닌 recommendation에 두고, tag_item과 태그 목록은 reference에 둔다 | [ADR 0007](adr/0007-package-dependency-direction.md), [설계](../plan/ai-packing.md) 7장, GitHub #261 |
 | 추천 품목표 데이터를 넣는 때 | T04 스키마는 빈 `tag_item`과 `member.initial_items_chosen_at`만 만든다. `tag_item` 데이터와 새 품목 4개(핫팩·방수팩·아쿠아슈즈·스카프)는 T02 검토가 끝난 뒤 별도 마이그레이션으로 넣는다. 추천 계산 테스트는 테스트 안에서 넣은 데이터로 한다 | [작업표](../plan/ai-packing-wbs.md) T04, GitHub #261 |
+| 태그 기준과 품목표 | 태그 19개와 기준은 12/20 그대로 두고 이유 문구는 없앤다. tag_item은 설계 7장의 표대로 넣는다: 필수 추천 없음, 샌들은 WATER에서 HOT으로, HIKING은 손전등 대신 보조 가방, THEME_PARK는 우비만, SNOW_SPORT에 핫팩, CAMPING은 버너·부탄가스 국내만에 손전등 공용·담요 개인, 목베개·안대·국제운전면허증은 국제만. 새 품목은 핫팩 50g·방수팩 30g·아쿠아슈즈 300g·스카프 100g과 별칭 | [설계 7장](../plan/ai-packing.md#태그--품목표), [작업표](../plan/ai-packing-wbs.md) T09, GitHub #262 |
 
 ## 기술 결정 (ADR)
 
