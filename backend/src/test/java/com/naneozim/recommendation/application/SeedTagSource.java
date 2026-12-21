@@ -9,6 +9,7 @@ import com.naneozim.recommendation.domain.DestinationProfile;
 import com.naneozim.recommendation.domain.DestinationProfileRepository;
 import com.naneozim.recommendation.infra.ModelFailure;
 import com.naneozim.recommendation.infra.ResponsesClient;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.util.List;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -36,7 +37,8 @@ final class SeedTagSource {
           }
         };
     DestinationTags tags =
-        new DestinationTags(profiles, store, new ModelCaller(client, unlimited, json));
+        new DestinationTags(
+            profiles, store, new ModelCaller(client, unlimited, json, new SimpleMeterRegistry()));
     return (name, route, month) ->
         switch (tags.lookup(SEED_USER, name, route, month, Attempt.RETRY)) {
           case Ready ready -> new Answer.Tags(true, ready.tags());

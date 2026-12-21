@@ -8,17 +8,22 @@ import com.naneozim.recommendation.infra.ResponsesRequest;
 import com.naneozim.reference.application.Catalog;
 import com.naneozim.reference.application.CatalogEntry;
 import com.naneozim.reference.domain.CatalogNames;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 /**
  * 낯선 짐 이름을 품목 사전 안의 후보로 좁힌다(AI·N, ai-packing.md 5장). 판정은 하지 않는다. 실패해도 던지지 않고 상태로 돌려준다(log 12/21 이름
  * 매칭 API). 모델은 트랜잭션 밖에서 부른다.
+ *
+ * <p>응답 상태별 건수와 저장된 결과 재사용을 Micrometer에 센다. 환경 변수 CATALOG_SUGGESTIONS_ENABLED=false면 이 기능만 OFF다(log
+ * 12/21 이름 매칭 지표와 끄기). 여행지 추천은 영향받지 않는다.
  */
 @Service
 public class CatalogSuggestions {
@@ -31,14 +36,26 @@ public class CatalogSuggestions {
   private final Membership membership;
   private final Catalog catalog;
   private final CatalogSuggestionStore store;
+  static final String SUGGESTIONS = "naneozim.ai.catalog.suggestions";
+  static final String REUSED = "naneozim.ai.catalog.reused";
+
   private final ModelCaller model;
+  private final MeterRegistry meters;
+  private final boolean enabled;
 
   CatalogSuggestions(
-      Membership membership, Catalog catalog, CatalogSuggestionStore store, ModelCaller model) {
+      Membership membership,
+      Catalog catalog,
+      CatalogSuggestionStore store,
+      ModelCaller model,
+      MeterRegistry meters,
+      @Value("${naneozim.ai.catalog-suggestions.enabled:true}") boolean enabled) {
     this.membership = membership;
     this.catalog = catalog;
     this.store = store;
     this.model = model;
+    this.meters = meters;
+    this.enabled = enabled;
   }
 
   public Result suggest(long tripId, long userId, String rawName, boolean externalProcessing) {
@@ -47,8 +64,14 @@ public class CatalogSuggestions {
     if (!externalProcessing || name.isEmpty() || name.length() > MAX_NAME_LENGTH) {
       throw ApiException.of(ErrorCode.INVALID_INPUT);
     }
+    Result result = find(userId, name);
+    meters.counter(SUGGESTIONS, "status", result.status().name()).increment();
+    return result;
+  }
+
+  private Result find(long userId, String name) {
     boolean keepsDetail = NameScrubber.hasDetail(name);
-    if (!model.isEnabled()) {
+    if (!enabled || !model.isEnabled()) {
       return empty(CatalogSuggestionStatus.OFF, keepsDetail);
     }
     List<CatalogEntry> entries = catalog.entries();
@@ -69,6 +92,8 @@ public class CatalogSuggestions {
             nameKey, CatalogPrompt.catalogVersion(entries), CatalogPrompt.PROMPT_VERSION);
     Optional<List<Long>> saved = store.find(key);
     if (saved.isPresent()) {
+      // 같은 이름을 다시 찾은 것. 모델을 부르지 않았다
+      meters.counter(REUSED).increment();
       return found(saved.get(), byId, keepsDetail);
     }
     ModelResult<CatalogAnswer> answer =
