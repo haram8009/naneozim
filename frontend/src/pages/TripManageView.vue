@@ -24,7 +24,7 @@ type Member = components['schemas']['HomeMember']
  * 여행방 관리(Figma 방장 1304:5538, 멤버 1304:5622, log 12/19 B안). 홈 앱 바의 ⚙로 연다.
  * 홈 응답을 5초마다 다시 불러 멤버와 방장을 보인다. 방문 기록은 남기지 않는다(홈에서만).
  * 방장은 모든 멤버 줄을, 멤버는 내 줄만 누를 수 있다. 누르면 멤버 할 일 시트(1304:5691)가 뜬다.
- * 여행 정보 수정·내 여행·계정 설정은 아직 화면이 없어 준비 중 화면으로 간다(이슈 #253 '미룸').
+ * 여행 정보 수정·내 여행·계정 설정은 아직 화면이 없어 준비 중 화면으로 간다(ComingSoonView).
  */
 /** 한 여행방에 들어올 수 있는 사람 수(S2). */
 const MEMBER_LIMIT = 6
@@ -129,7 +129,7 @@ async function send(request: () => Promise<unknown>, done: string, sentName?: st
       toast.show(error.message)
       return void close(reload())
     }
-    // 그 밖에는 닫아 토스트가 시트 아래에 깔리지 않게 한다.
+    // 그 밖에는 고칠 것이 없으니 시트를 닫고 문구를 띄운다.
     if (error.code !== 'INVALID_INPUT' || sentName === undefined) void close()
     return handleError(error)
   } finally {

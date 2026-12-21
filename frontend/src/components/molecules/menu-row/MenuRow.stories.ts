@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import editIcon from '@/assets/icons/edit.svg'
 import userRemoveIcon from '@/assets/icons/user-remove.svg'
+import MemberAvatar from '@/components/organisms/member-avatar/MemberAvatar.vue'
+import Tag from '@/components/atoms/tag/Tag.vue'
 import MenuRow from './MenuRow.vue'
 
 const meta = {
@@ -40,5 +42,42 @@ export const Danger: Story = {
     components: { MenuRow },
     setup: () => ({ args }),
     template: '<MenuRow v-bind="args">내보내기</MenuRow>',
+  }),
+}
+
+/** 누를 수 있는 멤버 줄: 아바타, (나), 방장 태그(여행방 관리 · 방장 1304:5538) */
+export const MemberRow: Story = {
+  args: { button: true, chevron: true, tall: true },
+  render: (args) => ({
+    components: { MenuRow, MemberAvatar, Tag },
+    setup: () => ({ args }),
+    template: `<MenuRow v-bind="args">
+      <template #leading><MemberAvatar name="시온" :color-index="0" size="lg" /></template>
+      <span class="truncate">시온</span>{{ ' ' }}<span class="font-normal">(나)</span><Tag>방장</Tag>
+    </MenuRow>`,
+  }),
+}
+
+/** 누를 수 없는 멤버 줄: ›가 없다(여행방 관리 · 멤버 1304:5622의 남의 줄) */
+export const MemberRowStatic: Story = {
+  args: { tall: true },
+  render: (args) => ({
+    components: { MenuRow, MemberAvatar },
+    setup: () => ({ args }),
+    template: `<MenuRow v-bind="args">
+      <template #leading><MemberAvatar name="민지" :color-index="2" size="lg" /></template>
+      <span class="truncate">민지</span>
+    </MenuRow>`,
+  }),
+}
+
+/** 시트 안 줄: 좌우 여백은 시트가 준다(멤버 할 일 1304:5691의 이름 고치기) */
+export const SheetRow: Story = {
+  args: { icon: editIcon, button: true, flush: true },
+  decorators: [() => ({ template: '<div class="px-5"><story /></div>' })],
+  render: (args) => ({
+    components: { MenuRow },
+    setup: () => ({ args }),
+    template: '<MenuRow v-bind="args">이름 고치기</MenuRow>',
   }),
 }

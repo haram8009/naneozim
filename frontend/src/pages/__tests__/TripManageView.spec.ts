@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia } from 'pinia'
 import { createMemoryHistory } from 'vue-router'
-import { http, HttpResponse } from 'msw'
+import { delay, http, HttpResponse } from 'msw'
 import type { components } from '@/api/schema'
 import App from '@/App.vue'
 import { mockTripHome } from '@/mocks/handlers'
@@ -425,5 +425,41 @@ describe('여행방 관리', () => {
     await dialogButton(w, '내보내기').trigger('click')
     await flushPromises()
     expect(document.activeElement?.closest('main li')).not.toBeNull()
+  })
+
+  it('다른 기기에서 내보내져 다시 불러오기가 404 TRIP_NOT_FOUND면 토스트를 띄우고 사이트 입구로 간다', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const w = await open()
+    server.use(
+      http.get('*/api/trips/:tripId', () =>
+        HttpResponse.json(
+          { code: 'TRIP_NOT_FOUND', message: '여행방을 찾을 수 없어요.' },
+          { status: 404 },
+        ),
+      ),
+    )
+    await vi.advanceTimersByTimeAsync(5000)
+    await flushPromises()
+    expect(w.text()).toContain('여행방을 찾을 수 없어요.')
+    await vi.waitFor(() => expect(router.currentRoute.value.path).not.toBe('/trips/42/manage'))
+  })
+
+  it('응답 전에 내보내기를 두 번 눌러도 한 번만 보낸다', async () => {
+    const sent: string[] = []
+    server.use(
+      http.delete('*/api/trips/:tripId/members/:memberId', async ({ params }) => {
+        sent.push(String(params.memberId))
+        await delay(50)
+        return new HttpResponse(null, { status: 204 })
+      }),
+    )
+    const w = await open()
+    await openMember(w, '하람')
+    await dialogButton(w, '내보내기').trigger('click')
+    const confirm = dialogButton(w, '내보내기')
+    await confirm.trigger('click')
+    await confirm.trigger('click')
+    await vi.waitFor(() => expect(w.find('[role="dialog"]').exists()).toBe(false))
+    expect(sent).toEqual(['2'])
   })
 })
