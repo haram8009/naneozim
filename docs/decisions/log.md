@@ -451,6 +451,8 @@ naneozim에서 정한 것을 날짜순으로 모은 곳이다. **제품·화면 
 | 태그 기준과 품목표 | 태그 19개와 기준은 12/20 그대로 두고 이유 문구는 없앤다. tag_item은 설계 7장의 표대로 넣는다: 필수 추천 없음, 샌들은 WATER에서 HOT으로, HIKING은 손전등 대신 보조 가방, THEME_PARK는 우비만, SNOW_SPORT에 핫팩, CAMPING은 버너·부탄가스 국내만에 손전등 공용·담요 개인, 목베개·안대·국제운전면허증은 국제만. 새 품목은 핫팩 50g·방수팩 30g·아쿠아슈즈 300g·스카프 100g과 별칭 | [설계 7장](../plan/ai-packing.md#태그--품목표), [작업표](../plan/ai-packing-wbs.md) T09, GitHub #262 |
 | Codex 작업 지침 | 공통 규칙은 CLAUDE.md에서 관리하고 AGENTS.md에서 읽는다. Codex 스킬과 리뷰 역할은 .codex에 따로 두고 .agents/skills는 각 작업 환경에서 연결한다 | [AGENTS.md](../../AGENTS.md), [.codex](../../.codex) → 12/21에 바뀜 |
 | Codex 스킬 탐색 | Codex CLI 0.179.0-alpha.5.1에서 `.codex/skills`를 직접 인식해 `.agents/skills` 연결과 연결 스크립트를 제거한다. 스킬 목록에 표시되지 않는 환경에서는 AGENTS.md 안내에 따라 스킬 파일을 직접 읽는다 | [AGENTS.md](../../AGENTS.md), [스킬](../../.codex/skills) |
+| Codex 작업 지침 | 공통 규칙은 CLAUDE.md에서 관리하고 AGENTS.md에서 읽는다. Codex 스킬과 리뷰 역할은 .codex에 따로 두고 .agents/skills는 각 작업 환경에서 연결한다 | [AGENTS.md](../../AGENTS.md), [.codex](../../.codex) |
+| 미리 만든 여행지 태그의 출력 (T07) | 30곳 × 12개월은 실시간 추천과 같은 지시문·경로로 만들되 계정당 횟수 제한은 거치지 않고 순서대로 부른다. 칸별 결과 JSON을 원본으로 두고, 여기서 검토 표와 SEEDED 적재 SQL을 만든다. SQL은 별칭 키마다 한 행이고 같은 키의 GENERATED 행을 SEEDED로 덮으며, 검토(T08) 전에는 `reviewed_at`이 비어 있다. SQL은 Flyway 경로 밖에 두고 T08 뒤 마이그레이션으로 옮긴다. 검토에서 고칠 때는 JSON을 고치고 다시 만든다 | [backend/seed](../../backend/seed/README.md), [검토 표](../plan/ai-destination-tags.md), GitHub #261 |
 
 ## 기술 결정 (ADR)
 
