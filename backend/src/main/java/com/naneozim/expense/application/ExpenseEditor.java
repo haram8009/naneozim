@@ -8,14 +8,15 @@ import jakarta.persistence.EntityManager;
 import java.sql.Types;
 import java.util.Collection;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.Function;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * 지출 수정·삭제(api.md 경비·정산, S12). 지출 행을 잠근 뒤 404 → 400 → version(409) → 등록자·방장(403) 순서로 본다
- * (backend/CLAUDE.md 오류). 지출은 모든 멤버에게 보이므로 409의 latest로 새는 것은 없다.
+ * 지출 수정·삭제(api.md 경비·정산, S12). 넣을 멤버 행과 지출 행을 잠근 뒤 404 → 400 → version(409) → 결제자·나눌 사람(400) →
+ * 등록자·방장(403) 순서로 본다 (backend/CLAUDE.md 오류). 지출은 모든 멤버에게 보이므로 409의 latest로 새는 것은 없다.
  */
 @Service
 public class ExpenseEditor {
@@ -50,6 +51,9 @@ public class ExpenseEditor {
       ExpenseChange in,
       Function<ExpenseDetail, Record> view) {
     long me = membership.requireMemberId(tripId, userId);
+    // 새로 넣는 멤버가 그 사이 나가지 못하게 지출 행보다 먼저 잠근다(#281). 지출을 읽기 전이라 원래 있던 멤버도 함께 잠근다
+    membership.lockActiveMembers(
+        tripId, ExpenseService.requested(in.payerMemberId(), in.shareMemberIds()));
     lock(tripId, expenseId);
     Expense expense = expenses.find(tripId, expenseId);
     if (in.version() == null) {
@@ -57,14 +61,21 @@ public class ExpenseEditor {
     }
     String title = in.title() == null ? null : rules.title(in.title());
     Long amount = in.amountWon() == null ? null : rules.amount(in.amountWon());
-    Long payer = in.payerMemberId() == null ? null : rules.payer(tripId, in.payerMemberId());
-    Collection<Long> shares =
-        in.shareMemberIds() == null ? null : rules.shares(tripId, in.shareMemberIds());
     Long host = expenses.hostOf(tripId);
     if (expense.getVersion() != in.version()) {
       throw ApiException.conflict(
           ErrorCode.EXPENSE_VERSION_CONFLICT, view.apply(expenses.detail(expense, me, host)));
     }
+    // 원래 결제자와 나눌 사람은 나갔어도 남길 수 있다(S22). 이 검사는 지금 version의 값에 기대므로 version 비교 뒤에 둔다.
+    // 다른 사람이 먼저 나간 멤버를 뺐으면 400이 아니라 409와 latest다.
+    Long payer =
+        in.payerMemberId() == null
+            ? null
+            : rules.payer(tripId, in.payerMemberId(), expense.getPayerMemberId());
+    Collection<Long> shares =
+        in.shareMemberIds() == null
+            ? null
+            : rules.shares(tripId, in.shareMemberIds(), Set.copyOf(expense.getShareMemberIds()));
     requireOwnerOrHost(expense, me, host);
 
     jdbc.sql(

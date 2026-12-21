@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, useId, useTemplateRef } from 'vue'
+import { computed, ref, useId, useTemplateRef, watch } from 'vue'
 import type { components } from '@/api/schema'
 import { Field, FieldInput, FieldLabel } from '@/components/molecules/field'
 import {
@@ -20,7 +20,9 @@ import MemberChips from '@/components/organisms/member-chips/MemberChips.vue'
  * (구매 금액 입력 1122:9483, fe_log 12/13). 보낼 항목은 연 쪽이 정한다.
  */
 const props = defineProps<{
-  members: Pick<components['schemas']['HomeMember'], 'memberId' | 'name'>[]
+  members: (Pick<components['schemas']['ExpenseMember'], 'memberId' | 'name'> & {
+    left?: boolean
+  })[]
   readonly?: boolean
   fixedTitle?: string
 }>()
@@ -56,6 +58,21 @@ function field<K extends keyof ExpenseDraft>(key: K) {
 const title = field('title')
 const payerMemberId = field('payerMemberId')
 const shareMemberIds = field('shareMemberIds')
+
+// 폴링으로 후보에서 사라진 사람은 칩에서 직접 뺄 수 없다. 기존 지출의 나간 멤버는 목록에 남는다.
+const removed = ref(false)
+watch(
+  () => props.members,
+  (members, previous) => {
+    const ids = shareMemberIds.value.filter(
+      (id) => members.some((m) => m.memberId === id) || !previous.some((m) => m.memberId === id),
+    )
+    if (ids.length !== shareMemberIds.value.length) {
+      shareMemberIds.value = ids
+      removed.value = true
+    }
+  },
+)
 
 const digits = (text: string) => text.replace(/\D/g, '')
 
@@ -195,5 +212,8 @@ function blockedKey(event: KeyboardEvent) {
       :readonly="readonly"
       @blocked="emit('blocked')"
     />
+    <p v-if="removed" role="status" class="text-14 text-muted">
+      나간 멤버를 제외했어요. 나눌 사람을 확인해 주세요.
+    </p>
   </div>
 </template>

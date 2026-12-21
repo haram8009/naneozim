@@ -147,7 +147,12 @@ describe('경비 · 정산', () => {
   })
 
   it('NT47 지출이 없으면 송금할 것이 없다고 하고 송금 목록·정산 자세히·송금 버튼·계좌 입력란이 없다', async () => {
-    expensesAre({ items: [], tripAmountWon: 0, members: [], settlement: even(0) })
+    expensesAre({
+      items: [],
+      tripAmountWon: 0,
+      members: mockExpenses().members,
+      settlement: even(0),
+    })
     const w = await open()
     expect(cardText(w)).toBe('시온 님은 송금할 것이 없어요')
     expect(transfers(w)).toBeNull()

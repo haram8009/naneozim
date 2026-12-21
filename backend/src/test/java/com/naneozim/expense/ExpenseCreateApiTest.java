@@ -197,6 +197,31 @@ class ExpenseCreateApiTest {
   }
 
   @Test
+  @DisplayName("NT97 준호를 결제자로 등록한 뒤 준호가 나가도 같은 멱등키로 다시 보내면 처음 지출을 200으로 받는다")
+  void 등록한_뒤_결제자가_나가도_같은_멱등키_재시도는_처음_지출이다() throws Exception {
+    long junho = fixtures.member(trip, fixtures.user(kakaoHaram + 7), "준호", null);
+    UUID key = UUID.randomUUID();
+    String body = body("저녁", 30_000, junho, haram, minji, junho);
+    long id =
+        ((Number)
+                JsonPath.read(
+                    create(kakaoHaram, key, body)
+                        .andExpect(status().isCreated())
+                        .andReturn()
+                        .getResponse()
+                        .getContentAsString(),
+                    "$.id"))
+            .longValue();
+    jdbc.update("update member set left_at = now() where id = ?", junho);
+
+    create(kakaoHaram, key, body)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.id").value(id))
+        .andExpect(jsonPath("$.payerMemberId").value(junho));
+    assertThat(count("select count(*) from expense where trip_id = ?", trip)).isEqualTo(1);
+  }
+
+  @Test
   void 같은_멱등키를_다른_방에서_쓰면_400이다() throws Exception {
     UUID key = UUID.randomUUID();
     create(kakaoHaram, key, body("저녁", 1_000, haram, haram)).andExpect(status().isCreated());

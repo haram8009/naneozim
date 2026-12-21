@@ -159,14 +159,14 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 | 메서드·경로 | 누가 | 요청 → 응답 | 오류 | 동시성 | 근거 |
 |---|---|---|---|---|---|
 | `GET /trips/{t}/expenses` | 멤버 | → `items: [{ id, title, amountWon, payerMemberId, shareCount, itemId, registeredByMemberId }]`(최근 것부터), `tripAmountWon`, `settlement { members: [{ memberId, paidWon, owedWon, balanceWon }], transfers: [{ fromMemberId, toMemberId, amountWon }] } \| null` | 404 | | S11, S13 |
-| `POST /trips/{t}/expenses` | 멤버 | 헤더 `Idempotency-Key: <uuid>`, `{ title, amountWon, payerMemberId, shareMemberIds, itemId?, itemVersion? }` → 201 `Expense`. 같은 키면 처음 만든 지출을 200으로 | 400 `INVALID_INPUT`, `itemId` 오류(담당·구매) | 멱등키 UNIQUE | S11, S21 |
+| `POST /trips/{t}/expenses` | 멤버 | 헤더 `Idempotency-Key: <uuid>`, `{ title, amountWon, payerMemberId, shareMemberIds, itemId?, itemVersion? }` → 201 `Expense`. 같은 키면 입력을 다시 검사하지 않고 처음 만든 지출을 200으로(그 사이 결제자·나눌 사람이 나갔거나 짐이 바뀌어도) | 400 `INVALID_INPUT`, `itemId` 오류(담당·구매) | 멱등키 UNIQUE. 결제자·나눌 사람 중 나가지 않은 멤버 행을 짐 행보다 먼저 `FOR SHARE`로 잠근다(나가기는 지출이 커밋된 뒤에 나간다) | S11, S21, NT96, NT97 |
 | `GET /trips/{t}/expenses/{id}` | 멤버 | → `Expense { id, title, amountWon, payerMemberId, shareMemberIds, itemId, itemName, registeredByMemberId, canEdit, version }` | 404 `EXPENSE_NOT_FOUND` | | S12 |
-| `PATCH /trips/{t}/expenses/{id}` | 등록자, 방장 | `{ version, title?, amountWon?, payerMemberId?, shareMemberIds? }` → 200 `Expense`. `itemId`는 바꾸지 않는다 | 403 `FORBIDDEN`, 409 `EXPENSE_VERSION_CONFLICT`(+`latest`) | `expense.version` | S12 |
+| `PATCH /trips/{t}/expenses/{id}` | 등록자, 방장 | `{ version, title?, amountWon?, payerMemberId?, shareMemberIds? }` → 200 `Expense`. `itemId`는 바꾸지 않는다 | 400 `INVALID_INPUT`, 403 `FORBIDDEN`, 409 `EXPENSE_VERSION_CONFLICT`(+`latest`) | `expense.version`. 보낸 결제자·나눌 사람 중 나가지 않은 멤버 행을 지출 행보다 먼저 `FOR SHARE`로 잠근다 | S12, NT95 |
 | `DELETE /trips/{t}/expenses/{id}` | 등록자, 방장 | → 204. 구매 지출이면 짐은 '새로 사야 해요'로 남는다 | 403 `FORBIDDEN` | | S12, S21 |
 | 홈 (덧붙임) | 멤버 | `tripAmountWon` | | | S3, S11 |
 
 - **보는 사람에 따라 달라지는 것:** `canEdit`는 등록자와 방장만 `true`. 지출과 정산은 모든 멤버에게 보인다.
-- **입력 규칙:** 항목은 앞뒤 공백을 지운 1~20자, 금액은 1원~1억 원 정수. 결제자와 나눌 사람은 나가지 않은 멤버, 나눌 사람은 1명 이상.
+- **입력 규칙:** 항목은 앞뒤 공백을 지운 1~20자, 금액은 1원~1억 원 정수. 결제자와 나눌 사람은 나가지 않은 멤버, 나눌 사람은 1명 이상. 고칠 때는 그 지출에 원래 있던 결제자와 나눌 사람이 나갔어도 그 역할 그대로 남길 수 있다(S22). 이 검사는 지금 version의 값에 기대므로 version이 오래됐으면 400보다 409가 먼저다.
 - **계산:** 1인당 금액은 저장하지 않는다. 몫은 나눌 사람이, 남는 원은 결제자가 낸다(결제자가 나눌 사람에 없어도). 'N명, 1명당 N원' 문구는 프론트가 같은 식으로 계산하고, 정산과 차액 합계 0 검증은 서버가 한다. 합계가 0이 아니면 `settlement = null`로 주고 오류를 기록한다. 송금은 받을 돈이 가장 큰 사람과 보낼 돈이 가장 큰 사람을 짝지어 만든다(인원 − 1번 이하).
 
 ### 방과 멤버 (S22·S4, 12/18 이후)
@@ -175,10 +175,10 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 
 | 메서드·경로 | 누가 | 요청 → 응답 | 오류 | 동시성 | 근거 |
 |---|---|---|---|---|---|
-| `POST /trips/{t}/me/leave` | 멤버 | `{ nextHostMemberId \| null }` → 204. `left_at`을 적고 맡은 공용 짐을 미정으로. 방장이면 `nextHostMemberId`가 방장이 되고 null이면 남은 멤버 중 무작위. 방장이 아니면 무시. 마지막 멤버면 `closed_at`을 적는다 | 400 `INVALID_INPUT`(`nextHostMemberId`가 나가지 않은 다른 멤버가 아님), 404 | `trip` → `member` → `item` 순서로 잠근다. 담당자를 정하는 쪽은 짐 행 뒤에 새 담당 멤버 행을 `FOR SHARE`로 잠근다(담당자가 바뀔 때만) | S22 |
+| `POST /trips/{t}/me/leave` | 멤버 | `{ nextHostMemberId \| null }` → 204. `left_at`을 적고 맡은 공용 짐을 미정으로. 방장이면 `nextHostMemberId`가 방장이 되고 null이면 남은 멤버 중 무작위. 방장이 아니면 무시. 마지막 멤버면 `closed_at`을 적는다 | 400 `INVALID_INPUT`(`nextHostMemberId`가 나가지 않은 다른 멤버가 아님), 404 | `trip` → `member` → `item` 순서로 잠근다. 담당자를 정하는 쪽은 짐 행 뒤에 새 담당 멤버 행을 `FOR SHARE`로 잠근다(담당자가 바뀔 때만). 지출 등록·수정은 넣을 멤버 행을 짐·지출 행보다 먼저 `FOR SHARE`로 잠근다 | S22 |
 | `PUT /trips/{t}/host` | 방장 | `{ memberId }` → 204. 보낸 사람은 일반 멤버 | 400 `INVALID_INPUT`(자기 자신, 나가지 않은 멤버가 아님), 403 `FORBIDDEN`, 404 | `trip` 행을 잠근다 | S22 |
 | `PATCH /trips/{t}/members/{memberId}` | 본인, 방장 | `{ name }` → 200 `{ memberId, name }` | 400, 403 `FORBIDDEN`, 404 `NOT_FOUND`(그 방의 나가지 않은 멤버가 아님), 409 `MEMBER_NAME_DUPLICATE` | 이름 UNIQUE(`left_at IS NULL`) | S4 |
-| `DELETE /trips/{t}/members/{memberId}` | 방장 | → 204. 나가기와 같은 규칙으로 `left_at`, 공용 짐 미정. 초대 토큰을 새로 만든다 | 400 `INVALID_INPUT`(자기 자신), 403 `FORBIDDEN`, 404 `NOT_FOUND` | `trip` 행을 잠근다 | S4 |
+| `DELETE /trips/{t}/members/{memberId}` | 방장 | → 204. 나가기와 같은 규칙으로 `left_at`, 공용 짐 미정. 초대 토큰을 새로 만든다 | 400 `INVALID_INPUT`(자기 자신), 403 `FORBIDDEN`, 404 `NOT_FOUND` | `trip` 행을 잠근다. 나가기와 같이 그 멤버를 넣는 지출 등록·수정이 진행 중이면 커밋을 기다린다 | S4, NT95·NT96 |
 | 경비 (덧붙임) | 멤버 | `GET /trips/{t}/expenses`에 `members: [{ memberId, name, left }]`(나간 멤버 포함). 경비 화면은 이 목록으로 이름을 찾는다 | | | S22, log 12/19 |
 | 공용 짐 (덧붙임) | 멤버 | `purchaseExpense.payerLeft` | | | S22 |
 

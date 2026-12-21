@@ -27,8 +27,9 @@ afterEach(() => {
 async function open(
   detail: (id: number) => Expense | Response | undefined = mockExpense,
   path = '/trips/42/expenses',
+  list: ExpenseListResponse = mockExpenses(),
 ) {
-  const lists: ExpenseListResponse[] = [mockExpenses()]
+  const lists: ExpenseListResponse[] = [list]
   const listCalls: number[] = []
   server.use(
     http.get('*/api/trips/:tripId/expenses', () => {
@@ -147,6 +148,120 @@ describe('지출 상세', () => {
     expect(w.get('main').attributes('inert')).toBeDefined()
   })
 
+  it('S22 나간 멤버는 고칠 때 결제자·나눌 사람 후보에 없다', async () => {
+    const base = mockExpenses()
+    const left = {
+      ...base,
+      members: base.members.map((m) => (m.memberId === 4 ? { ...m, left: true } : m)),
+    }
+    const { w } = await open(
+      (id) => ({ ...mockExpense(id)!, shareMemberIds: [1, 2, 3] }),
+      undefined,
+      left,
+    )
+    await row(w, '숙소 3박').trigger('click')
+    await flushPromises()
+    const sheet = dialog(w, '지출 상세')!
+    expect(sheet.findAll('label').map((l) => l.text().trim())).not.toContain('준호')
+    expect(sheet.text()).toContain('나눌 사람 · 3명, 1명당 293,333원')
+  })
+
+  async function openWithLeftMember(canEdit: boolean) {
+    const base = mockExpenses()
+    const { w } = await open(
+      (id) => ({ ...mockExpense(id)!, payerMemberId: 4, canEdit }),
+      undefined,
+      { ...base, members: base.members.map((m) => ({ ...m, left: m.memberId === 4 })) },
+    )
+    await row(w, '숙소 3박').trigger('click')
+    await flushPromises()
+    return w
+  }
+
+  it('나간 결제자와 분담자는 읽기 전용 상세에도 이름과 나감 표시가 남는다', async () => {
+    const w = await openWithLeftMember(false)
+    expect(chosen(w, 0)).toEqual(['준호 나감'])
+    expect(chosen(w, 1)).toContain('준호 나감')
+  })
+
+  it('제목만 고치면 나간 결제자와 분담자를 다시 보내지 않는다', async () => {
+    const sent = updateIs()
+    const w = await openWithLeftMember(true)
+    await field(w, '어디에 썼나요?').setValue('숙소 수정')
+    await button(w, '저장').trigger('click')
+    await flushPromises()
+    expect(sent).toEqual([{ version: 0, title: '숙소 수정', amountWon: 880000 }])
+  })
+
+  it('NT93 원래 있던 나간 분담자를 남긴 채 다른 사람을 더해 저장한다', async () => {
+    const sent = updateIs()
+    const base = mockExpenses()
+    const { w } = await open(
+      (id) => ({ ...mockExpense(id)!, payerMemberId: 4, shareMemberIds: [1, 2, 4] }),
+      undefined,
+      { ...base, members: base.members.map((m) => ({ ...m, left: m.memberId === 4 })) },
+    )
+    await row(w, '숙소 3박').trigger('click')
+    await flushPromises()
+    const shares = dialog(w, '지출 상세')!.findAll('fieldset')[1]!
+    await shares.get<HTMLInputElement>('input[value="3"]').setValue(true)
+    expect(shares.text()).toContain('나눌 사람 · 4명, 1명당 220,000원')
+    expect(w.text()).not.toContain('나간 멤버를 제외해 주세요')
+    await button(w, '저장').trigger('click')
+    await flushPromises()
+    expect(sent[0]?.shareMemberIds).toEqual([1, 2, 4, 3])
+    expect(sent[0]).not.toHaveProperty('payerMemberId')
+  })
+
+  it('원래 있던 나간 분담자를 남긴 채 다른 사람을 빼고 저장한다', async () => {
+    const sent = updateIs()
+    const w = await openWithLeftMember(true)
+    const shares = dialog(w, '지출 상세')!.findAll('fieldset')[1]!
+    await shares.get<HTMLInputElement>('input[value="2"]').setValue(false)
+    expect(button(w, '저장').attributes('disabled')).toBeUndefined()
+    await button(w, '저장').trigger('click')
+    await flushPromises()
+    expect(sent[0]?.shareMemberIds).toEqual([1, 3, 4])
+  })
+
+  it('나간 분담자는 뺄 수만 있고, 빼면 칩이 사라진다', async () => {
+    const sent = updateIs()
+    const w = await openWithLeftMember(true)
+    const shares = dialog(w, '지출 상세')!.findAll('fieldset')[1]!
+    await shares.get<HTMLInputElement>('input[value="4"]').setValue(false)
+    expect(shares.findAll('label').map((l) => l.text().trim())).toEqual(['시온', '하람', '민지'])
+    await button(w, '저장').trigger('click')
+    await flushPromises()
+    expect(sent[0]?.shareMemberIds).toEqual([1, 2, 3])
+  })
+
+  it('수정 중 새로 넣은 분담자가 나가면 안내하고 저장을 막는다', async () => {
+    const { w, next } = await open((id) => ({ ...mockExpense(id)!, shareMemberIds: [1, 2, 3] }))
+    await row(w, '숙소 3박').trigger('click')
+    await flushPromises()
+    const shares = dialog(w, '지출 상세')!.findAll('fieldset')[1]!
+    await shares.get<HTMLInputElement>('input[value="4"]').setValue(true)
+    const base = mockExpenses()
+    next({ ...base, members: base.members.map((m) => ({ ...m, left: m.memberId === 4 })) })
+    document.dispatchEvent(new Event('visibilitychange'))
+    await flushPromises()
+    expect(button(w, '저장').attributes('disabled')).toBeDefined()
+    expect(w.text()).toContain('준호 님이 나갔어요. 나눌 사람에서 빼 주세요.')
+  })
+
+  it('수정 중 새로 고른 결제자가 나가면 저장 전에 다시 고르게 한다', async () => {
+    const { w, next } = await open()
+    await row(w, '숙소 3박').trigger('click')
+    await flushPromises()
+    await dialog(w, '지출 상세')!.get<HTMLInputElement>('input[type="radio"][value="2"]').setValue()
+    const base = mockExpenses()
+    next({ ...base, members: base.members.map((m) => ({ ...m, left: m.memberId === 2 })) })
+    document.dispatchEvent(new Event('visibilitychange'))
+    await flushPromises()
+    expect(button(w, '저장').attributes('disabled')).toBeDefined()
+    expect(w.text()).toContain('결제자를 다시 선택해 주세요')
+  })
+
   it('NT72 고친 값을 받아 둔 version과 함께 저장하고, 시트를 닫고 여행 금액을 다시 불러온다', async () => {
     const sent = updateIs()
     const { w, next } = await open()
@@ -162,8 +277,6 @@ describe('지출 상세', () => {
         version: 0,
         amountWon: 900000,
         title: '숙소 3박',
-        payerMemberId: 1,
-        shareMemberIds: [1, 2, 3, 4],
       },
     ])
     expect(dialog(w, '지출 상세')).toBeUndefined()

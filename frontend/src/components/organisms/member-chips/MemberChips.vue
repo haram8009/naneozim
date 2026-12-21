@@ -13,17 +13,23 @@ const props = defineProps<{
   legend: string
   /** legend 뒤 ' · '로 잇는 요약. 나눌 사람의 'N명, 1명당 N원'. */
   summary?: string
-  members: Pick<components['schemas']['HomeMember'], 'memberId' | 'name'>[]
+  members: (Pick<components['schemas']['ExpenseMember'], 'memberId' | 'name'> & {
+    left?: boolean
+  })[]
   readonly?: boolean
 }>()
 const model = defineModel<number | number[]>({ required: true })
 const emit = defineEmits<{ blocked: [] }>()
 
 const shown = computed(() => {
-  const payer = model.value
-  return props.readonly && !Array.isArray(payer)
-    ? props.members.filter((member) => member.memberId === payer)
-    : props.members
+  const selected = model.value
+  return props.members.filter((member) => {
+    const chosen = Array.isArray(selected)
+      ? selected.includes(member.memberId)
+      : selected === member.memberId
+    if (member.left || (props.readonly && !Array.isArray(selected))) return chosen
+    return true
+  })
 })
 </script>
 
@@ -36,8 +42,17 @@ const shown = computed(() => {
     :min="1"
     @blocked="emit('blocked')"
   >
-    <Chip v-for="member in shown" :key="member.memberId" :value="member.memberId">
-      {{ member.name }}
+    <Chip
+      v-for="member in shown"
+      :key="member.memberId"
+      :value="member.memberId"
+      :class="{ 'col-span-2': member.left }"
+    >
+      <span v-if="member.left" class="flex items-center gap-1">
+        <span class="truncate">{{ member.name }}</span
+        >{{ ' ' }}<span class="shrink-0">나감</span>
+      </span>
+      <template v-else>{{ member.name }}</template>
     </Chip>
   </ChipGroup>
 </template>

@@ -15,20 +15,49 @@ import ExpenseForm from '@/components/organisms/expense-form/ExpenseForm.vue'
  * 보내기, 삭제 확인, 닫힌 뒤 포커스를 돌려주는 것, 뒤 화면을 inert로 막는 것은 연 쪽이 한다.
  */
 const props = defineProps<{
-  members: Pick<components['schemas']['HomeMember'], 'memberId' | 'name'>[]
+  members: components['schemas']['ExpenseMember'][]
   expense: components['schemas']['ExpenseResponse']
   /** 폼 위의 빨간 안내. 동시 수정 충돌에 쓴다. */
   notice?: string | null
   busy?: boolean
 }>()
-const emit = defineEmits<{ save: [fields: ExpenseFields]; delete: []; close: [] }>()
+const emit = defineEmits<{ save: [fields: Partial<ExpenseFields>]; delete: []; close: [] }>()
 
 const draft = ref<ExpenseDraft>(expenseDraft(props.expense))
 watch(
   () => props.expense,
   (expense) => (draft.value = expenseDraft(expense)),
 )
-const fields = computed(() => expenseFields(draft.value))
+// 분담자는 순서가 바뀌어도 같은 사람들을 고른 것이면 기존 기록을 유지한다.
+const sharesChanged = computed(() => {
+  const original = props.expense.shareMemberIds
+  const ids = draft.value.shareMemberIds
+  return ids.length !== original.length || ids.some((id) => !original.includes(id))
+})
+const active = (id: number) => props.members.some((m) => m.memberId === id && !m.left)
+const invalidPayer = computed(
+  () =>
+    draft.value.payerMemberId !== props.expense.payerMemberId && !active(draft.value.payerMemberId),
+)
+// 원래 있던 나간 멤버는 남길 수 있고, 새로 넣은 사람만 나가지 않은 멤버여야 한다(S22, log 12/21).
+// 원래 있던 나간 멤버도 '나감'으로 보이니 뺄 사람의 이름을 알린다.
+const leftNewShares = computed(() =>
+  draft.value.shareMemberIds
+    .filter((id) => !props.expense.shareMemberIds.includes(id) && !active(id))
+    .map((id) => personOf(props.members, id).name),
+)
+const invalidShares = computed(() => leftNewShares.value.length > 0)
+const fields = computed(() => {
+  const values = expenseFields(draft.value)
+  if (!values || invalidShares.value || invalidPayer.value) return null
+  // 서버는 새로 넣거나 바꾼 멤버가 나가지 않았는지 검사한다. 그대로인 칸은 보내지 않아 기존 기록을 유지한다.
+  const { payerMemberId, shareMemberIds, ...rest } = values
+  return {
+    ...rest,
+    ...(payerMemberId !== props.expense.payerMemberId && { payerMemberId }),
+    ...(sharesChanged.value && { shareMemberIds }),
+  }
+})
 const changed = computed(
   () => JSON.stringify(draft.value) !== JSON.stringify(expenseDraft(props.expense)),
 )
@@ -68,6 +97,12 @@ function save() {
         :readonly="!expense.canEdit"
         @blocked="flash()"
       />
+      <p v-if="invalidPayer" role="alert" class="mt-2 text-14 text-danger">
+        결제자를 다시 선택해 주세요.
+      </p>
+      <p v-if="invalidShares" role="alert" class="mt-2 text-14 text-danger">
+        {{ leftNewShares.join(', ') }} 님이 나갔어요. 나눌 사람에서 빼 주세요.
+      </p>
       <p
         v-if="!expense.canEdit"
         data-readonly-notice
