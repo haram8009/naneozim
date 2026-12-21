@@ -616,6 +616,18 @@ export const handlers = [
       const found = findMockItem(params.tripId, params.itemId)
       if (!found) return itemNotFound()
       const { version, ...changes } = await request.json()
+      if (changes.category !== undefined && changes.category !== found.category) {
+        return HttpResponse.json(
+          {
+            code: 'INVALID_INPUT',
+            message:
+              changes.category === 'SHARED' || found.category === 'SHARED'
+                ? '공용 짐은 분류를 바꿀 수 없어요.'
+                : '짐을 추가한 뒤에는 분류를 바꿀 수 없어요.',
+          } satisfies components['schemas']['ErrorResponse'],
+          { status: 400 },
+        )
+      }
       const reassigned =
         changes.assigneeMemberId !== undefined &&
         changes.assigneeMemberId !== found.assigneeMemberId
@@ -623,8 +635,6 @@ export const handlers = [
         ...found,
         ...changes,
         ...(reassigned && { checked: false, location: 'CHECKED' }),
-        // 필수로 바꾸면 공개 여부는 개인 짐에만 있어 비운다.
-        ...(changes.category === 'REQUIRED' && { visible: null }),
         version: version + 1,
       } satisfies Item)
     },

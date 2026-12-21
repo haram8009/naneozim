@@ -110,7 +110,7 @@ describe('내 짐 수정', () => {
     expect(field(wrapper, '무엇을 챙기나요?').element.value).toBe('보조배터리 10000mAh')
     expect(stepperValue(wrapper)).toBe('1')
     expect(field(wrapper, '무게 (1개) kg').element.value).toBe('0.2')
-    expect(radio(wrapper, '개인').element.checked).toBe(true)
+    expect(wrapper.text()).not.toContain('어떤 짐인가요?')
     expect(radio(wrapper, '기내').element.checked).toBe(true)
   })
 
@@ -167,19 +167,25 @@ describe('내 짐 수정', () => {
     expect(button(wrapper, '저장').attributes('disabled')).toBeDefined()
   })
 
-  it('개인 짐을 필수로 바꾸면 분류를 보낸다', async () => {
+  it.each([
+    ['NT15a', '101'],
+    ['NT15b', '201'],
+  ])('%s 수정 화면 %s에는 분류 선택이 없고 수량만 저장한다', async (_, id) => {
     const bodies = capturePatch()
-    const { wrapper } = await open()
-    await radio(wrapper, '필수').setValue(true)
+    const { wrapper } = await open('/trips/tokyoTrip_42/my-items/' + id)
+    expect(wrapper.findAll('label').map((l) => l.text())).not.toContain('개인')
+    expect(wrapper.findAll('label').map((l) => l.text())).not.toContain('필수')
+    await setStepper(wrapper, 3)
     await button(wrapper, '저장').trigger('click')
     await flushPromises()
-    expect(bodies).toEqual([{ version: 0, category: 'REQUIRED' }])
+    expect(bodies).toEqual([{ version: 0, quantity: 3 }])
   })
 
-  it('필수 짐에는 이름이 모두에게 바뀐다는 안내와 개인으로 바꿀 때의 안내를 보여 준다', async () => {
+  it('필수 짐에는 이름 변경 안내를 유지하고 분류 전환 안내를 숨긴다', async () => {
     const { wrapper } = await open('/trips/tokyoTrip_42/my-items/101')
     expect(wrapper.text()).toContain('이름을 바꾸면 모두의 목록에서 바뀌어요.')
-    expect(wrapper.text()).toContain('개인으로 바꾸면 다른 멤버 목록에서 빠져요.')
+    expect(wrapper.text()).toContain('수량과 무게는 내 것만 바뀌어요.')
+    expect(wrapper.text()).not.toContain('개인으로 바꾸면')
   })
 
   it('개인 짐에는 필수 짐 안내를 보여 주지 않는다', async () => {
@@ -214,28 +220,6 @@ describe('내 짐 수정', () => {
     const { wrapper } = await open('/trips/tokyoTrip_42/my-items/101')
     expect(visibility(wrapper).exists()).toBe(false)
     expect(wrapper.text()).not.toContain('공개 여부만 바꾸면 확정은 유지돼요')
-  })
-
-  it('개인 짐을 필수로 바꾸면 공개 칸이 사라지고 공개 여부를 보내지 않는다', async () => {
-    const bodies = capturePatch()
-    const { wrapper } = await open()
-    await visibility(wrapper).trigger('click')
-    await radio(wrapper, '필수').setValue(true)
-    expect(visibility(wrapper).exists()).toBe(false)
-    await button(wrapper, '저장').trigger('click')
-    await flushPromises()
-    expect(bodies).toEqual([{ version: 0, category: 'REQUIRED' }])
-  })
-
-  it('필수 짐을 개인으로 바꾸면 공개 칸이 생기고 켠 공개를 분류와 함께 보낸다', async () => {
-    const bodies = capturePatch()
-    const { wrapper } = await open('/trips/tokyoTrip_42/my-items/101')
-    await radio(wrapper, '개인').setValue(true)
-    expect(visibility(wrapper).attributes('aria-checked')).toBe('false')
-    await visibility(wrapper).trigger('click')
-    await button(wrapper, '저장').trigger('click')
-    await flushPromises()
-    expect(bodies).toEqual([{ version: 0, category: 'PERSONAL', visible: true }])
   })
 
   it('충돌하면 최신 공개 여부로 다시 채운다', async () => {
