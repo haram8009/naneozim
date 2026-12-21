@@ -26,7 +26,7 @@ afterEach(() => {
 /** 경비 화면을 연다. 지출 상세 GET은 detail이 돌려주는 값(없으면 mockExpense)을 준다. */
 async function open(
   detail: (id: number) => Expense | Response | undefined = mockExpense,
-  path = '/trips/42/expenses',
+  path = '/trips/tokyoTrip_42/expenses',
   list: ExpenseListResponse = mockExpenses(),
 ) {
   const lists: ExpenseListResponse[] = [list]
@@ -412,7 +412,7 @@ describe('지출 상세', () => {
     await flushPromises()
     await field(w, '금액').setValue('900000')
     await button(w, '저장').trigger('click')
-    await w.vm.$router.push('/trips/43/expenses')
+    await w.vm.$router.push('/trips/osakaTrip_43/expenses')
     hold.resolve()
     await flushPromises()
     expect(w.find('[role="dialog"]').exists()).toBe(false)
@@ -502,7 +502,7 @@ describe('지출 상세', () => {
     await field(w, '금액').setValue('900000')
     await button(w, '저장').trigger('click')
     await flushPromises()
-    expect(goToLogin).toHaveBeenCalledWith('/trips/42/expenses')
+    expect(goToLogin).toHaveBeenCalledWith('/trips/tokyoTrip_42/expenses')
   })
 
   it('열면 지출 상세 제목에 포커스를 둔다', async () => {
@@ -531,7 +531,7 @@ describe('지출 상세', () => {
     const { w } = await open()
     await row(w, '숙소 3박').trigger('click')
     await flushPromises()
-    await w.vm.$router.push('/trips/43/expenses')
+    await w.vm.$router.push('/trips/osakaTrip_43/expenses')
     await flushPromises()
     expect(w.find('[role="dialog"]').exists()).toBe(false)
   })
@@ -616,15 +616,15 @@ describe('지출 삭제', () => {
 
 describe('경비에서 지출 보기로 연 경비', () => {
   it('주소의 지출로 상세를 열고 주소에서 지출을 뺀다', async () => {
-    const { w, router } = await open(mockExpense, '/trips/42/expenses?expense=1')
+    const { w, router } = await open(mockExpense, '/trips/tokyoTrip_42/expenses?expense=1')
     const sheet = dialog(w, '지출 상세')!
     expect(sheet).toBeDefined()
     expect(field(w, '어디에 썼나요?').element.value).toBe('110V 어댑터')
-    expect(router.currentRoute.value.fullPath).toBe('/trips/42/expenses')
+    expect(router.currentRoute.value.fullPath).toBe('/trips/tokyoTrip_42/expenses')
   })
 
   it('닫으면 머리글의 지출 추가로 포커스를 둔다', async () => {
-    const { w } = await open(mockExpense, '/trips/42/expenses?expense=1')
+    const { w } = await open(mockExpense, '/trips/tokyoTrip_42/expenses?expense=1')
     await dialog(w, '지출 상세')!.trigger('keydown', { key: 'Escape' })
     await flushPromises()
     expect(dialog(w, '지출 상세')).toBeUndefined()
@@ -638,10 +638,10 @@ describe('경비에서 지출 보기로 연 경비', () => {
           { code: 'EXPENSE_NOT_FOUND', message: '지출을 찾을 수 없어요.' } satisfies ErrorResponse,
           { status: 404 },
         ),
-      '/trips/42/expenses?expense=1',
+      '/trips/tokyoTrip_42/expenses?expense=1',
     )
     expect(dialog(w, '지출 상세')).toBeUndefined()
     expect(w.get('[role="status"]').text()).toBe('지출을 찾을 수 없어요.')
-    expect(router.currentRoute.value.fullPath).toBe('/trips/42/expenses')
+    expect(router.currentRoute.value.fullPath).toBe('/trips/tokyoTrip_42/expenses')
   })
 })

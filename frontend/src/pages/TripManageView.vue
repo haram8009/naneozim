@@ -39,7 +39,7 @@ const route = useRoute()
 const router = useRouter()
 const toast = useToastStore()
 const handleError = useTripErrorHandler()
-const tripId = computed(() => Number(route.params.tripId))
+const tripId = computed(() => String(route.params.tripId))
 /** 나가기를 보낸 뒤로는 다시 불러오지 않는다. 나간 방의 조회는 404라 나간 토스트를 덮는다. */
 const departing = ref(false)
 const { home, reload } = useTripHome(tripId, { poll: true, paused: () => departing.value })

@@ -4,7 +4,7 @@ import PageHeader from './PageHeader.vue'
 const meta = {
   title: 'Molecules/PageHeader',
   component: PageHeader,
-  args: { back: { name: 'my-items', params: { tripId: 42 } } },
+  args: { back: { name: 'my-items', params: { tripId: 'tokyoTrip_42' } } },
 } satisfies Meta<typeof PageHeader>
 
 export default meta

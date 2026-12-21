@@ -53,7 +53,7 @@ function backToPreview() {
 /** 멤버 이름 응답. 이미 참여했거나 가득 찼으면 다른 화면으로 보내고 false. */
 async function applyMembers(found: components['schemas']['InviteMembersResponse']) {
   if (found.joinedTripId !== null) {
-    await router.replace({ name: 'trip-home', params: { tripId: String(found.joinedTripId) } })
+    await router.replace({ name: 'trip-home', params: { tripId: found.joinedTripId } })
     return false
   }
   if (found.full) {
@@ -124,7 +124,7 @@ async function join() {
     // 홈이 참여 직후 개인 짐 시트를 띄운다(AI·T, log 12/21)
     await router.replace({
       name: 'trip-home',
-      params: { tripId: String(tripId) },
+      params: { tripId },
       state: { pickInitialItems: true },
     })
   } catch (error) {

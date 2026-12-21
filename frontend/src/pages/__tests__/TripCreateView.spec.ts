@@ -102,7 +102,8 @@ async function fill(w: VueWrapper) {
 }
 
 function capturePost(
-  respond = () => HttpResponse.json({ tripId: 7 } satisfies CreateTripResponse, { status: 201 }),
+  respond = () =>
+    HttpResponse.json({ tripId: 'newTrip_0007' } satisfies CreateTripResponse, { status: 201 }),
 ) {
   const bodies: CreateTripRequest[] = []
   server.use(
@@ -202,7 +203,7 @@ describe('여행방 만들기', () => {
         initialItems: { catalogItemIds: DEFAULT_IDS },
       },
     ])
-    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/trips/7'))
+    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/trips/newTrip_0007'))
   })
 
   it.each(['어디로 가나요?', '여행방에서 쓸 내 이름'])(
@@ -256,7 +257,9 @@ describe('여행방 만들기', () => {
       http.post('*/api/trips', async ({ request }) => {
         bodies.push((await request.json()) as CreateTripRequest)
         await delay(50)
-        return HttpResponse.json({ tripId: 7 } satisfies CreateTripResponse, { status: 201 })
+        return HttpResponse.json({ tripId: 'newTrip_0007' } satisfies CreateTripResponse, {
+          status: 201,
+        })
       }),
     )
     const { w } = await open()
@@ -320,7 +323,7 @@ describe('여행방 만들기', () => {
     await submit(w).trigger('click')
     await vi.waitFor(() => expect(confirm(w).attributes('disabled')).toBeUndefined())
     await confirm(w).trigger('click')
-    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/trips/7'))
+    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/trips/newTrip_0007'))
     expect(bodies).toEqual([
       {
         destination: '도쿄',
@@ -503,7 +506,7 @@ describe('여행방 만들기 · 처음 짐 고르기', () => {
     expect(w.text()).toContain('5/5 선택')
     expect(button(w, '기본 짐만 쓰기')).toBeUndefined()
     await confirm(w).trigger('click')
-    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/trips/7'))
+    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/trips/newTrip_0007'))
     expect(bodies[0]!.initialItems).toEqual({ catalogItemIds: DEFAULT_IDS })
   })
 
@@ -538,7 +541,7 @@ describe('여행방 만들기 · 처음 짐 고르기', () => {
     await submit(w).trigger('click')
     await vi.waitFor(() => expect(w.get('h2').text()).toBe('추천 짐을 불러오지 못했어요'))
     await button(w, '기본 짐 목록으로 진행하기')!.trigger('click')
-    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/trips/7'))
+    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/trips/newTrip_0007'))
     expect(bodies[0]!.initialItems).toBeUndefined()
   })
 
@@ -587,7 +590,7 @@ describe('여행방 만들기 · 처음 짐 고르기', () => {
       await submit(w).trigger('click')
       await vi.waitFor(() => expect(w.get('h2').text()).toBe('추천 짐을 불러오지 못했어요'))
       await button(w, '기본 짐 목록으로 진행하기')!.trigger('click')
-      await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/trips/7'))
+      await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/trips/newTrip_0007'))
       expect(bodies[0]!.initialItems).toBeUndefined()
     },
   )

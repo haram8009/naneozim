@@ -15,12 +15,12 @@ function at(path: string): Decorator {
 const meta = {
   title: 'Organisms/TripTabBar',
   component: TripTabBar,
-  args: { tripId: 42 },
+  args: { tripId: 'tokyoTrip_42' },
 } satisfies Meta<typeof TripTabBar>
 
 export default meta
 type Story = StoryObj<typeof meta>
 
-export const Home: Story = { decorators: [at('/trips/42')] }
-export const MyItems: Story = { decorators: [at('/trips/42/my-items')] }
-export const Expenses: Story = { decorators: [at('/trips/42/expenses')] }
+export const Home: Story = { decorators: [at('/trips/tokyoTrip_42')] }
+export const MyItems: Story = { decorators: [at('/trips/tokyoTrip_42/my-items')] }
+export const Expenses: Story = { decorators: [at('/trips/tokyoTrip_42/expenses')] }

@@ -19,7 +19,7 @@ export const PREVIEW_DELAY_MS = 300
  * 400·서버 오류는 토스트 없이 넘긴다. 저장할 때 같은 오류를 알린다.
  */
 export function useCarriagePreview(
-  tripId: Ref<number>,
+  tripId: Ref<string>,
   query: () => { name: string; quantity: number; excludeItemId?: number },
 ) {
   const preview = ref<CarriagePreview | null>(null)
@@ -91,7 +91,7 @@ export function useCarriagePreview(
  * 서버가 그 무게를 그대로 두므로(log 12/10 '짐 수정의 빈 무게 칸') 예상 무게를 보이면 저장 결과와 달라진다.
  */
 export function useItemFormCarriage(
-  tripId: Ref<number>,
+  tripId: Ref<string>,
   form: Ref<ItemFormValue>,
   options: { excludeItemId?: () => number | undefined; fillEmpty?: () => boolean } = {},
 ) {

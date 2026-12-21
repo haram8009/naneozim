@@ -64,7 +64,7 @@ function countGets(url: string, first: unknown, next = first) {
 describe('내 짐 체크', () => {
   it('NT35 개인 짐을 체크하면 진행률이 바로 6 / 9 · 66%가 되고 checked만 보낸다', async () => {
     const bodies = captureCheck()
-    const w = await open('/trips/42/my-items')
+    const w = await open('/trips/tokyoTrip_42/my-items')
     expect(box(w, '보조배터리 10000mAh').element.checked).toBe(false)
 
     await box(w, '보조배터리 10000mAh').setValue(true)
@@ -85,7 +85,7 @@ describe('내 짐 체크', () => {
     ],
   ])('%s 보낸다', async (_, name, value, body) => {
     const bodies = captureCheck()
-    const w = await open('/trips/42/my-items')
+    const w = await open('/trips/tokyoTrip_42/my-items')
     await box(w, name).setValue(value)
     await flushPromises()
     expect(bodies).toEqual([body])
@@ -96,7 +96,7 @@ describe('내 짐 체크', () => {
     const saved = mockMyItems()
     saved.items[5]!.item.checked = true
     const gets = countGets('*/api/trips/:tripId/me/items', mockMyItems(), saved)
-    const w = await open('/trips/42/my-items')
+    const w = await open('/trips/tokyoTrip_42/my-items')
 
     await box(w, '보조배터리 10000mAh').setValue(true)
     await vi.waitFor(() => expect(gets.count).toBe(2))
@@ -106,7 +106,7 @@ describe('내 짐 체크', () => {
 
   it('체크하다 실패하면 토스트를 띄우고 상자와 진행률을 되돌린다', async () => {
     checkFails(500, 'INTERNAL_ERROR', '잠시 후 다시 시도해 주세요.')
-    const w = await open('/trips/42/my-items')
+    const w = await open('/trips/tokyoTrip_42/my-items')
     await box(w, '보조배터리 10000mAh').setValue(true)
     await vi.waitFor(() =>
       expect(w.get('[role="status"]').text()).toBe('잠시 후 다시 시도해 주세요.'),
@@ -123,7 +123,7 @@ describe('내 짐 체크', () => {
     const latest = mockMyItems()
     latest.items = latest.items.filter(({ item }) => item.name !== '110V 어댑터')
     countGets('*/api/trips/:tripId/me/items', mockMyItems(), latest)
-    const w = await open('/trips/42/my-items')
+    const w = await open('/trips/tokyoTrip_42/my-items')
 
     await box(w, '110V 어댑터').setValue(true)
     await vi.waitFor(() => expect(w.get('[role="status"]').text()).toBe(message))
@@ -144,7 +144,7 @@ describe('내 짐 체크', () => {
         return HttpResponse.json(n === 0 ? mockMyItems() : saved)
       }),
     )
-    const w = await open('/trips/42/my-items')
+    const w = await open('/trips/tokyoTrip_42/my-items')
 
     await box(w, '보조배터리 10000mAh').setValue(true)
     await vi.waitFor(() => expect(gets.count).toBe(2))
@@ -160,7 +160,7 @@ describe('내 짐 체크', () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
     const release = deferred()
     captureCheck(release.promise)
-    const w = await open('/trips/42/my-items')
+    const w = await open('/trips/tokyoTrip_42/my-items')
 
     await box(w, '보조배터리 10000mAh').setValue(true)
     vi.advanceTimersByTime(5000) // 새로고침 응답은 아직 체크 전 값이다
@@ -173,7 +173,7 @@ describe('내 짐 체크', () => {
   it('요청 중에 같은 상자를 다시 눌러도 한 번만 보내고 상자는 누른 값 그대로다', async () => {
     const release = deferred()
     const bodies = captureCheck(release.promise)
-    const w = await open('/trips/42/my-items')
+    const w = await open('/trips/tokyoTrip_42/my-items')
 
     await box(w, '보조배터리 10000mAh').setValue(true)
     await box(w, '보조배터리 10000mAh').setValue(false)

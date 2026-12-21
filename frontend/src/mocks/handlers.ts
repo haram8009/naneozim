@@ -140,7 +140,7 @@ function homeMember(
  * Figma 여행방 홈(1127:6040)과 챙긴 짐 펼침(1127:6334)의 예시. 보는 사람은 시온(1).
  * 날짜는 Figma(12/3–6)와 달리 D-3과 맞게 12/10 기준으로 둔다.
  */
-export function mockTripHome(tripId: number) {
+export function mockTripHome(tripId: string) {
   return {
     trip: {
       id: tripId,
@@ -235,7 +235,7 @@ export function mockMyItems() {
 }
 
 /** Figma 다른 멤버의 짐(1122:9241)의 예시: 공용 짐은 홈에서 그 멤버가 가져가는 것, 공개한 짐 보온병, 비공개 합계 5kg. */
-export function mockMemberItems(tripId: number, memberId: number) {
+export function mockMemberItems(tripId: string, memberId: number) {
   const home = mockTripHome(tripId)
   const member = home.members.find((m) => m.memberId === memberId)!
   return {
@@ -306,7 +306,7 @@ export function mockExpenses() {
 export function mockExpense(id: number) {
   const found = mockExpenses().items.find((item) => item.id === id)
   if (!found) return undefined
-  const home = mockTripHome(42)
+  const home = mockTripHome('tokyoTrip_42')
   return {
     id: found.id,
     title: found.title,
@@ -398,11 +398,11 @@ export const handlers = [
       joinedTripId: null,
     } satisfies components['schemas']['InviteMembersResponse']),
   ),
-  // 참여: 언제나 42번 방에 참여한 것처럼 돌려준다. 그 홈은 위 GET이 그린다.
+  // 참여: 언제나 공개 ID tokyoTrip_42 방에 참여한 것처럼 돌려준다. 그 홈은 위 GET이 그린다.
   http.post('*/api/invites/:token/join', () => {
     initialItemsPending = true
     return HttpResponse.json(
-      { tripId: 42, memberId: 5 } satisfies components['schemas']['JoinTripResponse'],
+      { tripId: 'tokyoTrip_42', memberId: 5 } satisfies components['schemas']['JoinTripResponse'],
       { status: 201 },
     )
   }),
@@ -432,12 +432,15 @@ export const handlers = [
       return HttpResponse.json({ status: 'NONE' as const, items: defaults })
     return HttpResponse.json(mockPackingSuggestion)
   }),
-  // 여행방 만들기: 언제나 42번 방을 만든 것처럼 돌려준다. 그 홈은 아래 GET이 그린다.
+  // 여행방 만들기: 언제나 공개 ID tokyoTrip_42 방을 만든 것처럼 돌려준다. 그 홈은 아래 GET이 그린다.
   http.post('*/api/trips', () => {
     initialItemsPending = true
-    return HttpResponse.json({ tripId: 42 } satisfies components['schemas']['CreateTripResponse'], {
-      status: 201,
-    })
+    return HttpResponse.json(
+      { tripId: 'tokyoTrip_42' } satisfies components['schemas']['CreateTripResponse'],
+      {
+        status: 201,
+      },
+    )
   }),
   http.get('*/api/trips/:tripId/me/initial-items', () =>
     HttpResponse.json(
@@ -451,7 +454,7 @@ export const handlers = [
     return new HttpResponse(null, { status: 204 })
   }),
   http.get('*/api/trips/:tripId', ({ params }) =>
-    HttpResponse.json(mockTripHome(Number(params.tripId))),
+    HttpResponse.json(mockTripHome(String(params.tripId))),
   ),
   // 초대 링크: 개발 서버의 미리보기 주소로 돌려준다.
   http.get('*/api/trips/:tripId/invite', () =>
@@ -476,7 +479,7 @@ export const handlers = [
           shareMemberIds,
           itemId: itemId ?? null,
           itemName: null,
-          registeredByMemberId: mockTripHome(42).me.memberId,
+          registeredByMemberId: mockTripHome('tokyoTrip_42').me.memberId,
           canEdit: true,
           version: 0,
         } satisfies components['schemas']['ExpenseResponse'],
@@ -534,7 +537,7 @@ export const handlers = [
   ),
   // 다른 멤버의 짐: 홈의 멤버가 아니면(나간 멤버 등) 404 NOT_FOUND(log 12/11 '다른 멤버의 짐 · 없는 멤버').
   http.get('*/api/trips/:tripId/members/:memberId/items', ({ params }) => {
-    const tripId = Number(params.tripId)
+    const tripId = String(params.tripId)
     const memberId = Number(params.memberId)
     if (!mockTripHome(tripId).members.some((m) => m.memberId === memberId)) {
       return HttpResponse.json(
@@ -669,7 +672,7 @@ function findMockItem(tripId: string, itemId: string): Item | undefined {
   const id = Number(itemId)
   return (
     mockMyItems().items.find(({ item }) => item.id === id)?.item ??
-    mockTripHome(Number(tripId)).sharedItems.find((item) => item.id === id)
+    mockTripHome(tripId).sharedItems.find((item) => item.id === id)
   )
 }
 

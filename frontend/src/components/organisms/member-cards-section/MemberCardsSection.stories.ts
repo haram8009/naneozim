@@ -2,12 +2,12 @@ import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { mockTripHome } from '@/mocks/handlers'
 import MemberCardsSection from './MemberCardsSection.vue'
 
-const members = mockTripHome(42).members
+const members = mockTripHome('tokyoTrip_42').members
 
 const meta = {
   title: 'Organisms/MemberCardsSection',
   component: MemberCardsSection,
-  args: { members, myMemberId: 1, tripId: 42 },
+  args: { members, myMemberId: 1, tripId: 'tokyoTrip_42' },
   decorators: [() => ({ template: '<div class="w-87.5 p-2"><story /></div>' })],
 } satisfies Meta<typeof MemberCardsSection>
 

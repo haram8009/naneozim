@@ -23,17 +23,17 @@ function tabs(w: VueWrapper) {
 
 describe('여행방 아래 탭', () => {
   it('여행방 / 내 짐 / 경비로 가는 탭이 있다', async () => {
-    const { wrapper } = await open('/trips/42')
+    const { wrapper } = await open('/trips/tokyoTrip_42')
     expect(tabs(wrapper).map((a) => a.text())).toEqual(['여행방', '내 짐', '경비'])
     expect(tabs(wrapper).map((a) => a.attributes('href'))).toEqual([
-      '/trips/42',
-      '/trips/42/my-items',
-      '/trips/42/expenses',
+      '/trips/tokyoTrip_42',
+      '/trips/tokyoTrip_42/my-items',
+      '/trips/tokyoTrip_42/expenses',
     ])
   })
 
   it('지금 화면의 탭만 현재 화면으로 표시한다', async () => {
-    const { wrapper } = await open('/trips/42/my-items')
+    const { wrapper } = await open('/trips/tokyoTrip_42/my-items')
     expect(tabs(wrapper).map((a) => a.attributes('aria-current'))).toEqual([
       undefined,
       'page',
@@ -42,7 +42,7 @@ describe('여행방 아래 탭', () => {
   })
 
   it('탭을 누르면 그 화면으로 간다', async () => {
-    const { router, wrapper } = await open('/trips/42')
+    const { router, wrapper } = await open('/trips/tokyoTrip_42')
     await tabs(wrapper)[2]!.trigger('click')
     await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('expenses'))
   })
@@ -53,7 +53,7 @@ describe('여행방 아래 탭', () => {
   })
 
   it('탭이 있는 화면에서는 토스트를 탭 위로 올리고, 밖에서는 화면 아래에 둔다', async () => {
-    const { router, wrapper } = await open('/trips/42/my-items')
+    const { router, wrapper } = await open('/trips/tokyoTrip_42/my-items')
     expect(wrapper.getComponent(AppToast).props('aboveTabBar')).toBe(true)
     await router.push('/trips/new')
     await flushPromises()
