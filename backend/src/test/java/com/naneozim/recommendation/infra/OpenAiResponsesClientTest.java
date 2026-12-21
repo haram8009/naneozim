@@ -184,6 +184,13 @@ class OpenAiResponsesClientTest {
   }
 
   @Test
+  void 설정을_문자열로_찍어도_키가_나오지_않는다() {
+    assertThat(new OpenAiProperties(BASE_URL, KEY, "gpt-test").toString())
+        .doesNotContain(KEY)
+        .contains("gpt-test");
+  }
+
+  @Test
   void 실패해도_로그에_키와_응답_본문을_남기지_않는다(CapturedOutput output) {
     server
         .expect(requestTo(BASE_URL + "/responses"))

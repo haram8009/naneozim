@@ -1,6 +1,7 @@
 package com.naneozim.recommendation.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.naneozim.recommendation.application.ModelResult.Failure;
 import com.naneozim.recommendation.application.ModelResult.Success;
@@ -14,6 +15,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import tools.jackson.databind.json.JsonMapper;
 
 // T05 외부 호출 공통 처리: 끄기, 계정당 횟수 제한, 시간 제한, 스키마 읽기, 로그 마스킹(ai-packing.md 3·6·7장)
@@ -95,6 +97,19 @@ class ModelCallerTest {
     assertThat(caller.call(USER, REQUEST, Tags.class, Attempt.RETRY))
         .isEqualTo(new Failure<>(ModelFailure.RATE_LIMITED));
     assertThat(client.calls()).hasSize(5);
+  }
+
+  @Test
+  void 트랜잭션_안에서_부르면_외부를_부르지_않고_막는다() {
+    client.respondWith("{\"known\":false,\"tags\":[]}");
+    TransactionSynchronizationManager.setActualTransactionActive(true);
+    try {
+      assertThatThrownBy(() -> caller.call(USER, REQUEST, Tags.class, Attempt.FIRST))
+          .isInstanceOf(IllegalStateException.class);
+    } finally {
+      TransactionSynchronizationManager.setActualTransactionActive(false);
+    }
+    assertThat(client.calls()).isEmpty();
   }
 
   @Test

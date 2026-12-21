@@ -11,6 +11,7 @@ import com.naneozim.recommendation.infra.ResponsesRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -35,9 +36,15 @@ public class ModelCaller {
     this.json = json;
   }
 
-  /** 트랜잭션 밖에서 부른다. 예외를 던지지 않는다. */
+  /**
+   * 트랜잭션 밖에서 부른다(ai-packing.md 4장). 안에서 부르면 DB 연결과 행 잠금을 쥔 채 최대 8초를 기다리게 되므로 {@link
+   * IllegalStateException}으로 막는다. 그 밖의 실패는 던지지 않고 {@link ModelResult.Failure}로 돌려준다.
+   */
   public <T> ModelResult<T> call(
       long userId, ResponsesRequest request, Class<T> type, Attempt attempt) {
+    if (TransactionSynchronizationManager.isActualTransactionActive()) {
+      throw new IllegalStateException("모델 호출은 트랜잭션 밖에서 한다");
+    }
     if (!client.isEnabled()) {
       return new Failure<>(ModelFailure.OFF);
     }

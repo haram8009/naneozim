@@ -13,4 +13,11 @@ public record OpenAiProperties(String baseUrl, String apiKey, String model) {
   public boolean isConfigured() {
     return StringUtils.hasText(apiKey) && StringUtils.hasText(model);
   }
+
+  // 키가 로그에 남지 않게 가린다(ai-packing.md 6장)
+  @Override
+  public String toString() {
+    return "OpenAiProperties[baseUrl=%s, apiKey=%s, model=%s]"
+        .formatted(baseUrl, StringUtils.hasText(apiKey) ? "***" : "", model);
+  }
 }
