@@ -99,16 +99,20 @@ def validate(prod, stage, directory):
     require(len(tags) == 1, "image revision")
 
 
-def shutdown(stage):
-    # A failed startup or credential rotation must not require a working .env.
+def check_ownership(stage):
     env = {"PATH": os.environ["PATH"], "HOME": os.environ["HOME"]}
     owners = subprocess.check_output([
         "docker", "ps", "-a", "--filter", f"label=com.docker.compose.project={PROJECT}",
         "--format", '{{.Label "com.docker.compose.project.working_dir"}}',
     ], cwd=stage, env=env, text=True)
-    if not owners:
-        return
     require(all(owner == str(stage) for owner in owners.splitlines()), "project ownership")
+    return bool(owners)
+
+
+def shutdown(stage):
+    if not check_ownership(stage):
+        return
+    env = {"PATH": os.environ["PATH"], "HOME": os.environ["HOME"]}
     # No files from the deployment, no external resources and no volume deletion.
     manifest = {"services": {name: {"image": "busybox"}
                              for name in ("backend", "frontend", "nginx", "db")}}
@@ -125,7 +129,10 @@ def main():
     args = parser.parse_args()
     prod, stage = args.production.resolve(), args.staging.resolve()
     require(prod != stage and not (stage / ".env").exists(), "staging directory")
-    with (stage / ".staging.lock").open("a") as lock:
+    if args.action == "check":
+        return launch(args.action, prod, stage)
+    # The Compose project is shared across all checkouts of the deployment user.
+    with (Path.home() / f".{PROJECT}.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         if args.action == "down":
             shutdown(stage)
@@ -149,6 +156,7 @@ def launch(action, prod, stage):
     validate(render(prod, False), render(stage, True), stage)
     print("Staging isolation verified (Compose configuration only).", flush=True)
     if action == "up":
+        check_ownership(stage)
         compose(stage, True, "up", "-d", "--wait", "--wait-timeout", "180", "--pull", "always",
                 "db", "backend", "frontend")
         compose(stage, True, "up", "-d", "--no-deps", "--force-recreate", "nginx")

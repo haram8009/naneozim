@@ -82,10 +82,22 @@ done
 cp docker-compose.staging.yml "$stage/"
 # Render with the real Compose parser. Intercept every command that could change Docker.
 mkdir "$work/bin"
-printf '#!/usr/bin/env bash\nreal=%q\n' "$(command -v docker)" > "$work/bin/docker"
+printf '#!/usr/bin/env bash\nreal=%q\nreal_home=%q\n' "$(command -v docker)" "$HOME" > "$work/bin/docker"
 cat >> "$work/bin/docker" <<'MOCK'
+if [[ "$*" == *" up -d "* || "$*" == *" down" || "$1" == ps ]]; then
+  python3 - <<'PYLOCK' || exit 2
+import fcntl, pathlib
+with (pathlib.Path.home() / ".naneozim-staging.lock").open("a") as lock:
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        pass
+    else:
+        raise SystemExit("project lock missing")
+PYLOCK
+fi
 case "$*" in
-  *"config --format json") exec "$real" "$@" ;;
+  *"config --format json") HOME="$real_home" exec "$real" "$@" ;;
   *" -p naneozim-staging -f docker-compose.staging.yml up -d "*) echo "$*" >> calls ;;
   "ps -a "*naneozim-staging*) cat owner ;;
   *" -p naneozim-staging -f - down") cat >/dev/null; echo "$*" >> calls ;;
@@ -98,9 +110,15 @@ cat > "$work/bin/curl" <<'MOCK'
 cat health
 MOCK
 chmod +x "$work/bin/"*
-export PATH="$work/bin:$PATH"
+export PATH="$work/bin:$PATH" HOME="$work"
 echo '{"status":"UP"}' > "$stage/health"
 run_stage() { python3 deploy/staging.py "$1" "$prod" "$stage"; }
+echo "$prod" > "$stage/owner"
+if run_stage up; then echo 'accepted foreign owner' >&2; exit 1; fi
+[[ ! -e "$stage/calls" ]]
+: > "$stage/owner"
+run_stage up
+(cd "$stage" && pwd -P) > "$stage/owner"
 run_stage up
 grep -q -- '--force-recreate.*nginx' "$stage/calls"
 echo '{"status":"DOWN"}' > "$stage/health"

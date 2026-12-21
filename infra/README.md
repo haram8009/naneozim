@@ -278,7 +278,7 @@ python3 infra/deploy/staging.py up "$prod" "$stage"     # 재검사 후 검증 �
 python3 infra/deploy/staging.py down "$prod" "$stage"
 ```
 
-검증에서는 직접 `docker compose up`이나 운영용 release.sh를 사용하지 않는다. 시작할 때마다 Nginx를 다시 만들어 새 백엔드 주소를 반영하고 로컬 8001의 API 헬스를 확인한다. 실패하면 위 down으로 정리한다. down은 환경 파일 없이도 실행되며 검증 프로젝트 컨테이너의 작업 폴더가 하나라도 다르면 중단한다. 구성 검사와 실행 중에는 파일을 수정하지 않는다. 검증 DB는 첫 실행 때 빈 전용 볼륨에 Flyway로 초기화한다.
+검증에서는 직접 `docker compose up`이나 운영용 release.sh를 사용하지 않는다. 시작할 때마다 Nginx를 다시 만들어 새 백엔드 주소를 반영하고 로컬 8001의 API 헬스를 확인한다. 실패하면 위 down으로 정리한다. up과 down은 배포 사용자 홈의 공통 잠금 파일을 쓰며, 검증 프로젝트 컨테이너의 작업 폴더가 하나라도 다르면 중단한다. down은 환경 파일 없이도 실행된다. 구성 검사와 실행 중에는 파일을 수정하지 않는다. 검증 DB는 첫 실행 때 빈 전용 볼륨에 Flyway로 초기화한다.
 
 ### 확인 기록
 
