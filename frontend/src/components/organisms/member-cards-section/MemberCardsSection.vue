@@ -10,6 +10,8 @@ defineProps<{
   members: components['schemas']['HomeMember'][]
   myMemberId: number
   tripId: number
+  /** '새 방장' 태그를 달 멤버(useNewHost). */
+  newHostId?: number | null
 }>()
 </script>
 
@@ -24,6 +26,7 @@ defineProps<{
         :color-index="index"
         :is-me="member.memberId === myMemberId"
         :trip-id="tripId"
+        :new-host="member.memberId === newHostId"
         :class="{ 'col-span-2': members.length === 1 }"
       />
     </div>

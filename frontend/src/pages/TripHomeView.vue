@@ -16,6 +16,7 @@ import TripHero from '@/components/organisms/trip-hero/TripHero.vue'
 import { Button } from '@/components/atoms/button'
 import { useInviteShare } from '@/composables/useInviteShare'
 import { useItemCheck } from '@/composables/useItemCheck'
+import { useNewHost } from '@/composables/useNewHost'
 import { useTripErrorHandler } from '@/composables/useTripErrorHandler'
 import { useTabBarInert } from '@/composables/useTabBarInert'
 import { useTripHome } from '@/composables/useTripHome'
@@ -39,6 +40,7 @@ const handleError = useTripErrorHandler()
 const tripId = computed(() => Number(route.params.tripId))
 const { home, reload } = useTripHome(tripId, { recordVisit: true, poll: true })
 const { shown, toggle } = useItemCheck(tripId, reload)
+const newHostId = useNewHost(home)
 const { share } = useInviteShare(tripId)
 
 function invite() {
@@ -182,6 +184,7 @@ async function assign(memberId: number | null) {
         :members="home.members"
         :my-member-id="home.me.memberId"
         :trip-id="home.trip.id"
+        :new-host-id="newHostId"
       />
       <RouterLink
         :to="{ name: 'expenses', params: { tripId: home.trip.id } }"

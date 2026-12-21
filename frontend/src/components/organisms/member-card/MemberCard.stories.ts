@@ -64,3 +64,13 @@ export const LongText: Story = {
     },
   },
 }
+
+/** 하람: 새 방장(Figma 여행방 홈 · 새 방장 1304:6364) */
+export const NewHost: Story = {
+  args: {
+    member: { ...base, memberId: 2, name: '하람', hasUncheckedRequired: false },
+    colorIndex: 1,
+    isMe: false,
+    newHost: true,
+  },
+}
