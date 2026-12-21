@@ -27,7 +27,6 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
-import org.springframework.transaction.support.TransactionTemplate;
 
 // 짐 수정 (api.md 짐, S5, NT15, NT16, NT19). 모든 응답은 계약 검사가 openapi.yaml과 대조한다
 @IntegrationTest
@@ -35,7 +34,6 @@ class ItemUpdateApiTest {
 
   @Autowired MockMvc mvc;
   @Autowired JdbcTemplate jdbc;
-  @Autowired TransactionTemplate tx;
 
   long trip;
   long haram;
@@ -184,38 +182,54 @@ class ItemUpdateApiTest {
   }
 
   @Test
-  @DisplayName("NT15 개인 짐을 필수 짐으로 바꾸면 내 값은 그대로 옮기고 다른 멤버에게 기본값이 생긴다")
-  void 개인에서_필수로() throws Exception {
-    long id =
-        create(kakaoHaram, "{\"category\":\"PERSONAL\",\"name\":\"여권\",\"location\":\"ON_BODY\"}");
+  @DisplayName("NT15b 개인 짐을 필수로 바꾸려 해도 공개와 체크가 유지되고 필수 짐 값은 생기지 않는다")
+  void 개인에서_필수로_변경할_수_없다() throws Exception {
+    long id = create(kakaoHaram, "{\"category\":\"PERSONAL\",\"name\":\"여권\",\"visible\":true}");
+    jdbc.update("update item set checked = true where id = ?", id);
 
-    update(kakaoHaram, id, "{\"version\":0,\"category\":\"REQUIRED\",\"quantity\":2}")
+    expect400(
+        id, "{\"version\":0,\"category\":\"REQUIRED\",\"quantity\":2}", "짐을 추가한 뒤에는 분류를 바꿀 수 없어요.");
+
+    assertThat(states(id)).isEmpty();
+    update(kakaoHaram, id, "{\"version\":0,\"category\":\"PERSONAL\",\"name\":\"신분증\"}")
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.category").value("REQUIRED"))
-        .andExpect(jsonPath("$.quantity").value(2))
-        .andExpect(jsonPath("$.location").value("ON_BODY"))
-        .andExpect(jsonPath("$.visible").isEmpty())
-        .andExpect(jsonPath("$.version").value(1));
-
-    assertThat(states(id)).containsExactly(haram + " 2 50 t ON_BODY", minji + " 1 50 t CHECKED");
-    update(kakaoMinji, id, "{\"version\":1,\"quantity\":3}").andExpect(status().isOk());
+        .andExpect(jsonPath("$.category").value("PERSONAL"))
+        .andExpect(jsonPath("$.name").value("신분증"))
+        .andExpect(jsonPath("$.quantity").value(1))
+        .andExpect(jsonPath("$.visible").value(true))
+        .andExpect(jsonPath("$.checked").value(true));
   }
 
   @Test
-  @DisplayName("NT15 필수 짐을 개인 짐으로 바꾸면 내 값으로 내 비공개 짐이 되고 다른 멤버의 값은 사라진다")
-  void 필수에서_개인으로() throws Exception {
-    long id = create(kakaoMinji, "{\"category\":\"REQUIRED\",\"name\":\"여권\"}");
-    update(kakaoHaram, id, "{\"version\":0,\"quantity\":2}").andExpect(status().isOk());
+  @DisplayName("NT15a 필수 짐을 개인으로 바꾸려 해도 두 멤버의 값과 체크가 유지된다")
+  void 필수에서_개인으로_변경할_수_없다() throws Exception {
+    long id = create(kakaoMinji, "{\"category\":\"REQUIRED\",\"name\":\"여권\",\"weightG\":55}");
+    update(
+            kakaoHaram,
+            id,
+            """
+        {"version":0,"category":"REQUIRED","quantity":2,"weightG":45,"location":"ON_BODY"}
+        """)
+        .andExpect(status().isOk());
+    jdbc.update(
+        "update required_item_state set checked = true where item_id = ? and member_id = ?",
+        id,
+        minji);
 
-    update(kakaoHaram, id, "{\"version\":0,\"category\":\"PERSONAL\"}")
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.category").value("PERSONAL"))
-        .andExpect(jsonPath("$.quantity").value(2))
-        .andExpect(jsonPath("$.visible").value(false))
-        .andExpect(jsonPath("$.version").value(1));
+    expect400(
+        id,
+        "{\"version\":0,\"category\":\"PERSONAL\",\"name\":\"신분증\"}",
+        "짐을 추가한 뒤에는 분류를 바꿀 수 없어요.");
 
-    assertThat(states(id)).isEmpty();
-    update(kakaoMinji, id, "{\"version\":1,\"quantity\":3}").andExpect(status().isNotFound());
+    assertThat(states(id)).containsExactly(haram + " 2 45 f ON_BODY", minji + " 1 55 f CHECKED");
+    assertThat(
+            jdbc.queryForList(
+                "select checked from required_item_state where item_id = ? order by member_id",
+                Boolean.class,
+                id))
+        .containsExactly(false, true);
+    assertThat(jdbc.queryForObject("select name from item where id = ?", String.class, id))
+        .isEqualTo("여권");
   }
 
   @Test
@@ -281,64 +295,6 @@ class ItemUpdateApiTest {
           .isEqualTo(winner);
     } finally {
       pool.shutdownNow();
-    }
-  }
-
-  @Test
-  void 개인을_필수로_바꿀_때는_trip_행을_잠가_참여가_끝난_뒤_그_멤버의_값도_만든다() throws Exception {
-    long id = create(kakaoHaram, "{\"category\":\"PERSONAL\",\"name\":\"여권\"}");
-    Cookie haramLogin = Sessions.login(mvc, kakaoHaram);
-    TripFixtures fixtures = new TripFixtures(jdbc);
-    long kakaoJunho = kakaoHaram + 2;
-    long junhoUser = fixtures.user(kakaoJunho);
-    long[] junho = new long[1];
-    CountDownLatch locked = new CountDownLatch(1);
-    CountDownLatch release = new CountDownLatch(1);
-    ExecutorService pool = Executors.newFixedThreadPool(2);
-    try {
-      // 준호가 참여하는 중이다: trip 행을 잠그고 멤버 행을 만들었지만 아직 커밋하지 않았다
-      Future<?> join =
-          pool.submit(
-              () ->
-                  tx.executeWithoutResult(
-                      s -> {
-                        jdbc.queryForObject(
-                            "select id from trip where id = ? for update", Long.class, trip);
-                        junho[0] = fixtures.member(trip, junhoUser, "준호", null);
-                        locked.countDown();
-                        await(release);
-                      }));
-      locked.await();
-      Future<Integer> change =
-          pool.submit(
-              () ->
-                  mvc.perform(
-                          patch("/trips/{t}/items/{id}", publicId(trip), id)
-                              .cookie(haramLogin)
-                              .with(csrf())
-                              .contentType(MediaType.APPLICATION_JSON)
-                              .content("{\"version\":0,\"category\":\"REQUIRED\"}"))
-                      .andReturn()
-                      .getResponse()
-                      .getStatus());
-
-      Thread.sleep(500);
-      assertThat(change.isDone()).as("참여의 잠금이 풀리기 전에는 바꾸지 않는다").isFalse();
-      release.countDown();
-      join.get(10, TimeUnit.SECONDS);
-      assertThat(change.get(10, TimeUnit.SECONDS)).isEqualTo(200);
-      assertThat(states(id)).hasSize(3).anyMatch(row -> row.startsWith(junho[0] + " "));
-    } finally {
-      release.countDown();
-      pool.shutdownNow();
-    }
-  }
-
-  private static void await(CountDownLatch latch) {
-    try {
-      latch.await();
-    } catch (InterruptedException e) {
-      Thread.currentThread().interrupt();
     }
   }
 
