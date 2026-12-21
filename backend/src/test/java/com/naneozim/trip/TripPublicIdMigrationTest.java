@@ -13,12 +13,12 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 
-// V12가 기존 여행방에 공개 ID를 채우는지 본다(#305, ADR 0009).
-// 같은 컨테이너에 따로 스키마를 만들어 V11까지 올리고 방을 넣은 뒤 V12를 적용한다
+// V13이 기존 여행방에 공개 ID를 채우는지 본다(#305, ADR 0009).
+// 같은 컨테이너에 따로 스키마를 만들어 V12까지 올리고 방을 넣은 뒤 V13을 적용한다
 @IntegrationTest
 class TripPublicIdMigrationTest {
 
-  private static final String SCHEMA = "v12_upgrade";
+  private static final String SCHEMA = "v13_upgrade";
 
   @Autowired DataSource dataSource;
 
@@ -40,7 +40,7 @@ class TripPublicIdMigrationTest {
             app.getPassword());
     JdbcTemplate jdbc = new JdbcTemplate(upgrade);
 
-    flyway(upgrade, "11").migrate();
+    flyway(upgrade, "12").migrate();
     for (int i = 0; i < 20; i++) {
       jdbc.update(
           """
@@ -48,7 +48,7 @@ class TripPublicIdMigrationTest {
           values ('오사카', 'INTERNATIONAL', date '2026-12-20', date '2026-12-23', now())
           """);
     }
-    flyway(upgrade, "12").migrate();
+    flyway(upgrade, "13").migrate();
 
     List<String> ids = jdbc.queryForList("select public_id from trip", String.class);
     assertThat(ids)
