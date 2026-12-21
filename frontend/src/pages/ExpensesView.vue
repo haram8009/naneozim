@@ -270,7 +270,9 @@ async function remove() {
 
 <template>
   <main class="flex flex-col gap-6 px-5 pt-4 pb-6" :inert="sheetOpen">
-    <div class="flex items-center justify-between gap-3">
+    <header
+      class="sticky top-0 z-10 -mx-5 -mt-4 flex h-14 shrink-0 items-center justify-between gap-3 bg-paper px-5"
+    >
       <h1 class="text-26 font-bold text-ink">경비</h1>
       <button
         type="button"
@@ -283,7 +285,7 @@ async function remove() {
         <AppIcon :src="plus" class="size-5" />
         지출
       </button>
-    </div>
+    </header>
     <template v-if="expenses && members">
       <section aria-label="여행 금액">
         <p class="text-14 text-muted">여행 금액</p>

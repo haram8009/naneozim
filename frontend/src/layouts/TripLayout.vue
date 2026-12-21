@@ -12,7 +12,7 @@ const tabBarInert = provideTabBarInert()
 </script>
 
 <template>
-  <div class="pb-safe-22">
+  <div class="pb-safe-17">
     <RouterView />
   </div>
   <TripTabBar :trip-id="tripId" :inert="tabBarInert || undefined" />

@@ -19,7 +19,7 @@
 | 토스트 | 한 번에 하나, 4초. 새 문구가 오면 바꾸고 시간을 다시 센다. 알림 영역(`role="status"`)은 비어 있어도 늘 둔다. 로그인 실패로 돌아온 진입에서는 다른 오류 문구로 덮지 않는다. 폭은 Figma 토스트를 읽기 전까지 Tailwind 기본 `max-w-md`(28rem)로 둔다 | `frontend/src/stores/useToastStore.ts`, `frontend/src/components/AppToast.vue` | → 12/10에 바뀜
 | 토스트 (Figma 반영) | Figma Toast 컴포넌트를 따른다: 화면 양옆 16 여백에 폭을 채우고(큰 화면은 `max-w-md`까지), 높이 48, 안쪽 여백 16·14, 반경 md, 2.2초 동안 보이고, 나타날 땐 280ms ease-out으로 8px 올라오며 사라질 땐 180ms. 동작 줄이기 설정이면 움직이지 않는다. 글자는 컴포넌트의 옛 15/22 대신 글자 단계 A의 14 Medium. 아이콘은 성공 알림이 생길 때 체크를 더한다. 한 번에 하나만 보이고 새 문구가 오면 바꾸고 시간을 다시 센다. 알림 영역(`role="status"`)은 비어 있어도 늘 둔다. 로그인 실패로 돌아온 진입에서는 다른 오류 문구로 덮지 않는다 | `frontend/src/stores/useToastStore.ts`, `frontend/src/components/AppToast.vue` |
 | 화면 가장자리 (safe area) | 화면이 기기 끝까지 그려지게 하고(`viewport-fit=cover`), 화면 아래·옆에 붙는 것은 홈 막대·노치만큼 더 띄운다(`bottom-safe-6`, `inset-x-safe-4`). safe area가 없는 기기에서는 원래 여백과 같다. 토스트가 먼저 쓴다 | `frontend/index.html`, `frontend/src/assets/main.css`, `frontend/src/components/AppToast.vue` |
-| 아래 탭 화면 | 아래 탭이 있는 여행방 화면(홈 `/trips/:tripId`, 내 짐 `…/my-items`, 경비 `…/expenses`)은 `src/layouts/TripLayout.vue` 아래 자식 라우트로 둔다. 탭 높이만큼 본문 아래를 비우고(`pb-safe-22`), 토스트는 탭 위 24에 띄운다(`bottom-safe-28`, 라우트 `meta.tabBar`). safe area 유틸리티는 `bottom-safe-*`·`pb-safe-*`로 숫자를 받는다 | `frontend/src/router/index.ts`, `frontend/src/layouts/`, `frontend/src/App.vue`, `frontend/src/assets/main.css` |
+| 아래 탭 화면 | 아래 탭이 있는 여행방 화면(홈 `/trips/:tripId`, 내 짐 `…/my-items`, 경비 `…/expenses`)은 `src/layouts/TripLayout.vue` 아래 자식 라우트로 둔다. 탭 높이만큼 본문 아래를 비우고(`pb-safe-22`), 토스트는 탭 위 24에 띄운다(`bottom-safe-28`, 라우트 `meta.tabBar`). safe area 유틸리티는 `bottom-safe-*`·`pb-safe-*`로 숫자를 받는다 | `frontend/src/router/index.ts`, `frontend/src/layouts/`, `frontend/src/App.vue`, `frontend/src/assets/main.css` | → 12/21에 바뀜
 | 아이콘 | Figma 아이콘을 SVG 파일(`src/assets/icons/`)로 내보내고, `AppIcon`이 마스크로 글자색에 맞춰 칠한다. 크기는 `size-…`, 색은 `text-…` | `frontend/src/components/AppIcon.vue` |
 | 409 `latest` 꺼내기 | `ApiError.latest`(unknown)를 operation마다 `as`로 좁히지 않고 `api/client.ts`의 도우미(`itemConflictLatest(error)`처럼 409 응답 타입을 돌려주는 함수)로 모은다. 짐 수정·공용 짐 수정이 먼저 쓴다 | `frontend/src/api/client.ts`, `MyItemEditView.vue`, `SharedItemEditView.vue` |
 | 화면 칸 찾는 테스트 | 화면 안의 칸(section)은 `aria-labelledby` id 대신 역할과 이름(`region` + 제목 글자)으로 찾는다. id 이름을 바꿔도 테스트가 깨지지 않게 하려고서다 | `frontend/src/views/__tests__/` |
@@ -69,3 +69,12 @@
 | 페이지 폴더 이름 | 컨벤션 6장대로 `src/views/`를 `src/pages/`로 바꾼다. 화면 테스트는 `src/pages/__tests__/`에 둔다 | `frontend/src/pages/`, `frontend/src/__tests__/setup.ts`, [frontend/CLAUDE.md](../../frontend/CLAUDE.md), [frontend/README.md](../../frontend/README.md) |
 | 기본 컴포넌트 더 뽑기 (#96) | 화면마다 복사한 하단 시트는 컴파운드 molecule `Sheet`로, 체크 상자·라디오·스위치는 atom으로 뽑는다. 여행방 만들기·이름 입력·지출 폼의 입력 칸은 `Field`로 바꾼다. 출시(12/18) 전에 폴더 이동부터 PR을 나눠 한다 | GitHub #96 |
 | 글자 칸을 `Field`로 바꿀 때 달라지는 모양 (#96) | 여행방 만들기·이름 입력의 글자 칸은 `Field` 모양을 따른다: 테두리 1.5px, 이름표 `ink-2`, 이름표와 칸 사이 8px. 글자 수(`2/10`)는 `FieldInput`의 `unit`으로 칸 오른쪽에 두어 단위와 같은 16px `ink-2`로 보인다. 이름 중복 오류는 danger 테두리와 빨간 안내 글(`FieldHint error`)만 두고 바깥 번짐(`ring-4`)은 없앤다. 국내·국제는 `Segment`로 바꿔 안 고른 칸도 굵은 `ink-2`로 보이고, 안내 글은 묶음의 설명으로 잇는다. Figma `[확정]` 1122:5542·1122:6435와는 아직 비교하지 못했다 | `frontend/src/pages/TripCreateView.vue`, `frontend/src/pages/InviteNameView.vue`, `frontend/src/components/molecules/field/` |
+
+## 2026-12-21
+
+| 항목 | 결정 | 반영한 곳 |
+|---|---|---|
+| 웹에서 모바일 폭으로 보이기 | `#app`을 최대 폭 `--container-app`(30rem) 기둥으로 가운데 두고, 기둥 밖은 가운데가 `brand-soft`이고 좌우로 `paper`까지 옅어지는 가로 그레디언트로 둔다. 화면에 붙는 것(아래 탭, 하단 시트)은 `mx-auto max-w-app`으로 기둥 폭에 맞춘다. 기둥의 `overflow-x`는 `clip`이라 안쪽 sticky가 그대로 산다 | `frontend/src/assets/main.css`, `frontend/src/components/organisms/trip-tab-bar/`, `frontend/src/components/molecules/sheet/` |
+| 머리글 고정 | 홈(로고)·내 짐·경비·여행방 만들기·초대·`PageHeader` 머리글은 모두 같은 `sticky top-0 z-10 h-14 bg-paper`로 위에 붙는다 | `frontend/src/components/molecules/page-header/`, `frontend/src/pages/` |
+| 아래 탭 높이 | 탭 한 칸을 56(`min-h-14`, 가운데 정렬)으로 줄여 탭 전체가 약 65가 된다. 본문 아래는 `pb-safe-17`, 토스트는 `bottom-safe-22`로 비운다 | `frontend/src/layouts/TripLayout.vue`, `frontend/src/components/molecules/app-toast/AppToast.vue` |
+| 날짜 칸의 고를 차례 점 | 펄스를 한 번이 아니라 고를 차례인 동안 계속(1.4초 반복) 퍼지게 한다. 움직임 줄이기에서는 멈춘 옅은 원 | `frontend/src/assets/main.css` |

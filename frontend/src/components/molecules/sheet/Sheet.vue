@@ -27,7 +27,7 @@ defineExpose({ panel })
 
 <template>
   <div
-    class="fixed inset-0 z-10 flex items-end bg-scrim"
+    class="fixed inset-0 z-10 mx-auto flex max-w-app items-end bg-scrim"
     @click.self="emit('close')"
     @keydown.esc="emit('close')"
   >

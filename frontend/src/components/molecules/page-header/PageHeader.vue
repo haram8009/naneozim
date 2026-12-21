@@ -12,7 +12,7 @@ defineProps<{ title: string; back: RouteLocationRaw; close?: boolean }>()
 </script>
 
 <template>
-  <header class="relative flex h-14 items-center gap-1 px-2">
+  <header class="sticky top-0 z-10 flex h-14 shrink-0 items-center bg-paper gap-1 px-2">
     <RouterLink
       :to="back"
       :aria-label="close ? '닫기' : '뒤로'"

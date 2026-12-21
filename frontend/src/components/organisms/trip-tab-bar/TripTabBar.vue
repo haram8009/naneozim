@@ -18,7 +18,7 @@ const tabs = [
 <template>
   <nav
     aria-label="여행방 메뉴"
-    class="fixed inset-x-0 bottom-0 flex border-t border-line bg-paper px-2 pt-1.5 pb-safe-3.5"
+    class="fixed inset-x-0 bottom-0 mx-auto flex max-w-app border-t border-line bg-paper px-2 pt-1 pb-safe-1"
   >
     <RouterLink
       v-for="tab in tabs"
@@ -30,7 +30,7 @@ const tabs = [
       <a
         :href="href"
         :aria-current="isExactActive ? 'page' : undefined"
-        class="flex min-h-16.75 flex-1 flex-col items-center gap-0.5 pt-1.5"
+        class="flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5"
         :class="isExactActive ? 'text-brand' : 'text-ink-2'"
         @click="navigate"
       >
