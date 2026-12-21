@@ -10,9 +10,9 @@ const candidates = [
 let wrapper: VueWrapper | undefined
 afterEach(() => wrapper?.unmount())
 
-function sheet(name = '배터리', keepsDetail = false) {
+function sheet(name = '배터리', keepsDetail = false, chosenId?: number) {
   wrapper = mount(CatalogCandidateSheet, {
-    props: { name, candidates, keepsDetail },
+    props: { name, candidates, keepsDetail, chosenId },
     attachTo: document.body,
   })
   return wrapper
@@ -40,6 +40,17 @@ describe('후보 고르기 시트', () => {
     ).toEqual(['보조배터리', '카메라 배터리', '잘 모르겠어요'])
     expect(radio(w, '보조배터리').element.checked).toBe(true)
     expect(document.activeElement).toBe(radio(w, '보조배터리').element)
+  })
+
+  it('전에 고른 후보가 있으면 그 후보를 골라 두고 포커스를 둔다', () => {
+    const w = sheet('배터리', false, 2302)
+    expect(radio(w, '카메라 배터리').element.checked).toBe(true)
+    expect(document.activeElement).toBe(radio(w, '카메라 배터리').element)
+  })
+
+  it('전에 고른 후보가 지금 후보에 없으면 첫 후보를 골라 둔다', () => {
+    const w = sheet('배터리', false, 9999)
+    expect(radio(w, '보조배터리').element.checked).toBe(true)
   })
 
   it('이름 바꾸기는 기본으로 꺼 두고 고른 후보 이름으로 묻는다', async () => {

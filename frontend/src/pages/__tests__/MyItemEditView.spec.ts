@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia } from 'pinia'
 import { createMemoryHistory } from 'vue-router'
@@ -88,6 +88,12 @@ function itemFails(
       HttpResponse.json({ code, message, latest }, { status }),
     ),
   )
+}
+
+/** 위치 칸 아래 반입 안내 자리. 이름 확인 자리가 앞에 있어 마지막 상태 자리를 고른다. */
+function notice(w: VueWrapper) {
+  const all = w.get('main').findAll('[role="status"]')
+  return all[all.length - 1]!
 }
 
 describe('내 짐 수정', () => {
@@ -387,6 +393,23 @@ describe('내 짐 삭제', () => {
     expect(wrapper.get('header').attributes('inert')).toBeDefined()
   })
 
+  it('이름 확인 시트가 열린 동안에도 뒤 화면을 막는다', async () => {
+    localStorage.setItem(CONSENT_KEY, '1')
+    onTestFinished(() => localStorage.clear())
+    const { wrapper } = await open()
+    await field(wrapper, '무엇을 챙기나요?').setValue('배터리')
+    await vi.waitFor(() => expect(wrapper.text()).toContain('확인 필요'))
+    await button(wrapper, '비슷한 품목 찾기').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[role="dialog"]').text()).toContain('이 품목으로 확인')
+    expect(wrapper.get('main').find('[role="dialog"]').exists()).toBe(false)
+    expect(wrapper.get('main').attributes('inert')).toBeDefined()
+    expect(wrapper.get('header').attributes('inert')).toBeDefined()
+    await button(wrapper, '취소').trigger('click')
+    expect(wrapper.get('main').attributes('inert')).toBeUndefined()
+    expect(wrapper.get('header').attributes('inert')).toBeUndefined()
+  })
+
   it('지우는 동안은 시트를 닫을 수 없다', async () => {
     server.use(
       http.delete('*/api/trips/:tripId/items/:itemId', async () => {
@@ -506,11 +529,7 @@ describe('내 짐 수정 · 예상 무게와 반입 안내', () => {
     const queries = capturePreview()
     const { wrapper } = await open()
     await radio(wrapper, '위탁').setValue(true)
-    await vi.waitFor(() =>
-      expect(wrapper.get('main').get('[role="status"]').text()).toContain(
-        '위탁 수하물에 넣을 수 없어요',
-      ),
-    )
+    await vi.waitFor(() => expect(notice(wrapper).text()).toContain('위탁 수하물에 넣을 수 없어요'))
     expect(queries[0]).toEqual({ name: '보조배터리 10000mAh', quantity: '1', excludeItemId: '201' })
   })
 

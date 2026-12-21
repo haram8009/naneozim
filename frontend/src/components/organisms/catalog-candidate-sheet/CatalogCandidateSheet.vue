@@ -11,7 +11,8 @@ type CatalogCandidate = components['schemas']['CatalogCandidate']
 
 /**
  * 이름 확인 · 후보 고르기(Figma 1314:7845)와 용량 있는 이름(1314:7980), log 12/22.
- * 서버가 준 후보 1~3개 뒤에 '잘 모르겠어요'를 덧붙이고 첫 후보를 골라 둔다.
+ * 서버가 준 후보 1~3개 뒤에 '잘 모르겠어요'를 덧붙이고 첫 후보를 골라 둔다. [바꾸기]로 다시 열면(`chosenId`)
+ * 전에 고른 후보를 골라 둔다(figma-map '고른 뒤 판정').
  * 이름 바꾸기는 후보 고르기와 따로 묻고 기본으로 꺼 둔다. `keepsDetail`이면(이름에 숫자가 있음)
  * 바꾸면 용량이 사라지므로 묻지 않고 원문을 둔다. 제목도 이름 대신 '어떤 물건인가요?'다.
  * [이 품목으로 확인]은 고른 후보(잘 모르겠어요면 null)와 이름 바꾸기 동의를 알린다.
@@ -20,13 +21,19 @@ const props = defineProps<{
   name: string
   candidates: CatalogCandidate[]
   keepsDetail: boolean
+  chosenId?: number
 }>()
 const emit = defineEmits<{
   confirm: [value: { candidate: CatalogCandidate | null; rename: boolean }]
   close: []
 }>()
 
-const selectedId = ref<number | null>(props.candidates[0]?.catalogItemId ?? null)
+const selectedId = ref<number | null>(
+  (
+    props.candidates.find((candidate) => candidate.catalogItemId === props.chosenId) ??
+    props.candidates[0]
+  )?.catalogItemId ?? null,
+)
 const selected = computed(
   () => props.candidates.find((candidate) => candidate.catalogItemId === selectedId.value) ?? null,
 )

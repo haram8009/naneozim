@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, toRef, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, toRef, useTemplateRef, watch } from 'vue'
 import type { components } from '@/api/schema'
 import CatalogCandidateSheet from '@/components/organisms/catalog-candidate-sheet/CatalogCandidateSheet.vue'
 import CatalogConsentSheet from '@/components/organisms/catalog-consent-sheet/CatalogConsentSheet.vue'
@@ -13,15 +13,22 @@ type CatalogCandidate = components['schemas']['CatalogCandidate']
  * [비슷한 품목 찾기] → 처음이면 외부 처리 안내 → 후보 고르기, 후보가 없거나 실패하거나 '잘 모르겠어요'면 후보 없음.
  * 기능이 꺼져 있으면(OFF) 찾기 링크를 숨긴다. 고르면 `choose`로 후보와 이름 바꾸기 동의를 알리고,
  * '잘 모르겠어요'면 null로 알려 고른 품목을 잊게 한다. 화면이 'chosen'으로 돌려주면 '보조배터리로 확인했어요 · 바꾸기'를 보인다. [바꾸기]는 후보 시트를 다시 연다.
- * 짐 이름이 바뀌면 후보 없음과 열린 시트를 닫는다.
+ * [바꾸기]로 연 후보 시트는 전에 고른 후보(`chosen`)를 골라 둔다. 짐 이름이 바뀌면 후보 없음과 열린 시트를 닫는다.
+ * 시트는 이름 칸이 아니라 `sheetTo`(화면이 `main` 밖에 둔 자리)에 그리고, 열린 동안 `open`을 켠다.
+ * 화면은 `open`으로 머리글과 `main`을 inert로 막는다(다른 시트와 같다).
  */
-const props = defineProps<{
-  tripId: string
-  name: string
-  state: 'unmatched' | 'chosen'
-  chosenName?: string
-}>()
+const props = withDefaults(
+  defineProps<{
+    tripId: string
+    name: string
+    state: 'unmatched' | 'chosen'
+    chosen?: CatalogCandidate | null
+    sheetTo?: string
+  }>(),
+  { chosen: null, sheetTo: 'body' },
+)
 const emit = defineEmits<{ choose: [candidate: CatalogCandidate | null, rename: boolean] }>()
+const open = defineModel<boolean>('open', { default: false })
 
 const { consented, consent, searching, result, found, off, search } = useCatalogSuggestion(
   toRef(() => props.tripId),
@@ -45,6 +52,13 @@ function focusNotice() {
 watch(sheet, (now, before) => {
   if (before && !now) focusNotice()
 })
+// 시트가 닫히는 그 차례에 inert도 풀려야 포커스를 뒤 화면으로 돌려줄 수 있다.
+watch(
+  () => sheet.value !== null,
+  (value) => (open.value = value),
+  { flush: 'sync' },
+)
+onBeforeUnmount(() => (open.value = false))
 
 const shown = computed(() =>
   props.state === 'chosen' ? 'chosen' : notFound.value ? 'notFound' : 'unmatched',
@@ -73,14 +87,12 @@ function change() {
 function confirm({ candidate, rename }: { candidate: CatalogCandidate | null; rename: boolean }) {
   sheet.value = null
   // 이름을 바꾸면 이름 확인이 사라지므로 포커스를 이름 칸으로 돌려준다. 이름 칸은 이 표시를 감싼 칸에 있다.
-  // 시트도 이 안에 그려지므로 시트 밖의 입력만 찾는다.
-  const outside = (el: Element) =>
-    [...el.querySelectorAll('input')].find((i) => !i.closest('[role="dialog"]'))
   let field = notice.value?.$el.parentElement
-  while (field && !outside(field)) field = field.parentElement
+  while (field && !field.querySelector('input')) field = field.parentElement
+  const input = field?.querySelector('input')
   emit('choose', candidate, rename)
   notFound.value = !candidate
-  if (candidate && rename) void nextTick(() => (field && outside(field))?.focus())
+  if (candidate && rename) void nextTick(() => input?.focus())
 }
 </script>
 
@@ -88,25 +100,28 @@ function confirm({ candidate, rename }: { candidate: CatalogCandidate | null; re
   <NameCheckNotice
     ref="notice"
     :state="shown"
-    :chosen-name="chosenName"
+    :chosen-name="chosen?.name"
     :searchable="!off"
     :busy="searching && sheet !== 'consent'"
     @search="consented ? run() : (sheet = 'consent')"
     @keep="((notFound = false), focusNotice())"
     @change="change"
   />
-  <CatalogConsentSheet
-    v-if="sheet === 'consent'"
-    :busy="searching"
-    @accept="accept"
-    @close="searching || (sheet = null)"
-  />
-  <CatalogCandidateSheet
-    v-else-if="sheet === 'candidates' && result"
-    :name="name"
-    :candidates="result.candidates"
-    :keeps-detail="result.keepsDetail"
-    @confirm="confirm"
-    @close="sheet = null"
-  />
+  <Teleport :to="sheetTo" defer>
+    <CatalogConsentSheet
+      v-if="sheet === 'consent'"
+      :busy="searching"
+      @accept="accept"
+      @close="searching || (sheet = null)"
+    />
+    <CatalogCandidateSheet
+      v-else-if="sheet === 'candidates' && result"
+      :name="name"
+      :candidates="result.candidates"
+      :keeps-detail="result.keepsDetail"
+      :chosen-id="chosen?.catalogItemId"
+      @confirm="confirm"
+      @close="sheet = null"
+    />
+  </Teleport>
 </template>
