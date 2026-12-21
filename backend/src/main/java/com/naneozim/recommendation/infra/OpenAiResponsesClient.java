@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import com.naneozim.recommendation.infra.ResponsesOutcome.Completed;
 import com.naneozim.recommendation.infra.ResponsesOutcome.Failed;
 import com.naneozim.recommendation.infra.ResponsesOutcome.Usage;
+import java.net.http.HttpClient;
 import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -16,8 +17,10 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.http.MediaType;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
@@ -30,18 +33,38 @@ import org.springframework.web.client.RestClientResponseException;
  */
 @Component
 @EnableConfigurationProperties(OpenAiProperties.class)
-class OpenAiResponsesClient implements ResponsesClient {
+class OpenAiResponsesClient implements ResponsesClient, AutoCloseable {
 
   private static final Logger log = LoggerFactory.getLogger(OpenAiResponsesClient.class);
+
+  // 호출마다 거는 시간 제한(4초·8초)이 넘으면 끊지만, 끊기지 않은 연결이 남지 않도록 가장 긴 제한으로 한 번 더 막는다
+  static final Duration MAX_WAIT = Duration.ofSeconds(8);
 
   private final OpenAiProperties properties;
   private final RestClient http;
   // 전체 시간 제한을 걸기 위해 호출을 따로 돌리고, 넘으면 끊는다
   private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
 
+  @Autowired
   OpenAiResponsesClient(OpenAiProperties properties, RestClient.Builder builder) {
+    this(properties, builder.requestFactory(requestFactory()).build());
+  }
+
+  OpenAiResponsesClient(OpenAiProperties properties, RestClient http) {
     this.properties = properties;
-    this.http = builder.build();
+    this.http = http;
+  }
+
+  static JdkClientHttpRequestFactory requestFactory() {
+    JdkClientHttpRequestFactory factory =
+        new JdkClientHttpRequestFactory(HttpClient.newBuilder().connectTimeout(MAX_WAIT).build());
+    factory.setReadTimeout(MAX_WAIT);
+    return factory;
+  }
+
+  @Override
+  public void close() {
+    executor.shutdownNow();
   }
 
   @Override

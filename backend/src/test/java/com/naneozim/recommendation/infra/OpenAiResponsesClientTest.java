@@ -47,7 +47,8 @@ class OpenAiResponsesClientTest {
   void setUp() {
     RestClient.Builder builder = RestClient.builder();
     server = MockRestServiceServer.bindTo(builder).build();
-    client = new OpenAiResponsesClient(new OpenAiProperties(BASE_URL, KEY, "gpt-test"), builder);
+    client =
+        new OpenAiResponsesClient(new OpenAiProperties(BASE_URL, KEY, "gpt-test"), builder.build());
   }
 
   static String completed(String outputText) {
@@ -171,7 +172,7 @@ class OpenAiResponsesClientTest {
 
   @Test
   void 키나_모델이_비면_꺼져_있다() {
-    RestClient.Builder builder = RestClient.builder();
+    RestClient builder = RestClient.create();
     assertThat(client.isEnabled()).isTrue();
     assertThat(
             new OpenAiResponsesClient(new OpenAiProperties(BASE_URL, "", "m"), builder).isEnabled())
