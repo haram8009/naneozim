@@ -6,8 +6,10 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.jayway.jsonpath.JsonPath;
 import com.naneozim.support.IntegrationTest;
 import com.naneozim.support.Sessions;
+import com.naneozim.support.TripFixtures;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.Map;
@@ -118,7 +120,7 @@ class CreateTripApiTest {
             .andReturn()
             .getResponse()
             .getContentAsString();
-    return Long.parseLong(response.replaceAll("(?s).*\"tripId\":(\\d+).*", "$1"));
+    return TripFixtures.adopt(jdbc, JsonPath.read(response, "$.tripId"));
   }
 
   private ResultActions create(long kakao, String json) throws Exception {

@@ -1,5 +1,6 @@
 package com.naneozim.item;
 
+import static com.naneozim.support.TripFixtures.publicId;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -159,7 +160,7 @@ class ItemApiTest {
   @Test
   void 로그인하지_않으면_401_멤버가_아니면_404다() throws Exception {
     mvc.perform(
-            post("/trips/{t}/items", trip)
+            post("/trips/{t}/items", publicId(trip))
                 .with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"category\":\"PERSONAL\",\"name\":\"양말\"}"))
@@ -237,7 +238,9 @@ class ItemApiTest {
     fixtures.member(otherTrip, fixtures.user(kakaoHaram), "하람", null);
 
     mvc.perform(
-            delete("/trips/{t}/items/{id}", otherTrip, id).cookie(login(kakaoHaram)).with(csrf()))
+            delete("/trips/{t}/items/{id}", publicId(otherTrip), id)
+                .cookie(login(kakaoHaram))
+                .with(csrf()))
         .andExpect(status().isNotFound())
         .andExpect(jsonPath("$.code").value("ITEM_NOT_FOUND"));
     assertThat(exists(id)).isTrue();
@@ -246,7 +249,7 @@ class ItemApiTest {
   @Test
   void 삭제도_로그인하지_않으면_401_멤버가_아니면_404다() throws Exception {
     long id = createdId(kakaoHaram, "{\"category\":\"SHARED\",\"name\":\"멀티탭\"}");
-    mvc.perform(delete("/trips/{t}/items/{id}", trip, id).with(csrf()))
+    mvc.perform(delete("/trips/{t}/items/{id}", publicId(trip), id).with(csrf()))
         .andExpect(status().isUnauthorized());
     long stranger = 40_000 + trip * 10 + 9;
     new TripFixtures(jdbc).user(stranger);
@@ -281,7 +284,9 @@ class ItemApiTest {
           pool.submit(
               () ->
                   mvc.perform(
-                          delete("/trips/{t}/items/{id}", trip, id).cookie(minjiLogin).with(csrf()))
+                          delete("/trips/{t}/items/{id}", publicId(trip), id)
+                              .cookie(minjiLogin)
+                              .with(csrf()))
                       .andReturn()
                       .getResponse()
                       .getStatus());
@@ -307,7 +312,7 @@ class ItemApiTest {
 
   private ResultActions create(long kakaoUserId, String body) throws Exception {
     return mvc.perform(
-        post("/trips/{t}/items", trip)
+        post("/trips/{t}/items", publicId(trip))
             .cookie(login(kakaoUserId))
             .with(csrf())
             .contentType(MediaType.APPLICATION_JSON)
@@ -326,7 +331,9 @@ class ItemApiTest {
 
   private ResultActions remove(long kakaoUserId, long itemId) throws Exception {
     return mvc.perform(
-        delete("/trips/{t}/items/{id}", trip, itemId).cookie(login(kakaoUserId)).with(csrf()));
+        delete("/trips/{t}/items/{id}", publicId(trip), itemId)
+            .cookie(login(kakaoUserId))
+            .with(csrf()));
   }
 
   private Cookie login(long kakaoUserId) throws Exception {

@@ -1,5 +1,6 @@
 package com.naneozim.item;
 
+import static com.naneozim.support.TripFixtures.publicId;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -209,7 +210,7 @@ class SharedItemAssigneeApiTest {
   private long create(long caller, String body) throws Exception {
     String json =
         mvc.perform(
-                post("/trips/{t}/items", trip)
+                post("/trips/{t}/items", publicId(trip))
                     .cookie(logins.get(caller))
                     .with(csrf())
                     .contentType(MediaType.APPLICATION_JSON)
@@ -227,7 +228,7 @@ class SharedItemAssigneeApiTest {
 
   private ResultActions send(long caller, long id, String body) throws Exception {
     return mvc.perform(
-        post("/trips/{t}/items/{id}/assignee", trip, id)
+        post("/trips/{t}/items/{id}/assignee", publicId(trip), id)
             .cookie(logins.get(caller))
             .with(csrf())
             .contentType(MediaType.APPLICATION_JSON)

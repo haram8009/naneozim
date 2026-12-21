@@ -1,5 +1,6 @@
 package com.naneozim.onboarding;
 
+import static com.naneozim.support.TripFixtures.publicId;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -61,7 +62,7 @@ class JoinTripApiTest {
             .andReturn()
             .getResponse()
             .getContentAsString();
-    tripId = ((Number) JsonPath.read(created, "$.tripId")).longValue();
+    tripId = TripFixtures.adopt(jdbc, JsonPath.read(created, "$.tripId"));
     token = jdbc.queryForObject("select token from invite where trip_id = ?", String.class, tripId);
   }
 
@@ -93,7 +94,7 @@ class JoinTripApiTest {
     // NT12 이미 멤버면 이름을 검사하지 않고 같은 응답을 200으로 준다
     join(minji, "하람")
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.tripId").value(tripId))
+        .andExpect(jsonPath("$.tripId").value(TripFixtures.publicId(tripId)))
         .andExpect(jsonPath("$.memberId").value(memberId));
   }
 
@@ -205,7 +206,7 @@ class JoinTripApiTest {
     Cookie minji = login();
     long memberId = joinedMemberId(join(minji, "민지"));
     mvc.perform(
-            post("/trips/{t}/me/initial-items", tripId)
+            post("/trips/{t}/me/initial-items", publicId(tripId))
                 .cookie(minji)
                 .with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)

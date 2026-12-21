@@ -16,19 +16,19 @@ export type MemberItems = components['schemas']['MemberItemsResponse']
  * - 그 방의 멤버가 아니면(나간 멤버 등) 404 `NOT_FOUND`라 토스트와 홈으로 간다. 홈 멤버 목록에 없을 때도 같다
  *   (log 12/13 '다른 멤버의 짐 · 나간 멤버').
  */
-export function useMemberItems(tripId: Ref<number>, memberId: Ref<number>) {
+export function useMemberItems(tripId: Ref<string>, memberId: Ref<number>) {
   const memberItems = ref<MemberItems | null>(null)
   const memberName = ref<string | null>(null)
   const router = useRouter()
   const toast = useToastStore()
   const handleError = useTripErrorHandler()
 
-  function memberGone(trip: number) {
+  function memberGone(trip: string) {
     toast.show('멤버를 찾을 수 없어요.')
     void router.replace({ name: 'trip-home', params: { tripId: trip } })
   }
 
-  function getItems(trip: number, member: number) {
+  function getItems(trip: string, member: number) {
     return call(
       api.GET('/trips/{tripId}/members/{memberId}/items', {
         params: { path: { tripId: trip, memberId: member } },
@@ -41,7 +41,7 @@ export function useMemberItems(tripId: Ref<number>, memberId: Ref<number>) {
     latest += 1
   })
   /** refresh면 보이는 내용을 두고 짐만 다시 부른다. */
-  async function load(trip: number, member: number, refresh = false) {
+  async function load(trip: string, member: number, refresh = false) {
     const request = ++latest
     const current = () => request === latest && trip === tripId.value && member === memberId.value
     if (!refresh) {

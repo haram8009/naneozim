@@ -40,17 +40,18 @@ public class InvitePreviews {
         trip.getStartDate(),
         trip.getEndDate(),
         active.size() >= Member.MAX_PER_TRIP,
-        joinedTripId(active, tripId, userId));
+        joinedTripId(active, trip, userId));
   }
 
   @Transactional(readOnly = true)
   public Names names(String token, long userId) {
     long tripId = usableTripId(token);
+    Trip trip = trips.findById(tripId).orElseThrow();
     List<Member> active = members.findByTripIdAndLeftAtIsNullOrderByJoinedAtAscIdAsc(tripId);
     return new Names(
         active.stream().map(Member::getName).toList(),
         active.size() >= Member.MAX_PER_TRIP,
-        joinedTripId(active, tripId, userId));
+        joinedTripId(active, trip, userId));
   }
 
   /** 참여할 수 있는 토큰의 여행방. 열 수 없으면 404 INVITE_NOT_FOUND. */
@@ -60,12 +61,12 @@ public class InvitePreviews {
         .orElseThrow(() -> ApiException.of(ErrorCode.INVITE_NOT_FOUND));
   }
 
-  /** 부른 사람이 나가지 않은 멤버일 때만 방 ID를 준다(NT12). */
-  private static Long joinedTripId(List<Member> active, long tripId, Long userId) {
+  /** 부른 사람이 나가지 않은 멤버일 때만 방의 공개 ID를 준다(NT12, ADR 0009). */
+  private static String joinedTripId(List<Member> active, Trip trip, Long userId) {
     if (userId == null) {
       return null;
     }
-    return active.stream().anyMatch(m -> m.getUserId() == userId) ? tripId : null;
+    return active.stream().anyMatch(m -> m.getUserId() == userId) ? trip.getPublicId() : null;
   }
 
   public record Preview(
@@ -73,7 +74,7 @@ public class InvitePreviews {
       LocalDate startDate,
       LocalDate endDate,
       boolean full,
-      Long joinedTripId) {}
+      String joinedTripId) {}
 
-  public record Names(List<String> memberNames, boolean full, Long joinedTripId) {}
+  public record Names(List<String> memberNames, boolean full, String joinedTripId) {}
 }

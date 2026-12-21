@@ -1,5 +1,6 @@
 package com.naneozim.carriage;
 
+import static com.naneozim.support.TripFixtures.publicId;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -70,12 +71,12 @@ class ConfirmationReleaseApiTest {
       assertThat(confirmed(haramId)).as(change).isFalse();
     }
     confirm(haram);
-    call(haram, post("/trips/{t}/items/{id}/check", trip, book), "{\"checked\":true}");
+    call(haram, post("/trips/{t}/items/{id}/check", publicId(trip), book), "{\"checked\":true}");
     patchItem(haram, book, "\"visible\":true");
     patchItem(haram, book, "\"quantity\":2");
     assertThat(confirmed(haramId)).as("같은 값").isTrue();
 
-    call(haram, delete("/trips/{t}/items/{id}", trip, book), null);
+    call(haram, delete("/trips/{t}/items/{id}", publicId(trip), book), null);
     assertThat(confirmed(haramId)).as("개인 짐 삭제").isFalse();
   }
 
@@ -91,7 +92,7 @@ class ConfirmationReleaseApiTest {
 
     confirm(haram);
     patchItem(minji, towel, "\"name\":\"타월\"");
-    call(minji, delete("/trips/{t}/items/{id}", trip, towel), null);
+    call(minji, delete("/trips/{t}/items/{id}", publicId(trip), towel), null);
     assertThat(confirmed(haramId)).isTrue();
   }
 
@@ -106,7 +107,7 @@ class ConfirmationReleaseApiTest {
                 .formatted(haramId));
 
     assertThat(confirmed(haramId)).isTrue();
-    mvc.perform(get("/trips/{t}/me/items", trip).cookie(haram))
+    mvc.perform(get("/trips/{t}/me/items", publicId(trip)).cookie(haram))
         .andExpect(jsonPath("$.items[0].item.location").isEmpty())
         .andExpect(jsonPath("$.confirmBlockers[0].type").value("LOCATION_REQUIRED"))
         .andExpect(jsonPath("$.confirmBlockers[0].itemId").value(battery));
@@ -122,7 +123,7 @@ class ConfirmationReleaseApiTest {
     long tent = create(minji, "{\"category\":\"SHARED\",\"name\":\"텐트\"}");
     call(
         minji,
-        post("/trips/{t}/items/{id}/assignee", trip, tent),
+        post("/trips/{t}/items/{id}/assignee", publicId(trip), tent),
         "{\"version\":%d,\"assigneeMemberId\":%d}".formatted(version(tent), haramId));
 
     assertThat(location("select location from item where id = ?", book)).isEqualTo("CABIN");
@@ -149,18 +150,18 @@ class ConfirmationReleaseApiTest {
   }
 
   private void confirm(Cookie session) throws Exception {
-    mvc.perform(post("/trips/{t}/me/confirmation", trip).cookie(session).with(csrf()))
+    mvc.perform(post("/trips/{t}/me/confirmation", publicId(trip)).cookie(session).with(csrf()))
         .andExpect(status().isOk());
   }
 
   private void baggage(Cookie session, String json) throws Exception {
-    call(session, put("/trips/{t}/me/baggage", trip), json);
+    call(session, put("/trips/{t}/me/baggage", publicId(trip)), json);
   }
 
   private long create(Cookie session, String json) throws Exception {
     String body =
         mvc.perform(
-                post("/trips/{t}/items", trip)
+                post("/trips/{t}/items", publicId(trip))
                     .cookie(session)
                     .with(csrf())
                     .contentType(MediaType.APPLICATION_JSON)
@@ -186,7 +187,7 @@ class ConfirmationReleaseApiTest {
   private void patchItem(Cookie session, long id, String fields) throws Exception {
     call(
         session,
-        patch("/trips/{t}/items/{id}", trip, id),
+        patch("/trips/{t}/items/{id}", publicId(trip), id),
         "{\"version\":%d,%s}".formatted(version(id), fields));
   }
 

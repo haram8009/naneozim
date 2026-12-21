@@ -43,7 +43,7 @@ import { formatWon, personOf } from '@/utils/settlement'
  */
 const route = useRoute()
 const router = useRouter()
-const tripId = computed(() => Number(route.params.tripId))
+const tripId = computed(() => String(route.params.tripId))
 const { expenses, members, me, reload } = useExpenses(tripId)
 const handleError = useTripErrorHandler()
 const toast = useToastStore()
@@ -171,7 +171,7 @@ watch(
  * 권한이 바뀌어 거부되면(방장이 바뀐 뒤 등) 지출을 다시 불러 읽기 전용으로 바꾼다.
  * 그사이 시트를 닫았거나 다른 방으로 옮겼으면 두지 않는다.
  */
-async function refreshDetail(trip: number, expenseId: number) {
+async function refreshDetail(trip: string, expenseId: number) {
   try {
     const expense = await call(
       api.GET('/trips/{tripId}/expenses/{expenseId}', {

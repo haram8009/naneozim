@@ -1,5 +1,6 @@
 package com.naneozim.carriage;
 
+import static com.naneozim.support.TripFixtures.publicId;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.doAnswer;
@@ -41,7 +42,7 @@ class ConfirmationLockTest {
     fixtures.member(trip, fixtures.user(kakao), "하람", null);
     Cookie haram = Sessions.login(mvc, kakao);
     mvc.perform(
-            put("/trips/{t}/me/baggage", trip)
+            put("/trips/{t}/me/baggage", publicId(trip))
                 .cookie(haram)
                 .with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
@@ -61,7 +62,7 @@ class ConfirmationLockTest {
                       () -> {
                         try {
                           return mvc.perform(
-                                  patch("/trips/{t}/items/{id}", trip, id)
+                                  patch("/trips/{t}/items/{id}", publicId(trip), id)
                                       .cookie(otherDevice)
                                       .with(csrf())
                                       .contentType(MediaType.APPLICATION_JSON)
@@ -87,7 +88,7 @@ class ConfirmationLockTest {
         .check(anyLong(), anyLong());
 
     int confirm =
-        mvc.perform(post("/trips/{t}/me/confirmation", trip).cookie(haram).with(csrf()))
+        mvc.perform(post("/trips/{t}/me/confirmation", publicId(trip)).cookie(haram).with(csrf()))
             .andReturn()
             .getResponse()
             .getStatus();
@@ -119,7 +120,7 @@ class ConfirmationLockTest {
   private long create(Cookie login, long trip, String body) throws Exception {
     String created =
         mvc.perform(
-                post("/trips/{t}/items", trip)
+                post("/trips/{t}/items", publicId(trip))
                     .cookie(login)
                     .with(csrf())
                     .contentType(MediaType.APPLICATION_JSON)

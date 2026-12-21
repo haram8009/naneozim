@@ -1,5 +1,6 @@
 package com.naneozim.carriage;
 
+import static com.naneozim.support.TripFixtures.publicId;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -115,7 +116,7 @@ class ConfirmationApiTest {
     String first = JsonPath.read(body(confirm().andExpect(status().isOk())), "$.confirmedAt");
     confirm().andExpect(status().isOk()).andExpect(jsonPath("$.confirmedAt").value(first));
 
-    mvc.perform(delete("/trips/{t}/me/confirmation", trip).cookie(haram).with(csrf()))
+    mvc.perform(delete("/trips/{t}/me/confirmation", publicId(trip)).cookie(haram).with(csrf()))
         .andExpect(status().isNoContent());
     myItems().andExpect(jsonPath("$.confirmedAt").isEmpty());
   }
@@ -123,14 +124,14 @@ class ConfirmationApiTest {
   @Test
   void 멤버가_아니면_404_로그인이_없으면_401이다() throws Exception {
     long other = new TripFixtures(jdbc).trip();
-    mvc.perform(post("/trips/{t}/me/confirmation", other).cookie(haram).with(csrf()))
+    mvc.perform(post("/trips/{t}/me/confirmation", publicId(other)).cookie(haram).with(csrf()))
         .andExpect(status().isNotFound())
         .andExpect(jsonPath("$.code").value("TRIP_NOT_FOUND"));
-    mvc.perform(delete("/trips/{t}/me/confirmation", other).cookie(haram).with(csrf()))
+    mvc.perform(delete("/trips/{t}/me/confirmation", publicId(other)).cookie(haram).with(csrf()))
         .andExpect(status().isNotFound());
-    mvc.perform(post("/trips/{t}/me/confirmation", trip).with(csrf()))
+    mvc.perform(post("/trips/{t}/me/confirmation", publicId(trip)).with(csrf()))
         .andExpect(status().isUnauthorized());
-    mvc.perform(delete("/trips/{t}/me/confirmation", trip).with(csrf()))
+    mvc.perform(delete("/trips/{t}/me/confirmation", publicId(trip)).with(csrf()))
         .andExpect(status().isUnauthorized());
   }
 
@@ -144,7 +145,7 @@ class ConfirmationApiTest {
     }
     // 겹치는 순서가 매번 달라지도록 취소하고 여러 번 보낸다
     for (int round = 0; round < 10; round++) {
-      mvc.perform(delete("/trips/{t}/me/confirmation", trip).cookie(haram).with(csrf()))
+      mvc.perform(delete("/trips/{t}/me/confirmation", publicId(trip)).cookie(haram).with(csrf()))
           .andExpect(status().isNoContent());
 
       List<String> times = new ArrayList<>();
@@ -295,7 +296,8 @@ class ConfirmationApiTest {
   }
 
   private ResultActions confirm() throws Exception {
-    return mvc.perform(post("/trips/{t}/me/confirmation", trip).cookie(haram).with(csrf()));
+    return mvc.perform(
+        post("/trips/{t}/me/confirmation", publicId(trip)).cookie(haram).with(csrf()));
   }
 
   private void baggage(String json) throws Exception {
@@ -304,7 +306,7 @@ class ConfirmationApiTest {
 
   private ResultActions putBaggage(String json) throws Exception {
     return mvc.perform(
-        put("/trips/{t}/me/baggage", trip)
+        put("/trips/{t}/me/baggage", publicId(trip))
             .cookie(haram)
             .with(csrf())
             .contentType(MediaType.APPLICATION_JSON)
@@ -319,7 +321,7 @@ class ConfirmationApiTest {
     String response =
         body(
             mvc.perform(
-                    post("/trips/{t}/items", trip)
+                    post("/trips/{t}/items", publicId(trip))
                         .cookie(haram)
                         .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
@@ -329,7 +331,8 @@ class ConfirmationApiTest {
   }
 
   private ResultActions myItems() throws Exception {
-    return mvc.perform(get("/trips/{t}/me/items", trip).cookie(haram)).andExpect(status().isOk());
+    return mvc.perform(get("/trips/{t}/me/items", publicId(trip)).cookie(haram))
+        .andExpect(status().isOk());
   }
 
   private static String body(ResultActions result) throws Exception {

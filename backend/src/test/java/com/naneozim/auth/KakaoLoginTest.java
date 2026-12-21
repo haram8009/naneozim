@@ -87,7 +87,8 @@ class KakaoLoginTest {
     TripFixtures fixtures = new TripFixtures(jdbc);
     long trip = fixtures.trip();
     fixtures.member(trip, fixtures.user(1001), "하람", Instant.now());
-    mvc.perform(get("/me").cookie(after)).andExpect(jsonPath("$.lastTripId").value(trip));
+    mvc.perform(get("/me").cookie(after))
+        .andExpect(jsonPath("$.lastTripId").value(TripFixtures.publicId(trip)));
   }
 
   @Test

@@ -3,7 +3,7 @@ import { mockTripHome } from '@/mocks/handlers'
 import { assigneeOptions, clearAssigneeBody } from '@/utils/assignee'
 
 describe('담당자 고르기 줄', () => {
-  const home = mockTripHome(42)
+  const home = mockTripHome('tokyoTrip_42')
 
   it('맨 위에 아직 미정, 그 아래 멤버를 목록 순서로 둔다', () => {
     const options = assigneeOptions(home.members, home.sharedItems, home.me.memberId, null)

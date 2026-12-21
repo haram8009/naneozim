@@ -56,7 +56,7 @@ async function mountApp() {
 async function arriveHome(router: Router) {
   await router.push({
     name: 'trip-home',
-    params: { tripId: 42 },
+    params: { tripId: 'tokyoTrip_42' },
     state: { pickInitialItems: true },
   })
   await router.isReady()
@@ -95,7 +95,7 @@ describe('참여 직후 개인 짐 시트', () => {
   it('그냥 홈을 열면 개인 짐을 묻지 않는다', async () => {
     const calls = serve()
     const { router, w } = await mountApp()
-    await router.push('/trips/42')
+    await router.push('/trips/tokyoTrip_42')
     await router.isReady()
     await flushPromises()
     expect(calls.get).toBe(0)
@@ -142,14 +142,14 @@ describe('참여 직후 개인 짐 시트', () => {
     expect(sheet(w).exists()).toBe(false)
     expect(calls.posts).toEqual([])
 
-    await router.push('/trips/42/my-items')
+    await router.push('/trips/tokyoTrip_42/my-items')
     await vi.waitFor(() => expect(sheet(w).exists()).toBe(true))
     expect(sheet(w).text()).toContain('도쿄라서 챙기면 좋은 짐')
     await button(w, '선택한 짐으로 설정')!.trigger('click')
     await vi.waitFor(() => expect(sheet(w).exists()).toBe(false))
 
-    await router.push('/trips/42')
-    await router.push('/trips/42/my-items')
+    await router.push('/trips/tokyoTrip_42')
+    await router.push('/trips/tokyoTrip_42/my-items')
     await flushPromises()
     expect(sheet(w).exists()).toBe(false)
   })
@@ -228,7 +228,7 @@ describe('참여 직후 개인 짐 시트', () => {
       expect(button(w, '선택한 짐으로 설정')!.attributes('disabled')).toBeUndefined(),
     )
     await button(w, '선택한 짐으로 설정')!.trigger('click')
-    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/trips/42'))
+    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/trips/tokyoTrip_42'))
     await vi.waitFor(() => expect(sheet(w).exists()).toBe(true))
     expect(sheet(w).text()).toContain('내 짐은 무엇을 챙길까요?')
   })
@@ -237,11 +237,11 @@ describe('참여 직후 개인 짐 시트', () => {
     // 브라우저 기록은 state를 덮어쓰기만 하므로 키가 false로 남아야 한다.
     expect(router.options.history.state.pickInitialItems).toBe(false)
     await sheet(w).trigger('keydown', { key: 'Escape' })
-    await router.push('/trips/42/my-items')
+    await router.push('/trips/tokyoTrip_42/my-items')
     await vi.waitFor(() => expect(sheet(w).exists()).toBe(true))
     await sheet(w).trigger('keydown', { key: 'Escape' })
     router.back()
-    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/trips/42'))
+    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/trips/tokyoTrip_42'))
     await flushPromises()
     expect(sheet(w).exists()).toBe(false)
     expect(calls.get).toBe(2)
@@ -251,7 +251,7 @@ describe('참여 직후 개인 짐 시트', () => {
     const { router, w } = await openSheetAtHome()
     await sheet(w).trigger('keydown', { key: 'Escape' })
     await vi.waitFor(() => expect(document.activeElement?.textContent).toBe('여행방 홈'))
-    await router.push('/trips/42/my-items')
+    await router.push('/trips/tokyoTrip_42/my-items')
     await vi.waitFor(() => expect(sheet(w).exists()).toBe(true))
     await sheet(w).trigger('keydown', { key: 'Escape' })
     await vi.waitFor(() => expect(document.activeElement?.textContent).toBe('내 짐'))
@@ -289,7 +289,7 @@ describe('참여 직후 개인 짐 시트', () => {
     )
     const { router } = await mountApp()
     await arriveHome(router)
-    await vi.waitFor(() => expect(goToLogin).toHaveBeenCalledWith('/trips/42'))
+    await vi.waitFor(() => expect(goToLogin).toHaveBeenCalledWith('/trips/tokyoTrip_42'))
   })
 
   it('고르는 사이 방에서 빠졌으면 문구를 띄우고 입구로 보낸다', async () => {

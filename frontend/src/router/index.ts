@@ -14,6 +14,9 @@ declare module 'vue-router' {
   }
 }
 
+/** 여행방 공개 ID(ADR 0009). 옛 숫자 주소(`/trips/37`)는 맞지 않아 아래 '없는 주소'로 간다. */
+const TRIP = '/trips/:tripId([A-Za-z0-9_-]{12})'
+
 export function createAppRouter(history: RouterHistory) {
   const router = createRouter({
     history,
@@ -32,7 +35,7 @@ export function createAppRouter(history: RouterHistory) {
         component: () => import('@/pages/TripCreateView.vue'),
       },
       {
-        path: '/trips/:tripId(\\d+)',
+        path: TRIP,
         component: () => import('@/layouts/TripLayout.vue'),
         meta: { tabBar: true },
         children: [
@@ -57,54 +60,54 @@ export function createAppRouter(history: RouterHistory) {
         ],
       },
       {
-        path: '/trips/:tripId(\\d+)/manage',
+        path: `${TRIP}/manage`,
         name: 'trip-manage',
         meta: { title: '여행방 관리' },
         component: () => import('@/pages/TripManageView.vue'),
       },
       {
-        path: '/trips/:tripId(\\d+)/manage/host',
+        path: `${TRIP}/manage/host`,
         name: 'host-transfer',
         meta: { title: '방장 넘기기' },
         component: () => import('@/pages/HostTransferView.vue'),
       },
       {
         // 여행방 관리에서 가는, 아직 화면이 없는 곳. 제목은 화면이 정한다.
-        path: '/trips/:tripId(\\d+)/manage/:section(trip|trips|account)',
+        path: `${TRIP}/manage/:section(trip|trips|account)`,
         name: 'trip-coming-soon',
         component: () => import('@/pages/ComingSoonView.vue'),
       },
       {
-        path: '/trips/:tripId(\\d+)/my-items/new',
+        path: `${TRIP}/my-items/new`,
         name: 'my-item-create',
         meta: { title: '짐 추가' },
         component: () => import('@/pages/MyItemCreateView.vue'),
       },
       {
-        path: '/trips/:tripId(\\d+)/my-items/baggage',
+        path: `${TRIP}/my-items/baggage`,
         name: 'baggage',
         meta: { title: '수하물 허용량' },
         component: () => import('@/pages/BaggageView.vue'),
       },
       {
-        path: '/trips/:tripId(\\d+)/my-items/:itemId(\\d+)',
+        path: `${TRIP}/my-items/:itemId(\\d+)`,
         name: 'my-item-edit',
         meta: { title: '짐 수정', itemEditor: true },
         component: () => import('@/pages/MyItemEditView.vue'),
       },
       {
-        path: '/trips/:tripId(\\d+)/members/:memberId(\\d+)',
+        path: `${TRIP}/members/:memberId(\\d+)`,
         name: 'member-items',
         component: () => import('@/pages/MemberItemsView.vue'),
       },
       {
-        path: '/trips/:tripId(\\d+)/shared-items/new',
+        path: `${TRIP}/shared-items/new`,
         name: 'shared-item-create',
         meta: { title: '공용 짐 추가' },
         component: () => import('@/pages/SharedItemCreateView.vue'),
       },
       {
-        path: '/trips/:tripId(\\d+)/shared-items/:itemId(\\d+)',
+        path: `${TRIP}/shared-items/:itemId(\\d+)`,
         name: 'shared-item-edit',
         meta: { title: '공용 짐 수정', itemEditor: true },
         component: () => import('@/pages/SharedItemEditView.vue'),

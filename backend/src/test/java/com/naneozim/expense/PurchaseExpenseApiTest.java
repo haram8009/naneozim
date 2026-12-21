@@ -1,5 +1,6 @@
 package com.naneozim.expense;
 
+import static com.naneozim.support.TripFixtures.publicId;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -162,7 +163,7 @@ class PurchaseExpenseApiTest {
                   buy(minjiLogin, target),
                   call(
                       junhoLogin,
-                      patch("/trips/{t}/items/{i}", trip, target)
+                      patch("/trips/{t}/items/{i}", publicId(trip), target)
                           .contentType(MediaType.APPLICATION_JSON)
                           .content("{\"version\":0,\"needsPurchase\":false}"))));
 
@@ -185,7 +186,7 @@ class PurchaseExpenseApiTest {
           concurrently(
               List.of(
                   buy(junhoLogin, target),
-                  call(host, delete("/trips/{t}/items/{i}", trip, target))));
+                  call(host, delete("/trips/{t}/items/{i}", publicId(trip), target))));
 
       assertThat(responses.get(0).getStatus()).isIn(201, 404);
       assertThat(responses.get(1).getStatus()).isEqualTo(204);
@@ -229,7 +230,7 @@ class PurchaseExpenseApiTest {
 
   private ResultActions create(Cookie login, UUID key, String body) throws Exception {
     return mvc.perform(
-        post("/trips/{t}/expenses", trip)
+        post("/trips/{t}/expenses", publicId(trip))
             .cookie(login)
             .with(csrf())
             .header("Idempotency-Key", key.toString())

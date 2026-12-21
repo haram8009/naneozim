@@ -1,3 +1,4 @@
 package com.naneozim.onboarding.api;
 
-public record JoinTripResponse(long tripId, long memberId) {}
+/** tripId는 공개 ID(ADR 0009). */
+public record JoinTripResponse(String tripId, long memberId) {}

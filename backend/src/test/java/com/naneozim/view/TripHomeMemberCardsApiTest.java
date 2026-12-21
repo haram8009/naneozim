@@ -1,5 +1,6 @@
 package com.naneozim.view;
 
+import static com.naneozim.support.TripFixtures.publicId;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -319,12 +320,12 @@ class TripHomeMemberCardsApiTest {
   }
 
   private ResultActions home(long kakaoUserId) throws Exception {
-    return mvc.perform(get("/trips/{t}", trip).cookie(Sessions.login(mvc, kakaoUserId)));
+    return mvc.perform(get("/trips/{t}", publicId(trip)).cookie(Sessions.login(mvc, kakaoUserId)));
   }
 
   private ResultActions memberItems(long kakaoUserId, long memberId) throws Exception {
     return mvc.perform(
-        get("/trips/{t}/members/{m}/items", trip, memberId)
+        get("/trips/{t}/members/{m}/items", publicId(trip), memberId)
             .cookie(Sessions.login(mvc, kakaoUserId)));
   }
 }

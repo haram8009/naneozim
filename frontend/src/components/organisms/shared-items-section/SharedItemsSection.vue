@@ -21,7 +21,7 @@ const props = defineProps<{
   progress: Home['sharedProgress']
   members: Home['members']
   myMemberId: number
-  tripId: number
+  tripId: string
 }>()
 const emit = defineEmits<{ assign: [item: Item]; check: [item: Item, checked: boolean] }>()
 

@@ -6,6 +6,7 @@ import com.naneozim.common.security.LoginUser;
 import com.naneozim.member.application.Membership;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -15,10 +16,13 @@ import org.springframework.web.servlet.HandlerMapping;
 
 /**
  * 여행방 경로({@code /trips/{tripId}/**})에서 부른 사람이 그 방의 나가지 않은 멤버인지 컨트롤러보다 먼저 본다(#304). 아니면 없는 방과 같은 404
- * TRIP_NOT_FOUND다. 서비스도 {@link Membership#requireMemberId}를 부르지만(내 멤버 ID, 잠근 뒤 다시 확인), 새 API가 그것을
- * 빠뜨려도 여기서 막는다. 본문 검증보다 먼저라 멤버가 아니면 본문이 틀려도 404다.
+ * TRIP_NOT_FOUND다. 경로의 {@code tripId}는 공개 ID라(ADR 0009) 여기서 방을 찾고, 경로 변수를 내부 ID로 바꿔 컨트롤러에
+ * 넘긴다(#305). 서비스도 {@link Membership#requireMemberId}를 부르지만(내 멤버 ID, 잠근 뒤 다시 확인), 새 API가 그것을 빠뜨려도
+ * 여기서 막는다. 본문 검증보다 먼저라 멤버가 아니면 본문이 틀려도 404다.
  */
 class TripMembershipInterceptor implements HandlerInterceptor {
+
+  private static final String TRIP_ID = "tripId";
 
   private final Membership membership;
 
@@ -39,20 +43,24 @@ class TripMembershipInterceptor implements HandlerInterceptor {
     if (raw == null || auth == null || !(auth.getPrincipal() instanceof LoginUser user)) {
       throw ApiException.of(ErrorCode.TRIP_NOT_FOUND);
     }
-    long tripId;
-    try {
-      tripId = Long.parseLong(raw);
-    } catch (NumberFormatException e) {
-      return true; // 숫자가 아닌 방 번호는 지금처럼 경로 변수 변환이 400으로 답한다
-    }
-    membership.requireMemberId(tripId, user.userId());
+    long tripId = membership.requireMemberTripId(raw, user.userId());
+    // 컨트롤러와 서비스는 내부 ID만 다룬다. @PathVariable long tripId가 바꾼 값을 읽는다
+    Map<String, String> variables = new LinkedHashMap<>(uriVariables(request));
+    variables.put(TRIP_ID, Long.toString(tripId));
+    request.setAttribute(HandlerMapping.URI_TEMPLATE_VARIABLES_ATTRIBUTE, variables);
     return true;
+  }
+
+  @SuppressWarnings("unchecked")
+  private static Map<String, String> uriVariables(HttpServletRequest request) {
+    return (Map<String, String>)
+        request.getAttribute(HandlerMapping.URI_TEMPLATE_VARIABLES_ATTRIBUTE);
   }
 
   private static String tripIdVariable(HttpServletRequest request) {
     if (request.getAttribute(HandlerMapping.URI_TEMPLATE_VARIABLES_ATTRIBUTE)
             instanceof Map<?, ?> variables
-        && variables.get("tripId") instanceof String raw) {
+        && variables.get(TRIP_ID) instanceof String raw) {
       return raw;
     }
     return null;

@@ -21,17 +21,17 @@ const CITIES = ['오사카', '도쿄', '삿포로', '후쿠오카', '나고야',
 const screens = [
   {
     name: '여행방 홈',
-    path: '/trips/42',
+    path: '/trips/tokyoTrip_42',
     url: '*/api/trips/:tripId',
     body: (n: number) => {
-      const home = mockTripHome(42)
+      const home = mockTripHome('tokyoTrip_42')
       return { ...home, trip: { ...home.trip, destination: CITIES[n] } }
     },
     shown: (n: number) => `${CITIES[n]} 여행`,
   },
   {
     name: '내 짐',
-    path: '/trips/42/my-items',
+    path: '/trips/tokyoTrip_42/my-items',
     url: '*/api/trips/:tripId/me/items',
     body: (n: number) => {
       const myItems = mockMyItems()
@@ -41,10 +41,10 @@ const screens = [
   },
   {
     name: '다른 멤버의 짐',
-    path: '/trips/42/members/2',
+    path: '/trips/tokyoTrip_42/members/2',
     url: '*/api/trips/:tripId/members/:memberId/items',
     body: (n: number) => ({
-      ...mockMemberItems(42, 2),
+      ...mockMemberItems('tokyoTrip_42', 2),
       visibleItems: [{ name: CITIES[n]!, quantity: 1, weightG: 100 }],
     }),
     shown: (n: number) => CITIES[n]!,
@@ -199,11 +199,15 @@ describe.each(screens)('$name 5초 새로고침', (screen) => {
 
 describe('폼 화면은 다시 부르지 않는다', () => {
   it.each([
-    ['내 짐 추가', '/trips/42/my-items/new', screens[1]!],
-    ['수하물 허용량', '/trips/42/my-items/baggage', screens[1]!],
-    ['공용 짐 추가', '/trips/42/shared-items/new', screens[0]!],
-    ['내 짐 수정', `/trips/42/my-items/${mockMyItems().items[5]!.item.id}`, screens[1]!],
-    ['공용 짐 수정', `/trips/42/shared-items/${mockTripHome(42).sharedItems[0]!.id}`, screens[0]!],
+    ['내 짐 추가', '/trips/tokyoTrip_42/my-items/new', screens[1]!],
+    ['수하물 허용량', '/trips/tokyoTrip_42/my-items/baggage', screens[1]!],
+    ['공용 짐 추가', '/trips/tokyoTrip_42/shared-items/new', screens[0]!],
+    ['내 짐 수정', `/trips/tokyoTrip_42/my-items/${mockMyItems().items[5]!.item.id}`, screens[1]!],
+    [
+      '공용 짐 수정',
+      `/trips/tokyoTrip_42/shared-items/${mockTripHome('tokyoTrip_42').sharedItems[0]!.id}`,
+      screens[0]!,
+    ],
   ])('%s 화면은 5초가 지나도 고치는 내용을 덮을 조회를 하지 않는다', async (_, path, screen) => {
     const requests = serve(screen)
     await open(path)

@@ -11,6 +11,7 @@ import com.naneozim.recommendation.infra.ModelFailure;
 import com.naneozim.support.FakeResponsesClient;
 import com.naneozim.support.IntegrationTest;
 import com.naneozim.support.Sessions;
+import com.naneozim.support.TripFixtures;
 import jakarta.servlet.http.Cookie;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -275,7 +276,7 @@ class CreateTripInitialItemsApiTest {
             .andReturn()
             .getResponse()
             .getContentAsString();
-    return ((Number) JsonPath.read(response, "$.tripId")).longValue();
+    return TripFixtures.adopt(jdbc, JsonPath.read(response, "$.tripId"));
   }
 
   private ResultActions create(Cookie session, String json) throws Exception {

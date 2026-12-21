@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { mockTripHome } from '@/mocks/handlers'
 import TripHero from './TripHero.vue'
 
-const { trip } = mockTripHome(42)
+const { trip } = mockTripHome('tokyoTrip_42')
 
 const meta = {
   title: 'Organisms/TripHero',

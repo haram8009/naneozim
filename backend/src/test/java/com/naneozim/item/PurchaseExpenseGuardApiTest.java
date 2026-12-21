@@ -1,5 +1,6 @@
 package com.naneozim.item;
 
+import static com.naneozim.support.TripFixtures.publicId;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -84,7 +85,7 @@ class PurchaseExpenseGuardApiTest {
     assertThat(count("select count(*) from expense where id = ?", expense)).isEqualTo(1);
 
     mvc.perform(
-            delete("/trips/{t}/expenses/{e}", trip, expense)
+            delete("/trips/{t}/expenses/{e}", publicId(trip), expense)
                 .cookie(Sessions.login(mvc, kakaoMinji))
                 .with(csrf()))
         .andExpect(status().isNoContent());
@@ -159,7 +160,7 @@ class PurchaseExpenseGuardApiTest {
   private ResultActions patchNeedsPurchase(long kakaoUserId, long version, boolean value)
       throws Exception {
     return mvc.perform(
-        patch("/trips/{t}/items/{i}", trip, item)
+        patch("/trips/{t}/items/{i}", publicId(trip), item)
             .cookie(Sessions.login(mvc, kakaoUserId))
             .with(csrf())
             .contentType(MediaType.APPLICATION_JSON)
@@ -168,7 +169,7 @@ class PurchaseExpenseGuardApiTest {
 
   private ResultActions deleteItem(long kakaoUserId) throws Exception {
     return mvc.perform(
-        delete("/trips/{t}/items/{i}", trip, item)
+        delete("/trips/{t}/items/{i}", publicId(trip), item)
             .cookie(Sessions.login(mvc, kakaoUserId))
             .with(csrf()));
   }

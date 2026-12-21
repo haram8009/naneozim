@@ -1,5 +1,6 @@
 package com.naneozim.onboarding;
 
+import static com.naneozim.support.TripFixtures.publicId;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -13,6 +14,7 @@ import com.jayway.jsonpath.JsonPath;
 import com.naneozim.support.Concurrent;
 import com.naneozim.support.IntegrationTest;
 import com.naneozim.support.Sessions;
+import com.naneozim.support.TripFixtures;
 import jakarta.servlet.http.Cookie;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -61,7 +63,7 @@ class LeaveTripApiTest {
             .andReturn()
             .getResponse()
             .getContentAsString();
-    tripId = ((Number) JsonPath.read(created, "$.tripId")).longValue();
+    tripId = TripFixtures.adopt(jdbc, JsonPath.read(created, "$.tripId"));
     haramId = host();
     token = jdbc.queryForObject("select token from invite where trip_id = ?", String.class, tripId);
   }
@@ -73,7 +75,7 @@ class LeaveTripApiTest {
     long minjiId = join(minji, "민지");
     long tent = sharedItem(minjiId);
     mvc.perform(
-            post("/trips/{t}/items/{i}/check", tripId, tent)
+            post("/trips/{t}/items/{i}/check", publicId(tripId), tent)
                 .cookie(minji)
                 .with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
@@ -93,7 +95,7 @@ class LeaveTripApiTest {
         .containsEntry("checked", false);
     assertThat(version(tent)).isGreaterThan(before);
     assertThat(host()).isEqualTo(haramId);
-    mvc.perform(get("/trips/{t}", tripId).cookie(minji))
+    mvc.perform(get("/trips/{t}", publicId(tripId)).cookie(minji))
         .andExpect(status().isNotFound())
         .andExpect(jsonPath("$.code").value("TRIP_NOT_FOUND"));
     leave(minji, null).andExpect(status().isNotFound());
@@ -131,7 +133,7 @@ class LeaveTripApiTest {
     leave(haram, haramId)
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.message").value("다른 멤버를 골라 주세요."));
-    send(post("/trips/{t}/me/leave", tripId), haram, "{}")
+    send(post("/trips/{t}/me/leave", publicId(tripId)), haram, "{}")
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
     assertThat(host()).isEqualTo(haramId);
@@ -160,7 +162,7 @@ class LeaveTripApiTest {
         .andExpect(status().isNotFound())
         .andExpect(jsonPath("$.code").value("TRIP_NOT_FOUND"));
     mvc.perform(
-            post("/trips/{t}/me/leave", tripId)
+            post("/trips/{t}/me/leave", publicId(tripId))
                 .with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"nextHostMemberId\":null}"))
@@ -198,11 +200,11 @@ class LeaveTripApiTest {
           .andExpect(jsonPath("$.message").value("그 멤버는 이 방에 없어요. 다시 골라 주세요."));
     }
     transfer(login(), haramId).andExpect(status().isNotFound());
-    send(put("/trips/{t}/host", tripId), haram, "{}")
+    send(put("/trips/{t}/host", publicId(tripId)), haram, "{}")
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
     mvc.perform(
-            put("/trips/{t}/host", tripId)
+            put("/trips/{t}/host", publicId(tripId))
                 .with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"memberId\":" + haramId + "}"))
@@ -260,7 +262,7 @@ class LeaveTripApiTest {
                   () -> check(minji, stove).andReturn().getResponse().getStatus(),
                   () ->
                       send(
-                              patch("/trips/{t}/items/{i}", tripId, cooler),
+                              patch("/trips/{t}/items/{i}", publicId(tripId), cooler),
                               haram,
                               "{\"assigneeMemberId\":%d,\"version\":%d}"
                                   .formatted(minjiId, version(cooler)))
@@ -269,7 +271,7 @@ class LeaveTripApiTest {
                           .getStatus(),
                   () ->
                       send(
-                              post("/trips/{t}/items", tripId),
+                              post("/trips/{t}/items", publicId(tripId)),
                               haram,
                               "{\"category\":\"SHARED\",\"name\":\"의자\",\"assigneeMemberId\":"
                                   + minjiId
@@ -299,23 +301,25 @@ class LeaveTripApiTest {
 
   private ResultActions leave(Cookie who, Long nextHost) throws Exception {
     return send(
-        post("/trips/{t}/me/leave", tripId), who, "{\"nextHostMemberId\":" + nextHost + "}");
+        post("/trips/{t}/me/leave", publicId(tripId)),
+        who,
+        "{\"nextHostMemberId\":" + nextHost + "}");
   }
 
   private ResultActions transfer(Cookie who, long memberId) throws Exception {
-    return send(put("/trips/{t}/host", tripId), who, "{\"memberId\":" + memberId + "}");
+    return send(put("/trips/{t}/host", publicId(tripId)), who, "{\"memberId\":" + memberId + "}");
   }
 
   private ResultActions assign(Cookie who, long itemId, long memberId) throws Exception {
     return send(
-        post("/trips/{t}/items/{i}/assignee", tripId, itemId),
+        post("/trips/{t}/items/{i}/assignee", publicId(tripId), itemId),
         who,
         "{\"assigneeMemberId\":" + memberId + ",\"version\":" + version(itemId) + "}");
   }
 
   private ResultActions check(Cookie who, long itemId) throws Exception {
     return send(
-        post("/trips/{t}/items/{i}/check", tripId, itemId),
+        post("/trips/{t}/items/{i}/check", publicId(tripId), itemId),
         who,
         "{\"checked\":true,\"version\":" + version(itemId) + "}");
   }
@@ -342,7 +346,7 @@ class LeaveTripApiTest {
   private long sharedItem(Long assignee) throws Exception {
     String body =
         send(
-                post("/trips/{t}/items", tripId),
+                post("/trips/{t}/items", publicId(tripId)),
                 haram,
                 assignee == null
                     ? "{\"category\":\"SHARED\",\"name\":\"텐트\"}"

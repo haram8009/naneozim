@@ -70,7 +70,7 @@ class CatalogSuggestionApiTest {
 
   private ResultActions suggest(Cookie session, String name, boolean consent) throws Exception {
     return mvc.perform(
-        post("/trips/{t}/catalog-suggestions", tripId)
+        post("/trips/{t}/catalog-suggestions", TripFixtures.publicId(tripId))
             .cookie(session)
             .with(csrf())
             .contentType(MediaType.APPLICATION_JSON)
@@ -285,7 +285,7 @@ class CatalogSuggestionApiTest {
         .andExpect(status().isNotFound())
         .andExpect(jsonPath("$.code").value("TRIP_NOT_FOUND"));
     mvc.perform(
-            post("/trips/{t}/catalog-suggestions", tripId)
+            post("/trips/{t}/catalog-suggestions", TripFixtures.publicId(tripId))
                 .with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"name\":\"배터리\",\"externalProcessing\":true}"))

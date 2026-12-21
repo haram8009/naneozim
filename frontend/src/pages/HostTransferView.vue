@@ -23,7 +23,7 @@ const route = useRoute()
 const router = useRouter()
 const toast = useToastStore()
 const handleError = useTripErrorHandler()
-const tripId = computed(() => Number(route.params.tripId))
+const tripId = computed(() => String(route.params.tripId))
 const { home } = useTripHome(tripId)
 const manage = computed(() => ({ name: 'trip-manage', params: { tripId: tripId.value } }))
 

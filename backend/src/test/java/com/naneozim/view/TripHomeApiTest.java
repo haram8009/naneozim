@@ -1,5 +1,6 @@
 package com.naneozim.view;
 
+import static com.naneozim.support.TripFixtures.publicId;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.greaterThan;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -8,6 +9,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.jayway.jsonpath.JsonPath;
 import com.naneozim.support.IntegrationTest;
 import com.naneozim.support.Sessions;
 import com.naneozim.support.TripFixtures;
@@ -58,7 +60,7 @@ class TripHomeApiTest {
             .andReturn()
             .getResponse()
             .getContentAsString();
-    tripId = Long.parseLong(created.replaceAll("(?s).*\"tripId\":(\\d+).*", "$1"));
+    tripId = TripFixtures.adopt(jdbc, JsonPath.read(created, "$.tripId"));
     hostId =
         jdbc.queryForObject("select host_member_id from trip where id = ?", Long.class, tripId);
   }
@@ -68,7 +70,7 @@ class TripHomeApiTest {
   void 방장의_홈() throws Exception {
     home(kakaoHost)
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.trip.id").value(tripId))
+        .andExpect(jsonPath("$.trip.id").value(TripFixtures.publicId(tripId)))
         .andExpect(jsonPath("$.trip.destination").value("오사카"))
         .andExpect(jsonPath("$.trip.route").value("INTERNATIONAL"))
         .andExpect(jsonPath("$.trip.startDate").value(TODAY.plusDays(9).toString()))
@@ -123,7 +125,8 @@ class TripHomeApiTest {
   @DisplayName("NT08 참여하지 않은 계정과 나간 멤버는 없는 방과 같은 404, 비로그인은 401")
   void 비멤버와_비로그인은_홈을_볼_수_없다() throws Exception {
     String missing =
-        mvc.perform(get("/trips/{t}", Long.MAX_VALUE).cookie(Sessions.login(mvc, kakaoHost)))
+        mvc.perform(
+                get("/trips/{t}", publicId(99_999_999_999L)).cookie(Sessions.login(mvc, kakaoHost)))
             .andExpect(status().isNotFound())
             .andExpect(jsonPath("$.code").value("TRIP_NOT_FOUND"))
             .andReturn()
@@ -142,7 +145,7 @@ class TripHomeApiTest {
       assertThat(body).isEqualTo(missing);
       visit(kakao).andExpect(status().isNotFound());
     }
-    mvc.perform(get("/trips/{t}", tripId))
+    mvc.perform(get("/trips/{t}", publicId(tripId)))
         .andExpect(status().isUnauthorized())
         .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
   }
@@ -164,17 +167,19 @@ class TripHomeApiTest {
     visit(KAKAO_IDS.incrementAndGet())
         .andExpect(status().isNotFound())
         .andExpect(jsonPath("$.code").value("TRIP_NOT_FOUND"));
-    mvc.perform(post("/trips/{t}/visits", tripId).with(csrf()))
+    mvc.perform(post("/trips/{t}/visits", publicId(tripId)).with(csrf()))
         .andExpect(status().isUnauthorized())
         .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
   }
 
   private org.springframework.test.web.servlet.ResultActions home(long kakao) throws Exception {
-    return mvc.perform(get("/trips/{t}", tripId).cookie(Sessions.login(mvc, kakao)));
+    return mvc.perform(get("/trips/{t}", publicId(tripId)).cookie(Sessions.login(mvc, kakao)));
   }
 
   private org.springframework.test.web.servlet.ResultActions visit(long kakao) throws Exception {
     return mvc.perform(
-        post("/trips/{t}/visits", tripId).cookie(Sessions.login(mvc, kakao)).with(csrf()));
+        post("/trips/{t}/visits", publicId(tripId))
+            .cookie(Sessions.login(mvc, kakao))
+            .with(csrf()));
   }
 }

@@ -1,5 +1,6 @@
 package com.naneozim.onboarding;
 
+import static com.naneozim.support.TripFixtures.publicId;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -13,6 +14,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.jayway.jsonpath.JsonPath;
 import com.naneozim.support.IntegrationTest;
 import com.naneozim.support.Sessions;
+import com.naneozim.support.TripFixtures;
 import jakarta.servlet.http.Cookie;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -61,7 +63,7 @@ class RoomMembersApiTest {
             .andReturn()
             .getResponse()
             .getContentAsString();
-    tripId = ((Number) JsonPath.read(created, "$.tripId")).longValue();
+    tripId = TripFixtures.adopt(jdbc, JsonPath.read(created, "$.tripId"));
     haramId =
         jdbc.queryForObject("select host_member_id from trip where id = ?", Long.class, tripId);
     minji = login();
@@ -92,7 +94,7 @@ class RoomMembersApiTest {
           .andExpect(status().isBadRequest())
           .andExpect(jsonPath("$.message").value("이름은 1~10자로 써 주세요."));
     }
-    send(patch("/trips/{t}/members/{m}", tripId, minjiId), minji, "{}")
+    send(patch("/trips/{t}/members/{m}", publicId(tripId), minjiId), minji, "{}")
         .andExpect(status().isBadRequest());
   }
 
@@ -109,7 +111,7 @@ class RoomMembersApiTest {
         .andExpect(status().isNotFound())
         .andExpect(jsonPath("$.code").value("TRIP_NOT_FOUND"));
     mvc.perform(
-            patch("/trips/{t}/members/{m}", tripId, haramId)
+            patch("/trips/{t}/members/{m}", publicId(tripId), haramId)
                 .with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"name\":\"새이름\"}"))
@@ -128,7 +130,7 @@ class RoomMembersApiTest {
             jdbc.queryForObject(
                 "select assignee_member_id from item where id = ?", Long.class, tent))
         .isNull();
-    mvc.perform(get("/trips/{t}", tripId).cookie(minji))
+    mvc.perform(get("/trips/{t}", publicId(tripId)).cookie(minji))
         .andExpect(jsonPath("$.code").value("TRIP_NOT_FOUND"));
     mvc.perform(get("/invites/{token}", oldToken))
         .andExpect(jsonPath("$.code").value("INVITE_NOT_FOUND"));
@@ -156,7 +158,7 @@ class RoomMembersApiTest {
     remove(login(), junhoId)
         .andExpect(status().isNotFound())
         .andExpect(jsonPath("$.code").value("TRIP_NOT_FOUND"));
-    mvc.perform(delete("/trips/{t}/members/{m}", tripId, junhoId).with(csrf()))
+    mvc.perform(delete("/trips/{t}/members/{m}", publicId(tripId), junhoId).with(csrf()))
         .andExpect(status().isUnauthorized());
     assertThat(names()).containsExactly("하람", "민지", "준호");
   }
@@ -168,21 +170,30 @@ class RoomMembersApiTest {
     long underwear =
         jdbc.queryForObject("select id from catalog_item where name = '속옷'", Long.class);
     send(
-            post("/trips/{t}/me/initial-items", tripId),
+            post("/trips/{t}/me/initial-items", publicId(tripId)),
             minji,
             "{\"catalogItemIds\":[" + underwear + "]}")
         .andExpect(status().isNoContent());
     long personal = firstPersonalItem(minjiId);
-    send(post("/trips/{t}/items/{i}/check", tripId, personal), minji, "{\"checked\":true}")
+    send(
+            post("/trips/{t}/items/{i}/check", publicId(tripId), personal),
+            minji,
+            "{\"checked\":true}")
         .andExpect(status().isOk());
     long tent = sharedItem(minjiId, false);
-    send(put("/trips/{t}/host", tripId), haram, "{\"memberId\":" + minjiId + "}")
+    send(put("/trips/{t}/host", publicId(tripId)), haram, "{\"memberId\":" + minjiId + "}")
         .andExpect(status().isNoContent());
     jdbc.update("update member set confirmed_at = now() where id = ?", minjiId);
-    send(post("/trips/{t}/me/leave", tripId), minji, "{\"nextHostMemberId\":" + haramId + "}")
+    send(
+            post("/trips/{t}/me/leave", publicId(tripId)),
+            minji,
+            "{\"nextHostMemberId\":" + haramId + "}")
         .andExpect(status().isNoContent());
     String body =
-        send(post("/trips/{t}/items", tripId), haram, "{\"category\":\"REQUIRED\",\"name\":\"여권\"}")
+        send(
+                post("/trips/{t}/items", publicId(tripId)),
+                haram,
+                "{\"category\":\"REQUIRED\",\"name\":\"여권\"}")
             .andReturn()
             .getResponse()
             .getContentAsString();
@@ -221,16 +232,16 @@ class RoomMembersApiTest {
     // 지출에 나오지 않는 나간 멤버는 경비 members에서도 빠진다
     remove(haram, junhoId).andExpect(status().isNoContent());
 
-    mvc.perform(get("/trips/{t}", tripId).cookie(haram))
+    mvc.perform(get("/trips/{t}", publicId(tripId)).cookie(haram))
         .andExpect(jsonPath("$.members[*].memberId", Matchers.not(Matchers.hasItem((int) minjiId))))
         .andExpect(jsonPath("$.members.length()").value(1));
-    mvc.perform(get("/trips/{t}/expenses", tripId).cookie(haram))
+    mvc.perform(get("/trips/{t}/expenses", publicId(tripId)).cookie(haram))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.members.length()").value(3))
         .andExpect(jsonPath("$.members[?(@.memberId == %d)].left".formatted(minjiId)).value(true))
         .andExpect(jsonPath("$.members[?(@.memberId == %d)].name".formatted(minjiId)).value("민지"))
         .andExpect(jsonPath("$.members[?(@.memberId == %d)].left".formatted(haramId)).value(false));
-    mvc.perform(get("/trips/{t}", tripId).cookie(haram))
+    mvc.perform(get("/trips/{t}", publicId(tripId)).cookie(haram))
         .andExpect(
             jsonPath("$.sharedItems[?(@.id == %d)].purchaseExpense.payerLeft".formatted(cooler))
                 .value(true));
@@ -248,7 +259,7 @@ class RoomMembersApiTest {
               java.util.List.<java.util.concurrent.Callable<Integer>>of(
                   () ->
                       send(
-                              post("/trips/{t}/items/{i}/assignee", tripId, tent),
+                              post("/trips/{t}/items/{i}/assignee", publicId(tripId), tent),
                               minji,
                               "{\"assigneeMemberId\":%d,\"version\":%d}"
                                   .formatted(minjiId, version))
@@ -266,22 +277,25 @@ class RoomMembersApiTest {
 
   private ResultActions rename(Cookie who, long memberId, String name) throws Exception {
     return send(
-        patch("/trips/{t}/members/{m}", tripId, memberId), who, "{\"name\":\"" + name + "\"}");
+        patch("/trips/{t}/members/{m}", publicId(tripId), memberId),
+        who,
+        "{\"name\":\"" + name + "\"}");
   }
 
   private ResultActions remove(Cookie who, long memberId) throws Exception {
-    return mvc.perform(delete("/trips/{t}/members/{m}", tripId, memberId).cookie(who).with(csrf()));
+    return mvc.perform(
+        delete("/trips/{t}/members/{m}", publicId(tripId), memberId).cookie(who).with(csrf()));
   }
 
   private void leave(Cookie who) throws Exception {
-    send(post("/trips/{t}/me/leave", tripId), who, "{\"nextHostMemberId\":null}")
+    send(post("/trips/{t}/me/leave", publicId(tripId)), who, "{\"nextHostMemberId\":null}")
         .andExpect(status().isNoContent());
   }
 
   private ResultActions buy(Cookie who, long itemId) throws Exception {
     long version = jdbc.queryForObject("select version from item where id = ?", Long.class, itemId);
     return mvc.perform(
-        post("/trips/{t}/expenses", tripId)
+        post("/trips/{t}/expenses", publicId(tripId))
             .cookie(who)
             .with(csrf())
             .header("Idempotency-Key", UUID.randomUUID().toString())
@@ -297,7 +311,7 @@ class RoomMembersApiTest {
   private long sharedItem(Long assignee, boolean needsPurchase) throws Exception {
     String body =
         send(
-                post("/trips/{t}/items", tripId),
+                post("/trips/{t}/items", publicId(tripId)),
                 haram,
                 "{\"category\":\"SHARED\",\"name\":\"텐트\",\"needsPurchase\":"
                     + needsPurchase
