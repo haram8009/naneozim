@@ -15,7 +15,7 @@ Spring Boot 4.1 · Java 21 · Gradle(Kotlin DSL). 루트 `CLAUDE.md`와 [협업 
 - 패키지는 도메인별, 안에 `api` / `application` / `domain` / `infra`. 의존 방향은 [ADR 0007](../docs/decisions/adr/0007-package-dependency-direction.md)을 따른다.
 - 엔티티를 응답으로 내보내지 않는다. 응답은 보는 멤버 기준으로 `view`의 조립기에서 만든다([ADR 0004](../docs/decisions/adr/0004-viewer-scoped-responses.md)). 남의 비공개 짐은 쿼리 단계에서 합계만 가져온다.
 - `@Transactional`은 `application` 계층에만 둔다. 컨트롤러에 붙이지 않는다.
-- 여러 쿼리로 한 응답을 만드는 읽기는 `@Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)`로 한 스냅샷에서 읽는다(홈, 내 짐, 다른 멤버의 짐, 정산, 반입 미리보기). 읽고 쓰는 트랜잭션은 격리 수준을 올리지 않고 행 잠금 순서로 맞춘다(PostgreSQL은 REPEATABLE READ에서 잠금을 기다린 행이 바뀌면 직렬화 오류를 낸다).
+- 여러 쿼리로 한 응답을 만드는 읽기는 `@Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)`로 한 스냅샷에서 읽는다(홈, 내 짐, 다른 멤버의 짐, 정산, 반입 미리보기). 읽고 쓰는 트랜잭션은 격리 수준을 올리지 않고 행 잠금 순서로 맞춘다(PostgreSQL은 REPEATABLE READ에서 잠금을 기다린 행이 바뀌면 직렬화 오류를 낸다). 쓰기 잠금(`FOR UPDATE`·UPDATE)은 `trip` → `member` → `item` → `expense` 순서로 잡는다(나가기, 구매 지출, 지출 수정). 멤버가 나가지 못하게 막는 `FOR SHARE`는 공유 잠금이라 예외로, 담당자 정하기는 짐 행 뒤에 새 담당 멤버만 잠근다(지금 담당자를 다시 잠그면 그 멤버의 나가기와 교착한다). 지출 등록·수정은 넣을 멤버를 짐·지출 행보다 먼저 잠근다.
 - 짐은 분류와 관계없이 `item` 테이블 하나다([ADR 0006](../docs/decisions/adr/0006-single-item-table.md)).
 
 ## 오류

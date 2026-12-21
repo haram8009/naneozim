@@ -13,6 +13,7 @@ import com.naneozim.member.application.Membership;
 import com.naneozim.trip.domain.Trip;
 import com.naneozim.trip.domain.TripRepository;
 import java.sql.Types;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
@@ -70,6 +71,8 @@ public class ExpenseService {
   public Created create(
       long tripId, long userId, UUID key, NewExpense in, Function<OwnItem, Record> view) {
     long me = membership.requireMemberId(tripId, userId);
+    // 넣을 멤버가 그 사이 나가지 못하게 짐 행보다 먼저 잠근다(#281)
+    membership.lockActiveMembers(tripId, requested(in.payerMemberId(), in.shareMemberIds()));
     SharedItem item =
         in.itemId() == null ? null : targets.lock(tripId, me, in.itemId(), in.itemVersion());
     String title = rules.title(in.title());
@@ -118,6 +121,18 @@ public class ExpenseService {
       targets.markBought(item);
     }
     return new Created(detail(expenses.findById(id).orElseThrow(), me, hostOf(tripId)), true);
+  }
+
+  /** 요청에 들어 있는 결제자와 나눌 사람. 빠진 값은 건너뛴다(검사는 {@link ExpenseRules}가 한다). */
+  static List<Long> requested(Long payer, Collection<Long> shares) {
+    List<Long> ids = new ArrayList<>();
+    if (payer != null) {
+      ids.add(payer);
+    }
+    if (shares != null) {
+      ids.addAll(shares);
+    }
+    return ids;
   }
 
   private Optional<Long> idByKey(UUID key) {
