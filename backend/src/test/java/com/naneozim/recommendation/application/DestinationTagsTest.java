@@ -32,6 +32,11 @@ class DestinationTagsTest {
 
   static final long USER = 1L;
 
+  // 미리 만든 여행지(T07)와 겹치지 않게 지어낸 이름만 쓰고, 이 테스트가 쓰는 키만 지우고 센다
+  static final String TEST_KEYS =
+      " FROM destination_profile WHERE destination_key LIKE '가상%'"
+          + " OR destination_key IN ('virtualisle', 'ㅁㄴㅇㄹ')";
+
   @Autowired DestinationTags destinationTags;
   @Autowired DestinationProfileStore store;
   @Autowired DestinationProfileRepository profiles;
@@ -44,7 +49,7 @@ class DestinationTagsTest {
   void setUp() {
     fake.reset();
     limiter.clear();
-    jdbc.update("DELETE FROM destination_profile");
+    jdbc.update("DELETE" + TEST_KEYS);
   }
 
   @Test
@@ -71,18 +76,18 @@ class DestinationTagsTest {
   void 캐시에_없으면_한_번_부르고_GENERATED로_저장한다() {
     fake.respondWith("{\"known\":true,\"tags\":[\"HOT\",\"RAINY\",\"WATER\"]}");
 
-    TagLookup result = destinationTags.lookup(USER, "오키나와", Route.INTERNATIONAL, 6, Attempt.FIRST);
+    TagLookup result = destinationTags.lookup(USER, "가상섬", Route.INTERNATIONAL, 6, Attempt.FIRST);
 
     assertThat(result).isEqualTo(new Found(true, List.of(HOT, RAINY, WATER)));
     assertThat(fake.calls()).hasSize(1);
     FakeResponsesClient.Call call = fake.calls().getFirst();
-    assertThat(call.request().input()).isEqualTo("목적지: 오키나와 / 국내·국제: 국제 / 출발 월: 6");
+    assertThat(call.request().input()).isEqualTo("목적지: 가상섬 / 국내·국제: 국제 / 출발 월: 6");
     assertThat(call.request().schemaName()).isEqualTo(TagPrompt.SCHEMA_NAME);
     assertThat(call.timeout()).isEqualTo(Attempt.FIRST.timeout());
     DestinationProfile saved =
         profiles
             .findById(
-                new DestinationProfile.Key("오키나와", Route.INTERNATIONAL, 6, TagPrompt.TAG_VERSION))
+                new DestinationProfile.Key("가상섬", Route.INTERNATIONAL, 6, TagPrompt.TAG_VERSION))
             .orElseThrow();
     assertThat(saved.getSource()).isEqualTo(Source.GENERATED);
     assertThat(saved.getTags()).containsExactly(HOT, RAINY, WATER);
@@ -91,11 +96,10 @@ class DestinationTagsTest {
   @Test
   void 캐시에_있으면_모델을_부르지_않는다() {
     fake.respondWith("{\"known\":true,\"tags\":[\"HOT\"]}");
-    destinationTags.lookup(USER, "오키나와", Route.INTERNATIONAL, 6, Attempt.FIRST);
+    destinationTags.lookup(USER, "가상섬", Route.INTERNATIONAL, 6, Attempt.FIRST);
     fake.reset();
 
-    TagLookup result =
-        destinationTags.lookup(USER, " 오키 나와", Route.INTERNATIONAL, 6, Attempt.RETRY);
+    TagLookup result = destinationTags.lookup(USER, " 가상 섬", Route.INTERNATIONAL, 6, Attempt.RETRY);
 
     assertThat(result).isEqualTo(new Found(true, List.of(HOT)));
     assertThat(fake.calls()).isEmpty();
@@ -104,12 +108,12 @@ class DestinationTagsTest {
   @Test
   void 미리_만든_SEEDED_행도_캐시로_쓴다() {
     jdbc.update(
-        "INSERT INTO destination_profile VALUES ('okinawa', 'INTERNATIONAL', 6, ?, true,"
+        "INSERT INTO destination_profile VALUES ('virtualisle', 'INTERNATIONAL', 6, ?, true,"
             + " '{WATER}', 'SEEDED', DATE '2026-12-20', now())",
         TagPrompt.TAG_VERSION);
 
     TagLookup result =
-        destinationTags.lookup(USER, "Okinawa", Route.INTERNATIONAL, 6, Attempt.FIRST);
+        destinationTags.lookup(USER, "Virtual Isle", Route.INTERNATIONAL, 6, Attempt.FIRST);
 
     assertThat(result).isEqualTo(new Found(true, List.of(WATER)));
     assertThat(fake.calls()).isEmpty();
@@ -118,10 +122,10 @@ class DestinationTagsTest {
   @Test
   void 국내와_국제는_다른_키라_따로_부른다() {
     fake.respondWith("{\"known\":true,\"tags\":[\"HOT\"]}");
-    destinationTags.lookup(USER, "광주", Route.DOMESTIC, 8, Attempt.FIRST);
+    destinationTags.lookup(USER, "가상시", Route.DOMESTIC, 8, Attempt.FIRST);
     fake.respondWith("{\"known\":true,\"tags\":[\"RAINY\"]}");
 
-    TagLookup result = destinationTags.lookup(USER, "광주", Route.INTERNATIONAL, 8, Attempt.FIRST);
+    TagLookup result = destinationTags.lookup(USER, "가상시", Route.INTERNATIONAL, 8, Attempt.FIRST);
 
     assertThat(result).isEqualTo(new Found(true, List.of(RAINY)));
     assertThat(fake.calls()).hasSize(2);
@@ -133,8 +137,8 @@ class DestinationTagsTest {
   @Test
   void 출발_월이_다르면_다른_키다() {
     fake.respondWith("{\"known\":true,\"tags\":[\"HOT\"]}");
-    destinationTags.lookup(USER, "오키나와", Route.INTERNATIONAL, 6, Attempt.FIRST);
-    destinationTags.lookup(USER, "오키나와", Route.INTERNATIONAL, 12, Attempt.FIRST);
+    destinationTags.lookup(USER, "가상섬", Route.INTERNATIONAL, 6, Attempt.FIRST);
+    destinationTags.lookup(USER, "가상섬", Route.INTERNATIONAL, 12, Attempt.FIRST);
 
     assertThat(fake.calls()).hasSize(2);
     assertThat(count()).isEqualTo(2);
@@ -166,7 +170,7 @@ class DestinationTagsTest {
   void 아는_곳이고_태그가_0개여도_저장한다() {
     fake.respondWith("{\"known\":true,\"tags\":[]}");
 
-    TagLookup result = destinationTags.lookup(USER, "서울", Route.DOMESTIC, 5, Attempt.FIRST);
+    TagLookup result = destinationTags.lookup(USER, "가상도시", Route.DOMESTIC, 5, Attempt.FIRST);
 
     assertThat(result).isEqualTo(new Found(true, List.of()));
     assertThat(result.hasTags()).isFalse();
@@ -177,7 +181,7 @@ class DestinationTagsTest {
   void 중복_태그는_순서를_지키며_지운다() {
     fake.respondWith("{\"known\":true,\"tags\":[\"HOT\",\"WATER\",\"HOT\",\"WATER\"]}");
 
-    TagLookup result = destinationTags.lookup(USER, "오키나와", Route.INTERNATIONAL, 6, Attempt.FIRST);
+    TagLookup result = destinationTags.lookup(USER, "가상섬", Route.INTERNATIONAL, 6, Attempt.FIRST);
 
     assertThat(result).isEqualTo(new Found(true, List.of(HOT, WATER)));
   }
@@ -202,7 +206,7 @@ class DestinationTagsTest {
       fake.failWith(failure);
     }
 
-    TagLookup result = destinationTags.lookup(USER, "오키나와", Route.INTERNATIONAL, 6, Attempt.FIRST);
+    TagLookup result = destinationTags.lookup(USER, "가상섬", Route.INTERNATIONAL, 6, Attempt.FIRST);
 
     assertThat(result).isEqualTo(new Failed(failure));
     assertThat(count()).isZero();
@@ -211,11 +215,11 @@ class DestinationTagsTest {
   @Test
   void 스키마에_없는_태그나_빠진_필드는_PARSE_ERROR이고_저장하지_않는다() {
     fake.respondWith("{\"known\":true,\"tags\":[\"SNOW\"]}");
-    assertThat(destinationTags.lookup(USER, "삿포로", Route.INTERNATIONAL, 1, Attempt.FIRST))
+    assertThat(destinationTags.lookup(USER, "가상산", Route.INTERNATIONAL, 1, Attempt.FIRST))
         .isEqualTo(new Failed(ModelFailure.PARSE_ERROR));
 
     fake.respondWith("{\"known\":true}");
-    assertThat(destinationTags.lookup(USER, "삿포로", Route.INTERNATIONAL, 1, Attempt.FIRST))
+    assertThat(destinationTags.lookup(USER, "가상산", Route.INTERNATIONAL, 1, Attempt.FIRST))
         .isEqualTo(new Failed(ModelFailure.PARSE_ERROR));
 
     assertThat(count()).isZero();
@@ -225,10 +229,10 @@ class DestinationTagsTest {
   void 계정당_분당_횟수를_넘으면_RATE_LIMITED이고_저장하지_않는다() {
     fake.respondWith("{\"known\":true,\"tags\":[\"HOT\"]}");
     for (int month = 1; month <= CallRateLimiter.LIMIT; month++) {
-      destinationTags.lookup(USER, "오키나와", Route.INTERNATIONAL, month, Attempt.FIRST);
+      destinationTags.lookup(USER, "가상섬", Route.INTERNATIONAL, month, Attempt.FIRST);
     }
 
-    TagLookup result = destinationTags.lookup(USER, "오키나와", Route.INTERNATIONAL, 12, Attempt.FIRST);
+    TagLookup result = destinationTags.lookup(USER, "가상섬", Route.INTERNATIONAL, 12, Attempt.FIRST);
 
     assertThat(result).isEqualTo(new Failed(ModelFailure.RATE_LIMITED));
     assertThat(count()).isEqualTo(CallRateLimiter.LIMIT);
@@ -237,10 +241,10 @@ class DestinationTagsTest {
   @Test
   void 실패한_뒤_다시_부르면_새로_부른다() {
     fake.failWith(ModelFailure.TIMEOUT);
-    destinationTags.lookup(USER, "오키나와", Route.INTERNATIONAL, 6, Attempt.FIRST);
+    destinationTags.lookup(USER, "가상섬", Route.INTERNATIONAL, 6, Attempt.FIRST);
     fake.respondWith("{\"known\":true,\"tags\":[\"HOT\"]}");
 
-    TagLookup result = destinationTags.lookup(USER, "오키나와", Route.INTERNATIONAL, 6, Attempt.RETRY);
+    TagLookup result = destinationTags.lookup(USER, "가상섬", Route.INTERNATIONAL, 6, Attempt.RETRY);
 
     assertThat(result).isEqualTo(new Found(true, List.of(HOT)));
     assertThat(fake.calls()).hasSize(2);
@@ -261,7 +265,7 @@ class DestinationTagsTest {
                     i ->
                         () ->
                             destinationTags.lookup(
-                                100L + i, "오키나와", Route.INTERNATIONAL, 6, Attempt.FIRST))
+                                100L + i, "가상섬", Route.INTERNATIONAL, 6, Attempt.FIRST))
                 .toList());
 
     assertThat(fake.calls()).hasSize(requests);
@@ -272,11 +276,11 @@ class DestinationTagsTest {
   @Test
   void 저장에서_진_쪽은_이미_저장된_행을_돌려받는다() {
     jdbc.update(
-        "INSERT INTO destination_profile VALUES ('오키나와', 'INTERNATIONAL', 6, ?, true,"
+        "INSERT INTO destination_profile VALUES ('가상섬', 'INTERNATIONAL', 6, ?, true,"
             + " '{HOT}', 'SEEDED', DATE '2026-12-20', now())",
         TagPrompt.TAG_VERSION);
     DestinationProfile.Key key =
-        new DestinationProfile.Key("오키나와", Route.INTERNATIONAL, 6, TagPrompt.TAG_VERSION);
+        new DestinationProfile.Key("가상섬", Route.INTERNATIONAL, 6, TagPrompt.TAG_VERSION);
 
     DestinationProfile kept = store.saveGenerated(key, true, List.of(RAINY));
 
@@ -293,8 +297,7 @@ class DestinationTagsTest {
             () ->
                 tx.executeWithoutResult(
                     s ->
-                        destinationTags.lookup(
-                            USER, "오키나와", Route.INTERNATIONAL, 6, Attempt.FIRST)))
+                        destinationTags.lookup(USER, "가상섬", Route.INTERNATIONAL, 6, Attempt.FIRST)))
         .isInstanceOf(IllegalStateException.class);
     assertThat(fake.calls()).isEmpty();
   }
@@ -309,6 +312,6 @@ class DestinationTagsTest {
   }
 
   private int count() {
-    return jdbc.queryForObject("SELECT count(*) FROM destination_profile", Integer.class);
+    return jdbc.queryForObject("SELECT count(*)" + TEST_KEYS, Integer.class);
   }
 }

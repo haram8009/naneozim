@@ -5,7 +5,6 @@ import com.naneozim.recommendation.domain.DestinationProfileRepository;
 import com.naneozim.reference.domain.PackingTag;
 import java.util.List;
 import java.util.stream.Collectors;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -14,11 +13,9 @@ import org.springframework.transaction.annotation.Transactional;
 class DestinationProfileStore {
 
   private final DestinationProfileRepository profiles;
-  private final JdbcTemplate jdbc;
 
-  DestinationProfileStore(DestinationProfileRepository profiles, JdbcTemplate jdbc) {
+  DestinationProfileStore(DestinationProfileRepository profiles) {
     this.profiles = profiles;
-    this.jdbc = jdbc;
   }
 
   /**
@@ -34,13 +31,7 @@ class DestinationProfileStore {
             key.destinationKey(), key.route(), key.startMonth(), key.tagVersion(), known, tags);
     String tagArray =
         generated.getTags().stream().map(Enum::name).collect(Collectors.joining(",", "{", "}"));
-    jdbc.update(
-        """
-        INSERT INTO destination_profile
-            (destination_key, route, start_month, tag_version, known, tags, source, created_at)
-        VALUES (?, ?, ?, ?, ?, ?::varchar(20)[], 'GENERATED', now())
-        ON CONFLICT ON CONSTRAINT destination_profile_pk DO NOTHING
-        """,
+    profiles.insertGeneratedIfAbsent(
         key.destinationKey(),
         key.route().name(),
         key.startMonth(),
