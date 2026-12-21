@@ -143,7 +143,7 @@ async function join() {
 
 <template>
   <div class="flex min-h-dvh flex-col">
-    <header class="flex h-14 shrink-0 items-center px-2">
+    <header class="sticky top-0 z-10 flex h-14 shrink-0 items-center bg-paper px-2">
       <RouterLink
         :to="{ name: 'invite-preview', params: { token } }"
         aria-label="뒤로"

@@ -135,7 +135,10 @@ async function assign(memberId: number | null) {
 </script>
 
 <template>
-  <header class="flex h-14 items-center justify-between px-5" :inert="assigning !== null">
+  <header
+    class="sticky top-0 z-10 flex h-14 shrink-0 items-center bg-paper justify-between px-5"
+    :inert="assigning !== null"
+  >
     <p class="flex items-center gap-2 text-20 font-bold text-ink">
       <img :src="brandMark" alt="" width="28" height="28" />
       나너짐

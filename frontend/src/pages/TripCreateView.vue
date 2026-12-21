@@ -123,7 +123,7 @@ async function create() {
 
 <template>
   <div class="flex min-h-dvh flex-col">
-    <header class="flex h-14 items-center justify-center">
+    <header class="sticky top-0 z-10 flex h-14 shrink-0 items-center bg-paper justify-center">
       <h1 class="text-20 font-bold text-ink">새 여행방</h1>
     </header>
     <main class="flex flex-1 flex-col gap-6 px-5 pt-2">
