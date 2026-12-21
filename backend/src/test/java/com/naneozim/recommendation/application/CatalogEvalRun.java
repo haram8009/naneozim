@@ -15,6 +15,7 @@ import com.naneozim.recommendation.infra.ResponsesRequest;
 import com.naneozim.reference.application.Catalog;
 import com.naneozim.reference.application.CatalogEntry;
 import com.naneozim.support.TestcontainersConfiguration;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -86,7 +87,12 @@ class CatalogEvalRun {
         };
     CatalogSuggestions suggestions =
         new CatalogSuggestions(
-            mock(Membership.class), catalog, store, new ModelCaller(recording, unlimited, json));
+            mock(Membership.class),
+            catalog,
+            store,
+            new ModelCaller(recording, unlimited, json, new SimpleMeterRegistry()),
+            new SimpleMeterRegistry(),
+            true);
     List<Outcome> outcomes = new ArrayList<>();
     for (Case c : cases) {
       recording.reset();
