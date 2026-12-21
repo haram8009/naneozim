@@ -8,6 +8,7 @@ import jakarta.persistence.EntityManager;
 import java.sql.Types;
 import java.util.Collection;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.Function;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -57,9 +58,15 @@ public class ExpenseEditor {
     }
     String title = in.title() == null ? null : rules.title(in.title());
     Long amount = in.amountWon() == null ? null : rules.amount(in.amountWon());
-    Long payer = in.payerMemberId() == null ? null : rules.payer(tripId, in.payerMemberId());
+    // 잠근 뒤 읽은 원래 결제자와 나눌 사람은 나갔어도 남길 수 있다(S22)
+    Long payer =
+        in.payerMemberId() == null
+            ? null
+            : rules.payer(tripId, in.payerMemberId(), expense.getPayerMemberId());
     Collection<Long> shares =
-        in.shareMemberIds() == null ? null : rules.shares(tripId, in.shareMemberIds());
+        in.shareMemberIds() == null
+            ? null
+            : rules.shares(tripId, in.shareMemberIds(), Set.copyOf(expense.getShareMemberIds()));
     Long host = expenses.hostOf(tripId);
     if (expense.getVersion() != in.version()) {
       throw ApiException.conflict(

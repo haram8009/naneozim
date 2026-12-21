@@ -2,8 +2,10 @@ package com.naneozim.expense;
 
 import static com.naneozim.expense.ExpenseCreateApiTest.body;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.contains;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -32,7 +34,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
-// 지출 수정·삭제 (api.md 경비·정산, S12, NT43, NT72~NT74). 모든 응답은 계약 검사가 openapi.yaml과 대조한다
+// 지출 수정·삭제 (api.md 경비·정산, S12, S22, NT43, NT72~NT74, NT93, NT94). 모든 응답은 계약 검사가 openapi.yaml과 대조한다
 @IntegrationTest
 class ExpenseEditApiTest {
 
@@ -184,6 +186,55 @@ class ExpenseEditApiTest {
   }
 
   @Test
+  @DisplayName("NT93 나간 멤버가 든 지출의 나눌 사람을 바꾸면 나간 멤버의 몫이 남는다")
+  void 원래_있던_나간_멤버는_나눌_사람과_결제자로_남는다() throws Exception {
+    long id = create(kakaoHaram, body("숙소", 90_000, junho, haram, minji, junho));
+    leave(junho);
+    long seoyeon = fixtures.member(trip, fixtures.user(kakaoHaram + 3), "서연", null);
+
+    update(
+            kakaoHaram,
+            id,
+            "{\"version\":0,\"payerMemberId\":"
+                + junho
+                + ",\"shareMemberIds\":["
+                + haram
+                + ","
+                + minji
+                + ","
+                + junho
+                + ","
+                + seoyeon
+                + "]}")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.payerMemberId").value(junho))
+        .andExpect(jsonPath("$.shareMemberIds.length()").value(4));
+
+    // 준호가 9만 원을 냈고 4명이 22,500원씩 나눈다
+    mvc.perform(get("/trips/{t}/expenses", trip).cookie(Sessions.login(mvc, kakaoHaram)))
+        .andExpect(status().isOk())
+        .andExpect(
+            jsonPath("$.settlement.members[?(@.memberId == " + junho + ")].balanceWon")
+                .value(contains(67_500)))
+        .andExpect(
+            jsonPath("$.settlement.members[?(@.memberId == " + seoyeon + ")].balanceWon")
+                .value(contains(-22_500)));
+  }
+
+  @Test
+  @DisplayName("NT94 지출을 고칠 때 나간 멤버를 새로 넣거나 결제자로 바꾸면 400이다")
+  void 나간_멤버를_새로_넣으면_400() throws Exception {
+    long id = create(kakaoMinji, body("저녁", 40_000, minji, haram, minji));
+    leave(junho);
+
+    expect400(
+        id,
+        "{\"version\":0,\"shareMemberIds\":[" + haram + "," + minji + "," + junho + "]}",
+        "입력한 내용을 다시 확인해 주세요.");
+    expect400(id, "{\"version\":0,\"payerMemberId\":" + junho + "}", "입력한 내용을 다시 확인해 주세요.");
+  }
+
+  @Test
   @DisplayName("NT43 등록자와 방장은 지우고 여행 금액에서 빠지며, 다른 멤버는 403이다")
   void 지출_삭제() throws Exception {
     long byMinji = create(kakaoMinji, body("저녁", 40_000, minji, haram, minji));
@@ -272,6 +323,10 @@ class ExpenseEditApiTest {
         delete("/trips/{t}/expenses/{id}", trip, id)
             .cookie(Sessions.login(mvc, kakaoUserId))
             .with(csrf()));
+  }
+
+  private void leave(long member) {
+    jdbc.update("update member set left_at = now() where id = ?", member);
   }
 
   private void expect400(long id, String body, String message) throws Exception {
