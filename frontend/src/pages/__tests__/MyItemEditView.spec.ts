@@ -554,19 +554,10 @@ describe('내 짐 수정 · 예상 무게와 반입 안내', () => {
     await flushPromises()
     expect(bodies).toEqual([{ version: 0, quantity: 2 }])
   })
-})
 
-describe('내 짐 수정 · 이름 확인', () => {
   it('NT105 사전에 없는 이름으로 고치면 고른 품목으로 미리 보고 이름은 그대로 저장한다', async () => {
     localStorage.setItem(CONSENT_KEY, '1')
-    const queries: Record<string, string>[] = []
-    server.use(
-      http.get('*/api/trips/:tripId/me/carriage-preview', ({ request }) => {
-        const params = Object.fromEntries(new URL(request.url).searchParams)
-        queries.push(params)
-        return HttpResponse.json(mockCarriagePreview(params.name ?? ''))
-      }),
-    )
+    const queries = capturePreview()
     const bodies = capturePatch()
     const { wrapper } = await open()
     await field(wrapper, '무엇을 챙기나요?').setValue('배터리')

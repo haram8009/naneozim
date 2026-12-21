@@ -488,27 +488,18 @@ describe('내 짐 추가 · 이름 확인', () => {
     expect(wrapper.text()).not.toContain('확인 필요')
   })
 
-  it('NT105 숫자가 있는 이름은 이름 바꾸기를 묻지 않고 원문을 둔다', async () => {
+  it('NT105 동의를 기억해 안내 없이 찾고, 숫자가 있는 이름은 이름 바꾸기를 묻지 않는다', async () => {
     localStorage.setItem(CONSENT_KEY, '1')
-    captureSuggest()
+    const sent = captureSuggest()
     const { wrapper } = await open()
     await unmatched(wrapper, '샤오미 배터리 20000mAh')
     await press(wrapper, '비슷한 품목 찾기')
+    expect(sent).toHaveLength(1)
     expect(dialog(wrapper).get('h2').text()).toBe('어떤 물건인가요?')
     expect(dialog(wrapper).find('input[type="checkbox"]').exists()).toBe(false)
     await press(wrapper, '이 품목으로 확인')
     await vi.waitFor(() => expect(wrapper.text()).toContain('위탁에는 넣을 수 없어요'))
     expect(field(wrapper, '무엇을 챙기나요?').element.value).toBe('샤오미 배터리 20000mAh')
-  })
-
-  it('동의는 기억해 다음에는 안내 없이 찾는다', async () => {
-    localStorage.setItem(CONSENT_KEY, '1')
-    const sent = captureSuggest()
-    const { wrapper } = await open()
-    await unmatched(wrapper, '배터리')
-    await press(wrapper, '비슷한 품목 찾기')
-    expect(sent).toHaveLength(1)
-    expect(dialog(wrapper).get('h2').text()).toBe('어떤 배터리인가요?')
   })
 
   it.each([['NONE'], ['FAILED']] as const)(
