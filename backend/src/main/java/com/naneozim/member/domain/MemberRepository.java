@@ -1,6 +1,7 @@
 package com.naneozim.member.domain;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Limit;
@@ -53,6 +54,14 @@ public interface MemberRepository extends JpaRepository<Member, Long> {
               + " for share",
       nativeQuery = true)
   Optional<Long> lockActive(long memberId, long tripId);
+
+  /** 나가지 않은 멤버 행들을 ID 순서로 FOR SHARE 잠근다(#281). 지출에 넣을 멤버가 그 사이 나가지 못하게 한다. */
+  @Query(
+      value =
+          "select id from member where trip_id = :tripId and id in (:ids) and left_at is null"
+              + " order by id for share",
+      nativeQuery = true)
+  List<Long> lockActiveAll(long tripId, Collection<Long> ids);
 
   boolean existsByIdAndTripIdAndLeftAtIsNull(long id, long tripId);
 }

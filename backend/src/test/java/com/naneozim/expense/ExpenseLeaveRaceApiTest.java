@@ -262,7 +262,9 @@ class ExpenseLeaveRaceApiTest {
   private long waiting() {
     return jdbc.queryForObject(
         "select count(*) from pg_stat_activity"
-            + " where datname = current_database() and wait_event_type = 'Lock'",
+            + " where datname = current_database() and wait_event_type = 'Lock'"
+            // 이 테스트의 지출·나가기 요청만 센다(다른 테스트가 함께 돌아도 판정이 흔들리지 않게)
+            + " and (query like '%expense%' or query like '%member%')",
         Long.class);
   }
 }

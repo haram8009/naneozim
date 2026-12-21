@@ -4,6 +4,7 @@ import com.naneozim.common.error.ApiException;
 import com.naneozim.common.error.ErrorCode;
 import com.naneozim.member.domain.MemberRepository;
 import java.util.Collection;
+import java.util.List;
 import java.util.Objects;
 import org.springframework.stereotype.Service;
 
@@ -35,14 +36,13 @@ public class Membership {
   /**
    * 지출에 넣을 멤버 중 나가지 않은 멤버의 행을 커밋할 때까지 FOR SHARE로 잠근다(#281). 나간 멤버는 건너뛰고, 판정은 잠근 뒤 {@link
    * #isActiveMember}로 한다. 잠금 순서 trip → member → item → expense에 맞춰 짐·지출 행보다 먼저 부른다. 여러 지출이 같은 멤버들을
-   * 잠가도 ID 순서라 서로 기다리지 않는다.
+   * 잠가도 ID 순서라 서로 기다리지 않는다. 쿼리는 한 번이다.
    */
   public void lockActiveMembers(long tripId, Collection<Long> memberIds) {
-    memberIds.stream()
-        .filter(Objects::nonNull)
-        .distinct()
-        .sorted()
-        .forEach(id -> members.lockActive(id, tripId));
+    List<Long> ids = memberIds.stream().filter(Objects::nonNull).distinct().toList();
+    if (!ids.isEmpty()) {
+      members.lockActiveAll(tripId, ids);
+    }
   }
 
   public boolean isActiveMember(long memberId, long tripId) {
