@@ -8,6 +8,9 @@
 |---|---|
 | 무엇을 왜 만드나, 누가 쓰나 | [PRODUCT.md](../PRODUCT.md) |
 | 용어 (공용 짐, 구매 지출, 반입 검사 …) | [GLOSSARY.md](../GLOSSARY.md) |
+| 완성본 베타 기획·실행 순서 | [기획](product/beta-plan.md) · [일정과 공개 체크리스트](plan/beta-roadmap.md) · [실행 작업표](plan/beta-wbs.md) · [개발 진행판](https://github.com/haram8009/naneozim/issues/359) |
+| 베타 참여자와 운영자 자료 | [화면 흐름](design/beta-flows.md) · [진행표](product/beta-scenarios.md) · [안내·설문·인터뷰](product/beta-survey.md) |
+| 베타 기술 검증 | [분석과 지표](plan/beta-analytics.md) · [환경·복구](plan/beta-infrastructure.md) · [앱인토스 실험](plan/apps-in-toss.md) |
 | 기능 목록과 12/18 범위 | [product/prd.md](product/prd.md) |
 | 기능별 인수 조건 (S1~S22) | [product/stories.md](product/stories.md) |
 | 1차 전체 목표 유스케이스와 역할 | [전체 다이어그램](product/use-cases.svg) · [PlantUML 원본](product/use-cases.puml) |
@@ -23,6 +26,7 @@
 | 스택, 백엔드 원칙, 분담 | [plan/tech-stack.md](plan/tech-stack.md) |
 | 브랜치, 커밋, PR, API·코드 규칙 | [plan/conventions.md](plan/conventions.md) |
 | 에이전트로 이슈 작업하기 (하네스, 백엔드·프론트) | 설계 [plan/agent-harness.md](plan/agent-harness.md) · 쓰는 법 [backend/README.md](../backend/README.md), [frontend/README.md](../frontend/README.md) |
+| 베타 개인정보 처리 항목·보관 기준과 삭제 요청 절차 초안 | [plan/privacy-beta.md](plan/privacy-beta.md) |
 | 테이블, 제약, ERD | [plan/data-model.md](plan/data-model.md) |
 | API 엔드포인트, 권한, 오류 코드 | [plan/api.md](plan/api.md) |
 | API 계약 (OpenAPI 명세) | [backend/openapi.yaml](../backend/openapi.yaml) |

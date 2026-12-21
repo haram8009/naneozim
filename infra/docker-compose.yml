@@ -1,3 +1,4 @@
+# 검증 서버는 deploy/staging.py로만 실행한다. 기본값과 자동 override는 운영용이다.
 # 배포: OCI 서버(Ampere A1, arm64) 한 대에 Nginx · Spring · PostgreSQL (tech-stack 운영). 쓰는 법은 infra/README.md
 # 비밀은 같은 폴더의 .env(커밋하지 않는다, 이름은 .env.example)
 name: naneozim
