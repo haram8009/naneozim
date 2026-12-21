@@ -107,7 +107,7 @@ class DestinationSeedRun {
   }
 
   /** 이번에 돌리지 않은 여행지의 지난 결과는 그대로 둔다. 순서는 여행지 목록·월 순서로 맞춘다. */
-  private static List<SeedCell> merge(
+  static List<SeedCell> merge(
       List<SeedDestination> order, List<SeedCell> previous, List<SeedCell> current) {
     return order.stream()
         .flatMap(
