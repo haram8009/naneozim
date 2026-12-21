@@ -30,7 +30,7 @@ import org.springframework.test.web.servlet.ResultMatcher;
  *       {@code ErrorResponse}인지만 본다.
  *   <li>명세에 없는 주소: 오류(401·403·404·405)만 되고 본문은 {@code ErrorResponse}다. 성공하면 틀림.
  *   <li>{@code /test-}로 시작하는 주소는 테스트에서만 쓰는 컨트롤러라 보지 않는다. 운영 주소 {@code GET /actuator/health}의
- *       200·503도 명세 밖이라 보지 않는다.
+ *       200·503과 내부 포트의 {@code GET /actuator/metrics} 200도 명세 밖이라 보지 않는다.
  * </ul>
  *
  * <p>요청은 보지 않는다. 일부러 잘못된 요청(400, CSRF 없음)을 보내는 테스트가 있고, 지키려는 것은 서버의 응답이기 때문이다.
@@ -49,6 +49,9 @@ public final class OpenApiContract implements ResultMatcher {
   private static final String HEALTH_PATH = "/actuator/health";
 
   private static final Set<Integer> HEALTH_STATUSES = Set.of(200, 503);
+
+  /** 서버 안의 내부 포트로만 여는 지표(log 12/21). GET 200만 Actuator 본문 그대로 둔다. */
+  private static final String METRICS_PATH = "/actuator/metrics";
 
   private static final Set<Integer> COMMON_ERRORS = Set.of(403, 404, 405, 500);
   private static final Set<Integer> UNKNOWN_PATH_ERRORS = Set.of(401, 403, 404, 405);
@@ -85,6 +88,11 @@ public final class OpenApiContract implements ResultMatcher {
     if (path.equals(HEALTH_PATH)
         && request.getMethod().equals("GET")
         && HEALTH_STATUSES.contains(status)) {
+      return;
+    }
+    if ((path.equals(METRICS_PATH) || path.startsWith(METRICS_PATH + "/"))
+        && request.getMethod().equals("GET")
+        && status == 200) {
       return;
     }
     String body = body(response);
