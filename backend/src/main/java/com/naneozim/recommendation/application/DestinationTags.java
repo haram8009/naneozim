@@ -3,7 +3,9 @@ package com.naneozim.recommendation.application;
 import com.naneozim.recommendation.application.ModelResult.Failure;
 import com.naneozim.recommendation.application.ModelResult.Success;
 import com.naneozim.recommendation.application.TagLookup.Failed;
-import com.naneozim.recommendation.application.TagLookup.Found;
+import com.naneozim.recommendation.application.TagLookup.None;
+import com.naneozim.recommendation.application.TagLookup.Off;
+import com.naneozim.recommendation.application.TagLookup.Ready;
 import com.naneozim.recommendation.domain.DestinationProfile;
 import com.naneozim.recommendation.domain.DestinationProfileRepository;
 import com.naneozim.recommendation.infra.ModelFailure;
@@ -58,7 +60,7 @@ public class DestinationTags {
     }
     if (key.destinationKey().length() > MAX_KEY_LENGTH) {
       // 20자 입력이 소문자로 바꾸며 길어진 경우뿐이다('İ' 등). 여행지 이름으로 보기 어려워 모르는 곳으로 둔다
-      return new Found(false, List.of());
+      return new None();
     }
     var cached = profiles.findById(key);
     if (cached.isPresent()) {
@@ -73,7 +75,8 @@ public class DestinationTags {
             TagPrompt.MAX_OUTPUT_TOKENS);
     ModelResult<TagAnswer> result = modelCaller.call(userId, request, TagAnswer.class, attempt);
     return switch (result) {
-      case Failure<TagAnswer> failure -> new Failed(failure.reason());
+      case Failure<TagAnswer> failure ->
+          failure.reason() == ModelFailure.OFF ? new Off() : new Failed(failure.reason());
       case Success<TagAnswer> success ->
           success.value().isComplete()
               ? save(key, success.value())
@@ -88,7 +91,8 @@ public class DestinationTags {
     return found(store.saveGenerated(key, known, tags));
   }
 
-  private static Found found(DestinationProfile profile) {
-    return new Found(profile.isKnown(), profile.getTags());
+  private static TagLookup found(DestinationProfile profile) {
+    // known=false면 태그가 없다(V10 destination_profile_known_ck)
+    return profile.getTags().isEmpty() ? new None() : new Ready(profile.getTags());
   }
 }

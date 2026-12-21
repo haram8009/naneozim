@@ -187,7 +187,7 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 
 ### 처음 짐 고르기 (AI·T, 12/18 이후)
 
-화면은 [AI 짐 추천·분배](../design/figma-map.md#ai-짐-추천분배-1220-기획)(log 12/21), 설계는 [AI 짐 추천 설계](ai-packing.md#7-여행지-맞춤-초기-짐-추천) 7장. 새 operation은 구현 전이라 명세에 `x-not-implemented: true`로 표시했다. `POST /trips`의 `initialItems`는 T10, 참여의 개인 짐 변경은 T11에서 구현한다.
+화면은 [AI 짐 추천·분배](../design/figma-map.md#ai-짐-추천분배-1220-기획)(log 12/21), 설계는 [AI 짐 추천 설계](ai-packing.md#7-여행지-맞춤-초기-짐-추천) 7장. `POST /packing-suggestions`는 T09에서 구현했다. `POST /trips`의 `initialItems`는 T10, 참여의 개인 짐 변경과 `…/me/initial-items`는 T11에서 구현하며, 그때까지 명세에 `x-not-implemented: true`로 표시한다.
 
 | 메서드·경로 | 누가 | 요청 → 응답 | 오류 | 동시성 | 근거 |
 |---|---|---|---|---|---|

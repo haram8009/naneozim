@@ -22,12 +22,13 @@ class RecommendationSchemaTest {
   @Autowired JdbcTemplate jdbc;
 
   TripFixtures fixtures;
-  long swimsuit;
+  long boardGame;
 
   @BeforeEach
   void setUp() {
     fixtures = new TripFixtures(jdbc);
-    swimsuit = jdbc.queryForObject("select id from catalog_item where name = '수영복'", Long.class);
+    // tag_item 데이터(V11)에 없는 품목이어야 같은 키로 넣을 수 있다
+    boardGame = jdbc.queryForObject("select id from catalog_item where name = '보드게임'", Long.class);
   }
 
   // tag_item
@@ -77,7 +78,7 @@ class RecommendationSchemaTest {
 
   @Test
   void 없는_품목은_거부한다() {
-    swimsuit = -1;
+    boardGame = -1;
     assertThatThrownBy(() -> tagItem("WATER", null, "PERSONAL", 1, 0))
         .isInstanceOf(DataIntegrityViolationException.class);
   }
@@ -199,7 +200,7 @@ class RecommendationSchemaTest {
         """,
         tag,
         route,
-        swimsuit,
+        boardGame,
         category,
         base,
         perNight);
