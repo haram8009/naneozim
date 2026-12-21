@@ -89,6 +89,7 @@ describe('이름 입력 (S3, Figma 1122:5444)', () => {
 
   it('NT09 이름을 넣고 참여 완료를 누르면 앞뒤 공백을 지워 보내고 그 방 홈으로 간다', async () => {
     const bodies: JoinTripRequest[] = []
+    let asked = 0
     server.use(
       http.post<{ token: string }, JoinTripRequest>(
         '*/api/invites/:token/join',
@@ -97,14 +98,18 @@ describe('이름 입력 (S3, Figma 1122:5444)', () => {
           return HttpResponse.json({ tripId: 42, memberId: 5 }, { status: 201 })
         },
       ),
+      http.get('*/api/trips/:tripId/me/initial-items', () => {
+        asked += 1
+        return HttpResponse.json({ pending: false, items: [] })
+      }),
     )
     const { router, w } = await open()
     await nameInput(w).setValue(' 준호 ')
     await submit(w).trigger('click')
     await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/trips/42'))
     expect(bodies).toEqual([{ name: '준호' }])
-    // 홈이 참여 직후 개인 짐 시트를 띄우게 알린다(AI·T)
-    expect(router.options.history.state.pickInitialItems).toBe(true)
+    // 참여 직후 홈이 고를 개인 짐을 묻는다(AI·T)
+    await vi.waitFor(() => expect(asked).toBe(1))
   })
 
   it('보내는 동안은 참여 완료를 잠근다', async () => {

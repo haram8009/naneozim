@@ -230,4 +230,48 @@ describe('참여 직후 개인 짐 시트', () => {
     await vi.waitFor(() => expect(sheet(w).exists()).toBe(true))
     expect(sheet(w).text()).toContain('내 짐은 무엇을 챙길까요?')
   })
+  it('홈에서 한 번 물은 뒤에는 같은 기록으로 돌아오거나 새로 고쳐도 다시 묻지 않는다', async () => {
+    const { router, w } = await openSheetAtHome()
+    expect(router.options.history.state.pickInitialItems).toBeFalsy()
+    await sheet(w).trigger('keydown', { key: 'Escape' })
+    expect(sheet(w).exists()).toBe(false)
+  })
+
+  it('시트를 닫으면 포커스를 화면 제목으로 돌려준다', async () => {
+    const { w } = await openSheetAtHome()
+    await sheet(w).trigger('keydown', { key: 'Escape' })
+    await vi.waitFor(() => expect(document.activeElement?.textContent).toBe('여행방 홈'))
+  })
+
+  it('고를 짐을 물을 때 로그인이 풀렸으면 로그인으로 보낸다', async () => {
+    server.use(
+      http.get('*/api/trips/:tripId/me/initial-items', () =>
+        HttpResponse.json(
+          { code: 'UNAUTHENTICATED', message: '로그인해 주세요.' } satisfies ErrorResponse,
+          { status: 401 },
+        ),
+      ),
+    )
+    const { router } = await mountApp()
+    await arriveHome(router)
+    await vi.waitFor(() => expect(goToLogin).toHaveBeenCalledWith('/trips/42'))
+  })
+
+  it('고르는 사이 방에서 빠졌으면 문구를 띄우고 입구로 보낸다', async () => {
+    serve()
+    server.use(
+      http.post('*/api/trips/:tripId/me/initial-items', () =>
+        HttpResponse.json(
+          { code: 'TRIP_NOT_FOUND', message: '여행방을 찾을 수 없어요.' } satisfies ErrorResponse,
+          { status: 404 },
+        ),
+      ),
+    )
+    const { router, w } = await mountApp()
+    await arriveHome(router)
+    await vi.waitFor(() => expect(sheet(w).exists()).toBe(true))
+    await button(w, '선택한 짐으로 설정')!.trigger('click')
+    await vi.waitFor(() => expect(w.get('[role="status"]').text()).toBe('여행방을 찾을 수 없어요.'))
+    await vi.waitFor(() => expect(router.currentRoute.value.name).not.toBe('trip-home'))
+  })
 })

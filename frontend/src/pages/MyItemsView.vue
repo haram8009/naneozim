@@ -60,8 +60,18 @@ const handleError = useTripErrorHandler()
 /** 개인 짐을 아직 고르지 않았으면 들어올 때마다 고르는 시트를 띄운다(log 12/21, NT102). */
 const initial = useInitialItems(tripId)
 void initial.check()
+const pageTitle = useTemplateRef('page-title')
+/** 저절로 뜬 시트라 돌아갈 버튼이 없다. 닫히면 화면 제목으로 포커스를 돌려준다. */
+function afterInitial() {
+  if (!initial.open.value) void nextTick(() => pageTitle.value?.focus())
+}
+function closeInitial() {
+  initial.close()
+  afterInitial()
+}
 async function chooseInitial(catalogItemIds: number[]) {
   if (await initial.choose(catalogItemIds)) void reload()
+  afterInitial()
 }
 
 /** 누른 값을 반영한 내 짐. 진행률과 목록은 이 값으로 그린다. */
@@ -294,7 +304,7 @@ const sections = computed<
       v-if="!targets"
       class="sticky top-0 z-10 -mx-5 -mt-4 flex h-14 shrink-0 items-center justify-between gap-3 bg-paper px-5"
     >
-      <h1 class="text-26 font-bold text-ink">내 짐</h1>
+      <h1 ref="page-title" tabindex="-1" class="text-26 font-bold text-ink outline-none">내 짐</h1>
       <RouterLink
         :to="{ name: 'my-item-create', params: { tripId: route.params.tripId } }"
         aria-label="짐 추가"
@@ -384,6 +394,6 @@ const sections = computed<
     :destination="initial.destination.value"
     :busy="initial.sending.value"
     @choose="chooseInitial"
-    @close="initial.close"
+    @close="closeInitial"
   />
 </template>

@@ -435,7 +435,11 @@ export const handlers = [
     })
   }),
   http.get('*/api/trips/:tripId/me/initial-items', () =>
-    HttpResponse.json(initialItemsPending ? mockInitialItems : { pending: false, items: [] }),
+    HttpResponse.json(
+      initialItemsPending
+        ? mockInitialItems
+        : ({ pending: false, items: [] } satisfies components['schemas']['InitialItemsResponse']),
+    ),
   ),
   http.post('*/api/trips/:tripId/me/initial-items', () => {
     initialItemsPending = false

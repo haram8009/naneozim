@@ -29,7 +29,10 @@ const emit = defineEmits<{ toggle: [catalogItemId: number, checked: boolean] }>(
         :aria-busy="section.items === null || undefined"
       >
         <div class="flex items-center justify-between gap-3 pb-1">
-          <h3 :id="`initial-items-${section.id}`" class="text-14 font-medium text-ink">
+          <h3
+            :id="`initial-items-${section.id}`"
+            class="min-w-0 text-14 font-medium wrap-break-word text-ink"
+          >
             {{ section.title }}
           </h3>
           <span v-if="section.items" class="shrink-0 text-14 text-muted">

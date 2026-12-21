@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref } from 'vue'
+import { computed, nextTick, ref, useTemplateRef } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { ApiError, api, call } from '@/api/client'
 import type { components } from '@/api/schema'
@@ -47,9 +47,24 @@ const { share } = useInviteShare(tripId)
 
 /** 참여하거나 방을 만든 직후에만 개인 짐을 묻는다(log 12/21). 그 뒤로는 내 짐에 들어올 때 묻는다. */
 const initial = useInitialItems(tripId, () => home.value?.trip.destination)
-if (useRouter().options.history.state.pickInitialItems) void initial.check()
+const router = useRouter()
+if (router.options.history.state.pickInitialItems) {
+  void initial.check()
+  // 한 번만 묻는다. 같은 기록으로 돌아오거나 새로 고쳐도 다시 묻지 않게 표시를 지운다.
+  void router.replace({ path: route.fullPath, state: {}, force: true })
+}
+const pageTitle = useTemplateRef('page-title')
+/** 저절로 뜬 시트라 돌아갈 버튼이 없다. 닫히면 화면 제목으로 포커스를 돌려준다. */
+function afterInitial() {
+  if (!initial.open.value) void nextTick(() => pageTitle.value?.focus())
+}
+function closeInitial() {
+  initial.close()
+  afterInitial()
+}
 async function chooseInitial(catalogItemIds: number[]) {
   if (await initial.choose(catalogItemIds)) void reload()
+  afterInitial()
 }
 
 function invite() {
@@ -175,7 +190,7 @@ async function assign(memberId: number | null) {
     </div>
   </header>
   <main class="flex flex-col gap-7 px-5 pb-6" :inert="assigning !== null || initial.open.value">
-    <h1 class="sr-only">여행방 홈</h1>
+    <h1 ref="page-title" tabindex="-1" class="sr-only">여행방 홈</h1>
     <template v-if="home">
       <TripHero :trip="home.trip" :member-count="home.members.length" />
       <div class="flex flex-col gap-3.5">
@@ -235,6 +250,6 @@ async function assign(memberId: number | null) {
     :destination="initial.destination.value"
     :busy="initial.sending.value"
     @choose="chooseInitial"
-    @close="initial.close"
+    @close="closeInitial"
   />
 </template>

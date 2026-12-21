@@ -28,22 +28,27 @@ export function useInitialItems(tripId: Ref<number>, destination?: () => string 
   /** 아직 고르지 않았으면 시트를 연다. 묻다가 실패하면 열지 않는다(화면은 자기 조회로 오류를 보인다). */
   async function check() {
     const request = ++latest
-    const params = { path: { tripId: tripId.value } }
+    const id = tripId.value
+    const params = { path: { tripId: id } }
+    // 다시 물었거나 다른 방으로 옮겼으면 앞 응답은 버린다.
+    const stale = () => request !== latest || id !== tripId.value
     try {
       const found = await call(api.GET('/trips/{tripId}/me/initial-items', { params }))
       if (!found.pending) {
-        if (request === latest) open.value = false
+        if (!stale()) open.value = false
         return
       }
       const known =
         destination?.() ?? (await call(api.GET('/trips/{tripId}', { params }))).trip.destination
-      if (request !== latest) return
+      if (stale()) return
       items.value = found.items
       tripDestination.value = known
       open.value = true
     } catch (error) {
-      if (request !== latest) return
-      if (error instanceof ApiError && error.code === 'UNAUTHENTICATED') handleError(error)
+      if (!(error instanceof ApiError)) throw error
+      if (stale()) return
+      // 그 밖의 오류(방을 찾을 수 없음 등)는 화면이 자기 조회로 보인다. 시트만 열지 않는다.
+      if (error.code === 'UNAUTHENTICATED') handleError(error)
     }
   }
 
