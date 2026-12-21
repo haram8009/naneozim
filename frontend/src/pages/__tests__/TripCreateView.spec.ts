@@ -24,7 +24,6 @@ const DRAFT_KEY = 'naneozim:trip-create-draft'
 
 let wrapper: VueWrapper | undefined
 beforeEach(() => {
-  vi.stubEnv('VITE_INITIAL_ITEMS', 'true')
   vi.useFakeTimers({ toFake: ['Date'] })
   setToday('2026-12-03')
 })
@@ -131,17 +130,15 @@ async function startLogin() {
 }
 
 describe('여행방 만들기', () => {
-  it('추천 API 배포 전에는 제안을 요청하지 않고 기존 방식으로 방을 만든다', async () => {
-    vi.stubEnv('VITE_INITIAL_ITEMS', 'false')
+  it('빌드 설정 없이도 다음을 누르면 짐 제안을 부른다', async () => {
     vi.stubEnv('VITE_API_MOCKING', 'false')
-    const suggestions = captureSuggestions(loginRequired)
+    const suggestions = captureSuggestions(() => HttpResponse.json(mockPackingSuggestion))
     const trips = capturePost()
     const { w } = await open()
     await fill(w)
-    await button(w, '여행방 만들기')!.trigger('click')
-    await vi.waitFor(() => expect(trips).toHaveLength(1))
-    expect(trips[0]).not.toHaveProperty('initialItems')
-    expect(suggestions).toHaveLength(0)
+    await submit(w).trigger('click')
+    await vi.waitFor(() => expect(suggestions).toHaveLength(1))
+    expect(trips).toHaveLength(0)
   })
 
   it('제안을 불러오는 중 화면을 떠나면 늦게 온 401로 로그인하러 가거나 돌아오지 않는다', async () => {

@@ -34,10 +34,6 @@ type ErrorCode = components['schemas']['ErrorCode']
  * '뒤로'는 돌아갈 화면이 없어 그리지 않는다(log 12/11). 빈 칸이 있으면 버튼을 잠근다.
  * 멱등키가 없는 만들기라 보내는 동안 버튼을 잠근다(log '여행방 만들기 중복 요청').
  */
-// T09·T10 배포 전에는 기존 방 만들기를 유지한다. 배포 후 VITE_INITIAL_ITEMS=true로 빌드한다.
-const pickerEnabled =
-  import.meta.env.VITE_INITIAL_ITEMS === 'true' ||
-  (import.meta.env.DEV && import.meta.env.VITE_API_MOCKING === 'true')
 const route = useRoute()
 const router = useRouter()
 const handleError = useTripErrorHandler()
@@ -175,7 +171,6 @@ async function next() {
     hostName: form.hostName,
   }
   if (draft) storeDraft(submitted)
-  if (!pickerEnabled) return create(null)
   entering = true
   await router.push({ name: 'trip-create', query: { step: 'items' } })
   void load(false)
@@ -402,9 +397,7 @@ async function create(catalogItemIds: number[] | null) {
       </Field>
     </main>
     <footer class="sticky bottom-0 bg-paper px-5 pt-3 pb-safe-7">
-      <Button class="w-full" :disabled="!valid || sending" @click="next">
-        {{ pickerEnabled ? '다음' : '여행방 만들기' }}
-      </Button>
+      <Button class="w-full" :disabled="!valid || sending" @click="next"> 다음 </Button>
     </footer>
   </div>
 </template>
