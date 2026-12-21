@@ -448,6 +448,7 @@ naneozim에서 정한 것을 날짜순으로 모은 곳이다. **제품·화면 
 | 미리 만들 여행지 | 출시 전에 미리 만들고 검토할 여행지는 국내 5(제주·부산·강릉·경주·여수), 일본 8, 동남아 11, 중화권 4, 괌·사이판 2의 30곳이다. 아고다 2025 결산과 인천공항 2025 지역별 여객 비중을 따랐고, 유럽·미국 본토는 실시간 호출로 둔다. 별칭은 같은 날씨를 쓰는 같은 곳의 이름만 두고, 나라·지역 이름은 '대만 → 타이베이', '홋카이도 → 삿포로'만 둔다 | [미리 만들 여행지](../plan/ai-destinations.md), GitHub #262 |
 | AI 추천 패키지 위치 | 새 `recommendation` 패키지는 의존 순서에서 `onboarding`·`view` 바로 아래, `settlement` 위에 둔다: `onboarding`·`view` → `recommendation` → `settlement` → … → `reference`. destination_profile은 키에 노선(trip)이 들어가 reference가 아닌 recommendation에 두고, tag_item과 태그 목록은 reference에 둔다 | [ADR 0007](adr/0007-package-dependency-direction.md), [설계](../plan/ai-packing.md) 7장, GitHub #261 |
 | 추천 품목표 데이터를 넣는 때 | T04 스키마는 빈 `tag_item`과 `member.initial_items_chosen_at`만 만든다. `tag_item` 데이터와 새 품목 4개(핫팩·방수팩·아쿠아슈즈·스카프)는 T02 검토가 끝난 뒤 별도 마이그레이션으로 넣는다. 추천 계산 테스트는 테스트 안에서 넣은 데이터로 한다 | [작업표](../plan/ai-packing-wbs.md) T04, GitHub #261 |
+| Codex 작업 지침 | 공통 규칙은 CLAUDE.md에서 관리하고 AGENTS.md에서 읽는다. Codex 스킬과 리뷰 역할은 .codex에 따로 두고 .agents/skills는 각 작업 환경에서 연결한다 | [AGENTS.md](../../AGENTS.md), [.codex](../../.codex) |
 
 ## 기술 결정 (ADR)
 
