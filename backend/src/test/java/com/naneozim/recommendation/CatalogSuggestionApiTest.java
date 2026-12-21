@@ -1,0 +1,277 @@
+package com.naneozim.recommendation;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.naneozim.recommendation.application.Attempt;
+import com.naneozim.recommendation.infra.ModelFailure;
+import com.naneozim.support.Concurrent;
+import com.naneozim.support.FakeResponsesClient;
+import com.naneozim.support.IntegrationTest;
+import com.naneozim.support.Sessions;
+import com.naneozim.support.TripFixtures;
+import jakarta.servlet.http.Cookie;
+import java.time.Instant;
+import java.util.Collections;
+import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.concurrent.atomic.AtomicLong;
+import org.hamcrest.Matchers;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+
+// 이름 매칭(api.md 이름 매칭, S10, NT105~NT108). 모든 응답은 계약 검사가 openapi.yaml과 대조한다
+@IntegrationTest
+class CatalogSuggestionApiTest {
+
+  private static final AtomicLong KAKAO_IDS = new AtomicLong(1_000_264_000);
+
+  @Autowired MockMvc mvc;
+  @Autowired JdbcTemplate jdbc;
+  @Autowired FakeResponsesClient fake;
+
+  TripFixtures fixtures;
+  long tripId;
+  Cookie haram;
+  long powerBank;
+  long camera;
+  long charger;
+
+  @BeforeEach
+  void setUp() throws Exception {
+    fake.reset();
+    jdbc.update("delete from catalog_suggestion");
+    fixtures = new TripFixtures(jdbc);
+    tripId = fixtures.trip();
+    haram = member("하람");
+    powerBank = itemId("보조배터리");
+    camera = itemId("카메라");
+    charger = itemId("휴대폰 충전기");
+  }
+
+  private Cookie member(String name) throws Exception {
+    long kakao = KAKAO_IDS.incrementAndGet();
+    fixtures.member(tripId, fixtures.user(kakao), name, Instant.now());
+    return Sessions.login(mvc, kakao);
+  }
+
+  private long itemId(String name) {
+    return jdbc.queryForObject("select id from catalog_item where name = ?", Long.class, name);
+  }
+
+  private ResultActions suggest(Cookie session, String name, boolean consent) throws Exception {
+    return mvc.perform(
+        post("/trips/{t}/catalog-suggestions", tripId)
+            .cookie(session)
+            .with(csrf())
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"name\":\"%s\",\"externalProcessing\":%s}".formatted(name, consent)));
+  }
+
+  private void respondIds(long... ids) {
+    StringBuilder json = new StringBuilder("{\"ids\":[");
+    for (int i = 0; i < ids.length; i++) {
+      json.append(i == 0 ? "" : ",").append(ids[i]);
+    }
+    fake.respondWith(json.append("]}").toString());
+  }
+
+  @Test
+  @DisplayName("NT105 별칭에 없는 '배터리'는 사전 안의 후보를 READY로 준다")
+  void 별칭에_없는_이름은_모델이_고른_사전_안의_후보를_준다() throws Exception {
+    respondIds(powerBank, camera);
+
+    suggest(haram, "배터리", true)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.status").value("READY"))
+        .andExpect(jsonPath("$.candidates[*].name").value(Matchers.contains("보조배터리", "카메라")))
+        .andExpect(jsonPath("$.candidates[0].catalogItemId").value(powerBank))
+        .andExpect(jsonPath("$.keepsDetail").value(false));
+
+    assertThat(fake.calls()).hasSize(1);
+    FakeResponsesClient.Call call = fake.calls().getFirst();
+    assertThat(call.timeout()).isEqualTo(Attempt.FIRST.timeout());
+    assertThat(call.request().input())
+        .as("이름과 번호. 표준명 목록만 보낸다")
+        .contains("배터리", powerBank + ". 보조배터리", camera + ". 카메라");
+  }
+
+  @Test
+  void 목록_밖_번호_중복_넷째부터는_버린다() throws Exception {
+    respondIds(99_999_999L, powerBank, powerBank, camera, charger, itemId("지갑"));
+
+    suggest(haram, "배터리", true)
+        .andExpect(jsonPath("$.status").value("READY"))
+        .andExpect(
+            jsonPath("$.candidates[*].name").value(Matchers.contains("보조배터리", "카메라", "휴대폰 충전기")));
+  }
+
+  @Test
+  void 그사이_별칭이_있으면_모델_없이_MATCHED와_그_품목을_준다() throws Exception {
+    suggest(haram, "배터리 팩", true)
+        .andExpect(jsonPath("$.status").value("MATCHED"))
+        .andExpect(jsonPath("$.candidates[*].name").value(Matchers.contains("보조배터리")));
+    assertThat(fake.calls()).isEmpty();
+  }
+
+  @Test
+  void 후보가_없으면_NONE과_빈_후보다() throws Exception {
+    respondIds();
+
+    suggest(haram, "배터리", true)
+        .andExpect(jsonPath("$.status").value("NONE"))
+        .andExpect(jsonPath("$.candidates").isEmpty());
+  }
+
+  @Test
+  @DisplayName("NT106 시간 초과·외부 오류는 200 FAILED이고 저장하지 않는다")
+  void 모델이_실패하면_FAILED와_빈_후보이고_다음에_다시_부른다() throws Exception {
+    for (ModelFailure failure :
+        List.of(ModelFailure.TIMEOUT, ModelFailure.TOO_MANY_REQUESTS, ModelFailure.INCOMPLETE)) {
+      fake.failWith(failure);
+      suggest(haram, "배터리", true)
+          .andExpect(status().isOk())
+          .andExpect(jsonPath("$.status").value("FAILED"))
+          .andExpect(jsonPath("$.candidates").isEmpty());
+    }
+    fake.respondWith("{\"ids\":\"잘못된 모양\"}");
+    suggest(haram, "배터리", true).andExpect(jsonPath("$.status").value("FAILED"));
+
+    respondIds(powerBank);
+    suggest(haram, "배터리", true).andExpect(jsonPath("$.status").value("READY"));
+  }
+
+  @Test
+  @DisplayName("NT106 계정당 분당 6번째는 FAILED이고, 처음 짐 고르기와 따로 센다")
+  void 계정당_분당_5번을_넘으면_FAILED다() throws Exception {
+    fake.failWith(ModelFailure.TIMEOUT);
+    for (int i = 0; i < 5; i++) {
+      suggest(haram, "배터리" + i, true).andExpect(jsonPath("$.status").value("FAILED"));
+    }
+    respondIds(powerBank);
+    suggest(haram, "배터리", true).andExpect(jsonPath("$.status").value("FAILED"));
+    assertThat(fake.calls()).as("여섯 번째는 부르지 않는다").hasSize(5);
+  }
+
+  @Test
+  @DisplayName("NT107 같은 이름은 다른 사람이 찾아도 저장된 결과를 쓰고 모델·횟수에 넣지 않는다")
+  void 같은_이름은_저장된_결과를_다시_쓴다() throws Exception {
+    respondIds(powerBank, camera);
+    suggest(haram, "배터리", true).andExpect(jsonPath("$.status").value("READY"));
+
+    fake.failWith(ModelFailure.TIMEOUT);
+    Cookie minji = member("민지");
+    suggest(minji, " 배 터리 ", true)
+        .andExpect(jsonPath("$.status").value("READY"))
+        .andExpect(jsonPath("$.candidates[*].name").value(Matchers.contains("보조배터리", "카메라")));
+    respondIds();
+    suggest(haram, "배터리", true).andExpect(jsonPath("$.status").value("READY"));
+    assertThat(fake.calls()).hasSize(1);
+  }
+
+  @Test
+  void 후보_없음도_저장해_다시_쓴다() throws Exception {
+    respondIds();
+    suggest(haram, "배터리", true).andExpect(jsonPath("$.status").value("NONE"));
+    suggest(haram, "배터리", true).andExpect(jsonPath("$.status").value("NONE"));
+    assertThat(fake.calls()).hasSize(1);
+  }
+
+  @Test
+  void 같은_이름을_동시에_찾아도_저장은_한_행이다() throws Exception {
+    respondIds(powerBank);
+    fake.holdUntilCalls(3);
+    Cookie minji = member("민지");
+    Cookie junho = member("준호");
+    List<Callable<Integer>> requests =
+        List.of(haram, minji, junho).stream()
+            .map(
+                session ->
+                    (Callable<Integer>)
+                        () -> suggest(session, "배터리", true).andReturn().getResponse().getStatus())
+            .toList();
+
+    assertThat(Concurrent.atOnce(requests)).containsOnly(200);
+    assertThat(jdbc.queryForObject("select count(*) from catalog_suggestion", Integer.class))
+        .isEqualTo(1);
+  }
+
+  @Test
+  @DisplayName("NT108 숫자열·연락처는 지우고 보내며, 숫자가 있으면 keepsDetail이다")
+  void 민감정보를_지우고_보내고_숫자가_있으면_keepsDetail이다() throws Exception {
+    respondIds(powerBank);
+
+    suggest(haram, "배터리 010-1234-5678", true)
+        .andExpect(jsonPath("$.status").value("READY"))
+        .andExpect(jsonPath("$.keepsDetail").value(true));
+
+    String sent = fake.calls().getFirst().request().input();
+    assertThat(sent).contains("배터리").doesNotContain("010").doesNotContain("5678");
+  }
+
+  @Test
+  void 지운_뒤_비면_모델_없이_NONE이다() throws Exception {
+    suggest(haram, "01012345678", true)
+        .andExpect(jsonPath("$.status").value("NONE"))
+        .andExpect(jsonPath("$.keepsDetail").value(true));
+    assertThat(fake.calls()).isEmpty();
+  }
+
+  @Test
+  void 짧은_수치는_지우지_않는다() throws Exception {
+    respondIds(powerBank);
+
+    suggest(haram, "배터리 100Wh", true).andExpect(jsonPath("$.keepsDetail").value(true));
+    assertThat(fake.calls().getFirst().request().input()).contains("100Wh");
+  }
+
+  @Test
+  void 기능을_꺼_두면_OFF와_빈_후보이고_모델을_부르지_않는다() throws Exception {
+    fake.setEnabled(false);
+
+    suggest(haram, "배터리", true)
+        .andExpect(jsonPath("$.status").value("OFF"))
+        .andExpect(jsonPath("$.candidates").isEmpty());
+    assertThat(fake.calls()).isEmpty();
+  }
+
+  @Test
+  @DisplayName("NT108 동의하지 않았거나 이름이 1~20자 밖이면 400이고 모델을 부르지 않는다")
+  void 동의_없이_부르거나_이름이_규칙_밖이면_400이다() throws Exception {
+    for (ResultActions result :
+        List.of(
+            suggest(haram, "배터리", false),
+            suggest(haram, "   ", true),
+            suggest(haram, String.join("", Collections.nCopies(21, "가")), true))) {
+      result
+          .andExpect(status().isBadRequest())
+          .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+    }
+    assertThat(fake.calls()).isEmpty();
+  }
+
+  @Test
+  @DisplayName("NT108 방 멤버가 아니면 404, 로그인이 없으면 401")
+  void 멤버가_아니면_404이고_로그인이_없으면_401이다() throws Exception {
+    Cookie outsider = Sessions.login(mvc, KAKAO_IDS.incrementAndGet());
+    suggest(outsider, "배터리", true)
+        .andExpect(status().isNotFound())
+        .andExpect(jsonPath("$.code").value("TRIP_NOT_FOUND"));
+    mvc.perform(
+            post("/trips/{t}/catalog-suggestions", tripId)
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"배터리\",\"externalProcessing\":true}"))
+        .andExpect(status().isUnauthorized());
+    assertThat(fake.calls()).isEmpty();
+  }
+}

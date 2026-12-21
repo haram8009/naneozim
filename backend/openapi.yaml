@@ -433,7 +433,6 @@ paths:
     post:
       tags: [Recommendation]
       operationId: suggestCatalogItems
-      x-not-implemented: true
       description: |
         별칭으로 품목을 찾지 못한 짐 이름에 대해, 사용자가 '비슷한 품목 찾기'를 누를 때만 품목 사전 안의 후보를 0~3개 준다(AI·N, log 12/21).
         반입 판정은 하지 않는다. 고른 후보로 `previewCarriage`를 다시 부른다.

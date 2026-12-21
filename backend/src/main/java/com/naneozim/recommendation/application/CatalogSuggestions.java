@@ -1,0 +1,109 @@
+package com.naneozim.recommendation.application;
+
+import com.naneozim.common.error.ApiException;
+import com.naneozim.common.error.ErrorCode;
+import com.naneozim.member.application.Membership;
+import com.naneozim.recommendation.application.ModelResult.Success;
+import com.naneozim.recommendation.infra.ResponsesRequest;
+import com.naneozim.reference.application.Catalog;
+import com.naneozim.reference.application.CatalogEntry;
+import com.naneozim.reference.domain.CatalogNames;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import org.springframework.stereotype.Service;
+
+/**
+ * 낯선 짐 이름을 품목 사전 안의 후보로 좁힌다(AI·N, ai-packing.md 5장). 판정은 하지 않는다. 실패해도 던지지 않고 상태로 돌려준다(log 12/21 이름
+ * 매칭 API). 모델은 트랜잭션 밖에서 부른다.
+ */
+@Service
+public class CatalogSuggestions {
+
+  static final int MAX_NAME_LENGTH = 20;
+
+  public record Result(
+      CatalogSuggestionStatus status, List<CatalogEntry> candidates, boolean keepsDetail) {}
+
+  private final Membership membership;
+  private final Catalog catalog;
+  private final CatalogSuggestionStore store;
+  private final ModelCaller model;
+
+  CatalogSuggestions(
+      Membership membership, Catalog catalog, CatalogSuggestionStore store, ModelCaller model) {
+    this.membership = membership;
+    this.catalog = catalog;
+    this.store = store;
+    this.model = model;
+  }
+
+  public Result suggest(long tripId, long userId, String rawName, boolean externalProcessing) {
+    membership.requireMemberId(tripId, userId);
+    String name = rawName == null ? "" : rawName.strip();
+    if (!externalProcessing || name.isEmpty() || name.length() > MAX_NAME_LENGTH) {
+      throw ApiException.of(ErrorCode.INVALID_INPUT);
+    }
+    boolean keepsDetail = NameScrubber.hasDetail(name);
+    if (!model.isEnabled()) {
+      return empty(CatalogSuggestionStatus.OFF, keepsDetail);
+    }
+    List<CatalogEntry> entries = catalog.entries();
+    Map<Long, CatalogEntry> byId =
+        entries.stream().collect(Collectors.toMap(CatalogEntry::id, Function.identity()));
+    // 그사이 별칭이 생겼을 수 있다
+    Optional<CatalogEntry> matched = catalog.match(name).map(m -> byId.get(m.catalogItemId()));
+    if (matched.isPresent()) {
+      return new Result(CatalogSuggestionStatus.MATCHED, List.of(matched.get()), keepsDetail);
+    }
+    String scrubbed = NameScrubber.scrub(name);
+    String nameKey = CatalogNames.normalize(scrubbed);
+    if (nameKey.isEmpty()) {
+      return empty(CatalogSuggestionStatus.NONE, keepsDetail);
+    }
+    CatalogSuggestionStore.Key key =
+        new CatalogSuggestionStore.Key(nameKey, entries.size(), CatalogPrompt.PROMPT_VERSION);
+    Optional<List<Long>> saved = store.find(key);
+    if (saved.isPresent()) {
+      return found(saved.get(), byId, keepsDetail);
+    }
+    ModelResult<CatalogAnswer> answer =
+        model.call(
+            userId,
+            new ResponsesRequest(
+                CatalogPrompt.INSTRUCTIONS,
+                CatalogPrompt.input(scrubbed, entries),
+                CatalogPrompt.SCHEMA_NAME,
+                CatalogPrompt.SCHEMA,
+                CatalogPrompt.MAX_OUTPUT_TOKENS),
+            CatalogAnswer.class,
+            Attempt.FIRST);
+    if (!(answer instanceof Success<CatalogAnswer> success) || success.value().ids() == null) {
+      return empty(CatalogSuggestionStatus.FAILED, keepsDetail);
+    }
+    // 목록 밖·중복 번호와 넷째부터는 버린다
+    List<Long> ids =
+        success.value().ids().stream()
+            .filter(Objects::nonNull)
+            .filter(byId::containsKey)
+            .distinct()
+            .limit(CatalogPrompt.MAX_CANDIDATES)
+            .toList();
+    store.save(key, ids);
+    return found(ids, byId, keepsDetail);
+  }
+
+  private static Result found(List<Long> ids, Map<Long, CatalogEntry> byId, boolean keepsDetail) {
+    List<CatalogEntry> candidates = ids.stream().map(byId::get).filter(Objects::nonNull).toList();
+    return candidates.isEmpty()
+        ? empty(CatalogSuggestionStatus.NONE, keepsDetail)
+        : new Result(CatalogSuggestionStatus.READY, candidates, keepsDetail);
+  }
+
+  private static Result empty(CatalogSuggestionStatus status, boolean keepsDetail) {
+    return new Result(status, List.of(), keepsDetail);
+  }
+}
