@@ -69,3 +69,9 @@
 | 페이지 폴더 이름 | 컨벤션 6장대로 `src/views/`를 `src/pages/`로 바꾼다. 화면 테스트는 `src/pages/__tests__/`에 둔다 | `frontend/src/pages/`, `frontend/src/__tests__/setup.ts`, [frontend/CLAUDE.md](../../frontend/CLAUDE.md), [frontend/README.md](../../frontend/README.md) |
 | 기본 컴포넌트 더 뽑기 (#96) | 화면마다 복사한 하단 시트는 컴파운드 molecule `Sheet`로, 체크 상자·라디오·스위치는 atom으로 뽑는다. 여행방 만들기·이름 입력·지출 폼의 입력 칸은 `Field`로 바꾼다. 출시(12/18) 전에 폴더 이동부터 PR을 나눠 한다 | GitHub #96 |
 | 글자 칸을 `Field`로 바꿀 때 달라지는 모양 (#96) | 여행방 만들기·이름 입력의 글자 칸은 `Field` 모양을 따른다: 테두리 1.5px, 이름표 `ink-2`, 이름표와 칸 사이 8px. 글자 수(`2/10`)는 `FieldInput`의 `unit`으로 칸 오른쪽에 두어 단위와 같은 16px `ink-2`로 보인다. 이름 중복 오류는 danger 테두리와 빨간 안내 글(`FieldHint error`)만 두고 바깥 번짐(`ring-4`)은 없앤다. 국내·국제는 `Segment`로 바꿔 안 고른 칸도 굵은 `ink-2`로 보이고, 안내 글은 묶음의 설명으로 잇는다. Figma `[확정]` 1122:5542·1122:6435와는 아직 비교하지 못했다 | `frontend/src/pages/TripCreateView.vue`, `frontend/src/pages/InviteNameView.vue`, `frontend/src/components/molecules/field/` |
+
+## 2026-12-21
+
+| 항목 | 결정 | 반영한 곳 |
+|---|---|---|
+| 날짜 칸의 고를 차례 점 | 펄스를 한 번이 아니라 고를 차례인 동안 계속(1.4초 반복) 퍼지게 한다. 움직임 줄이기에서는 멈춘 옅은 원 | `frontend/src/assets/main.css` |
