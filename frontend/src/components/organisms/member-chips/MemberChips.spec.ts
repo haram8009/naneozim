@@ -72,6 +72,24 @@ describe('MemberChips', () => {
     expect(wrapper.emitted('update:modelValue')).toEqual([[[1, 2, 3]], [[2, 3]]])
   })
 
+  it('나간 멤버는 고른 사람이거나 kept에 있을 때만 보이고, kept면 빼도 남는다', async () => {
+    const withLeft = [
+      ...members,
+      { memberId: 4, name: '준호', left: true },
+      { memberId: 5, name: '서연', left: true },
+    ]
+    const names = (wrapper: VueWrapper) => wrapper.findAll('label').map((l) => l.text())
+    const wrapper = mount(MemberChips, {
+      attachTo: document.body,
+      props: { legend: '나눌 사람', members: withLeft, modelValue: [1, 4], kept: [4] },
+    })
+    expect(names(wrapper)).toEqual(['시온', '하람', '민지', '준호 나감'])
+    await wrapper.setProps({ modelValue: [1] })
+    expect(names(wrapper)).toContain('준호 나감')
+    await wrapper.setProps({ kept: undefined })
+    expect(names(wrapper)).not.toContain('준호 나감')
+  })
+
   it('NT40 나눌 사람이 한 명 남으면 그 사람은 뺄 수 없고 누를 수 없다고 알린다', async () => {
     const wrapper = mount(MemberChips, {
       attachTo: document.body,

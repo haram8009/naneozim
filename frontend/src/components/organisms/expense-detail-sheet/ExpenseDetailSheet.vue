@@ -39,8 +39,11 @@ const invalidPayer = computed(
   () =>
     draft.value.payerMemberId !== props.expense.payerMemberId && !active(draft.value.payerMemberId),
 )
-const invalidShares = computed(
-  () => sharesChanged.value && !draft.value.shareMemberIds.every(active),
+// 원래 있던 나간 멤버는 남길 수 있고, 새로 넣은 사람만 나가지 않은 멤버여야 한다(S22, log 12/21).
+const invalidShares = computed(() =>
+  draft.value.shareMemberIds.some(
+    (id) => !props.expense.shareMemberIds.includes(id) && !active(id),
+  ),
 )
 const fields = computed(() => {
   const values = expenseFields(draft.value)
@@ -90,13 +93,14 @@ function save() {
         v-model="draft"
         :members="members"
         :readonly="!expense.canEdit"
+        :original="expense"
         @blocked="flash()"
       />
       <p v-if="invalidPayer" role="alert" class="mt-2 text-14 text-danger">
         결제자를 다시 선택해 주세요.
       </p>
       <p v-if="invalidShares" role="alert" class="mt-2 text-14 text-danger">
-        나눌 사람을 바꾸려면 나간 멤버를 제외해 주세요.
+        나간 멤버는 새로 넣을 수 없어요. 제외해 주세요.
       </p>
       <p
         v-if="!expense.canEdit"

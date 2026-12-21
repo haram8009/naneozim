@@ -17,6 +17,8 @@ const props = defineProps<{
     left?: boolean
   })[]
   readonly?: boolean
+  /** 나갔어도 고르지 않은 채로 남겨 둘 멤버. 지출을 고칠 때 원래 결제자·나눌 사람이다(S22, 다시 넣을 수 있다). */
+  kept?: number[]
 }>()
 const model = defineModel<number | number[]>({ required: true })
 const emit = defineEmits<{ blocked: [] }>()
@@ -27,6 +29,7 @@ const shown = computed(() => {
     const chosen = Array.isArray(selected)
       ? selected.includes(member.memberId)
       : selected === member.memberId
+    if (member.left && !props.readonly && props.kept?.includes(member.memberId)) return true
     if (member.left || (props.readonly && !Array.isArray(selected))) return chosen
     return true
   })
