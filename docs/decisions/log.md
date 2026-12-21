@@ -435,6 +435,12 @@ naneozim에서 정한 것을 날짜순으로 모은 곳이다. **제품·화면 
 | 초기 개인 짐을 고르지 않은 멤버 | 개인 짐 없이 두고, 내 짐에 처음 들어올 때 선택 화면을 다시 보인다 | [기획](../product/ai-packing-proposal.md) 2장 |
 | AI 짐 추천·분배 개발 순서 | 여행지 맞춤 초기 짐(T) → 이름 매칭(N) → 공통 반입 검사(R) → 버튼 자동 분배(D). 57인일, 기본 44근무일·여유 포함 53근무일. 착수일은 정하지 않았다 | [작업표](../plan/ai-packing-wbs.md) 3장 |
 
+## 2026-12-21
+
+| 항목 | 결정 | 반영한 곳 |
+|---|---|---|
+| AI 모델 공급자 | SSAFY GMS 키로 GMS를 거쳐 OpenAI Responses API를 부른다. 주소·키·모델은 환경 변수(`OPENAI_BASE_URL`·`OPENAI_API_KEY`·`PACKING_MODEL`)라 OpenAI 직접 호출로 바꿀 때 코드는 그대로다. 비용은 GMS 할당량으로 본다. 쓸 모델은 GMS 목록에서 고른다 | [ADR 0008](adr/0008-ai-provider-gms.md), [설계](../plan/ai-packing.md) 1·3·6장, [작업표](../plan/ai-packing-wbs.md) T05 |
+
 ## 기술 결정 (ADR)
 
 | 번호 | 결정 |
@@ -446,3 +452,4 @@ naneozim에서 정한 것을 날짜순으로 모은 곳이다. **제품·화면 
 | [0005](adr/0005-polling-before-realtime.md) | 12/18에는 실시간 대신 5초 폴링 |
 | [0006](adr/0006-single-item-table.md) | 짐은 분류와 상관없이 테이블 하나(`item`) |
 | [0007](adr/0007-package-dependency-direction.md) | 백엔드 패키지는 한 방향으로만 의존, 흐름은 `onboarding`, 조립기는 `view` |
+| [0008](adr/0008-ai-provider-gms.md) | AI 모델은 SSAFY GMS를 거친 OpenAI Responses API, 주소·키·모델은 환경 변수 |
