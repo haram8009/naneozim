@@ -61,8 +61,9 @@ const status = computed(() => (props.member.confirmed ? '확정함' : '확정 �
           />
         </span>
         <div class="flex min-w-0 flex-col">
-          <!-- 이름만 줄이고 '(나)'는 남긴다. 어느 카드가 내 것인지는 이 글자로만 알린다. -->
-          <h3 class="flex min-w-0 gap-1 text-16 font-bold text-ink">
+          <!-- 이름만 줄이고 '(나)'는 남긴다. 어느 카드가 내 것인지는 이 글자로만 알린다.
+               '새 방장'이 들어갈 자리가 없으면 이름을 줄이지 않고 다음 줄로 내린다. -->
+          <h3 class="flex min-w-0 flex-wrap gap-x-1 gap-y-0.5 text-16 font-bold text-ink">
             <span class="truncate">{{ member.name }}</span
             >{{ isMe ? ' ' : '' }}<span v-if="isMe" class="shrink-0">(나)</span
             ><template v-if="newHost"

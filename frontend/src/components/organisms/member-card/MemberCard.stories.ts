@@ -74,3 +74,13 @@ export const NewHost: Story = {
     newHost: true,
   },
 }
+
+/** 내가 새 방장: 360px 폭 카드에서는 '새 방장'이 이름 아래로 내려간다. */
+export const NewHostMe: Story = {
+  args: {
+    member: { ...base, memberId: 2, name: '하람', hasUncheckedRequired: true },
+    colorIndex: 1,
+    isMe: true,
+    newHost: true,
+  },
+}
