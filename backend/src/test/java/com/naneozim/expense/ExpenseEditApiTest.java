@@ -222,11 +222,42 @@ class ExpenseEditApiTest {
   }
 
   @Test
+  void 나간_멤버를_다른_사람이_먼저_뺐으면_오래된_version은_409다() throws Exception {
+    long id = create(kakaoHaram, body("숙소", 90_000, haram, haram, minji, junho));
+    leave(junho);
+    long seoyeon = fixtures.member(trip, fixtures.user(kakaoHaram + 3), "서연", null);
+    update(kakaoHaram, id, "{\"version\":0,\"shareMemberIds\":[" + haram + "," + minji + "]}")
+        .andExpect(status().isOk());
+
+    update(
+            kakaoHaram,
+            id,
+            "{\"version\":0,\"shareMemberIds\":["
+                + haram
+                + ","
+                + minji
+                + ","
+                + junho
+                + ","
+                + seoyeon
+                + "]}")
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("EXPENSE_VERSION_CONFLICT"))
+        .andExpect(jsonPath("$.latest.shareMemberIds.length()").value(2));
+  }
+
+  @Test
   @DisplayName("NT94 지출을 고칠 때 나간 멤버를 새로 넣거나 결제자로 바꾸면 400이다")
   void 나간_멤버를_새로_넣으면_400() throws Exception {
     long id = create(kakaoMinji, body("저녁", 40_000, minji, haram, minji));
+    long paidByJunho = create(kakaoMinji, body("택시", 12_000, junho, haram, minji));
     leave(junho);
 
+    // 원래 결제자였어도 나눌 사람이 아니었으면 새로 넣는 것이다
+    expect400(
+        paidByJunho,
+        "{\"version\":0,\"shareMemberIds\":[" + haram + "," + minji + "," + junho + "]}",
+        "입력한 내용을 다시 확인해 주세요.");
     expect400(
         id,
         "{\"version\":0,\"shareMemberIds\":[" + haram + "," + minji + "," + junho + "]}",
