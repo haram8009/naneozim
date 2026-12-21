@@ -103,7 +103,7 @@ describe('CSRF 헤더', () => {
         return new HttpResponse(null, { status: 204 })
       }),
     )
-    await call(api.POST('/trips/{tripId}/visits', { params: { path: { tripId: 1 } } }))
+    await call(api.POST('/trips/{tripId}/visits', { params: { path: { tripId: 'firstTrip_01' } } }))
     expect(header).toBe('abc 123')
   })
 

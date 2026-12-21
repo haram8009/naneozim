@@ -4,7 +4,7 @@ import AssigneeSheet from '@/components/organisms/assignee-sheet/AssigneeSheet.v
 import { mockTripHome } from '@/mocks/handlers'
 import { assigneeOptions } from '@/utils/assignee'
 
-const home = mockTripHome(42)
+const home = mockTripHome('tokyoTrip_42')
 
 let wrapper: VueWrapper | undefined
 afterEach(() => wrapper?.unmount())

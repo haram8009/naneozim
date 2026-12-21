@@ -3,7 +3,7 @@ import { mockTripHome } from '@/mocks/handlers'
 import { assigneeOptions } from '@/utils/assignee'
 import AssigneeField from './AssigneeField.vue'
 
-const home = mockTripHome(42)
+const home = mockTripHome('tokyoTrip_42')
 const options = assigneeOptions(home.members, home.sharedItems, home.me.memberId, null)
 
 const meta = {

@@ -2,6 +2,7 @@ package com.naneozim.item;
 
 import static com.naneozim.item.SharedItemAssigneeApiTest.race;
 import static com.naneozim.item.SharedItemAssigneeApiTest.result;
+import static com.naneozim.support.TripFixtures.publicId;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -116,7 +117,7 @@ class SharedItemCheckTest {
     String assigned =
         result(
             mvc.perform(
-                post("/trips/{t}/items/{id}/assignee", trip, id)
+                post("/trips/{t}/items/{id}/assignee", publicId(trip), id)
                     .cookie(logins.get(haram))
                     .with(csrf())
                     .contentType(MediaType.APPLICATION_JSON)
@@ -212,7 +213,7 @@ class SharedItemCheckTest {
             : "{\"checked\":" + checked + ",\"version\":" + version + "}";
     MockHttpServletResponse response =
         mvc.perform(
-                post("/trips/{t}/items/{id}/check", trip, id)
+                post("/trips/{t}/items/{id}/check", publicId(trip), id)
                     .cookie(logins.get(member))
                     .with(csrf())
                     .contentType(MediaType.APPLICATION_JSON)
@@ -246,7 +247,7 @@ class SharedItemCheckTest {
 
   private ResultActions assign(long id, long assignee) throws Exception {
     return mvc.perform(
-        post("/trips/{t}/items/{id}/assignee", trip, id)
+        post("/trips/{t}/items/{id}/assignee", publicId(trip), id)
             .cookie(logins.get(minji))
             .with(csrf())
             .contentType(MediaType.APPLICATION_JSON)

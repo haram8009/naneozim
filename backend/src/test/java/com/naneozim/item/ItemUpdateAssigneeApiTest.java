@@ -1,5 +1,6 @@
 package com.naneozim.item;
 
+import static com.naneozim.support.TripFixtures.publicId;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -212,28 +213,28 @@ class ItemUpdateAssigneeApiTest {
               SharedItemAssigneeApiTest.result(
                   send(
                       h,
-                      patch("/trips/{t}/items/{id}", trip, id),
+                      patch("/trips/{t}/items/{id}", publicId(trip), id),
                       "{\"version\":0,\"name\":\"멀티탭 3구\",\"assigneeMemberId\":" + haram + "}")));
       calls.add(
           () ->
               SharedItemAssigneeApiTest.result(
                   send(
                       m,
-                      post("/trips/{t}/items/{id}/assignee", trip, id),
+                      post("/trips/{t}/items/{id}/assignee", publicId(trip), id),
                       "{\"version\":0,\"assigneeMemberId\":" + minji + "}")));
       calls.add(
           () ->
               SharedItemAssigneeApiTest.result(
                   send(
                       s,
-                      post("/trips/{t}/items/{id}/check", trip, id),
+                      post("/trips/{t}/items/{id}/check", publicId(trip), id),
                       "{\"version\":0,\"checked\":true}")));
       calls.add(
           () ->
               SharedItemAssigneeApiTest.result(
                   send(
                       m,
-                      patch("/trips/{t}/items/{id}", trip, id),
+                      patch("/trips/{t}/items/{id}", publicId(trip), id),
                       "{\"version\":0,\"quantity\":4,\"assigneeMemberId\":" + seoyeon + "}")));
       List<String> responses = SharedItemAssigneeApiTest.race(calls);
 
@@ -271,7 +272,7 @@ class ItemUpdateAssigneeApiTest {
   private long create(long kakaoUserId, String body) throws Exception {
     String json =
         mvc.perform(
-                post("/trips/{t}/items", trip)
+                post("/trips/{t}/items", publicId(trip))
                     .cookie(Sessions.login(mvc, kakaoUserId))
                     .with(csrf())
                     .contentType(MediaType.APPLICATION_JSON)
@@ -285,7 +286,7 @@ class ItemUpdateAssigneeApiTest {
 
   private ResultActions update(long kakaoUserId, long id, String body) throws Exception {
     return mvc.perform(
-        patch("/trips/{t}/items/{id}", trip, id)
+        patch("/trips/{t}/items/{id}", publicId(trip), id)
             .cookie(Sessions.login(mvc, kakaoUserId))
             .with(csrf())
             .contentType(MediaType.APPLICATION_JSON)

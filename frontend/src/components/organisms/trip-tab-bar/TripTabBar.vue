@@ -6,7 +6,7 @@ import users from '@/assets/icons/users.svg'
 import AppIcon from '@/components/atoms/app-icon/AppIcon.vue'
 
 /** Figma TabBar. 여행방 / 내 짐 / 경비. */
-defineProps<{ tripId: number }>()
+defineProps<{ tripId: string }>()
 
 const tabs = [
   { name: 'trip-home', label: '여행방', icon: users },

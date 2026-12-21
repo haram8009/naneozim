@@ -1,4 +1,4 @@
 package com.naneozim.onboarding.api;
 
-/** openapi CreateTripResponse. */
-public record CreateTripResponse(long tripId) {}
+/** openapi CreateTripResponse. tripId는 공개 ID(ADR 0009). */
+public record CreateTripResponse(String tripId) {}

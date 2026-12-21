@@ -2,9 +2,9 @@ import { ref, watch, type Ref } from 'vue'
 import type { TripHome } from './useTripHome'
 
 /** 방과 보는 멤버마다 따로 기억한다. 한 브라우저를 여러 계정이 써도 섞이지 않는다. */
-const keyOf = (tripId: number, memberId: number) => `naneozim:lastHost:${tripId}:${memberId}`
+const keyOf = (tripId: string, memberId: number) => `naneozim:lastHost:${tripId}:${memberId}`
 
-function read(tripId: number, memberId: number): string | null {
+function read(tripId: string, memberId: number): string | null {
   try {
     return localStorage.getItem(keyOf(tripId, memberId))
   } catch {
@@ -12,7 +12,7 @@ function read(tripId: number, memberId: number): string | null {
   }
 }
 
-function write(tripId: number, memberId: number, hostId: number) {
+function write(tripId: string, memberId: number, hostId: number) {
   try {
     localStorage.setItem(keyOf(tripId, memberId), String(hostId))
   } catch {
@@ -28,7 +28,7 @@ function write(tripId: number, memberId: number, hostId: number) {
  */
 export function useNewHost(home: Ref<TripHome | null>) {
   const newHostId = ref<number | null>(null)
-  let shownTripId: number | null = null
+  let shownTripId: string | null = null
   watch(
     () => {
       const current = home.value
@@ -39,7 +39,7 @@ export function useNewHost(home: Ref<TripHome | null>) {
     },
     (seen) => {
       if (!seen) return
-      // 다른 방으로 옮기면 앞 방의 새 방장을 지운다. 옮기는 동안 홈은 잠시 null이라 방 번호를 따로 둔다.
+      // 다른 방으로 옮기면 앞 방의 새 방장을 지운다. 옮기는 동안 홈은 잠시 null이라 방 ID를 따로 둔다.
       if (shownTripId !== seen.tripId) newHostId.value = null
       shownTripId = seen.tripId
       const remembered = read(seen.tripId, seen.memberId)

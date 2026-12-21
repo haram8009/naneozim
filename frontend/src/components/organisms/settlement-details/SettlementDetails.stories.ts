@@ -3,7 +3,7 @@ import { mockTripHome } from '@/mocks/handlers'
 import { mockSettlement } from '@/mocks/settlement'
 import SettlementDetails from './SettlementDetails.vue'
 
-const members = mockTripHome(42).members
+const members = mockTripHome('tokyoTrip_42').members
 
 const meta = {
   title: 'Organisms/SettlementDetails',

@@ -4,7 +4,7 @@ import TransferList from '@/components/organisms/transfer-list/TransferList.vue'
 import { mockTripHome } from '@/mocks/handlers'
 import { mockSettlement } from '@/mocks/settlement'
 
-const members = mockTripHome(42).members
+const members = mockTripHome('tokyoTrip_42').members
 
 /** 줄마다 화면 읽기 프로그램이 읽는 글자. 아바타 첫 글자(aria-hidden)는 빼고 띄어쓰기는 무시한다. */
 function labels(wrapper: VueWrapper) {

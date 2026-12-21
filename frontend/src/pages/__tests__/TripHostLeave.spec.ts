@@ -24,7 +24,7 @@ afterEach(() => {
 
 let router: ReturnType<typeof createAppRouter>
 
-async function open(path = '/trips/42/manage') {
+async function open(path = '/trips/tokyoTrip_42/manage') {
   router = createAppRouter(createMemoryHistory())
   wrapper = mount(App, { global: { plugins: [createPinia(), router] }, attachTo: document.body })
   await router.push(path)
@@ -35,14 +35,14 @@ async function open(path = '/trips/42/manage') {
 
 /** 하람(2)이 보는 홈. 방장은 시온(1) 그대로다. */
 function asMember() {
-  const home: TripHome = mockTripHome(42)
+  const home: TripHome = mockTripHome('tokyoTrip_42')
   home.me = { memberId: 2, isHost: false }
   return home
 }
 
 /** 시온 혼자 남은 방. */
 function alone() {
-  const home: TripHome = mockTripHome(42)
+  const home: TripHome = mockTripHome('tokyoTrip_42')
   home.members = home.members.slice(0, 1)
   return home
 }
@@ -138,7 +138,7 @@ describe('여행방 관리 · 넘기기와 나가기 줄', () => {
 
 describe('방장 넘기기', () => {
   it('나 아닌 멤버를 고르기 전에는 넘길 수 없다', async () => {
-    const w = await open('/trips/42/manage/host')
+    const w = await open('/trips/tokyoTrip_42/manage/host')
     expect(w.get('h1').text()).toBe('방장 넘기기')
     expect(w.text()).toContain(
       '넘기면 나는 일반 멤버가 돼요. 여행 정보 수정과 멤버 내보내기를 할 수 없어요.',
@@ -153,7 +153,7 @@ describe('방장 넘기기', () => {
 
   it('NT85 고른 멤버에게 한 번 묻고 넘긴 뒤 토스트를 띄우고 홈으로 간다', async () => {
     const sent = recordTransfer()
-    const w = await open('/trips/42/manage/host')
+    const w = await open('/trips/tokyoTrip_42/manage/host')
     await choose(w.get('main'), '하람')
     await button(w, '방장 넘기기').trigger('click')
     expect(dialog(w).get('h2').text()).toBe('하람 님에게 방장을 넘길까요?')
@@ -169,7 +169,7 @@ describe('방장 넘기기', () => {
 
   it('취소하면 보내지 않고 닫는다', async () => {
     const sent = recordTransfer()
-    const w = await open('/trips/42/manage/host')
+    const w = await open('/trips/tokyoTrip_42/manage/host')
     await choose(w.get('main'), '민지')
     await button(w, '방장 넘기기').trigger('click')
     await button(dialog(w), '취소').trigger('click')
@@ -184,7 +184,7 @@ describe('방장 넘기기', () => {
     'NT85 이미 방장이 아니거나 고른 멤버가 나갔으면(%i) 서버 문구를 띄우고 관리 화면으로 간다',
     async (status, code, message) => {
       recordTransfer(status, { code, message })
-      const w = await open('/trips/42/manage/host')
+      const w = await open('/trips/tokyoTrip_42/manage/host')
       await choose(w.get('main'), '하람')
       await button(w, '방장 넘기기').trigger('click')
       await button(dialog(w), '넘기기').trigger('click')
@@ -196,7 +196,7 @@ describe('방장 넘기기', () => {
 
   it('NT82 넘기는 사이 방이 없어졌으면(404 TRIP_NOT_FOUND) 서버 문구를 띄우고 사이트 입구로 간다', async () => {
     recordTransfer(404, { code: 'TRIP_NOT_FOUND', message: '여행방을 찾을 수 없어요.' })
-    const w = await open('/trips/42/manage/host')
+    const w = await open('/trips/tokyoTrip_42/manage/host')
     await choose(w.get('main'), '하람')
     await button(w, '방장 넘기기').trigger('click')
     await button(dialog(w), '넘기기').trigger('click')
@@ -207,22 +207,22 @@ describe('방장 넘기기', () => {
 
   it('로그인이 풀렸으면(401) 이 화면 주소를 들고 로그인으로 보낸다', async () => {
     recordTransfer(401, { code: 'UNAUTHENTICATED', message: '다시 로그인해 주세요.' })
-    const w = await open('/trips/42/manage/host')
+    const w = await open('/trips/tokyoTrip_42/manage/host')
     await choose(w.get('main'), '하람')
     await button(w, '방장 넘기기').trigger('click')
     await button(dialog(w), '넘기기').trigger('click')
     await flushPromises()
-    expect(goToLogin).toHaveBeenCalledWith('/trips/42/manage/host')
+    expect(goToLogin).toHaveBeenCalledWith('/trips/tokyoTrip_42/manage/host')
   })
 
   it('넘길 멤버가 없으면 관리 화면으로 보낸다', async () => {
     homes(alone())
-    await open('/trips/42/manage/host')
+    await open('/trips/tokyoTrip_42/manage/host')
     await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('trip-manage'))
   })
 
   it('후보 묶음의 이름은 짧은 제목이고 안내 문장은 설명으로 붙는다', async () => {
-    const w = await open('/trips/42/manage/host')
+    const w = await open('/trips/tokyoTrip_42/manage/host')
     const group = w.get('[role="radiogroup"]')
     expect(document.getElementById(group.attributes('aria-labelledby')!)?.textContent?.trim()).toBe(
       '다음 방장',
@@ -234,7 +234,7 @@ describe('방장 넘기기', () => {
 
   it('방장이 아닌 사람이 주소로 열면 관리 화면으로 보낸다', async () => {
     homes(asMember())
-    await open('/trips/42/manage/host')
+    await open('/trips/tokyoTrip_42/manage/host')
     await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('trip-manage'))
   })
 })
@@ -308,7 +308,7 @@ describe('방 나가기', () => {
 
   it('고른 다음 방장이 먼저 나갔으면(400) 서버 문구를 띄우고 시트를 닫은 뒤 다시 불러온다', async () => {
     recordLeave(400, { code: 'INVALID_INPUT', message: '나가지 않은 다른 멤버를 골라 주세요.' })
-    const calls = homes(mockTripHome(42))
+    const calls = homes(mockTripHome('tokyoTrip_42'))
     const w = await open()
     await button(w.get('main'), '방 나가기').trigger('click')
     await choose(dialog(w), '민지')
@@ -371,7 +371,7 @@ describe('나가기·넘기기 중 화면', () => {
 
   it('넘기기가 끝나고 홈으로 옮기는 동안 넘기기 버튼을 다시 누를 수 없다', async () => {
     const sent = recordTransfer()
-    const w = await open('/trips/42/manage/host')
+    const w = await open('/trips/tokyoTrip_42/manage/host')
     let release!: () => void
     router.beforeEach(() => new Promise<void>((resolve) => (release = resolve)))
     await choose(w.get('main'), '하람')
@@ -386,9 +386,9 @@ describe('나가기·넘기기 중 화면', () => {
 
   it('고른 다음 방장이 다시 불러온 목록에서 빠지면 다시 고르게 한다', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
-    const withoutMinji: TripHome = mockTripHome(42)
+    const withoutMinji: TripHome = mockTripHome('tokyoTrip_42')
     withoutMinji.members = withoutMinji.members.filter((m) => m.memberId !== 3)
-    homes(mockTripHome(42), withoutMinji)
+    homes(mockTripHome('tokyoTrip_42'), withoutMinji)
     const w = await open()
     await button(w.get('main'), '방 나가기').trigger('click')
     await choose(dialog(w), '민지')
@@ -400,7 +400,7 @@ describe('나가기·넘기기 중 화면', () => {
   })
 
   it('방장 넘기기 확인을 취소하면 방장 넘기기 버튼으로 포커스를 돌려준다', async () => {
-    const w = await open('/trips/42/manage/host')
+    const w = await open('/trips/tokyoTrip_42/manage/host')
     await choose(w.get('main'), '하람')
     await button(w, '방장 넘기기').trigger('click')
     await button(dialog(w), '취소').trigger('click')

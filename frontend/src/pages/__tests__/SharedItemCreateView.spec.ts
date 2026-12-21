@@ -22,7 +22,7 @@ afterEach(() => {
   vi.mocked(goToLogin).mockClear()
 })
 
-async function open(path = '/trips/42/shared-items/new') {
+async function open(path = '/trips/tokyoTrip_42/shared-items/new') {
   const router = createAppRouter(createMemoryHistory())
   wrapper = mount(App, { global: { plugins: [createPinia(), router] }, attachTo: document.body })
   await router.push(path)
@@ -65,7 +65,7 @@ function capturePost() {
   server.use(
     http.post('*/api/trips/:tripId/items', async ({ request }) => {
       bodies.push((await request.json()) as CreateItemRequest)
-      return HttpResponse.json(mockTripHome(42).sharedItems[0]!, { status: 201 })
+      return HttpResponse.json(mockTripHome('tokyoTrip_42').sharedItems[0]!, { status: 201 })
     }),
   )
   return bodies
@@ -79,10 +79,10 @@ function createFails(status: number, code: ErrorCode, message: string) {
 
 describe('공용 짐 추가', () => {
   it('홈의 추가를 누르면 빈 공용 짐 추가 화면이 열린다', async () => {
-    const { router, wrapper } = await open('/trips/42')
+    const { router, wrapper } = await open('/trips/tokyoTrip_42')
     await wrapper.get('a[aria-label="공용 짐 추가"]').trigger('click')
     await vi.waitFor(() =>
-      expect(router.currentRoute.value.fullPath).toBe('/trips/42/shared-items/new'),
+      expect(router.currentRoute.value.fullPath).toBe('/trips/tokyoTrip_42/shared-items/new'),
     )
     await flushPromises()
     expect(wrapper.get('h1').text()).toBe('공용 짐 추가')
@@ -110,7 +110,7 @@ describe('공용 짐 추가', () => {
     await button(wrapper, '공용 짐 추가').trigger('click')
     await flushPromises()
     expect(bodies).toEqual([{ category: 'SHARED', name: '전기포트' }])
-    expect(router.currentRoute.value.fullPath).toBe('/trips/42')
+    expect(router.currentRoute.value.fullPath).toBe('/trips/tokyoTrip_42')
   })
 
   it('준비 방법은 이미 있어요로 열고, 새로 사야 해요를 고르면 안내를 보이고 표시를 함께 보낸다', async () => {
@@ -194,7 +194,7 @@ describe('공용 짐 추가', () => {
     await flushPromises()
     expect(wrapper.get('[role="status"]').text()).toBe('입력값을 확인해 주세요.')
     expect(field(wrapper, '무엇을 가져가나요?').element.value).toBe('전기포트')
-    expect(router.currentRoute.value.fullPath).toBe('/trips/42/shared-items/new')
+    expect(router.currentRoute.value.fullPath).toBe('/trips/tokyoTrip_42/shared-items/new')
   })
 
   it('로그인이 끊겼으면 이 화면으로 돌아오게 로그인으로 보낸다', async () => {
@@ -203,7 +203,7 @@ describe('공용 짐 추가', () => {
     await field(wrapper, '무엇을 가져가나요?').setValue('전기포트')
     await button(wrapper, '공용 짐 추가').trigger('click')
     await flushPromises()
-    expect(goToLogin).toHaveBeenCalledWith('/trips/42/shared-items/new')
+    expect(goToLogin).toHaveBeenCalledWith('/trips/tokyoTrip_42/shared-items/new')
   })
 
   it('NT08 보내는 사이 방에서 나가졌으면 토스트를 띄우고 사이트 입구로 보낸다', async () => {
@@ -237,7 +237,7 @@ describe('공용 짐 추가', () => {
     await wrapper.get('a[aria-label="뒤로"]').trigger('click')
     await flushPromises()
     expect(bodies).toEqual([])
-    expect(router.currentRoute.value.fullPath).toBe('/trips/42')
+    expect(router.currentRoute.value.fullPath).toBe('/trips/tokyoTrip_42')
   })
 })
 

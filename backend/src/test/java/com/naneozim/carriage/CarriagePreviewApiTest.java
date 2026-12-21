@@ -1,5 +1,6 @@
 package com.naneozim.carriage;
 
+import static com.naneozim.support.TripFixtures.publicId;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -98,7 +99,7 @@ class CarriagePreviewApiTest {
   @Test
   void 항공편_없음이면_검사하지_않는다() throws Exception {
     mvc.perform(
-            put("/trips/{t}/me/baggage", trip)
+            put("/trips/{t}/me/baggage", publicId(trip))
                 .cookie(haram)
                 .with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
@@ -114,23 +115,26 @@ class CarriagePreviewApiTest {
   void 미리보기는_멤버가_아니면_404_로그인이_없으면_401이다() throws Exception {
     long other = new TripFixtures(jdbc).trip();
     mvc.perform(
-            get("/trips/{t}/me/carriage-preview", other).param("name", "칼").cookie(minjiSession))
+            get("/trips/{t}/me/carriage-preview", publicId(other))
+                .param("name", "칼")
+                .cookie(minjiSession))
         .andExpect(status().isNotFound())
         .andExpect(jsonPath("$.code").value("TRIP_NOT_FOUND"));
-    mvc.perform(get("/trips/{t}/me/carriage-preview", trip).param("name", "칼"))
+    mvc.perform(get("/trips/{t}/me/carriage-preview", publicId(trip)).param("name", "칼"))
         .andExpect(status().isUnauthorized());
   }
 
   @Test
   void 이름이_없거나_비었거나_수량이_숫자가_아니면_400이다() throws Exception {
-    mvc.perform(get("/trips/{t}/me/carriage-preview", trip).cookie(haram))
-        .andExpect(status().isBadRequest())
-        .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
-    mvc.perform(get("/trips/{t}/me/carriage-preview", trip).cookie(haram).param("name", " "))
+    mvc.perform(get("/trips/{t}/me/carriage-preview", publicId(trip)).cookie(haram))
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
     mvc.perform(
-            get("/trips/{t}/me/carriage-preview", trip)
+            get("/trips/{t}/me/carriage-preview", publicId(trip)).cookie(haram).param("name", " "))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+    mvc.perform(
+            get("/trips/{t}/me/carriage-preview", publicId(trip))
                 .cookie(haram)
                 .param("name", "칼")
                 .param("quantity", "많이"))
@@ -141,7 +145,7 @@ class CarriagePreviewApiTest {
   private long create(String name, int quantity, String location) throws Exception {
     String body =
         mvc.perform(
-                post("/trips/{t}/items", trip)
+                post("/trips/{t}/items", publicId(trip))
                     .cookie(haram)
                     .with(csrf())
                     .contentType(MediaType.APPLICATION_JSON)
@@ -157,7 +161,7 @@ class CarriagePreviewApiTest {
 
   private ResultActions preview(String name, int quantity, Long excludeItemId) throws Exception {
     var request =
-        get("/trips/{t}/me/carriage-preview", trip)
+        get("/trips/{t}/me/carriage-preview", publicId(trip))
             .cookie(haram)
             .param("name", name)
             .param("quantity", String.valueOf(quantity));

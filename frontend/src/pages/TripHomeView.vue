@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, useTemplateRef } from 'vue'
+import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { ApiError, api, call } from '@/api/client'
 import type { components } from '@/api/schema'
@@ -39,7 +39,7 @@ type Item = components['schemas']['ItemResponse']
 const route = useRoute()
 const toast = useToastStore()
 const handleError = useTripErrorHandler()
-const tripId = computed(() => Number(route.params.tripId))
+const tripId = computed(() => String(route.params.tripId))
 const { home, reload } = useTripHome(tripId, { recordVisit: true, poll: true })
 const { shown, toggle } = useItemCheck(tripId, reload)
 const newHostId = useNewHost(home)
@@ -55,17 +55,15 @@ if (router.options.history.state.pickInitialItems) {
   void router.replace({ path: route.fullPath, state: { pickInitialItems: false }, force: true })
 }
 const pageTitle = useTemplateRef('page-title')
-/** 저절로 뜬 시트라 돌아갈 버튼이 없다. 닫히면 화면 제목으로 포커스를 돌려준다. */
-function afterInitial() {
-  if (!initial.open.value) void nextTick(() => pageTitle.value?.focus())
-}
+/** 저절로 뜬 시트라 돌아갈 버튼이 없다. 닫히면(다른 방으로 옮겨 닫혀도) 화면 제목으로 포커스를 돌려준다. */
+watch(initial.open, (now) => {
+  if (!now) void nextTick(() => pageTitle.value?.focus())
+})
 function closeInitial() {
   initial.close()
-  afterInitial()
 }
 async function chooseInitial(catalogItemIds: number[]) {
   if (await initial.choose(catalogItemIds)) void reload()
-  afterInitial()
 }
 
 function invite() {

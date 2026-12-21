@@ -1,5 +1,6 @@
 package com.naneozim.item;
 
+import static com.naneozim.support.TripFixtures.publicId;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -221,7 +222,7 @@ class ItemUpdateApiTest {
   void 로그인하지_않으면_401_멤버가_아니면_404다() throws Exception {
     long id = create(kakaoHaram, "{\"category\":\"SHARED\",\"name\":\"멀티탭\"}");
     mvc.perform(
-            patch("/trips/{t}/items/{id}", trip, id)
+            patch("/trips/{t}/items/{id}", publicId(trip), id)
                 .with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"version\":0}"))
@@ -254,7 +255,7 @@ class ItemUpdateApiTest {
                 () -> {
                   start.await();
                   return mvc.perform(
-                          patch("/trips/{t}/items/{id}", trip, id)
+                          patch("/trips/{t}/items/{id}", publicId(trip), id)
                               .cookie(login)
                               .with(csrf())
                               .contentType(MediaType.APPLICATION_JSON)
@@ -312,7 +313,7 @@ class ItemUpdateApiTest {
           pool.submit(
               () ->
                   mvc.perform(
-                          patch("/trips/{t}/items/{id}", trip, id)
+                          patch("/trips/{t}/items/{id}", publicId(trip), id)
                               .cookie(haramLogin)
                               .with(csrf())
                               .contentType(MediaType.APPLICATION_JSON)
@@ -359,7 +360,7 @@ class ItemUpdateApiTest {
   private long create(long kakaoUserId, String body) throws Exception {
     String json =
         mvc.perform(
-                post("/trips/{t}/items", trip)
+                post("/trips/{t}/items", publicId(trip))
                     .cookie(Sessions.login(mvc, kakaoUserId))
                     .with(csrf())
                     .contentType(MediaType.APPLICATION_JSON)
@@ -373,7 +374,7 @@ class ItemUpdateApiTest {
 
   private ResultActions update(long kakaoUserId, long id, String body) throws Exception {
     return mvc.perform(
-        patch("/trips/{t}/items/{id}", trip, id)
+        patch("/trips/{t}/items/{id}", publicId(trip), id)
             .cookie(Sessions.login(mvc, kakaoUserId))
             .with(csrf())
             .contentType(MediaType.APPLICATION_JSON)

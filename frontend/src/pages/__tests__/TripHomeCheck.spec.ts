@@ -57,7 +57,7 @@ function checkFails(status: number, body: ErrorResponse | ItemConflictResponse) 
 
 /** 다른 멤버(memberId 2)가 가져가기로 한 멀티탭. */
 function takenByOther() {
-  const item = mockTripHome(42).sharedItems[0]!
+  const item = mockTripHome('tokyoTrip_42').sharedItems[0]!
   return { ...item, assigneeMemberId: 2, version: item.version + 1 }
 }
 
@@ -71,8 +71,8 @@ function countGets(url: string, first: unknown, next = first) {
 describe('홈 공용 짐 체크', () => {
   it('아직 미정인 공용 짐을 체크하면 version과 함께 보내고 홈을 다시 부른다', async () => {
     const bodies = captureCheck()
-    const gets = countGets('*/api/trips/:tripId', mockTripHome(42))
-    const w = await open('/trips/42')
+    const gets = countGets('*/api/trips/:tripId', mockTripHome('tokyoTrip_42'))
+    const w = await open('/trips/tokyoTrip_42')
 
     await box(w, '멀티탭').setValue(true)
     await vi.waitFor(() => expect(gets.count).toBe(2))
@@ -80,14 +80,14 @@ describe('홈 공용 짐 체크', () => {
   })
 
   it('내가 가져가는 짐은 체크 상자가 있고, 다른 멤버가 가져가는 짐은 없다', async () => {
-    const w = await open('/trips/42')
+    const w = await open('/trips/tokyoTrip_42')
     expect(box(w, '110V 어댑터').exists()).toBe(true)
     expect(box(w, '헤어드라이어').exists()).toBe(false)
   })
 
   it('미정인 공용 짐을 체크하면 응답 전에도 가져갈 사람이 나로 보인다', async () => {
     captureCheck(new Promise(() => {}))
-    const w = await open('/trips/42')
+    const w = await open('/trips/tokyoTrip_42')
     // 챙긴 짐은 접혀 있어 펼쳐 둔다.
     await w.get('button[aria-expanded="false"]').trigger('click')
 
@@ -98,7 +98,7 @@ describe('홈 공용 짐 체크', () => {
 
   it('체크하다 실패하면 토스트를 띄우고 상자와 머리글 챙김 수를 되돌린다', async () => {
     checkFails(500, { code: 'INTERNAL_ERROR', message: '잠시 후 다시 시도해 주세요.' })
-    const w = await open('/trips/42')
+    const w = await open('/trips/tokyoTrip_42')
 
     await box(w, '멀티탭').setValue(true)
     await vi.waitFor(() =>
@@ -112,7 +112,7 @@ describe('홈 공용 짐 체크', () => {
 
   it('체크하면 머리글 챙김 수가 바로 는다', async () => {
     captureCheck(new Promise(() => {}))
-    const w = await open('/trips/42')
+    const w = await open('/trips/tokyoTrip_42')
     expect(w.text()).toContain('3/8 챙김')
 
     await box(w, '멀티탭').setValue(true)
@@ -122,7 +122,7 @@ describe('홈 공용 짐 체크', () => {
 
   it('체크한 줄이 접힌 챙긴 짐으로 들어가면 챙긴 짐 버튼에 포커스를 둔다', async () => {
     captureCheck(new Promise(() => {}))
-    const w = await open('/trips/42')
+    const w = await open('/trips/tokyoTrip_42')
 
     box(w, '멀티탭').element.focus()
     await box(w, '멀티탭').setValue(true)
@@ -133,8 +133,8 @@ describe('홈 공용 짐 체크', () => {
   it('체크 요청 중에 온 5초 새로고침이 누른 상자, 챙김 수, 가져갈 사람을 되돌리지 않는다', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
     captureCheck(new Promise(() => {}))
-    const gets = countGets('*/api/trips/:tripId', mockTripHome(42))
-    const w = await open('/trips/42')
+    const gets = countGets('*/api/trips/:tripId', mockTripHome('tokyoTrip_42'))
+    const w = await open('/trips/tokyoTrip_42')
     await w.get('button[aria-expanded="false"]').trigger('click')
 
     await box(w, '멀티탭').setValue(true)
@@ -149,10 +149,10 @@ describe('홈 공용 짐 체크', () => {
   it('체크하다 로그인이 풀렸으면(401) 로그인으로 간다', async () => {
     checkFails(401, { code: 'UNAUTHENTICATED', message: '로그인이 필요해요.' })
     vi.mocked(goToLogin).mockClear()
-    const w = await open('/trips/42')
+    const w = await open('/trips/tokyoTrip_42')
 
     await box(w, '멀티탭').setValue(true)
-    await vi.waitFor(() => expect(goToLogin).toHaveBeenCalledWith('/trips/42'))
+    await vi.waitFor(() => expect(goToLogin).toHaveBeenCalledWith('/trips/tokyoTrip_42'))
   })
 
   it.each([
@@ -179,11 +179,11 @@ describe('홈 공용 짐 체크', () => {
     '%s 토스트를 띄우고 홈을 다시 불러 그 줄의 상자를 없앤다',
     async (_name, status, body) => {
       checkFails(status, body)
-      const latest = mockTripHome(42)
+      const latest = mockTripHome('tokyoTrip_42')
       if (status === 404) latest.sharedItems.shift()
       else latest.sharedItems[0] = takenByOther()
-      const gets = countGets('*/api/trips/:tripId', mockTripHome(42), latest)
-      const w = await open('/trips/42')
+      const gets = countGets('*/api/trips/:tripId', mockTripHome('tokyoTrip_42'), latest)
+      const w = await open('/trips/tokyoTrip_42')
 
       await box(w, '멀티탭').setValue(true)
       await vi.waitFor(() => expect(w.get('[role="status"]').text()).toBe(body.message))

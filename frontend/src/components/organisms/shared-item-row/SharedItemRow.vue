@@ -22,7 +22,7 @@ export type SharedItemAssignee =
 const props = defineProps<{
   item: components['schemas']['ItemResponse']
   assignee: SharedItemAssignee
-  tripId: number
+  tripId: string
 }>()
 /** 시트가 닫히면 연 쪽이 `data-assign-item`으로 이 버튼을 다시 찾아 포커스를 돌려준다. */
 const emit = defineEmits<{ assign: []; check: [checked: boolean] }>()

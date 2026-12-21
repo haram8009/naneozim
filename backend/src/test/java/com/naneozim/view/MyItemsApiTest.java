@@ -1,5 +1,6 @@
 package com.naneozim.view;
 
+import static com.naneozim.support.TripFixtures.publicId;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.doAnswer;
@@ -71,14 +72,14 @@ class MyItemsApiTest {
         kakaoMinji, "{\"category\":\"SHARED\",\"name\":\"우산\",\"assigneeMemberId\":" + minji + "}");
     create(kakaoMinji, "{\"category\":\"SHARED\",\"name\":\"드라이기\"}");
     mvc.perform(
-            post("/trips/{t}/items/{id}/check", trip, required)
+            post("/trips/{t}/items/{id}/check", publicId(trip), required)
                 .cookie(Sessions.login(mvc, kakaoMinji))
                 .with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"checked\":true}"))
         .andExpect(status().isOk());
 
-    mvc.perform(get("/trips/{t}/me/items", trip).cookie(Sessions.login(mvc, kakaoHaram)))
+    mvc.perform(get("/trips/{t}/me/items", publicId(trip)).cookie(Sessions.login(mvc, kakaoHaram)))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.items.length()").value(3))
         .andExpect(
@@ -107,7 +108,7 @@ class MyItemsApiTest {
             """);
     Cookie session = Sessions.login(mvc, kakaoHaram);
     mvc.perform(
-            put("/trips/{t}/me/baggage", trip)
+            put("/trips/{t}/me/baggage", publicId(trip))
                 .cookie(session)
                 .with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
@@ -115,7 +116,7 @@ class MyItemsApiTest {
                     "{\"noFlight\":false,\"cabinAllowanceG\":7000,\"checkedAllowanceG\":15000}"))
         .andExpect(status().isOk());
     String confirmation =
-        mvc.perform(post("/trips/{t}/me/confirmation", trip).cookie(session).with(csrf()))
+        mvc.perform(post("/trips/{t}/me/confirmation", publicId(trip)).cookie(session).with(csrf()))
             .andExpect(status().isOk())
             .andReturn()
             .getResponse()
@@ -140,10 +141,11 @@ class MyItemsApiTest {
     ExecutorService reader = Executors.newSingleThreadExecutor();
     try {
       Future<ResultActions> inFlight =
-          reader.submit(() -> mvc.perform(get("/trips/{t}/me/items", trip).cookie(session)));
+          reader.submit(
+              () -> mvc.perform(get("/trips/{t}/me/items", publicId(trip)).cookie(session)));
       assertThat(listed.await(10, TimeUnit.SECONDS)).as("내 짐 목록 조회").isTrue();
       mvc.perform(
-              patch("/trips/{t}/items/{id}", trip, item)
+              patch("/trips/{t}/items/{id}", publicId(trip), item)
                   .cookie(session)
                   .with(csrf())
                   .contentType(MediaType.APPLICATION_JSON)
@@ -158,7 +160,7 @@ class MyItemsApiTest {
           .andExpect(jsonPath("$.items[0].carriage.CABIN.result").value("LIMITED"))
           .andExpect(jsonPath("$.bag.cabinTotalG").value(500))
           .andExpect(jsonPath("$.confirmedAt").value(confirmedAt));
-      mvc.perform(get("/trips/{t}/me/items", trip).cookie(session))
+      mvc.perform(get("/trips/{t}/me/items", publicId(trip)).cookie(session))
           .andExpect(status().isOk())
           .andExpect(jsonPath("$.items[0].item.weightG").value(800))
           .andExpect(jsonPath("$.items[0].carriage.CABIN.result").value("FORBIDDEN"))
@@ -172,7 +174,7 @@ class MyItemsApiTest {
 
   @Test
   void 짐이_없으면_빈_목록이다() throws Exception {
-    mvc.perform(get("/trips/{t}/me/items", trip).cookie(Sessions.login(mvc, kakaoHaram)))
+    mvc.perform(get("/trips/{t}/me/items", publicId(trip)).cookie(Sessions.login(mvc, kakaoHaram)))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.items").isEmpty());
   }
@@ -182,16 +184,16 @@ class MyItemsApiTest {
     long stranger = kakaoHaram + 5;
     new TripFixtures(jdbc).user(stranger);
 
-    mvc.perform(get("/trips/{t}/me/items", trip).cookie(Sessions.login(mvc, stranger)))
+    mvc.perform(get("/trips/{t}/me/items", publicId(trip)).cookie(Sessions.login(mvc, stranger)))
         .andExpect(status().isNotFound())
         .andExpect(jsonPath("$.code").value("TRIP_NOT_FOUND"));
-    mvc.perform(get("/trips/{t}/me/items", trip)).andExpect(status().isUnauthorized());
+    mvc.perform(get("/trips/{t}/me/items", publicId(trip))).andExpect(status().isUnauthorized());
   }
 
   private long create(long kakaoUserId, String body) throws Exception {
     String json =
         mvc.perform(
-                post("/trips/{t}/items", trip)
+                post("/trips/{t}/items", publicId(trip))
                     .cookie(Sessions.login(mvc, kakaoUserId))
                     .with(csrf())
                     .contentType(MediaType.APPLICATION_JSON)

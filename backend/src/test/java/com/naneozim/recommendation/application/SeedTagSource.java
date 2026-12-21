@@ -31,7 +31,7 @@ final class SeedTagSource {
     CallRateLimiter unlimited =
         new CallRateLimiter() {
           @Override
-          boolean tryAcquire(long userId) {
+          boolean tryAcquire(String purpose, long userId) {
             return true;
           }
         };

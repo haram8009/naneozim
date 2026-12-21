@@ -26,7 +26,7 @@ const route = useRoute()
 const router = useRouter()
 const handleError = useTripErrorHandler()
 
-const tripId = computed(() => Number(route.params.tripId))
+const tripId = computed(() => String(route.params.tripId))
 // 넣기 전에 멤버인지 확인한다. 아니면 토스트와 사이트 입구로(log 12/10 '없는 여행방').
 // 멤버와 맡은 공용 짐 수도 이 응답으로 센다.
 const { home } = useTripHome(tripId)

@@ -18,7 +18,7 @@ const route = useRoute()
 const router = useRouter()
 const handleError = useTripErrorHandler()
 
-const tripId = computed(() => Number(route.params.tripId))
+const tripId = computed(() => String(route.params.tripId))
 const { myItems } = useMyItems(tripId)
 
 const form = ref<BaggageFormValue | null>(null)

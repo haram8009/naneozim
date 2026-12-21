@@ -24,7 +24,6 @@ const DRAFT_KEY = 'naneozim:trip-create-draft'
 
 let wrapper: VueWrapper | undefined
 beforeEach(() => {
-  vi.stubEnv('VITE_INITIAL_ITEMS', 'true')
   vi.useFakeTimers({ toFake: ['Date'] })
   setToday('2026-12-03')
 })
@@ -102,7 +101,8 @@ async function fill(w: VueWrapper) {
 }
 
 function capturePost(
-  respond = () => HttpResponse.json({ tripId: 7 } satisfies CreateTripResponse, { status: 201 }),
+  respond = () =>
+    HttpResponse.json({ tripId: 'newTrip_0007' } satisfies CreateTripResponse, { status: 201 }),
 ) {
   const bodies: CreateTripRequest[] = []
   server.use(
@@ -131,20 +131,52 @@ async function startLogin() {
 }
 
 describe('여행방 만들기', () => {
-  it('추천 API 배포 전에는 제안을 요청하지 않고 기존 방식으로 방을 만든다', async () => {
-    vi.stubEnv('VITE_INITIAL_ITEMS', 'false')
+  it('다음을 누르면 방을 바로 만들지 않고 짐 제안을 불러온다', async () => {
     vi.stubEnv('VITE_API_MOCKING', 'false')
-    const suggestions = captureSuggestions(loginRequired)
+    const suggestions = captureSuggestions(() => HttpResponse.json(mockPackingSuggestion))
     const trips = capturePost()
     const { w } = await open()
     await fill(w)
-    await button(w, '여행방 만들기')!.trigger('click')
-    await vi.waitFor(() => expect(trips).toHaveLength(1))
-    expect(trips[0]).not.toHaveProperty('initialItems')
-    expect(suggestions).toHaveLength(0)
+    await submit(w).trigger('click')
+    await vi.waitFor(() => expect(suggestions).toHaveLength(1))
+    expect(trips).toHaveLength(0)
   })
 
-  it('처음에는 모든 칸이 비어 있고 만들기 버튼이 잠겨 있다', async () => {
+  it('제안을 불러오는 중 화면을 떠나면 늦게 온 401로 로그인하러 가거나 돌아오지 않는다', async () => {
+    captureSuggestions(async () => {
+      await delay(50)
+      return loginRequired()
+    })
+    const { router, w } = await open()
+    await fill(w)
+    await submit(w).trigger('click')
+    await router.push({ name: 'privacy' })
+    await flushPromises()
+    await new Promise((resolve) => setTimeout(resolve, 150))
+    await flushPromises()
+    expect(goToLogin).not.toHaveBeenCalled()
+    expect(router.currentRoute.value.name).toBe('privacy')
+  })
+
+  it('제안을 불러오는 중 화면을 떠나면 그 요청을 끊는다', async () => {
+    let signal: AbortSignal | undefined
+    server.use(
+      http.post('*/api/packing-suggestions', async ({ request }) => {
+        signal = request.signal
+        await delay(200)
+        return HttpResponse.json(mockPackingSuggestion)
+      }),
+    )
+    const { router, w } = await open()
+    await fill(w)
+    await submit(w).trigger('click')
+    await vi.waitFor(() => expect(signal).toBeDefined())
+    await router.push({ name: 'privacy' })
+    await flushPromises()
+    await vi.waitFor(() => expect(signal!.aborted).toBe(true))
+  })
+
+  it('처음에는 모든 칸이 비어 있고 다음 버튼이 잠겨 있다', async () => {
     const { w } = await open()
     expect(w.get('h1').text()).toBe('새 여행방')
     expect(w.find('a[aria-label="뒤로"]').exists()).toBe(false)
@@ -202,7 +234,7 @@ describe('여행방 만들기', () => {
         initialItems: { catalogItemIds: DEFAULT_IDS },
       },
     ])
-    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/trips/7'))
+    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/trips/newTrip_0007'))
   })
 
   it.each(['어디로 가나요?', '여행방에서 쓸 내 이름'])(
@@ -256,7 +288,9 @@ describe('여행방 만들기', () => {
       http.post('*/api/trips', async ({ request }) => {
         bodies.push((await request.json()) as CreateTripRequest)
         await delay(50)
-        return HttpResponse.json({ tripId: 7 } satisfies CreateTripResponse, { status: 201 })
+        return HttpResponse.json({ tripId: 'newTrip_0007' } satisfies CreateTripResponse, {
+          status: 201,
+        })
       }),
     )
     const { w } = await open()
@@ -320,7 +354,7 @@ describe('여행방 만들기', () => {
     await submit(w).trigger('click')
     await vi.waitFor(() => expect(confirm(w).attributes('disabled')).toBeUndefined())
     await confirm(w).trigger('click')
-    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/trips/7'))
+    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/trips/newTrip_0007'))
     expect(bodies).toEqual([
       {
         destination: '도쿄',
@@ -503,7 +537,7 @@ describe('여행방 만들기 · 처음 짐 고르기', () => {
     expect(w.text()).toContain('5/5 선택')
     expect(button(w, '기본 짐만 쓰기')).toBeUndefined()
     await confirm(w).trigger('click')
-    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/trips/7'))
+    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/trips/newTrip_0007'))
     expect(bodies[0]!.initialItems).toEqual({ catalogItemIds: DEFAULT_IDS })
   })
 
@@ -538,7 +572,7 @@ describe('여행방 만들기 · 처음 짐 고르기', () => {
     await submit(w).trigger('click')
     await vi.waitFor(() => expect(w.get('h2').text()).toBe('추천 짐을 불러오지 못했어요'))
     await button(w, '기본 짐 목록으로 진행하기')!.trigger('click')
-    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/trips/7'))
+    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/trips/newTrip_0007'))
     expect(bodies[0]!.initialItems).toBeUndefined()
   })
 
@@ -587,7 +621,7 @@ describe('여행방 만들기 · 처음 짐 고르기', () => {
       await submit(w).trigger('click')
       await vi.waitFor(() => expect(w.get('h2').text()).toBe('추천 짐을 불러오지 못했어요'))
       await button(w, '기본 짐 목록으로 진행하기')!.trigger('click')
-      await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/trips/7'))
+      await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/trips/newTrip_0007'))
       expect(bodies[0]!.initialItems).toBeUndefined()
     },
   )
