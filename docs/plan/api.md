@@ -161,7 +161,7 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 | `GET /trips/{t}/expenses` | 멤버 | → `items: [{ id, title, amountWon, payerMemberId, shareCount, itemId, registeredByMemberId }]`(최근 것부터), `tripAmountWon`, `settlement { members: [{ memberId, paidWon, owedWon, balanceWon }], transfers: [{ fromMemberId, toMemberId, amountWon }] } \| null` | 404 | | S11, S13 |
 | `POST /trips/{t}/expenses` | 멤버 | 헤더 `Idempotency-Key: <uuid>`, `{ title, amountWon, payerMemberId, shareMemberIds, itemId?, itemVersion? }` → 201 `Expense`. 같은 키면 처음 만든 지출을 200으로 | 400 `INVALID_INPUT`, `itemId` 오류(담당·구매) | 멱등키 UNIQUE | S11, S21 |
 | `GET /trips/{t}/expenses/{id}` | 멤버 | → `Expense { id, title, amountWon, payerMemberId, shareMemberIds, itemId, itemName, registeredByMemberId, canEdit, version }` | 404 `EXPENSE_NOT_FOUND` | | S12 |
-| `PATCH /trips/{t}/expenses/{id}` | 등록자, 방장 | `{ version, title?, amountWon?, payerMemberId?, shareMemberIds? }` → 200 `Expense`. `itemId`는 바꾸지 않는다 | 403 `FORBIDDEN`, 409 `EXPENSE_VERSION_CONFLICT`(+`latest`) | `expense.version` | S12 |
+| `PATCH /trips/{t}/expenses/{id}` | 등록자, 방장 | `{ version, title?, amountWon?, payerMemberId?, shareMemberIds? }` → 200 `Expense`. `itemId`는 바꾸지 않는다 | 400 `INVALID_INPUT`, 403 `FORBIDDEN`, 409 `EXPENSE_VERSION_CONFLICT`(+`latest`) | `expense.version` | S12 |
 | `DELETE /trips/{t}/expenses/{id}` | 등록자, 방장 | → 204. 구매 지출이면 짐은 '새로 사야 해요'로 남는다 | 403 `FORBIDDEN` | | S12, S21 |
 | 홈 (덧붙임) | 멤버 | `tripAmountWon` | | | S3, S11 |
 

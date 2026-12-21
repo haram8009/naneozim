@@ -222,6 +222,7 @@ class ExpenseEditApiTest {
   }
 
   @Test
+  @DisplayName("NT94 다른 사람이 먼저 나간 멤버를 뺐으면 예전 version으로 남겨 보낸 쪽은 409다")
   void 나간_멤버를_다른_사람이_먼저_뺐으면_오래된_version은_409다() throws Exception {
     long id = create(kakaoHaram, body("숙소", 90_000, haram, haram, minji, junho));
     leave(junho);
@@ -244,6 +245,49 @@ class ExpenseEditApiTest {
         .andExpect(status().isConflict())
         .andExpect(jsonPath("$.code").value("EXPENSE_VERSION_CONFLICT"))
         .andExpect(jsonPath("$.latest.shareMemberIds.length()").value(2));
+  }
+
+  @Test
+  void 나간_멤버_빼기와_남기기를_동시에_보내면_한_쪽은_409이고_400은_없다() throws Exception {
+    int rounds = 10;
+    List<Long> ids = new ArrayList<>();
+    for (int i = 0; i < rounds; i++) {
+      ids.add(create(kakaoMinji, body("숙소", 90_000, minji, haram, minji, junho)));
+    }
+    leave(junho);
+    long seoyeon = fixtures.member(trip, fixtures.user(kakaoHaram + 3), "서연", null);
+    Cookie host = Sessions.login(mvc, kakaoHaram);
+    Cookie registrar = Sessions.login(mvc, kakaoMinji);
+    String drop = "{\"version\":0,\"shareMemberIds\":[" + haram + "," + minji + "]}";
+    String keep =
+        "{\"version\":0,\"shareMemberIds\":["
+            + haram
+            + ","
+            + minji
+            + ","
+            + junho
+            + ","
+            + seoyeon
+            + "]}";
+    ExecutorService pool = Executors.newFixedThreadPool(2);
+    try {
+      for (long id : ids) {
+        CountDownLatch start = new CountDownLatch(1);
+        List<Future<Integer>> results =
+            List.of(
+                pool.submit(() -> patchAfter(start, registrar, id, drop)),
+                pool.submit(() -> patchAfter(start, host, id, keep)));
+        start.countDown();
+        List<Integer> statuses = new ArrayList<>();
+        for (Future<Integer> result : results) {
+          statuses.add(result.get(20, TimeUnit.SECONDS));
+        }
+
+        assertThat(statuses).containsExactlyInAnyOrder(200, 409);
+      }
+    } finally {
+      pool.shutdownNow();
+    }
   }
 
   @Test
@@ -354,6 +398,20 @@ class ExpenseEditApiTest {
         delete("/trips/{t}/expenses/{id}", trip, id)
             .cookie(Sessions.login(mvc, kakaoUserId))
             .with(csrf()));
+  }
+
+  private int patchAfter(CountDownLatch start, Cookie login, long id, String body)
+      throws Exception {
+    start.await();
+    return mvc.perform(
+            patch("/trips/{t}/expenses/{id}", trip, id)
+                .cookie(login)
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body))
+        .andReturn()
+        .getResponse()
+        .getStatus();
   }
 
   private void leave(long member) {
