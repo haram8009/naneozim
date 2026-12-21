@@ -3,6 +3,35 @@ import type { components } from '../api/schema'
 
 type Item = components['schemas']['ItemResponse']
 
+type SuggestedItem = components['schemas']['SuggestedItem']
+
+function suggested(
+  catalogItemId: number,
+  name: string,
+  category: SuggestedItem['category'],
+  recommended = false,
+  carriageCaution = false,
+): SuggestedItem {
+  return { catalogItemId, name, category, quantity: 1, recommended, carriageCaution }
+}
+
+/** 6월 오키나와(국제) 짐 제안(Figma 초기 짐 고르기 · 추천 있음 1314:5111). 분류별로 기본 짐, 추천 짐 순서. */
+export const mockPackingSuggestion = {
+  status: 'READY',
+  items: [
+    suggested(1, '상비약', 'SHARED'),
+    suggested(2, '멀티탭', 'SHARED'),
+    suggested(3, '물티슈', 'SHARED'),
+    suggested(4, '지퍼백', 'SHARED'),
+    suggested(5, '멀티 어댑터', 'SHARED'),
+    suggested(6, '모기 기피제', 'SHARED', true),
+    suggested(7, '돗자리', 'SHARED', true),
+    suggested(11, '여권', 'REQUIRED'),
+    suggested(12, '휴대폰 충전기', 'REQUIRED'),
+    suggested(13, '지갑', 'REQUIRED'),
+  ],
+} satisfies components['schemas']['PackingSuggestionResponse']
+
 export const mockMe = { lastTripId: null } satisfies components['schemas']['MeResponse']
 
 /** 공용 짐 한 줄. 쓰지 않는 필드는 null(api.md 짐). */
@@ -332,6 +361,8 @@ export const handlers = [
     }
     return HttpResponse.json({ ...mockInvitePreview, full: params.token === 'full' })
   }),
+  // 처음 짐 고르기: 언제나 6월 오키나와의 추천을 돌려준다(AI·T).
+  http.post('*/api/packing-suggestions', () => HttpResponse.json(mockPackingSuggestion)),
   // 여행방 만들기: 언제나 42번 방을 만든 것처럼 돌려준다. 그 홈은 아래 GET이 그린다.
   http.post('*/api/trips', () =>
     HttpResponse.json({ tripId: 42 } satisfies components['schemas']['CreateTripResponse'], {

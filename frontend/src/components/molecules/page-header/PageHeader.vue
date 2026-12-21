@@ -7,8 +7,9 @@ import AppIcon from '@/components/atoms/app-icon/AppIcon.vue'
 /**
  * 아래 탭이 없는 화면의 앱 바. 기본은 뒤로 + 제목(짐 추가·수정).
  * `close`면 닫기(X) + 가운데 제목이다(수하물 허용량 1122:7825).
+ * `center`면 뒤로 + 가운데 제목이다(초기 짐 고르기 · 방 만들기 1314:5111).
  */
-defineProps<{ title: string; back: RouteLocationRaw; close?: boolean }>()
+defineProps<{ title: string; back: RouteLocationRaw; close?: boolean; center?: boolean }>()
 </script>
 
 <template>
@@ -21,7 +22,7 @@ defineProps<{ title: string; back: RouteLocationRaw; close?: boolean }>()
       <AppIcon v-if="close" :src="x" class="size-6" />
       <AppIcon v-else :src="chevronRight" class="size-6 rotate-180" />
     </RouterLink>
-    <h1 v-if="close" class="absolute inset-x-14 text-center text-16 font-bold text-ink">
+    <h1 v-if="close || center" class="absolute inset-x-14 text-center text-16 font-bold text-ink">
       {{ title }}
     </h1>
     <h1 v-else class="text-20 font-bold text-ink">{{ title }}</h1>
