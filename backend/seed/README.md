@@ -5,7 +5,7 @@ AI·T 작업표 [T07](../../docs/plan/ai-packing-wbs.md)의 산출물이다. [�
 | 파일 | 내용 |
 |---|---|
 | `destination-tags.json` | 칸(여행지 × 출발 월)별 결과. 한 줄에 한 칸이다. 아래 두 파일은 이 파일에서 만든다 |
-| [`V14__destination_profile_seed.sql`](../src/main/resources/db/migration/V14__destination_profile_seed.sql) | `destination_profile`에 넣는 SEEDED 행(Flyway 마이그레이션). 별칭 키마다 한 행(30곳 × 12개월, 1,116행)이고 같은 키가 있으면 GENERATED 행도 덮는다. `reviewed_at`은 그 여행지의 검토일이다 |
+| [`V15__destination_profile_seed_v2.sql`](../src/main/resources/db/migration/V15__destination_profile_seed_v2.sql) | `destination_profile`에 넣는 태그 버전 2의 SEEDED 행(Flyway 마이그레이션, `DestinationSeedRun.SQL`). 버전 1은 V14가 넣었다. 별칭 키마다 한 행(30곳 × 12개월, 1,116행)이고 같은 키가 있으면 GENERATED 행도 덮는다. `reviewed_at`은 그 여행지의 검토일이다 |
 | `destination-reviews.json` | 여행지별 검토일(T08). 다시 만들어도 남는다 |
 | [`docs/plan/ai-destination-tags.md`](../../docs/plan/ai-destination-tags.md) | 사람이 여행지마다 12개월을 훑어 보는 검토 표(T08) |
 
