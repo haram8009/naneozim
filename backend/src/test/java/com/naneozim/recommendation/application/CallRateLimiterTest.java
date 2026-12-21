@@ -2,10 +2,14 @@ package com.naneozim.recommendation.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.naneozim.support.Concurrent;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.Collections;
+import java.util.List;
+import java.util.concurrent.Callable;
 import org.junit.jupiter.api.Test;
 
 // T05 계정당 분당 5회(ai-packing.md 6장)
@@ -20,6 +24,16 @@ class CallRateLimiterTest {
       assertThat(limiter.tryAcquire(1)).isTrue();
     }
     assertThat(limiter.tryAcquire(1)).isFalse();
+  }
+
+  @Test
+  void 같은_계정이_10번_동시에_불러도_5번만_된다() throws Exception {
+    List<Callable<Boolean>> requests =
+        Collections.nCopies(10, (Callable<Boolean>) () -> limiter.tryAcquire(1));
+
+    List<Boolean> results = Concurrent.atOnce(requests);
+
+    assertThat(results).filteredOn(ok -> ok).hasSize(5);
   }
 
   @Test
