@@ -4,9 +4,8 @@ import static com.naneozim.reference.domain.PackingTag.HOT;
 import static com.naneozim.reference.domain.PackingTag.WATER;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.naneozim.recommendation.application.DestinationSeeder.Answer;
 import com.naneozim.recommendation.application.DestinationSeeder.Run;
-import com.naneozim.recommendation.application.TagLookup.Failed;
-import com.naneozim.recommendation.application.TagLookup.Found;
 import com.naneozim.recommendation.infra.ModelFailure;
 import com.naneozim.trip.domain.Route;
 import java.time.Duration;
@@ -41,7 +40,7 @@ class DestinationSeederTest {
   @Test
   void 여행지마다_1월부터_12월까지_대표_이름으로_한_칸씩_순서대로_부르고_사이마다_쉰다() {
     Run run =
-        seeder((name, route, month) -> new Found(true, List.of(HOT)))
+        seeder((name, route, month) -> new Answer.Tags(true, List.of(HOT)))
             .run(List.of(OKINAWA, JEJU), List.of(), saved::add);
 
     assertThat(calls).hasSize(24);
@@ -65,7 +64,9 @@ class DestinationSeederTest {
     Run run =
         seeder(
                 (name, route, month) ->
-                    month == 3 ? new Failed(ModelFailure.TIMEOUT) : new Found(false, List.of()))
+                    month == 3
+                        ? new Answer.Failure(ModelFailure.TIMEOUT)
+                        : new Answer.Tags(false, List.of()))
             .run(List.of(JEJU), List.of(), saved::add);
 
     assertThat(run.calls()).isEqualTo(12);
@@ -86,7 +87,7 @@ class DestinationSeederTest {
     }
 
     Run run =
-        seeder((name, route, month) -> new Found(true, List.of(HOT)))
+        seeder((name, route, month) -> new Answer.Tags(true, List.of(HOT)))
             .run(List.of(JEJU, OKINAWA), previous, saved::add);
 
     assertThat(calls).hasSize(13);
@@ -103,8 +104,8 @@ class DestinationSeederTest {
         seeder(
                 (name, route, month) ->
                     month == 2
-                        ? new Failed(ModelFailure.TOO_MANY_REQUESTS)
-                        : new Found(true, List.of(HOT)))
+                        ? new Answer.Failure(ModelFailure.TOO_MANY_REQUESTS)
+                        : new Answer.Tags(true, List.of(HOT)))
             .run(List.of(JEJU, OKINAWA), List.of(), saved::add);
 
     assertThat(calls).hasSize(2);
@@ -114,7 +115,7 @@ class DestinationSeederTest {
 
     calls.clear();
     Run off =
-        seeder((name, route, month) -> new Failed(ModelFailure.OFF))
+        seeder((name, route, month) -> new Answer.Failure(ModelFailure.OFF))
             .run(List.of(JEJU), List.of(), saved::add);
     assertThat(calls).hasSize(1);
     assertThat(off.stoppedBy()).isEqualTo(ModelFailure.OFF);

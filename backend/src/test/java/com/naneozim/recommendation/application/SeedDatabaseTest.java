@@ -4,7 +4,7 @@ import static com.naneozim.reference.domain.PackingTag.COLD;
 import static com.naneozim.reference.domain.PackingTag.HOT;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.naneozim.recommendation.application.TagLookup.Found;
+import com.naneozim.recommendation.application.DestinationSeeder.Answer;
 import com.naneozim.recommendation.domain.DestinationProfile;
 import com.naneozim.recommendation.domain.DestinationProfile.Source;
 import com.naneozim.recommendation.domain.DestinationProfileRepository;
@@ -48,7 +48,7 @@ class SeedDatabaseTest {
 
     for (int month = 1; month <= 7; month++) {
       assertThat(source.lookup("가상시드섬", Route.INTERNATIONAL, month))
-          .isEqualTo(new Found(true, List.of(HOT)));
+          .isEqualTo(new Answer.Tags(true, List.of(HOT)));
     }
 
     assertThat(fake.calls()).hasSize(7);
@@ -60,7 +60,22 @@ class SeedDatabaseTest {
 
     fake.failWith(ModelFailure.TOO_MANY_REQUESTS);
     assertThat(source.lookup("가상시드섬2", Route.INTERNATIONAL, 1))
-        .isEqualTo(new TagLookup.Failed(ModelFailure.TOO_MANY_REQUESTS));
+        .isEqualTo(new Answer.Failure(ModelFailure.TOO_MANY_REQUESTS));
+  }
+
+  @Test
+  void 태그가_없는_답은_모르는_곳인지_태그만_없는지_가려_돌려준다() {
+    DestinationSeeder.TagSource source = SeedTagSource.of(profiles, store, fake, json);
+
+    fake.respondWith("{\"known\":false,\"tags\":[]}");
+    assertThat(source.lookup("가상시드없음", Route.DOMESTIC, 1))
+        .isEqualTo(new Answer.Tags(false, List.of()));
+    fake.respondWith("{\"known\":true,\"tags\":[]}");
+    assertThat(source.lookup("가상시드조용", Route.DOMESTIC, 1))
+        .isEqualTo(new Answer.Tags(true, List.of()));
+    fake.setEnabled(false);
+    assertThat(source.lookup("가상시드꺼짐", Route.DOMESTIC, 1))
+        .isEqualTo(new Answer.Failure(ModelFailure.OFF));
   }
 
   @Test

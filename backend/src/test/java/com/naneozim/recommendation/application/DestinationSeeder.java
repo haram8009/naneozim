@@ -1,8 +1,7 @@
 package com.naneozim.recommendation.application;
 
-import com.naneozim.recommendation.application.TagLookup.Failed;
-import com.naneozim.recommendation.application.TagLookup.Found;
 import com.naneozim.recommendation.infra.ModelFailure;
+import com.naneozim.reference.domain.PackingTag;
 import com.naneozim.trip.domain.Route;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -20,7 +19,18 @@ final class DestinationSeeder {
   /** 칸 하나의 태그를 찾는다. 실제로는 DestinationTags(SeedTagSource). */
   @FunctionalInterface
   interface TagSource {
-    TagLookup lookup(String name, Route route, int month);
+    Answer lookup(String name, Route route, int month);
+  }
+
+  /** 칸 하나의 답. destination_profile 행에 known이 들어가므로 태그가 없을 때도 모르는 곳인지 가린다. */
+  sealed interface Answer {
+    record Tags(boolean known, List<PackingTag> tags) implements Answer {
+      public Tags {
+        tags = List.copyOf(tags);
+      }
+    }
+
+    record Failure(ModelFailure reason) implements Answer {}
   }
 
   @FunctionalInterface
@@ -84,11 +94,10 @@ final class DestinationSeeder {
 
   private SeedCell call(SeedDestination destination, int month) {
     return switch (source.lookup(destination.name(), destination.route(), month)) {
-      case Found found ->
-          SeedCell.found(
-              destination.name(), destination.route(), month, found.known(), found.tags());
-      case Failed failed ->
-          SeedCell.failed(destination.name(), destination.route(), month, failed.reason());
+      case Answer.Tags tags ->
+          SeedCell.found(destination.name(), destination.route(), month, tags.known(), tags.tags());
+      case Answer.Failure failure ->
+          SeedCell.failed(destination.name(), destination.route(), month, failure.reason());
     };
   }
 
