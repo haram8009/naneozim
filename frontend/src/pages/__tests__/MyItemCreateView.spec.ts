@@ -623,6 +623,58 @@ describe('내 짐 추가 · 이름 확인', () => {
     expect(button(wrapper, '비슷한 품목 찾기')).toBeUndefined()
   })
 
+  it('기능이 꺼져 찾기 링크가 사라지면 포커스를 이름 확인 자리로 옮긴다', async () => {
+    localStorage.setItem(CONSENT_KEY, '1')
+    captureSuggest({ status: 'OFF', candidates: [], keepsDetail: false })
+    const { wrapper } = await open()
+    await unmatched(wrapper, '배터리')
+    expect(wrapper.find('[role="status"] [tabindex]').exists()).toBe(false)
+    ;(button(wrapper, '비슷한 품목 찾기').element as HTMLButtonElement).focus()
+    await press(wrapper, '비슷한 품목 찾기')
+    await vi.waitFor(() =>
+      expect(document.activeElement?.closest('[role="status"]')).not.toBeNull(),
+    )
+    expect(document.activeElement?.textContent).toContain('확인 필요')
+  })
+
+  it('찾는 동안 다른 칸으로 옮겼으면 기능이 꺼져도 포커스를 빼앗지 않는다', async () => {
+    localStorage.setItem(CONSENT_KEY, '1')
+    let answer: () => void = () => {}
+    server.use(
+      http.post('*/api/trips/:tripId/catalog-suggestions', async () => {
+        await new Promise<void>((resolve) => (answer = resolve))
+        return HttpResponse.json({
+          status: 'OFF',
+          candidates: [],
+          keepsDetail: false,
+        } satisfies components['schemas']['CatalogSuggestionResponse'])
+      }),
+    )
+    const { wrapper } = await open()
+    await unmatched(wrapper, '배터리')
+    await button(wrapper, '비슷한 품목 찾기').trigger('click')
+    await vi.waitFor(() => expect(wrapper.text()).toContain('찾는 중이에요'))
+    const weight = field(wrapper, '무게 (1개) kg').element
+    weight.focus()
+    answer()
+    await vi.waitFor(() => expect(wrapper.text()).not.toContain('찾는 중이에요'))
+    await flushPromises()
+    expect(document.activeElement).toBe(weight)
+  })
+
+  it('기능이 꺼진 뒤 이름을 고쳐도 찾기 링크를 다시 보이지 않는다', async () => {
+    localStorage.setItem(CONSENT_KEY, '1')
+    const sent = captureSuggest({ status: 'OFF', candidates: [], keepsDetail: false })
+    const { wrapper } = await open()
+    await unmatched(wrapper, '배터리')
+    await press(wrapper, '비슷한 품목 찾기')
+    await field(wrapper, '무엇을 챙기나요?').setValue('배터리팩')
+    await vi.waitFor(() => expect(wrapper.text()).not.toContain('확인 필요'))
+    await vi.waitFor(() => expect(wrapper.text()).toContain('확인 필요'))
+    expect(button(wrapper, '비슷한 품목 찾기')).toBeUndefined()
+    expect(sent).toHaveLength(1)
+  })
+
   it('항공편이 없는 방은 이름 확인을 보이지 않는다', async () => {
     server.use(
       http.get('*/api/trips/:tripId/me/carriage-preview', () =>
