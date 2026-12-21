@@ -48,6 +48,22 @@ final class SeedDestinations {
     return destinations;
   }
 
+  /** 쉼표로 나눈 대표 이름의 여행지만 고른다. 비었으면 모두다. 목록에 없는 이름(오타, 별칭)이 있으면 아무것도 부르지 않고 통과하지 않게 멈춘다. */
+  static List<SeedDestination> select(List<SeedDestination> destinations, String names) {
+    if (names == null || names.isBlank()) {
+      return destinations;
+    }
+    List<String> wanted = Arrays.stream(names.split(",")).map(String::strip).toList();
+    List<String> unknown =
+        wanted.stream()
+            .filter(name -> destinations.stream().noneMatch(d -> d.name().equals(name)))
+            .toList();
+    if (!unknown.isEmpty()) {
+      throw new IllegalArgumentException("목록에 없는 여행지: " + unknown);
+    }
+    return destinations.stream().filter(d -> wanted.contains(d.name())).toList();
+  }
+
   private static Route route(String value) {
     return switch (value) {
       case "국내" -> Route.DOMESTIC;

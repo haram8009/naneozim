@@ -17,12 +17,14 @@ SQL은 Flyway 경로(`src/main/resources/db/migration`) 밖에 두어 아직 운
 ```bash
 cd backend
 set -a; source .env; set +a
-SEED_RUN=true ./gradlew test --tests '*DestinationSeedRun'
+SEED_RUN=true ./gradlew test --tests '*DestinationSeedRun' --rerun
 ```
+
+Gradle은 환경 변수와 JSON을 테스트 입력으로 보지 않아 `--rerun` 없이는 두 번째 실행을 건너뛴다.
 
 - 칸마다 한 번씩 순서대로 부르고 호출 사이에 1초 쉰다(`SEED_INTERVAL_MS`). 서버 사용자 요청이 아니라 계정당 분당 횟수 제한은 거치지 않는다. 한 번에 8초까지 기다린다.
 - 칸마다 JSON에 저장한다. 실패한 칸이 있거나 중간에 끊기면 같은 명령을 다시 돌린다. 성공한 칸은 다시 부르지 않는다.
-- GMS가 429(할당량)를 주거나 키가 없으면 남은 칸을 부르지 않고 멈춘다(테스트 실패로 보인다).
-- `SEED_ONLY=제주,괌`이면 그 여행지만 돌린다. 나머지 여행지의 결과는 그대로 둔다.
+- GMS가 429(할당량)를 주거나 키가 없으면 남은 칸을 부르지 않고 멈춘다. 멈췄거나 성공하지 못한 칸이 남으면 테스트가 실패하고, 실패 메시지에 호출 수·실패 수·걸린 시간이 나온다.
+- `SEED_ONLY=제주,괌`이면 그 여행지만 돌린다(대표 이름만, 목록에 없는 이름이면 멈춘다). 나머지 여행지의 결과는 그대로 둔다.
 - 여행지 목록을 바꾸면 JSON에서 그 여행지 줄을 지우고 다시 돌린다. 태그 버전(`TagPrompt.TAG_VERSION`)을 올리면 JSON을 지우고 모두 다시 만든다.
 - 모든 칸이 성공한 상태에서 돌리면 부르지 않고 표와 SQL만 다시 만든다. 검토에서 태그를 고칠 때는 JSON의 그 칸을 고치고 이렇게 다시 만든다.

@@ -13,7 +13,6 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.ZoneId;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.IntStream;
@@ -26,8 +25,8 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * 미리 만들기 스크립트(T07). 실제 GMS를 부르므로 ./gradlew check에서는 건너뛴다. backend/.env를 불러온 셸에서 {@code
- * SEED_RUN=true ./gradlew test --tests '*DestinationSeedRun'}로 돌린다(backend/seed/README.md). 이미 성공한
- * 칸은 다시 부르지 않으니 실패한 칸이 있으면 같은 명령을 다시 돌린다.
+ * SEED_RUN=true ./gradlew test --tests '*DestinationSeedRun' --rerun}으로
+ * 돌린다(backend/seed/README.md). 이미 성공한 칸은 다시 부르지 않으니 실패한 칸이 있으면 같은 명령을 다시 돌린다.
  *
  * <p>DB는 실행마다 새 Testcontainers라 예전 캐시 행에 적중하지 않는다.
  */
@@ -50,7 +49,8 @@ class DestinationSeedRun {
   void 미리_만들_여행지의_12개월_태그를_만든다() throws IOException {
     List<SeedDestination> everyDestination =
         SeedDestinations.parse(read(SeedDestinations.DOCUMENT));
-    List<SeedDestination> destinations = only(everyDestination);
+    List<SeedDestination> destinations =
+        SeedDestinations.select(everyDestination, System.getenv("SEED_ONLY"));
     List<SeedCell> previous = Files.exists(CELLS) ? SeedOutputs.readJson(read(CELLS)) : List.of();
     Duration interval =
         Duration.ofMillis(
@@ -81,24 +81,21 @@ class DestinationSeedRun {
                 run.calls(),
                 run.failures(),
                 elapsed)));
-    System.out.printf(
-        "SEED calls=%d failures=%d stoppedBy=%s elapsed=%ds ok=%d%n",
-        run.calls(),
-        run.failures(),
-        run.stoppedBy(),
-        elapsed.toSeconds(),
-        all.stream().filter(SeedCell::ok).count());
-    assertThat(run.stoppedBy()).as("할당량이나 기능 꺼짐으로 멈췄다").isNull();
-  }
-
-  /** SEED_ONLY=제주,괌 이면 그 여행지만 돌린다(처음 몇 칸으로 확인할 때). */
-  private static List<SeedDestination> only(List<SeedDestination> destinations) {
-    String only = System.getenv("SEED_ONLY");
-    if (only == null || only.isBlank()) {
-      return destinations;
-    }
-    List<String> names = Arrays.stream(only.split(",")).map(String::strip).toList();
-    return destinations.stream().filter(d -> names.contains(d.name())).toList();
+    // Gradle은 표준 출력을 보이지 않으니 실패 메시지로 요약을 보인다. 실패한 칸이 남으면 다시 돌린다
+    String summary =
+        "calls=%d failures=%d stoppedBy=%s elapsed=%ds ok=%d/%d"
+            .formatted(
+                run.calls(),
+                run.failures(),
+                run.stoppedBy(),
+                elapsed.toSeconds(),
+                all.stream().filter(SeedCell::ok).count(),
+                everyDestination.size() * 12);
+    assertThat(run.stoppedBy()).as("할당량이나 기능 꺼짐으로 멈췄다: " + summary).isNull();
+    assertThat(run.cells())
+        .as("이번에 돌린 여행지에 성공하지 못한 칸이 있다. 같은 명령으로 다시 돌린다: " + summary)
+        .hasSize(destinations.size() * 12)
+        .allMatch(SeedCell::ok);
   }
 
   /** 이번에 돌리지 않은 여행지의 지난 결과는 그대로 둔다. 순서는 여행지 목록·월 순서로 맞춘다. */

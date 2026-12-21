@@ -61,6 +61,23 @@ class SeedDestinationsTest {
   }
 
   @Test
+  void 일부만_돌릴_때_목록에_없는_이름을_주면_멈춘다() {
+    List<SeedDestination> destinations =
+        List.of(
+            new SeedDestination("제주", Route.DOMESTIC, List.of("제주", "jeju")),
+            new SeedDestination("괌", Route.INTERNATIONAL, List.of("괌", "guam")));
+
+    assertThat(SeedDestinations.select(destinations, " 괌 "))
+        .extracting(SeedDestination::name)
+        .containsExactly("괌");
+    assertThat(SeedDestinations.select(destinations, "")).isEqualTo(destinations);
+    assertThat(SeedDestinations.select(destinations, null)).isEqualTo(destinations);
+    assertThatThrownBy(() -> SeedDestinations.select(destinations, "괌,Jeju"))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("Jeju");
+  }
+
+  @Test
   void 문서가_가리키는_파일이_있다() {
     assertThat(Path.of("..").resolve("docs")).isDirectory();
     assertThat(SeedDestinations.DOCUMENT).exists();
