@@ -118,6 +118,13 @@ docker compose logs -f --tail 200 backend              # nginx, db, tunnel도 �
 
 헬스 체크는 로그인 없이 열린 유일한 운영 주소다. DB 같은 세부는 내보내지 않는다.
 
+AI 지표(모델 호출 건수·지연·토큰, 이름 매칭 상태)는 서버 안에서만 본다. backend의 8081은 Docker가 밖에 열지 않고 Nginx도 넘기지 않는다. 미터 이름은 [ai-packing.md 6장](../docs/plan/ai-packing.md#6-비용과-검증).
+
+```bash
+docker compose exec backend curl -s localhost:8081/api/actuator/metrics/naneozim.ai.model.calls
+docker compose exec backend curl -s 'localhost:8081/api/actuator/metrics/naneozim.ai.model.tokens?tag=type:input'
+```
+
 ## 로컬에서 확인
 
 ```bash
