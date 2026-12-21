@@ -66,6 +66,11 @@ public class Member {
     this.initialItemsChosenAt = joinedAt;
   }
 
+  /** 처음 개인 짐을 아직 고르지 않은 것으로 둔다. 개인 짐 없이 방을 만든 방장(api.md POST /trips 덧붙임)이 쓴다. */
+  public void awaitInitialItems() {
+    this.initialItemsChosenAt = null;
+  }
+
   /** 나간 멤버가 다시 참여한다. 확정은 풀리고 지금 방을 연 것으로 둔다(S22, log 다시 참여한 멤버). */
   public void rejoin(String name) {
     this.name = name;

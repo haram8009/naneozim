@@ -1,5 +1,7 @@
 package com.naneozim.item.application;
 
+import com.naneozim.item.domain.ItemCategory;
+import java.util.List;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -62,6 +64,55 @@ public class DefaultItemList {
         .param("category", "REQUIRED")
         .update();
     createForNewMember(tripId, hostMemberId);
+  }
+
+  /** 처음 짐 고르기에서 고른 공용·필수 짐 한 줄. 수량은 공용 짐에만 쓴다(필수 짐 수량은 멤버마다의 값). */
+  public record ChosenItem(long catalogItemId, ItemCategory category, int quantity) {
+    public ChosenItem {
+      if (category == ItemCategory.PERSONAL) {
+        throw new IllegalArgumentException("방 만들기에서는 공용·필수 짐만 고른다");
+      }
+    }
+  }
+
+  /**
+   * 처음 짐을 골라 방을 만들 때(api.md POST /trips 덧붙임): 고른 공용·필수 짐을 받은 순서로 만들고, 방장에게는 필수 짐 값만 만든다. 개인 짐은 방장이
+   * 방을 만든 뒤 고른다. 방 만들기 트랜잭션 안에서만 부른다.
+   */
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void createChosenForTrip(long tripId, long hostMemberId, List<ChosenItem> chosen) {
+    for (ChosenItem item : chosen) {
+      if (item.category() == ItemCategory.SHARED) {
+        jdbc.sql(
+                """
+                insert into item (trip_id, category, name, catalog_item_id, quantity, weight_g,
+                                  weight_estimated, location, needs_purchase, checked, version,
+                                  created_at, updated_at)
+                select :tripId, 'SHARED', c.name, c.id, :quantity, c.default_weight_g, true,
+                """
+                    + PackingDefaults.locationSql("c.id", "null")
+                    + """
+                    , false, false, 0, now(), now()
+                from catalog_item c where c.id = :catalogItemId
+                """)
+            .param("tripId", tripId)
+            .param("quantity", item.quantity())
+            .param("catalogItemId", item.catalogItemId())
+            .update();
+      } else {
+        jdbc.sql(
+                """
+                insert into item (trip_id, category, name, catalog_item_id, version, created_at,
+                                  updated_at)
+                select :tripId, 'REQUIRED', c.name, c.id, 0, now(), now()
+                from catalog_item c where c.id = :catalogItemId
+                """)
+            .param("tripId", tripId)
+            .param("catalogItemId", item.catalogItemId())
+            .update();
+      }
+    }
+    createRequiredStates(tripId, hostMemberId);
   }
 
   /**
