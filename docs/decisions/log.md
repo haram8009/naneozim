@@ -441,6 +441,7 @@ naneozim에서 정한 것을 날짜순으로 모은 곳이다. **제품·화면 
 |---|---|---|
 | 나간 멤버가 든 지출 고치기 | 지출을 고칠 때 그 지출에 원래 있던 결제자와 나눌 사람은 나갔어도 남길 수 있다. 새로 넣거나 결제자로 바꾸는 멤버만 나가지 않은 멤버여야 한다. 등록은 그대로 나가지 않은 멤버만. 화면은 바뀐 칸만 보내고, 나간 멤버 칩에 '나감'을 달아 뺄 수만 있다 | [api.md](../plan/api.md#경비정산), [openapi](../../backend/openapi.yaml) `UpdateExpenseRequest`, NT93·NT94, GitHub #258 |
 | 지출과 나가기의 잠금 순서 (#281) | 지출 등록·수정은 보낸 결제자·나눌 사람 중 나가지 않은 멤버 행을 짐·지출 행보다 먼저 ID 순서로 `FOR SHARE` 잠근다. 나가기는 진행 중인 지출이 커밋된 뒤에 나가고, 나가기가 먼저면 지출은 기존 규칙대로 400이다. 쓰기 잠금 순서는 `trip` → `member` → `item` → `expense` | [backend/CLAUDE.md](../../backend/CLAUDE.md), [api.md](../plan/api.md#경비정산), NT95·NT96 |
+| 처음 짐 고르기 API | 방을 만들기 전에 `POST /packing-suggestions`가 기본·추천 공용·필수 짐과 추천 상태(`READY`·`NONE`·`FAILED`·`OFF`)를 준다. 추천을 못 만들어도 200과 기본 짐을 주고, 다시 불러오기는 `retry: true`(8초)다. `POST /trips`는 고른 품목 `initialItems.catalogItemIds`를 받고(없으면 지금처럼 기본 목록 전부), 서버가 저장된 제안으로 다시 검사한다. 참여는 필수 짐만 만들고, 개인 짐은 `GET·POST /trips/{t}/me/initial-items`로 고르며 `member.initial_items_chosen_at`에 고른 시각을 둔다. 방장도 방을 만든 뒤 같은 방법으로 고른다. 추천 이유는 응답에 넣지 않는다 | [openapi](../../backend/openapi.yaml) `suggestPacking`·`getMyInitialItems`·`chooseMyInitialItems`·`CreateTripRequest`, [api.md](../plan/api.md#처음-짐-고르기-ait-1218-이후), [data-model](../plan/data-model.md), GitHub #261 |
 
 ## 기술 결정 (ADR)
 
