@@ -42,10 +42,21 @@ final class CatalogPrompt {
 
   private CatalogPrompt() {}
 
+  /**
+   * 보낸 품목 목록의 지문(catalog_suggestion.catalog_version). 품목을 더하거나 빼거나 표준명을 바꾸면 달라져, 예전 사전으로 고른 저장 행을 더
+   * 읽지 않는다.
+   */
+  static int catalogVersion(List<CatalogEntry> entries) {
+    return entries.stream().map(CatalogPrompt::line).toList().hashCode();
+  }
+
+  private static String line(CatalogEntry entry) {
+    return entry.id() + ". " + entry.name();
+  }
+
   /** 보내는 것은 이름과 `번호. 표준명` 목록뿐이다. */
   static String input(String name, List<CatalogEntry> entries) {
-    String list =
-        entries.stream().map(e -> e.id() + ". " + e.name()).collect(Collectors.joining("\n"));
+    String list = entries.stream().map(CatalogPrompt::line).collect(Collectors.joining("\n"));
     return "이름: " + name + "\n\n목록\n" + list;
   }
 }

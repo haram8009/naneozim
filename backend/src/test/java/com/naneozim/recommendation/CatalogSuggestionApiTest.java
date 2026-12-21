@@ -179,6 +179,24 @@ class CatalogSuggestionApiTest {
   }
 
   @Test
+  void 품목_사전이_바뀌면_저장된_결과를_쓰지_않고_다시_찾는다() throws Exception {
+    respondIds();
+    suggest(haram, "배터리", true).andExpect(jsonPath("$.status").value("NONE"));
+
+    // 품목 수는 그대로이고 표준명만 바뀐다
+    jdbc.update("update catalog_item set name = '여분 배터리' where id = ?", camera);
+    try {
+      respondIds(camera);
+      suggest(haram, "배터리", true)
+          .andExpect(jsonPath("$.status").value("READY"))
+          .andExpect(jsonPath("$.candidates[*].name").value(Matchers.contains("여분 배터리")));
+      assertThat(fake.calls()).hasSize(2);
+    } finally {
+      jdbc.update("update catalog_item set name = '카메라' where id = ?", camera);
+    }
+  }
+
+  @Test
   void 후보_없음도_저장해_다시_쓴다() throws Exception {
     respondIds();
     suggest(haram, "배터리", true).andExpect(jsonPath("$.status").value("NONE"));

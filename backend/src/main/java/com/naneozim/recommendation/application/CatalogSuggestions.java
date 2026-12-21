@@ -65,7 +65,8 @@ public class CatalogSuggestions {
       return empty(CatalogSuggestionStatus.NONE, keepsDetail);
     }
     CatalogSuggestionStore.Key key =
-        new CatalogSuggestionStore.Key(nameKey, entries.size(), CatalogPrompt.PROMPT_VERSION);
+        new CatalogSuggestionStore.Key(
+            nameKey, CatalogPrompt.catalogVersion(entries), CatalogPrompt.PROMPT_VERSION);
     Optional<List<Long>> saved = store.find(key);
     if (saved.isPresent()) {
       return found(saved.get(), byId, keepsDetail);
