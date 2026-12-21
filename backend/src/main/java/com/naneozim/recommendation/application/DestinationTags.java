@@ -74,7 +74,7 @@ public class DestinationTags {
           failure.reason() == ModelFailure.OFF ? new Off() : new Failed(failure.reason());
       case Success<TagAnswer> success ->
           success.value().isComplete()
-              ? save(key, success.value(), knownSibling(key))
+              ? found(store.saveGenerated(key, success.value()))
               : new Failed(ModelFailure.PARSE_ERROR);
     };
   }
@@ -97,18 +97,14 @@ public class DestinationTags {
         .map(DestinationTags::found);
   }
 
-  /** 늘 붙는 태그를 맞출 같은 여행지의 다른 달 행. 모델 답을 받은 뒤 저장 직전에 본다. */
-  private Optional<DestinationProfile> knownSibling(DestinationProfile.Key key) {
-    return profiles.findKnownSibling(
-        key.destinationKey(), key.route().name(), key.tagVersion(), key.startMonth());
-  }
+  /** 모델 답과 같은 여행지의 다른 달 행을 합친 저장할 값. */
+  record Merged(boolean known, List<PackingTag> tags) {}
 
   /**
    * 늘 붙는 태그는 같은 여행지의 다른 달 행이 있으면 그 행 것을, 없으면 이번 답을 쓴다. 다른 달 행이 아는 곳이면 이번 답이 모른다고 해도 아는 곳으로 두고 달마다
-   * 태그는 비운다. 태그는 PackingTag 순서로 한 번씩만 담는다.
+   * 태그는 비운다. 태그는 PackingTag 순서로 한 번씩만 담는다. 저장 트랜잭션 안에서 여행지를 잠근 뒤 부른다(DestinationProfileStore).
    */
-  private TagLookup save(
-      DestinationProfile.Key key, TagAnswer answer, Optional<DestinationProfile> sibling) {
+  static Merged merge(TagAnswer answer, Optional<DestinationProfile> sibling) {
     boolean known = answer.known() || sibling.isPresent();
     EnumSet<PackingTag> tags = EnumSet.noneOf(PackingTag.class);
     if (known) {
@@ -119,7 +115,7 @@ public class DestinationTags {
         tags.addAll(answer.monthTags());
       }
     }
-    return found(store.saveGenerated(key, known, List.copyOf(tags)));
+    return new Merged(known, List.copyOf(tags));
   }
 
   private static TagLookup found(DestinationProfile profile) {

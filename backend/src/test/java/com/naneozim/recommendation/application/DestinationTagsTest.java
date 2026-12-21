@@ -352,6 +352,27 @@ class DestinationTagsTest {
   }
 
   @Test
+  void 같은_여행지의_다른_달을_동시에_처음_만들어도_늘_붙는_태그가_같다() throws Exception {
+    // 달마다 늘 붙는 태그를 다르게 답해, 저장이 겹치면 두 행이 달라지게 한다
+    fake.respondBy(
+        request ->
+            request.input().endsWith("출발 월: 1")
+                ? "{\"known\":true,\"destinationTags\":[\"SHOPPING\"],\"monthTags\":[\"COLD\"]}"
+                : "{\"known\":true,\"destinationTags\":[\"DRIVE\"],\"monthTags\":[\"HOT\"]}");
+    fake.holdUntilCalls(2);
+
+    Concurrent.atOnce(
+        List.<Callable<TagLookup>>of(
+            () -> destinationTags.lookup(201L, "가상섬", Route.INTERNATIONAL, 1, Attempt.FIRST),
+            () -> destinationTags.lookup(202L, "가상섬", Route.INTERNATIONAL, 2, Attempt.FIRST)));
+
+    assertThat(fake.calls()).hasSize(2);
+    List<PackingTag> january = destinationPart(saved("가상섬", 1));
+    assertThat(january).hasSize(1);
+    assertThat(destinationPart(saved("가상섬", 2))).isEqualTo(january);
+  }
+
+  @Test
   void 저장에서_진_쪽은_이미_저장된_행을_돌려받는다() {
     jdbc.update(
         "INSERT INTO destination_profile VALUES ('가상섬', 'INTERNATIONAL', 6, ?, true,"
@@ -360,7 +381,8 @@ class DestinationTagsTest {
     DestinationProfile.Key key =
         new DestinationProfile.Key("가상섬", Route.INTERNATIONAL, 6, TagPrompt.TAG_VERSION);
 
-    DestinationProfile kept = store.saveGenerated(key, true, List.of(RAINY));
+    DestinationProfile kept =
+        store.saveGenerated(key, new TagAnswer(true, List.of(), List.of(RAINY)));
 
     assertThat(kept.getTags()).containsExactly(HOT);
     assertThat(kept.getSource()).isEqualTo(Source.SEEDED);
@@ -433,6 +455,10 @@ class DestinationTagsTest {
         TagPrompt.TAG_VERSION,
         tags,
         source);
+  }
+
+  private static List<PackingTag> destinationPart(DestinationProfile profile) {
+    return profile.getTags().stream().filter(TagPrompt.DESTINATION_TAGS::contains).toList();
   }
 
   private DestinationProfile saved(String key, int month) {

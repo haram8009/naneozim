@@ -84,8 +84,7 @@ class SeedDatabaseTest {
   void 만든_SQL은_제약을_지키고_먼저_있던_GENERATED_행을_SEEDED로_바꾼다() {
     store.saveGenerated(
         new DestinationProfile.Key("가상시드", Route.DOMESTIC, 1, TagPrompt.TAG_VERSION),
-        true,
-        List.of(HOT));
+        new TagAnswer(true, List.of(), List.of(HOT)));
     SeedDestination destination =
         new SeedDestination("가상시드", Route.DOMESTIC, List.of("가상시드", "virtualseed"));
     List<SeedCell> cells =

@@ -42,4 +42,13 @@ public interface DestinationProfileRepository
       nativeQuery = true)
   Optional<DestinationProfile> findKnownSibling(
       String destinationKey, String route, int tagVersion, int startMonth);
+
+  /**
+   * 같은 여행지·노선·태그 버전의 저장을 트랜잭션이 끝날 때까지 한 줄로 세운다. 다른 달 행을 찾고 저장하는 사이에 다른 달 저장이 끼면 늘 붙는 태그가 달라지기
+   * 때문이다(BE #318).
+   */
+  @Query(
+      value = "SELECT CAST(pg_advisory_xact_lock(hashtext(:lockKey)) AS text)",
+      nativeQuery = true)
+  String lockDestination(String lockKey);
 }
