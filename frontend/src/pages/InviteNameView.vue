@@ -124,7 +124,7 @@ async function join() {
     // 홈이 참여 직후 개인 짐 시트를 띄운다(AI·T, log 12/21)
     await router.replace({
       name: 'trip-home',
-      params: { tripId: String(tripId) },
+      params: { tripId },
       state: { pickInitialItems: true },
     })
   } catch (error) {
