@@ -21,6 +21,7 @@ afterEach(() => {
   wrapper?.unmount()
   wrapper = undefined
   vi.mocked(goToLogin).mockClear()
+  vi.unstubAllEnvs()
 })
 
 const RECOMMENDED = mockInitialItems.items.filter((i) => i.recommended)
@@ -206,6 +207,7 @@ describe('참여 직후 개인 짐 시트', () => {
   })
 
   it('방을 만든 직후 홈에서 방장에게도 시트를 띄운다', async () => {
+    vi.stubEnv('VITE_INITIAL_ITEMS', 'true')
     serve()
     const { router, w } = await mountApp()
     window.sessionStorage.setItem(
