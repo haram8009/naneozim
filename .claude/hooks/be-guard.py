@@ -102,10 +102,19 @@ def push_targets_main(args: list[str], target: str) -> bool:
     return False
 
 
+NANEOZIM_REMOTE = re.compile(r"[/:]haram8009/naneozim(\.git)?$")
+
+
+def is_naneozim(target: str) -> bool:
+    """push 대상 폴더가 naneozim 저장소인지. origin을 읽지 못하면 막는 쪽으로 본다."""
+    r = git("remote", "get-url", "origin", cwd=target)
+    return r.returncode != 0 or bool(NANEOZIM_REMOTE.search(r.stdout.strip()))
+
+
 def check_bash(cmd: str, cwd: str) -> None:
     for target, sub, args in git_commands(cmd, cwd):
         # main에 직접 push (문서만 바꾼 경우는 사람이 직접 한다)
-        if sub == "push" and push_targets_main(args, target):
+        if sub == "push" and is_naneozim(target) and push_targets_main(args, target):
             block("main에 직접 push하지 않는다. 브랜치를 만들어 PR로 올린다 (컨벤션 1장).")
         # .env를 스테이징
         if sub == "add":
