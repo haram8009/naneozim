@@ -39,7 +39,7 @@ class DestinationProfileStore {
         INSERT INTO destination_profile
             (destination_key, route, start_month, tag_version, known, tags, source, created_at)
         VALUES (?, ?, ?, ?, ?, ?::varchar(20)[], 'GENERATED', now())
-        ON CONFLICT DO NOTHING
+        ON CONFLICT ON CONSTRAINT destination_profile_pk DO NOTHING
         """,
         key.destinationKey(),
         key.route().name(),

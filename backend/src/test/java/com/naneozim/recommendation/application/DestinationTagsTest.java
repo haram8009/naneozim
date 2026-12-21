@@ -55,6 +55,19 @@ class DestinationTagsTest {
   }
 
   @Test
+  void 소문자로_바꿔_키가_20자를_넘으면_모르는_여행지로_보고_부르지도_저장하지도_않는다() {
+    fake.respondWith("{\"known\":true,\"tags\":[\"HOT\"]}");
+    String destination = "\u0130".repeat(20); // 'İ'는 소문자로 바꾸면 두 글자가 된다
+
+    TagLookup result =
+        destinationTags.lookup(USER, destination, Route.INTERNATIONAL, 6, Attempt.FIRST);
+
+    assertThat(result).isEqualTo(new Found(false, List.of()));
+    assertThat(fake.calls()).isEmpty();
+    assertThat(count()).isZero();
+  }
+
+  @Test
   void 캐시에_없으면_한_번_부르고_GENERATED로_저장한다() {
     fake.respondWith("{\"known\":true,\"tags\":[\"HOT\",\"RAINY\",\"WATER\"]}");
 
@@ -238,6 +251,8 @@ class DestinationTagsTest {
   void 같은_키를_동시에_요청해도_한_행이고_둘_다_같은_태그를_받는다() throws Exception {
     fake.respondWith("{\"known\":true,\"tags\":[\"HOT\",\"WATER\"]}");
     int requests = 4;
+    // 모두 캐시를 놓치고 모델까지 간 뒤에 저장이 겹치게 한다
+    fake.holdUntilCalls(requests);
 
     List<TagLookup> results =
         Concurrent.atOnce(
@@ -249,6 +264,7 @@ class DestinationTagsTest {
                                 100L + i, "오키나와", Route.INTERNATIONAL, 6, Attempt.FIRST))
                 .toList());
 
+    assertThat(fake.calls()).hasSize(requests);
     assertThat(results).containsOnly(new Found(true, List.of(HOT, WATER)));
     assertThat(count()).isEqualTo(1);
   }

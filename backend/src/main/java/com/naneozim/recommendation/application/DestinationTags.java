@@ -22,6 +22,9 @@ import org.springframework.stereotype.Service;
 @Service
 public class DestinationTags {
 
+  /** destination_profile.destination_key VARCHAR(20). 방 만들기 목적지도 20자까지다. */
+  static final int MAX_KEY_LENGTH = 20;
+
   private final DestinationProfileRepository profiles;
   private final DestinationProfileStore store;
   private final ModelCaller modelCaller;
@@ -52,6 +55,10 @@ public class DestinationTags {
         new DestinationProfile.Key(key(trimmed), route, startMonth, TagPrompt.TAG_VERSION);
     if (key.destinationKey().isEmpty()) {
       throw new IllegalArgumentException("목적지가 비어 있다");
+    }
+    if (key.destinationKey().length() > MAX_KEY_LENGTH) {
+      // 20자 입력이 소문자로 바꾸며 길어진 경우뿐이다('İ' 등). 여행지 이름으로 보기 어려워 모르는 곳으로 둔다
+      return new Found(false, List.of());
     }
     var cached = profiles.findById(key);
     if (cached.isPresent()) {
