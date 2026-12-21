@@ -128,6 +128,27 @@ describe('지출 추가', () => {
     expect(sent[0]!.body.shareMemberIds).toEqual([1, 3, 4])
   })
 
+  it('추가 중 결제자가 나가면 금액을 유지하고 결제자를 다시 고르게 한다', async () => {
+    const sent = createIs()
+    const { w, next } = await open()
+    await w.get('button[aria-label="지출 추가"]').trigger('click')
+    await fill(w, '30000', '택시')
+    await sheet(w).get<HTMLInputElement>('input[type="radio"][value="2"]').setValue()
+    const base = mockExpenses()
+    next({ ...base, members: base.members.filter((m) => m.memberId !== 2) })
+    document.dispatchEvent(new Event('visibilitychange'))
+    await flushPromises()
+    expect(button(w, '지출 등록').attributes('disabled')).toBeDefined()
+    await sheet(w).get<HTMLInputElement>('input[type="radio"][value="1"]').setValue()
+    await button(w, '지출 등록').trigger('click')
+    await flushPromises()
+    expect(sent[0]?.body).toMatchObject({
+      amountWon: 30000,
+      shareMemberIds: [1, 3, 4],
+      payerMemberId: 1,
+    })
+  })
+
   it('NT39 금액·항목을 넣고 등록하면 멱등키와 함께 보내고, 시트를 닫고 여행 금액에 더한다', async () => {
     const sent = createIs()
     const { w, next } = await open()

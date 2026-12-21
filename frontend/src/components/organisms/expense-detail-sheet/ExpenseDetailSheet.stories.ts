@@ -22,7 +22,7 @@ const expense = {
 const meta = {
   title: 'Organisms/ExpenseDetailSheet',
   component: ExpenseDetailSheet,
-  args: { members: home.members, choices: home.members, expense },
+  args: { members: home.members.map((m) => ({ ...m, left: false })), expense },
 } satisfies Meta<typeof ExpenseDetailSheet>
 
 export default meta
@@ -44,4 +44,11 @@ export const Conflict: Story = {
 /** 보내는 중: 두 버튼을 잠근다 */
 export const Busy: Story = {
   args: { busy: true, notice },
+}
+
+export const LeftMember: Story = {
+  args: {
+    members: home.members.map((m) => ({ ...m, left: m.memberId === 1 })),
+    expense: { ...expense, canEdit: false },
+  },
 }

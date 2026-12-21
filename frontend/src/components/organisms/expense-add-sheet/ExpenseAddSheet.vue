@@ -27,7 +27,10 @@ const draft = ref<ExpenseDraft>({
   payerMemberId: props.payerMemberId,
   shareMemberIds: props.members.map((member) => member.memberId),
 })
-const fields = computed(() => expenseFields(draft.value))
+const invalidPayer = computed(
+  () => !props.members.some((m) => m.memberId === draft.value.payerMemberId),
+)
+const fields = computed(() => (invalidPayer.value ? null : expenseFields(draft.value)))
 
 const sheet = useTemplateRef('sheet')
 onMounted(() =>
@@ -53,6 +56,9 @@ function submit() {
         :members="members"
         :fixed-title="itemName === undefined ? undefined : `${itemName} (공용 짐)`"
       />
+      <p v-if="invalidPayer" role="alert" class="mt-2 text-14 text-danger">
+        결제자를 다시 선택해 주세요.
+      </p>
     </div>
     <div class="mt-6 px-5">
       <Button type="submit" class="w-full" :disabled="!fields || busy">지출 등록</Button>

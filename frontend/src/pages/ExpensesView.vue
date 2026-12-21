@@ -53,7 +53,7 @@ const settlement = computed(() => expenses.value?.settlement ?? null)
 const myBalanceWon = computed(
   () => settlement.value?.members.find((member) => member.memberId === me.value)?.balanceWon ?? 0,
 )
-/** 지출 추가·수정에서 고를 수 있는 멤버. 나간 멤버는 고를 수 없다(S22, 서버 ExpenseRules). */
+/** 지출 추가에서 고를 수 있는 멤버. 나간 멤버는 고를 수 없다(S22, 서버 ExpenseRules). */
 const activeMembers = computed(() => members.value?.filter((member) => !member.left) ?? null)
 const myName = computed(
   () => members.value?.find((member) => member.memberId === me.value)?.name ?? null,
@@ -190,7 +190,7 @@ async function closeDetail() {
   await returnFocus()
 }
 
-async function save(fields: ExpenseFields) {
+async function save(fields: Partial<ExpenseFields>) {
   const expense = detail.value
   if (expense === null || saving.value) return
   const trip = tripId.value
@@ -366,10 +366,9 @@ async function remove() {
     @close="closeAdd"
   />
   <ExpenseDetailSheet
-    v-if="detail && members && activeMembers"
+    v-if="detail && members"
     v-show="!confirming"
     :members="members"
-    :choices="activeMembers"
     :expense="detail"
     :notice="notice"
     :busy="saving"
