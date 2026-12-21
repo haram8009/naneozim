@@ -522,7 +522,12 @@ components:
     sessionCookie: { type: apiKey, in: cookie, name: SESSION }
 
   parameters:
-    TripId: { name: tripId, in: path, required: true, schema: { type: integer, format: int64 } }
+    TripId:
+      name: tripId
+      in: path
+      required: true
+      description: 여행방 공개 ID(ADR 0009). 모양이 틀리거나 없으면 404 TRIP_NOT_FOUND
+      schema: { $ref: '#/components/schemas/TripPublicId' }
     ItemId: { name: itemId, in: path, required: true, schema: { type: integer, format: int64 } }
     InviteToken: { name: token, in: path, required: true, schema: { type: string } }
     MemberId: { name: memberId, in: path, required: true, schema: { type: integer, format: int64 } }
@@ -599,6 +604,11 @@ components:
           required: [latest]
           properties:
             latest: { type: array, items: { $ref: '#/components/schemas/ConfirmIssue' } }
+    TripPublicId:
+      type: string
+      pattern: '^[A-Za-z0-9_-]{12}$'
+      description: 여행방 공개 ID. DB 순번이 아닌 무작위 12자(ADR 0009). 짐·지출·멤버 ID는 숫자다
+      example: Xk3_pQ9aLm2Z
     Route:
       type: string
       enum: [DOMESTIC, INTERNATIONAL]
@@ -620,7 +630,7 @@ components:
       type: object
       required: [lastTripId]
       properties:
-        lastTripId: { type: integer, format: int64, nullable: true }
+        lastTripId: { allOf: [{ $ref: '#/components/schemas/TripPublicId' }], nullable: true }
     CreateTripRequest:
       type: object
       required: [destination, route, startDate, endDate, hostName]
@@ -728,7 +738,7 @@ components:
       type: object
       required: [tripId]
       properties:
-        tripId: { type: integer, format: int64 }
+        tripId: { $ref: '#/components/schemas/TripPublicId' }
     InviteResponse:
       type: object
       required: [inviteUrl]
@@ -742,14 +752,14 @@ components:
         startDate: { type: string, format: date }
         endDate: { type: string, format: date }
         full: { type: boolean }
-        joinedTripId: { type: integer, format: int64, nullable: true, description: 로그인한 사람이 이미 멤버일 때만 }
+        joinedTripId: { allOf: [{ $ref: '#/components/schemas/TripPublicId' }], nullable: true, description: 로그인한 사람이 이미 멤버일 때만 }
     InviteMembersResponse:
       type: object
       required: [memberNames, full, joinedTripId]
       properties:
         memberNames: { type: array, items: { type: string } }
         full: { type: boolean }
-        joinedTripId: { type: integer, format: int64, nullable: true }
+        joinedTripId: { allOf: [{ $ref: '#/components/schemas/TripPublicId' }], nullable: true }
     JoinTripRequest:
       type: object
       required: [name]
@@ -759,7 +769,7 @@ components:
       type: object
       required: [tripId, memberId]
       properties:
-        tripId: { type: integer, format: int64 }
+        tripId: { $ref: '#/components/schemas/TripPublicId' }
         memberId: { type: integer, format: int64 }
     LeaveTripRequest:
       type: object
@@ -802,7 +812,7 @@ components:
       type: object
       required: [id, destination, route, startDate, endDate, dDay]
       properties:
-        id: { type: integer, format: int64 }
+        id: { $ref: '#/components/schemas/TripPublicId' }
         destination: { type: string }
         route: { $ref: '#/components/schemas/Route' }
         startDate: { type: string, format: date }
