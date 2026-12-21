@@ -1,0 +1,22 @@
+{"model":"gpt-5.4-nano","ranOn":"2026-12-22","catalogSize":104,"promptVersion":1,"outcomes":[
+{"id":"A01","status":"READY","candidates":["보조배터리","휴대폰 충전기"],"keepsDetail":false,"inputTokens":858,"outputTokens":18,"latencyMs":1457},
+{"id":"A02","status":"READY","candidates":["보조배터리","휴대폰 충전기","멀티 어댑터"],"keepsDetail":false,"inputTokens":861,"outputTokens":21,"latencyMs":1405},
+{"id":"A03","status":"READY","candidates":["보조배터리","휴대폰 충전기","멀티 어댑터"],"keepsDetail":true,"inputTokens":863,"outputTokens":21,"latencyMs":1200},
+{"id":"A04","status":"READY","candidates":["보조배터리","휴대폰 충전기"],"keepsDetail":true,"inputTokens":862,"outputTokens":18,"latencyMs":1301},
+{"id":"A05","status":"READY","candidates":["샴푸","린스","바디워시"],"keepsDetail":true,"inputTokens":861,"outputTokens":21,"latencyMs":799},
+{"id":"A06","status":"READY","candidates":["선크림"],"keepsDetail":true,"inputTokens":862,"outputTokens":15,"latencyMs":1272},
+{"id":"A07","status":"READY","candidates":["모기 기피제","데오드란트"],"keepsDetail":false,"inputTokens":858,"outputTokens":18,"latencyMs":2058},
+{"id":"A08","status":"READY","candidates":["라이터"],"keepsDetail":false,"inputTokens":859,"outputTokens":15,"latencyMs":801},
+{"id":"A09","status":"READY","candidates":["휴대용 버너","부탄가스","라이터"],"keepsDetail":false,"inputTokens":859,"outputTokens":21,"latencyMs":1839},
+{"id":"A10","status":"NONE","candidates":[],"keepsDetail":false,"inputTokens":863,"outputTokens":13,"latencyMs":2292},
+{"id":"A11","status":"READY","candidates":["면도기","칼"],"keepsDetail":false,"inputTokens":859,"outputTokens":18,"latencyMs":1080},
+{"id":"A12","status":"READY","candidates":["칫솔","치약","세면도구"],"keepsDetail":false,"inputTokens":860,"outputTokens":21,"latencyMs":825},
+{"id":"A13","status":"READY","candidates":["휴대폰 충전기","보조배터리","멀티 어댑터"],"keepsDetail":false,"inputTokens":860,"outputTokens":21,"latencyMs":2133},
+{"id":"A14","status":"READY","candidates":["카메라"],"keepsDetail":false,"inputTokens":858,"outputTokens":15,"latencyMs":814},
+{"id":"A15","status":"READY","candidates":["콘택트렌즈","렌즈 세척액"],"keepsDetail":false,"inputTokens":861,"outputTokens":18,"latencyMs":827},
+{"id":"N01","status":"READY","candidates":["헤어드라이어","고데기","데오드란트"],"keepsDetail":false,"inputTokens":860,"outputTokens":21,"latencyMs":2559},
+{"id":"N02","status":"READY","candidates":["수영복","래시가드","콘택트렌즈"],"keepsDetail":false,"inputTokens":859,"outputTokens":19,"latencyMs":3015},
+{"id":"N03","status":"NONE","candidates":[],"keepsDetail":false,"inputTokens":858,"outputTokens":13,"latencyMs":1073},
+{"id":"N04","status":"NONE","candidates":[],"keepsDetail":false,"inputTokens":860,"outputTokens":13,"latencyMs":698},
+{"id":"N05","status":"NONE","candidates":[],"keepsDetail":true,"inputTokens":866,"outputTokens":13,"latencyMs":1106}
+]}
