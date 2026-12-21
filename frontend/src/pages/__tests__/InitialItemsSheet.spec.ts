@@ -231,15 +231,48 @@ describe('참여 직후 개인 짐 시트', () => {
     expect(sheet(w).text()).toContain('내 짐은 무엇을 챙길까요?')
   })
   it('홈에서 한 번 물은 뒤에는 같은 기록으로 돌아오거나 새로 고쳐도 다시 묻지 않는다', async () => {
-    const { router, w } = await openSheetAtHome()
-    expect(router.options.history.state.pickInitialItems).toBeFalsy()
+    const { calls, router, w } = await openSheetAtHome()
+    // 브라우저 기록은 state를 덮어쓰기만 하므로 키가 false로 남아야 한다.
+    expect(router.options.history.state.pickInitialItems).toBe(false)
     await sheet(w).trigger('keydown', { key: 'Escape' })
+    await router.push('/trips/42/my-items')
+    await vi.waitFor(() => expect(sheet(w).exists()).toBe(true))
+    await sheet(w).trigger('keydown', { key: 'Escape' })
+    router.back()
+    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/trips/42'))
+    await flushPromises()
     expect(sheet(w).exists()).toBe(false)
+    expect(calls.get).toBe(2)
   })
 
   it('시트를 닫으면 포커스를 화면 제목으로 돌려준다', async () => {
-    const { w } = await openSheetAtHome()
+    const { router, w } = await openSheetAtHome()
     await sheet(w).trigger('keydown', { key: 'Escape' })
+    await vi.waitFor(() => expect(document.activeElement?.textContent).toBe('여행방 홈'))
+    await router.push('/trips/42/my-items')
+    await vi.waitFor(() => expect(sheet(w).exists()).toBe(true))
+    await sheet(w).trigger('keydown', { key: 'Escape' })
+    await vi.waitFor(() => expect(document.activeElement?.textContent).toBe('내 짐'))
+  })
+
+  it('거절된 뒤 다시 물었더니 이미 골랐으면 시트를 닫고 제목으로 포커스를 돌려준다', async () => {
+    let gets = 0
+    server.use(
+      http.get('*/api/trips/:tripId/me/initial-items', () =>
+        HttpResponse.json(++gets === 1 ? mockInitialItems : { pending: false, items: [] }),
+      ),
+      http.post('*/api/trips/:tripId/me/initial-items', () =>
+        HttpResponse.json(
+          { code: 'INVALID_INPUT', message: '고를 수 없는 짐이 있어요.' } satisfies ErrorResponse,
+          { status: 400 },
+        ),
+      ),
+    )
+    const { router, w } = await mountApp()
+    await arriveHome(router)
+    await vi.waitFor(() => expect(sheet(w).exists()).toBe(true))
+    await button(w, '선택한 짐으로 설정')!.trigger('click')
+    await vi.waitFor(() => expect(sheet(w).exists()).toBe(false))
     await vi.waitFor(() => expect(document.activeElement?.textContent).toBe('여행방 홈'))
   })
 

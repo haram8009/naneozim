@@ -84,6 +84,11 @@ export const mockInitialItems = {
 /** 개발 서버에서 방을 만들거나 참여하면 개인 짐을 아직 고르지 않은 상태가 되고, 고르면 끝난다. */
 let initialItemsPending = false
 
+/** 테스트마다 가짜 서버의 상태를 처음으로 돌린다(테스트 설정이 부른다). */
+export function resetMockState() {
+  initialItemsPending = false
+}
+
 export const mockMe = { lastTripId: null } satisfies components['schemas']['MeResponse']
 
 /** 공용 짐 한 줄. 쓰지 않는 필드는 null(api.md 짐). */

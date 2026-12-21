@@ -50,8 +50,9 @@ const initial = useInitialItems(tripId, () => home.value?.trip.destination)
 const router = useRouter()
 if (router.options.history.state.pickInitialItems) {
   void initial.check()
-  // 한 번만 묻는다. 같은 기록으로 돌아오거나 새로 고쳐도 다시 묻지 않게 표시를 지운다.
-  void router.replace({ path: route.fullPath, state: {}, force: true })
+  // 한 번만 묻는다. 같은 기록으로 돌아오거나 새로 고쳐도 다시 묻지 않게 표시를 끈다.
+  // 브라우저 기록은 state를 덮어쓰기만 하므로 키를 지우지 않고 false로 바꾼다.
+  void router.replace({ path: route.fullPath, state: { pickInitialItems: false }, force: true })
 }
 const pageTitle = useTemplateRef('page-title')
 /** 저절로 뜬 시트라 돌아갈 버튼이 없다. 닫히면 화면 제목으로 포커스를 돌려준다. */

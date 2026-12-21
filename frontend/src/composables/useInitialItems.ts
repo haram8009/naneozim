@@ -73,7 +73,8 @@ export function useInitialItems(tripId: Ref<number>, destination?: () => string 
     } catch (error) {
       if (error instanceof ApiError && error.code === 'INVALID_INPUT') {
         toast.show(error.message)
-        void check()
+        // 다시 물은 뒤에 닫혔는지 알 수 있게 기다린다(그사이 다른 기기에서 골랐으면 닫힌다).
+        await check()
       } else handleError(error)
       return false
     } finally {
