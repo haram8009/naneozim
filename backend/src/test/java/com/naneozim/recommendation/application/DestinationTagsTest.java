@@ -1,7 +1,10 @@
 package com.naneozim.recommendation.application;
 
+import static com.naneozim.reference.domain.PackingTag.DRIVE;
 import static com.naneozim.reference.domain.PackingTag.HOT;
 import static com.naneozim.reference.domain.PackingTag.RAINY;
+import static com.naneozim.reference.domain.PackingTag.SHOPPING;
+import static com.naneozim.reference.domain.PackingTag.TAP_WATER;
 import static com.naneozim.reference.domain.PackingTag.WATER;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -14,11 +17,13 @@ import com.naneozim.recommendation.domain.DestinationProfile;
 import com.naneozim.recommendation.domain.DestinationProfile.Source;
 import com.naneozim.recommendation.domain.DestinationProfileRepository;
 import com.naneozim.recommendation.infra.ModelFailure;
+import com.naneozim.reference.domain.PackingTag;
 import com.naneozim.support.Concurrent;
 import com.naneozim.support.FakeResponsesClient;
 import com.naneozim.support.IntegrationTest;
 import com.naneozim.trip.domain.Route;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.Callable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -63,7 +68,7 @@ class DestinationTagsTest {
 
   @Test
   void 소문자로_바꿔_키가_20자를_넘으면_모르는_여행지로_보고_부르지도_저장하지도_않는다() {
-    fake.respondWith("{\"known\":true,\"tags\":[\"HOT\"]}");
+    fake.respondWith("{\"known\":true,\"destinationTags\":[],\"monthTags\":[\"HOT\"]}");
     String destination = "\u0130".repeat(20); // 'İ'는 소문자로 바꾸면 두 글자가 된다
 
     TagLookup result =
@@ -76,7 +81,8 @@ class DestinationTagsTest {
 
   @Test
   void 캐시에_없으면_한_번_부르고_GENERATED로_저장한다() {
-    fake.respondWith("{\"known\":true,\"tags\":[\"HOT\",\"RAINY\",\"WATER\"]}");
+    fake.respondWith(
+        "{\"known\":true,\"destinationTags\":[],\"monthTags\":[\"HOT\",\"RAINY\",\"WATER\"]}");
 
     TagLookup result = destinationTags.lookup(USER, "가상섬", Route.INTERNATIONAL, 6, Attempt.FIRST);
 
@@ -97,7 +103,7 @@ class DestinationTagsTest {
 
   @Test
   void 캐시에_있으면_모델을_부르지_않는다() {
-    fake.respondWith("{\"known\":true,\"tags\":[\"HOT\"]}");
+    fake.respondWith("{\"known\":true,\"destinationTags\":[],\"monthTags\":[\"HOT\"]}");
     destinationTags.lookup(USER, "가상섬", Route.INTERNATIONAL, 6, Attempt.FIRST);
     fake.reset();
 
@@ -123,9 +129,9 @@ class DestinationTagsTest {
 
   @Test
   void 국내와_국제는_다른_키라_따로_부른다() {
-    fake.respondWith("{\"known\":true,\"tags\":[\"HOT\"]}");
+    fake.respondWith("{\"known\":true,\"destinationTags\":[],\"monthTags\":[\"HOT\"]}");
     destinationTags.lookup(USER, "가상시", Route.DOMESTIC, 8, Attempt.FIRST);
-    fake.respondWith("{\"known\":true,\"tags\":[\"RAINY\"]}");
+    fake.respondWith("{\"known\":true,\"destinationTags\":[],\"monthTags\":[\"RAINY\"]}");
 
     TagLookup result = destinationTags.lookup(USER, "가상시", Route.INTERNATIONAL, 8, Attempt.FIRST);
 
@@ -138,7 +144,7 @@ class DestinationTagsTest {
 
   @Test
   void 출발_월이_다르면_다른_키다() {
-    fake.respondWith("{\"known\":true,\"tags\":[\"HOT\"]}");
+    fake.respondWith("{\"known\":true,\"destinationTags\":[],\"monthTags\":[\"HOT\"]}");
     destinationTags.lookup(USER, "가상섬", Route.INTERNATIONAL, 6, Attempt.FIRST);
     destinationTags.lookup(USER, "가상섬", Route.INTERNATIONAL, 12, Attempt.FIRST);
 
@@ -148,7 +154,7 @@ class DestinationTagsTest {
 
   @Test
   void 모르는_여행지도_실패가_아니라_저장하고_다시_부르지_않는다() {
-    fake.respondWith("{\"known\":false,\"tags\":[]}");
+    fake.respondWith("{\"known\":false,\"destinationTags\":[],\"monthTags\":[]}");
 
     TagLookup first = destinationTags.lookup(USER, "ㅁㄴㅇㄹ", Route.INTERNATIONAL, 6, Attempt.FIRST);
     TagLookup second = destinationTags.lookup(USER, "ㅁㄴㅇㄹ", Route.INTERNATIONAL, 6, Attempt.FIRST);
@@ -161,7 +167,7 @@ class DestinationTagsTest {
 
   @Test
   void 모르는_여행지인데_태그를_주면_태그를_버린다() {
-    fake.respondWith("{\"known\":false,\"tags\":[\"HOT\"]}");
+    fake.respondWith("{\"known\":false,\"destinationTags\":[],\"monthTags\":[\"HOT\"]}");
 
     TagLookup result = destinationTags.lookup(USER, "ㅁㄴㅇㄹ", Route.DOMESTIC, 6, Attempt.FIRST);
 
@@ -170,7 +176,7 @@ class DestinationTagsTest {
 
   @Test
   void 아는_곳이고_태그가_0개여도_저장한다() {
-    fake.respondWith("{\"known\":true,\"tags\":[]}");
+    fake.respondWith("{\"known\":true,\"destinationTags\":[],\"monthTags\":[]}");
 
     TagLookup result = destinationTags.lookup(USER, "가상도시", Route.DOMESTIC, 5, Attempt.FIRST);
 
@@ -180,12 +186,82 @@ class DestinationTagsTest {
   }
 
   @Test
-  void 중복_태그는_순서를_지키며_지운다() {
-    fake.respondWith("{\"known\":true,\"tags\":[\"HOT\",\"WATER\",\"HOT\",\"WATER\"]}");
+  void 늘_붙는_태그와_달마다_태그를_합쳐_태그_순서대로_중복_없이_저장한다() {
+    fake.respondWith(
+        "{\"known\":true,\"destinationTags\":[\"SHOPPING\",\"TAP_WATER\",\"SHOPPING\"],"
+            + "\"monthTags\":[\"WATER\",\"HOT\",\"WATER\"]}");
 
     TagLookup result = destinationTags.lookup(USER, "가상섬", Route.INTERNATIONAL, 6, Attempt.FIRST);
 
-    assertThat(result).isEqualTo(new Ready(List.of(HOT, WATER)));
+    assertThat(result).isEqualTo(new Ready(List.of(HOT, TAP_WATER, WATER, SHOPPING)));
+  }
+
+  @Test
+  void 같은_여행지의_다른_달_행이_있으면_늘_붙는_태그는_그_행_것을_쓴다() {
+    seed("가상섬", 1, "GENERATED", "{COLD,TAP_WATER,DRIVE}");
+
+    fake.respondWith("{\"known\":true,\"destinationTags\":[\"SHOPPING\"],\"monthTags\":[\"HOT\"]}");
+    TagLookup result = destinationTags.lookup(USER, "가상섬", Route.INTERNATIONAL, 6, Attempt.FIRST);
+
+    assertThat(result).isEqualTo(new Ready(List.of(HOT, TAP_WATER, DRIVE)));
+    assertThat(fake.calls()).hasSize(1);
+  }
+
+  @Test
+  void 다른_달_행이_여럿이면_SEEDED_행의_늘_붙는_태그를_쓴다() {
+    seed("가상섬", 1, "GENERATED", "{SHOPPING}");
+    seed("가상섬", 12, "SEEDED", "{DRIVE}");
+    seed("가상섬", 3, "GENERATED", "{WALKING}");
+    fake.respondWith("{\"known\":true,\"destinationTags\":[],\"monthTags\":[\"HOT\"]}");
+
+    TagLookup result = destinationTags.lookup(USER, "가상섬", Route.INTERNATIONAL, 6, Attempt.FIRST);
+
+    assertThat(result).isEqualTo(new Ready(List.of(HOT, DRIVE)));
+  }
+
+  @Test
+  void 다른_달_행이_아는_곳이면_모델이_모른다고_해도_늘_붙는_태그를_쓴다() {
+    seed("가상섬", 1, "SEEDED", "{COLD,DRIVE}");
+    fake.respondWith("{\"known\":false,\"destinationTags\":[],\"monthTags\":[\"HOT\"]}");
+
+    TagLookup result = destinationTags.lookup(USER, "가상섬", Route.INTERNATIONAL, 6, Attempt.FIRST);
+
+    assertThat(result).isEqualTo(new Ready(List.of(DRIVE)));
+    assertThat(saved("가상섬", 6).isKnown()).isTrue();
+  }
+
+  @Test
+  void 모르는_곳인_다른_달_행이나_다른_노선_다른_태그_버전의_행은_쓰지_않는다() {
+    jdbc.update(
+        "INSERT INTO destination_profile VALUES ('가상섬', 'INTERNATIONAL', 1, ?, false,"
+            + " '{}', 'GENERATED', NULL, now())",
+        TagPrompt.TAG_VERSION);
+    jdbc.update(
+        "INSERT INTO destination_profile VALUES ('가상섬', 'DOMESTIC', 2, ?, true,"
+            + " '{DRIVE}', 'SEEDED', NULL, now())",
+        TagPrompt.TAG_VERSION);
+    jdbc.update(
+        "INSERT INTO destination_profile VALUES ('가상섬', 'INTERNATIONAL', 3, ?, true,"
+            + " '{WALKING}', 'SEEDED', NULL, now())",
+        TagPrompt.TAG_VERSION - 1);
+    fake.respondWith("{\"known\":true,\"destinationTags\":[\"SHOPPING\"],\"monthTags\":[\"HOT\"]}");
+
+    TagLookup result = destinationTags.lookup(USER, "가상섬", Route.INTERNATIONAL, 6, Attempt.FIRST);
+
+    assertThat(result).isEqualTo(new Ready(List.of(HOT, SHOPPING)));
+  }
+
+  @Test
+  void 늘_붙는_칸에_달마다_태그가_오거나_그_반대면_PARSE_ERROR이고_저장하지_않는다() {
+    fake.respondWith("{\"known\":true,\"destinationTags\":[\"HOT\"],\"monthTags\":[]}");
+    assertThat(destinationTags.lookup(USER, "가상산", Route.INTERNATIONAL, 1, Attempt.FIRST))
+        .isEqualTo(new Failed(ModelFailure.PARSE_ERROR));
+
+    fake.respondWith("{\"known\":true,\"destinationTags\":[],\"monthTags\":[\"DRIVE\"]}");
+    assertThat(destinationTags.lookup(USER, "가상산", Route.INTERNATIONAL, 1, Attempt.FIRST))
+        .isEqualTo(new Failed(ModelFailure.PARSE_ERROR));
+
+    assertThat(count()).isZero();
   }
 
   @ParameterizedTest
@@ -216,7 +292,7 @@ class DestinationTagsTest {
 
   @Test
   void 스키마에_없는_태그나_빠진_필드는_PARSE_ERROR이고_저장하지_않는다() {
-    fake.respondWith("{\"known\":true,\"tags\":[\"SNOW\"]}");
+    fake.respondWith("{\"known\":true,\"destinationTags\":[],\"monthTags\":[\"SNOW\"]}");
     assertThat(destinationTags.lookup(USER, "가상산", Route.INTERNATIONAL, 1, Attempt.FIRST))
         .isEqualTo(new Failed(ModelFailure.PARSE_ERROR));
 
@@ -229,7 +305,7 @@ class DestinationTagsTest {
 
   @Test
   void 계정당_분당_횟수를_넘으면_RATE_LIMITED이고_저장하지_않는다() {
-    fake.respondWith("{\"known\":true,\"tags\":[\"HOT\"]}");
+    fake.respondWith("{\"known\":true,\"destinationTags\":[],\"monthTags\":[\"HOT\"]}");
     for (int month = 1; month <= CallRateLimiter.LIMIT; month++) {
       destinationTags.lookup(USER, "가상섬", Route.INTERNATIONAL, month, Attempt.FIRST);
     }
@@ -244,7 +320,7 @@ class DestinationTagsTest {
   void 실패한_뒤_다시_부르면_새로_부른다() {
     fake.failWith(ModelFailure.TIMEOUT);
     destinationTags.lookup(USER, "가상섬", Route.INTERNATIONAL, 6, Attempt.FIRST);
-    fake.respondWith("{\"known\":true,\"tags\":[\"HOT\"]}");
+    fake.respondWith("{\"known\":true,\"destinationTags\":[],\"monthTags\":[\"HOT\"]}");
 
     TagLookup result = destinationTags.lookup(USER, "가상섬", Route.INTERNATIONAL, 6, Attempt.RETRY);
 
@@ -255,7 +331,7 @@ class DestinationTagsTest {
 
   @Test
   void 같은_키를_동시에_요청해도_한_행이고_둘_다_같은_태그를_받는다() throws Exception {
-    fake.respondWith("{\"known\":true,\"tags\":[\"HOT\",\"WATER\"]}");
+    fake.respondWith("{\"known\":true,\"destinationTags\":[],\"monthTags\":[\"HOT\",\"WATER\"]}");
     int requests = 4;
     // 모두 캐시를 놓치고 모델까지 간 뒤에 저장이 겹치게 한다
     fake.holdUntilCalls(requests);
@@ -293,7 +369,7 @@ class DestinationTagsTest {
 
   @Test
   void 트랜잭션_안에서는_모델을_부르지_않는다() {
-    fake.respondWith("{\"known\":true,\"tags\":[\"HOT\"]}");
+    fake.respondWith("{\"known\":true,\"destinationTags\":[],\"monthTags\":[\"HOT\"]}");
 
     assertThatThrownBy(
             () ->
@@ -305,12 +381,65 @@ class DestinationTagsTest {
   }
 
   @Test
-  void 지시문은_태그_19개를_모두_담고_스키마는_strict_enum이다() {
-    for (var tag : com.naneozim.reference.domain.PackingTag.values()) {
+  void 지시문은_태그_19개와_숫자_기준을_담고_스키마는_두_칸으로_나눈_strict_enum이다() {
+    for (PackingTag tag : PackingTag.values()) {
       assertThat(TagPrompt.INSTRUCTIONS).contains(tag.name());
     }
+    // 설계 7장의 숫자 기준
+    assertThat(TagPrompt.INSTRUCTIONS).contains("28℃", "5℃", "10℃", "7시간");
+    assertThat(TagPrompt.TAG_VERSION).isEqualTo(2);
     assertThat(TagPrompt.SCHEMA).containsEntry("additionalProperties", false);
-    assertThat(TagPrompt.SCHEMA.get("required")).isEqualTo(List.of("known", "tags"));
+    assertThat(TagPrompt.SCHEMA.get("required"))
+        .isEqualTo(List.of("known", "destinationTags", "monthTags"));
+    assertThat(enumOf("destinationTags"))
+        .containsExactlyInAnyOrder(
+            "TAP_WATER",
+            "LONG_FLIGHT",
+            "DRESS_CODE",
+            "WALKING",
+            "SHOPPING",
+            "THEME_PARK",
+            "DRIVE",
+            "HIKING",
+            "CAMPING");
+    assertThat(enumOf("monthTags"))
+        .containsExactlyInAnyOrder(
+            "HOT",
+            "COLD",
+            "RAINY",
+            "TEMP_GAP",
+            "STRONG_SUN",
+            "DRY",
+            "MOSQUITO",
+            "DUST",
+            "WATER",
+            "SNOW_SPORT");
+  }
+
+  @SuppressWarnings("unchecked")
+  private static List<String> enumOf(String property) {
+    Map<String, Object> properties = (Map<String, Object>) TagPrompt.SCHEMA.get("properties");
+    Map<String, Object> array = (Map<String, Object>) properties.get(property);
+    Map<String, Object> items = (Map<String, Object>) array.get("items");
+    return (List<String>) items.get("enum");
+  }
+
+  private void seed(String key, int month, String source, String tags) {
+    jdbc.update(
+        "INSERT INTO destination_profile VALUES (?, 'INTERNATIONAL', ?, ?, true, ?::varchar(20)[],"
+            + " ?, NULL, now())",
+        key,
+        month,
+        TagPrompt.TAG_VERSION,
+        tags,
+        source);
+  }
+
+  private DestinationProfile saved(String key, int month) {
+    return profiles
+        .findById(
+            new DestinationProfile.Key(key, Route.INTERNATIONAL, month, TagPrompt.TAG_VERSION))
+        .orElseThrow();
   }
 
   private int count() {

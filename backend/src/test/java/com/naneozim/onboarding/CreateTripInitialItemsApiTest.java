@@ -43,7 +43,7 @@ class CreateTripInitialItemsApiTest {
 
   /** 미리 만든 여행지가 아닌 이름(가상섬)에 줄 AI 답. */
   private static final String ISLAND_TAGS =
-      "{\"known\":true,\"tags\":[\"HOT\",\"RAINY\",\"STRONG_SUN\",\"MOSQUITO\",\"WATER\"]}";
+      "{\"known\":true,\"destinationTags\":[],\"monthTags\":[\"HOT\",\"RAINY\",\"STRONG_SUN\",\"MOSQUITO\",\"WATER\"]}";
 
   private static final String NOT_CHOOSABLE = "고를 수 없는 짐이 있어요. 다시 불러와 주세요.";
   private static final String CHECK_INPUT = "입력한 내용을 다시 확인해 주세요.";
@@ -146,7 +146,7 @@ class CreateTripInitialItemsApiTest {
   @Test
   @DisplayName("NT100 여행지를 모르면 NONE으로 남기고 추천 짐은 고를 수 없다")
   void 여행지를_모르면_NONE이다() throws Exception {
-    fake.respondWith("{\"known\":false,\"tags\":[]}");
+    fake.respondWith("{\"known\":false,\"destinationTags\":[],\"monthTags\":[]}");
     Cookie session = login();
     List<Long> defaults = ids(suggest(session, "모르는섬", JUNE, JUNE.plusDays(3), "NONE"));
 
