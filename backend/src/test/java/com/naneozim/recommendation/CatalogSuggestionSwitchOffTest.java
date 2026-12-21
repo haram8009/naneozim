@@ -71,7 +71,7 @@ class CatalogSuggestionSwitchOffTest {
 
   @Test
   void 이름_매칭을_꺼도_여행지_추천은_모델을_부른다() throws Exception {
-    fake.respondWith("{\"known\":true,\"tags\":[\"MOSQUITO\"]}");
+    fake.respondWith("{\"known\":true,\"destinationTags\":[],\"monthTags\":[\"MOSQUITO\"]}");
 
     mvc.perform(
             post("/packing-suggestions")

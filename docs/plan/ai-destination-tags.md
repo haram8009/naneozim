@@ -1,6 +1,6 @@
 # 미리 만든 여행지 태그 (검토용)
 
-AI·T 작업표 [T07](ai-packing-wbs.md) 산출물 · 여행지: [미리 만들 여행지](ai-destinations.md) · 태그 기준: [설계 7장](ai-packing.md#7-여행지-맞춤-초기-짐-추천) · 검토: 작업표 T08 · 적재 마이그레이션: [V14__destination_profile_seed.sql](../../backend/src/main/resources/db/migration/V14__destination_profile_seed.sql)
+AI·T 작업표 [T07](ai-packing-wbs.md) 산출물 · 여행지: [미리 만들 여행지](ai-destinations.md) · 태그 기준: [설계 7장](ai-packing.md#7-여행지-맞춤-초기-짐-추천) · 검토: 작업표 T08 · 적재 마이그레이션: [V15__destination_profile_seed_v2.sql](../../backend/src/main/resources/db/migration/V15__destination_profile_seed_v2.sql)
 
 실시간 추천과 같은 지시문으로 만들었다. 이 문서와 SQL은 `backend/seed/destination-tags.json`에서 만든다. 태그를 고칠 때는 JSON의 그 칸을 고치고 다시 만든다. 만드는 법은 [backend/seed/README.md](../../backend/seed/README.md).
 
@@ -8,7 +8,7 @@ AI·T 작업표 [T07](ai-packing-wbs.md) 산출물 · 여행지: [미리 만들 
 |---|---|
 | 모델 | gpt-5.4-nano |
 | 만든 날 | 2026-12-22 |
-| 태그 버전 | 1 |
+| 태그 버전 | 2 |
 | 성공한 칸 | 360 / 360 |
 | 이번 실행 | 호출 0번, 실패 0번, 0초 |
 

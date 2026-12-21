@@ -41,7 +41,8 @@ class DestinationSeedRun {
 
   /** 적재 마이그레이션. main에 들어간 뒤 JSON이나 검토일을 고치면 다음 번호로 바꿔 새 파일로 만든다. 모든 행을 같은 키로 덮으므로 바뀐 칸만 바뀐다. */
   static final Path SQL =
-      Path.of("src", "main", "resources", "db", "migration", "V14__destination_profile_seed.sql");
+      Path.of(
+          "src", "main", "resources", "db", "migration", "V15__destination_profile_seed_v2.sql");
 
   static final Path REVIEW = Path.of("..", "docs", "plan", "ai-destination-tags.md");
 
@@ -107,7 +108,7 @@ class DestinationSeedRun {
   }
 
   /** 이번에 돌리지 않은 여행지의 지난 결과는 그대로 둔다. 순서는 여행지 목록·월 순서로 맞춘다. */
-  private static List<SeedCell> merge(
+  static List<SeedCell> merge(
       List<SeedDestination> order, List<SeedCell> previous, List<SeedCell> current) {
     return order.stream()
         .flatMap(

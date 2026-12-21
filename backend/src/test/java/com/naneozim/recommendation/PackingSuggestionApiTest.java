@@ -84,7 +84,7 @@ class PackingSuggestionApiTest {
 
   @Test
   void 같은_목적지_노선_출발_월은_저장한_태그를_다시_쓰고_모델을_부르지_않는다() throws Exception {
-    fake.respondWith("{\"known\":true,\"tags\":[\"MOSQUITO\"]}");
+    fake.respondWith("{\"known\":true,\"destinationTags\":[],\"monthTags\":[\"MOSQUITO\"]}");
     Cookie session = login();
     suggest(session, body("가상섬", "INTERNATIONAL", JUNE, JUNE.plusDays(1), null))
         .andExpect(jsonPath("$.status").value("READY"));
@@ -139,7 +139,7 @@ class PackingSuggestionApiTest {
   @Test
   @DisplayName("NT100 장소가 아닌 글자를 넣으면 NONE과 기본 짐만 준다")
   void 여행지를_모르면_NONE과_기본_짐만_준다() throws Exception {
-    fake.respondWith("{\"known\":false,\"tags\":[]}");
+    fake.respondWith("{\"known\":false,\"destinationTags\":[],\"monthTags\":[]}");
 
     expectDefaultOnly(
         suggest(login(), body("ㅁㄴㅇㄹ", "INTERNATIONAL", JUNE, JUNE.plusDays(3), null)), "NONE");
@@ -147,7 +147,7 @@ class PackingSuggestionApiTest {
 
   @Test
   void 알아본_여행지라도_태그가_0개면_NONE이다() throws Exception {
-    fake.respondWith("{\"known\":true,\"tags\":[]}");
+    fake.respondWith("{\"known\":true,\"destinationTags\":[],\"monthTags\":[]}");
 
     expectDefaultOnly(
         suggest(login(), body("가상섬", "INTERNATIONAL", JUNE, JUNE.plusDays(3), null)), "NONE");

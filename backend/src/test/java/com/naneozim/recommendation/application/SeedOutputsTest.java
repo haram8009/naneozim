@@ -67,12 +67,21 @@ class SeedOutputsTest {
                 + " reviewed_at, created_at)")
         // 태그는 정의 순서로 맞춘다
         .contains(
-            "('제주', 'DOMESTIC', 1, 1, TRUE, '{COLD,DUST,HIKING}', 'SEEDED', DATE '2026-12-21', now())")
+            "('제주', 'DOMESTIC', 1, "
+                + TagPrompt.TAG_VERSION
+                + ", TRUE, '{COLD,DUST,HIKING}', 'SEEDED', DATE '2026-12-21', now())")
         .contains(
-            "('제주도', 'DOMESTIC', 1, 1, TRUE, '{COLD,DUST,HIKING}', 'SEEDED', DATE '2026-12-21', now())")
+            "('제주도', 'DOMESTIC', 1, "
+                + TagPrompt.TAG_VERSION
+                + ", TRUE, '{COLD,DUST,HIKING}', 'SEEDED', DATE '2026-12-21', now())")
         .contains(
-            "('jeju', 'DOMESTIC', 1, 1, TRUE, '{COLD,DUST,HIKING}', 'SEEDED', DATE '2026-12-21', now())")
-        .contains("('제주', 'DOMESTIC', 4, 1, FALSE, '{}', 'SEEDED', DATE '2026-12-21', now())")
+            "('jeju', 'DOMESTIC', 1, "
+                + TagPrompt.TAG_VERSION
+                + ", TRUE, '{COLD,DUST,HIKING}', 'SEEDED', DATE '2026-12-21', now())")
+        .contains(
+            "('제주', 'DOMESTIC', 4, "
+                + TagPrompt.TAG_VERSION
+                + ", FALSE, '{}', 'SEEDED', DATE '2026-12-21', now())")
         .doesNotContain("'DOMESTIC', 3, ")
         .contains("-- 빠진 칸: 제주 3월(TIMEOUT)")
         // 검토일이 없는 여행지는 넣지 않는다(log 12/21 여행지 태그 검토일)
@@ -117,7 +126,7 @@ class SeedOutputsTest {
     assertThat(table)
         .contains("| 모델 | gpt-test |")
         .contains("| 만든 날 | 2026-12-21 |")
-        .contains("| 태그 버전 | 1 |")
+        .contains("| 태그 버전 | " + TagPrompt.TAG_VERSION + " |")
         .contains("| 성공한 칸 | 12 / 24 |")
         .contains("| 이번 실행 | 호출 13번, 실패 1번, 1분 15초 |")
         .contains("## 1. 제주 · 국내")

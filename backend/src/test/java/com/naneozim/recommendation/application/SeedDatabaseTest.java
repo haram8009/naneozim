@@ -45,7 +45,7 @@ class SeedDatabaseTest {
 
   @Test
   void 실시간_추천과_같은_지시문으로_부르되_계정당_분당_횟수_제한은_거치지_않는다() {
-    fake.respondWith("{\"known\":true,\"tags\":[\"HOT\",\"HOT\"]}");
+    fake.respondWith("{\"known\":true,\"destinationTags\":[],\"monthTags\":[\"HOT\",\"HOT\"]}");
     DestinationSeeder.TagSource source = SeedTagSource.of(profiles, store, fake, json);
 
     for (int month = 1; month <= 7; month++) {
@@ -69,10 +69,10 @@ class SeedDatabaseTest {
   void 태그가_없는_답은_모르는_곳인지_태그만_없는지_가려_돌려준다() {
     DestinationSeeder.TagSource source = SeedTagSource.of(profiles, store, fake, json);
 
-    fake.respondWith("{\"known\":false,\"tags\":[]}");
+    fake.respondWith("{\"known\":false,\"destinationTags\":[],\"monthTags\":[]}");
     assertThat(source.lookup("가상시드없음", Route.DOMESTIC, 1))
         .isEqualTo(new Answer.Tags(false, List.of()));
-    fake.respondWith("{\"known\":true,\"tags\":[]}");
+    fake.respondWith("{\"known\":true,\"destinationTags\":[],\"monthTags\":[]}");
     assertThat(source.lookup("가상시드조용", Route.DOMESTIC, 1))
         .isEqualTo(new Answer.Tags(true, List.of()));
     fake.setEnabled(false);
@@ -84,8 +84,7 @@ class SeedDatabaseTest {
   void 만든_SQL은_제약을_지키고_먼저_있던_GENERATED_행을_SEEDED로_바꾼다() {
     store.saveGenerated(
         new DestinationProfile.Key("가상시드", Route.DOMESTIC, 1, TagPrompt.TAG_VERSION),
-        true,
-        List.of(HOT));
+        new TagAnswer(true, List.of(), List.of(HOT)));
     SeedDestination destination =
         new SeedDestination("가상시드", Route.DOMESTIC, List.of("가상시드", "virtualseed"));
     List<SeedCell> cells =

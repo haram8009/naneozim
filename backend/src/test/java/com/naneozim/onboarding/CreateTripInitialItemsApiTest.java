@@ -43,7 +43,7 @@ class CreateTripInitialItemsApiTest {
 
   /** 미리 만든 여행지가 아닌 이름(가상섬)에 줄 AI 답. */
   private static final String ISLAND_TAGS =
-      "{\"known\":true,\"tags\":[\"HOT\",\"RAINY\",\"STRONG_SUN\",\"MOSQUITO\",\"WATER\"]}";
+      "{\"known\":true,\"destinationTags\":[],\"monthTags\":[\"HOT\",\"RAINY\",\"STRONG_SUN\",\"MOSQUITO\",\"WATER\"]}";
 
   private static final String NOT_CHOOSABLE = "고를 수 없는 짐이 있어요. 다시 불러와 주세요.";
   private static final String CHECK_INPUT = "입력한 내용을 다시 확인해 주세요.";
@@ -107,7 +107,9 @@ class CreateTripInitialItemsApiTest {
             "tags",
             jdbc.queryForObject(
                 "select tags::text from destination_profile where destination_key = '오키나와'"
-                    + " and route = 'INTERNATIONAL' and start_month = 6 and source = 'SEEDED'",
+                    + " and route = 'INTERNATIONAL' and start_month = 6 and source = 'SEEDED'"
+                    // 태그 버전을 올리면 버전마다 SEEDED 행이 있다(V14·V15). 지금 읽는 것은 가장 높은 버전이다
+                    + " and tag_version = (select max(tag_version) from destination_profile)",
                 String.class));
     assertThat(fake.calls()).as("미리 만든 여행지는 제안도 방 만들기도 AI를 부르지 않는다").isEmpty();
   }
@@ -146,7 +148,7 @@ class CreateTripInitialItemsApiTest {
   @Test
   @DisplayName("NT100 여행지를 모르면 NONE으로 남기고 추천 짐은 고를 수 없다")
   void 여행지를_모르면_NONE이다() throws Exception {
-    fake.respondWith("{\"known\":false,\"tags\":[]}");
+    fake.respondWith("{\"known\":false,\"destinationTags\":[],\"monthTags\":[]}");
     Cookie session = login();
     List<Long> defaults = ids(suggest(session, "모르는섬", JUNE, JUNE.plusDays(3), "NONE"));
 
