@@ -17,8 +17,8 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
 /**
- * 여행지 태그 캐시(GLOSSARY DestinationProfile, AI 짐 추천 설계 7장 저장). 목적지 키·노선·출발 월·태그 버전마다 한 행이다. 노선이 키에 들어가므로
- * reference가 아니라 노선을 볼 수 있는 recommendation에 둔다(ADR 0007).
+ * 여행지 태그 캐시(GLOSSARY DestinationProfile, AI 짐 추천 설계 7장 저장). 목적지 키·노선·출발 월·태그 버전마다 한 행이다. 노선이 키에
+ * 들어가므로 reference가 아니라 노선을 볼 수 있는 recommendation에 둔다(ADR 0007).
  */
 @Entity
 @Table(name = "destination_profile")

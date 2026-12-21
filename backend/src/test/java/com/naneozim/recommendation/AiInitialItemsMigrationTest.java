@@ -22,7 +22,8 @@ import org.springframework.jdbc.datasource.DriverManagerDataSource;
 class AiInitialItemsMigrationTest {
 
   private static final String SCHEMA = "v10_upgrade";
-  private static final OffsetDateTime JOINED = OffsetDateTime.of(2026, 12, 1, 3, 0, 0, 0, ZoneOffset.UTC);
+  private static final OffsetDateTime JOINED =
+      OffsetDateTime.of(2026, 12, 1, 3, 0, 0, 0, ZoneOffset.UTC);
   private static final OffsetDateTime LATER_JOINED = JOINED.plusDays(2);
 
   @Autowired DataSource dataSource;
@@ -37,22 +38,30 @@ class AiInitialItemsMigrationTest {
     HikariDataSource app = (HikariDataSource) dataSource;
     DriverManagerDataSource upgrade =
         new DriverManagerDataSource(
-            app.getJdbcUrl() + (app.getJdbcUrl().contains("?") ? "&" : "?") + "currentSchema=" + SCHEMA,
+            app.getJdbcUrl()
+                + (app.getJdbcUrl().contains("?") ? "&" : "?")
+                + "currentSchema="
+                + SCHEMA,
             app.getUsername(),
             app.getPassword());
     JdbcTemplate jdbc = new JdbcTemplate(upgrade);
 
     flyway(upgrade, "9").migrate();
-    long user = jdbc.queryForObject(
-        "insert into app_user (kakao_user_id, created_at) values (1, now()) returning id", Long.class);
-    long other = jdbc.queryForObject(
-        "insert into app_user (kakao_user_id, created_at) values (2, now()) returning id", Long.class);
-    long trip = jdbc.queryForObject(
-        """
+    long user =
+        jdbc.queryForObject(
+            "insert into app_user (kakao_user_id, created_at) values (1, now()) returning id",
+            Long.class);
+    long other =
+        jdbc.queryForObject(
+            "insert into app_user (kakao_user_id, created_at) values (2, now()) returning id",
+            Long.class);
+    long trip =
+        jdbc.queryForObject(
+            """
         insert into trip (destination, route, start_date, end_date, created_at)
         values ('오키나와', 'INTERNATIONAL', date '2026-12-20', date '2026-12-23', now()) returning id
         """,
-        Long.class);
+            Long.class);
     long host = member(jdbc, trip, user, "하람", JOINED, null);
     long left = member(jdbc, trip, other, "민수", LATER_JOINED, LATER_JOINED.plusHours(1));
     jdbc.update("update trip set host_member_id = ? where id = ?", host, trip);
@@ -90,7 +99,8 @@ class AiInitialItemsMigrationTest {
     assertThat(chosenAt(jdbc, left)).isEqualTo(LATER_JOINED);
     assertThat(
             jdbc.queryForObject(
-                "select count(*) from member where initial_items_chosen_at <> joined_at", Long.class))
+                "select count(*) from member where initial_items_chosen_at <> joined_at",
+                Long.class))
         .isZero();
   }
 
@@ -104,7 +114,12 @@ class AiInitialItemsMigrationTest {
   }
 
   private static long member(
-      JdbcTemplate jdbc, long trip, long user, String name, OffsetDateTime joinedAt, OffsetDateTime leftAt) {
+      JdbcTemplate jdbc,
+      long trip,
+      long user,
+      String name,
+      OffsetDateTime joinedAt,
+      OffsetDateTime leftAt) {
     return jdbc.queryForObject(
         """
         insert into member (trip_id, user_id, name, joined_at, left_at, last_opened_at)

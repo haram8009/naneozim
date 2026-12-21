@@ -40,7 +40,9 @@ class RecommendationEntityTest {
     em.clear();
 
     DestinationProfile found =
-        profiles.findById(new DestinationProfile.Key("okinawa", Route.INTERNATIONAL, 6, 1)).orElseThrow();
+        profiles
+            .findById(new DestinationProfile.Key("okinawa", Route.INTERNATIONAL, 6, 1))
+            .orElseThrow();
     assertThat(found.isKnown()).isTrue();
     assertThat(found.getTags()).containsExactly(PackingTag.HOT, PackingTag.WATER);
     assertThat(found.getSource()).isEqualTo(DestinationProfile.Source.GENERATED);

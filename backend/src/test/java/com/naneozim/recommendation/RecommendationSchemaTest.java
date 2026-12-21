@@ -12,7 +12,8 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
-// tag_item·destination_profile·trip_recommendation·member.initial_items_chosen_at 제약(설계 ai-packing 7장).
+// tag_item·destination_profile·trip_recommendation·member.initial_items_chosen_at 제약(설계 ai-packing
+// 7장).
 // 기준 데이터 테이블에 행을 남기지 않도록 테스트마다 되돌린다
 @IntegrationTest
 @Transactional
