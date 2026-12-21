@@ -13,7 +13,9 @@ import com.naneozim.support.FakeResponsesClient;
 import com.naneozim.support.IntegrationTest;
 import com.naneozim.trip.domain.Route;
 import java.time.Duration;
+import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -91,8 +93,10 @@ class SeedDatabaseTest {
             SeedCell.found("가상시드", Route.DOMESTIC, 1, true, List.of(COLD)),
             SeedCell.found("가상시드", Route.DOMESTIC, 2, false, List.of()));
 
-    jdbc.execute(SeedOutputs.sql(List.of(destination), cells));
-    jdbc.execute(SeedOutputs.sql(List.of(destination), cells)); // 두 번 넣어도 같다
+    Map<String, LocalDate> reviews = Map.of("가상시드", LocalDate.of(2026, 12, 21));
+
+    jdbc.execute(SeedOutputs.sql(List.of(destination), cells, reviews));
+    jdbc.execute(SeedOutputs.sql(List.of(destination), cells, reviews)); // 두 번 넣어도 같다
 
     assertThat(jdbc.queryForObject("SELECT count(*)" + TEST_KEYS, Integer.class)).isEqualTo(4);
     DestinationProfile january =
@@ -101,7 +105,7 @@ class SeedDatabaseTest {
             .orElseThrow();
     assertThat(january.getSource()).isEqualTo(Source.SEEDED);
     assertThat(january.getTags()).containsExactly(COLD);
-    assertThat(january.getReviewedAt()).isNull();
+    assertThat(january.getReviewedAt()).isEqualTo(LocalDate.of(2026, 12, 21));
     DestinationProfile alias =
         profiles
             .findById(

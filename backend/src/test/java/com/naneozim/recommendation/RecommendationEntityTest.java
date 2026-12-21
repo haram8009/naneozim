@@ -35,13 +35,18 @@ class RecommendationEntityTest {
   void 여행지_태그를_저장하고_다시_읽는다() {
     profiles.save(
         DestinationProfile.generated(
-            "okinawa", Route.INTERNATIONAL, 6, 1, true, List.of(PackingTag.HOT, PackingTag.WATER)));
+            "virtualisland",
+            Route.INTERNATIONAL,
+            6,
+            1,
+            true,
+            List.of(PackingTag.HOT, PackingTag.WATER)));
     em.flush();
     em.clear();
 
     DestinationProfile found =
         profiles
-            .findById(new DestinationProfile.Key("okinawa", Route.INTERNATIONAL, 6, 1))
+            .findById(new DestinationProfile.Key("virtualisland", Route.INTERNATIONAL, 6, 1))
             .orElseThrow();
     assertThat(found.isKnown()).isTrue();
     assertThat(found.getTags()).containsExactly(PackingTag.HOT, PackingTag.WATER);
