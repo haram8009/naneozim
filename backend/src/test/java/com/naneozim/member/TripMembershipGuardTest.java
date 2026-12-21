@@ -94,6 +94,17 @@ class TripMembershipGuardTest {
   }
 
   @Test
+  void 여행방_아래_API는_모두_경로_변수_이름이_tripId다() throws Exception {
+    // 이름이 다르면 인터셉터가 방 번호를 못 찾고, 위 테스트도 그 API를 모으지 못한다
+    List<String> underTrip =
+        mappings.getHandlerMethods().keySet().stream()
+            .flatMap(info -> info.getPathPatternsCondition().getPatternValues().stream())
+            .filter(pattern -> pattern.startsWith("/trips/{"))
+            .toList();
+    assertThat(underTrip).isNotEmpty().allMatch(pattern -> pattern.startsWith("/trips/{tripId}"));
+  }
+
+  @Test
   void 여행방_아래_없는_주소는_멤버가_아니어도_없는_주소_404다() throws Exception {
     mvc.perform(get("/trips/{t}/no-such-path", tripId).cookie(outsider))
         .andExpect(status().isNotFound())

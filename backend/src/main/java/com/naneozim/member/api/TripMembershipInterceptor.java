@@ -1,5 +1,7 @@
 package com.naneozim.member.api;
 
+import com.naneozim.common.error.ApiException;
+import com.naneozim.common.error.ErrorCode;
 import com.naneozim.common.security.LoginUser;
 import com.naneozim.member.application.Membership;
 import jakarta.servlet.http.HttpServletRequest;
@@ -31,26 +33,28 @@ class TripMembershipInterceptor implements HandlerInterceptor {
     if (!(handler instanceof HandlerMethod)) {
       return true;
     }
-    Long tripId = tripId(request);
+    String raw = tripIdVariable(request);
+    // 방 번호나 로그인 정보를 못 찾으면 통과시키지 않는다. 로그인이 없으면 보통은 보안 필터가 먼저 401을 준다
     Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-    // 숫자가 아닌 방 번호는 지금처럼 경로 변수 변환에 맡긴다. 로그인이 없으면 보안 필터가 이미 401을 줬다
-    if (tripId == null || auth == null || !(auth.getPrincipal() instanceof LoginUser user)) {
-      return true;
+    if (raw == null || auth == null || !(auth.getPrincipal() instanceof LoginUser user)) {
+      throw ApiException.of(ErrorCode.TRIP_NOT_FOUND);
+    }
+    long tripId;
+    try {
+      tripId = Long.parseLong(raw);
+    } catch (NumberFormatException e) {
+      return true; // 숫자가 아닌 방 번호는 지금처럼 경로 변수 변환이 400으로 답한다
     }
     membership.requireMemberId(tripId, user.userId());
     return true;
   }
 
-  private static Long tripId(HttpServletRequest request) {
-    if (!(request.getAttribute(HandlerMapping.URI_TEMPLATE_VARIABLES_ATTRIBUTE)
-            instanceof Map<?, ?> variables)
-        || !(variables.get("tripId") instanceof String raw)) {
-      return null;
+  private static String tripIdVariable(HttpServletRequest request) {
+    if (request.getAttribute(HandlerMapping.URI_TEMPLATE_VARIABLES_ATTRIBUTE)
+            instanceof Map<?, ?> variables
+        && variables.get("tripId") instanceof String raw) {
+      return raw;
     }
-    try {
-      return Long.parseLong(raw);
-    } catch (NumberFormatException e) {
-      return null;
-    }
+    return null;
   }
 }
