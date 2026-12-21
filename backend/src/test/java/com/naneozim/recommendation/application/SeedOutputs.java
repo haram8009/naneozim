@@ -49,9 +49,11 @@ final class SeedOutputs {
    */
   static String sql(List<SeedDestination> destinations, List<SeedCell> cells) {
     StringBuilder sql = new StringBuilder();
-    sql.append("-- 미리 만든 여행지 태그(AI 짐 추천 작업표 T07). DestinationSeedRun이 만들었다. 손으로 고치지 않는다\n");
+    sql.append(
+        "-- 미리 만든 여행지 태그(AI 짐 추천 작업표 T07). DestinationSeedRun이 destination-tags.json에서 만들었다."
+            + " 고칠 때는 JSON을 고치고 다시 만든다\n");
     sql.append("-- 목록: docs/plan/ai-destinations.md, 검토 표: docs/plan/ai-destination-tags.md\n");
-    sql.append("-- 별칭 키마다 한 행이고, 같은 키의 행이 있으면 SEEDED로 덮는다\n");
+    sql.append("-- 별칭 키마다 한 행이고, 같은 키의 행이 있으면 SEEDED로 덮는다. reviewed_at은 검토(T08) 전이라 비어 있다\n");
     StringBuilder rows = new StringBuilder();
     for (SeedDestination destination : destinations) {
       rows.append("    -- ")

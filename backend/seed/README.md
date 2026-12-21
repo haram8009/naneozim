@@ -8,7 +8,7 @@ AI·T 작업표 [T07](../../docs/plan/ai-packing-wbs.md)의 산출물이다. [�
 | `destination_profile.sql` | `destination_profile`에 넣을 SEEDED 행. 별칭 키마다 한 행이고 같은 키가 있으면 덮는다. `reviewed_at`은 비어 있다 |
 | [`docs/plan/ai-destination-tags.md`](../../docs/plan/ai-destination-tags.md) | 사람이 여행지마다 12개월을 훑어 보는 검토 표(T08) |
 
-SQL은 Flyway 경로(`src/main/resources/db/migration`) 밖에 두어 아직 운영 DB에 들어가지 않는다. 사람이 검토(T08)한 뒤 검토일을 채워 새 번호의 마이그레이션으로 옮긴다.
+SQL은 Flyway 경로(`src/main/resources/db/migration`) 밖에 두어 아직 운영 DB에 들어가지 않는다. 사람이 검토(T08)한 뒤 새 번호의 마이그레이션으로 옮긴다. 지금 SQL은 `reviewed_at`을 늘 비워 두므로, 검토일을 어디에 적어 SQL에 넣을지는 T08에서 정한다(SQL을 손으로 고치면 다시 만들 때 사라진다).
 
 ## 만들기
 
