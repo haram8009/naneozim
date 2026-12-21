@@ -17,7 +17,7 @@ OCI 서버(Ampere A1, arm64, Ubuntu) 한 대에 Docker Compose로 Nginx · Sprin
 
 운영 주소는 [naneozim.duckdns.org](https://naneozim.duckdns.org/)다. DuckDNS의 A 레코드가 OCI 서버의 공개 IP를 가리킨다. 호스트의 Caddy가 TCP 80·443을 받고 Let's Encrypt 인증서 발급과 자동 갱신을 맡는다. Caddy는 요청을 `127.0.0.1:8000`의 Compose Nginx로 넘긴다. 세션과 CSRF 쿠키는 HTTPS를 사용한다.
 
-호스트의 `/etc/caddy/Caddyfile`과 `/etc/iptables/rules.v4`가 공개 경로를 구성한다. OCI 네트워크와 호스트 방화벽에서 TCP 80·443으로 접속할 수 있어야 한다. 공개 TLS를 호스트에 두면 앱 배포 중 Nginx 설정과 컨테이너를 교체해도 인증서 설정을 따로 유지할 수 있다.
+호스트의 `/etc/caddy/Caddyfile`과 `/etc/iptables/rules.v4`가 공개 경로를 구성한다. OCI 네트워크와 호스트 방화벽에서 TCP 80·443으로 접속할 수 있어야 한다. OCI 쪽 규칙은 [OCI 네트워크](#oci-네트워크)의 절차로 바꾼다. 공개 TLS를 호스트에 두면 앱 배포 중 Nginx 설정과 컨테이너를 교체해도 인증서 설정을 따로 유지할 수 있다.
 
 ```caddyfile
 naneozim.duckdns.org {
@@ -148,6 +148,19 @@ frontend가 떠 있지 않으면 `/`는 502다. `/api`는 그대로 동작한다
 1. 저장소 루트에서 `python3 -m unittest discover -s .github/monitor`로 경계값과 중복 억제를 검사한다.
 2. main 반영 뒤 Actions → production-monitor → Run workflow에서 main과 Discord 전송 시험을 선택한다. 기존 배포 채널에 ‘모의 시험’으로 표시된 장애와 복구 메시지 두 개가 도착하는지 확인한다. 이 실행은 운영 상태를 바꾸지 않는다.
 3. 시험 옵션을 끄고 실행해 로그에서 홈·API 오류 없음(`None`), 인증서 만료일, 디스크 여유 비율을 확인한다. 조회 실패 시 배포 시크릿, SSH 호스트 키와 접속 권한을 확인한다. 이후 예약 실행 기록도 확인한다.
+
+## OCI 네트워크
+
+운영 서버의 VCN, 인터넷 게이트웨이, 라우트 테이블, 보안 목록, 서브넷은 [`terraform/oci-network/`](terraform/oci-network/README.md)에 적고, 도쿄 리전 OCI Resource Manager 스택 `naneozim-network-tf`가 상태를 보관한다. 열린 포트와 용도는 그 README의 표에서 본다. OCID와 SSH 허용 IP는 스택 변수에만 둔다.
+
+인바운드 규칙을 바꿀 때는 콘솔에서 고치지 않고 다음 순서를 따른다.
+
+1. `infra/terraform/oci-network/main.tf`를 고친 PR을 연다. CI가 `fmt`·`validate`를 검사한다.
+2. PR의 구성으로 스택 계획을 실행하고, 차이가 PR의 의도와 같은지 PR에 적는다. 삭제·교체가 있으면 멈춘다.
+3. 리뷰 뒤 같은 구성으로 적용한다.
+4. 다시 계획해 `No changes`를 확인하고, 공개 HTTPS 홈·`/api/actuator/health`와 배포 SSH를 확인한 뒤 머지한다.
+
+같은 서버를 쓰는 다른 프로젝트의 포트(8080·18080)는 이 보안 목록에서 열지 않는다. 열어야 하면 그 프로젝트와 먼저 맞추고 같은 절차로 PR을 연다.
 
 ## PostgreSQL 외부 백업과 복원
 

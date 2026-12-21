@@ -1,0 +1,7 @@
+.terraform/
+*.tfstate*
+*.tfvars
+*.tfvars.json
+imports.generated.tf
+variables.json
+config.zip
