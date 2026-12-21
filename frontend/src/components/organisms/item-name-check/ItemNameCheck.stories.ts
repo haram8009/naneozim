@@ -17,3 +17,8 @@ export const Unmatched: Story = {}
 export const Chosen: Story = {
   args: { state: 'chosen', chosen: { catalogItemId: 2301, name: '보조배터리' } },
 }
+
+/** 서버가 이름 확인을 꺼 두었을 때. 찾기 링크 없이 '확인 필요'만 남는다 */
+export const Off: Story = {
+  args: { off: true },
+}

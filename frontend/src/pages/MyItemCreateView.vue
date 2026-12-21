@@ -33,7 +33,10 @@ const tripId = computed(() => String(route.params.tripId))
 // 넣기 전에 멤버인지 확인한다. 아니면 토스트와 사이트 입구로(log 12/10 '없는 여행방').
 useMyItems(tripId)
 const form = ref<ItemFormValue>(emptyItemForm())
-const { estimated, notice, chosen, nameCheck, choose } = useItemFormCarriage(tripId, form)
+const { estimated, notice, chosen, nameCheck, choose, catalogOff } = useItemFormCarriage(
+  tripId,
+  form,
+)
 const visible = ref(false)
 /** 이름 확인 시트가 열린 동안 머리글과 본문을 막는다. */
 const checkingName = ref(false)
@@ -89,6 +92,7 @@ async function create() {
           <ItemNameCheck
             v-if="nameCheck"
             v-model:open="checkingName"
+            v-model:off="catalogOff"
             :trip-id="tripId"
             :name="form.name"
             :state="nameCheck"

@@ -600,4 +600,33 @@ describe('내 짐 수정 · 예상 무게와 반입 안내', () => {
     expect(bodies[0]).toMatchObject({ name: '배터리' })
     expect(bodies[0]).not.toHaveProperty('weightG')
   })
+
+  it('기능이 꺼진 뒤 이름을 고쳐도 찾기 링크를 다시 보이지 않는다', async () => {
+    localStorage.setItem(CONSENT_KEY, '1')
+    onTestFinished(() => localStorage.clear())
+    let sent = 0
+    server.use(
+      http.post('*/api/trips/:tripId/catalog-suggestions', () => {
+        sent += 1
+        return HttpResponse.json({
+          status: 'OFF',
+          candidates: [],
+          keepsDetail: false,
+        } satisfies components['schemas']['CatalogSuggestionResponse'])
+      }),
+    )
+    const { wrapper } = await open()
+    await field(wrapper, '무엇을 챙기나요?').setValue('배터리')
+    await vi.waitFor(() => expect(wrapper.text()).toContain('확인 필요'))
+    await button(wrapper, '비슷한 품목 찾기').trigger('click')
+    await flushPromises()
+    await vi.waitFor(() =>
+      expect(document.activeElement?.closest('[role="status"]')).not.toBeNull(),
+    )
+    await field(wrapper, '무엇을 챙기나요?').setValue('배터리팩')
+    await vi.waitFor(() => expect(wrapper.text()).not.toContain('확인 필요'))
+    await vi.waitFor(() => expect(wrapper.text()).toContain('확인 필요'))
+    expect(wrapper.findAll('button').some((b) => b.text() === '비슷한 품목 찾기')).toBe(false)
+    expect(sent).toBe(1)
+  })
 })
