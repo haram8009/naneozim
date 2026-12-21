@@ -64,3 +64,23 @@ export const LongText: Story = {
     },
   },
 }
+
+/** 하람: 새 방장(Figma 여행방 홈 · 새 방장 1304:6364) */
+export const NewHost: Story = {
+  args: {
+    member: { ...base, memberId: 2, name: '하람', hasUncheckedRequired: false },
+    colorIndex: 1,
+    isMe: false,
+    newHost: true,
+  },
+}
+
+/** 내가 새 방장: 360px 폭 카드에서는 '새 방장'이 이름 아래로 내려간다. */
+export const NewHostMe: Story = {
+  args: {
+    member: { ...base, memberId: 2, name: '하람', hasUncheckedRequired: true },
+    colorIndex: 1,
+    isMe: true,
+    newHost: true,
+  },
+}

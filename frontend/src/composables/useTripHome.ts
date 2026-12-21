@@ -9,8 +9,16 @@ export type TripHome = components['schemas']['TripHomeResponse']
 /**
  * 여행방 홈 응답. 불러오기 전과 처음 불러오다 실패했을 때는 null이다. poll이면 보이는 동안 5초마다 다시 부른다(S9).
  * 폼 화면은 고치는 내용을 덮지 않게 다시 부르지 않는다(ADR 0005, fe_log 12/13).
+ * paused가 참이면 5초 새로고침과 탭 복귀 조회를 건너뛴다(방을 나가는 중 등).
  */
-export function useTripHome(tripId: Ref<number>, { recordVisit = false, poll = false } = {}) {
+export function useTripHome(
+  tripId: Ref<number>,
+  {
+    recordVisit = false,
+    poll = false,
+    paused = () => false,
+  }: { recordVisit?: boolean; poll?: boolean; paused?: () => boolean } = {},
+) {
   const home = ref<TripHome | null>(null)
   const handleError = useTripErrorHandler()
 
@@ -44,6 +52,10 @@ export function useTripHome(tripId: Ref<number>, { recordVisit = false, poll = f
   }
 
   watch(tripId, (id) => load(id), { immediate: true })
-  if (poll) usePolling(() => load(tripId.value, true), { busy: () => loading > 0 })
+  if (poll) {
+    usePolling(() => (paused() ? undefined : load(tripId.value, true)), {
+      busy: () => loading > 0 || paused(),
+    })
+  }
   return { home, reload: () => load(tripId.value, true) }
 }

@@ -63,6 +63,12 @@ export function createAppRouter(history: RouterHistory) {
         component: () => import('@/pages/TripManageView.vue'),
       },
       {
+        path: '/trips/:tripId(\\d+)/manage/host',
+        name: 'host-transfer',
+        meta: { title: '방장 넘기기' },
+        component: () => import('@/pages/HostTransferView.vue'),
+      },
+      {
         // 여행방 관리에서 가는, 아직 화면이 없는 곳. 제목은 화면이 정한다.
         path: '/trips/:tripId(\\d+)/manage/:section(trip|trips|account)',
         name: 'trip-coming-soon',
