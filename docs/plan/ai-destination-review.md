@@ -11,7 +11,7 @@ T07이 AI로 만든 30곳 × 12개월(360칸)을 설계 7장 기준으로 점검
 
 ## 규칙
 
-- **늘 붙는 태그**: TAP_WATER, LONG_FLIGHT, DRESS_CODE, WALKING, SHOPPING, THEME_PARK, DRIVE, HIKING, CAMPING은 여행지에 따라 정해지므로 12개월 모두 붙이거나 모두 뺀다. LONG_FLIGHT는 30곳 모두 7시간 미만이라 붙이지 않았다.
+- **늘 붙는 태그**: TAP_WATER, LONG_FLIGHT, DRESS_CODE, WALKING, SHOPPING, THEME_PARK, DRIVE, HIKING, CAMPING은 여행지에 따라 정해지므로 12개월 모두 붙이거나 모두 뺀다. LONG_FLIGHT는 인천 출발 직항의 예정 소요 시간이 7시간 이상인 발리에 붙였다.
 - **달마다 붙는 태그**: 날씨(HOT, COLD, RAINY, TEMP_GAP, STRONG_SUN, DRY)는 평년 기후로, MOSQUITO·DUST·WATER·SNOW_SPORT는 그 계절에 흔한지로 정했다. 온대 여행지의 STRONG_SUN은 5~8월, 해변 여행지는 물놀이 철과 같게 두었다.
 - 기후 값은 평년값 기준이라 경계에 걸린 달(도쿄 9월 HOT, 칭다오 7월 HOT, 국내 DUST 3~4월)은 실서버 결과와 대조할 때(T15) 다시 본다.
 
@@ -40,7 +40,7 @@ T07이 AI로 만든 30곳 × 12개월(360칸)을 설계 7장 기준으로 점검
 | 푸껫 | TAP_WATER | HOT 1~12 · RAINY 5~10 · MOSQUITO 1~12 · WATER 1~12 · STRONG_SUN 1~12 | 우기 5~10월. 12월 COLD는 오류 |
 | 세부 | TAP_WATER | HOT 1~12 · RAINY 6~12 · MOSQUITO 1~12 · WATER 1~12 · STRONG_SUN 1~12 | 우기 6~12월 |
 | 보라카이 | TAP_WATER | HOT 1~12 · RAINY 6~11 · MOSQUITO 1~12 · WATER 1~12 · STRONG_SUN 1~12 | 우기 6~11월 |
-| 발리 | TAP_WATER, DRESS_CODE | HOT 1~12 · RAINY 11~3 · MOSQUITO 1~12 · WATER 1~12 · STRONG_SUN 1~12 | 우기 11~3월, 건기 4~10월. 사원 사롱 착용 |
+| 발리 | TAP_WATER, LONG_FLIGHT, DRESS_CODE | HOT 1~12 · RAINY 11~3 · MOSQUITO 1~12 · WATER 1~12 · STRONG_SUN 1~12 | 우기 11~3월, 건기 4~10월. 사원 사롱 착용. [인천→발리 KE433](https://www.flight.info/KE433) 7시간 5분 |
 | 코타키나발루 | TAP_WATER | HOT 1~12 · RAINY 5~12 · MOSQUITO 1~12 · WATER 1~12 · STRONG_SUN 1~12 | 건기 2~4월 |
 | 싱가포르 | WALKING, SHOPPING | HOT 1~12 · RAINY 11~1 · MOSQUITO 1~12 · STRONG_SUN 1~12 | 북동 몬순 11~1월이 가장 비가 잦다. 수돗물은 마셔도 된다 |
 | 타이베이 | TAP_WATER, WALKING, SHOPPING | HOT 5~9 · RAINY 5~6 · MOSQUITO 5~10 · STRONG_SUN 5~9 | 매우(梅雨) 5~6월. 수돗물은 끓여 마신다. 1월 최저 13℃라 COLD 아님 |
