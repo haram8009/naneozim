@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# 운영 서버(Ubuntu arm64)에 호스트 설정을 둔다: Docker·Compose, flock·curl·jq, Caddy, iptables, PostgreSQL 백업 타이머.
+# 운영 서버(Ubuntu arm64)에 호스트 설정을 둔다: Docker·Compose, flock·curl·jq, Caddy, iptables, PostgreSQL 백업 타이머,
+# 운영 감시 호출 타이머.
 # 다시 실행해도 결과가 같다. 이미 같은 파일과 상태면 아무것도 바꾸지 않는다.
 #
 #   sudo infra/host/bootstrap.sh                       # sudo를 부른 사용자가 배포 사용자
@@ -188,6 +189,30 @@ install_backup() {
   enable_now naneozim-postgres-backup.timer
 }
 
+# 운영 감시 워크플로를 10분마다 부르는 타이머(#330). 토큰이 없으면 켜지 않고, 켜져 있었으면 끈다.
+install_monitor_dispatch() {
+  local lib unit reload= timer=naneozim-monitor-dispatch.timer
+  if [[ -z $monitor_token ]]; then
+    if systemctl is-enabled -q "$timer" 2>/dev/null; then
+      systemctl disable -q --now "$timer"
+      changed "systemctl disable $timer"
+    fi
+    say "MONITOR_DISPATCH_TOKEN이 없어 운영 감시 호출 타이머를 켜지 않는다"
+    return 0
+  fi
+  lib="$home/.local/lib/naneozim-monitor"
+  ensure_dir "$home/.local" 700 "$user"
+  ensure_dir "$home/.local/lib" 700 "$user"
+  ensure_dir "$lib" 700 "$user"
+  put "$here/monitor/dispatch.sh" "$lib/dispatch.sh" 600 "$user" || true
+  for unit in naneozim-monitor-dispatch.service "$timer"; do
+    sed -e "s|@DEPLOY_USER@|$user|g" -e "s|@DEPLOY_HOME@|$home|g" "$here/systemd/$unit" > "$work/$unit"
+    if put "$work/$unit" "/etc/systemd/system/$unit" 600 root; then reload=1; fi
+  done
+  if [[ $reload ]]; then systemctl daemon-reload; fi
+  enable_now "$timer"
+}
+
 main() {
   [[ $EUID -eq 0 ]] || die 'root로 실행한다(sudo)'
   user=${DEPLOY_USER:-${SUDO_USER:-}}
@@ -203,6 +228,7 @@ main() {
   local namespace bucket
   namespace=$(env_value BACKUP_OCI_NAMESPACE "$env_file")
   bucket=$(env_value BACKUP_OCI_BUCKET "$env_file")
+  monitor_token=$(env_value MONITOR_DISPATCH_TOKEN "$env_file")
   if ! [[ $ssh_port =~ ^[0-9]+$ ]] || ((ssh_port < 1 || ssh_port > 65535)); then die 'SSH_PORT가 포트 번호가 아니다'; fi
   [[ -z $ssh_cidrs || $ssh_cidrs =~ ^([0-9]{1,3}(\.[0-9]{1,3}){3}/[0-9]{1,2})(,[0-9]{1,3}(\.[0-9]{1,3}){3}/[0-9]{1,2})*$ ]] \
     || die 'SSH_ALLOW_CIDR는 a.b.c.d/n을 쉼표로 이은 값이다'
@@ -220,6 +246,7 @@ main() {
   install_caddy
   install_iptables
   install_backup
+  install_monitor_dispatch
 
   if ((${#changes[@]})); then say "바뀐 것 ${#changes[@]}개"; else say '바뀐 것 없음'; fi
 }
