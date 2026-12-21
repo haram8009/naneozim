@@ -8,6 +8,8 @@ import com.naneozim.recommendation.infra.ResponsesOutcome;
 import com.naneozim.recommendation.infra.ResponsesOutcome.Completed;
 import com.naneozim.recommendation.infra.ResponsesOutcome.Failed;
 import com.naneozim.recommendation.infra.ResponsesRequest;
+import io.micrometer.core.instrument.MeterRegistry;
+import java.util.concurrent.TimeUnit;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -19,7 +21,8 @@ import tools.jackson.databind.json.JsonMapper;
  * 모델 호출 공통 처리(T05). 꺼져 있거나 계정당 횟수를 넘으면 부르지 않고, 부른 결과는 스키마 타입으로 읽는다. 실패는 다시 시도하지 않고 이유만 돌려준다. 여행지
  * 태그(T)와 이름 매칭(N)이 함께 쓴다.
  *
- * <p>로그에는 스키마 이름, 결과, 지연, 토큰 수만 남긴다. 입력, 응답 본문, 키는 남기지 않는다(ai-packing.md 6장).
+ * <p>로그에는 스키마 이름, 결과, 지연, 토큰 수만 남긴다. 입력, 응답 본문, 키는 남기지 않는다(ai-packing.md 6장). 같은 값을 Micrometer에도
+ * 센다(log 12/21 이름 매칭 지표). 태그는 스키마 이름과 결과·이유 같은 정해진 값뿐이고 입력이나 계정은 넣지 않는다.
  */
 @Component
 public class ModelCaller {
@@ -28,12 +31,19 @@ public class ModelCaller {
 
   private final ResponsesClient client;
   private final CallRateLimiter limiter;
-  private final JsonMapper json;
+  static final String CALLS = "naneozim.ai.model.calls";
+  static final String LATENCY = "naneozim.ai.model.latency";
+  static final String TOKENS = "naneozim.ai.model.tokens";
 
-  ModelCaller(ResponsesClient client, CallRateLimiter limiter, JsonMapper json) {
+  private final JsonMapper json;
+  private final MeterRegistry meters;
+
+  ModelCaller(
+      ResponsesClient client, CallRateLimiter limiter, JsonMapper json, MeterRegistry meters) {
     this.client = client;
     this.limiter = limiter;
     this.json = json;
+    this.meters = meters;
   }
 
   /** 추천 기능이 켜져 있는지(키와 모델이 있음). 꺼져 있으면 {@link #call}은 OFF로 끝난다. */
@@ -50,10 +60,13 @@ public class ModelCaller {
     if (TransactionSynchronizationManager.isActualTransactionActive()) {
       throw new IllegalStateException("모델 호출은 트랜잭션 밖에서 한다");
     }
+    String schema = request.schemaName();
     if (!client.isEnabled()) {
+      countCall(schema, "SKIPPED", ModelFailure.OFF.name());
       return new Failure<>(ModelFailure.OFF);
     }
-    if (!limiter.tryAcquire(request.schemaName(), userId)) {
+    if (!limiter.tryAcquire(schema, userId)) {
+      countCall(schema, "SKIPPED", ModelFailure.RATE_LIMITED.name());
       log.info(
           "model call skipped schema={} reason={}",
           request.schemaName(),
@@ -68,6 +81,17 @@ public class ModelCaller {
           case Completed completed -> read(completed.outputText(), type);
           case Failed failed -> new Failure<>(failed.failure());
         };
+    String resultTag = result instanceof Failure<T> ? "FAILED" : "OK";
+    countCall(schema, resultTag, result instanceof Failure<T> f ? f.reason().name() : "NONE");
+    meters
+        .timer(LATENCY, "schema", schema, "result", resultTag)
+        .record(latencyMs, TimeUnit.MILLISECONDS);
+    meters
+        .counter(TOKENS, "schema", schema, "type", "input")
+        .increment(outcome.usage().inputTokens());
+    meters
+        .counter(TOKENS, "schema", schema, "type", "output")
+        .increment(outcome.usage().outputTokens());
     log.info(
         "model call schema={} attempt={} result={} latencyMs={} inputTokens={} outputTokens={}",
         request.schemaName(),
@@ -77,6 +101,10 @@ public class ModelCaller {
         outcome.usage().inputTokens(),
         outcome.usage().outputTokens());
     return result;
+  }
+
+  private void countCall(String schema, String result, String reason) {
+    meters.counter(CALLS, "schema", schema, "result", result, "reason", reason).increment();
   }
 
   private <T> ModelResult<T> read(String outputText, Class<T> type) {
