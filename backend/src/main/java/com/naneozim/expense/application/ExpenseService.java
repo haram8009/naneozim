@@ -71,13 +71,14 @@ public class ExpenseService {
   public Created create(
       long tripId, long userId, UUID key, NewExpense in, Function<OwnItem, Record> view) {
     long me = membership.requireMemberId(tripId, userId);
-    // 이미 처리한 키면 입력을 다시 검사하지 않고 처음 지출을 돌려준다. 그 사이 결제자가 나가도 같다(#285)
+    // 넣을 멤버가 그 사이 나가지 못하게 짐 행보다 먼저 잠근다(#281)
+    membership.lockActiveMembers(tripId, requested(in.payerMemberId(), in.shareMemberIds()));
+    // 이미 처리한 키면 입력을 다시 검사하지 않고 처음 지출을 돌려준다. 그 사이 결제자가 나가도 같다(#285).
+    // 잠근 뒤에 찾아야 한다: 잠그기 전에 나간 멤버는 같은 키의 앞 요청이 커밋된 뒤에 나갔으므로 여기서 보인다
     Optional<Long> done = idByKey(key);
     if (done.isPresent()) {
       return replay(tripId, me, done);
     }
-    // 넣을 멤버가 그 사이 나가지 못하게 짐 행보다 먼저 잠근다(#281)
-    membership.lockActiveMembers(tripId, requested(in.payerMemberId(), in.shareMemberIds()));
     SharedItem item =
         in.itemId() == null ? null : targets.lock(tripId, me, in.itemId(), in.itemVersion());
     String title = rules.title(in.title());
