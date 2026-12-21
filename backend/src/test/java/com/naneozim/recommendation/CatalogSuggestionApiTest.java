@@ -115,6 +115,7 @@ class CatalogSuggestionApiTest {
     assertThat(call.request().input())
         .as("이름과 번호. 표준명 목록만 보낸다")
         .contains("배터리", powerBank + ". 보조배터리", camera + ". 카메라");
+    assertThat(call.request().temperature()).as("같은 이름에 실행마다 답이 흔들리지 않게").isEqualTo(0.0);
   }
 
   @Test

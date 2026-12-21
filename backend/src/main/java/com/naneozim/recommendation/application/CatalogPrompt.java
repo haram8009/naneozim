@@ -20,6 +20,9 @@ final class CatalogPrompt {
 
   static final int MAX_CANDIDATES = 3;
 
+  /** 같은 이름에 실행마다 다른 후보가 나오지 않게 가장 낮춘다(BE #328). reasoning을 끈 호출이라 받는다. */
+  static final double TEMPERATURE = 0.0;
+
   static final String INSTRUCTIONS =
       """
       사용자가 적은 물건 이름과 같은 종류일 수 있는 품목을 아래 목록에서만 최대 3개 고른다. 가까운 것부터 번호로 답한다.
