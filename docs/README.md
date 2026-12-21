@@ -14,7 +14,7 @@
 | 발표용 유스케이스 SVG | [여행방과 참여](product/use-cases/room.svg) · [짐 목록과 수하물](product/use-cases/packing.svg) · [공용 짐 분배와 출발 준비](product/use-cases/departure.svg) · [구매 지출과 정산](product/use-cases/expenses.svg) |
 | 12/18 테스트 시나리오 | [product/test-scenarios.md](product/test-scenarios.md) |
 | 일정과 가용량 | [plan/sprint-plan.md](plan/sprint-plan.md) |
-| AI 여행지 맞춤 짐 추천과 개발 공수 | [기획](product/ai-packing-proposal.md) · [설계](plan/ai-packing.md) · [설계 검토](plan/ai-packing-review.md) · [작업표와 일정](plan/ai-packing-wbs.md) · [미리 만들 여행지](plan/ai-destinations.md) · [미리 만든 여행지 태그 검토 표](plan/ai-destination-tags.md) |
+| AI 여행지 맞춤 짐 추천과 개발 공수 | [기획](product/ai-packing-proposal.md) · [설계](plan/ai-packing.md) · [설계 검토](plan/ai-packing-review.md) · [작업표와 일정](plan/ai-packing-wbs.md) · [미리 만들 여행지](plan/ai-destinations.md) · [미리 만든 여행지 태그 검토 표](plan/ai-destination-tags.md) · [여행지 태그 검토 규칙](plan/ai-destination-review.md) |
 | AI 일정 추출 검증 (12/20 범위에서 뺌, 참고) | [JSON 스키마](plan/packing-intent.schema.json) · [개발용 사례](plan/packing-intent.cases.jsonl) |
 | 공용 짐 자동 분배와 자연어 조건 | [시온·하람 분배 예시와 적용 기준](product/ai-distribution-proposal.md) |
 | 공용 짐 자동 분배의 설계 허점과 계산 규칙 | [분배 설계 검토](plan/ai-integrated-wbs.md) (작업표는 위 작업표와 일정) |
