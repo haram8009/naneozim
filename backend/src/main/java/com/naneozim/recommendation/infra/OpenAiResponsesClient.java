@@ -1,0 +1,168 @@
+package com.naneozim.recommendation.infra;
+
+import com.fasterxml.jackson.annotation.JsonProperty;
+import com.naneozim.recommendation.infra.ResponsesOutcome.Completed;
+import com.naneozim.recommendation.infra.ResponsesOutcome.Failed;
+import com.naneozim.recommendation.infra.ResponsesOutcome.Usage;
+import java.time.Duration;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.http.MediaType;
+import org.springframework.stereotype.Component;
+import org.springframework.web.client.ResourceAccessException;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
+import org.springframework.web.client.RestClientResponseException;
+
+/**
+ * SSAFY GMS를 거쳐 OpenAI Responses API를 부른다(ADR 0008, ai-packing.md 3장). strict json_schema,
+ * store=false, reasoning.effort none, 재시도 없음. 로그에는 상태 코드와 실패 유형만 남기고 입력·응답 본문·키는 남기지 않는다.
+ */
+@Component
+@EnableConfigurationProperties(OpenAiProperties.class)
+class OpenAiResponsesClient implements ResponsesClient {
+
+  private static final Logger log = LoggerFactory.getLogger(OpenAiResponsesClient.class);
+
+  private final OpenAiProperties properties;
+  private final RestClient http;
+  // 전체 시간 제한을 걸기 위해 호출을 따로 돌리고, 넘으면 끊는다
+  private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
+
+  OpenAiResponsesClient(OpenAiProperties properties, RestClient.Builder builder) {
+    this.properties = properties;
+    this.http = builder.build();
+  }
+
+  @Override
+  public boolean isEnabled() {
+    return properties.isConfigured();
+  }
+
+  @Override
+  public ResponsesOutcome send(ResponsesRequest request, Duration timeout) {
+    Future<ResponsesOutcome> call = executor.submit(() -> post(request));
+    try {
+      return call.get(timeout.toMillis(), TimeUnit.MILLISECONDS);
+    } catch (TimeoutException e) {
+      call.cancel(true);
+      return new Failed(ModelFailure.TIMEOUT);
+    } catch (InterruptedException e) {
+      call.cancel(true);
+      Thread.currentThread().interrupt();
+      return new Failed(ModelFailure.OTHER);
+    } catch (ExecutionException e) {
+      log.warn("model call error type={}", e.getCause().getClass().getSimpleName());
+      return new Failed(ModelFailure.OTHER);
+    }
+  }
+
+  private ResponsesOutcome post(ResponsesRequest request) {
+    ResponseBody body;
+    try {
+      body =
+          http.post()
+              .uri(properties.baseUrl() + "/responses")
+              .header("Authorization", "Bearer " + properties.apiKey())
+              .contentType(MediaType.APPLICATION_JSON)
+              .body(requestBody(request))
+              .retrieve()
+              .body(ResponseBody.class);
+    } catch (RestClientResponseException e) {
+      // 본문에는 입력이 되울려 올 수 있어 상태 코드만 남긴다
+      int status = e.getStatusCode().value();
+      log.warn("model call http status={}", status);
+      if (status == 429) {
+        return new Failed(ModelFailure.TOO_MANY_REQUESTS);
+      }
+      return new Failed(status >= 500 ? ModelFailure.SERVER_ERROR : ModelFailure.OTHER);
+    } catch (ResourceAccessException e) {
+      log.warn("model call io error type={}", rootCause(e).getClass().getSimpleName());
+      return new Failed(ModelFailure.OTHER);
+    } catch (RestClientException e) {
+      return new Failed(ModelFailure.PARSE_ERROR);
+    }
+    return toOutcome(body);
+  }
+
+  private Map<String, Object> requestBody(ResponsesRequest request) {
+    Map<String, Object> format = new LinkedHashMap<>();
+    format.put("type", "json_schema");
+    format.put("name", request.schemaName());
+    format.put("strict", true);
+    format.put("schema", request.schema());
+    Map<String, Object> body = new LinkedHashMap<>();
+    body.put("model", properties.model());
+    body.put("instructions", request.instructions());
+    body.put("input", request.input());
+    body.put("reasoning", Map.of("effort", "none"));
+    body.put("text", Map.of("format", format));
+    body.put("store", false);
+    body.put("max_output_tokens", request.maxOutputTokens());
+    return body;
+  }
+
+  private static ResponsesOutcome toOutcome(ResponseBody body) {
+    if (body == null) {
+      return new Failed(ModelFailure.PARSE_ERROR);
+    }
+    Usage usage =
+        body.usage() == null
+            ? Usage.NONE
+            : new Usage(orZero(body.usage().inputTokens()), orZero(body.usage().outputTokens()));
+    if (!"completed".equals(body.status())) {
+      return new Failed(
+          "incomplete".equals(body.status()) ? ModelFailure.INCOMPLETE : ModelFailure.OTHER, usage);
+    }
+    for (Output output : orEmpty(body.output())) {
+      if (!"message".equals(output.type())) {
+        continue;
+      }
+      for (Content content : orEmpty(output.content())) {
+        if ("refusal".equals(content.type())) {
+          return new Failed(ModelFailure.REFUSAL, usage);
+        }
+        if ("output_text".equals(content.type()) && content.text() != null) {
+          return new Completed(content.text(), usage);
+        }
+      }
+    }
+    return new Failed(ModelFailure.PARSE_ERROR, usage);
+  }
+
+  private static Throwable rootCause(Throwable e) {
+    Throwable cause = e;
+    while (cause.getCause() != null) {
+      cause = cause.getCause();
+    }
+    return cause;
+  }
+
+  private static int orZero(Integer n) {
+    return n == null ? 0 : n;
+  }
+
+  private static <T> List<T> orEmpty(List<T> list) {
+    return list == null ? List.of() : list;
+  }
+
+  record ResponseBody(String status, List<Output> output, UsageBody usage) {}
+
+  record Output(String type, List<Content> content) {}
+
+  record Content(String type, String text) {}
+
+  record UsageBody(
+      @JsonProperty("input_tokens") Integer inputTokens,
+      @JsonProperty("output_tokens") Integer outputTokens) {}
+}
