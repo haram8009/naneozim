@@ -51,4 +51,9 @@ class CallRateLimiter {
         });
     return acquired[0];
   }
+
+  /** 센 호출을 모두 잊는다. 통합 테스트가 테스트마다 부른다. */
+  void clear() {
+    calls.clear();
+  }
 }

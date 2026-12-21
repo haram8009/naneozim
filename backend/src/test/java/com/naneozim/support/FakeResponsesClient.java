@@ -10,6 +10,8 @@ import com.naneozim.recommendation.infra.ResponsesRequest;
 import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 /**
  * GMS를 부르지 않는 가짜. 정해 둔 결과를 돌려주고 받은 요청과 시간 제한을 기록한다. 정하지 않았으면 {@link ModelFailure#OTHER}. 통합
@@ -22,6 +24,7 @@ public class FakeResponsesClient implements ResponsesClient {
   private final List<Call> calls = new CopyOnWriteArrayList<>();
   private volatile boolean enabled = true;
   private volatile ResponsesOutcome next = new Failed(ModelFailure.OTHER);
+  private volatile CountDownLatch gate;
 
   /** 이후 호출이 output_text로 이 JSON을 돌려준다. */
   public void respondWith(String outputText) {
@@ -30,6 +33,11 @@ public class FakeResponsesClient implements ResponsesClient {
 
   public void failWith(ModelFailure failure) {
     next = new Failed(failure);
+  }
+
+  /** 이후 호출은 calls번째 호출이 올 때까지(최대 5초) 답하지 않는다. 동시 요청이 모두 모델까지 가게 할 때 쓴다. */
+  public void holdUntilCalls(int calls) {
+    gate = new CountDownLatch(calls);
   }
 
   public void setEnabled(boolean enabled) {
@@ -44,6 +52,7 @@ public class FakeResponsesClient implements ResponsesClient {
     calls.clear();
     enabled = true;
     next = new Failed(ModelFailure.OTHER);
+    gate = null;
   }
 
   @Override
@@ -54,6 +63,15 @@ public class FakeResponsesClient implements ResponsesClient {
   @Override
   public ResponsesOutcome send(ResponsesRequest request, Duration timeout) {
     calls.add(new Call(request, timeout));
+    CountDownLatch waiting = gate;
+    if (waiting != null) {
+      waiting.countDown();
+      try {
+        waiting.await(5, TimeUnit.SECONDS);
+      } catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+      }
+    }
     return next;
   }
 }
