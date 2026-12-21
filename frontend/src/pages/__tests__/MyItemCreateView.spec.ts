@@ -637,6 +637,31 @@ describe('내 짐 추가 · 이름 확인', () => {
     expect(document.activeElement?.textContent).toContain('확인 필요')
   })
 
+  it('찾는 동안 다른 칸으로 옮겼으면 기능이 꺼져도 포커스를 빼앗지 않는다', async () => {
+    localStorage.setItem(CONSENT_KEY, '1')
+    let answer: () => void = () => {}
+    server.use(
+      http.post('*/api/trips/:tripId/catalog-suggestions', async () => {
+        await new Promise<void>((resolve) => (answer = resolve))
+        return HttpResponse.json({
+          status: 'OFF',
+          candidates: [],
+          keepsDetail: false,
+        } satisfies components['schemas']['CatalogSuggestionResponse'])
+      }),
+    )
+    const { wrapper } = await open()
+    await unmatched(wrapper, '배터리')
+    await button(wrapper, '비슷한 품목 찾기').trigger('click')
+    await vi.waitFor(() => expect(wrapper.text()).toContain('찾는 중이에요'))
+    const weight = field(wrapper, '무게 (1개) kg').element
+    weight.focus()
+    answer()
+    await vi.waitFor(() => expect(wrapper.text()).not.toContain('찾는 중이에요'))
+    await flushPromises()
+    expect(document.activeElement).toBe(weight)
+  })
+
   it('기능이 꺼진 뒤 이름을 고쳐도 찾기 링크를 다시 보이지 않는다', async () => {
     localStorage.setItem(CONSENT_KEY, '1')
     const sent = captureSuggest({ status: 'OFF', candidates: [], keepsDetail: false })

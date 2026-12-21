@@ -43,8 +43,8 @@ export function useCatalogSuggestion(
     result.value = null
   }
   watch(() => `${tripId.value}\n${name().trim()}`, forget)
-  // 꺼짐은 방마다 다를 수 있어 다른 방으로 가면 다시 찾을 수 있게 한다. 넘겨받은 `off`는 넘긴 쪽이 잊는다.
-  if (!options.off) watch(tripId, () => (off.value = false))
+  // 꺼짐은 방마다 다를 수 있어 다른 방으로 가면 다시 찾을 수 있게 한다. 넘겨받은 `off`도 같다.
+  watch(tripId, () => (off.value = false))
   onScopeDispose(() => {
     latest += 1
   })

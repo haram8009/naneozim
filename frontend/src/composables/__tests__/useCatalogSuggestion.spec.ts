@@ -172,6 +172,21 @@ describe('useCatalogSuggestion', () => {
     again.stop()
   })
 
+  it('넘긴 off도 다른 여행방으로 바뀌면 잊는다', async () => {
+    respond({ status: 'OFF', candidates: [], keepsDetail: false })
+    const off = ref(false)
+    const tripId = ref('okinawaTrip_7')
+    const scope = effectScope()
+    const suggestion = scope.run(() => useCatalogSuggestion(tripId, () => '배터리', { off }))!
+    suggestion.consent()
+    await suggestion.search()
+    expect(off.value).toBe(true)
+    tripId.value = 'osakaTrip_43'
+    await nextTick()
+    expect(off.value).toBe(false)
+    scope.stop()
+  })
+
   it('다른 여행방으로 바뀌면 꺼짐을 잊는다', async () => {
     respond({ status: 'OFF', candidates: [], keepsDetail: false })
     const { tripId, consent, search, off, scope } = start()

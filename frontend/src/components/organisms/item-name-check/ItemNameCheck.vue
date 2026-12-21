@@ -78,7 +78,13 @@ async function run() {
   }
   notFound.value = !found.value && next.status !== 'OFF'
   sheet.value = found.value ? 'candidates' : null
-  if (next.status === 'OFF') focusNotice()
+  // 누른 버튼이 사라져 포커스가 빠졌을 때만 옮긴다. 기다리는 동안 다른 칸으로 옮겼으면 그대로 둔다.
+  const active = document.activeElement
+  if (
+    next.status === 'OFF' &&
+    (!active || active === document.body || notice.value?.$el.contains(active))
+  )
+    focusNotice()
 }
 
 function accept() {
