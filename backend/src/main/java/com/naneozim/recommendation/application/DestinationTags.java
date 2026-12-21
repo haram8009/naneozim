@@ -1,0 +1,87 @@
+package com.naneozim.recommendation.application;
+
+import com.naneozim.recommendation.application.ModelResult.Failure;
+import com.naneozim.recommendation.application.ModelResult.Success;
+import com.naneozim.recommendation.application.TagLookup.Failed;
+import com.naneozim.recommendation.application.TagLookup.Found;
+import com.naneozim.recommendation.domain.DestinationProfile;
+import com.naneozim.recommendation.domain.DestinationProfileRepository;
+import com.naneozim.recommendation.infra.ModelFailure;
+import com.naneozim.recommendation.infra.ResponsesRequest;
+import com.naneozim.reference.domain.CatalogNames;
+import com.naneozim.reference.domain.PackingTag;
+import com.naneozim.trip.domain.Route;
+import java.util.LinkedHashSet;
+import java.util.List;
+import org.springframework.stereotype.Service;
+
+/**
+ * 여행지 태그 추출과 캐시(T06, ai-packing.md 7장). 목적지 키·노선·출발 월·태그 버전으로 캐시를 먼저 보고, 있으면(SEEDED 포함) 모델을 부르지
+ * 않는다. 없으면 트랜잭션 밖에서 모델을 한 번 부르고 답을 GENERATED로 저장한다. 실패는 저장하지 않는다.
+ */
+@Service
+public class DestinationTags {
+
+  private final DestinationProfileRepository profiles;
+  private final DestinationProfileStore store;
+  private final ModelCaller modelCaller;
+
+  DestinationTags(
+      DestinationProfileRepository profiles,
+      DestinationProfileStore store,
+      ModelCaller modelCaller) {
+    this.profiles = profiles;
+    this.store = store;
+    this.modelCaller = modelCaller;
+  }
+
+  /** 목적지 키: NFC, 공백 제거, 영문 소문자(V10 destination_profile). */
+  static String key(String destination) {
+    return CatalogNames.normalize(destination);
+  }
+
+  /**
+   * 트랜잭션 밖에서 부른다. 목적지는 앞뒤 공백을 지우면 비어 있지 않아야 한다(방 만들기 입력 검사 뒤).
+   *
+   * @param userId 계정당 호출 횟수를 셀 사용자
+   */
+  public TagLookup lookup(
+      long userId, String destination, Route route, int startMonth, Attempt attempt) {
+    String trimmed = destination.strip();
+    DestinationProfile.Key key =
+        new DestinationProfile.Key(key(trimmed), route, startMonth, TagPrompt.TAG_VERSION);
+    if (key.destinationKey().isEmpty()) {
+      throw new IllegalArgumentException("목적지가 비어 있다");
+    }
+    var cached = profiles.findById(key);
+    if (cached.isPresent()) {
+      return found(cached.get());
+    }
+    ResponsesRequest request =
+        new ResponsesRequest(
+            TagPrompt.INSTRUCTIONS,
+            TagPrompt.input(trimmed, route, startMonth),
+            TagPrompt.SCHEMA_NAME,
+            TagPrompt.SCHEMA,
+            TagPrompt.MAX_OUTPUT_TOKENS);
+    ModelResult<TagAnswer> result = modelCaller.call(userId, request, TagAnswer.class, attempt);
+    return switch (result) {
+      case Failure<TagAnswer> failure -> new Failed(failure.reason());
+      case Success<TagAnswer> success ->
+          success.value().isComplete()
+              ? save(key, success.value())
+              : new Failed(ModelFailure.PARSE_ERROR);
+    };
+  }
+
+  private TagLookup save(DestinationProfile.Key key, TagAnswer answer) {
+    boolean known = answer.known();
+    // 모르는 곳이면 태그를 버리고, 중복은 처음 나온 순서대로 하나만 남긴다
+    List<PackingTag> tags = known ? List.copyOf(new LinkedHashSet<>(answer.tags())) : List.of();
+    return found(store.saveGenerated(key, known, tags));
+  }
+
+  private static Found found(DestinationProfile profile) {
+    return new Found(profile.isKnown(), profile.getTags());
+  }
+}
