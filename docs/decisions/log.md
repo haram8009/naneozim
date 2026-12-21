@@ -472,6 +472,7 @@ naneozim에서 정한 것을 날짜순으로 모은 곳이다. **제품·화면 
 | 항목 | 결정 | 반영한 곳 |
 |---|---|---|
 | 미리 만든 여행지 태그의 적재 (#311) | 생성 코드(`DestinationSeedRun`)가 SEEDED 적재 SQL을 Flyway 마이그레이션 `V14__destination_profile_seed.sql`로 바로 쓰고, `backend/seed/destination_profile.sql`은 지운다. 같은 데이터를 두 곳에 두지 않고, `./gradlew check`가 V14와 태그 JSON·검토일로 다시 만든 SQL이 같은지 본다. V14가 main에 들어간 뒤 태그나 검토일을 고치면 V14는 두고 생성 코드의 대상 파일을 다음 번호로 바꿔 전체를 다시 만든다(같은 키는 덮어 쓴다) | [backend/seed](../../backend/seed/README.md), [검토 표](../plan/ai-destination-tags.md), [작업표](../plan/ai-packing-wbs.md) T07·T08 |
+| 이름 매칭 평가 미달 처리 (#264 N04) | 평가 도구와 결과만 `Refs #264`로 올린다. 정답 없는 이름이 기준(5/5)에 못 미쳐(3/5) 지시문은 BE #328에서 고치고, 거기서 다시 평가해 기준을 넘으면 #264를 닫는다. 앱을 띄운 직후 첫 호출이 4초를 넘는 문제는 BE #329에서 다룬다 | [평가 결과](../plan/ai-catalog-eval.md#결과), GitHub #328 |
 | AI 짐 추천 착수일 | 12/21에 여행지 맞춤 초기 짐(T, GitHub #260)부터 착수했다. 순서(T → N → R → D)와 인일 추정은 12/20 그대로다 | [작업표](../plan/ai-packing-wbs.md) 요약, [결정 대기](open.md) |
 
 ## 기술 결정 (ADR)
