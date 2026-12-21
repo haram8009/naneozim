@@ -62,13 +62,13 @@ class TripPublicIdApiTest {
   }
 
   @Test
-  @DisplayName("NT105 방을 만들면 DB 순번이 아닌 12자 공개 ID를 준다")
+  @DisplayName("NT109 방을 만들면 DB 순번이 아닌 12자 공개 ID를 준다")
   void 방을_만들면_내부_순번이_아닌_12자_공개_ID를_돌려준다() {
     assertThat(publicId).matches(SHAPE).isNotEqualTo(Long.toString(internalId));
   }
 
   @Test
-  @DisplayName("NT105 공개 ID 주소로 홈을 연다")
+  @DisplayName("NT109 공개 ID 주소로 홈을 연다")
   void 공개_ID로_홈을_열면_방_ID도_공개_ID다() throws Exception {
     mvc.perform(get("/trips/{t}", publicId).cookie(host))
         .andExpect(status().isOk())
@@ -81,7 +81,7 @@ class TripPublicIdApiTest {
   }
 
   @Test
-  @DisplayName("NT106 옛 숫자 주소는 멤버라도 404다")
+  @DisplayName("NT110 옛 숫자 주소는 멤버라도 404다")
   void 멤버라도_내부_숫자_ID로_열면_없는_방과_같은_404다() throws Exception {
     mvc.perform(get("/trips/{t}", internalId).cookie(host))
         .andExpect(status().isNotFound())
@@ -89,7 +89,7 @@ class TripPublicIdApiTest {
   }
 
   @Test
-  @DisplayName("NT106 모양이 틀린 ID는 400이 아니라 404다")
+  @DisplayName("NT110 모양이 틀린 ID는 400이 아니라 404다")
   void 모양이_틀린_공개_ID는_400이_아니라_404다() throws Exception {
     for (String wrong : new String[] {"abc", publicId + "x", "abc.def.ghij", "abcdefghij!!"}) {
       mvc.perform(get("/trips/{t}", wrong).cookie(host))
@@ -99,7 +99,7 @@ class TripPublicIdApiTest {
   }
 
   @Test
-  @DisplayName("NT106 없는 공개 ID는 404다")
+  @DisplayName("NT110 없는 공개 ID는 404다")
   void 모양은_맞지만_없는_공개_ID는_404다() throws Exception {
     mvc.perform(get("/trips/{t}", "zzzzzzzzzzzz").cookie(host))
         .andExpect(status().isNotFound())
@@ -107,7 +107,7 @@ class TripPublicIdApiTest {
   }
 
   @Test
-  @DisplayName("NT105 사이트를 다시 열면 같은 공개 ID의 방으로 간다")
+  @DisplayName("NT109 사이트를 다시 열면 같은 공개 ID의 방으로 간다")
   void 내가_마지막으로_연_방은_공개_ID로_준다() throws Exception {
     mvc.perform(get("/me").cookie(host))
         .andExpect(status().isOk())
