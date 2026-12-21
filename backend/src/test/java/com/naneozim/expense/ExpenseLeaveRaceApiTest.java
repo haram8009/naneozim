@@ -34,7 +34,8 @@ import org.springframework.test.web.servlet.MockMvc;
  * 지출 등록·수정과 방 나가기가 겹칠 때(S22, #281, NT95, NT96). 지출 쪽이 멤버를 '나가지 않음'으로 본 뒤 나가기가 먼저 커밋되면 나간 멤버가 지출에 새로
  * 들어간다. 지출 쪽이 넣을 멤버 행을 잠가 나가기가 지출 커밋을 기다리게 한다.
  *
- * <p>순서를 정해 재현하려고 테스트가 따로 연 연결로 지출 쪽이 멤버를 본 다음 단계(지출 INSERT, 나눌 사람 DELETE)를 막아 둔다.
+ * <p>순서를 정해 재현하려고 테스트가 따로 연 연결로 지출 쪽이 멤버를 본 다음 단계(지출 INSERT, 나눌 사람 DELETE)를 막아 둔다. 이 경쟁을 잡는 것은 이 두
+ * 테스트다. 20회 동시 요청 테스트는 잠금을 더해도 교착·500이 없는지만 본다(경쟁에서 진 쪽의 결과는 고치기 전에도 같다).
  */
 @IntegrationTest
 class ExpenseLeaveRaceApiTest {
@@ -138,7 +139,7 @@ class ExpenseLeaveRaceApiTest {
   }
 
   @Test
-  @DisplayName("NT95 나가기와 그 멤버를 새로 넣는 지출 수정을 동시에 보내도 교착·500이 없고, 수정이 지면 지출에 나간 멤버가 없다")
+  @DisplayName("NT95 나가기와 그 멤버를 새로 넣는 지출 수정을 20회 동시에 보내도 교착·500이 없다")
   void 나가기와_지출_수정을_동시에_보내도_교착이_없다() throws Exception {
     for (int round = 0; round < 20; round++) {
       setUp();
@@ -165,7 +166,7 @@ class ExpenseLeaveRaceApiTest {
   }
 
   @Test
-  @DisplayName("NT96 나가기와 그 멤버를 넣는 지출 등록을 동시에 보내도 교착·500이 없고, 등록이 지면 지출이 생기지 않는다")
+  @DisplayName("NT96 나가기와 그 멤버를 넣는 지출 등록을 20회 동시에 보내도 교착·500이 없다")
   void 나가기와_지출_등록을_동시에_보내도_교착이_없다() throws Exception {
     for (int round = 0; round < 20; round++) {
       setUp();
