@@ -45,16 +45,18 @@ public final class TripFixtures {
     return member(tripId, userId, name, lastOpenedAt, null);
   }
 
+  // joined_at은 운영의 Member 생성자처럼 JVM 시계로 찍는다. DB now()와 섞으면 두 시계 차이로 순서가 뒤집힌다(#257).
   public long member(long tripId, long userId, String name, Instant lastOpenedAt, Instant leftAt) {
     return jdbc.queryForObject(
         """
         insert into member (trip_id, user_id, name, joined_at, left_at, last_opened_at)
-        values (?, ?, ?, now(), ?, ?) returning id
+        values (?, ?, ?, ?, ?, ?) returning id
         """,
         Long.class,
         tripId,
         userId,
         name,
+        utc(Instant.now()),
         utc(leftAt),
         utc(lastOpenedAt));
   }
