@@ -7,7 +7,7 @@
 {"id":"A06","input":"썬크림 50ml","answers":["선크림"],"kind":"수치","keepsDetail":true,"note":"표기 변형과 용량이 함께 있다"},
 {"id":"A07","input":"스프레이","answers":["모기 기피제","데오드란트"],"kind":"모호","keepsDetail":false,"note":"둘 중 하나가 상위 3개에 있으면 맞다"},
 {"id":"A08","input":"지포 라이터","answers":["라이터"],"kind":"세부 종류","keepsDetail":false,"note":"상표가 붙은 이름"},
-{"id":"A09","input":"가스 토치","answers":["라이터","휴대용 버너","부탄가스"],"kind":"모호","keepsDetail":false,"note":"불을 내는 도구. 셋 중 하나가 상위 3개에 있으면 맞다"},
+{"id":"A09","input":"가스 토치","answers":["라이터","휴대용 버너"],"kind":"모호","keepsDetail":false,"note":"불을 내는 도구. 둘 중 하나가 상위 3개에 있으면 맞다"},
 {"id":"A10","input":"스위스 아미 나이프","answers":["칼"],"kind":"다른 이름","keepsDetail":false,"note":"외래어 이름"},
 {"id":"A11","input":"눈썹칼","answers":["칼","면도기"],"kind":"세부 종류","keepsDetail":false,"note":"날붙이. 둘 중 하나가 상위 3개에 있으면 맞다"},
 {"id":"A12","input":"전동칫솔","answers":["칫솔"],"kind":"세부 종류","keepsDetail":false,"note":"배터리가 든 기기"},
