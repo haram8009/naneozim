@@ -56,8 +56,7 @@ class PackingSuggestionApiTest {
   @Test
   @DisplayName("NT98 오키나와 6월은 기본 공용·필수 짐 다음에 모기 기피제·돗자리를 추천 짐으로 준다")
   void 여행지를_알면_READY와_기본_짐_다음_추천_짐을_준다() throws Exception {
-    fake.respondWith(
-        "{\"known\":true,\"tags\":[\"HOT\",\"RAINY\",\"STRONG_SUN\",\"MOSQUITO\",\"WATER\"]}");
+    // 오키나와는 미리 만든 여행지(V14)라 저장된 태그를 쓴다
 
     suggest(login(), body("오키나와", "INTERNATIONAL", JUNE, JUNE.plusDays(3), null))
         .andExpect(status().isOk())
@@ -80,11 +79,7 @@ class PackingSuggestionApiTest {
         // 추천 이유는 응답에 없다(log 12/21 처음 짐 고르기 API)
         .andExpect(jsonPath("$.items[5].reason").doesNotExist());
 
-    assertThat(fake.calls()).hasSize(1);
-    assertThat(fake.calls().getFirst().timeout()).isEqualTo(Attempt.FIRST.timeout());
-    assertThat(fake.calls().getFirst().request().input())
-        .as("목적지·노선·출발 월만 보낸다")
-        .contains("오키나와", "6");
+    assertThat(fake.calls()).as("미리 만든 여행지는 AI를 부르지 않는다").isEmpty();
   }
 
   @Test
@@ -93,6 +88,10 @@ class PackingSuggestionApiTest {
     Cookie session = login();
     suggest(session, body("가상섬", "INTERNATIONAL", JUNE, JUNE.plusDays(1), null))
         .andExpect(jsonPath("$.status").value("READY"));
+    assertThat(fake.calls().getFirst().timeout()).isEqualTo(Attempt.FIRST.timeout());
+    assertThat(fake.calls().getFirst().request().input())
+        .as("목적지·노선·출발 월만 보낸다")
+        .contains("가상섬", "6");
 
     fake.failWith(ModelFailure.TIMEOUT);
     suggest(session, body(" 가상 섬 ", "INTERNATIONAL", JUNE.plusDays(5), JUNE.plusDays(9), true))

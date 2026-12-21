@@ -14,6 +14,7 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
@@ -36,7 +37,12 @@ import tools.jackson.databind.json.JsonMapper;
 class DestinationSeedRun {
 
   static final Path CELLS = Path.of("seed", "destination-tags.json");
-  static final Path SQL = Path.of("seed", "destination_profile.sql");
+  static final Path REVIEWS = Path.of("seed", "destination-reviews.json");
+
+  /** 적재 마이그레이션. main에 들어간 뒤 JSON이나 검토일을 고치면 다음 번호로 바꿔 새 파일로 만든다. 모든 행을 같은 키로 덮으므로 바뀐 칸만 바뀐다. */
+  static final Path SQL =
+      Path.of("src", "main", "resources", "db", "migration", "V14__destination_profile_seed.sql");
+
   static final Path REVIEW = Path.of("..", "docs", "plan", "ai-destination-tags.md");
 
   @Autowired DestinationProfileRepository profiles;
@@ -69,12 +75,14 @@ class DestinationSeedRun {
 
     List<SeedCell> all = merge(everyDestination, previous, run.cells());
     write(CELLS, SeedOutputs.json(all));
-    write(SQL, SeedOutputs.sql(everyDestination, all));
+    Map<String, LocalDate> reviews = SeedOutputs.readReviews(read(REVIEWS));
+    write(SQL, SeedOutputs.sql(everyDestination, all, reviews));
     write(
         REVIEW,
         SeedOutputs.reviewTable(
             everyDestination,
             all,
+            reviews,
             new SeedOutputs.Summary(
                 properties.model(),
                 LocalDate.now(ZoneId.of("Asia/Seoul")),

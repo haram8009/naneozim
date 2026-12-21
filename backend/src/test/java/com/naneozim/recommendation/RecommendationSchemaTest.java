@@ -87,28 +87,30 @@ class RecommendationSchemaTest {
 
   @Test
   void 같은_목적지_노선_출발_월_태그_버전은_한_행만_된다() {
-    profile("okinawa", "INTERNATIONAL", 6, true, "{HOT,WATER}", "GENERATED");
-    assertThat(profile("okinawa", "DOMESTIC", 6, true, "{HOT}", "GENERATED")).isEqualTo(1);
-    assertThatThrownBy(() -> profile("okinawa", "INTERNATIONAL", 6, true, "{HOT}", "SEEDED"))
+    profile("virtualisland", "INTERNATIONAL", 6, true, "{HOT,WATER}", "GENERATED");
+    assertThat(profile("virtualisland", "DOMESTIC", 6, true, "{HOT}", "GENERATED")).isEqualTo(1);
+    assertThatThrownBy(() -> profile("virtualisland", "INTERNATIONAL", 6, true, "{HOT}", "SEEDED"))
         .isInstanceOf(DataIntegrityViolationException.class);
   }
 
   @Test
   void 출발_월이_12보다_크면_거부한다() {
-    assertThatThrownBy(() -> profile("okinawa", "INTERNATIONAL", 13, true, "{HOT}", "GENERATED"))
+    assertThatThrownBy(
+            () -> profile("virtualisland", "INTERNATIONAL", 13, true, "{HOT}", "GENERATED"))
         .isInstanceOf(DataIntegrityViolationException.class);
   }
 
   @Test
   void 출발_월이_1보다_작으면_거부한다() {
-    assertThatThrownBy(() -> profile("okinawa", "INTERNATIONAL", 0, true, "{HOT}", "GENERATED"))
+    assertThatThrownBy(
+            () -> profile("virtualisland", "INTERNATIONAL", 0, true, "{HOT}", "GENERATED"))
         .isInstanceOf(DataIntegrityViolationException.class);
   }
 
   @Test
   void 프로필_태그에_열아홉_개_밖의_값은_거부한다() {
     assertThatThrownBy(
-            () -> profile("okinawa", "INTERNATIONAL", 6, true, "{HOT,SNOW}", "GENERATED"))
+            () -> profile("virtualisland", "INTERNATIONAL", 6, true, "{HOT,SNOW}", "GENERATED"))
         .isInstanceOf(DataIntegrityViolationException.class);
   }
 
@@ -121,7 +123,7 @@ class RecommendationSchemaTest {
 
   @Test
   void 출처는_SEEDED와_GENERATED만_된다() {
-    assertThatThrownBy(() -> profile("okinawa", "INTERNATIONAL", 6, true, "{HOT}", "MANUAL"))
+    assertThatThrownBy(() -> profile("virtualisland", "INTERNATIONAL", 6, true, "{HOT}", "MANUAL"))
         .isInstanceOf(DataIntegrityViolationException.class);
   }
 

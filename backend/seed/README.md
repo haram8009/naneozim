@@ -5,11 +5,13 @@ AI·T 작업표 [T07](../../docs/plan/ai-packing-wbs.md)의 산출물이다. [�
 | 파일 | 내용 |
 |---|---|
 | `destination-tags.json` | 칸(여행지 × 출발 월)별 결과. 한 줄에 한 칸이다. 아래 두 파일은 이 파일에서 만든다 |
-| `destination_profile.sql` | `destination_profile`에 넣을 SEEDED 행. 별칭 키마다 한 행이고 같은 키가 있으면 덮는다. `reviewed_at`은 비어 있다 |
+| [`V14__destination_profile_seed.sql`](../src/main/resources/db/migration/V14__destination_profile_seed.sql) | `destination_profile`에 넣는 SEEDED 행(Flyway 마이그레이션). 별칭 키마다 한 행(30곳 × 12개월, 1,116행)이고 같은 키가 있으면 GENERATED 행도 덮는다. `reviewed_at`은 그 여행지의 검토일이다 |
 | `destination-reviews.json` | 여행지별 검토일(T08). 다시 만들어도 남는다 |
 | [`docs/plan/ai-destination-tags.md`](../../docs/plan/ai-destination-tags.md) | 사람이 여행지마다 12개월을 훑어 보는 검토 표(T08) |
 
-SQL은 Flyway 경로(`src/main/resources/db/migration`) 밖에 두어 아직 운영 DB에 들어가지 않는다. 사람이 검토(T08)한 뒤 새 번호의 마이그레이션으로 옮긴다. 검토일은 여행지 단위로 `destination-reviews.json`(`{"제주": "2026-12-22"}`)에 적는다. 태그 JSON을 다시 만들어도 남는다. SQL을 손으로 고치면 다시 만들 때 사라지므로, 생성 코드가 이 파일을 읽어 `reviewed_at`에 넣는다(BE #311). 그 전까지 SQL의 `reviewed_at`은 비어 있다. 12/21 검토(T08)로 JSON의 태그를 고쳤으므로([검토 규칙](../../docs/plan/ai-destination-review.md)), 검토 표와 SQL은 #311에서 JSON으로 다시 만들 때까지 고치기 전 값이다.
+적재 SQL은 생성 코드가 Flyway 마이그레이션으로 바로 쓰므로, 배포하면 운영 DB에 들어간다. 검토일은 여행지 단위로 `destination-reviews.json`(`{"제주": "2026-12-22"}`)에 적고, 생성 코드가 이 파일을 읽어 그 여행지 행의 `reviewed_at`에 넣는다. 검토일이 없는 여행지는 넣지 않는다. 마이그레이션은 손으로 고치지 않는다. `./gradlew check`가 마이그레이션이 JSON과 검토일로 다시 만든 것과 같은지 본다(`SeedOutputsTest`).
+
+V14가 main에 들어간 뒤 태그나 검토일을 고치면 V14는 그대로 두고, `DestinationSeedRun.SQL`을 다음 번호의 새 파일로 바꿔 다시 만든다. 모든 행을 같은 키로 덮으므로 바뀐 칸만 바뀐다. 다만 여행지나 별칭 키를 목록에서 빼면 앞서 넣은 그 키의 SEEDED 행은 남는다. 이때는 그 키의 행을 지우는 마이그레이션을 따로 손으로 쓴다(생성한 파일에 덧붙이면 `SeedOutputsTest`가 실패한다).
 
 ## 만들기
 
@@ -28,4 +30,4 @@ Gradle은 환경 변수와 JSON을 테스트 입력으로 보지 않아 `--rerun
 - GMS가 429(할당량)를 주거나 키가 없으면 남은 칸을 부르지 않고 멈춘다. 멈췄거나 성공하지 못한 칸이 남으면 테스트가 실패하고, 실패 메시지에 호출 수·실패 수·걸린 시간이 나온다.
 - `SEED_ONLY=제주,괌`이면 그 여행지만 돌린다(대표 이름만, 목록에 없는 이름이면 멈춘다). 나머지 여행지의 결과는 그대로 둔다.
 - 여행지 목록을 바꾸면 JSON에서 그 여행지 줄을 지우고 다시 돌린다. 태그 버전(`TagPrompt.TAG_VERSION`)을 올리면 JSON을 지우고 모두 다시 만든다.
-- 모든 칸이 성공한 상태에서 돌리면 부르지 않고 표와 SQL만 다시 만든다. 검토에서 태그를 고칠 때는 JSON의 그 칸을 고치고 이렇게 다시 만든다.
+- 모든 칸이 성공한 상태에서 돌리면 부르지 않고 표와 마이그레이션만 다시 만든다. 이때는 키가 없어도 되지만 `PACKING_MODEL`은 넣어야 표의 모델 칸이 비지 않는다. 검토에서 태그를 고칠 때는 JSON의 그 칸을 고치고 이렇게 다시 만든다.

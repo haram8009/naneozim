@@ -5,6 +5,7 @@ import com.naneozim.trip.domain.Route;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
 import tools.jackson.core.type.TypeReference;
@@ -43,19 +44,31 @@ final class SeedOutputs {
     return JSON.readValue(json, new TypeReference<List<SeedCell>>() {});
   }
 
+  /** 여행지 대표 이름별 검토일(T08, `{"제주": "2026-12-21"}`). */
+  static Map<String, LocalDate> readReviews(String json) {
+    return JSON.readValue(json, new TypeReference<Map<String, LocalDate>>() {});
+  }
+
   /**
-   * 성공한 칸을 별칭 키마다 SEEDED 행으로 넣는다. 이미 있는 행(실시간으로 만든 GENERATED 포함)은 덮는다. reviewed_at은 사람이 검토(T08)한 뒤
-   * 채운다. 실패했거나 만들지 않은 칸은 넣지 않고 주석에 적는다.
+   * 검토한 여행지의 성공한 칸을 별칭 키마다 SEEDED 행으로 넣는다. 이미 있는 행(실시간으로 만든 GENERATED 포함)은 덮는다. reviewed_at은 그 여행지의
+   * 검토일이다. 검토일이 없는 여행지와 실패했거나 만들지 않은 칸은 넣지 않고 주석에 적는다.
    */
-  static String sql(List<SeedDestination> destinations, List<SeedCell> cells) {
+  static String sql(
+      List<SeedDestination> destinations, List<SeedCell> cells, Map<String, LocalDate> reviews) {
     StringBuilder sql = new StringBuilder();
     sql.append(
         "-- 미리 만든 여행지 태그(AI 짐 추천 작업표 T07). DestinationSeedRun이 destination-tags.json에서 만들었다."
             + " 고칠 때는 JSON을 고치고 다시 만든다\n");
     sql.append("-- 목록: docs/plan/ai-destinations.md, 검토 표: docs/plan/ai-destination-tags.md\n");
-    sql.append("-- 별칭 키마다 한 행이고, 같은 키의 행이 있으면 SEEDED로 덮는다. reviewed_at은 검토(T08) 전이라 비어 있다\n");
+    sql.append(
+        "-- 별칭 키마다 한 행이고, 같은 키의 행이 있으면 SEEDED로 덮는다. reviewed_at은 destination-reviews.json의 검토일이다\n");
     StringBuilder rows = new StringBuilder();
     for (SeedDestination destination : destinations) {
+      LocalDate reviewedAt = reviews.get(destination.name());
+      if (reviewedAt == null) {
+        sql.append("-- 검토 전이라 넣지 않음: ").append(destination.name()).append('\n');
+        continue;
+      }
       rows.append("    -- ")
           .append(destination.name())
           .append(" · ")
@@ -75,7 +88,7 @@ final class SeedOutputs {
         }
         for (String key : destination.keys()) {
           rows.append(
-              "    (%s, '%s', %d, %d, %s, '%s', 'SEEDED', NULL, now()),\n"
+              "    (%s, '%s', %d, %d, %s, '%s', 'SEEDED', DATE '%s', now()),\n"
                   .formatted(
                       quote(key),
                       destination.route().name(),
@@ -84,7 +97,8 @@ final class SeedOutputs {
                       cell.get().known() ? "TRUE" : "FALSE",
                       sorted(cell.get().tags()).stream()
                           .map(Enum::name)
-                          .collect(Collectors.joining(",", "{", "}"))));
+                          .collect(Collectors.joining(",", "{", "}")),
+                      reviewedAt));
         }
       }
     }
@@ -105,14 +119,20 @@ final class SeedOutputs {
 
   /** 여행지마다 12개월 표. 태그는 날씨·환경·활동 칸으로 나눠 정의 순서로 적는다. */
   static String reviewTable(
-      List<SeedDestination> destinations, List<SeedCell> cells, Summary summary) {
+      List<SeedDestination> destinations,
+      List<SeedCell> cells,
+      Map<String, LocalDate> reviews,
+      Summary summary) {
     long ok = cells.stream().filter(SeedCell::ok).count();
     StringBuilder md = new StringBuilder();
     md.append("# 미리 만든 여행지 태그 (검토용)\n\n");
     md.append("AI·T 작업표 [T07](ai-packing-wbs.md) 산출물 · 여행지: [미리 만들 여행지](ai-destinations.md)")
         .append(" · 태그 기준: [설계 7장](ai-packing.md#7-여행지-맞춤-초기-짐-추천)")
         .append(
-            " · 검토: 작업표 T08 · 적재 SQL: [destination_profile.sql](../../backend/seed/destination_profile.sql)\n\n");
+            " · 검토: 작업표 T08 · 적재 마이그레이션: [%s](../../backend/%s)\n\n"
+                .formatted(
+                    DestinationSeedRun.SQL.getFileName(),
+                    DestinationSeedRun.SQL.toString().replace('\\', '/')));
     md.append(
             "실시간 추천과 같은 지시문으로 만들었다. 이 문서와 SQL은 `backend/seed/destination-tags.json`에서 만든다. 태그를 고칠 때는 JSON의 그 칸을 고치고 다시 만든다.")
         .append(" 만드는 법은 [backend/seed/README.md](../../backend/seed/README.md).\n\n");
@@ -143,6 +163,10 @@ final class SeedOutputs {
           .append(routeName(destination.route()))
           .append("\n\n");
       md.append("별칭 키: ").append(String.join(", ", destination.keys())).append("\n\n");
+      LocalDate reviewedAt = reviews.get(destination.name());
+      md.append("검토일: ")
+          .append(reviewedAt == null ? "아직 검토하지 않음(적재하지 않는다)" : reviewedAt.toString())
+          .append("\n\n");
       md.append("| 월 | 날씨 | 환경 | 활동 |\n|---:|---|---|---|\n");
       for (int month = 1; month <= 12; month++) {
         Optional<SeedCell> cell = find(cells, destination, month);
