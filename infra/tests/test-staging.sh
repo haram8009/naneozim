@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+prod=$work/live
+stage=$work/stage
+mkdir "$prod" "$stage"
+cp docker-compose.yml "$prod/"
+cp docker-compose.yml docker-compose.staging.yml "$stage/"
+cat > "$prod/.env" <<'ENV'
+PUBLIC_ORIGIN=https://live.example.test
+DB_PASSWORD=production-fixture
+KAKAO_CLIENT_ID=live-client
+ENV
+cat > "$work/valid" <<'ENV'
+PUBLIC_ORIGIN=https://stage.example.test
+DB_PASSWORD=staging-fixture
+KAKAO_CLIENT_ID=stage-client
+BACKEND_IMAGE=ghcr.io/haram8009/naneozim-backend:staging-0123456789abcdef0123456789abcdef01234567
+FRONTEND_IMAGE=ghcr.io/haram8009/naneozim-frontend:staging-0123456789abcdef0123456789abcdef01234567
+ENV
+cp "$work/valid" "$stage/.env.staging"
+check() {
+  python3 deploy/staging.py check "$prod" "$stage"
+}
+reject() {
+  if check > "$work/log" 2>&1; then echo "accepted $1" >&2; exit 1; fi
+  if grep -qE 'fixture|client|example.test' "$work/log"; then echo 'value leaked' >&2; exit 1; fi
+}
+check
+for bad in PUBLIC_ORIGIN=https://live.example.test PUBLIC_ORIGIN=https://LIVE.example.test PUBLIC_ORIGIN=http://stage.example.test \
+  DB_PASSWORD=production-fixture KAKAO_CLIENT_ID=live-client BACKEND_IMAGE=backend:latest \
+  COMPOSE_PROJECT_NAME=naneozim OPENAI_API_KEY=disabled DISCORD_WEBHOOK_URL=disabled \
+  SHEETS_ID=disabled ANALYTICS_KEY=disabled; do
+  { grep -v "^${bad%%=*}=" "$work/valid"; echo "$bad"; } > "$stage/.env.staging"
+  reject "${bad%%=*}"
+done
+cp "$work/valid" "$stage/.env.staging"
+cat > "$prod/docker-compose.override.yml" <<'YAML'
+volumes:
+  db-data:
+    name: naneozim-staging_db-data
+YAML
+reject volume
+cat > "$prod/docker-compose.override.yml" <<'YAML'
+services:
+  backend:
+    image: ghcr.io/haram8009/naneozim-backend:staging-0123456789abcdef0123456789abcdef01234567
+YAML
+reject image
+cat > "$prod/docker-compose.override.yml" <<'YAML'
+services:
+  backend:
+    environment:
+      PUBLIC_ORIGIN: https://STAGE.example.test:443/
+YAML
+reject host
+echo 'NGINX_PORT=8001' >> "$prod/.env"
+rm "$prod/docker-compose.override.yml"
+reject port
+sed '/NGINX_PORT/d' "$prod/.env" > "$work/clean"
+mv "$work/clean" "$prod/.env"
+mv "$stage/.env.staging" "$work/saved"
+ln -s "$prod/.env" "$stage/.env.staging"
+reject symlink
+rm "$stage/.env.staging"
+mv "$work/saved" "$stage/.env.staging"
+if bash deploy/release.sh "$stage" "$work" frontend frontend:latest; then exit 1; fi
+[[ ! -d "$stage/.deploy" ]]
+PUBLIC_ORIGIN=https://live.example.test COMPOSE_PROJECT_NAME=naneozim check
+# Render with the real Compose parser. Intercept every command that could change Docker.
+mkdir "$work/bin"
+printf '#!/usr/bin/env bash\nreal=%q\n' "$(command -v docker)" > "$work/bin/docker"
+cat >> "$work/bin/docker" <<'MOCK'
+case "$*" in
+  *"config --format json") exec "$real" "$@" ;;
+  *" -p naneozim-staging -f docker-compose.staging.yml up -d "*|\
+  *" -p naneozim-staging -f docker-compose.staging.yml down") echo "$*" >> calls ;;
+  *) exit 2 ;;
+esac
+MOCK
+chmod +x "$work/bin/docker"
+export PATH="$work/bin:$PATH"
+for action in up down; do
+  python3 deploy/staging.py "$action" "$prod" "$stage"
+done
+[[ $(wc -l < "$stage/calls") -eq 2 && ! -e "$prod/calls" ]]
+echo 'Staging isolation checks passed.'
