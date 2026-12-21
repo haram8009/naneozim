@@ -5,7 +5,7 @@
 그래서 다음처럼 정한다.
 
 - 패키지를 넘는 엔티티 참조는 ID로만 한다. JPA 연관관계는 패키지 안에서만 쓴다.
-- 의존은 아래 방향으로만 한다: `onboarding`·`view` → `settlement` → `expense` → `carriage` → `item` → `baggage` → `invite` → `member` → `trip` → `reference`. `auth`는 `member`만 본다.
+- 의존은 아래 방향으로만 한다: `onboarding`·`view` → `recommendation` → `settlement` → `expense` → `carriage` → `item` → `baggage` → `invite` → `member` → `trip` → `reference`. `auth`는 `member`만 본다.
 - 여행방 만들기와 참여는 맨 위 `onboarding`의 서비스가 아래 패키지를 차례로 불러 한 트랜잭션에서 처리한다.
 - item이 구매 지출이 있는지 알아야 하는 곳은 item에 인터페이스(포트)를 두고 expense가 구현한다.
 - 보는 사람 기준 응답 조립기는 `view`에 모은다.
