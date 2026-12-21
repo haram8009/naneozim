@@ -54,14 +54,9 @@ describe('이름 확인 표시', () => {
     expect(w.findAll('button')).toHaveLength(0)
   })
 
-  it('결과 문구가 바뀌면 낭독기가 읽도록 상태 자리에 둔다', async () => {
+  it('상태 자리는 감싸는 폼이 늘 두므로 따로 만들지 않는다', () => {
     const w = notice({ state: 'unmatched' })
-    const status = w.get('[role="status"]')
-    expect(status.text()).toContain('이름만으로는 반입 규칙을 확인할 수 없어요.')
-    await w.setProps({ state: 'notFound' })
-    expect(w.get('[role="status"]').text()).toContain('비슷한 품목을 찾지 못했어요.')
-    await w.setProps({ state: 'chosen', chosenName: '보조배터리' })
-    expect(w.get('[role="status"]').text()).toContain('보조배터리로 확인했어요')
+    expect(w.find('[role="status"]').exists()).toBe(false)
   })
 
   it('품목을 고르면 고른 품목과 바꾸기를 보인다', async () => {

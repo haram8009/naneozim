@@ -35,6 +35,8 @@ useMyItems(tripId)
 const form = ref<ItemFormValue>(emptyItemForm())
 const { estimated, notice, chosen, nameCheck, choose } = useItemFormCarriage(tripId, form)
 const visible = ref(false)
+/** 이름 확인 시트가 열린 동안 머리글과 본문을 막는다. */
+const checkingName = ref(false)
 const personal = computed(() => form.value.category === 'PERSONAL')
 const sending = ref(false)
 
@@ -74,16 +76,24 @@ async function create() {
 </script>
 
 <template>
-  <PageHeader title="짐 추가" :back="{ name: 'my-items', params: { tripId } }" />
-  <main class="flex flex-col gap-6 px-5 pt-4 pb-safe-6">
+  <PageHeader
+    title="짐 추가"
+    :back="{ name: 'my-items', params: { tripId } }"
+    :inert="checkingName || undefined"
+  />
+  <main class="flex flex-col gap-6 px-5 pt-4 pb-safe-6" :inert="checkingName || undefined">
     <ItemForm v-model="form" :categories="['PERSONAL', 'REQUIRED']" :weight-estimated="estimated">
-      <template v-if="nameCheck" #name>
-        <div class="mt-3">
+      <template #name>
+        <!-- 결과 문구가 처음 뜰 때도 낭독기가 읽도록 상태 자리는 늘 두고 안쪽만 바꾼다(CarriageNotice와 같다). -->
+        <div role="status" class="not-empty:mt-3">
           <ItemNameCheck
+            v-if="nameCheck"
+            v-model:open="checkingName"
             :trip-id="tripId"
             :name="form.name"
             :state="nameCheck"
-            :chosen-name="chosen?.name"
+            :chosen="chosen"
+            sheet-to="#name-check-sheet"
             @choose="choose"
           />
         </div>
@@ -100,4 +110,5 @@ async function create() {
       </p>
     </div>
   </main>
+  <div id="name-check-sheet" />
 </template>

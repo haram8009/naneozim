@@ -14,4 +14,6 @@ type Story = StoryObj<typeof meta>
 export const Unmatched: Story = {}
 
 /** 후보를 고른 뒤(1314:8051). 바꾸기는 후보 시트를 다시 연다 */
-export const Chosen: Story = { args: { state: 'chosen', chosenName: '보조배터리' } }
+export const Chosen: Story = {
+  args: { state: 'chosen', chosen: { catalogItemId: 2301, name: '보조배터리' } },
+}

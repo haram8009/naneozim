@@ -10,7 +10,8 @@ import { withDirection } from '@/utils/josa'
  * - `chosen`: 후보를 골라 그 품목으로 미리 본 뒤(고른 뒤 판정 1314:8051). '보조배터리로 확인했어요 · 바꾸기'
  * 서버가 기능을 꺼 두었으면(`searchable` false) 링크 없이 '확인 필요'만 남긴다.
  * `busy`(후보를 기다리는 최대 4초)면 찾기 버튼을 잠가 '찾는 중이에요'로 바꾼다. 누른 버튼에 포커스가 남도록
- * disabled 대신 aria-disabled로 잠그고, 바뀐 글자와 결과 문구는 role="status" 자리에서 낭독기가 읽는다.
+ * disabled 대신 aria-disabled로 잠근다. 바뀐 글자와 결과 문구는 감싸는 폼이 늘 두는 role="status" 자리에서
+ * 낭독기가 읽는다. 이 표시는 이름이 확인 필요일 때만 그려져, 스스로 상태 자리가 되면 처음 뜰 때를 놓친다.
  * 글자 버튼은 줄 높이를 그대로 두고 누르는 영역만 위아래로 44px까지 넓힌다.
  */
 withDefaults(
@@ -26,8 +27,7 @@ const emit = defineEmits<{ search: []; keep: []; change: [] }>()
 </script>
 
 <template>
-  <!-- 결과 문구가 바뀌면 낭독기가 읽도록 상태 자리는 늘 두고 안쪽만 바꾼다(CarriageNotice와 같다). -->
-  <div role="status">
+  <div>
     <p v-if="state === 'chosen'" class="text-12 text-muted">
       {{ withDirection(chosenName) }} 확인했어요 ·
       <button

@@ -41,6 +41,9 @@ const visible = ref(false)
 const saving = ref(false)
 const deleting = ref(false)
 const confirmingDelete = ref(false)
+/** 이름 확인 시트가 열린 동안에도 머리글과 본문을 막는다. */
+const checkingName = ref(false)
+const sheetOpen = computed(() => confirmingDelete.value || checkingName.value)
 const deleteButton = useTemplateRef('delete-button')
 const { estimatedG, estimated, notice, chosen, nameCheck, choose } = useItemFormCarriage(
   tripId,
@@ -171,9 +174,9 @@ const deleteBody = computed(() =>
   <PageHeader
     title="짐 수정"
     :back="{ name: 'my-items', params: { tripId } }"
-    :inert="confirmingDelete"
+    :inert="sheetOpen || undefined"
   />
-  <main v-if="item" class="flex flex-col gap-6 px-5 pt-4 pb-safe-6" :inert="confirmingDelete">
+  <main v-if="item" class="flex flex-col gap-6 px-5 pt-4 pb-safe-6" :inert="sheetOpen || undefined">
     <ItemForm
       v-model="form"
       :categories="['PERSONAL', 'REQUIRED']"
@@ -184,13 +187,17 @@ const deleteBody = computed(() =>
           : undefined
       "
     >
-      <template v-if="nameCheck" #name>
-        <div class="mt-3">
+      <template #name>
+        <!-- 결과 문구가 처음 뜰 때도 낭독기가 읽도록 상태 자리는 늘 두고 안쪽만 바꾼다(CarriageNotice와 같다). -->
+        <div role="status" class="not-empty:mt-3">
           <ItemNameCheck
+            v-if="nameCheck"
+            v-model:open="checkingName"
             :trip-id="tripId"
             :name="form.name"
             :state="nameCheck"
-            :chosen-name="chosen?.name"
+            :chosen="chosen"
+            sheet-to="#name-check-sheet"
             @choose="choose"
           />
         </div>
@@ -219,6 +226,7 @@ const deleteBody = computed(() =>
       </p>
     </div>
   </main>
+  <div id="name-check-sheet" />
   <ConfirmSheet
     v-if="item && confirmingDelete"
     :title="`${withObjectParticle(item.name)} 지울까요?`"

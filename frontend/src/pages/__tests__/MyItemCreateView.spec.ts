@@ -560,6 +560,59 @@ describe('내 짐 추가 · 이름 확인', () => {
     expect(wrapper.text()).toContain('비슷한 품목을 찾지 못했어요.')
   })
 
+  it('이름 확인 시트가 열린 동안 머리글과 본문을 막고, 시트는 본문 밖에 그린다', async () => {
+    captureSuggest()
+    const { wrapper } = await open()
+    await unmatched(wrapper, '배터리')
+    await press(wrapper, '비슷한 품목 찾기')
+    expect(dialog(wrapper).text()).toContain('비슷한 품목을 AI로 찾아볼까요?')
+    expect(wrapper.get('main').find('[role="dialog"]').exists()).toBe(false)
+    expect(wrapper.get('main').attributes('inert')).toBeDefined()
+    expect(wrapper.get('header').attributes('inert')).toBeDefined()
+    await press(wrapper, '찾아보기')
+    expect(dialog(wrapper).text()).toContain('이 품목으로 확인')
+    expect(wrapper.get('main').find('[role="dialog"]').exists()).toBe(false)
+    expect(wrapper.get('main').attributes('inert')).toBeDefined()
+    expect(wrapper.get('header').attributes('inert')).toBeDefined()
+    await press(wrapper, '취소')
+    expect(dialog(wrapper).exists()).toBe(false)
+    expect(wrapper.get('main').attributes('inert')).toBeUndefined()
+    expect(wrapper.get('header').attributes('inert')).toBeUndefined()
+    expect(document.activeElement?.textContent?.trim()).toBe('비슷한 품목 찾기')
+  })
+
+  it('이름 확인 자리는 처음부터 두어 처음 뜨는 확인 필요도 낭독기에 알린다', async () => {
+    const { wrapper } = await open()
+    const statuses = wrapper.get('main').findAll('[role="status"]')
+    expect(statuses).toHaveLength(2)
+    const nameStatus = statuses[0]!.element
+    expect(nameStatus.textContent?.trim()).toBe('')
+    await unmatched(wrapper, '배터리')
+    expect(wrapper.get('main').findAll('[role="status"]')[0]!.element).toBe(nameStatus)
+    expect(nameStatus.textContent).toContain('확인 필요')
+  })
+
+  it('바꾸기로 다시 연 후보 시트는 전에 고른 후보를 골라 둔다', async () => {
+    localStorage.setItem(CONSENT_KEY, '1')
+    captureSuggest({
+      status: 'READY',
+      candidates: [
+        { catalogItemId: 2301, name: '보조배터리' },
+        { catalogItemId: 2302, name: '카메라 배터리' },
+      ],
+      keepsDetail: false,
+    })
+    const { wrapper } = await open()
+    await unmatched(wrapper, '배터리')
+    await press(wrapper, '비슷한 품목 찾기')
+    await radio(wrapper, '카메라 배터리').setValue(true)
+    await press(wrapper, '이 품목으로 확인')
+    await vi.waitFor(() => expect(wrapper.text()).toContain('카메라 배터리로 확인했어요'))
+    await press(wrapper, '바꾸기')
+    expect(radio(wrapper, '카메라 배터리').element.checked).toBe(true)
+    expect(radio(wrapper, '보조배터리').element.checked).toBe(false)
+  })
+
   it('기능이 꺼져 있으면 찾기 링크를 숨기고 확인 필요만 둔다', async () => {
     localStorage.setItem(CONSENT_KEY, '1')
     captureSuggest({ status: 'OFF', candidates: [], keepsDetail: false })
