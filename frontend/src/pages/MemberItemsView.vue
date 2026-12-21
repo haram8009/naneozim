@@ -15,7 +15,7 @@ import { itemIcon } from '@/utils/itemIcon'
  * 줄 앞 아이콘은 짐 이름으로 고르고, 안 챙긴 필수 짐에는 빨간 느낌표를 붙인다(log 12/17).
  */
 const route = useRoute()
-const tripId = computed(() => Number(route.params.tripId))
+const tripId = computed(() => String(route.params.tripId))
 const memberId = computed(() => Number(route.params.memberId))
 const { memberItems, memberName: name } = useMemberItems(tripId, memberId)
 useDocumentTitle(() => (name.value ? `${name.value}님의 짐` : undefined))

@@ -23,7 +23,7 @@ const props = defineProps<{
   member: components['schemas']['HomeMember']
   colorIndex: number
   isMe: boolean
-  tripId: number
+  tripId: string
   newHost?: boolean
 }>()
 

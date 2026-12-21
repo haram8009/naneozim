@@ -95,7 +95,7 @@ describe('이름 입력 (S3, Figma 1122:5444)', () => {
         '*/api/invites/:token/join',
         async ({ request }) => {
           bodies.push(await request.json())
-          return HttpResponse.json({ tripId: 42, memberId: 5 }, { status: 201 })
+          return HttpResponse.json({ tripId: 'tokyoTrip_42', memberId: 5 }, { status: 201 })
         },
       ),
       http.get('*/api/trips/:tripId/me/initial-items', () => {
@@ -106,7 +106,7 @@ describe('이름 입력 (S3, Figma 1122:5444)', () => {
     const { router, w } = await open()
     await nameInput(w).setValue(' 준호 ')
     await submit(w).trigger('click')
-    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/trips/42'))
+    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/trips/tokyoTrip_42'))
     expect(bodies).toEqual([{ name: '준호' }])
     // 참여 직후 홈이 고를 개인 짐을 묻는다(AI·T)
     await vi.waitFor(() => expect(asked).toBe(1))
@@ -158,9 +158,9 @@ describe('이름 입력 (S3, Figma 1122:5444)', () => {
   })
 
   it('NT12 이미 참여한 방이면 이름을 묻지 않고 그 방 홈으로 간다', async () => {
-    membersRespond({ joinedTripId: 42 })
+    membersRespond({ joinedTripId: 'tokyoTrip_42' })
     const { router } = await open()
-    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/trips/42'))
+    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/trips/tokyoTrip_42'))
   })
 
   it('가득 찬 방이면 인원 마감 미리보기로 간다', async () => {
@@ -192,7 +192,7 @@ describe('이름 입력 (S3, Figma 1122:5444)', () => {
         '*/api/invites/:token/join',
         async ({ request }) => {
           bodies.push(await request.json())
-          return HttpResponse.json({ tripId: 42, memberId: 5 }, { status: 201 })
+          return HttpResponse.json({ tripId: 'tokyoTrip_42', memberId: 5 }, { status: 201 })
         },
       ),
     )
@@ -207,7 +207,7 @@ describe('이름 입력 (S3, Figma 1122:5444)', () => {
     const { router, w } = await open()
     await nameInput(w).setValue('준호')
     await nameInput(w).trigger('keydown', { key: 'Enter' })
-    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/trips/42'))
+    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/trips/tokyoTrip_42'))
   })
 
   it('중복 뒤 참여한 사람을 다시 부를 때 링크가 닫혔으면 미리보기로 간다', async () => {
@@ -279,7 +279,7 @@ describe('이름 입력 (S3, Figma 1122:5444)', () => {
   })
 
   it('미리보기를 못 불러왔으면 멤버 응답이 이미 참여라도 홈으로 가지 않는다', async () => {
-    membersRespond({ joinedTripId: 42 })
+    membersRespond({ joinedTripId: 'tokyoTrip_42' })
     server.use(
       http.get('*/api/invites/:token', async () => {
         return fail(500, 'INTERNAL_ERROR', '잠시 후 다시 시도해 주세요.')
@@ -289,7 +289,7 @@ describe('이름 입력 (S3, Figma 1122:5444)', () => {
         return HttpResponse.json({
           memberNames: ['시온'],
           full: false,
-          joinedTripId: 42,
+          joinedTripId: 'tokyoTrip_42',
         } satisfies InviteMembersResponse)
       }),
     )

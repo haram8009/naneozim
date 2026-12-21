@@ -81,9 +81,9 @@ describe('초대 미리보기 (S3, Figma 1122:6316)', () => {
   })
 
   it('NT12 이미 참여한 방이면 이름을 묻지 않고 그 방 홈을 연다', async () => {
-    previewResponds({ joinedTripId: 42 })
+    previewResponds({ joinedTripId: 'tokyoTrip_42' })
     const { router } = await open()
-    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/trips/42'))
+    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/trips/tokyoTrip_42'))
   })
 
   it('NT06 열 수 없는 링크면 안내와 메인 화면으로 가기를 보인다 (Figma 1122:6420)', async () => {

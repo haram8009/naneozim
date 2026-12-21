@@ -24,7 +24,7 @@ afterEach(() => {
 
 let router: ReturnType<typeof createAppRouter>
 
-async function open(path = '/trips/42/manage') {
+async function open(path = '/trips/tokyoTrip_42/manage') {
   router = createAppRouter(createMemoryHistory())
   wrapper = mount(App, { global: { plugins: [createPinia(), router] }, attachTo: document.body })
   await router.push(path)
@@ -35,7 +35,7 @@ async function open(path = '/trips/42/manage') {
 
 /** 하람(2)이 보는 홈. 방장은 시온(1) 그대로다. */
 function asMember() {
-  const home: TripHome = mockTripHome(42)
+  const home: TripHome = mockTripHome('tokyoTrip_42')
   home.me = { memberId: 2, isHost: false }
   return home
 }
@@ -115,7 +115,7 @@ function recordRemove(status = 204, error?: { code: ErrorCode; message: string }
 
 describe('여행방 관리', () => {
   it('홈 앱 바의 여행방 관리 버튼을 누르면 관리 화면이 열린다', async () => {
-    const w = await open('/trips/42')
+    const w = await open('/trips/tokyoTrip_42')
     await w.get('a[aria-label="여행방 관리"]').trigger('click')
     await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('trip-manage'))
     await flushPromises()
@@ -147,9 +147,9 @@ describe('여행방 관리', () => {
 
   it('보이는 동안 5초마다 다시 불러와 바뀐 멤버를 보인다', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
-    const renamed = mockTripHome(42)
+    const renamed = mockTripHome('tokyoTrip_42')
     renamed.members[1]!.name = '하람2'
-    homes(mockTripHome(42), renamed)
+    homes(mockTripHome('tokyoTrip_42'), renamed)
     const w = await open()
     expect(memberRow(w, '하람2')).toBeUndefined()
     await vi.advanceTimersByTimeAsync(5000)
@@ -199,9 +199,9 @@ describe('여행방 관리', () => {
   describe('이름 고치기', () => {
     it('NT88 앞뒤 공백을 지운 이름을 보내고, 토스트를 띄운 뒤 바뀐 이름을 보인다', async () => {
       const sent = recordRename()
-      const renamed = mockTripHome(42)
+      const renamed = mockTripHome('tokyoTrip_42')
       renamed.members[1]!.name = '하람2'
-      homes(mockTripHome(42), renamed)
+      homes(mockTripHome('tokyoTrip_42'), renamed)
       const w = await open()
       await openMember(w, '하람')
       await dialogButton(w, '이름 고치기').trigger('click')
@@ -260,7 +260,7 @@ describe('여행방 관리', () => {
       'NT88 권한이 바뀌었거나 멤버가 없으면(%i) 서버 문구를 띄우고 시트를 닫은 뒤 다시 불러온다',
       async (status, code, message) => {
         recordRename(status, { code, message })
-        const calls = homes(mockTripHome(42), asMember())
+        const calls = homes(mockTripHome('tokyoTrip_42'), asMember())
         const w = await open()
         await openMember(w, '하람')
         await dialogButton(w, '이름 고치기').trigger('click')
@@ -278,9 +278,9 @@ describe('여행방 관리', () => {
   describe('내보내기', () => {
     it('NT89 맡은 공용 짐 수와 함께 묻고, 내보내면 토스트를 띄우고 다시 불러온다', async () => {
       const sent = recordRemove()
-      const removed = mockTripHome(42)
+      const removed = mockTripHome('tokyoTrip_42')
       removed.members.splice(1, 1)
-      homes(mockTripHome(42), removed)
+      homes(mockTripHome('tokyoTrip_42'), removed)
       const w = await open()
       await openMember(w, '하람')
       await dialogButton(w, '내보내기').trigger('click')
@@ -298,7 +298,7 @@ describe('여행방 관리', () => {
     })
 
     it('맡은 공용 짐이 없으면 짐 문장을 빼고 묻는다', async () => {
-      const home = mockTripHome(42)
+      const home = mockTripHome('tokyoTrip_42')
       home.sharedItems = home.sharedItems.map((item) =>
         item.assigneeMemberId === 4 ? { ...item, assigneeMemberId: null } : item,
       )
@@ -327,7 +327,7 @@ describe('여행방 관리', () => {
       '방장이 바뀌었거나 이미 나갔으면(%i) 서버 문구를 띄우고 다시 불러온다',
       async (status, code, message) => {
         recordRemove(status, { code, message })
-        const calls = homes(mockTripHome(42))
+        const calls = homes(mockTripHome('tokyoTrip_42'))
         const w = await open()
         await openMember(w, '하람')
         await dialogButton(w, '내보내기').trigger('click')
@@ -365,7 +365,7 @@ describe('여행방 관리', () => {
       await flushPromises()
       expect(w.find('[role="dialog"]').exists()).toBe(false)
       expect(w.text()).toContain('여행방을 찾을 수 없어요.')
-      await vi.waitFor(() => expect(router.currentRoute.value.path).not.toBe('/trips/42/manage'))
+      await vi.waitFor(() => expect(router.currentRoute.value.path).not.toBe('/trips/tokyoTrip_42/manage'))
     })
 
     it('로그인이 풀렸으면(401) 이 화면으로 돌아오게 로그인으로 보낸다', async () => {
@@ -375,7 +375,7 @@ describe('여행방 관리', () => {
       await dialogButton(w, '내보내기').trigger('click')
       await dialogButton(w, '내보내기').trigger('click')
       await flushPromises()
-      expect(goToLogin).toHaveBeenCalledWith('/trips/42/manage')
+      expect(goToLogin).toHaveBeenCalledWith('/trips/tokyoTrip_42/manage')
     })
   })
 
@@ -403,9 +403,9 @@ describe('여행방 관리', () => {
 
   it('시트를 연 채 다시 불러오면 그 멤버의 바뀐 이름을 시트에 보인다', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
-    const renamed = mockTripHome(42)
+    const renamed = mockTripHome('tokyoTrip_42')
     renamed.members[1]!.name = '하람2'
-    homes(mockTripHome(42), renamed)
+    homes(mockTripHome('tokyoTrip_42'), renamed)
     const w = await open()
     await openMember(w, '하람')
     await dialogButton(w, '내보내기').trigger('click')
@@ -416,9 +416,9 @@ describe('여행방 관리', () => {
 
   it('내보낸 뒤 그 줄이 없어지면 남은 멤버 줄로 포커스를 옮긴다', async () => {
     recordRemove()
-    const removed = mockTripHome(42)
+    const removed = mockTripHome('tokyoTrip_42')
     removed.members.splice(1, 1)
-    homes(mockTripHome(42), removed)
+    homes(mockTripHome('tokyoTrip_42'), removed)
     const w = await open()
     await openMember(w, '하람')
     await dialogButton(w, '내보내기').trigger('click')
@@ -441,7 +441,7 @@ describe('여행방 관리', () => {
     await vi.advanceTimersByTimeAsync(5000)
     await flushPromises()
     expect(w.text()).toContain('여행방을 찾을 수 없어요.')
-    await vi.waitFor(() => expect(router.currentRoute.value.path).not.toBe('/trips/42/manage'))
+    await vi.waitFor(() => expect(router.currentRoute.value.path).not.toBe('/trips/tokyoTrip_42/manage'))
   })
 
   it('응답 전에 내보내기를 두 번 눌러도 한 번만 보낸다', async () => {

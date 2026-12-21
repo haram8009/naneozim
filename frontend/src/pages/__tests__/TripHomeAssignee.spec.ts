@@ -19,7 +19,7 @@ afterEach(() => {
 async function open() {
   const router = createAppRouter(createMemoryHistory())
   wrapper = mount(App, { global: { plugins: [createPinia(), router] }, attachTo: document.body })
-  await router.push('/trips/42')
+  await router.push('/trips/tokyoTrip_42')
   await router.isReady()
   await flushPromises()
   return wrapper
@@ -34,7 +34,7 @@ function recordAssign() {
       async ({ params, request }) => {
         const body = await request.json()
         sent.push({ itemId: params.itemId, body })
-        const item = mockTripHome(42).sharedItems.find(({ id }) => id === Number(params.itemId))!
+        const item = mockTripHome('tokyoTrip_42').sharedItems.find(({ id }) => id === Number(params.itemId))!
         return HttpResponse.json({ ...item, assigneeMemberId: body.assigneeMemberId, version: 1 })
       },
     ),
@@ -44,11 +44,11 @@ function recordAssign() {
 
 /** 처음에는 기본 홈을, 다시 부르면 멀티탭을 member(기본 민지)가 가져가는 홈을 준다. */
 function homeAfterReload(memberId = 3) {
-  const after = mockTripHome(42)
+  const after = mockTripHome('tokyoTrip_42')
   after.sharedItems[0]!.assigneeMemberId = memberId
   let loads = 0
   server.use(
-    http.get('*/api/trips/:tripId', () => HttpResponse.json(loads++ ? after : mockTripHome(42))),
+    http.get('*/api/trips/:tripId', () => HttpResponse.json(loads++ ? after : mockTripHome('tokyoTrip_42'))),
   )
 }
 
@@ -119,11 +119,11 @@ describe('여행방 홈 · 담당자 선택 시트', () => {
 
   it('NT31 챙긴 짐의 담당자를 바꾸면 새 담당자에게 아직 안 챙긴 짐으로 간다', async () => {
     recordAssign()
-    const after = mockTripHome(42)
+    const after = mockTripHome('tokyoTrip_42')
     Object.assign(after.sharedItems[5]!, { assigneeMemberId: 3, checked: false })
     let loads = 0
     server.use(
-      http.get('*/api/trips/:tripId', () => HttpResponse.json(loads++ ? after : mockTripHome(42))),
+      http.get('*/api/trips/:tripId', () => HttpResponse.json(loads++ ? after : mockTripHome('tokyoTrip_42'))),
     )
     const w = await open()
     await w
@@ -142,7 +142,7 @@ describe('여행방 홈 · 담당자 선택 시트', () => {
     homeAfterReload()
     let visits = 0
     server.use(
-      http.post('*/api/trips/42/visits', () => {
+      http.post('*/api/trips/tokyoTrip_42/visits', () => {
         visits += 1
         return new HttpResponse(null, { status: 204 })
       }),
@@ -229,7 +229,7 @@ describe('여행방 홈 · 담당자 선택 시트', () => {
   ] as const)(
     '%s 서버 문구를 토스트로 띄우고 시트를 닫은 뒤 최신 홈을 보인다',
     async (_, status, code, message, row) => {
-      const latest = { ...mockTripHome(42).sharedItems[0]!, assigneeMemberId: 3, version: 1 }
+      const latest = { ...mockTripHome('tokyoTrip_42').sharedItems[0]!, assigneeMemberId: 3, version: 1 }
       server.use(
         http.post('*/api/trips/:tripId/items/:itemId/assignee', () =>
           HttpResponse.json({ code, message, ...(status === 409 && { latest }) }, { status }),

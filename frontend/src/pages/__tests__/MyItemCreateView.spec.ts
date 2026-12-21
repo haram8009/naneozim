@@ -23,7 +23,7 @@ afterEach(() => {
   vi.mocked(goToLogin).mockClear()
 })
 
-async function open(path = '/trips/42/my-items/new') {
+async function open(path = '/trips/tokyoTrip_42/my-items/new') {
   const router = createAppRouter(createMemoryHistory())
   wrapper = mount(App, { global: { plugins: [createPinia(), router] }, attachTo: document.body })
   await router.push(path)
@@ -75,10 +75,10 @@ function createFails(status: number, code: ErrorCode, message: string) {
 
 describe('내 짐 추가', () => {
   it('내 짐의 추가를 누르면 빈 내 짐 추가 화면이 열린다', async () => {
-    const { router, wrapper } = await open('/trips/42/my-items')
+    const { router, wrapper } = await open('/trips/tokyoTrip_42/my-items')
     await wrapper.get('a[aria-label="짐 추가"]').trigger('click')
     await vi.waitFor(() =>
-      expect(router.currentRoute.value.fullPath).toBe('/trips/42/my-items/new'),
+      expect(router.currentRoute.value.fullPath).toBe('/trips/tokyoTrip_42/my-items/new'),
     )
     await flushPromises()
     expect(field(wrapper, '무엇을 챙기나요?').element.value).toBe('')
@@ -98,7 +98,7 @@ describe('내 짐 추가', () => {
     await button(wrapper, '추가').trigger('click')
     await flushPromises()
     expect(bodies).toEqual([{ category: 'PERSONAL', name: '카메라', quantity: 1 }])
-    expect(router.currentRoute.value.fullPath).toBe('/trips/42/my-items')
+    expect(router.currentRoute.value.fullPath).toBe('/trips/tokyoTrip_42/my-items')
   })
 
   it('NT15 넣은 무게·수량·위치와 필수 분류를 함께 보낸다', async () => {
@@ -195,7 +195,7 @@ describe('내 짐 추가', () => {
     await flushPromises()
     expect(wrapper.get('[role="status"]').text()).toBe('입력값을 확인해 주세요.')
     expect(field(wrapper, '무엇을 챙기나요?').element.value).toBe('카메라')
-    expect(router.currentRoute.value.fullPath).toBe('/trips/42/my-items/new')
+    expect(router.currentRoute.value.fullPath).toBe('/trips/tokyoTrip_42/my-items/new')
     expect(button(wrapper, '추가').attributes('disabled')).toBeUndefined()
   })
 
@@ -205,7 +205,7 @@ describe('내 짐 추가', () => {
     await field(wrapper, '무엇을 챙기나요?').setValue('카메라')
     await button(wrapper, '추가').trigger('click')
     await flushPromises()
-    expect(goToLogin).toHaveBeenCalledWith('/trips/42/my-items/new')
+    expect(goToLogin).toHaveBeenCalledWith('/trips/tokyoTrip_42/my-items/new')
   })
 
   it('NT08 멤버가 아닌 여행방이면 토스트를 띄우고 사이트 입구로 보낸다', async () => {
@@ -239,7 +239,7 @@ describe('내 짐 추가', () => {
     await wrapper.get('a[aria-label="뒤로"]').trigger('click')
     await flushPromises()
     expect(bodies).toEqual([])
-    expect(router.currentRoute.value.fullPath).toBe('/trips/42/my-items')
+    expect(router.currentRoute.value.fullPath).toBe('/trips/tokyoTrip_42/my-items')
   })
 })
 
@@ -386,7 +386,7 @@ describe('내 짐 추가 · 예상 무게와 반입 안내', () => {
     previewFails(401, 'UNAUTHENTICATED', '다시 로그인해 주세요.')
     const { wrapper } = await open()
     await field(wrapper, '무엇을 챙기나요?').setValue('보조배터리')
-    await vi.waitFor(() => expect(goToLogin).toHaveBeenCalledWith('/trips/42/my-items/new'))
+    await vi.waitFor(() => expect(goToLogin).toHaveBeenCalledWith('/trips/tokyoTrip_42/my-items/new'))
   })
 
   it('NT08 미리보기에서 멤버가 아닌 여행방이면 토스트를 띄우고 사이트 입구로 보낸다', async () => {

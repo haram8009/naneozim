@@ -13,16 +13,16 @@ type Member = components['schemas']['ExpenseMember']
  * - 보는 멤버(`me`)만 홈 응답에 있어 처음에 함께 부르고 오류는 한 번만 처리한다.
  * - 보이는 동안 5초마다 경비만 다시 부른다(log '화면별 새로고침', ADR 0005). 처음 불러오기가 실패했으면 홈부터 다시 부른다.
  */
-export function useExpenses(tripId: Ref<number>) {
+export function useExpenses(tripId: Ref<string>) {
   const expenses = ref<Expenses | null>(null)
   const members = ref<Member[] | null>(null)
   /** 보는 멤버. 지출 추가의 기본 결제자다. */
   const me = ref<number | null>(null)
   const handleError = useTripErrorHandler()
 
-  const getExpenses = (trip: number) =>
+  const getExpenses = (trip: string) =>
     call(api.GET('/trips/{tripId}/expenses', { params: { path: { tripId: trip } } }))
-  const getHome = (trip: number) =>
+  const getHome = (trip: string) =>
     call(api.GET('/trips/{tripId}', { params: { path: { tripId: trip } } }))
 
   // 다른 방으로 옮기면 앞 방 응답은 버리고, 겹치면 마지막으로 보낸 요청의 응답만 쓴다(#152).
@@ -31,7 +31,7 @@ export function useExpenses(tripId: Ref<number>) {
     latest += 1
   })
   /** refresh면 보이는 내용을 두고 경비만 다시 부른다. */
-  async function load(trip: number, refresh = false) {
+  async function load(trip: string, refresh = false) {
     const request = ++latest
     const current = () => request === latest && trip === tripId.value
     try {

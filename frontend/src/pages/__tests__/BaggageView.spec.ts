@@ -38,7 +38,7 @@ async function open(change: Partial<MyItems> = {}) {
   )
   const router = createAppRouter(createMemoryHistory())
   wrapper = mount(App, { global: { plugins: [createPinia(), router] }, attachTo: document.body })
-  await router.push('/trips/42/my-items/baggage')
+  await router.push('/trips/tokyoTrip_42/my-items/baggage')
   await router.isReady()
   await flushPromises()
   return { router, wrapper }
@@ -133,7 +133,7 @@ describe('수하물 허용량', () => {
     expect(bodies).toEqual([
       { noFlight: false, cabinAllowanceG: 7000, checkedAllowanceG: 15000, bagWeightG: 0 },
     ])
-    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/trips/42/my-items'))
+    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/trips/tokyoTrip_42/my-items'))
   })
 
   it('100kg을 넘거나 숫자가 아니면 저장할 수 없다', async () => {
@@ -203,7 +203,7 @@ describe('수하물 허용량', () => {
     await saveButton(wrapper).trigger('click')
     await flushPromises()
     expect(wrapper.text()).toContain('허용량은 0~100kg으로 넣어 주세요.')
-    expect(router.currentRoute.value.fullPath).toBe('/trips/42/my-items/baggage')
+    expect(router.currentRoute.value.fullPath).toBe('/trips/tokyoTrip_42/my-items/baggage')
     expect(saveButton(wrapper).attributes('disabled')).toBeUndefined()
   })
 
@@ -220,7 +220,7 @@ describe('수하물 허용량', () => {
     const { wrapper } = await open()
     await saveButton(wrapper).trigger('click')
     await flushPromises()
-    expect(goToLogin).toHaveBeenCalledWith('/trips/42/my-items/baggage')
+    expect(goToLogin).toHaveBeenCalledWith('/trips/tokyoTrip_42/my-items/baggage')
   })
 
   it('멤버가 아닌 여행방이면 토스트를 띄우고 사이트 입구로 간다', async () => {
@@ -235,6 +235,6 @@ describe('수하물 허용량', () => {
   it('닫기를 누르면 저장하지 않고 내 짐으로 간다', async () => {
     const { router, wrapper } = await open()
     await wrapper.get('a[aria-label="닫기"]').trigger('click')
-    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/trips/42/my-items'))
+    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/trips/tokyoTrip_42/my-items'))
   })
 })
