@@ -201,6 +201,18 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 - **기존 데이터:** 이 기능 전에 참여한 멤버는 개인 짐이 이미 있으므로 마이그레이션에서 `initial_items_chosen_at`을 참여 시각으로 채운다(`pending` false). 나갔다 다시 참여한 멤버는 고른 기록을 그대로 쓴다.
 - **추천 이유:** 화면에 보이지 않아(log 12/21) 응답에 넣지 않는다.
 
+### 이름 매칭 (AI·N, 12/18 이후)
+
+설계는 [AI 짐 추천 설계](ai-packing.md#5-낯선-이름을-품목에-맞추는-흐름) 5장. N02에서 구현한다.
+
+| 메서드·경로 | 누가 | 요청 → 응답 | 오류 | 동시성 | 근거 |
+|---|---|---|---|---|---|
+| `POST /trips/{t}/catalog-suggestions` | 멤버 | `{ name, externalProcessing }` → 200 `{ status, candidates, keepsDetail }`. 별칭을 다시 찾아 있으면 `MATCHED`와 그 품목. 없으면 숫자열(4자리 이상)·이메일을 지운 이름으로 저장된 결과를 찾고, 없을 때만 모델에 이름과 `번호. 표준명` 목록을 보낸다(4초, 재시도 없음). 목록 밖·중복 번호와 넷째부터는 버린다. 후보가 있으면 `READY`, 없으면 `NONE`, 지운 뒤 비면 모델 없이 `NONE`. 시간 초과·외부 오류·횟수 초과는 `FAILED`, 꺼져 있으면 `OFF`(후보 빈 배열). `keepsDetail`은 입력에 숫자가 있으면 true | 400 `INVALID_INPUT`(`externalProcessing`이 false, 이름 1~20자 밖), 401, 404 | 같은 이름 동시 요청에도 저장은 한 행 | S10, NT105~NT108 |
+
+- **실패를 드러내지 않는다:** 화면은 `READY`·`MATCHED`가 아니면 모두 '비슷한 품목을 찾지 못했어요'와 '확인 필요' 유지로 보인다. `OFF`면 버튼을 숨긴다. 저장·확정은 막지 않는다.
+- **다시 쓰기와 횟수:** `READY`·`NONE`만 `catalog_suggestion`에 저장한다. 저장된 결과로 답하면 모델을 부르지 않고 횟수에도 넣지 않는다. 횟수는 계정당 분당 5회이고 `POST /packing-suggestions`와 따로 센다.
+- **로그:** 이름·응답 본문·키는 남기지 않고 상태, 지연, 토큰 수만 남긴다.
+
 ## 필수 API 테스트
 
 PRD '반드시 지킬 기준'과 conventions 8장의 머지 전 필수 테스트다. Testcontainers의 PostgreSQL로 돌리고, 시나리오는 [test-scenarios](../product/test-scenarios.md)가 원본이다.
