@@ -1,0 +1,15 @@
+# 예약 실행이 이 저장소에서 도는지 가르는 시험용 워크플로(#330). 원인을 찾으면 지운다.
+name: schedule-probe
+
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+
+permissions: {}
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 1
+    steps:
+      - run: echo "schedule ok"
