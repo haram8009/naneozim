@@ -38,7 +38,10 @@ const ANYONE: number | 'anyone' | null = 'anyone'
       v-if="anyone"
       class="flex min-h-15 cursor-pointer items-center gap-3 border-b border-line px-1 py-2"
     >
-      <span aria-hidden="true" class="size-9 shrink-0 rounded-pill border-control-line-strong" />
+      <span
+        aria-hidden="true"
+        class="size-9 shrink-0 rounded-pill border-control border-control-line-strong"
+      />
       <span class="flex min-w-0 flex-1 flex-col">
         <span class="text-16 font-bold text-ink">아무에게나</span>
         <span class="text-14 text-muted">남은 멤버 중 한 명이 무작위로 맡아요</span>

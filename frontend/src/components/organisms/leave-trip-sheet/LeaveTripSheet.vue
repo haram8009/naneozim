@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, useTemplateRef } from 'vue'
+import { computed, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { Button } from '@/components/atoms/button'
 import { Sheet, SheetDescription, SheetFooter, SheetTitle } from '@/components/molecules/sheet'
 import HostOptions, {
@@ -24,6 +24,14 @@ const props = defineProps<{
 const emit = defineEmits<{ confirm: [nextHostMemberId: number | null]; cancel: [] }>()
 
 const picked = ref<number | 'anyone' | null>(null)
+// 다시 불러온 후보에서 고른 사람이 빠지면(먼저 나감) 다시 고르게 한다.
+watch(
+  () => props.candidates,
+  (list) => {
+    if (typeof picked.value === 'number' && !list?.some((m) => m.memberId === picked.value))
+      picked.value = null
+  },
+)
 const choosing = computed(() => !props.last && props.candidates !== undefined)
 const items = computed(() =>
   props.itemCount > 0 ? `가져가기로 한 공용 짐 ${props.itemCount}개는 미정이 돼요.` : '',
@@ -60,14 +68,15 @@ function confirm() {
   <Sheet id="leave-trip" @close="cancel()">
     <SheetTitle>{{ title }}</SheetTitle>
     <SheetDescription class="mt-2">{{ body }}</SheetDescription>
-    <HostOptions
-      v-if="choosing"
-      v-model="picked"
-      :candidates="candidates ?? []"
-      anyone
-      labelledby="leave-trip-title"
-      class="mt-3.5"
-    />
+    <!-- 6명 방이면 시트가 작은 화면보다 길어진다. 후보만 스크롤해 버튼이 화면 안에 남게 한다. -->
+    <div v-if="choosing" class="mt-3.5 -mx-1 min-h-0 overflow-y-auto px-1">
+      <HostOptions
+        v-model="picked"
+        :candidates="candidates ?? []"
+        anyone
+        labelledby="leave-trip-title"
+      />
+    </div>
     <SheetFooter class="mt-6.5">
       <Button
         ref="cancel-button"

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ApiError, api, call } from '@/api/client'
 import { Button } from '@/components/atoms/button'
@@ -42,6 +42,14 @@ const myName = computed(
 const picked = ref<number | 'anyone' | null>(null)
 const target = computed(() => candidates.value.find((m) => m.memberId === picked.value))
 const confirming = ref(false)
+const openButton = useTemplateRef('open-button')
+
+/** 확인 시트를 닫고 연 버튼으로 포커스를 돌려준다. */
+async function cancel() {
+  confirming.value = false
+  await nextTick()
+  openButton.value?.focus()
+}
 const sending = ref(false)
 
 async function transfer() {
@@ -79,7 +87,9 @@ async function transfer() {
         <HostOptions v-model="picked" :candidates="candidates" labelledby="host-transfer-guide" />
       </main>
       <footer class="sticky bottom-0 bg-paper px-5 pt-3 pb-safe-7">
-        <Button class="w-full" :disabled="!target" @click="confirming = true">방장 넘기기</Button>
+        <Button ref="open-button" class="w-full" :disabled="!target" @click="confirming = true">
+          방장 넘기기
+        </Button>
       </footer>
     </template>
   </div>
@@ -92,6 +102,6 @@ async function transfer() {
     confirm-label="넘기기"
     :busy="sending"
     @confirm="transfer"
-    @cancel="confirming = false"
+    @cancel="cancel"
   />
 </template>

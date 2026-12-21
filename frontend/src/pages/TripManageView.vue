@@ -40,7 +40,9 @@ const router = useRouter()
 const toast = useToastStore()
 const handleError = useTripErrorHandler()
 const tripId = computed(() => Number(route.params.tripId))
-const { home, reload } = useTripHome(tripId, { poll: true })
+/** 나가기를 보낸 뒤로는 다시 불러오지 않는다. 나간 방의 조회는 404라 나간 토스트를 덮는다. */
+const departing = ref(false)
+const { home, reload } = useTripHome(tripId, { poll: true, paused: () => departing.value })
 
 const me = computed(() => home.value?.me)
 
@@ -180,7 +182,13 @@ const nextHostCandidates = computed(() => {
     .filter((m) => m.memberId !== home.value?.me.memberId)
 })
 
+/** 나가기 시트를 연 곳(내 멤버 줄이나 '방 나가기' 줄). 닫으면 그리로 포커스를 돌려준다. */
+let leaveOpener = '[data-leave-row]'
+
 function openLeave() {
+  leaveOpener = sheet.value
+    ? `[data-member-row="${sheet.value.member.memberId}"]`
+    : '[data-leave-row]'
   sheet.value = null
   leaving.value = true
 }
@@ -188,7 +196,7 @@ function openLeave() {
 async function closeLeave() {
   leaving.value = false
   await nextTick()
-  document.querySelector<HTMLElement>('[data-leave-row]')?.focus()
+  document.querySelector<HTMLElement>(leaveOpener)?.focus()
 }
 
 /**
@@ -200,6 +208,7 @@ async function leave(nextHostMemberId: number | null) {
   if (!current) return
   const last = current.members.length === 1
   sending.value = true
+  departing.value = true
   try {
     await call(
       api.POST('/trips/{tripId}/me/leave', {
@@ -208,6 +217,7 @@ async function leave(nextHostMemberId: number | null) {
       }),
     )
   } catch (error) {
+    departing.value = false
     void closeLeave()
     if (error instanceof ApiError && error.code === 'INVALID_INPUT') {
       toast.show(error.message)

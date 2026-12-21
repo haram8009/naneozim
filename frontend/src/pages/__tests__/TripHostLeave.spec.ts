@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia } from 'pinia'
 import { createMemoryHistory } from 'vue-router'
-import { http, HttpResponse } from 'msw'
+import { delay, http, HttpResponse } from 'msw'
 import type { components } from '@/api/schema'
 import App from '@/App.vue'
 import { mockTripHome } from '@/mocks/handlers'
@@ -13,7 +13,10 @@ type TripHome = components['schemas']['TripHomeResponse']
 type ErrorCode = components['schemas']['ErrorCode']
 
 let wrapper: VueWrapper | undefined
-afterEach(() => wrapper?.unmount())
+afterEach(() => {
+  wrapper?.unmount()
+  vi.useRealTimers()
+})
 
 let router: ReturnType<typeof createAppRouter>
 
@@ -284,5 +287,66 @@ describe('방 나가기', () => {
     await flushPromises()
     expect(w.text()).toContain('여행방을 찾을 수 없어요.')
     await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('trip-create'))
+  })
+})
+
+describe('나가기·넘기기 중 화면', () => {
+  it('나가기를 보내는 동안과 나간 뒤에는 다시 불러오지 않는다', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    server.use(
+      http.post('*/api/trips/:tripId/me/leave', async () => {
+        await delay(7000)
+        return new HttpResponse(null, { status: 204 })
+      }),
+    )
+    const calls = homes(asMember())
+    const w = await open()
+    await button(w.get('main'), '방 나가기').trigger('click')
+    await button(dialog(w), '나가기').trigger('click')
+    const before = calls()
+    await vi.advanceTimersByTimeAsync(6000)
+    expect(calls()).toBe(before)
+    await vi.advanceTimersByTimeAsync(2000)
+    await flushPromises()
+    expect(w.text()).toContain('도쿄 여행방에서 나왔어요.')
+    expect(w.text()).not.toContain('여행방을 찾을 수 없어요.')
+  })
+
+  it('고른 다음 방장이 다시 불러온 목록에서 빠지면 다시 고르게 한다', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const withoutMinji: TripHome = mockTripHome(42)
+    withoutMinji.members = withoutMinji.members.filter((m) => m.memberId !== 3)
+    homes(mockTripHome(42), withoutMinji)
+    const w = await open()
+    await button(w.get('main'), '방 나가기').trigger('click')
+    await choose(dialog(w), '민지')
+    expect(button(dialog(w), '나가기').attributes('disabled')).toBeUndefined()
+    await vi.advanceTimersByTimeAsync(5000)
+    await flushPromises()
+    expect(dialog(w).text()).not.toContain('민지')
+    expect(button(dialog(w), '나가기').attributes('disabled')).toBeDefined()
+  })
+
+  it('방장 넘기기 확인을 취소하면 방장 넘기기 버튼으로 포커스를 돌려준다', async () => {
+    const w = await open('/trips/42/manage/host')
+    await choose(w.get('main'), '하람')
+    await button(w, '방장 넘기기').trigger('click')
+    await button(dialog(w), '취소').trigger('click')
+    await flushPromises()
+    expect(document.activeElement?.textContent?.trim()).toBe('방장 넘기기')
+  })
+
+  it('내 줄 시트에서 연 나가기를 취소하면 내 줄로 포커스를 돌려준다', async () => {
+    homes(asMember())
+    const w = await open()
+    const mine = w
+      .get('main')
+      .findAll('li button')
+      .find((b) => b.text().includes('(나)'))!
+    await mine.trigger('click')
+    await button(dialog(w), '방 나가기').trigger('click')
+    await button(dialog(w), '취소').trigger('click')
+    await flushPromises()
+    expect(document.activeElement).toBe(mine.element)
   })
 })

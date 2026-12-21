@@ -11,7 +11,8 @@ import { createAppRouter } from '@/router'
 
 type TripHome = components['schemas']['TripHomeResponse']
 
-const KEY = 'naneozim:lastHost:42'
+/** 방과 보는 멤버(시온, 1)마다 따로 기억한다. */
+const KEY = 'naneozim:lastHost:42:1'
 
 let wrapper: VueWrapper | undefined
 beforeEach(() => localStorage.clear())
@@ -96,5 +97,12 @@ describe('여행방 홈 · 새 방장', () => {
     const w = await open()
     expect(w.text()).toContain('멤버별 준비')
     expect(w.text()).not.toContain('새 방장')
+  })
+
+  it('같은 브라우저라도 다른 멤버가 기억한 방장으로는 새 방장을 달지 않는다', async () => {
+    localStorage.setItem('naneozim:lastHost:42:9', '2')
+    const w = await open()
+    expect(w.text()).not.toContain('새 방장')
+    expect(localStorage.getItem(KEY)).toBe('1')
   })
 })
