@@ -31,3 +31,14 @@ export const ThreeCandidates: Story = {
     ],
   },
 }
+
+/** [바꾸기]로 다시 연 시트(고른 뒤 판정 1314:8051). 전에 고른 후보를 골라 둔다 */
+export const Reopened: Story = {
+  args: {
+    candidates: [
+      { catalogItemId: 2301, name: '보조배터리' },
+      { catalogItemId: 2302, name: '카메라 배터리' },
+    ],
+    chosenId: 2302,
+  },
+}

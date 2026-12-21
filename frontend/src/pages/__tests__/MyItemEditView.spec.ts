@@ -406,8 +406,10 @@ describe('내 짐 삭제', () => {
     expect(wrapper.get('main').attributes('inert')).toBeDefined()
     expect(wrapper.get('header').attributes('inert')).toBeDefined()
     await button(wrapper, '취소').trigger('click')
+    await flushPromises()
     expect(wrapper.get('main').attributes('inert')).toBeUndefined()
     expect(wrapper.get('header').attributes('inert')).toBeUndefined()
+    expect(document.activeElement?.textContent?.trim()).toBe('비슷한 품목 찾기')
   })
 
   it('지우는 동안은 시트를 닫을 수 없다', async () => {
