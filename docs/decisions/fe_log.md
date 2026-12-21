@@ -75,3 +75,4 @@
 | 항목 | 결정 | 반영한 곳 |
 |---|---|---|
 | 날짜 칸의 고를 차례 점 | 펄스를 한 번이 아니라 고를 차례인 동안 계속(1.4초 반복) 퍼지게 한다. 움직임 줄이기에서는 멈춘 옅은 원 | `frontend/src/assets/main.css` |
+| 웹에서 모바일 폭으로 보이기 | `#app`을 최대 폭 `--container-app`(30rem) 기둥으로 가운데 두고, 기둥 밖은 가운데가 `brand-soft`이고 좌우로 `paper`까지 옅어지는 가로 그레디언트로 둔다. 화면에 붙는 것(아래 탭, 하단 시트)은 `mx-auto max-w-app`으로 기둥 폭에 맞춘다. 기둥의 `overflow-x`는 `clip`이라 안쪽 sticky가 그대로 산다 | `frontend/src/assets/main.css`, `frontend/src/components/organisms/trip-tab-bar/`, `frontend/src/components/molecules/sheet/` |

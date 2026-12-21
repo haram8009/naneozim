@@ -109,6 +109,9 @@
 
   /* Figma 화면 폭(390). 이보다 좁으면(360 등) 넘치는 곳만 다르게 놓는다(xs:). */
   --breakpoint-xs: 24.375rem;
+
+  /* 웹에서도 모바일 폭으로 보이는 앱 기둥(#app)의 최대 폭. 화면에 붙는 것(fixed)도 max-w-app으로 맞춘다. */
+  --container-app: 30rem;
 }
 
 /*
@@ -159,11 +162,30 @@
 @layer base {
   :root {
     color: var(--color-ink);
-    background: var(--color-paper);
+    /* 앱 기둥 밖의 배경. 가운데가 가장 진하고 좌우로 갈수록 옅어진다. */
+    background: linear-gradient(
+        90deg,
+        var(--color-paper),
+        var(--color-brand-soft) 50%,
+        var(--color-paper)
+      )
+      fixed;
     font-family: var(--font-sans);
     font-synthesis: none;
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+  }
+
+  /* 넓은 화면에서도 모바일 폭의 기둥 하나로 보인다. overflow는 clip이어야 안쪽 sticky가 산다. */
+  #app {
+    max-width: var(--container-app);
+    min-height: 100dvh;
+    margin-inline: auto;
+    overflow-x: clip;
+    background: var(--color-paper);
+    box-shadow:
+      -8px 0 24px -8px rgb(0 0 0 / 0.12),
+      8px 0 24px -8px rgb(0 0 0 / 0.12);
   }
 }
