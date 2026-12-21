@@ -26,7 +26,7 @@ const FIX_LABELS = { CABIN: '기내로', CHECKED: '위탁으로', ON_BODY: '몸�
 const props = withDefaults(
   defineProps<{
     item: Item
-    tripId: number
+    tripId: string
     issue?: ItemIssue | null
     by?: 'category' | 'bag'
     /** 옮기는 요청 중이면 버튼을 잠근다 */

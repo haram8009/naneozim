@@ -1,5 +1,6 @@
 package com.naneozim.view;
 
+import static com.naneozim.support.TripFixtures.publicId;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -85,7 +86,7 @@ class MyItemsCarriageApiTest {
   void 항공편_없음이면_판정이_없고_허용량을_준다() throws Exception {
     create("PERSONAL", "보조배터리", 1, "CHECKED");
     mvc.perform(
-            put("/trips/{t}/me/baggage", trip)
+            put("/trips/{t}/me/baggage", publicId(trip))
                 .cookie(haram)
                 .with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
@@ -104,7 +105,7 @@ class MyItemsCarriageApiTest {
     create("PERSONAL", "보조배터리", 1, "CHECKED");
 
     String body =
-        mvc.perform(get("/trips/{t}/members/{m}/items", trip, haramId).cookie(minji))
+        mvc.perform(get("/trips/{t}/members/{m}/items", publicId(trip), haramId).cookie(minji))
             .andExpect(status().isOk())
             .andReturn()
             .getResponse()
@@ -122,7 +123,7 @@ class MyItemsCarriageApiTest {
   private long create(String json) throws Exception {
     String response =
         mvc.perform(
-                post("/trips/{t}/items", trip)
+                post("/trips/{t}/items", publicId(trip))
                     .cookie(haram)
                     .with(csrf())
                     .contentType(MediaType.APPLICATION_JSON)
@@ -135,7 +136,8 @@ class MyItemsCarriageApiTest {
   }
 
   private ResultActions myItems() throws Exception {
-    return mvc.perform(get("/trips/{t}/me/items", trip).cookie(haram)).andExpect(status().isOk());
+    return mvc.perform(get("/trips/{t}/me/items", publicId(trip)).cookie(haram))
+        .andExpect(status().isOk());
   }
 
   /** 내 짐 응답에서 그 짐의 MyItem. */

@@ -12,14 +12,14 @@ type Trip = Pick<components['schemas']['TripSummary'], 'destination' | 'startDat
  * 공유 창과 복사는 누른 순간에만 열리므로 링크는 방을 열 때 미리 받아 둔다.
  * 미리 받지 못했으면 누를 때 다시 부른다.
  */
-export function useInviteShare(tripId: MaybeRefOrGetter<number>) {
+export function useInviteShare(tripId: MaybeRefOrGetter<string>) {
   const toast = useToastStore()
   const handleError = useTripErrorHandler()
   const inviteUrl = ref<string | null>(null)
   /** 링크를 받고 공유 창을 열거나 복사하는 동안. 공유 창은 다시 열면 InvalidStateError를 던지므로 다시 누른 것은 무시한다. */
   let sharing = false
 
-  const fetchUrl = (id: number) =>
+  const fetchUrl = (id: string) =>
     call(api.GET('/trips/{tripId}/invite', { params: { path: { tripId: id } } })).then(
       (res) => res.inviteUrl,
     )

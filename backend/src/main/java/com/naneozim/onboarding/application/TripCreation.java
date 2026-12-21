@@ -42,9 +42,9 @@ public class TripCreation {
     this.initialPacking = initialPacking;
   }
 
-  /** 만든 방의 ID. */
+  /** 만든 방의 공개 ID(ADR 0009). */
   @Transactional
-  public long create(long userId, NewTrip input) {
+  public String create(long userId, NewTrip input) {
     String destination = TripInputRules.destination(input.destination());
     String hostName = input.hostName().strip();
     if (!TripInputRules.lengthBetween(hostName, 1, 10)) {
@@ -83,6 +83,6 @@ public class TripCreation {
       defaults.createChosenForTrip(trip.getId(), host.getId(), chosen);
       initialPacking.record(trip.getId(), replay);
     }
-    return trip.getId();
+    return trip.getPublicId();
   }
 }

@@ -1,6 +1,7 @@
 package com.naneozim.reference.application;
 
 import com.naneozim.reference.domain.CatalogNames;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -30,5 +31,13 @@ public class Catalog {
         .param(CatalogNames.normalize(name))
         .query((rs, i) -> new CatalogMatch(rs.getLong(1), rs.getInt(2), rs.getBoolean(3)))
         .optional();
+  }
+
+  /** 품목 사전 전체(번호 순). 이름 매칭이 후보 목록으로 보낸다. 품목은 마이그레이션으로만 늘어 사람이 검토한 것뿐이다. */
+  @Transactional(readOnly = true)
+  public List<CatalogEntry> entries() {
+    return jdbc.sql("select id, name from catalog_item order by id")
+        .query((rs, i) -> new CatalogEntry(rs.getLong(1), rs.getString(2)))
+        .list();
   }
 }

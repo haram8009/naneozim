@@ -166,12 +166,13 @@ class OpenApiContractTest {
     @GetMapping("/me")
     ResponseEntity<Object> me(@RequestParam String as) {
       return switch (as) {
-        case "spec" -> ResponseEntity.ok(Map.of("lastTripId", 1));
+        case "spec" -> ResponseEntity.ok(Map.of("lastTripId", "Xk3_pQ9aLm2Z"));
         case "null" -> ResponseEntity.ok(java.util.Collections.singletonMap("lastTripId", null));
-        case "renamed" -> ResponseEntity.ok(Map.of("lastTrip", 1));
-        case "extra" -> ResponseEntity.ok(Map.of("lastTripId", 1, "nickname", "하람"));
-        case "string" -> ResponseEntity.ok(Map.of("lastTripId", "one"));
-        case "created" -> ResponseEntity.status(HttpStatus.CREATED).body(Map.of("lastTripId", 1));
+        case "renamed" -> ResponseEntity.ok(Map.of("lastTrip", "Xk3_pQ9aLm2Z"));
+        case "extra" -> ResponseEntity.ok(Map.of("lastTripId", "Xk3_pQ9aLm2Z", "nickname", "하람"));
+        case "string" -> ResponseEntity.ok(Map.of("lastTripId", 1));
+        case "created" ->
+            ResponseEntity.status(HttpStatus.CREATED).body(Map.of("lastTripId", "Xk3_pQ9aLm2Z"));
         case "bad-error" -> ResponseEntity.status(401).body(Map.of("error", "no"));
         case "unknown-code" ->
             ResponseEntity.status(401).body(Map.of("code", "NO_SUCH_CODE", "message", "m"));

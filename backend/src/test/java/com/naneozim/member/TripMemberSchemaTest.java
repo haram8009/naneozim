@@ -69,8 +69,8 @@ class TripMemberSchemaTest {
             () ->
                 jdbc.update(
                     """
-                    insert into trip (destination, route, start_date, end_date, created_at)
-                    values ('오사카', 'DOMESTIC', ?, ?, now())
+                    insert into trip (public_id, destination, route, start_date, end_date, created_at)
+                    values (substr(md5(random()::text), 1, 12), '오사카', 'DOMESTIC', ?, ?, now())
                     """,
                     LocalDate.of(2026, 12, 23),
                     LocalDate.of(2026, 12, 22)))
@@ -82,8 +82,8 @@ class TripMemberSchemaTest {
     int rows =
         jdbc.update(
             """
-            insert into trip (destination, route, start_date, end_date, created_at)
-            values ('오사카', 'DOMESTIC', ?, ?, now())
+            insert into trip (public_id, destination, route, start_date, end_date, created_at)
+            values (substr(md5(random()::text), 1, 12), '오사카', 'DOMESTIC', ?, ?, now())
             """,
             LocalDate.of(2026, 12, 23),
             LocalDate.of(2026, 12, 23));
@@ -96,8 +96,8 @@ class TripMemberSchemaTest {
             () ->
                 jdbc.update(
                     """
-                    insert into trip (destination, route, start_date, end_date, created_at)
-                    values ('오사카', 'SPACE', current_date, current_date, now())
+                    insert into trip (public_id, destination, route, start_date, end_date, created_at)
+                    values (substr(md5(random()::text), 1, 12), '오사카', 'SPACE', current_date, current_date, now())
                     """))
         .isInstanceOf(DataIntegrityViolationException.class);
   }
@@ -122,5 +122,32 @@ class TripMemberSchemaTest {
     assertThatThrownBy(
             () -> jdbc.update("update trip set host_member_id = ? where id = ?", outsider, trip))
         .isInstanceOf(DataIntegrityViolationException.class);
+  }
+
+  private void insertTrip(String publicId) {
+    jdbc.update(
+        """
+        insert into trip (public_id, destination, route, start_date, end_date, created_at)
+        values (?, '오사카', 'DOMESTIC', current_date, current_date, now())
+        """,
+        publicId);
+  }
+
+  @Test
+  void 공개_ID가_겹치면_거부한다() {
+    insertTrip("dupPublicId1");
+
+    assertThatThrownBy(() -> insertTrip("dupPublicId1"))
+        .isInstanceOf(DataIntegrityViolationException.class);
+  }
+
+  @Test
+  void 공개_ID는_비울_수_없고_12자_base64url_모양이어야_한다() {
+    for (String wrong :
+        new String[] {null, "short", "13charsLong_x", "has space12", "with/slash12"}) {
+      assertThatThrownBy(() -> insertTrip(wrong))
+          .as(String.valueOf(wrong))
+          .isInstanceOf(DataIntegrityViolationException.class);
+    }
   }
 }

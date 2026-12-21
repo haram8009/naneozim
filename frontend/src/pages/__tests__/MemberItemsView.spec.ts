@@ -26,7 +26,7 @@ afterEach(() => {
 })
 
 /** 시온(1)이 하람(2)의 짐을 연다. */
-async function open(path = '/trips/42/members/2') {
+async function open(path = '/trips/tokyoTrip_42/members/2') {
   const router = createAppRouter(createMemoryHistory())
   wrapper = mount(App, { global: { plugins: [createPinia(), router] }, attachTo: document.body })
   await router.push(path)
@@ -38,7 +38,7 @@ async function open(path = '/trips/42/members/2') {
 function respond(change: Partial<MemberItems>) {
   server.use(
     http.get('*/api/trips/:tripId/members/:memberId/items', () =>
-      HttpResponse.json({ ...mockMemberItems(42, 2), ...change }),
+      HttpResponse.json({ ...mockMemberItems('tokyoTrip_42', 2), ...change }),
     ),
   )
 }
@@ -63,11 +63,11 @@ describe('다른 멤버의 짐', () => {
     server.use(
       http.get('*/api/trips/:tripId/members/:memberId/items', async ({ params }) => {
         await gate.promise
-        return HttpResponse.json(mockMemberItems(42, Number(params.memberId)))
+        return HttpResponse.json(mockMemberItems('tokyoTrip_42', Number(params.memberId)))
       }),
     )
 
-    await router.push('/trips/42/members/3')
+    await router.push('/trips/tokyoTrip_42/members/3')
     await flushPromises()
     expect(document.title).toBe('나눠, 짐!')
 
@@ -148,9 +148,9 @@ describe('다른 멤버의 짐', () => {
   })
 
   it('나간 멤버(404 NOT_FOUND)의 주소면 토스트를 띄우고 홈으로 간다', async () => {
-    const { router, wrapper } = await open('/trips/42/members/99')
+    const { router, wrapper } = await open('/trips/tokyoTrip_42/members/99')
     expect(wrapper.get('[role="status"]').text()).toBe('멤버를 찾을 수 없어요.')
-    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/trips/42'))
+    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/trips/tokyoTrip_42'))
   })
 
   it('NT08 멤버가 아닌 여행방이면 토스트를 띄우고 사이트 입구로 보낸다', async () => {
@@ -163,7 +163,7 @@ describe('다른 멤버의 짐', () => {
   it('로그인이 끊겼으면 이 화면으로 돌아오게 로그인으로 보낸다', async () => {
     fails(401, 'UNAUTHENTICATED', '로그인이 필요해요.')
     await open()
-    expect(goToLogin).toHaveBeenCalledWith('/trips/42/members/2')
+    expect(goToLogin).toHaveBeenCalledWith('/trips/tokyoTrip_42/members/2')
   })
 
   it('홈과 멤버 짐이 모두 로그인이 끊겼어도 로그인으로 한 번만 보낸다', async () => {
@@ -194,17 +194,17 @@ describe('다른 멤버의 짐', () => {
   })
 
   it('짐은 왔는데 홈 멤버 목록에 그 멤버가 없으면 나간 멤버처럼 홈으로 간다', async () => {
-    const home = mockTripHome(42)
+    const home = mockTripHome('tokyoTrip_42')
     home.members = home.members.filter((m) => m.memberId !== 2)
     server.use(http.get('*/api/trips/:tripId', () => HttpResponse.json(home)))
     const { router, wrapper } = await open()
     expect(wrapper.get('[role="status"]').text()).toBe('멤버를 찾을 수 없어요.')
-    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/trips/42'))
+    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/trips/tokyoTrip_42'))
   })
 
   it('뒤로를 누르면 홈으로 간다', async () => {
     const { router, wrapper } = await open()
     await wrapper.get('a[aria-label="뒤로"]').trigger('click')
-    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/trips/42'))
+    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/trips/tokyoTrip_42'))
   })
 })

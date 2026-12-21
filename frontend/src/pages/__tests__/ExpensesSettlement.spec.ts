@@ -22,7 +22,7 @@ afterEach(() => {
 async function open() {
   const router = createAppRouter(createMemoryHistory())
   wrapper = mount(App, { global: { plugins: [createPinia(), router] }, attachTo: document.body })
-  await router.push('/trips/42/expenses')
+  await router.push('/trips/tokyoTrip_42/expenses')
   await router.isReady()
   await flushPromises()
   return wrapper

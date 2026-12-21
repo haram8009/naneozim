@@ -51,27 +51,25 @@ const groups: { category: Category; label: string }[] = [
  * 옮기면 이 기기에서는 다시 띄우지 않는다(log 12/07, fe_log 12/14). 상자를 누르면 체크한다(S8).
  */
 const route = useRoute()
-const tripId = computed(() => Number(route.params.tripId))
+const tripId = computed(() => String(route.params.tripId))
 const { myItems, reload } = useMyItems(tripId, { poll: true })
 const { shown, toggle } = useItemCheck(tripId, reload)
 const toast = useToastStore()
 const handleError = useTripErrorHandler()
 
-/** 개인 짐을 아직 고르지 않았으면 들어올 때마다 고르는 시트를 띄운다(log 12/21, NT102). */
+/** 개인 짐을 아직 고르지 않았으면 들어올 때마다(다른 방으로 옮길 때도) 고르는 시트를 띄운다(log 12/21, NT102). */
 const initial = useInitialItems(tripId)
-void initial.check()
+watch(tripId, () => void initial.check(), { immediate: true })
 const pageTitle = useTemplateRef('page-title')
-/** 저절로 뜬 시트라 돌아갈 버튼이 없다. 닫히면 화면 제목으로 포커스를 돌려준다. */
-function afterInitial() {
-  if (!initial.open.value) void nextTick(() => pageTitle.value?.focus())
-}
+/** 저절로 뜬 시트라 돌아갈 버튼이 없다. 닫히면(다른 방으로 옮겨 닫혀도) 화면 제목으로 포커스를 돌려준다. */
+watch(initial.open, (now) => {
+  if (!now) void nextTick(() => pageTitle.value?.focus())
+})
 function closeInitial() {
   initial.close()
-  afterInitial()
 }
 async function chooseInitial(catalogItemIds: number[]) {
   if (await initial.choose(catalogItemIds)) void reload()
-  afterInitial()
 }
 
 /** 누른 값을 반영한 내 짐. 진행률과 목록은 이 값으로 그린다. */

@@ -12,7 +12,7 @@ import { createAppRouter } from '@/router'
 type TripHome = components['schemas']['TripHomeResponse']
 
 /** 방과 보는 멤버(시온, 1)마다 따로 기억한다. */
-const KEY = 'naneozim:lastHost:42:1'
+const KEY = 'naneozim:lastHost:tokyoTrip_42:1'
 
 let wrapper: VueWrapper | undefined
 beforeEach(() => localStorage.clear())
@@ -25,7 +25,7 @@ afterEach(() => {
 async function open() {
   const router = createAppRouter(createMemoryHistory())
   wrapper = mount(App, { global: { plugins: [createPinia(), router] } })
-  await router.push('/trips/42')
+  await router.push('/trips/tokyoTrip_42')
   await router.isReady()
   await flushPromises()
   return wrapper
@@ -33,7 +33,7 @@ async function open() {
 
 /** 하람(2)이 방장인 홈. 보는 사람은 그대로 시온(1)이다. */
 function haramIsHost() {
-  const home: TripHome = mockTripHome(42)
+  const home: TripHome = mockTripHome('tokyoTrip_42')
   home.me = { memberId: 1, isHost: false }
   home.members = home.members.map((m) => ({ ...m, isHost: m.memberId === 2 }))
   return home
@@ -74,7 +74,7 @@ describe('여행방 홈 · 새 방장', () => {
     server.use(
       http.get('*/api/trips/:tripId', () => {
         calls += 1
-        return HttpResponse.json(calls === 1 ? mockTripHome(42) : haramIsHost())
+        return HttpResponse.json(calls === 1 ? mockTripHome('tokyoTrip_42') : haramIsHost())
       }),
     )
     const w = await open()
@@ -100,9 +100,17 @@ describe('여행방 홈 · 새 방장', () => {
   })
 
   it('같은 브라우저라도 다른 멤버가 기억한 방장으로는 새 방장을 달지 않는다', async () => {
-    localStorage.setItem('naneozim:lastHost:42:9', '2')
+    localStorage.setItem('naneozim:lastHost:tokyoTrip_42:9', '2')
     const w = await open()
     expect(w.text()).not.toContain('새 방장')
     expect(localStorage.getItem(KEY)).toBe('1')
+  })
+
+  it('공개 ID 전의 숫자 방 키가 남아 있어도 읽지 않고, 처음 연 방처럼 기억만 한다', async () => {
+    localStorage.setItem('naneozim:lastHost:42:1', '2')
+    server.use(http.get('*/api/trips/:tripId', () => HttpResponse.json(haramIsHost())))
+    const w = await open()
+    expect(w.text()).not.toContain('새 방장')
+    expect(localStorage.getItem(KEY)).toBe('2')
   })
 })

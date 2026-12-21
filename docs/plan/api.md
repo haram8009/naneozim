@@ -9,7 +9,8 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 - **경로:** 모두 `/api`로 시작한다. 아래 표에서는 `/api`를 생략하고, 여행방 ID는 `{t}`로 쓴다. 짐과 지출은 여행방 아래에 둔다(`/trips/{t}/items/{id}`, `/trips/{t}/expenses/{id}`).
 - **인증:** 카카오 로그인 후 세션 쿠키([ADR 0003](../decisions/adr/0003-session-cookie-over-jwt.md)). 로그인이 없으면 401 `UNAUTHENTICATED`. 바꾸는 요청(POST·PUT·PATCH·DELETE)은 `XSRF-TOKEN` 쿠키 값을 `X-XSRF-TOKEN` 헤더로 보낸다. 로그인한 요청에서 없거나 틀리면 403 `FORBIDDEN`. 로그인이 없으면 CSRF 검사보다 먼저 401 `UNAUTHENTICATED`.
 - **운영 주소(명세 밖):** `GET /actuator/health`는 배포 뒤 확인용으로 로그인 없이 200 `{ "status": "UP" }`, 내려가 있으면 503 `{ "status": "DOWN" }`만 준다(이 주소만 `ErrorResponse`가 아니다). 그 밖의 `/actuator/**`는 로그인이 없으면 401, 있으면 403 `FORBIDDEN`. 프론트는 부르지 않는다.
-- **멤버 확인:** 경로의 `{t}`에서 확인한다. `/trips/{t}/**`는 컨트롤러보다 먼저 인터셉터가 한 번 더 보므로, 멤버가 아니면 본문이 틀려도 400보다 404가 먼저다(순서: 401 → CSRF 403 → 404 → 400. 숫자가 아닌 `{t}`, 허용하지 않는 메서드는 멤버 확인 전에 지금처럼 400·405). 짐·지출이 그 여행방 것인지도 확인한다.
+- **여행방 ID:** `{t}`와 응답의 여행방 ID는 DB 순번이 아니라 공개 ID(12자 문자열, `[A-Za-z0-9_-]{12}`)다([ADR 0009](../decisions/adr/0009-trip-public-id.md)). 짐·지출·멤버 ID는 숫자다.
+- **멤버 확인:** 경로의 `{t}`에서 확인한다. `/trips/{t}/**`는 컨트롤러보다 먼저 인터셉터가 공개 ID로 방을 찾아 한 번 더 보므로, 멤버가 아니면 본문이 틀려도 400보다 404가 먼저다(순서: 401 → CSRF 403 → 404 → 400). 모양이 틀리거나 없는 `{t}`(옛 숫자 주소 포함)도 404 `TRIP_NOT_FOUND`이고, 허용하지 않는 메서드는 멤버 확인 전에 405다. 짐·지출이 그 여행방 것인지도 확인한다.
 - **없음과 권한 없음:**
   - 멤버가 아닌 여행방은 404 `TRIP_NOT_FOUND`
   - 다른 멤버의 개인 짐을 고치거나 지우거나 체크하면 공개 여부와 관계없이 404 `ITEM_NOT_FOUND`
@@ -200,6 +201,18 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 - **화면 흐름:** 새 여행방 '다음' → `POST /packing-suggestions`(로그인이 없으면 먼저 카카오 로그인) → `FAILED`면 '다시 불러오기'가 `retry: true`로 다시 부르고, 다시 `FAILED`면 기본 짐으로만 진행 → '선택한 짐으로 설정'이 `POST /trips` → 홈에서 `GET …/me/initial-items`의 `pending`이면 시트. 시트를 닫으면 API를 부르지 않고, 내 짐에 들어올 때 다시 `pending`을 본다.
 - **기존 데이터:** 이 기능 전에 참여한 멤버는 개인 짐이 이미 있으므로 마이그레이션에서 `initial_items_chosen_at`을 참여 시각으로 채운다(`pending` false). 나갔다 다시 참여한 멤버는 고른 기록을 그대로 쓴다.
 - **추천 이유:** 화면에 보이지 않아(log 12/21) 응답에 넣지 않는다.
+
+### 이름 매칭 (AI·N, 12/18 이후)
+
+설계는 [AI 짐 추천 설계](ai-packing.md#5-낯선-이름을-품목에-맞추는-흐름) 5장. N02에서 구현한다.
+
+| 메서드·경로 | 누가 | 요청 → 응답 | 오류 | 동시성 | 근거 |
+|---|---|---|---|---|---|
+| `POST /trips/{t}/catalog-suggestions` | 멤버 | `{ name, externalProcessing }` → 200 `{ status, candidates, keepsDetail }`. 별칭을 다시 찾아 있으면 `MATCHED`와 그 품목. 없으면 숫자열(4자리 이상)·이메일을 지운 이름으로 저장된 결과를 찾고, 없을 때만 모델에 이름과 `번호. 표준명` 목록을 보낸다(4초, 재시도 없음). 목록 밖·중복 번호와 넷째부터는 버린다. 후보가 있으면 `READY`, 없으면 `NONE`, 지운 뒤 비면 모델 없이 `NONE`. 시간 초과·외부 오류·횟수 초과는 `FAILED`, 꺼져 있으면 `OFF`(후보 빈 배열). `keepsDetail`은 입력에 숫자가 있으면 true | 400 `INVALID_INPUT`(`externalProcessing`이 false, 이름 1~20자 밖), 401, 404 | 같은 이름 동시 요청에도 저장은 한 행 | S10, NT105~NT108 |
+
+- **실패를 드러내지 않는다:** 화면은 `READY`·`MATCHED`가 아니면 모두 '비슷한 품목을 찾지 못했어요'와 '확인 필요' 유지로 보인다. `OFF`면 버튼을 숨긴다. 저장·확정은 막지 않는다.
+- **다시 쓰기와 횟수:** `READY`·`NONE`만 `catalog_suggestion`에 저장한다. 저장된 결과로 답하면 모델을 부르지 않고 횟수에도 넣지 않는다. 횟수는 계정당 분당 5회이고 `POST /packing-suggestions`와 따로 센다.
+- **로그:** 이름·응답 본문·키는 남기지 않고 상태, 지연, 토큰 수만 남긴다.
 
 ## 필수 API 테스트
 

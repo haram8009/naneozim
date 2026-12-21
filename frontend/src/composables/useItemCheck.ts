@@ -20,7 +20,7 @@ const RELOAD_ON: ReadonlySet<string> = new Set([
  * 다시 불러올 때까지는 누른 값을 둬서, 그 사이에 온 5초 새로고침이 상자를 되돌리지 않는다.
  * 실패하면 토스트를 띄우고 서버 값으로 돌아간다. 공용 짐은 받아 둔 version을 함께 보낸다(api.md).
  */
-export function useItemCheck(tripId: Ref<number>, reload: () => Promise<void>) {
+export function useItemCheck(tripId: Ref<string>, reload: () => Promise<void>) {
   const toast = useToastStore()
   const handleError = useTripErrorHandler()
   /** 요청 중이거나 다시 불러오는 중인 짐의 누른 값. */

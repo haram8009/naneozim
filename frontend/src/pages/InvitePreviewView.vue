@@ -51,7 +51,7 @@ async function load(
     if (found.joinedTripId !== null) {
       await router.replace({
         name: 'trip-home',
-        params: { tripId: String(found.joinedTripId) },
+        params: { tripId: found.joinedTripId },
       })
       return
     }

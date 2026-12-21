@@ -12,7 +12,7 @@ export type TripHome = components['schemas']['TripHomeResponse']
  * paused가 참이면 5초 새로고침과 탭 복귀 조회를 건너뛴다(방을 나가는 중 등).
  */
 export function useTripHome(
-  tripId: Ref<number>,
+  tripId: Ref<string>,
   {
     recordVisit = false,
     poll = false,
@@ -31,7 +31,7 @@ export function useTripHome(
   })
   /** 끝나지 않은 조회 수. 체크 뒤 다시 부르는 동안 5초 새로고침이 그 응답을 버리지 않게 한다. */
   let loading = 0
-  async function load(id: number, keep = false) {
+  async function load(id: string, keep = false) {
     const request = ++latest
     loading += 1
     if (!keep) home.value = null

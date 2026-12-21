@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { mockTripHome } from '@/mocks/handlers'
 import SharedItemsSection from './SharedItemsSection.vue'
 
-const home = mockTripHome(42)
+const home = mockTripHome('tokyoTrip_42')
 
 const meta = {
   title: 'Organisms/SharedItemsSection',

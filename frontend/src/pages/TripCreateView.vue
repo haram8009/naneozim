@@ -1,5 +1,14 @@
 <script setup lang="ts">
-import { computed, nextTick, reactive, ref, useId, useTemplateRef, watch } from 'vue'
+import {
+  computed,
+  nextTick,
+  onScopeDispose,
+  reactive,
+  ref,
+  useId,
+  useTemplateRef,
+  watch,
+} from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api, ApiError, call } from '@/api/client'
 import type { components } from '@/api/schema'
@@ -25,10 +34,6 @@ type ErrorCode = components['schemas']['ErrorCode']
  * '뒤로'는 돌아갈 화면이 없어 그리지 않는다(log 12/11). 빈 칸이 있으면 버튼을 잠근다.
  * 멱등키가 없는 만들기라 보내는 동안 버튼을 잠근다(log '여행방 만들기 중복 요청').
  */
-// T09·T10 배포 전에는 기존 방 만들기를 유지한다. 배포 후 VITE_INITIAL_ITEMS=true로 빌드한다.
-const pickerEnabled =
-  import.meta.env.VITE_INITIAL_ITEMS === 'true' ||
-  (import.meta.env.DEV && import.meta.env.VITE_API_MOCKING === 'true')
 const route = useRoute()
 const router = useRouter()
 const handleError = useTripErrorHandler()
@@ -113,8 +118,14 @@ const shown = ref<{ status: SuggestionStatus; items: SuggestedItem[] } | null>(n
 const fallback = ref<SuggestedItem[] | null>(null)
 const checkedIds = ref<Set<number>>(new Set())
 let submitted: TripDraft | null = null
-/** 응답이 늦게 와도 지금 보이는 단계의 요청만 쓴다. 기본 짐으로 가거나 폼으로 돌아가면 올린다. */
+/** 응답이 늦게 와도 지금 보이는 단계의 요청만 쓴다. 기본 짐으로 가거나 폼으로 돌아가거나 화면을 떠나면 올린다. */
 let requestSeq = 0
+/** 지금 불러오는 제안 요청. 화면을 떠나면 끊는다. */
+let inflight: AbortController | undefined
+onScopeDispose(() => {
+  requestSeq += 1
+  inflight?.abort()
+})
 
 /** '다음'으로 들어올 때만 true. 기기 뒤로·앞으로로 들어오면 고친 폼과 어긋날 수 있어 폼으로 돌린다. */
 let entering = false
@@ -163,7 +174,6 @@ async function next() {
     hostName: form.hostName,
   }
   if (draft) storeDraft(submitted)
-  if (!pickerEnabled) return create(null)
   entering = true
   await router.push({ name: 'trip-create', query: { step: 'items' } })
   void load(false)
@@ -191,6 +201,7 @@ async function load(retry: boolean) {
   const failed = retry ? 'failedAgain' : 'failed'
   try {
     const controller = new AbortController()
+    inflight = controller
     const timer = setTimeout(
       () => controller.abort(),
       retry ? CLIENT_TIMEOUT_MS.retry : CLIENT_TIMEOUT_MS.first,
@@ -390,9 +401,7 @@ async function create(catalogItemIds: number[] | null) {
       </Field>
     </main>
     <footer class="sticky bottom-0 bg-paper px-5 pt-3 pb-safe-7">
-      <Button class="w-full" :disabled="!valid || sending" @click="next">
-        {{ pickerEnabled ? '다음' : '여행방 만들기' }}
-      </Button>
+      <Button class="w-full" :disabled="!valid || sending" @click="next"> 다음 </Button>
     </footer>
   </div>
 </template>

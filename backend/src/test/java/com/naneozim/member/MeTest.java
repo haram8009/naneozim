@@ -45,7 +45,9 @@ class MeTest {
     fixtures.member(a, me, "하람", EARLIER);
     fixtures.member(b, me, "하람", LATER);
 
-    me(7501).andExpect(status().isOk()).andExpect(jsonPath("$.lastTripId").value(b));
+    me(7501)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.lastTripId").value(TripFixtures.publicId(b)));
   }
 
   @Test
@@ -76,7 +78,7 @@ class MeTest {
     fixtures.member(stay, me, "하람", EARLIER);
     fixtures.member(fixtures.trip(), me, "하람", LATER, LATER);
 
-    me(7504).andExpect(jsonPath("$.lastTripId").value(stay));
+    me(7504).andExpect(jsonPath("$.lastTripId").value(TripFixtures.publicId(stay)));
   }
 
   @Test
@@ -86,7 +88,7 @@ class MeTest {
     fixtures.member(open, me, "하람", EARLIER);
     fixtures.member(fixtures.trip(LATER), me, "하람", LATER);
 
-    me(7505).andExpect(jsonPath("$.lastTripId").value(open));
+    me(7505).andExpect(jsonPath("$.lastTripId").value(TripFixtures.publicId(open)));
   }
 
   @Test
@@ -105,7 +107,7 @@ class MeTest {
     fixtures.member(opened, me, "하람", EARLIER);
     fixtures.member(fixtures.trip(), me, "하람", null);
 
-    me(7507).andExpect(jsonPath("$.lastTripId").value(opened));
+    me(7507).andExpect(jsonPath("$.lastTripId").value(TripFixtures.publicId(opened)));
   }
 
   @Test
@@ -117,7 +119,7 @@ class MeTest {
     jdbc.update("update member set joined_at = now() - interval '1 day' where trip_id = ?", first);
     fixtures.member(second, me, "하람", null);
 
-    me(7508).andExpect(jsonPath("$.lastTripId").value(second));
+    me(7508).andExpect(jsonPath("$.lastTripId").value(TripFixtures.publicId(second)));
   }
 
   @Test
@@ -133,7 +135,7 @@ class MeTest {
     fixtures.member(shared, me, "하람", EARLIER.minusSeconds(60));
     fixtures.member(shared, other, "민수", LATER.plusSeconds(60));
 
-    me(7509).andExpect(jsonPath("$.lastTripId").value(mine));
+    me(7509).andExpect(jsonPath("$.lastTripId").value(TripFixtures.publicId(mine)));
     me(7511).andExpect(jsonPath("$.lastTripId").isEmpty());
   }
 

@@ -50,7 +50,8 @@ erDiagram
 ### `trip`
 | 컬럼 | 타입 | 제약 |
 |---|---|---|
-| id | bigint | PK |
+| id | bigint | PK. 내부 FK·조인에만 쓰고 밖으로 내보내지 않는다 |
+| public_id | varchar(16) | NOT NULL, UNIQUE. 주소·API의 여행방 ID. 무작위 72비트 base64url 12자([ADR 0009](../decisions/adr/0009-trip-public-id.md)) |
 | destination | varchar(20) | NOT NULL, 앞뒤 공백을 지운 1~20자 |
 | route | varchar | NOT NULL, `DOMESTIC` / `INTERNATIONAL` (노선) |
 | lodging_type | varchar | NULL. 12/18에는 비워 둔다 |
@@ -208,3 +209,4 @@ Spring Session JDBC의 기본 테이블(`spring_session`, `spring_session_attrib
 | 액체 용량 판정 (S10) | 짐에 `volume_ml`, `carriage_rule`에 용량 한도 |
 | 숙소 유형별 목록 (S5) | `trip.lodging_type` 채우기 |
 | 여행지 맞춤 초기 짐 (AI·T) | `member.initial_items_chosen_at`(처음 개인 짐을 고른 시각, 기존 멤버는 참여 시각으로 채움), `trip_recommendation`·`destination_profile`·`tag_item`([AI 짐 추천 설계](ai-packing.md#7-여행지-맞춤-초기-짐-추천) 7장) |
+| 이름 매칭 (AI·N) | `catalog_suggestion`: 이름별 후보 저장. 키는 (`name_key` 민감정보를 지우고 정규화한 이름, `catalog_version` 보낸 품목 목록(번호·표준명)의 지문, `prompt_version`), 값은 `catalog_item_ids BIGINT[]`(0~3개, 빈 배열이면 후보 없음)와 `created_at`. 성공한 결과만 저장하고, 품목을 더하거나 빼거나 이름을 바꾸거나 지시문이 바뀌면 키가 달라져 예전 행은 읽지 않는다 |

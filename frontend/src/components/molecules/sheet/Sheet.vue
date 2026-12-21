@@ -31,7 +31,7 @@ defineExpose({ panel })
 
 <template>
   <div
-    class="fixed inset-0 z-10 mx-auto flex max-w-app items-end bg-scrim"
+    class="fixed inset-0 z-10 flex items-end bg-scrim"
     :class="{ 'pt-21': props.peek }"
     @click.self="emit('close')"
     @keydown.esc="emit('close')"
@@ -43,7 +43,7 @@ defineExpose({ panel })
       aria-modal="true"
       :aria-labelledby="`${id}-title`"
       :aria-describedby="hasDescription ? `${id}-description` : undefined"
-      class="flex max-h-full w-full flex-col rounded-t-sheet bg-paper pt-7 pb-safe-6"
+      class="mx-auto flex max-h-full w-full max-w-app flex-col rounded-t-sheet bg-paper pt-7 pb-safe-6"
       :class="{ 'px-5': props.inset }"
       v-bind="$attrs"
     >

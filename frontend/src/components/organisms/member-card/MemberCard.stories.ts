@@ -17,7 +17,7 @@ const base: HomeMember = {
 const meta = {
   title: 'Organisms/MemberCard',
   component: MemberCard,
-  args: { member: base, colorIndex: 0, isMe: true, tripId: 42 },
+  args: { member: base, colorIndex: 0, isMe: true, tripId: 'tokyoTrip_42' },
   decorators: [() => ({ template: '<div class="w-42.5 p-2"><story /></div>' })],
 } satisfies Meta<typeof MemberCard>
 

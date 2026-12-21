@@ -20,7 +20,7 @@ function member(change: Partial<HomeMember> = {}): HomeMember {
 
 function card(change: Partial<HomeMember> = {}, isMe = false) {
   return mount(MemberCard, {
-    props: { member: member(change), colorIndex: 1, isMe, tripId: 42 },
+    props: { member: member(change), colorIndex: 1, isMe, tripId: 'tokyoTrip_42' },
     global: { stubs: { RouterLink: RouterLinkStub } },
   })
 }
@@ -73,11 +73,11 @@ describe('MemberCard', () => {
   it('다른 멤버의 카드는 그 멤버의 짐으로, 내 카드는 내 짐 탭으로 간다', () => {
     expect(card().getComponent(RouterLinkStub).props('to')).toEqual({
       name: 'member-items',
-      params: { tripId: 42, memberId: 2 },
+      params: { tripId: 'tokyoTrip_42', memberId: 2 },
     })
     expect(card({}, true).getComponent(RouterLinkStub).props('to')).toEqual({
       name: 'my-items',
-      params: { tripId: 42 },
+      params: { tripId: 'tokyoTrip_42' },
     })
   })
 })

@@ -26,6 +26,10 @@ public class Trip {
   @SequenceGenerator(name = "trip_seq", sequenceName = "trip_seq", allocationSize = 50)
   private Long id;
 
+  /** 주소·API의 여행방 ID(ADR 0009). 바뀌지 않는다. */
+  @Column(name = "public_id", nullable = false, updatable = false, length = 16)
+  private String publicId;
+
   @Column(nullable = false, length = 20)
   private String destination;
 
@@ -57,6 +61,7 @@ public class Trip {
 
   /** 숙소 유형은 12/18에 받지 않는다(log 12/02 숙소 유형 입력). */
   public Trip(String destination, Route route, LocalDate startDate, LocalDate endDate) {
+    this.publicId = TripPublicId.next();
     this.destination = destination;
     this.route = route;
     this.startDate = startDate;
@@ -76,6 +81,10 @@ public class Trip {
 
   public Long getId() {
     return id;
+  }
+
+  public String getPublicId() {
+    return publicId;
   }
 
   public String getDestination() {

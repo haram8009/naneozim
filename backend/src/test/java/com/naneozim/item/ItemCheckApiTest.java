@@ -1,5 +1,6 @@
 package com.naneozim.item;
 
+import static com.naneozim.support.TripFixtures.publicId;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -71,7 +72,7 @@ class ItemCheckApiTest {
     check(kakaoHaram, id, "{\"checked\":true}").andExpect(jsonPath("$.version").value(0));
 
     mvc.perform(
-            patch("/trips/{t}/items/{id}", trip, id)
+            patch("/trips/{t}/items/{id}", publicId(trip), id)
                 .cookie(Sessions.login(mvc, kakaoHaram))
                 .with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
@@ -125,7 +126,7 @@ class ItemCheckApiTest {
     fixtures.member(other, fixtures.user(kakaoHaram), "하람", null);
 
     mvc.perform(
-            post("/trips/{t}/items/{id}/check", other, id)
+            post("/trips/{t}/items/{id}/check", publicId(other), id)
                 .cookie(Sessions.login(mvc, kakaoHaram))
                 .with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
@@ -144,7 +145,7 @@ class ItemCheckApiTest {
         .andExpect(status().isNotFound())
         .andExpect(jsonPath("$.code").value("TRIP_NOT_FOUND"));
     mvc.perform(
-            post("/trips/{t}/items/{id}/check", trip, id)
+            post("/trips/{t}/items/{id}/check", publicId(trip), id)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"checked\":true}"))
         .andExpect(status().isUnauthorized());
@@ -259,7 +260,7 @@ class ItemCheckApiTest {
 
   private ResultActions checkWith(Cookie login, long id) throws Exception {
     return mvc.perform(
-        post("/trips/{t}/items/{id}/check", trip, id)
+        post("/trips/{t}/items/{id}/check", publicId(trip), id)
             .cookie(login)
             .with(csrf())
             .contentType(MediaType.APPLICATION_JSON)
@@ -268,7 +269,7 @@ class ItemCheckApiTest {
 
   private ResultActions updateWith(Cookie login, long id, String body) throws Exception {
     return mvc.perform(
-        patch("/trips/{t}/items/{id}", trip, id)
+        patch("/trips/{t}/items/{id}", publicId(trip), id)
             .cookie(login)
             .with(csrf())
             .contentType(MediaType.APPLICATION_JSON)
@@ -290,7 +291,7 @@ class ItemCheckApiTest {
   private long create(long kakaoUserId, String body) throws Exception {
     String json =
         mvc.perform(
-                post("/trips/{t}/items", trip)
+                post("/trips/{t}/items", publicId(trip))
                     .cookie(Sessions.login(mvc, kakaoUserId))
                     .with(csrf())
                     .contentType(MediaType.APPLICATION_JSON)
@@ -304,7 +305,7 @@ class ItemCheckApiTest {
 
   private ResultActions check(long kakaoUserId, long id, String body) throws Exception {
     return mvc.perform(
-        post("/trips/{t}/items/{id}/check", trip, id)
+        post("/trips/{t}/items/{id}/check", publicId(trip), id)
             .cookie(Sessions.login(mvc, kakaoUserId))
             .with(csrf())
             .contentType(MediaType.APPLICATION_JSON)

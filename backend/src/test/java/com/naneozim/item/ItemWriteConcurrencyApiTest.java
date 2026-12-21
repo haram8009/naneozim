@@ -1,5 +1,6 @@
 package com.naneozim.item;
 
+import static com.naneozim.support.TripFixtures.publicId;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.awaitility.Awaitility.await;
@@ -160,7 +161,7 @@ class ItemWriteConcurrencyApiTest {
 
   private ResultActions add(Cookie login, String body) throws Exception {
     return mvc.perform(
-        post("/trips/{t}/items", trip)
+        post("/trips/{t}/items", publicId(trip))
             .cookie(login)
             .with(csrf())
             .contentType(MediaType.APPLICATION_JSON)
@@ -169,7 +170,7 @@ class ItemWriteConcurrencyApiTest {
 
   private ResultActions convertWallet() throws Exception {
     return mvc.perform(
-        patch("/trips/{t}/items/{id}", trip, wallet)
+        patch("/trips/{t}/items/{id}", publicId(trip), wallet)
             .cookie(haramLogin)
             .with(csrf())
             .contentType(MediaType.APPLICATION_JSON)
