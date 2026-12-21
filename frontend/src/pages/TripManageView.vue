@@ -39,6 +39,11 @@ const { home, reload } = useTripHome(tripId, { poll: true })
 
 const me = computed(() => home.value?.me)
 
+/** 멤버 목록 순서의 색. 다시 불러온 목록은 객체가 새로 만들어져 memberId로 찾는다. */
+function colorOf(member: Member) {
+  return Math.max(0, home.value?.members.findIndex((m) => m.memberId === member.memberId) ?? 0)
+}
+
 function canOpen(member: Member) {
   return me.value?.isHost === true || member.memberId === me.value?.memberId
 }
@@ -49,7 +54,16 @@ const sending = ref(false)
 /** 서버가 이미 쓰는 이름이라고 돌려준 이름. 다시 불러오기 전에도 같은 이름을 막는다. */
 const rejected = ref<string[]>([])
 
-const isSelf = computed(() => sheet.value?.member.memberId === me.value?.memberId)
+/**
+ * 시트의 멤버. 다시 불러온 목록에서 같은 memberId를 찾아 바뀐 이름을 보인다.
+ * 목록에서 빠졌으면(다른 기기에서 내보냄) 시트를 열 때의 값을 쓴다.
+ */
+const target = computed(() => {
+  const opened = sheet.value?.member
+  if (!opened) return undefined
+  return home.value?.members.find((m) => m.memberId === opened.memberId) ?? opened
+})
+const isSelf = computed(() => target.value?.memberId === me.value?.memberId)
 const takenNames = computed(() => [
   ...(home.value?.members ?? [])
     .filter((m) => m.memberId !== sheet.value?.member.memberId)
@@ -58,7 +72,7 @@ const takenNames = computed(() => [
 ])
 
 const removeBody = computed(() => {
-  const member = sheet.value?.member
+  const member = target.value
   if (!member) return []
   const count = (home.value?.sharedItems ?? []).filter(
     (item) => item.assigneeMemberId === member.memberId,
@@ -82,18 +96,24 @@ function go(step: 'rename' | 'remove') {
   if (sheet.value) sheet.value = { ...sheet.value, step }
 }
 
-/** 닫고 그 멤버 줄로 포커스를 돌려준다. 다시 불러와 줄이 새로 그려지거나 없어질 수 있어 다시 찾는다. */
+/**
+ * 닫고 그 멤버 줄로 포커스를 돌려준다. 다시 불러와 줄이 새로 그려질 수 있어 다시 찾는다.
+ * 내보내 줄이 없어졌으면 누를 수 있는 첫 멤버 줄로 옮긴다.
+ */
 async function close(reloading?: Promise<void>) {
   const id = sheet.value?.member.memberId
   sheet.value = null
   await reloading
   await nextTick()
-  document.querySelector<HTMLElement>(`[data-member-row="${id}"]`)?.focus()
+  const row =
+    document.querySelector<HTMLElement>(`[data-member-row="${id}"]`) ??
+    document.querySelector<HTMLElement>('button[data-member-row]')
+  row?.focus()
 }
 
 /**
  * 요청을 보내고, 끝나면 토스트와 함께 닫고 다시 불러온다. 권한·멤버가 바뀌었으면 서버 문구로 같은 일을 한다.
- * 이미 쓰는 이름(409)은 시트를 두고 그 이름을 막는다. 고칠 수 있는 입력 오류(400)도 시트를 둔다.
+ * 이미 쓰는 이름(409)은 시트를 두고 그 이름을 막는다. 이름의 입력 오류(400)도 고칠 수 있어 시트를 둔다.
  */
 async function send(request: () => Promise<unknown>, done: string, sentName?: string) {
   sending.value = true
@@ -110,7 +130,7 @@ async function send(request: () => Promise<unknown>, done: string, sentName?: st
       return void close(reload())
     }
     // 그 밖에는 닫아 토스트가 시트 아래에 깔리지 않게 한다.
-    if (error.code !== 'INVALID_INPUT') void close()
+    if (error.code !== 'INVALID_INPUT' || sentName === undefined) void close()
     return handleError(error)
   } finally {
     sending.value = false
@@ -131,7 +151,7 @@ function rename(name: string) {
 }
 
 function remove() {
-  const member = sheet.value?.member
+  const member = target.value
   if (!member) return
   const params = { path: { tripId: tripId.value, memberId: member.memberId } }
   void send(
@@ -186,14 +206,10 @@ function soon(section: 'trip' | 'trips' | 'account') {
     </main>
   </div>
 
-  <Sheet v-if="sheet?.step === 'menu'" @close="close()">
+  <Sheet v-if="sheet?.step === 'menu' && target" @close="close()">
     <div class="flex items-center gap-2.5">
-      <MemberAvatar
-        :name="sheet.member.name"
-        :color-index="home?.members.indexOf(sheet.member) ?? 0"
-        size="lg"
-      />
-      <SheetTitle>{{ sheet.member.name }}{{ isSelf ? ' (나)' : '' }}</SheetTitle>
+      <MemberAvatar :name="target.name" :color-index="colorOf(target)" size="lg" />
+      <SheetTitle>{{ target.name }}{{ isSelf ? ' (나)' : '' }}</SheetTitle>
     </div>
     <div class="mt-2">
       <MenuRow :icon="editIcon" button flush @click="go('rename')">이름 고치기</MenuRow>
@@ -210,8 +226,8 @@ function soon(section: 'trip' | 'trips' | 'account') {
     </div>
   </Sheet>
   <RenameMemberSheet
-    v-if="sheet?.step === 'rename'"
-    :current-name="sheet.member.name"
+    v-if="sheet?.step === 'rename' && target"
+    :current-name="target.name"
     :self="isSelf"
     :taken-names="takenNames"
     :busy="sending"
@@ -219,8 +235,8 @@ function soon(section: 'trip' | 'trips' | 'account') {
     @close="close()"
   />
   <ConfirmSheet
-    v-if="sheet?.step === 'remove'"
-    :title="`${sheet.member.name} 님을 내보낼까요?`"
+    v-if="sheet?.step === 'remove' && target"
+    :title="`${target.name} 님을 내보낼까요?`"
     :body="removeBody"
     confirm-label="내보내기"
     danger

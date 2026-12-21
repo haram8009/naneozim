@@ -8,6 +8,9 @@ import App from '@/App.vue'
 import { mockTripHome } from '@/mocks/handlers'
 import { server } from '@/mocks/server'
 import { createAppRouter } from '@/router'
+import { goToLogin } from '@/router/goToLogin'
+
+vi.mock('@/router/goToLogin', () => ({ goToLogin: vi.fn<(path: string) => void>() }))
 
 type TripHome = components['schemas']['TripHomeResponse']
 type ErrorCode = components['schemas']['ErrorCode']
@@ -16,6 +19,7 @@ let wrapper: VueWrapper | undefined
 afterEach(() => {
   wrapper?.unmount()
   vi.useRealTimers()
+  vi.mocked(goToLogin).mockClear()
 })
 
 let router: ReturnType<typeof createAppRouter>
@@ -272,7 +276,7 @@ describe('여행방 관리', () => {
   })
 
   describe('내보내기', () => {
-    it('맡은 공용 짐 수와 함께 묻고, 내보내면 토스트를 띄우고 다시 불러온다', async () => {
+    it('NT89 맡은 공용 짐 수와 함께 묻고, 내보내면 토스트를 띄우고 다시 불러온다', async () => {
       const sent = recordRemove()
       const removed = mockTripHome(42)
       removed.members.splice(1, 1)
@@ -320,7 +324,7 @@ describe('여행방 관리', () => {
       [403, 'FORBIDDEN', '방장만 할 수 있어요.'],
       [404, 'NOT_FOUND', '멤버를 찾을 수 없어요.'],
     ] as const)(
-      'NT89 방장이 바뀌었거나 이미 나갔으면(%i) 서버 문구를 띄우고 다시 불러온다',
+      '방장이 바뀌었거나 이미 나갔으면(%i) 서버 문구를 띄우고 다시 불러온다',
       async (status, code, message) => {
         recordRemove(status, { code, message })
         const calls = homes(mockTripHome(42))
@@ -334,5 +338,92 @@ describe('여행방 관리', () => {
         expect(calls()).toBe(2)
       },
     )
+
+    it('자기 자신이라 내보낼 수 없으면(400) 시트를 닫고 서버 문구를 띄운다', async () => {
+      recordRemove(400, {
+        code: 'INVALID_INPUT',
+        message: '나를 내보낼 수는 없어요. 방 나가기를 써 주세요.',
+      })
+      const w = await open()
+      await openMember(w, '하람')
+      await dialogButton(w, '내보내기').trigger('click')
+      await dialogButton(w, '내보내기').trigger('click')
+      await flushPromises()
+      expect(w.find('[role="dialog"]').exists()).toBe(false)
+      expect(w.text()).toContain('나를 내보낼 수는 없어요. 방 나가기를 써 주세요.')
+    })
+  })
+
+  describe('내가 방에 없거나 로그인이 풀렸을 때', () => {
+    it('내보내진 뒤 보낸 요청이 404 TRIP_NOT_FOUND면 시트를 닫고 사이트 입구로 간다', async () => {
+      recordRename(404, { code: 'TRIP_NOT_FOUND', message: '여행방을 찾을 수 없어요.' })
+      const w = await open()
+      await openMember(w, '시온')
+      await dialogButton(w, '이름 고치기').trigger('click')
+      await typeName(w, '새이름')
+      await dialogButton(w, '저장').trigger('click')
+      await flushPromises()
+      expect(w.find('[role="dialog"]').exists()).toBe(false)
+      expect(w.text()).toContain('여행방을 찾을 수 없어요.')
+      await vi.waitFor(() => expect(router.currentRoute.value.path).not.toBe('/trips/42/manage'))
+    })
+
+    it('로그인이 풀렸으면(401) 이 화면으로 돌아오게 로그인으로 보낸다', async () => {
+      recordRemove(401, { code: 'UNAUTHENTICATED', message: '로그인이 필요해요.' })
+      const w = await open()
+      await openMember(w, '하람')
+      await dialogButton(w, '내보내기').trigger('click')
+      await dialogButton(w, '내보내기').trigger('click')
+      await flushPromises()
+      expect(goToLogin).toHaveBeenCalledWith('/trips/42/manage')
+    })
+  })
+
+  it('NT88 멤버도 자기 이름은 고칠 수 있다', async () => {
+    const sent = recordRename()
+    homes(asMember())
+    const w = await open()
+    await openMember(w, '하람')
+    await dialogButton(w, '이름 고치기').trigger('click')
+    await typeName(w, '하람2')
+    await dialogButton(w, '저장').trigger('click')
+    await flushPromises()
+    expect(sent).toEqual([{ memberId: '2', body: { name: '하람2' } }])
+    expect(w.text()).toContain('이름을 바꿨어요.')
+  })
+
+  it('할 일 시트를 연 채 다시 불러와도 시트 아바타 색은 그 멤버 색이다(색은 글자로 드러나지 않아 클래스로 본다)', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const w = await open()
+    await openMember(w, '하람')
+    await vi.advanceTimersByTimeAsync(5000)
+    await flushPromises()
+    expect(dialog(w).get('[aria-hidden="true"]').classes()).toContain('bg-member-2')
+  })
+
+  it('시트를 연 채 다시 불러오면 그 멤버의 바뀐 이름을 시트에 보인다', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const renamed = mockTripHome(42)
+    renamed.members[1]!.name = '하람2'
+    homes(mockTripHome(42), renamed)
+    const w = await open()
+    await openMember(w, '하람')
+    await dialogButton(w, '내보내기').trigger('click')
+    await vi.advanceTimersByTimeAsync(5000)
+    await flushPromises()
+    expect(dialog(w).get('h2').text()).toBe('하람2 님을 내보낼까요?')
+  })
+
+  it('내보낸 뒤 그 줄이 없어지면 남은 멤버 줄로 포커스를 옮긴다', async () => {
+    recordRemove()
+    const removed = mockTripHome(42)
+    removed.members.splice(1, 1)
+    homes(mockTripHome(42), removed)
+    const w = await open()
+    await openMember(w, '하람')
+    await dialogButton(w, '내보내기').trigger('click')
+    await dialogButton(w, '내보내기').trigger('click')
+    await flushPromises()
+    expect(document.activeElement?.closest('main li')).not.toBeNull()
   })
 })
