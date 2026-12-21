@@ -69,21 +69,48 @@ mv "$work/saved" "$stage/.env.staging"
 if bash deploy/release.sh "$stage" "$work" frontend frontend:latest; then exit 1; fi
 [[ ! -d "$stage/.deploy" ]]
 PUBLIC_ORIGIN=https://live.example.test COMPOSE_PROJECT_NAME=naneozim check
+for bad in 'networks: [default, live]' 'volumes: [live:/other]' 'ports: ["9988:8080"]'; do
+  awk -v add="$bad" '{print} /^  backend:/{print "    " add}' docker-compose.staging.yml > "$stage/docker-compose.staging.yml"
+  cat >> "$stage/docker-compose.staging.yml" <<'YAML'
+networks:
+  live: {external: true, name: naneozim_default}
+volumes:
+  live: {external: true, name: naneozim_db-data}
+YAML
+  reject "$bad"
+done
+cp docker-compose.staging.yml "$stage/"
 # Render with the real Compose parser. Intercept every command that could change Docker.
 mkdir "$work/bin"
 printf '#!/usr/bin/env bash\nreal=%q\n' "$(command -v docker)" > "$work/bin/docker"
 cat >> "$work/bin/docker" <<'MOCK'
 case "$*" in
   *"config --format json") exec "$real" "$@" ;;
-  *" -p naneozim-staging -f docker-compose.staging.yml up -d "*|\
-  *" -p naneozim-staging -f docker-compose.staging.yml down") echo "$*" >> calls ;;
+  *" -p naneozim-staging -f docker-compose.staging.yml up -d "*) echo "$*" >> calls ;;
+  "ps -a "*naneozim-staging*) cat owner ;;
+  *" -p naneozim-staging -f - down") cat >/dev/null; echo "$*" >> calls ;;
   *) exit 2 ;;
 esac
 MOCK
-chmod +x "$work/bin/docker"
+cat > "$work/bin/curl" <<'MOCK'
+#!/usr/bin/env bash
+[[ "${*: -1}" == http://127.0.0.1:8001/api/actuator/health ]] || exit 2
+cat health
+MOCK
+chmod +x "$work/bin/"*
 export PATH="$work/bin:$PATH"
-for action in up down; do
-  python3 deploy/staging.py "$action" "$prod" "$stage"
-done
-[[ $(wc -l < "$stage/calls") -eq 2 && ! -e "$prod/calls" ]]
+echo '{"status":"UP"}' > "$stage/health"
+run_stage() { python3 deploy/staging.py "$1" "$prod" "$stage"; }
+run_stage up
+grep -q -- '--force-recreate.*nginx' "$stage/calls"
+echo '{"status":"DOWN"}' > "$stage/health"
+if run_stage up; then exit 1; fi
+rm "$prod/.env" "$stage/.env.staging"
+echo "$prod" > "$stage/owner"
+if run_stage down; then exit 1; fi
+! grep -q ' down' "$stage/calls" || exit 1
+(cd "$stage" && pwd -P) > "$stage/owner"
+run_stage down
+grep -q ' down' "$stage/calls"
+[[ ! -e "$prod/calls" ]]
 echo 'Staging isolation checks passed.'

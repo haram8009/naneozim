@@ -38,21 +38,37 @@ def render(directory, staging):
     return json.loads(compose(directory, staging, "config", "--format", "json", capture=True))
 
 
-def validate(prod, stage):
+def validate(prod, stage, directory):
     live = prod["services"]
     test = stage["services"]
     require(prod["name"] != stage["name"] == PROJECT, "project")
     for kind, key in (("volumes", "db-data"), ("networks", "default")):
         resource = stage[kind][key]
-        require(not resource.get("external") and resource["name"] == f"{PROJECT}_{key}"
+        require(not resource.get("external") and not resource.get("driver_opts")
+                and resource["name"] == f"{PROJECT}_{key}"
                 and all(item["name"] != resource["name"] for item in prod[kind].values()), kind)
+    require(set(test) == {"db", "backend", "frontend", "nginx"}, "services")
+    for name, service in test.items():
+        require(set(service["networks"]) == {"default"} and not service.get("network_mode")
+                and not service.get("volumes_from") and not service.get("links")
+                and not service.get("external_links"), "service connections")
+        if name != "nginx":
+            require(not service.get("ports"), "published port")
+        if name not in ("db", "nginx"):
+            require(not service.get("volumes"), "application mounts")
+    binds = test["nginx"]["volumes"]
+    expected = {str(directory / "docs"): "/usr/share/nginx/docs",
+                str(directory / "nginx/default.conf"): "/etc/nginx/conf.d/default.conf"}
+    require(len(binds) == 2 and all(m["type"] == "bind" and m.get("read_only")
+            and expected.get(m["source"]) == m["target"]
+            and str(Path(m["source"]).resolve()) == m["source"] for m in binds), "nginx mounts")
     mounts = test["db"]["volumes"]
     require(len(mounts) == 1 and mounts[0]["type"] == "volume"
             and mounts[0]["source"] == "db-data"
             and mounts[0]["target"] == "/var/lib/postgresql/data", "DB mount")
     ports = test["nginx"]["ports"]
     require(len(ports) == 1 and ports[0]["host_ip"] == "127.0.0.1"
-            and str(ports[0]["published"]) == "8001"
+            and ports[0]["target"] == 80 and str(ports[0]["published"]) == "8001"
             and all(str(p["published"]) != "8001" for s in live.values()
                     for p in s.get("ports", [])), "port")
 
@@ -83,6 +99,24 @@ def validate(prod, stage):
     require(len(tags) == 1, "image revision")
 
 
+def shutdown(stage):
+    # A failed startup or credential rotation must not require a working .env.
+    env = {"PATH": os.environ["PATH"], "HOME": os.environ["HOME"]}
+    owners = subprocess.check_output([
+        "docker", "ps", "-a", "--filter", f"label=com.docker.compose.project={PROJECT}",
+        "--format", '{{.Label "com.docker.compose.project.working_dir"}}',
+    ], cwd=stage, env=env, text=True)
+    if not owners:
+        return
+    require(all(owner == str(stage) for owner in owners.splitlines()), "project ownership")
+    # No files from the deployment, no external resources and no volume deletion.
+    manifest = {"services": {name: {"image": "busybox"}
+                             for name in ("backend", "frontend", "nginx", "db")}}
+    subprocess.run(["docker", "compose", "--env-file", "/dev/null", "-p", PROJECT,
+                    "-f", "-", "down"], input=json.dumps(manifest), text=True, check=True,
+                   cwd=stage, env=env)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("action", choices=["check", "up", "down"])
@@ -90,11 +124,20 @@ def main():
     parser.add_argument("staging", type=Path)
     args = parser.parse_args()
     prod, stage = args.production.resolve(), args.staging.resolve()
+    require(prod != stage and not (stage / ".env").exists(), "staging directory")
+    with (stage / ".staging.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if args.action == "down":
+            shutdown(stage)
+            return
+        launch(args.action, prod, stage)
+
+
+def launch(action, prod, stage):
     config = stage / ".env.staging"
-    require(prod != stage and not (stage / ".env").exists() and not config.is_symlink()
+    require(not config.is_symlink()
             and not config.samefile(prod / ".env"), "environment files")
     with config.open() as source:
-        fcntl.flock(source, fcntl.LOCK_EX)
         seen = set()
         for line in source:
             if not line.strip() or line.lstrip().startswith("#"):
@@ -103,12 +146,17 @@ def main():
             require(key in ALLOWED - seen and re.fullmatch(r"[A-Za-z0-9_./:+@=-]*", value),
                     "environment keys or format")
             seen.add(key)
-        validate(render(prod, False), render(stage, True))
-        print("Staging isolation verified (Compose configuration only).", flush=True)
-        if args.action == "up":
-            compose(stage, True, "up", "-d", "--wait", "--wait-timeout", "180", "--pull", "always")
-        elif args.action == "down":
-            compose(stage, True, "down")
+    validate(render(prod, False), render(stage, True), stage)
+    print("Staging isolation verified (Compose configuration only).", flush=True)
+    if action == "up":
+        compose(stage, True, "up", "-d", "--wait", "--wait-timeout", "180", "--pull", "always",
+                "db", "backend", "frontend")
+        compose(stage, True, "up", "-d", "--no-deps", "--force-recreate", "nginx")
+        health = subprocess.check_output([
+            "curl", "-q", "--noproxy", "*", "--fail", "--silent", "--retry", "5",
+            "--retry-connrefused", "--max-time", "5", "http://127.0.0.1:8001/api/actuator/health",
+        ], cwd=stage)
+        require(json.loads(health)["status"] == "UP", "local nginx health")
 
 
 if __name__ == "__main__":
