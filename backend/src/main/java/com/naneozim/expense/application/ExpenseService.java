@@ -62,10 +62,12 @@ public class ExpenseService {
 
   /**
    * 같은 멱등키는 처음 만든 지출을 돌려준다(NT41). 키가 UNIQUE라 동시에 와도 INSERT … ON CONFLICT DO NOTHING이 먼저 넣은 쪽의 커밋을
-   * 기다린 뒤 아무것도 하지 않고, 이어서 그 지출을 읽는다. 다른 방이나 다른 멤버가 쓴 키면 남의 지출을 돌려주지 않고 400이다.
+   * 기다린 뒤 아무것도 하지 않고, 이어서 그 지출을 읽는다. 다른 방이나 다른 멤버가 쓴 키면 남의 지출을 돌려주지 않고 400이다. 이미 커밋된 키는 멤버를 잠근 뒤 입력
+   * 검사·짐 잠금보다 먼저 재생해서, 그 사이 결제자가 나갔거나 짐이 바뀌어도 200이다(NT97).
    *
-   * <p>itemId가 있으면 구매 지출(S21). 짐 행을 먼저 잠가 같은 짐의 '샀어요'와 해제가 하나씩 처리된다. 잠근 뒤 같은 키 → 이미 있는 구매 지출(409
-   * PURCHASE_EXPENSE_EXISTS, NT49) → 짐 version(409, latest는 view로 만든 짐, NT64) 순서로 본다.
+   * <p>itemId가 있으면 구매 지출(S21). 짐 행을 먼저 잠가 같은 짐의 '샀어요'와 해제가 하나씩 처리된다. 잠근 뒤 같은 키(짐 잠금을 기다리던 동시 요청) →
+   * 이미 있는 구매 지출(409 PURCHASE_EXPENSE_EXISTS, NT49) → 짐 version(409, latest는 view로 만든 짐, NT64) 순서로
+   * 본다.
    */
   @Transactional
   public Created create(
@@ -73,6 +75,12 @@ public class ExpenseService {
     long me = membership.requireMemberId(tripId, userId);
     // 넣을 멤버가 그 사이 나가지 못하게 짐 행보다 먼저 잠근다(#281)
     membership.lockActiveMembers(tripId, requested(in.payerMemberId(), in.shareMemberIds()));
+    // 이미 처리한 키면 입력을 다시 검사하지 않고 처음 지출을 돌려준다. 그 사이 결제자가 나가도 같다(#285).
+    // 잠근 뒤에 찾아야 한다: 잠그기 전에 나간 멤버는 같은 키의 앞 요청이 커밋된 뒤에 나갔으므로 여기서 보인다
+    Optional<Long> done = idByKey(key);
+    if (done.isPresent()) {
+      return replay(tripId, me, done);
+    }
     SharedItem item =
         in.itemId() == null ? null : targets.lock(tripId, me, in.itemId(), in.itemVersion());
     String title = rules.title(in.title());
@@ -80,6 +88,7 @@ public class ExpenseService {
     long payer = rules.payer(tripId, in.payerMemberId());
     Collection<Long> shares = rules.shares(tripId, in.shareMemberIds());
     if (item != null) {
+      // 같은 키 요청이 짐 잠금을 기다리는 사이 앞 요청이 커밋했으면 여기서 재생한다
       Optional<Long> replay = idByKey(key);
       if (replay.isPresent()) {
         return replay(tripId, me, replay);
