@@ -140,6 +140,8 @@ export function confirmWarningRows(response: Schemas['MyItemsResponse']): Confir
 export type CarriageNotice =
   | { kind: 'rule'; note: string; effectiveDate: string | null; sourceUrl: string | null }
   | { kind: 'unknown' }
+  /** 이름 확인으로 고른 품목이 이 위치에 금지일 때 위치 칸 바로 아래 빨간 한 줄(log 12/22, Figma 1314:8051) */
+  | { kind: 'blocked'; text: string }
 
 /**
  * 고른 위치의 판정을 안내로(log 12/13 '짐 추가·수정의 반입 경고'). 규칙 문구가 있는 금지·조건부 허용·확인 필요는

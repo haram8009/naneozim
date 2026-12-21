@@ -7,9 +7,17 @@ import type { ItemFormValue } from '@/utils/itemForm'
 import { useTripErrorHandler } from './useTripErrorHandler'
 
 export type CarriagePreview = components['schemas']['CarriagePreviewResponse']
+type CatalogCandidate = components['schemas']['CatalogCandidate']
 
 /** 입력을 멈춘 뒤 부르기까지 기다리는 시간. 글자마다 부르지 않는다. */
 export const PREVIEW_DELAY_MS = 300
+
+/** 이름 확인으로 고른 품목이 금지인 위치 아래 한 줄(Figma 1314:8051 '위탁에는 넣을 수 없어요'). */
+const BLOCKED_TEXT = {
+  CABIN: '기내에는 넣을 수 없어요',
+  CHECKED: '위탁에는 넣을 수 없어요',
+  ON_BODY: '몸에 지닐 수 없어요',
+} as const
 
 /**
  * 짐 추가·수정에서 저장 전에 이름으로 예상 무게와 세 위치의 반입 판정을 받는다(log 12/09 '저장 전 반입 판정').
@@ -89,6 +97,10 @@ export function useCarriagePreview(
  * `estimatedG`는 지금 칸에 채운 예상 무게(g). 짐 수정은 처음 채울 때 짐의 예상 무게를 넣는다.
  * 짐 수정에서 직접 넣은 무게가 있던 짐(`fillEmpty`가 false)은 빈 칸을 채우지 않는다. 비우고 저장하면
  * 서버가 그 무게를 그대로 두므로(log 12/10 '짐 수정의 빈 무게 칸') 예상 무게를 보이면 저장 결과와 달라진다.
+ *
+ * 이름 확인(N03, log 12/22): 사전에 없는 이름이고 항공편이 있으면 `nameCheck`가 'unmatched'다.
+ * 후보를 고르면(`choose`) 이름을 바꾸지 않는 한 고른 품목 이름으로 미리 보고 'chosen'이 된다.
+ * 고른 품목은 저장에 쓰지 않는다. 짐 이름이 바뀌면 고른 품목을 잊는다.
  */
 export function useItemFormCarriage(
   tripId: Ref<string>,
@@ -97,20 +109,24 @@ export function useItemFormCarriage(
 ) {
   const { excludeItemId, fillEmpty = () => true } = options
   const estimatedG = ref<number | null>(null)
+  const chosen = ref<CatalogCandidate | null>(null)
   const { preview } = useCarriagePreview(tripId, () => ({
-    name: form.value.name,
+    name: chosen.value?.name ?? form.value.name,
     quantity: form.value.quantity,
     excludeItemId: excludeItemId?.(),
   }))
   const estimated = computed(
     () => estimatedG.value !== null && gramsFromKgInput(form.value.weightKg) === estimatedG.value,
   )
-  watch(preview, (next) => {
-    if (!next) return
+  function fill(next: CarriagePreview) {
     const empty = form.value.weightKg.trim() === ''
     if (empty ? !fillEmpty() : !estimated.value) return
     estimatedG.value = next.estimatedWeightG
     form.value.weightKg = kgInput(next.estimatedWeightG)
+  }
+  watch(preview, (next) => {
+    // 고른 품목의 예상 무게는 저장되지 않으므로 칸을 채우지 않는다(log 12/22).
+    if (next && !chosen.value) fill(next)
   })
   // 이름을 지우면 그 이름으로 채운 예상 무게도 지운다. 직접 넣은 무게는 남긴다.
   watch(
@@ -121,11 +137,44 @@ export function useItemFormCarriage(
       form.value.weightKg = ''
     },
   )
+  // 이름이 바뀌면 고른 품목을 잊는다. 고른 품목과 같은 이름이면 미리보기를 다시 받지 않으므로 지금 판정으로 무게를 채운다.
+  watch(
+    () => form.value.name.trim(),
+    (name) => {
+      const before = chosen.value
+      chosen.value = null
+      if (before?.name === name && preview.value) fill(preview.value)
+    },
+  )
+  /**
+   * 이름을 바꾸는 데 동의했으면 표준명으로 바꾸고, 아니면 원문을 두고 고른 품목으로 미리 본다.
+   * null('잘 모르겠어요')이면 고른 품목을 잊는다.
+   */
+  function choose(candidate: CatalogCandidate | null, rename: boolean) {
+    if (candidate && rename) form.value.name = candidate.name
+    else chosen.value = candidate
+  }
+  // 사전에 없다고 판정받은 이름. 고른 품목을 잊어 미리보기를 다시 받는 동안에도 이름 확인을 그대로 둔다.
+  const unmatchedName = ref<string | null>(null)
+  watch(preview, (next) => {
+    if (next && !chosen.value)
+      unmatchedName.value = !next.catalogMatched && next.carriage ? form.value.name.trim() : null
+  })
+  const nameCheck = computed<'unmatched' | 'chosen' | null>(() => {
+    if (chosen.value) return 'chosen'
+    return unmatchedName.value === form.value.name.trim() ? 'unmatched' : null
+  })
   /** 고른 위치의 반입 안내. 위치를 고르지 않았거나 항공편 없음이면 null. */
   const notice = computed(() => {
     const { location } = form.value
     const carriage = preview.value?.carriage
-    return carriageNotice(location && carriage ? carriage[location] : null)
+    const verdict = location && carriage ? carriage[location] : null
+    // 고른 품목이 금지면 위치 아래 빨간 한 줄, 조건부 허용은 노란 상자 그대로(log 12/22).
+    // 이름 확인이 보이면 같은 뜻의 회색 줄은 뺀다.
+    if (location && chosen.value && verdict?.result === 'FORBIDDEN')
+      return { kind: 'blocked', text: BLOCKED_TEXT[location] } as const
+    const next = carriageNotice(verdict)
+    return next?.kind === 'unknown' && nameCheck.value ? null : next
   })
-  return { estimatedG, estimated, notice }
+  return { estimatedG, estimated, notice, chosen, nameCheck, choose }
 }

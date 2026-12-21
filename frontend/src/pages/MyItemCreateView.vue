@@ -5,6 +5,7 @@ import { api, call } from '@/api/client'
 import type { components } from '@/api/schema'
 import CarriageNotice from '@/components/organisms/carriage-notice/CarriageNotice.vue'
 import ItemForm, { type ItemFormValue } from '@/components/organisms/item-form/ItemForm.vue'
+import ItemNameCheck from '@/components/organisms/item-name-check/ItemNameCheck.vue'
 import PageHeader from '@/components/molecules/page-header/PageHeader.vue'
 import { Button } from '@/components/atoms/button'
 import VisibilitySwitch from '@/components/organisms/visibility-switch/VisibilitySwitch.vue'
@@ -20,6 +21,7 @@ type CreateItemRequest = components['schemas']['CreateItemRequest']
  * 내 짐 추가 · 개인/필수(Figma 1122:9111 · 1122:9181).
  * 무게와 위치를 비우면 보내지 않는다. 서버가 품목의 예상 무게와 멤버의 기본 위치를 채운다(api.md 짐).
  * 이름을 넣으면 예상 무게를 미리 채우고, 고른 위치의 반입 안내를 위치 칸 아래에 보인다(S19·S10).
+ * 사전에 없는 이름이면 이름 칸 아래에서 비슷한 품목을 찾는다(N03, log 12/22).
  * 미리 채운 예상 무게는 보내지 않아 서버가 '예상'으로 남긴다.
  * 개인 짐은 '동행자에게 공개'를 고르고 처음은 비공개다. 켰을 때만 `visible`을 보낸다(S17).
  */
@@ -31,7 +33,7 @@ const tripId = computed(() => String(route.params.tripId))
 // 넣기 전에 멤버인지 확인한다. 아니면 토스트와 사이트 입구로(log 12/10 '없는 여행방').
 useMyItems(tripId)
 const form = ref<ItemFormValue>(emptyItemForm())
-const { estimated, notice } = useItemFormCarriage(tripId, form)
+const { estimated, notice, chosen, nameCheck, choose } = useItemFormCarriage(tripId, form)
 const visible = ref(false)
 const personal = computed(() => form.value.category === 'PERSONAL')
 const sending = ref(false)
@@ -75,6 +77,17 @@ async function create() {
   <PageHeader title="짐 추가" :back="{ name: 'my-items', params: { tripId } }" />
   <main class="flex flex-col gap-6 px-5 pt-4 pb-safe-6">
     <ItemForm v-model="form" :categories="['PERSONAL', 'REQUIRED']" :weight-estimated="estimated">
+      <template v-if="nameCheck" #name>
+        <div class="mt-3">
+          <ItemNameCheck
+            :trip-id="tripId"
+            :name="form.name"
+            :state="nameCheck"
+            :chosen-name="chosen?.name"
+            @choose="choose"
+          />
+        </div>
+      </template>
       <template #location>
         <CarriageNotice :notice="notice" class="not-empty:mt-3" />
       </template>

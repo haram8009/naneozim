@@ -14,7 +14,7 @@ type Item = components['schemas']['ItemResponse']
 
 /**
  * 짐 추가·수정의 이름·수량·무게·분류·위치 칸(Figma 내 짐 수정 1122:8205 · 1122:8282).
- * 공개(S17)는 내 짐 추가·수정 화면이 이 칸들 아래에 둔다. 반입 안내는 `location` 슬롯으로 위치 칸 바로 아래에 받는다.
+ * 공개(S17)는 내 짐 추가·수정 화면이 이 칸들 아래에 둔다. 반입 안내는 `location` 슬롯으로 위치 칸 바로 아래에, 이름 확인은 `name` 슬롯으로 이름 칸 아래에 받는다.
  * 무게 칸은 칸 안에 'kg'·'예상'(weightEstimated)을 둔다. 내 짐(shared가 아님)은 제목이 '무게 (1개)'이고 아래 '합계 N kg',
  * 위치 칸 아래 '몸에 지니는 짐은 수하물 무게에서 빠져요.'를 둔다(Figma 1122:9111 · 1122:8205, S19).
  * categories가 비면 분류 칸을 두지 않는다. shared는 공용 짐 추가·수정(Figma 1114:14377 · 1122:7344):
@@ -65,6 +65,7 @@ const locations = computed(() =>
     <Field>
       <FieldLabel>{{ props.shared ? '무엇을 가져가나요?' : '무엇을 챙기나요?' }}</FieldLabel>
       <FieldInput v-model="form.name" maxlength="20" autocomplete="off" />
+      <slot name="name" />
       <FieldHint v-if="props.nameHint">
         <template v-for="(line, index) in props.nameHint" :key="line">
           <br v-if="index > 0" />{{ line }}

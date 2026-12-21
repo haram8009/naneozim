@@ -6,6 +6,7 @@ import type { components } from '@/api/schema'
 import CarriageNotice from '@/components/organisms/carriage-notice/CarriageNotice.vue'
 import ConfirmSheet from '@/components/molecules/confirm-sheet/ConfirmSheet.vue'
 import ItemForm, { type ItemFormValue } from '@/components/organisms/item-form/ItemForm.vue'
+import ItemNameCheck from '@/components/organisms/item-name-check/ItemNameCheck.vue'
 import PageHeader from '@/components/molecules/page-header/PageHeader.vue'
 import { Button } from '@/components/atoms/button'
 import VisibilitySwitch from '@/components/organisms/visibility-switch/VisibilitySwitch.vue'
@@ -41,10 +42,14 @@ const saving = ref(false)
 const deleting = ref(false)
 const confirmingDelete = ref(false)
 const deleteButton = useTemplateRef('delete-button')
-const { estimatedG, estimated, notice } = useItemFormCarriage(tripId, form, {
-  excludeItemId: () => item.value?.id,
-  fillEmpty: () => item.value?.weightEstimated === true,
-})
+const { estimatedG, estimated, notice, chosen, nameCheck, choose } = useItemFormCarriage(
+  tripId,
+  form,
+  {
+    excludeItemId: () => item.value?.id,
+    fillEmpty: () => item.value?.weightEstimated === true,
+  },
+)
 
 // 시트가 닫히면 포커스를 짐 삭제 버튼으로 돌려준다.
 watch(confirmingDelete, (open) => {
@@ -179,6 +184,17 @@ const deleteBody = computed(() =>
           : undefined
       "
     >
+      <template v-if="nameCheck" #name>
+        <div class="mt-3">
+          <ItemNameCheck
+            :trip-id="tripId"
+            :name="form.name"
+            :state="nameCheck"
+            :chosen-name="chosen?.name"
+            @choose="choose"
+          />
+        </div>
+      </template>
       <template #location>
         <CarriageNotice :notice="notice" class="not-empty:mt-3" />
       </template>
