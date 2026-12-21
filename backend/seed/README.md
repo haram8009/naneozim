@@ -6,9 +6,10 @@ AI·T 작업표 [T07](../../docs/plan/ai-packing-wbs.md)의 산출물이다. [�
 |---|---|
 | `destination-tags.json` | 칸(여행지 × 출발 월)별 결과. 한 줄에 한 칸이다. 아래 두 파일은 이 파일에서 만든다 |
 | `destination_profile.sql` | `destination_profile`에 넣을 SEEDED 행. 별칭 키마다 한 행이고 같은 키가 있으면 덮는다. `reviewed_at`은 비어 있다 |
+| `destination-reviews.json` | 여행지별 검토일(T08). 다시 만들어도 남는다 |
 | [`docs/plan/ai-destination-tags.md`](../../docs/plan/ai-destination-tags.md) | 사람이 여행지마다 12개월을 훑어 보는 검토 표(T08) |
 
-SQL은 Flyway 경로(`src/main/resources/db/migration`) 밖에 두어 아직 운영 DB에 들어가지 않는다. 사람이 검토(T08)한 뒤 새 번호의 마이그레이션으로 옮긴다. 지금 SQL은 `reviewed_at`을 늘 비워 두므로, 검토일을 어디에 적어 SQL에 넣을지는 T08에서 정한다(SQL을 손으로 고치면 다시 만들 때 사라진다).
+SQL은 Flyway 경로(`src/main/resources/db/migration`) 밖에 두어 아직 운영 DB에 들어가지 않는다. 사람이 검토(T08)한 뒤 새 번호의 마이그레이션으로 옮긴다. 검토일은 여행지 단위로 `destination-reviews.json`(`{"제주": "2026-12-22"}`)에 적는다. 태그 JSON을 다시 만들어도 남는다. SQL을 손으로 고치면 다시 만들 때 사라지므로, 생성 코드가 이 파일을 읽어 `reviewed_at`에 넣는다(BE #311). 그 전까지 SQL의 `reviewed_at`은 비어 있다. 12/21 검토(T08)로 JSON의 태그를 고쳤으므로([검토 규칙](../../docs/plan/ai-destination-review.md)), 검토 표와 SQL은 #311에서 JSON으로 다시 만들 때까지 고치기 전 값이다.
 
 ## 만들기
 
