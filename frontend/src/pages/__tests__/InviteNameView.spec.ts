@@ -103,6 +103,8 @@ describe('이름 입력 (S3, Figma 1122:5444)', () => {
     await submit(w).trigger('click')
     await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/trips/42'))
     expect(bodies).toEqual([{ name: '준호' }])
+    // 홈이 참여 직후 개인 짐 시트를 띄우게 알린다(AI·T)
+    expect(router.options.history.state.pickInitialItems).toBe(true)
   })
 
   it('보내는 동안은 참여 완료를 잠근다', async () => {

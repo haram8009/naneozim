@@ -32,6 +32,58 @@ export const mockPackingSuggestion = {
   ],
 } satisfies components['schemas']['PackingSuggestionResponse']
 
+/** 6월 오키나와 3박의 고를 개인 짐(Figma 참여 직후 1314:5713). 추천 짐, 기본 짐 순서. */
+export const mockInitialItems = {
+  pending: true,
+  items: [
+    ...[
+      '반바지',
+      '휴대용 선풍기',
+      '우비',
+      '슬리퍼',
+      '모자',
+      '선글라스',
+      '수영복',
+      '래시가드',
+      '샌들',
+      '방수팩',
+      '아쿠아슈즈',
+    ].map((name, i) => ({
+      catalogItemId: 101 + i,
+      name,
+      category: 'PERSONAL' as const,
+      quantity: 1,
+      recommended: true,
+      carriageCaution: name === '휴대용 선풍기',
+    })),
+    ...(
+      [
+        ['상의', 3],
+        ['하의', 1],
+        ['속옷', 3],
+        ['양말', 3],
+        ['잠옷', 1],
+        ['세면도구', 1],
+        ['스킨케어', 1],
+        ['선크림', 1],
+        ['보조배터리', 1],
+        ['우산', 1],
+        ['이어폰', 1],
+      ] as const
+    ).map(([name, quantity], i) => ({
+      catalogItemId: 201 + i,
+      name,
+      category: 'PERSONAL' as const,
+      quantity,
+      recommended: false,
+      carriageCaution: name === '보조배터리',
+    })),
+  ],
+} satisfies components['schemas']['InitialItemsResponse']
+
+/** 개발 서버에서 방을 만들거나 참여하면 개인 짐을 아직 고르지 않은 상태가 되고, 고르면 끝난다. */
+let initialItemsPending = false
+
 export const mockMe = { lastTripId: null } satisfies components['schemas']['MeResponse']
 
 /** 공용 짐 한 줄. 쓰지 않는 필드는 null(api.md 짐). */
@@ -342,12 +394,13 @@ export const handlers = [
     } satisfies components['schemas']['InviteMembersResponse']),
   ),
   // 참여: 언제나 42번 방에 참여한 것처럼 돌려준다. 그 홈은 위 GET이 그린다.
-  http.post('*/api/invites/:token/join', () =>
-    HttpResponse.json(
+  http.post('*/api/invites/:token/join', () => {
+    initialItemsPending = true
+    return HttpResponse.json(
       { tripId: 42, memberId: 5 } satisfies components['schemas']['JoinTripResponse'],
       { status: 201 },
-    ),
-  ),
+    )
+  }),
   // 초대 미리보기: 토큰 'full'은 인원 마감, 'closed'는 열 수 없는 링크, 그 밖에는 기본 예시.
   http.get('*/api/invites/:token', ({ params }) => {
     if (params.token === 'closed') {
@@ -375,11 +428,19 @@ export const handlers = [
     return HttpResponse.json(mockPackingSuggestion)
   }),
   // 여행방 만들기: 언제나 42번 방을 만든 것처럼 돌려준다. 그 홈은 아래 GET이 그린다.
-  http.post('*/api/trips', () =>
-    HttpResponse.json({ tripId: 42 } satisfies components['schemas']['CreateTripResponse'], {
+  http.post('*/api/trips', () => {
+    initialItemsPending = true
+    return HttpResponse.json({ tripId: 42 } satisfies components['schemas']['CreateTripResponse'], {
       status: 201,
-    }),
+    })
+  }),
+  http.get('*/api/trips/:tripId/me/initial-items', () =>
+    HttpResponse.json(initialItemsPending ? mockInitialItems : { pending: false, items: [] }),
   ),
+  http.post('*/api/trips/:tripId/me/initial-items', () => {
+    initialItemsPending = false
+    return new HttpResponse(null, { status: 204 })
+  }),
   http.get('*/api/trips/:tripId', ({ params }) =>
     HttpResponse.json(mockTripHome(Number(params.tripId))),
   ),
