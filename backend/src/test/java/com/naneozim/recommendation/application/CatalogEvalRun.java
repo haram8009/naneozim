@@ -1,0 +1,143 @@
+package com.naneozim.recommendation.application;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+
+import com.naneozim.member.application.Membership;
+import com.naneozim.recommendation.application.CatalogEval.Case;
+import com.naneozim.recommendation.application.CatalogEval.Outcome;
+import com.naneozim.recommendation.application.CatalogEval.Report;
+import com.naneozim.recommendation.infra.OpenAiProperties;
+import com.naneozim.recommendation.infra.ResponsesClient;
+import com.naneozim.recommendation.infra.ResponsesOutcome;
+import com.naneozim.recommendation.infra.ResponsesOutcome.Usage;
+import com.naneozim.recommendation.infra.ResponsesRequest;
+import com.naneozim.reference.application.Catalog;
+import com.naneozim.reference.application.CatalogEntry;
+import com.naneozim.support.TestcontainersConfiguration;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * 이름 매칭 후보 평가(N04). 실제 GMS를 부르므로 ./gradlew check에서는 건너뛴다. backend/.env를 불러온 셸에서 {@code
+ * EVAL_RUN=true ./gradlew test --tests '*CatalogEvalRun' --rerun}으로 돌린다(backend/eval/README.md).
+ * {@code EVAL_RUN=report}이면 부르지 않고 저장한 JSON으로 문서의 결과 절만 다시 만든다.
+ *
+ * <p>실시간 요청과 같은 경로(CatalogSuggestions → ModelCaller → ResponsesClient)로 부른다. 서버 사용자 요청이 아니므로 멤버 확인과
+ * 계정당 분당 횟수 제한만 거치지 않는다(T07 미리 만들기와 같은 근거). DB는 실행마다 새 Testcontainers라 예전 저장 행에 적중하지 않는다.
+ */
+@EnabledIfEnvironmentVariable(named = "EVAL_RUN", matches = "true|report")
+@SpringBootTest
+@Import(TestcontainersConfiguration.class)
+class CatalogEvalRun {
+
+  static final Path CASES = Path.of("src", "test", "resources", "eval", "catalog-suggestions.json");
+  static final Path RESULTS = Path.of("eval", "catalog-results.json");
+  static final Path DOC = Path.of("..", "docs", "plan", "ai-catalog-eval.md");
+  static final Duration INTERVAL = Duration.ofSeconds(1);
+  private static final long EVAL_USER = 0L;
+
+  @Autowired Catalog catalog;
+  @Autowired CatalogSuggestionStore store;
+  @Autowired ResponsesClient client;
+  @Autowired OpenAiProperties properties;
+  @Autowired JsonMapper json;
+
+  @Test
+  void 평가셋_20건의_후보를_받아_채점한다() throws IOException, InterruptedException {
+    List<Case> cases = CatalogEval.readCases(Files.readString(CASES));
+    Report report =
+        "report".equals(System.getenv("EVAL_RUN"))
+            ? CatalogEval.readReport(Files.readString(RESULTS))
+            : run(cases);
+
+    Files.createDirectories(RESULTS.getParent());
+    Files.writeString(RESULTS, CatalogEval.json(report));
+    Files.writeString(
+        DOC,
+        CatalogEval.replaceSection(
+            Files.readString(DOC), CatalogEval.resultSection(cases, report)));
+
+    // Gradle은 표준 출력을 보이지 않으니 실패 메시지로 요약을 보인다
+    CatalogEval.Score score = CatalogEval.score(cases, report.outcomes());
+    assertThat(score.passes()).as("기준 미달: " + score).isTrue();
+  }
+
+  private Report run(List<Case> cases) throws InterruptedException {
+    Recording recording = new Recording(client);
+    CallRateLimiter unlimited =
+        new CallRateLimiter() {
+          @Override
+          boolean tryAcquire(String purpose, long userId) {
+            return true;
+          }
+        };
+    CatalogSuggestions suggestions =
+        new CatalogSuggestions(
+            mock(Membership.class), catalog, store, new ModelCaller(recording, unlimited, json));
+    List<Outcome> outcomes = new ArrayList<>();
+    for (Case c : cases) {
+      recording.reset();
+      CatalogSuggestions.Result result = suggestions.suggest(0L, EVAL_USER, c.input(), true);
+      outcomes.add(
+          new Outcome(
+              c.id(),
+              result.status(),
+              result.candidates().stream().map(CatalogEntry::name).toList(),
+              result.keepsDetail(),
+              recording.usage.inputTokens(),
+              recording.usage.outputTokens(),
+              recording.latencyMs));
+      Thread.sleep(INTERVAL);
+    }
+    return new Report(
+        properties.model(),
+        LocalDate.now(ZoneId.of("Asia/Seoul")),
+        catalog.entries().size(),
+        CatalogPrompt.PROMPT_VERSION,
+        outcomes);
+  }
+
+  /** 건마다 모델 호출 한 번의 토큰과 지연을 적어 둔다. */
+  private static final class Recording implements ResponsesClient {
+
+    private final ResponsesClient delegate;
+    private Usage usage = Usage.NONE;
+    private long latencyMs;
+
+    Recording(ResponsesClient delegate) {
+      this.delegate = delegate;
+    }
+
+    void reset() {
+      usage = Usage.NONE;
+      latencyMs = 0;
+    }
+
+    @Override
+    public boolean isEnabled() {
+      return delegate.isEnabled();
+    }
+
+    @Override
+    public ResponsesOutcome send(ResponsesRequest request, Duration timeout) {
+      long start = System.nanoTime();
+      ResponsesOutcome outcome = delegate.send(request, timeout);
+      latencyMs = (System.nanoTime() - start) / 1_000_000;
+      usage = outcome.usage();
+      return outcome;
+    }
+  }
+}
