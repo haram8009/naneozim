@@ -251,6 +251,12 @@ Acceptance Criteria:
 - [ ] 5가지 예시(보조배터리 위탁, 보조배터리 3개, 국제선 200ml 샴푸, 국내선 200ml 샴푸, 기내 공구)가 SP3에서 확인한 규칙 값대로 판정된다
 - [ ] 12/18에는 용량에 따라 판정이 달라지는 품목(액체류)은 '확인 필요'로 표시한다. 용량 입력과 판정은 12/18 이후다
 
+**12/18 이후 · [이름 확인](../plan/ai-packing.md#5-낯선-이름을-품목에-맞추는-흐름)**
+
+- [ ] 짐 추가·수정에서 이름이 사전과 맞지 않으면 '확인 필요' 아래에 [비슷한 품목 찾기]를 보인다. 처음 누르면 외부 처리 안내를 열고 [찾아보기]로 동의한 뒤에만 후보를 요청한다. [안 할래요]는 요청 없이 돌아간다
+- [ ] 사전 후보 1~3개와 '잘 모르겠어요'를 보인다. [이 품목으로 확인]을 누르면 고른 품목으로 반입을 미리 본다. 이름 변경은 따로 동의받는다. 숫자가 있는 이름은 변경 동의를 묻지 않고 원문을 유지한다
+- [ ] 후보가 없거나 조회에 실패하면 [비슷한 품목 찾기]와 [그대로 두기]를 보인다. 후보를 고르지 않아도 '확인 필요' 상태로 저장·확정할 수 있다. 기능이 꺼져 있으면 찾기 링크를 숨긴다
+
 **화면**: [내 짐 · 종류별(줄 안 경고)](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1127-4922) · [내 짐 추가](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-9111) · [내 짐 수정](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-8205) · [끄는 중 · 가방별](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1127-5648) · [종류별](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1127-5845) · [목록 확정 · 확인할 짐 시트](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1127-5452)
 
 Priority: P0 | Effort: L | Dependencies: S3, S5, SP3
