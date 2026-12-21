@@ -449,7 +449,8 @@ naneozim에서 정한 것을 날짜순으로 모은 곳이다. **제품·화면 
 | AI 추천 패키지 위치 | 새 `recommendation` 패키지는 의존 순서에서 `onboarding`·`view` 바로 아래, `settlement` 위에 둔다: `onboarding`·`view` → `recommendation` → `settlement` → … → `reference`. destination_profile은 키에 노선(trip)이 들어가 reference가 아닌 recommendation에 두고, tag_item과 태그 목록은 reference에 둔다 | [ADR 0007](adr/0007-package-dependency-direction.md), [설계](../plan/ai-packing.md) 7장, GitHub #261 |
 | 추천 품목표 데이터를 넣는 때 | T04 스키마는 빈 `tag_item`과 `member.initial_items_chosen_at`만 만든다. `tag_item` 데이터와 새 품목 4개(핫팩·방수팩·아쿠아슈즈·스카프)는 T02 검토가 끝난 뒤 별도 마이그레이션으로 넣는다. 추천 계산 테스트는 테스트 안에서 넣은 데이터로 한다 | [작업표](../plan/ai-packing-wbs.md) T04, GitHub #261 |
 | 태그 기준과 품목표 | 태그 19개와 기준은 12/20 그대로 두고 이유 문구는 없앤다. tag_item은 설계 7장의 표대로 넣는다: 필수 추천 없음, 샌들은 WATER에서 HOT으로, HIKING은 손전등 대신 보조 가방, THEME_PARK는 우비만, SNOW_SPORT에 핫팩, CAMPING은 버너·부탄가스 국내만에 손전등 공용·담요 개인, 목베개·안대·국제운전면허증은 국제만. 새 품목은 핫팩 50g·방수팩 30g·아쿠아슈즈 300g·스카프 100g과 별칭 | [설계 7장](../plan/ai-packing.md#태그--품목표), [작업표](../plan/ai-packing-wbs.md) T09, GitHub #262 |
-| Codex 작업 지침 | 공통 규칙은 CLAUDE.md에서 관리하고 AGENTS.md에서 읽는다. Codex 스킬과 리뷰 역할은 .codex에 따로 두고 .agents/skills는 각 작업 환경에서 연결한다 | [AGENTS.md](../../AGENTS.md), [.codex](../../.codex) |
+| Codex 작업 지침 | 공통 규칙은 CLAUDE.md에서 관리하고 AGENTS.md에서 읽는다. Codex 스킬과 리뷰 역할은 .codex에 따로 두고 .agents/skills는 각 작업 환경에서 연결한다 | [AGENTS.md](../../AGENTS.md), [.codex](../../.codex) → 12/21에 바뀜 |
+| Codex 스킬 탐색 | Codex CLI 0.179.0-alpha.5.1에서 `.codex/skills`를 직접 인식해 `.agents/skills` 연결과 연결 스크립트를 제거한다. 스킬 목록에 표시되지 않는 환경에서는 AGENTS.md 안내에 따라 스킬 파일을 직접 읽는다 | [AGENTS.md](../../AGENTS.md), [스킬](../../.codex/skills) |
 
 ## 기술 결정 (ADR)
 

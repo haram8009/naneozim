@@ -1,5 +1,5 @@
 <script setup lang="ts">
-/** aboveTabBar: 아래 탭(높이 88)이 있는 화면에서는 탭 위 24에 띄운다. */
+/** aboveTabBar: 아래 탭(높이 약 65)이 있는 화면에서는 탭 위 24에 띄운다. */
 defineProps<{ message: string | null; aboveTabBar?: boolean }>()
 </script>
 
@@ -9,7 +9,7 @@ defineProps<{ message: string | null; aboveTabBar?: boolean }>()
   <div
     role="status"
     class="pointer-events-none fixed inset-x-safe-4 z-20 flex justify-center"
-    :class="aboveTabBar ? 'bottom-safe-28' : 'bottom-safe-6'"
+    :class="aboveTabBar ? 'bottom-safe-22' : 'bottom-safe-6'"
   >
     <!-- Figma Toast: 나타날 땐 280ms ease-out으로 8px 올라오고, 사라질 땐 180ms. -->
     <Transition

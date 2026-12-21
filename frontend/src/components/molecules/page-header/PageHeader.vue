@@ -15,7 +15,7 @@ const emit = defineEmits<{ back: [] }>()
 </script>
 
 <template>
-  <header class="relative flex h-14 items-center gap-1 px-2">
+  <header class="sticky top-0 z-10 flex h-14 shrink-0 items-center bg-paper gap-1 px-2">
     <component
       :is="back ? RouterLink : 'button'"
       :to="back"

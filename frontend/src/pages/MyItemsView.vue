@@ -281,7 +281,10 @@ const sections = computed<
     <div v-if="targets" class="sticky top-0 z-20 -mx-5 -mt-1 bg-paper px-5 pt-1 pb-2">
       <DropDock :targets="targets" :active="over" />
     </div>
-    <div v-if="!targets" class="flex items-center justify-between gap-3">
+    <header
+      v-if="!targets"
+      class="sticky top-0 z-10 -mx-5 -mt-4 flex h-14 shrink-0 items-center justify-between gap-3 bg-paper px-5"
+    >
       <h1 class="text-26 font-bold text-ink">내 짐</h1>
       <RouterLink
         :to="{ name: 'my-item-create', params: { tripId: route.params.tripId } }"
@@ -291,7 +294,7 @@ const sections = computed<
         <AppIcon :src="plus" class="size-5" />
         추가
       </RouterLink>
-    </div>
+    </header>
     <template v-if="myItems && !targets">
       <section aria-labelledby="packing-progress" class="flex flex-col gap-2">
         <p id="packing-progress" class="text-14 text-muted">

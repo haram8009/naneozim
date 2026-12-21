@@ -43,6 +43,3 @@ __screenshots__/
 
 # Vite
 *.timestamp-*-*.mjs
-
-# Local Codex skill discovery link
-/.agents/skills
