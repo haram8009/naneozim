@@ -185,6 +185,22 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 - **나간 사람:** 나가거나 내보내진 사람의 다음 요청은 멤버가 아니므로 404 `TRIP_NOT_FOUND`다. 다시 참여하면 `UNIQUE (trip_id, user_id)` 행을 다시 쓴다(data-model).
 - **'새 방장' 배지:** API에 없다. 프론트가 방마다 마지막으로 본 방장을 브라우저에 기억해 바뀐 방장을 처음 볼 때 한 번 보인다(log 12/19).
 
+### 처음 짐 고르기 (AI·T, 12/18 이후)
+
+화면은 [AI 짐 추천·분배](../design/figma-map.md#ai-짐-추천분배-1220-기획)(log 12/21), 설계는 [AI 짐 추천 설계](ai-packing.md#7-여행지-맞춤-초기-짐-추천) 7장. 새 operation은 구현 전이라 명세에 `x-not-implemented: true`로 표시했다. `POST /trips`의 `initialItems`는 T10, 참여의 개인 짐 변경은 T11에서 구현한다.
+
+| 메서드·경로 | 누가 | 요청 → 응답 | 오류 | 동시성 | 근거 |
+|---|---|---|---|---|---|
+| `POST /packing-suggestions` | 로그인 | `{ destination, route, startDate, endDate, retry }` → 200 `{ status, items }`. `items`는 공용·필수 짐의 `{ catalogItemId, name, category, quantity, recommended, carriageCaution }`이고 분류별로 기본 짐, 추천 짐 순서. `status`가 `READY`가 아니면 기본 짐만. AI에는 목적지·노선·출발 월만 보내고 결과는 목적지 키·출발 월로 저장해 다시 쓴다 | 400 `INVALID_INPUT`(만들기와 같은 입력 규칙), 401 | 같은 키 동시 요청에도 저장은 한 행 | S5, NT98~NT100 |
+| `POST /trips` (덧붙임) | 로그인 | `initialItems: { catalogItemIds }`가 있으면 그 공용·필수 짐만 만들고 방장의 개인 짐은 만들지 않는다(방장도 처음 개인 짐을 고른다). 서버는 같은 목적지·노선·출발 월의 제안을 저장된 결과로 다시 만들어 보낸 품목이 그 안에 있는지 보고, 그 방의 추천 상태(`READY`·`NONE`·`SKIPPED`·`OFF`)를 남긴다. 저장된 결과가 없으면 `SKIPPED`(기본 짐만). 없으면 지금처럼 기본 목록 전부 | 400 `INVALID_INPUT`(제안에 없는 품목) | | S5, NT98, NT104 |
+| `POST /invites/{token}/join` (바뀜) | 로그인 | 필수 짐 값 행만 만들고 개인 짐은 만들지 않는다. 개인 짐은 아래에서 고른다 | | | S5, NT101 |
+| `GET /trips/{t}/me/initial-items` | 멤버 | → `{ pending, items }`. `pending`이면 고를 개인 짐을 추천 짐, 기본 짐 순서로. 방의 추천 상태가 `READY`가 아니면 기본 짐만. AI를 다시 부르지 않는다 | 404 | | S5, NT101~NT103 |
+| `POST /trips/{t}/me/initial-items` | 멤버 | `{ catalogItemIds }` → 204. 고른 짐만 개인 짐(비공개·체크 안 됨)으로 만들고 `member.initial_items_chosen_at`을 적는다. 이미 골랐으면 아무것도 바꾸지 않고 204 | 400 `INVALID_INPUT`(고를 짐에 없는 품목), 404 | `member` 행을 잠가 두 번 보내도 한 번만 만든다 | S5, S17, NT101 |
+
+- **화면 흐름:** 새 여행방 '다음' → `POST /packing-suggestions`(로그인이 없으면 먼저 카카오 로그인) → `FAILED`면 '다시 불러오기'가 `retry: true`로 다시 부르고, 다시 `FAILED`면 기본 짐으로만 진행 → '선택한 짐으로 설정'이 `POST /trips` → 홈에서 `GET …/me/initial-items`의 `pending`이면 시트. 시트를 닫으면 API를 부르지 않고, 내 짐에 들어올 때 다시 `pending`을 본다.
+- **기존 데이터:** 이 기능 전에 참여한 멤버는 개인 짐이 이미 있으므로 마이그레이션에서 `initial_items_chosen_at`을 참여 시각으로 채운다(`pending` false). 나갔다 다시 참여한 멤버는 고른 기록을 그대로 쓴다.
+- **추천 이유:** 화면에 보이지 않아(log 12/21) 응답에 넣지 않는다.
+
 ## 필수 API 테스트
 
 PRD '반드시 지킬 기준'과 conventions 8장의 머지 전 필수 테스트다. Testcontainers의 PostgreSQL로 돌리고, 시나리오는 [test-scenarios](../product/test-scenarios.md)가 원본이다.
@@ -238,6 +254,7 @@ PRD '반드시 지킬 기준'과 conventions 8장의 머지 전 필수 테스트
 | 형식·필수 값 오류 | 400 | 입력한 내용을 다시 확인해 주세요. |
 | 종료일이 출발일보다 앞섬 | 400 | 종료일은 출발일과 같거나 뒤여야 해요. |
 | 지난 출발일 | 400 | 지난 날짜는 출발일로 고를 수 없어요. |
+| 처음 짐 고르기에서 고를 수 없는 품목 | 400 | 고를 수 없는 짐이 있어요. 다시 불러와 주세요. |
 | 이름 길이 | 400 | 이름은 1~10자로 써 주세요. |
 | 공용 짐 분류 바꾸기 | 400 | 공용 짐은 분류를 바꿀 수 없어요. |
 | 공용 짐 비공개 | 400 | 공용 짐은 늘 공개돼요. |
