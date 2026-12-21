@@ -96,7 +96,7 @@ class InviteApiTest {
             .andReturn()
             .getResponse()
             .getContentAsString();
-    mvc.perform(get("/trips/{tripId}/invite", publicId(Long.MAX_VALUE)).cookie(stranger))
+    mvc.perform(get("/trips/{tripId}/invite", publicId(99_999_999_999L)).cookie(stranger))
         .andExpect(status().isNotFound())
         .andExpect(content().json(notMember, JsonCompareMode.STRICT));
     mvc.perform(get("/trips/{tripId}/invite", publicId(tripId)))

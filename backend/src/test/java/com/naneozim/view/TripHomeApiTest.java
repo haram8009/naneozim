@@ -126,7 +126,7 @@ class TripHomeApiTest {
   void 비멤버와_비로그인은_홈을_볼_수_없다() throws Exception {
     String missing =
         mvc.perform(
-                get("/trips/{t}", publicId(Long.MAX_VALUE)).cookie(Sessions.login(mvc, kakaoHost)))
+                get("/trips/{t}", publicId(99_999_999_999L)).cookie(Sessions.login(mvc, kakaoHost)))
             .andExpect(status().isNotFound())
             .andExpect(jsonPath("$.code").value("TRIP_NOT_FOUND"))
             .andReturn()
