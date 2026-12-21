@@ -11,7 +11,7 @@ afterEach(() => vi.useRealTimers())
 
 function badge(dDay: number, startDate: string, endDate: string) {
   const trip = {
-    id: 1,
+    id: 'firstTrip_01',
     destination: '도쿄',
     route: 'INTERNATIONAL',
     startDate,

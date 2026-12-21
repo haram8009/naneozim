@@ -13,7 +13,7 @@ type Schemas = components['schemas']
  * '허용량 수정 ›'·'허용량 넣기'는 수하물 허용량 화면을 연다(log '수하물 허용량 진입').
  */
 const props = defineProps<{
-  tripId: number
+  tripId: string
   baggage: Schemas['BaggageResponse'] | null
   bag: Schemas['BagSummary']
 }>()

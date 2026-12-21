@@ -1,5 +1,6 @@
 package com.naneozim.baggage;
 
+import static com.naneozim.support.TripFixtures.publicId;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -106,7 +107,7 @@ class BaggageApiTest {
   void 멤버가_아니면_없는_방과_같은_404다() throws Exception {
     long other = fixtures.trip();
     mvc.perform(
-            put("/trips/{t}/me/baggage", other)
+            put("/trips/{t}/me/baggage", publicId(other))
                 .cookie(Sessions.login(mvc, kakaoHaram))
                 .with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
@@ -127,7 +128,7 @@ class BaggageApiTest {
   @Test
   void 로그인하지_않으면_401이다() throws Exception {
     mvc.perform(
-            put("/trips/{t}/me/baggage", trip)
+            put("/trips/{t}/me/baggage", publicId(trip))
                 .with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"noFlight\":true}"))
@@ -172,7 +173,7 @@ class BaggageApiTest {
 
   private ResultActions save(long kakaoUserId, String body) throws Exception {
     return mvc.perform(
-        put("/trips/{t}/me/baggage", trip)
+        put("/trips/{t}/me/baggage", publicId(trip))
             .cookie(Sessions.login(mvc, kakaoUserId))
             .with(csrf())
             .contentType(MediaType.APPLICATION_JSON)

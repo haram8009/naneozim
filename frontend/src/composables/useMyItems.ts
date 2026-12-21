@@ -10,7 +10,7 @@ export type MyItems = components['schemas']['MyItemsResponse']
  * 내 짐 응답. 불러오기 전과 처음 불러오다 실패했을 때는 null이다. poll이면 보이는 동안 5초마다 다시 부른다(S9).
  * 폼 화면은 고치는 내용을 덮지 않게 다시 부르지 않는다(ADR 0005, fe_log 12/13).
  */
-export function useMyItems(tripId: Ref<number>, { poll = false } = {}) {
+export function useMyItems(tripId: Ref<string>, { poll = false } = {}) {
   const myItems = ref<MyItems | null>(null)
   const handleError = useTripErrorHandler()
 
@@ -22,7 +22,7 @@ export function useMyItems(tripId: Ref<number>, { poll = false } = {}) {
   })
   /** 끝나지 않은 조회 수. 체크 뒤 다시 부르는 동안 5초 새로고침이 그 응답을 버리지 않게 한다. */
   let loading = 0
-  async function load(id: number, keep = false) {
+  async function load(id: string, keep = false) {
     const request = ++latest
     loading += 1
     if (!keep) myItems.value = null

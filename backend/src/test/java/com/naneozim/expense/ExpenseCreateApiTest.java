@@ -1,5 +1,6 @@
 package com.naneozim.expense;
 
+import static com.naneozim.support.TripFixtures.publicId;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -140,7 +141,7 @@ class ExpenseCreateApiTest {
     expect400(purchase, "입력한 내용을 다시 확인해 주세요.");
 
     mvc.perform(
-            post("/trips/{t}/expenses", trip)
+            post("/trips/{t}/expenses", publicId(trip))
                 .cookie(Sessions.login(mvc, kakaoHaram))
                 .with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
@@ -166,7 +167,7 @@ class ExpenseCreateApiTest {
                 () -> {
                   start.await();
                   return mvc.perform(
-                          post("/trips/{t}/expenses", trip)
+                          post("/trips/{t}/expenses", publicId(trip))
                               .cookie(login)
                               .with(csrf())
                               .header("Idempotency-Key", key.toString())
@@ -229,7 +230,7 @@ class ExpenseCreateApiTest {
     long me = fixtures.member(other, fixtures.user(kakaoHaram), "하람", null);
 
     mvc.perform(
-            post("/trips/{t}/expenses", other)
+            post("/trips/{t}/expenses", publicId(other))
                 .cookie(Sessions.login(mvc, kakaoHaram))
                 .with(csrf())
                 .header("Idempotency-Key", key.toString())
@@ -258,7 +259,7 @@ class ExpenseCreateApiTest {
         .andExpect(status().isNotFound())
         .andExpect(jsonPath("$.code").value("TRIP_NOT_FOUND"));
     mvc.perform(
-            post("/trips/{t}/expenses", trip)
+            post("/trips/{t}/expenses", publicId(trip))
                 .with(csrf())
                 .header("Idempotency-Key", UUID.randomUUID().toString())
                 .contentType(MediaType.APPLICATION_JSON)
@@ -269,7 +270,7 @@ class ExpenseCreateApiTest {
 
   private ResultActions create(long kakaoUserId, UUID key, String body) throws Exception {
     return mvc.perform(
-        post("/trips/{t}/expenses", trip)
+        post("/trips/{t}/expenses", publicId(trip))
             .cookie(Sessions.login(mvc, kakaoUserId))
             .with(csrf())
             .header("Idempotency-Key", key.toString())

@@ -1,5 +1,6 @@
 package com.naneozim.carriage;
 
+import static com.naneozim.support.TripFixtures.publicId;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -128,7 +129,9 @@ class MyBagApiTest {
     Cookie minji = Sessions.login(mvc, kakao);
 
     for (String url :
-        List.of("/trips/" + trip, "/trips/" + trip + "/members/" + haramId + "/items")) {
+        List.of(
+            "/trips/" + publicId(trip),
+            "/trips/" + publicId(trip) + "/members/" + haramId + "/items")) {
       String body =
           mvc.perform(get(url).cookie(minji))
               .andExpect(status().isOk())
@@ -150,7 +153,7 @@ class MyBagApiTest {
 
   private void baggage(String json) throws Exception {
     mvc.perform(
-            put("/trips/{t}/me/baggage", trip)
+            put("/trips/{t}/me/baggage", publicId(trip))
                 .cookie(haram)
                 .with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
@@ -164,7 +167,7 @@ class MyBagApiTest {
             .formatted(name, quantity, weightG, location);
     MvcResult result =
         mvc.perform(
-                post("/trips/{t}/items", trip)
+                post("/trips/{t}/items", publicId(trip))
                     .cookie(haram)
                     .with(csrf())
                     .contentType(MediaType.APPLICATION_JSON)
@@ -175,6 +178,7 @@ class MyBagApiTest {
   }
 
   private ResultActions myItems() throws Exception {
-    return mvc.perform(get("/trips/{t}/me/items", trip).cookie(haram)).andExpect(status().isOk());
+    return mvc.perform(get("/trips/{t}/me/items", publicId(trip)).cookie(haram))
+        .andExpect(status().isOk());
   }
 }

@@ -1,5 +1,6 @@
 package com.naneozim.onboarding;
 
+import static com.naneozim.support.TripFixtures.publicId;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -12,6 +13,7 @@ import com.naneozim.support.Concurrent;
 import com.naneozim.support.FakeResponsesClient;
 import com.naneozim.support.IntegrationTest;
 import com.naneozim.support.Sessions;
+import com.naneozim.support.TripFixtures;
 import jakarta.servlet.http.Cookie;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -108,9 +110,11 @@ class InitialItemsApiTest {
         .isTrue();
 
     // S17 하람에게는 무게 합계만: 홈과 민지의 짐 응답 어디에도 이름이 없다
-    String home = body(mvc.perform(get("/trips/{t}", tripId).cookie(haram)));
+    String home = body(mvc.perform(get("/trips/{t}", publicId(tripId)).cookie(haram)));
     String minjiItems =
-        body(mvc.perform(get("/trips/{t}/members/{m}/items", tripId, minjiId).cookie(haram)));
+        body(
+            mvc.perform(
+                get("/trips/{t}/members/{m}/items", publicId(tripId), minjiId).cookie(haram)));
     for (Map<String, Object> row : items) {
       assertThat(home).doesNotContain((String) row.get("name"));
       assertThat(minjiItems).doesNotContain((String) row.get("name"));
@@ -157,7 +161,7 @@ class InitialItemsApiTest {
 
     pendingItems(junho, tripId);
     // 시트를 닫고 홈에 있다가 내 짐을 열어도 그대로다
-    mvc.perform(get("/trips/{t}", tripId).cookie(junho)).andExpect(status().isOk());
+    mvc.perform(get("/trips/{t}", publicId(tripId)).cookie(junho)).andExpect(status().isOk());
     assertThat(personalItems(junhoId)).isZero();
     pendingItems(junho, tripId);
 
@@ -308,7 +312,7 @@ class InitialItemsApiTest {
   void 로그인하지_않으면_401이다() throws Exception {
     long tripId = recommendedTrip(login());
 
-    mvc.perform(get("/trips/{t}/me/initial-items", tripId))
+    mvc.perform(get("/trips/{t}/me/initial-items", publicId(tripId)))
         .andExpect(status().isUnauthorized())
         .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
     send(null, tripId, "{\"catalogItemIds\":[]}")
@@ -370,7 +374,7 @@ class InitialItemsApiTest {
                             """
                                 .formatted(DESTINATION, JUNE, JUNE.plusDays(3), initial)))
                 .andExpect(status().isCreated()));
-    return ((Number) JsonPath.read(response, "$.tripId")).longValue();
+    return TripFixtures.adopt(jdbc, JsonPath.read(response, "$.tripId"));
   }
 
   private long join(Cookie session, long tripId, String name) throws Exception {
@@ -389,7 +393,7 @@ class InitialItemsApiTest {
   }
 
   private ResultActions initialItems(Cookie session, long tripId) throws Exception {
-    return mvc.perform(get("/trips/{t}/me/initial-items", tripId).cookie(session));
+    return mvc.perform(get("/trips/{t}/me/initial-items", publicId(tripId)).cookie(session));
   }
 
   /** pending이 true인지 보고 고를 짐을 준다. */
@@ -410,7 +414,7 @@ class InitialItemsApiTest {
   /** session이 null이면 로그인하지 않고 보낸다. */
   private ResultActions send(Cookie session, long tripId, String json) throws Exception {
     var request =
-        post("/trips/{t}/me/initial-items", tripId)
+        post("/trips/{t}/me/initial-items", publicId(tripId))
             .with(csrf())
             .contentType(MediaType.APPLICATION_JSON)
             .content(json);

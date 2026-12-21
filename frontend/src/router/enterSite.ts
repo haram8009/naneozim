@@ -17,7 +17,7 @@ export async function enterSite(to: RouteLocationNormalized): Promise<RouteLocat
   try {
     const { lastTripId } = await call(api.GET('/me'))
     if (lastTripId !== null) {
-      return { name: 'trip-home', params: { tripId: String(lastTripId) } }
+      return { name: 'trip-home', params: { tripId: lastTripId } }
     }
   } catch (error) {
     if (!(error instanceof ApiError)) throw error

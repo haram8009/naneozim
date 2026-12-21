@@ -3,7 +3,7 @@ import type { components } from '@/api/schema'
 import { mockTripHome } from '@/mocks/handlers'
 import ExpenseDetailSheet from './ExpenseDetailSheet.vue'
 
-const home = mockTripHome(42)
+const home = mockTripHome('tokyoTrip_42')
 
 /** Figma 지출 상세의 예시. 시온이 낸 전기포트 30,000원을 넷이 나눈다. */
 const expense = {

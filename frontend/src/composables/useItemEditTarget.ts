@@ -5,7 +5,7 @@ import { useRoute } from 'vue-router'
 export function useItemEditTarget() {
   const route = useRoute()
   const { name, params } = route
-  const target = { tripId: Number(params.tripId), itemId: Number(params.itemId) }
+  const target = { tripId: String(params.tripId), itemId: Number(params.itemId) }
   let active = true
 
   onScopeDispose(() => {

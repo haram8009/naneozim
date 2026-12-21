@@ -25,7 +25,7 @@ afterEach(() => {
   vi.mocked(goToLogin).mockClear()
 })
 
-async function open(path = '/trips/42/my-items') {
+async function open(path = '/trips/tokyoTrip_42/my-items') {
   const router = createAppRouter(createMemoryHistory())
   wrapper = mount(App, { global: { plugins: [createPinia(), router] }, attachTo: document.body })
   await router.push(path)
@@ -148,14 +148,14 @@ describe('내 짐 · 종류별', () => {
   it('NT08 로그인이 끊겼으면 이 화면으로 돌아오게 로그인으로 보낸다', async () => {
     myItemsFail(401, 'UNAUTHENTICATED', '로그인이 필요해요.')
     await open()
-    expect(goToLogin).toHaveBeenCalledWith('/trips/42/my-items')
+    expect(goToLogin).toHaveBeenCalledWith('/trips/tokyoTrip_42/my-items')
   })
 
   it('그 밖의 오류는 서버 문구를 토스트로 띄운다', async () => {
     myItemsFail(500, 'INTERNAL_ERROR', '잠시 후 다시 시도해 주세요.')
     const { router, wrapper } = await open()
     expect(wrapper.get('[role="status"]').text()).toBe('잠시 후 다시 시도해 주세요.')
-    expect(router.currentRoute.value.fullPath).toBe('/trips/42/my-items')
+    expect(router.currentRoute.value.fullPath).toBe('/trips/tokyoTrip_42/my-items')
   })
 })
 
@@ -282,7 +282,7 @@ describe('내 짐 · 내 가방 칸', () => {
     const link = bagCard(wrapper)
       .findAll('a')
       .find((a) => a.text().includes('허용량 수정'))
-    expect(link?.attributes('href')).toBe('/trips/42/my-items/baggage')
+    expect(link?.attributes('href')).toBe('/trips/tokyoTrip_42/my-items/baggage')
   })
 
   it('허용량 수정 링크의 이름에는 꺾쇠 기호를 읽히지 않는다', async () => {
@@ -298,10 +298,10 @@ describe('내 짐 · 내 가방 칸', () => {
     const link = bagCard(wrapper)
       .findAll('a')
       .find((a) => a.text().includes('허용량 수정'))
-    expect(link?.attributes('href')).toBe('/trips/42/my-items/baggage')
+    expect(link?.attributes('href')).toBe('/trips/tokyoTrip_42/my-items/baggage')
     await link!.trigger('click')
     await vi.waitFor(() =>
-      expect(router.currentRoute.value.fullPath).toBe('/trips/42/my-items/baggage'),
+      expect(router.currentRoute.value.fullPath).toBe('/trips/tokyoTrip_42/my-items/baggage'),
     )
   })
 
@@ -313,10 +313,10 @@ describe('내 짐 · 내 가방 칸', () => {
     const link = bagCard(wrapper)
       .findAll('a')
       .find((a) => a.text() === '허용량 넣기')
-    expect(link?.attributes('href')).toBe('/trips/42/my-items/baggage')
+    expect(link?.attributes('href')).toBe('/trips/tokyoTrip_42/my-items/baggage')
     await link!.trigger('click')
     await vi.waitFor(() =>
-      expect(router.currentRoute.value.fullPath).toBe('/trips/42/my-items/baggage'),
+      expect(router.currentRoute.value.fullPath).toBe('/trips/tokyoTrip_42/my-items/baggage'),
     )
   })
 })

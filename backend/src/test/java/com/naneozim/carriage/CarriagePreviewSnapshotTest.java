@@ -1,5 +1,6 @@
 package com.naneozim.carriage;
 
+import static com.naneozim.support.TripFixtures.publicId;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.doAnswer;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -46,7 +47,7 @@ class CarriagePreviewSnapshotTest {
                       () -> {
                         try {
                           mvc.perform(
-                                  put("/trips/{t}/me/baggage", trip)
+                                  put("/trips/{t}/me/baggage", publicId(trip))
                                       .cookie(otherDevice)
                                       .with(csrf())
                                       .contentType(MediaType.APPLICATION_JSON)
@@ -64,7 +65,7 @@ class CarriagePreviewSnapshotTest {
 
     // 목록을 읽은 시점에는 항공편이 있었으니 판정이 있다
     mvc.perform(
-            get("/trips/{t}/me/carriage-preview", trip)
+            get("/trips/{t}/me/carriage-preview", publicId(trip))
                 .cookie(haram)
                 .param("name", "보조배터리")
                 .param("quantity", "1"))

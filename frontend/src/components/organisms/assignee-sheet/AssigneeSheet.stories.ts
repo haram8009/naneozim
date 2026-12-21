@@ -3,7 +3,7 @@ import { mockTripHome } from '@/mocks/handlers'
 import { assigneeOptions } from '@/utils/assignee'
 import AssigneeSheet from './AssigneeSheet.vue'
 
-const home = mockTripHome(42)
+const home = mockTripHome('tokyoTrip_42')
 
 const meta = {
   title: 'Organisms/AssigneeSheet',

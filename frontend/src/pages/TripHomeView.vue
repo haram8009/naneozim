@@ -39,7 +39,7 @@ type Item = components['schemas']['ItemResponse']
 const route = useRoute()
 const toast = useToastStore()
 const handleError = useTripErrorHandler()
-const tripId = computed(() => Number(route.params.tripId))
+const tripId = computed(() => String(route.params.tripId))
 const { home, reload } = useTripHome(tripId, { recordVisit: true, poll: true })
 const { shown, toggle } = useItemCheck(tripId, reload)
 const newHostId = useNewHost(home)

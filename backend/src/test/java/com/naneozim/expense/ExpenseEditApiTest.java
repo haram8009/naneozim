@@ -1,6 +1,7 @@
 package com.naneozim.expense;
 
 import static com.naneozim.expense.ExpenseCreateApiTest.body;
+import static com.naneozim.support.TripFixtures.publicId;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -133,7 +134,7 @@ class ExpenseEditApiTest {
                 () -> {
                   start.await();
                   return mvc.perform(
-                          patch("/trips/{t}/expenses/{id}", trip, id)
+                          patch("/trips/{t}/expenses/{id}", publicId(trip), id)
                               .cookie(login)
                               .with(csrf())
                               .contentType(MediaType.APPLICATION_JSON)
@@ -211,7 +212,7 @@ class ExpenseEditApiTest {
         .andExpect(jsonPath("$.shareMemberIds.length()").value(4));
 
     // 준호가 9만 원을 냈고 4명이 22,500원씩 나눈다
-    mvc.perform(get("/trips/{t}/expenses", trip).cookie(Sessions.login(mvc, kakaoHaram)))
+    mvc.perform(get("/trips/{t}/expenses", publicId(trip)).cookie(Sessions.login(mvc, kakaoHaram)))
         .andExpect(status().isOk())
         .andExpect(
             jsonPath("$.settlement.members[?(@.memberId == " + junho + ")].balanceWon")
@@ -347,7 +348,7 @@ class ExpenseEditApiTest {
     fixtures.member(other, fixtures.user(kakaoOther), "남", null);
 
     mvc.perform(
-            patch("/trips/{t}/expenses/{id}", other, id)
+            patch("/trips/{t}/expenses/{id}", publicId(other), id)
                 .cookie(Sessions.login(mvc, kakaoOther))
                 .with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
@@ -357,10 +358,10 @@ class ExpenseEditApiTest {
     remove(kakaoOther, id)
         .andExpect(status().isNotFound())
         .andExpect(jsonPath("$.code").value("TRIP_NOT_FOUND"));
-    mvc.perform(delete("/trips/{t}/expenses/{id}", trip, id).with(csrf()))
+    mvc.perform(delete("/trips/{t}/expenses/{id}", publicId(trip), id).with(csrf()))
         .andExpect(status().isUnauthorized());
     mvc.perform(
-            patch("/trips/{t}/expenses/{id}", trip, id)
+            patch("/trips/{t}/expenses/{id}", publicId(trip), id)
                 .with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"version\":0,\"amountWon\":1}"))
@@ -371,7 +372,7 @@ class ExpenseEditApiTest {
   private long create(long kakaoUserId, String body) throws Exception {
     String json =
         mvc.perform(
-                post("/trips/{t}/expenses", trip)
+                post("/trips/{t}/expenses", publicId(trip))
                     .cookie(Sessions.login(mvc, kakaoUserId))
                     .with(csrf())
                     .header("Idempotency-Key", UUID.randomUUID().toString())
@@ -386,7 +387,7 @@ class ExpenseEditApiTest {
 
   private ResultActions update(long kakaoUserId, long id, String body) throws Exception {
     return mvc.perform(
-        patch("/trips/{t}/expenses/{id}", trip, id)
+        patch("/trips/{t}/expenses/{id}", publicId(trip), id)
             .cookie(Sessions.login(mvc, kakaoUserId))
             .with(csrf())
             .contentType(MediaType.APPLICATION_JSON)
@@ -395,7 +396,7 @@ class ExpenseEditApiTest {
 
   private ResultActions remove(long kakaoUserId, long id) throws Exception {
     return mvc.perform(
-        delete("/trips/{t}/expenses/{id}", trip, id)
+        delete("/trips/{t}/expenses/{id}", publicId(trip), id)
             .cookie(Sessions.login(mvc, kakaoUserId))
             .with(csrf()));
   }
@@ -404,7 +405,7 @@ class ExpenseEditApiTest {
       throws Exception {
     start.await();
     return mvc.perform(
-            patch("/trips/{t}/expenses/{id}", trip, id)
+            patch("/trips/{t}/expenses/{id}", publicId(trip), id)
                 .cookie(login)
                 .with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)

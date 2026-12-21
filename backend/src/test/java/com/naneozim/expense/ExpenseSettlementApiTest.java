@@ -1,6 +1,7 @@
 package com.naneozim.expense;
 
 import static com.naneozim.expense.ExpenseCreateApiTest.body;
+import static com.naneozim.support.TripFixtures.publicId;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -95,7 +96,7 @@ class ExpenseSettlementApiTest {
 
   private void create(long kakaoUserId, String body) throws Exception {
     mvc.perform(
-            post("/trips/{t}/expenses", trip)
+            post("/trips/{t}/expenses", publicId(trip))
                 .cookie(Sessions.login(mvc, kakaoUserId))
                 .with(csrf())
                 .header("Idempotency-Key", UUID.randomUUID().toString())
@@ -105,6 +106,7 @@ class ExpenseSettlementApiTest {
   }
 
   private ResultActions list(long kakaoUserId) throws Exception {
-    return mvc.perform(get("/trips/{t}/expenses", trip).cookie(Sessions.login(mvc, kakaoUserId)));
+    return mvc.perform(
+        get("/trips/{t}/expenses", publicId(trip)).cookie(Sessions.login(mvc, kakaoUserId)));
   }
 }

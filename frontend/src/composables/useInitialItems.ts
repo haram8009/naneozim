@@ -11,7 +11,7 @@ type SuggestedItem = components['schemas']['SuggestedItem']
  * 닫으면 아무것도 보내지 않는다. 고르면 그 짐만 개인 짐이 된다(api.md 처음 짐 고르기).
  * 목적지는 시트의 칸 이름에 쓴다. 홈은 자기 응답의 목적지를 넘기고, 넘기지 않으면 고를 짐이 있을 때만 방을 불러 알아낸다.
  */
-export function useInitialItems(tripId: Ref<number>, destination?: () => string | undefined) {
+export function useInitialItems(tripId: Ref<string>, destination?: () => string | undefined) {
   const items = ref<SuggestedItem[]>([])
   const tripDestination = ref<string>()
   const open = ref(false)

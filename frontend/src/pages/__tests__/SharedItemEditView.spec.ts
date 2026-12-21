@@ -22,7 +22,7 @@ vi.mock('@/router/goToLogin', () => ({ goToLogin: vi.fn<(path: string) => void>(
 let wrapper: VueWrapper | undefined
 afterEach(() => wrapper?.unmount())
 
-async function open(path = '/trips/42/shared-items/4') {
+async function open(path = '/trips/tokyoTrip_42/shared-items/4') {
   const router = createAppRouter(createMemoryHistory())
   wrapper = mount(App, { global: { plugins: [createPinia(), router] }, attachTo: document.body })
   await router.push(path)
@@ -32,7 +32,7 @@ async function open(path = '/trips/42/shared-items/4') {
 }
 
 function homeIs(change: (home: TripHomeResponse) => void) {
-  const home: TripHomeResponse = mockTripHome(42)
+  const home: TripHomeResponse = mockTripHome('tokyoTrip_42')
   change(home)
   server.use(http.get('*/api/trips/:tripId', () => HttpResponse.json(home)))
 }
@@ -71,7 +71,7 @@ function capturePatch() {
   server.use(
     http.patch('*/api/trips/:tripId/items/:itemId', async ({ request }) => {
       bodies.push((await request.json()) as UpdateItemRequest)
-      return HttpResponse.json(mockTripHome(42).sharedItems[3]!)
+      return HttpResponse.json(mockTripHome('tokyoTrip_42').sharedItems[3]!)
     }),
   )
   return bodies
@@ -85,7 +85,7 @@ function patchFails(status: number, body: object) {
 
 describe('공용 짐 수정', () => {
   it('예상 무게인 공용 짐은 무게 칸에 예상을 붙이고, 무게를 고치면 뗀다(1122:7344)', async () => {
-    const { wrapper } = await open('/trips/42/shared-items/1')
+    const { wrapper } = await open('/trips/tokyoTrip_42/shared-items/1')
     expect(field(wrapper, '무게 kg').element.value).toBe('0.4')
     expect(wrapper.text()).toContain('예상')
     await field(wrapper, '무게 kg').setValue('0.5')
@@ -93,7 +93,7 @@ describe('공용 짐 수정', () => {
   })
 
   it('예상 무게인 공용 짐을 열고 미리보기가 와도 무게와 예상을 그대로 둔다(가짜 응답이 홈과 같은 예상 무게)', async () => {
-    const { wrapper } = await open('/trips/42/shared-items/1')
+    const { wrapper } = await open('/trips/tokyoTrip_42/shared-items/1')
     await new Promise((resolve) => setTimeout(resolve, PREVIEW_DELAY_MS + 50))
     await flushPromises()
     expect(field(wrapper, '무게 kg').element.value).toBe('0.4')
@@ -108,7 +108,7 @@ describe('공용 짐 수정', () => {
 
   it('예상 무게인 공용 짐의 이름을 바꾸면 새 예상 무게로 채우고 무게는 보내지 않는다', async () => {
     const bodies = capturePatch()
-    const { wrapper } = await open('/trips/42/shared-items/1')
+    const { wrapper } = await open('/trips/tokyoTrip_42/shared-items/1')
     await field(wrapper, '무엇을 가져가나요?').setValue('카메라')
     await vi.waitFor(() => expect(field(wrapper, '무게 kg').element.value).toBe('0.5'))
     expect(wrapper.text()).toContain('예상')
@@ -118,13 +118,13 @@ describe('공용 짐 수정', () => {
   })
 
   it('홈의 공용 짐 줄을 누르면 그 짐으로 채운 공용 짐 수정이 열린다', async () => {
-    const { router, wrapper } = await open('/trips/42')
+    const { router, wrapper } = await open('/trips/tokyoTrip_42')
     await wrapper
       .findAll('a')
       .find((a) => a.text().includes('헤어드라이어'))!
       .trigger('click')
     await vi.waitFor(() =>
-      expect(router.currentRoute.value.fullPath).toBe('/trips/42/shared-items/4'),
+      expect(router.currentRoute.value.fullPath).toBe('/trips/tokyoTrip_42/shared-items/4'),
     )
     await flushPromises()
     expect(wrapper.get('h1').text()).toBe('공용 짐 수정')
@@ -141,7 +141,7 @@ describe('공용 짐 수정', () => {
     await button(wrapper, '저장하기')!.trigger('click')
     await flushPromises()
     expect(bodies).toEqual([{ version: 0, name: '드라이기', location: 'CHECKED' }])
-    expect(router.currentRoute.value.fullPath).toBe('/trips/42')
+    expect(router.currentRoute.value.fullPath).toBe('/trips/tokyoTrip_42')
   })
 
   it('바꾼 것이 없으면 보내지 않고 홈으로 돌아간다', async () => {
@@ -150,7 +150,7 @@ describe('공용 짐 수정', () => {
     await button(wrapper, '저장하기')!.trigger('click')
     await flushPromises()
     expect(bodies).toEqual([])
-    expect(router.currentRoute.value.fullPath).toBe('/trips/42')
+    expect(router.currentRoute.value.fullPath).toBe('/trips/tokyoTrip_42')
   })
 
   it('저장하는 동안 저장하기를 잠근다', async () => {
@@ -168,7 +168,11 @@ describe('공용 짐 수정', () => {
   })
 
   it('다른 멤버가 먼저 고쳤으면 토스트를 띄우고 최신 값으로 다시 채운다', async () => {
-    const latest: Item = { ...mockTripHome(42).sharedItems[3]!, name: '고데기', version: 3 }
+    const latest: Item = {
+      ...mockTripHome('tokyoTrip_42').sharedItems[3]!,
+      name: '고데기',
+      version: 3,
+    }
     patchFails(409, {
       code: 'ITEM_VERSION_CONFLICT',
       message: '다른 멤버가 먼저 바꿨어요.',
@@ -180,7 +184,7 @@ describe('공용 짐 수정', () => {
     await flushPromises()
     expect(wrapper.get('[role="status"]').text()).toBe('다른 멤버가 먼저 바꿨어요.')
     expect(field(wrapper, '무엇을 가져가나요?').element.value).toBe('고데기')
-    expect(router.currentRoute.value.fullPath).toBe('/trips/42/shared-items/4')
+    expect(router.currentRoute.value.fullPath).toBe('/trips/tokyoTrip_42/shared-items/4')
   })
 
   it('그사이 지워진 짐이면 토스트를 띄우고 홈으로 돌아간다', async () => {
@@ -190,7 +194,7 @@ describe('공용 짐 수정', () => {
     await button(wrapper, '저장하기')!.trigger('click')
     await flushPromises()
     expect(wrapper.get('[role="status"]').text()).toBe('짐을 찾을 수 없어요.')
-    expect(router.currentRoute.value.fullPath).toBe('/trips/42')
+    expect(router.currentRoute.value.fullPath).toBe('/trips/tokyoTrip_42')
   })
 
   it('로그인이 끊겼으면 이 화면으로 돌아오게 로그인으로 보낸다', async () => {
@@ -199,21 +203,21 @@ describe('공용 짐 수정', () => {
     await field(wrapper, '무엇을 가져가나요?').setValue('드라이기')
     await button(wrapper, '저장하기')!.trigger('click')
     await flushPromises()
-    expect(goToLogin).toHaveBeenCalledWith('/trips/42/shared-items/4')
+    expect(goToLogin).toHaveBeenCalledWith('/trips/tokyoTrip_42/shared-items/4')
   })
 
   it('홈에 없는 짐 주소로 열면 토스트를 띄우고 홈으로 보낸다', async () => {
-    const { router, wrapper } = await open('/trips/42/shared-items/999')
+    const { router, wrapper } = await open('/trips/tokyoTrip_42/shared-items/999')
     expect(wrapper.get('[role="status"]').text()).toBe('짐을 찾을 수 없어요.')
-    expect(router.currentRoute.value.fullPath).toBe('/trips/42')
+    expect(router.currentRoute.value.fullPath).toBe('/trips/tokyoTrip_42')
   })
 })
 
 describe('내 짐에서 연 공용 짐 수정', () => {
-  const fromMyItems = '/trips/42/shared-items/3?from=my-items'
+  const fromMyItems = '/trips/tokyoTrip_42/shared-items/3?from=my-items'
 
   it('내 짐의 공용 짐 줄을 누르면 공용 짐 수정이 열린다', async () => {
-    const { router, wrapper } = await open('/trips/42/my-items')
+    const { router, wrapper } = await open('/trips/tokyoTrip_42/my-items')
     await wrapper
       .findAll('a')
       .find((a) => a.text().includes('110V 어댑터'))!
@@ -229,12 +233,14 @@ describe('내 짐에서 연 공용 짐 수정', () => {
     await field(wrapper, '무엇을 가져가나요?').setValue('돼지코')
     await button(wrapper, '저장하기')!.trigger('click')
     await flushPromises()
-    expect(router.currentRoute.value.fullPath).toBe('/trips/42/my-items')
+    expect(router.currentRoute.value.fullPath).toBe('/trips/tokyoTrip_42/my-items')
   })
 
   it('뒤로는 내 짐으로 간다', async () => {
     const { wrapper } = await open(fromMyItems)
-    expect(wrapper.get('a[aria-label="뒤로"]').attributes('href')).toBe('/trips/42/my-items')
+    expect(wrapper.get('a[aria-label="뒤로"]').attributes('href')).toBe(
+      '/trips/tokyoTrip_42/my-items',
+    )
   })
 
   it('지우면 내 짐으로 돌아간다', async () => {
@@ -242,7 +248,7 @@ describe('내 짐에서 연 공용 짐 수정', () => {
     await button(wrapper, '공용 짐 삭제')!.trigger('click')
     await button(wrapper, '지우기')!.trigger('click')
     await flushPromises()
-    expect(router.currentRoute.value.fullPath).toBe('/trips/42/my-items')
+    expect(router.currentRoute.value.fullPath).toBe('/trips/tokyoTrip_42/my-items')
   })
 
   it('저장하는 사이 지워진 짐이면 토스트를 띄우고 내 짐으로 돌아간다', async () => {
@@ -252,13 +258,13 @@ describe('내 짐에서 연 공용 짐 수정', () => {
     await button(wrapper, '저장하기')!.trigger('click')
     await flushPromises()
     expect(wrapper.get('[role="status"]').text()).toBe('짐을 찾을 수 없어요.')
-    expect(router.currentRoute.value.fullPath).toBe('/trips/42/my-items')
+    expect(router.currentRoute.value.fullPath).toBe('/trips/tokyoTrip_42/my-items')
   })
 
   it('짐을 찾을 수 없으면 토스트를 띄우고 내 짐으로 돌아간다', async () => {
-    const { router, wrapper } = await open('/trips/42/shared-items/999?from=my-items')
+    const { router, wrapper } = await open('/trips/tokyoTrip_42/shared-items/999?from=my-items')
     expect(wrapper.get('[role="status"]').text()).toBe('짐을 찾을 수 없어요.')
-    expect(router.currentRoute.value.fullPath).toBe('/trips/42/my-items')
+    expect(router.currentRoute.value.fullPath).toBe('/trips/tokyoTrip_42/my-items')
   })
 })
 
@@ -323,11 +329,11 @@ describe('공용 짐 삭제', () => {
     await button(wrapper, '지우기')!.trigger('click')
     await flushPromises()
     expect(deleted).toEqual(['4'])
-    expect(router.currentRoute.value.fullPath).toBe('/trips/42')
+    expect(router.currentRoute.value.fullPath).toBe('/trips/tokyoTrip_42')
   })
 
   it('가져갈 사람이 없으면 담당자를 말하지 않는다', async () => {
-    const { wrapper } = await open('/trips/42/shared-items/1')
+    const { wrapper } = await open('/trips/tokyoTrip_42/shared-items/1')
     await button(wrapper, '공용 짐 삭제')!.trigger('click')
     const text = wrapper.get('[role="dialog"]').text()
     expect(text).toContain('모두의 목록에서 사라져요.')
@@ -358,7 +364,7 @@ describe('공용 짐 삭제', () => {
     await flushPromises()
     expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
     expect(wrapper.get('[role="status"]').text()).toBe('짐을 찾을 수 없어요.')
-    expect(router.currentRoute.value.fullPath).toBe('/trips/42')
+    expect(router.currentRoute.value.fullPath).toBe('/trips/tokyoTrip_42')
   })
 
   it('지울 수 없는 짐이면 서버 문구를 토스트로 띄우고 시트를 닫는다', async () => {
@@ -374,7 +380,7 @@ describe('공용 짐 삭제', () => {
     await flushPromises()
     expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
     expect(wrapper.get('[role="status"]').text()).toBe(message)
-    expect(router.currentRoute.value.fullPath).toBe('/trips/42/shared-items/4')
+    expect(router.currentRoute.value.fullPath).toBe('/trips/tokyoTrip_42/shared-items/4')
   })
 })
 
@@ -431,7 +437,7 @@ describe('공용 짐 수정 · 준비 방법', () => {
     await button(wrapper, '저장하기')!.trigger('click')
     await flushPromises()
     expect(bodies).toEqual([{ version: 0, needsPurchase: true }])
-    expect(router.currentRoute.value.fullPath).toBe('/trips/42')
+    expect(router.currentRoute.value.fullPath).toBe('/trips/tokyoTrip_42')
   })
 
   it('NT62 표시를 해제해 저장하면 false를 보낸다', async () => {
@@ -461,7 +467,7 @@ describe('공용 짐 수정 · 준비 방법', () => {
     )
     expect(wrapper.text()).toContain('시온 님이 30,000원에 샀어요.')
     expect(radio(wrapper, '새로 사야 해요').element.checked).toBe(true)
-    expect(router.currentRoute.value.fullPath).toBe('/trips/42/shared-items/4')
+    expect(router.currentRoute.value.fullPath).toBe('/trips/tokyoTrip_42/shared-items/4')
   })
   it('NT63 다시 불러 지출 있음으로 바꿀 때 그사이 바뀐 다른 칸도 최신 값으로 채워 덮어쓰지 않는다', async () => {
     patchFails(409, {
@@ -529,7 +535,7 @@ describe('공용 짐 수정 · 준비 방법', () => {
     await button(wrapper, '저장하기')!.trigger('click')
     await flushPromises()
     expect(wrapper.get('[role="status"]').text()).toBe('짐을 찾을 수 없어요.')
-    expect(router.currentRoute.value.fullPath).toBe('/trips/42')
+    expect(router.currentRoute.value.fullPath).toBe('/trips/tokyoTrip_42')
   })
 })
 
@@ -638,7 +644,7 @@ describe('공용 짐 수정 · 구매 지출 있음', () => {
       ),
     )
     await open()
-    expect(goToLogin).toHaveBeenCalledWith('/trips/42/shared-items/4')
+    expect(goToLogin).toHaveBeenCalledWith('/trips/tokyoTrip_42/shared-items/4')
   })
 
   it('다른 멤버에게는 경비에서 지출 보기를 두지 않는다', async () => {
@@ -651,7 +657,7 @@ describe('공용 짐 수정 · 구매 지출 있음', () => {
     purchased(true)
     const { wrapper } = await open()
     const link = wrapper.findAll('a').find((a) => a.text().includes('경비에서 지출 보기'))!
-    expect(link.attributes('href')).toBe('/trips/42/expenses?expense=9')
+    expect(link.attributes('href')).toBe('/trips/tokyoTrip_42/expenses?expense=9')
   })
 
   it('다른 멤버에게는 지우면 바꿀 수 있다는 줄을 두지 않는다', async () => {
@@ -673,21 +679,21 @@ describe('#149 공용 짐 편집 대상 전환', () => {
     )
     const { router, wrapper } = await open()
     await button(wrapper, '공용 짐 삭제')!.trigger('click')
-    await router.push('/trips/42/shared-items/3')
+    await router.push('/trips/tokyoTrip_42/shared-items/3')
     await flushPromises()
 
     expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
     await button(wrapper, '공용 짐 삭제')!.trigger('click')
     await button(wrapper, '지우기')!.trigger('click')
     await flushPromises()
-    expect(paths).toEqual(['/api/trips/42/items/3'])
+    expect(paths).toEqual(['/api/trips/tokyoTrip_42/items/3'])
   })
 
   it('다른 방으로 이동한 뒤 이전 삭제에 성공해도 현재 편집 화면에 남는다', async () => {
     const requested = deferred()
     const respond = deferred()
     server.use(
-      http.delete('*/api/trips/42/items/4', async () => {
+      http.delete('*/api/trips/tokyoTrip_42/items/4', async () => {
         requested.resolve()
         await respond.promise
         return new HttpResponse(null, { status: 204 })
@@ -697,20 +703,20 @@ describe('#149 공용 짐 편집 대상 전환', () => {
     await button(wrapper, '공용 짐 삭제')!.trigger('click')
     await button(wrapper, '지우기')!.trigger('click')
     await requested.promise
-    await router.push('/trips/43/shared-items/3')
+    await router.push('/trips/osakaTrip_43/shared-items/3')
     await flushPromises()
 
     respond.resolve()
     await flushPromises()
 
-    expect(router.currentRoute.value.fullPath).toBe('/trips/43/shared-items/3')
+    expect(router.currentRoute.value.fullPath).toBe('/trips/osakaTrip_43/shared-items/3')
     expect(field(wrapper, '무엇을 가져가나요?').element.value).toBe('110V 어댑터')
   })
 
   it('같은 짐에서 돌아갈 목록 쿼리만 바꾸면 작성 중인 이름을 유지한다', async () => {
     const { router, wrapper } = await open()
     await field(wrapper, '무엇을 가져가나요?').setValue('작성 중인 이름')
-    await router.push('/trips/42/shared-items/4?from=my-items')
+    await router.push('/trips/tokyoTrip_42/shared-items/4?from=my-items')
     await flushPromises()
 
     expect(field(wrapper, '무엇을 가져가나요?').element.value).toBe('작성 중인 이름')
@@ -720,7 +726,7 @@ describe('#149 공용 짐 편집 대상 전환', () => {
     const bodies = capturePatch()
     const { router, wrapper } = await open()
     await field(wrapper, '무엇을 가져가나요?').setValue('작성 중인 이름')
-    await router.push('/trips/42/shared-items/4/?from=my-items')
+    await router.push('/trips/tokyoTrip_42/shared-items/4/?from=my-items')
     await button(wrapper, '저장하기')!.trigger('click')
     await flushPromises()
 
@@ -732,8 +738,8 @@ describe('#149 공용 짐 편집 대상 전환', () => {
     const respond = deferred()
     let first = true
     server.use(
-      http.get('*/api/trips/42', async () => {
-        if (!first) return HttpResponse.json(mockTripHome(42))
+      http.get('*/api/trips/tokyoTrip_42', async () => {
+        if (!first) return HttpResponse.json(mockTripHome('tokyoTrip_42'))
         first = false
         requested.resolve()
         await respond.promise
@@ -745,13 +751,13 @@ describe('#149 공용 짐 편집 대상 전환', () => {
     )
     const { router, wrapper } = await open()
     await requested.promise
-    await router.push('/trips/42/shared-items/3')
+    await router.push('/trips/tokyoTrip_42/shared-items/3')
     await flushPromises()
 
     respond.resolve()
     await flushPromises()
 
-    expect(router.currentRoute.value.fullPath).toBe('/trips/42/shared-items/3')
+    expect(router.currentRoute.value.fullPath).toBe('/trips/tokyoTrip_42/shared-items/3')
     expect(field(wrapper, '무엇을 가져가나요?').element.value).toBe('110V 어댑터')
     expect(wrapper.get('[role="status"]').text()).toBe('')
   })
@@ -775,7 +781,7 @@ describe('공용 짐 수정 · 누가 가져갈까요?', () => {
     await button(wrapper, '저장하기')!.trigger('click')
     await flushPromises()
     expect(bodies).toEqual([{ version: 0, assigneeMemberId: 3 }])
-    expect(router.currentRoute.value.fullPath).toBe('/trips/42')
+    expect(router.currentRoute.value.fullPath).toBe('/trips/tokyoTrip_42')
   })
 
   it('아직 미정을 고르고 저장하면 묻지 않고 담당을 비운다', async () => {
@@ -786,7 +792,7 @@ describe('공용 짐 수정 · 누가 가져갈까요?', () => {
     await flushPromises()
     expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
     expect(bodies).toEqual([{ version: 0, assigneeMemberId: null }])
-    expect(router.currentRoute.value.fullPath).toBe('/trips/42')
+    expect(router.currentRoute.value.fullPath).toBe('/trips/tokyoTrip_42')
   })
 
   it('다른 사람을 골랐다가 지금 담당자로 되돌리면 담당자를 보내지 않는다', async () => {
@@ -811,7 +817,11 @@ describe('공용 짐 수정 · 누가 가져갈까요?', () => {
   })
 
   it('다른 멤버가 먼저 담당자를 바꿨으면 최신 담당자로 다시 고른다', async () => {
-    const latest: Item = { ...mockTripHome(42).sharedItems[3]!, assigneeMemberId: 4, version: 2 }
+    const latest: Item = {
+      ...mockTripHome('tokyoTrip_42').sharedItems[3]!,
+      assigneeMemberId: 4,
+      version: 2,
+    }
     patchFails(409, {
       code: 'ITEM_VERSION_CONFLICT',
       message: '다른 멤버가 먼저 바꿨어요.',
@@ -848,7 +858,7 @@ describe('공용 짐 삭제 · 구매 지출 있음', () => {
     await button(wrapper, '짐과 지출 지우기')!.trigger('click')
     await flushPromises()
     expect(deleted).toEqual(['4'])
-    expect(router.currentRoute.value.fullPath).toBe('/trips/42')
+    expect(router.currentRoute.value.fullPath).toBe('/trips/tokyoTrip_42')
   })
 
   it('등록한 사람을 불러오지 못하면 시트에 이름 없이 알린다', async () => {
@@ -1058,7 +1068,11 @@ describe('공용 짐 수정 · 샀어요', () => {
   })
 
   it('NT64 그사이 짐이 바뀌었으면 토스트를 띄우고 최신 짐으로 채운 뒤 최신 version으로 다시 보낸다', async () => {
-    const latest: Item = { ...mockTripHome(42).sharedItems[3]!, name: '고데기', version: 5 }
+    const latest: Item = {
+      ...mockTripHome('tokyoTrip_42').sharedItems[3]!,
+      name: '고데기',
+      version: 5,
+    }
     const sent = captureExpense([
       () =>
         HttpResponse.json(
@@ -1149,7 +1163,7 @@ describe('공용 짐 수정 · 샀어요', () => {
 
   it('짐 충돌의 최신 짐에 이미 구매 지출이 있으면 시트를 닫는다', async () => {
     const latest: Item = {
-      ...mockTripHome(42).sharedItems[3]!,
+      ...mockTripHome('tokyoTrip_42').sharedItems[3]!,
       version: 5,
       needsPurchase: true,
       purchaseExpense: {
@@ -1220,7 +1234,7 @@ describe('공용 짐 수정 · 샀어요', () => {
     await button(wrapper, '지출 등록')!.trigger('click')
     await flushPromises()
     expect(wrapper.get('[role="status"]').text()).toBe('짐을 찾을 수 없어요.')
-    expect(router.currentRoute.value.fullPath).toBe('/trips/42')
+    expect(router.currentRoute.value.fullPath).toBe('/trips/tokyoTrip_42')
   })
 
   it('서버가 입력을 거부하면 서버 문구를 띄우고 시트를 둔다', async () => {
@@ -1254,6 +1268,6 @@ describe('공용 짐 수정 · 샀어요', () => {
     await enterAmount(wrapper, '20000')
     await button(wrapper, '지출 등록')!.trigger('click')
     await flushPromises()
-    expect(goToLogin).toHaveBeenCalledWith('/trips/42/shared-items/4')
+    expect(goToLogin).toHaveBeenCalledWith('/trips/tokyoTrip_42/shared-items/4')
   })
 })

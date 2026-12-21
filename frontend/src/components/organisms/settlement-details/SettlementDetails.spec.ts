@@ -4,7 +4,7 @@ import SettlementDetails from '@/components/organisms/settlement-details/Settlem
 import { mockTripHome } from '@/mocks/handlers'
 import { mockSettlement } from '@/mocks/settlement'
 
-const members = mockTripHome(42).members
+const members = mockTripHome('tokyoTrip_42').members
 
 function mountDetails() {
   return mount(SettlementDetails, {

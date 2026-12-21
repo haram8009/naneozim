@@ -22,7 +22,7 @@ afterEach(() => {
   vi.mocked(goToLogin).mockClear()
 })
 
-async function open(path = '/trips/42/expenses') {
+async function open(path = '/trips/tokyoTrip_42/expenses') {
   const router = createAppRouter(createMemoryHistory())
   wrapper = mount(App, { global: { plugins: [createPinia(), router] }, attachTo: document.body })
   await router.push(path)
@@ -113,7 +113,7 @@ describe('경비', () => {
 
   it('다시 부른 경비에 새 멤버가 있으면 경비 응답의 이름으로 보이고 홈은 다시 부르지 않는다', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
-    const calls = homeIs(mockTripHome(42))
+    const calls = homeIs(mockTripHome('tokyoTrip_42'))
     const base = mockExpenses()
     expensesAre(base, {
       ...base,
@@ -167,7 +167,7 @@ describe('경비', () => {
       ),
     )
     await open()
-    expect(goToLogin).toHaveBeenCalledWith('/trips/42/expenses')
+    expect(goToLogin).toHaveBeenCalledWith('/trips/tokyoTrip_42/expenses')
   })
 
   it('홈을 처음 불러오다 실패하면 다음 차례에 홈부터 다시 불러 목록을 보인다', async () => {
@@ -180,7 +180,7 @@ describe('경비', () => {
               { code: 'INTERNAL_ERROR', message: '잠시 뒤 다시 시도해 주세요.' } as ErrorResponse,
               { status: 500 },
             )
-          : HttpResponse.json(mockTripHome(42)),
+          : HttpResponse.json(mockTripHome('tokyoTrip_42')),
       ),
     )
     const w = (await open()).wrapper

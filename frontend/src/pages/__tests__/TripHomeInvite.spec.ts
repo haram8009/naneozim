@@ -37,7 +37,7 @@ afterEach(() => {
   Reflect.deleteProperty(navigator, 'clipboard')
 })
 
-async function open(path = '/trips/7') {
+async function open(path = '/trips/newTrip_0007') {
   router = createAppRouter(createMemoryHistory())
   wrapper = mount(App, { global: { plugins: [createPinia(), router] }, attachTo: document.body })
   await router.push(path)
@@ -49,7 +49,7 @@ async function open(path = '/trips/7') {
 function aloneHome() {
   server.use(
     http.get('*/api/trips/:tripId', ({ params }) => {
-      const home = mockTripHome(Number(params.tripId))
+      const home = mockTripHome(String(params.tripId))
       return HttpResponse.json({ ...home, members: home.members.slice(0, 1) })
     }),
   )
@@ -144,7 +144,7 @@ describe('여행방 홈 초대', () => {
     const w = await open()
     await button(w, '초대')!.trigger('click')
     await flushPromises()
-    expect(goToLogin).toHaveBeenCalledWith('/trips/7')
+    expect(goToLogin).toHaveBeenCalledWith('/trips/newTrip_0007')
     expect(writeText).not.toHaveBeenCalled()
   })
 

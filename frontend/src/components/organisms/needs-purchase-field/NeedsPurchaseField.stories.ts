@@ -41,7 +41,7 @@ export const 지출있음등록자: Story = {
       amountWon: 30000,
       canDelete: true,
     },
-    expenseTo: { name: 'expenses', params: { tripId: 42 }, query: { expense: 9 } },
+    expenseTo: { name: 'expenses', params: { tripId: 'tokyoTrip_42' }, query: { expense: 9 } },
   },
 }
 

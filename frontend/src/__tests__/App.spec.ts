@@ -32,9 +32,9 @@ function meResponds(body: components['schemas']['MeResponse'] | ErrorResponse, s
 
 describe('사이트 진입', () => {
   it('NT75 마지막으로 연 방이 있으면 그 방 홈을 연다', async () => {
-    meResponds({ lastTripId: 42 })
+    meResponds({ lastTripId: 'tokyoTrip_42' })
     const { router } = await open('/')
-    expect(router.currentRoute.value.fullPath).toBe('/trips/42')
+    expect(router.currentRoute.value.fullPath).toBe('/trips/tokyoTrip_42')
   })
 
   it('NT75 참여한 방이 없으면 여행방 만들기 처음 화면을 연다', async () => {
@@ -71,9 +71,9 @@ describe('사이트 진입', () => {
   })
 
   it('NT81 로그인 실패로 돌아왔어도 이미 로그인돼 있으면 마지막 방 홈을 열고 토스트를 띄운다', async () => {
-    meResponds({ lastTripId: 42 })
+    meResponds({ lastTripId: 'tokyoTrip_42' })
     const { router, wrapper } = await open('/?loginError')
-    expect(router.currentRoute.value.fullPath).toBe('/trips/42')
+    expect(router.currentRoute.value.fullPath).toBe('/trips/tokyoTrip_42')
     expect(wrapper.get('[role="status"]').text()).toBe(
       '카카오 로그인에 실패했어요. 다시 시도해 주세요.',
     )
@@ -101,11 +101,28 @@ describe('사이트 진입', () => {
   })
 
   it('없는 주소로 들어와도 마지막으로 연 방이 있으면 그 방 홈을 열고 토스트를 띄운다', async () => {
-    meResponds({ lastTripId: 42 })
+    meResponds({ lastTripId: 'tokyoTrip_42' })
     const { router, wrapper } = await open('/abc')
-    expect(router.currentRoute.value.fullPath).toBe('/trips/42')
+    expect(router.currentRoute.value.fullPath).toBe('/trips/tokyoTrip_42')
     expect(wrapper.get('[role="status"]').text()).toBe('열 수 없는 주소예요.')
   })
+
+  it.each(['/trips/37', '/trips/37/my-items', '/trips/37/my-items/3'])(
+    '옛 숫자 주소(%s)는 방을 부르지 않고 없는 주소처럼 토스트를 띄우고 마지막 방 홈을 연다',
+    async (path) => {
+      meResponds({ lastTripId: 'tokyoTrip_42' })
+      const tripRequests: string[] = []
+      server.events.on('request:start', ({ request }) => {
+        if (new URL(request.url).pathname.startsWith('/api/trips/37'))
+          tripRequests.push(request.url)
+      })
+      const { router, wrapper } = await open(path)
+      server.events.removeAllListeners('request:start')
+      expect(router.currentRoute.value.fullPath).toBe('/trips/tokyoTrip_42')
+      expect(wrapper.get('[role="status"]').text()).toBe('열 수 없는 주소예요.')
+      expect(tripRequests).toEqual([])
+    },
+  )
 
   it('내 정보를 기다리는 동안 흰 화면 대신 로고를 보이고, 응답이 오면 보낼 곳을 연다', async () => {
     const gate = deferred()

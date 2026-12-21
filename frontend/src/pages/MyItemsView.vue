@@ -51,7 +51,7 @@ const groups: { category: Category; label: string }[] = [
  * 옮기면 이 기기에서는 다시 띄우지 않는다(log 12/07, fe_log 12/14). 상자를 누르면 체크한다(S8).
  */
 const route = useRoute()
-const tripId = computed(() => Number(route.params.tripId))
+const tripId = computed(() => String(route.params.tripId))
 const { myItems, reload } = useMyItems(tripId, { poll: true })
 const { shown, toggle } = useItemCheck(tripId, reload)
 const toast = useToastStore()

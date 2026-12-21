@@ -50,7 +50,8 @@ erDiagram
 ### `trip`
 | 컬럼 | 타입 | 제약 |
 |---|---|---|
-| id | bigint | PK |
+| id | bigint | PK. 내부 FK·조인에만 쓰고 밖으로 내보내지 않는다 |
+| public_id | varchar(16) | NOT NULL, UNIQUE. 주소·API의 여행방 ID. 무작위 72비트 base64url 12자([ADR 0009](../decisions/adr/0009-trip-public-id.md)) |
 | destination | varchar(20) | NOT NULL, 앞뒤 공백을 지운 1~20자 |
 | route | varchar | NOT NULL, `DOMESTIC` / `INTERNATIONAL` (노선) |
 | lodging_type | varchar | NULL. 12/18에는 비워 둔다 |

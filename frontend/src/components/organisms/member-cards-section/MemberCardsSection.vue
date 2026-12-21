@@ -9,7 +9,7 @@ import MemberCard from '@/components/organisms/member-card/MemberCard.vue'
 defineProps<{
   members: components['schemas']['HomeMember'][]
   myMemberId: number
-  tripId: number
+  tripId: string
   /** '새 방장' 태그를 달 멤버(useNewHost). */
   newHostId?: number | null
 }>()

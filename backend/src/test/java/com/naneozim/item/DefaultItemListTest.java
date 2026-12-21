@@ -221,8 +221,8 @@ class DefaultItemListTest {
   private long trip(String route, LocalDate start, LocalDate end) {
     return jdbc.queryForObject(
         """
-        insert into trip (destination, route, start_date, end_date, created_at)
-        values ('제주', ?, ?, ?, now()) returning id
+        insert into trip (public_id, destination, route, start_date, end_date, created_at)
+        values (substr(md5(random()::text), 1, 12), '제주', ?, ?, ?, now()) returning id
         """,
         Long.class,
         route,
