@@ -13,14 +13,15 @@ import com.naneozim.recommendation.infra.ResponsesRequest;
 import com.naneozim.reference.domain.CatalogNames;
 import com.naneozim.reference.domain.PackingTag;
 import com.naneozim.trip.domain.Route;
-import java.util.LinkedHashSet;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.stereotype.Service;
 
 /**
  * 여행지 태그 추출과 캐시(T06, ai-packing.md 7장). 목적지 키·노선·출발 월·태그 버전으로 캐시를 먼저 보고, 있으면(SEEDED 포함) 모델을 부르지
- * 않는다. 없으면 트랜잭션 밖에서 모델을 한 번 부르고 답을 GENERATED로 저장한다. 실패는 저장하지 않는다.
+ * 않는다. 없으면 트랜잭션 밖에서 모델을 한 번 부르고 답을 GENERATED로 저장한다. 같은 여행지의 다른 달 행이 있으면 늘 붙는 태그는 그 행 것을 써서 12개월을 같게
+ * 맞춘다. 실패는 저장하지 않는다.
  */
 @Service
 public class DestinationTags {
@@ -73,7 +74,7 @@ public class DestinationTags {
           failure.reason() == ModelFailure.OFF ? new Off() : new Failed(failure.reason());
       case Success<TagAnswer> success ->
           success.value().isComplete()
-              ? save(key, success.value())
+              ? found(store.saveGenerated(key, success.value()))
               : new Failed(ModelFailure.PARSE_ERROR);
     };
   }
@@ -96,11 +97,25 @@ public class DestinationTags {
         .map(DestinationTags::found);
   }
 
-  private TagLookup save(DestinationProfile.Key key, TagAnswer answer) {
-    boolean known = answer.known();
-    // 모르는 곳이면 태그를 버리고, 중복은 처음 나온 순서대로 하나만 남긴다
-    List<PackingTag> tags = known ? List.copyOf(new LinkedHashSet<>(answer.tags())) : List.of();
-    return found(store.saveGenerated(key, known, tags));
+  /** 모델 답과 같은 여행지의 다른 달 행을 합친 저장할 값. */
+  record Merged(boolean known, List<PackingTag> tags) {}
+
+  /**
+   * 늘 붙는 태그는 같은 여행지의 다른 달 행이 있으면 그 행 것을, 없으면 이번 답을 쓴다. 다른 달 행이 아는 곳이면 이번 답이 모른다고 해도 아는 곳으로 두고 달마다
+   * 태그는 비운다. 태그는 PackingTag 순서로 한 번씩만 담는다. 저장 트랜잭션 안에서 여행지를 잠근 뒤 부른다(DestinationProfileStore).
+   */
+  static Merged merge(TagAnswer answer, Optional<DestinationProfile> sibling) {
+    boolean known = answer.known() || sibling.isPresent();
+    EnumSet<PackingTag> tags = EnumSet.noneOf(PackingTag.class);
+    if (known) {
+      sibling.ifPresentOrElse(
+          s -> s.getTags().stream().filter(TagPrompt.DESTINATION_TAGS::contains).forEach(tags::add),
+          () -> tags.addAll(answer.destinationTags()));
+      if (answer.known()) {
+        tags.addAll(answer.monthTags());
+      }
+    }
+    return new Merged(known, List.copyOf(tags));
   }
 
   private static TagLookup found(DestinationProfile profile) {
