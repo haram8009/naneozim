@@ -2,6 +2,7 @@ package com.naneozim.recommendation.infra;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.headerDoesNotExist;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.jsonPath;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
@@ -203,6 +204,44 @@ class OpenAiResponsesClientTest {
 
     assertThat(output).contains("400");
     assertThat(output).doesNotContain(KEY).doesNotContain("오키나와");
+  }
+
+  // #329: 앱을 띄운 뒤 첫 호출은 JVM의 HTTPS 준비(클래스 로딩, TLS 초기화)로 0.4~1.2초 더 걸려 4초 제한에 걸렸다
+  @Test
+  void 켜져_있으면_키_없이_models에_GET을_한_번_보내_연결을_미리_준비한다() {
+    server
+        .expect(requestTo(BASE_URL + "/models"))
+        .andExpect(method(HttpMethod.GET))
+        .andExpect(headerDoesNotExist("Authorization"))
+        .andRespond(withStatus(HttpStatus.UNAUTHORIZED));
+
+    client.warmUp();
+
+    server.verify();
+  }
+
+  @Test
+  void 꺼져_있으면_미리_연결하지_않는다() {
+    RestClient.Builder builder = RestClient.builder();
+    MockRestServiceServer offServer = MockRestServiceServer.bindTo(builder).build();
+    OpenAiResponsesClient off =
+        new OpenAiResponsesClient(new OpenAiProperties(BASE_URL, "", "gpt-test"), builder.build());
+
+    off.warmUp();
+
+    offServer.verify();
+  }
+
+  @Test
+  void 미리_연결이_실패해도_던지지_않고_상태만_남긴다(CapturedOutput output) {
+    server
+        .expect(requestTo(BASE_URL + "/models"))
+        .andRespond(withStatus(HttpStatus.INTERNAL_SERVER_ERROR).body("echo " + KEY));
+
+    client.warmUp();
+
+    server.verify();
+    assertThat(output).contains("model client warm-up").contains("500").doesNotContain(KEY);
   }
 
   private void respond(String body) {

@@ -18,7 +18,9 @@ import java.util.concurrent.TimeoutException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.context.event.EventListener;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
@@ -65,6 +67,45 @@ class OpenAiResponsesClient implements ResponsesClient, AutoCloseable {
   @Override
   public void close() {
     executor.shutdownNow();
+  }
+
+  /**
+   * 앱이 뜨면 연결을 미리 준비한다(#329). 첫 HTTPS 호출은 JVM의 클래스 로딩과 TLS 초기화로 0.4~1.2초 더 걸려 실시간 첫 시도의 4초 제한에 걸렸다.
+   * 시작을 막지 않게 따로 돌린다.
+   */
+  @EventListener(ApplicationReadyEvent.class)
+  void warmUpOnReady() {
+    executor.submit(this::warmUp);
+  }
+
+  /**
+   * 키를 싣지 않고 {@code GET /models}를 한 번 보낸다. 모델을 부르지 않아 비용이 없고, 응답은 401이든 500이든 버린다. 다시 시도하지 않고 상태
+   * 코드와 지연만 남긴다.
+   */
+  void warmUp() {
+    if (!isEnabled()) {
+      return;
+    }
+    long start = System.nanoTime();
+    String result;
+    try {
+      result =
+          String.valueOf(
+              http.get()
+                  .uri(properties.baseUrl() + "/models")
+                  .retrieve()
+                  .toBodilessEntity()
+                  .getStatusCode()
+                  .value());
+    } catch (RestClientResponseException e) {
+      result = String.valueOf(e.getStatusCode().value());
+    } catch (RuntimeException e) {
+      result = rootCause(e).getClass().getSimpleName();
+    }
+    log.info(
+        "model client warm-up status={} latencyMs={}",
+        result,
+        (System.nanoTime() - start) / 1_000_000);
   }
 
   @Override
