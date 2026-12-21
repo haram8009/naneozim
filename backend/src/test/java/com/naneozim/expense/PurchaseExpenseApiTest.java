@@ -81,6 +81,17 @@ class PurchaseExpenseApiTest {
   }
 
   @Test
+  @DisplayName("NT97 구매 지출을 등록한 뒤 결제자가 나가도 같은 멱등키로 다시 보내면 처음 지출을 200으로 받는다")
+  void 구매_지출_등록_뒤_결제자가_나가도_같은_멱등키_재시도는_처음_지출이다() throws Exception {
+    UUID key = UUID.randomUUID();
+    buy(kakaoHaram, key, 0).andExpect(status().isCreated());
+    jdbc.update("update member set left_at = now() where id = ?", minji);
+
+    buy(kakaoHaram, key, 0).andExpect(status().isOk()).andExpect(jsonPath("$.itemId").value(item));
+    assertThat(count("select count(*) from expense where item_id = ?", item)).isEqualTo(1);
+  }
+
+  @Test
   void 짐_오류는_400_404_409로_거른다() throws Exception {
     long personal = sharedItem(false);
     jdbc.update(
