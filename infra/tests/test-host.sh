@@ -133,4 +133,35 @@ if grep -q '바꿈:' "$work/put.log"; then exit 1; fi
   [[ $(wc -l < "$work/reloads") -eq 2 ]]
 )
 
-echo 'Host iptables rendering and merge, .env parsing, backup upload settings passed.'
+# 10. 감시 호출은 204만 성공으로 보고, 토큰을 명령 인자에 싣지 않는다. 토큰이 없으면 curl을 부르지 않는다
+mkdir -p "$work/bin"
+cat > "$work/bin/curl" <<'CURL'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >> "$CURL_ARGS"
+cat >> "$CURL_STDIN"
+printf '%s' "${CURL_CODE:-204}"
+CURL
+chmod +x "$work/bin/curl"
+export CURL_ARGS="$work/curl.args" CURL_STDIN="$work/curl.stdin"
+PATH="$work/bin:$PATH" MONITOR_DISPATCH_TOKEN=test-token bash "$host/monitor/dispatch.sh"
+grep -q 'actions/workflows/production-monitor.yml/dispatches' "$CURL_ARGS"
+grep -q '{"ref":"main"}' "$CURL_ARGS"
+if grep -q test-token "$CURL_ARGS"; then exit 1; fi
+grep -qx 'header = "Authorization: Bearer test-token"' "$CURL_STDIN"
+if PATH="$work/bin:$PATH" CURL_CODE=401 MONITOR_DISPATCH_TOKEN=test-token bash "$host/monitor/dispatch.sh" 2> "$work/err"; then exit 1; fi
+grep -q 'HTTP 401' "$work/err"
+: > "$CURL_ARGS"
+if PATH="$work/bin:$PATH" MONITOR_DISPATCH_TOKEN= bash "$host/monitor/dispatch.sh" 2> /dev/null; then exit 1; fi
+[[ ! -s $CURL_ARGS ]]
+grep -qx 'User=@DEPLOY_USER@' "$host/systemd/naneozim-monitor-dispatch.service"
+grep -qx 'OnCalendar=\*-\*-\* \*:07/10:00' "$host/systemd/naneozim-monitor-dispatch.timer"
+
+# 11. 토큰이 없으면 타이머를 켜지 않고, 켜져 있었으면 끈다
+(
+  monitor_token=
+  systemctl() { echo "$*" >> "$work/systemctl"; }   # is-enabled: 켜져 있다
+  install_monitor_dispatch > /dev/null
+  grep -qx 'disable -q --now naneozim-monitor-dispatch.timer' "$work/systemctl"
+)
+
+echo 'Host iptables rendering and merge, .env parsing, backup upload, monitor dispatch settings passed.'

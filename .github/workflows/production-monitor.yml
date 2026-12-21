@@ -1,7 +1,8 @@
 name: production-monitor
 
 on:
-  # 예약은 main의 이 파일이 바뀌어야 다시 등록된다. 예약 실행이 안 생기면 cron 줄을 고쳐 다시 올린다(#330).
+  # 이 저장소에서는 GitHub 예약 실행이 돌지 않아 운영 서버 타이머가 workflow_dispatch로 부른다(#330, infra/README.md 운영 감시).
+  # 예약이 고쳐지면 이 줄로도 돈다. 동시 실행 묶음 때문에 겹쳐 실행되지 않는다.
   schedule:
     - cron: '7,17,27,37,47,57 * * * *'
   workflow_dispatch:

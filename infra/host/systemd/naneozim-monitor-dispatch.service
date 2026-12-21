@@ -1,0 +1,11 @@
+[Unit]
+Description=Trigger the naneozim production-monitor workflow
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=@DEPLOY_USER@
+EnvironmentFile=@DEPLOY_HOME@/naneozim/.env
+ExecStart=/bin/bash @DEPLOY_HOME@/.local/lib/naneozim-monitor/dispatch.sh
+TimeoutStartSec=60

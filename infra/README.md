@@ -57,9 +57,10 @@ sudo infra/host/bootstrap.sh                 # 배포 사용자로 sudo. 다른 
 | [`host/iptables/rules.v4`](host/iptables/rules.v4) | `/etc/iptables/rules.v4`의 filter 표 `-A INPUT` 줄과 지금 INPUT 체인. SSH(`SSH_PORT`, `SSH_ALLOW_CIDR`), 80·443만 받고 나머지는 REJECT |
 | [`host/backup/backup.sh`](host/backup/backup.sh), [`object_storage.py`](host/backup/object_storage.py) | `~/.local/lib/naneozim-backup/`. OCI SDK는 같은 폴더의 `venv`에 [`requirements.txt`](host/backup/requirements.txt)의 버전으로 설치한다 |
 | [`host/systemd/naneozim-postgres-backup.{service,timer}`](host/systemd/) | `/etc/systemd/system/`. 배포 사용자와 홈을 채워 두고 타이머를 켠다 |
+| [`host/monitor/dispatch.sh`](host/monitor/dispatch.sh), [`host/systemd/naneozim-monitor-dispatch.{service,timer}`](host/systemd/) | `~/.local/lib/naneozim-monitor/`과 `/etc/systemd/system/`. `MONITOR_DISPATCH_TOKEN`이 있을 때만 타이머를 켜고, 없으면 끈다. [운영 감시](#운영-감시와-discord-알림) |
 
 - **다시 실행해도 된다.** 파일 내용·권한이 같고 패키지·서비스가 이미 켜져 있으면 아무것도 바꾸지 않고 '바뀐 것 없음'을 찍는다. 바꾼 것은 줄마다 '바꿈:'으로 찍는다.
-- **비공개 값은 `~/naneozim/.env`에서 읽는다.** OCI 네임스페이스·버킷 이름(`BACKUP_OCI_NAMESPACE`, `BACKUP_OCI_BUCKET`), SSH 포트와 허용 대역(`SSH_PORT`, `SSH_ALLOW_CIDR`)이다. 배포 사용자 이름은 sudo를 부른 사용자에서 얻는다. 저장소 파일에는 이 값을 쓰지 않는다. 백업 서비스는 `EnvironmentFile=`로 같은 파일을 읽는다.
+- **비공개 값은 `~/naneozim/.env`에서 읽는다.** OCI 네임스페이스·버킷 이름(`BACKUP_OCI_NAMESPACE`, `BACKUP_OCI_BUCKET`), SSH 포트와 허용 대역(`SSH_PORT`, `SSH_ALLOW_CIDR`), 운영 감시 호출 토큰(`MONITOR_DISPATCH_TOKEN`)이다. 배포 사용자 이름은 sudo를 부른 사용자에서 얻는다. 저장소 파일에는 이 값을 쓰지 않는다. 백업 서비스는 `EnvironmentFile=`로 같은 파일을 읽는다.
 - **바꾸기 전에 검사한다.** `.env`에 백업 값이 없거나, `SSH_PORT`가 sshd 설정과 다르면 아무것도 바꾸지 않고 멈춘다(방화벽이 SSH를 막지 않게).
 - **방화벽은 INPUT만 맡는다.** 클라우드 이미지가 만든 `InstanceServices` 같은 체인과 Docker가 실행 중에 만드는 체인은 그대로 둔다. 지금 규칙은 `iptables-restore --noflush`로 INPUT만 한 번에 바꾸고, `netfilter-persistent reload`는 Docker 체인까지 지우므로 쓰지 않는다. 같은 서버의 다른 프로젝트가 Docker로 연 포트(8080·18080)는 FORWARD 체인을 지나므로 INPUT 규칙의 영향을 받지 않는다. 처음 `rules.v4`를 바꿀 때 원래 파일을 `rules.v4.before-bootstrap`에 남긴다.
 - **Docker는 snap이다.** snap Docker는 홈 밖의 파일을 읽지 못하므로 Compose 폴더와 `.env`는 배포 사용자의 홈 아래에 둔다.
@@ -158,7 +159,11 @@ frontend가 떠 있지 않으면 `/`는 502다. `/api`는 그대로 동작한다
 
 ## 운영 감시와 Discord 알림
 
-[production-monitor](../.github/workflows/production-monitor.yml)는 main에 반영되면 GitHub 호스팅 러너에서 매시 07분부터 10분 간격으로 실행된다. 배포와 독립적이며 Actions가 밀리면 실제 간격은 길어질 수 있다. 머지 뒤 30분 안에 `gh run list --workflow production-monitor.yml --event schedule`에 실행이 없으면 예약이 등록되지 않은 것이다. 워크플로를 껐다 켜도 안 되면 cron 줄을 고쳐 main에 다시 올린다(#330). 기존 저장소 시크릿 `DISCORD_DEPLOY_WEBHOOK_URL`, `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS`를 사용한다. 서버에 웹훅을 복사하지 않는다.
+[production-monitor](../.github/workflows/production-monitor.yml)는 GitHub 호스팅 러너에서 검사하고 알린다. 이 저장소에서는 GitHub 예약 실행(`schedule`)이 돌지 않아(#330), 운영 서버의 systemd 타이머 `naneozim-monitor-dispatch.timer`가 매시 07분부터 10분마다 워크플로를 수동 실행(`workflow_dispatch`)으로 부른다. 워크플로의 `schedule`은 GitHub가 고치면 그대로 돌도록 남겨 둔다. 두 경로가 같이 돌아도 동시 실행 묶음 때문에 겹쳐 실행되지 않는다.
+
+- **토큰:** fine-grained 개인 토큰, 이 저장소만, 권한은 Actions 읽기·쓰기. 서버 `~/naneozim/.env`의 `MONITOR_DISPATCH_TOKEN`에 넣고 `sudo infra/host/bootstrap.sh`를 실행하면 타이머가 켜진다. Actions 권한은 워크플로 하나로 좁힐 수 없어, 토큰이 새면 다른 수동 실행 워크플로(배포 포함)도 부를 수 있다. 만료일을 정하고 GitHub의 만료 안내 메일을 받으면 새 토큰으로 바꾼다.
+- **한계:** 서버 전체가 멈추거나 네트워크가 끊기면 호출도 멈춰 알림이 오지 않는다. 앱·Caddy 장애, 인증서 만료, 디스크 부족은 서버가 살아 있는 동안 잡는다. 호출 실패(토큰 만료 401 등)는 Discord로 알리지 않고 서버 저널에만 남는다.
+- **확인:** `systemctl list-timers naneozim-monitor-dispatch.timer`, `journalctl -u naneozim-monitor-dispatch.service -n 20`, `gh run list --workflow production-monitor.yml --event workflow_dispatch`. 기존 저장소 시크릿 `DISCORD_DEPLOY_WEBHOOK_URL`, `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS`를 사용한다. 서버에 웹훅을 복사하지 않는다.
 
 | 검사 | 알림 기준 |
 |---|---|
@@ -172,7 +177,7 @@ frontend가 떠 있지 않으면 `/`는 502다. `/api`는 그대로 동작한다
 
 1. 저장소 루트에서 `python3 -m unittest discover -s .github/monitor`로 경계값과 중복 억제를 검사한다.
 2. main 반영 뒤 Actions → production-monitor → Run workflow에서 main과 Discord 전송 시험을 선택한다. 기존 배포 채널에 ‘모의 시험’으로 표시된 장애와 복구 메시지 두 개가 도착하는지 확인한다. 이 실행은 운영 상태를 바꾸지 않는다.
-3. 시험 옵션을 끄고 실행해 로그에서 홈·API 오류 없음(`None`), 인증서 만료일, 디스크 여유 비율을 확인한다. 조회 실패 시 배포 시크릿, SSH 호스트 키와 접속 권한을 확인한다. 이후 예약 실행 기록도 확인한다.
+3. 시험 옵션을 끄고 실행해 로그에서 홈·API 오류 없음(`None`), 인증서 만료일, 디스크 여유 비율을 확인한다. 조회 실패 시 배포 시크릿, SSH 호스트 키와 접속 권한을 확인한다. 이후 10분마다 `workflow_dispatch` 실행이 생기는지 확인한다.
 
 ## OCI 네트워크
 

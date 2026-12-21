@@ -1,0 +1,9 @@
+[Unit]
+Description=Trigger naneozim production-monitor every 10 minutes from :07
+
+[Timer]
+OnCalendar=*-*-* *:07/10:00
+Unit=naneozim-monitor-dispatch.service
+
+[Install]
+WantedBy=timers.target
