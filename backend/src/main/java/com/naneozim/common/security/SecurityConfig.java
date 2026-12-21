@@ -11,10 +11,13 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfTokenRepository;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.AndRequestMatcher;
 
 /**
  * 로그인 확인과 CSRF(ADR 0003, log 12/09). 세션 쿠키로 로그인하고, 바꾸는 요청은 XSRF-TOKEN 쿠키 값을 X-XSRF-TOKEN 헤더로 받는다.
- * openapi의 security: []인 operation과 헬스 체크(/actuator/health)만 로그인 없이 연다.
+ * openapi의 security: []인 operation과 헬스 체크(/actuator/health)만 로그인 없이 연다. 지표(/actuator/metrics)는 서버
+ * 안의 내부 포트({@link InternalPort})로 온 요청에만 연다.
  */
 @Configuration
 class SecurityConfig {
@@ -31,6 +34,13 @@ class SecurityConfig {
                     .permitAll()
                     // 배포 뒤 확인용. 명세에 없는 운영 주소
                     .requestMatchers(GET, "/actuator/health")
+                    .permitAll()
+                    // 서버 안에서 보는 지표. 공개 포트(8080, Nginx가 넘기는 곳)로 오면 아래 denyAll에 걸린다
+                    .requestMatchers(
+                        new AndRequestMatcher(
+                            request -> request.getLocalPort() == InternalPort.PORT,
+                            PathPatternRequestMatcher.withDefaults()
+                                .matcher(GET, "/actuator/metrics/**")))
                     .permitAll()
                     // 그 밖의 actuator(구성 요소별 health 포함)는 로그인해도 막는다
                     .requestMatchers("/actuator/**")

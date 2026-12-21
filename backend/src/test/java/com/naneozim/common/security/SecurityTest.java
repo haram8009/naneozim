@@ -21,6 +21,7 @@ import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -48,6 +49,31 @@ class SecurityTest {
         .andExpect(jsonPath("$.status").value("UP"))
         // 구성 요소(DB 등)의 세부는 내보내지 않는다
         .andExpect(jsonPath("$.components").doesNotExist());
+  }
+
+  @Test
+  void 지표는_내부_포트로만_보고_공개_포트에서는_로그인해도_막는다() throws Exception {
+    mvc.perform(get("/actuator/metrics")).andExpect(status().isUnauthorized());
+    mvc.perform(get("/actuator/metrics/naneozim.ai.model.calls"))
+        .andExpect(status().isUnauthorized());
+    Cookie session = Sessions.login(mvc, 5013);
+    mvc.perform(get("/actuator/metrics").cookie(session))
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+
+    // 서버 안(docker compose exec backend curl localhost:8081)에서만 들어오는 포트
+    mvc.perform(get("/actuator/metrics").with(onPort(InternalPort.PORT)))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.names").isArray());
+    mvc.perform(get("/actuator/env").with(onPort(InternalPort.PORT)))
+        .andExpect(status().isUnauthorized());
+  }
+
+  private static RequestPostProcessor onPort(int port) {
+    return request -> {
+      request.setLocalPort(port);
+      return request;
+    };
   }
 
   @Test

@@ -13,6 +13,9 @@ import com.naneozim.support.FakeResponsesClient;
 import com.naneozim.support.IntegrationTest;
 import com.naneozim.support.Sessions;
 import com.naneozim.support.TripFixtures;
+import io.micrometer.core.instrument.Meter;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Tag;
 import jakarta.servlet.http.Cookie;
 import java.time.Instant;
 import java.util.Collections;
@@ -38,6 +41,7 @@ class CatalogSuggestionApiTest {
   @Autowired MockMvc mvc;
   @Autowired JdbcTemplate jdbc;
   @Autowired FakeResponsesClient fake;
+  @Autowired MeterRegistry meters;
 
   TripFixtures fixtures;
   long tripId;
@@ -75,6 +79,14 @@ class CatalogSuggestionApiTest {
             .with(csrf())
             .contentType(MediaType.APPLICATION_JSON)
             .content("{\"name\":\"%s\",\"externalProcessing\":%s}".formatted(name, consent)));
+  }
+
+  private double suggestions(String status) {
+    return meters.counter("naneozim.ai.catalog.suggestions", "status", status).count();
+  }
+
+  private double reused() {
+    return meters.counter("naneozim.ai.catalog.reused").count();
   }
 
   private void respondIds(long... ids) {
@@ -291,5 +303,49 @@ class CatalogSuggestionApiTest {
                 .content("{\"name\":\"배터리\",\"externalProcessing\":true}"))
         .andExpect(status().isUnauthorized());
     assertThat(fake.calls()).isEmpty();
+  }
+
+  @Test
+  void 응답_상태별_건수와_저장된_결과_재사용을_센다() throws Exception {
+    double ready = suggestions("READY");
+    double matched = suggestions("MATCHED");
+    double none = suggestions("NONE");
+    double failed = suggestions("FAILED");
+    double off = suggestions("OFF");
+    double reused = reused();
+
+    respondIds(powerBank);
+    suggest(haram, "배터리", true).andExpect(jsonPath("$.status").value("READY"));
+    suggest(haram, "배 터리", true).andExpect(jsonPath("$.status").value("READY"));
+    suggest(haram, "배터리 팩", true).andExpect(jsonPath("$.status").value("MATCHED"));
+    suggest(haram, "01012345678", true).andExpect(jsonPath("$.status").value("NONE"));
+    fake.failWith(ModelFailure.TIMEOUT);
+    suggest(haram, "충전 뭐시기", true).andExpect(jsonPath("$.status").value("FAILED"));
+    fake.setEnabled(false);
+    suggest(haram, "배터리", true).andExpect(jsonPath("$.status").value("OFF"));
+    // 400은 응답 상태가 아니므로 세지 않는다
+    suggest(haram, "배터리", false).andExpect(status().isBadRequest());
+
+    assertThat(suggestions("READY") - ready).isEqualTo(2);
+    assertThat(suggestions("MATCHED") - matched).isEqualTo(1);
+    assertThat(suggestions("NONE") - none).isEqualTo(1);
+    assertThat(suggestions("FAILED") - failed).isEqualTo(1);
+    assertThat(suggestions("OFF") - off).isEqualTo(1);
+    assertThat(reused() - reused).as("두 번째 '배터리'만 저장된 결과").isEqualTo(1);
+    List<Tag> tags =
+        meters.getMeters().stream()
+            .map(Meter::getId)
+            .filter(id -> id.getName().startsWith("naneozim.ai."))
+            .flatMap(id -> id.getTags().stream())
+            .toList();
+    assertThat(tags)
+        .as("이름·방·계정은 태그에 넣지 않는다")
+        .extracting(Tag::getValue)
+        .noneMatch(
+            v ->
+                v.contains("배터리")
+                    || v.contains("010")
+                    || v.equals(String.valueOf(tripId))
+                    || v.equals(TripFixtures.publicId(tripId)));
   }
 }

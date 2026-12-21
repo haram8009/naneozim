@@ -433,7 +433,7 @@ naneozim에서 정한 것을 날짜순으로 모은 곳이다. **제품·화면 
 | 미리 만들 여행지 | 한국 출발 인기 여행지 약 30곳 × 12개월을 출시 전에 만들고 사람이 검토한다. 그 밖의 여행지는 실시간으로 AI를 부르고 결과를 저장해 다시 쓴다 | [설계 7장](../plan/ai-packing.md#7-여행지-맞춤-초기-짐-추천) |
 | 여행지를 알아보지 못할 때 | AI가 known=false나 태그 0개를 내면 실패가 아니다. '여행지 정보를 찾지 못해 기본 짐만 보여드려요'와 기본 짐만 보이고 다시 불러오기는 없다 | [기획](../product/ai-packing-proposal.md) 2장, [설계 7장](../plan/ai-packing.md#7-여행지-맞춤-초기-짐-추천) |
 | 초기 개인 짐을 고르지 않은 멤버 | 개인 짐 없이 두고, 내 짐에 처음 들어올 때 선택 화면을 다시 보인다 | [기획](../product/ai-packing-proposal.md) 2장 |
-| AI 짐 추천·분배 개발 순서 | 여행지 맞춤 초기 짐(T) → 이름 매칭(N) → 공통 반입 검사(R) → 버튼 자동 분배(D). 57인일, 기본 44근무일·여유 포함 53근무일. 착수일은 정하지 않았다 | [작업표](../plan/ai-packing-wbs.md) 3장 |
+| AI 짐 추천·분배 개발 순서 | 여행지 맞춤 초기 짐(T) → 이름 매칭(N) → 공통 반입 검사(R) → 버튼 자동 분배(D). 57인일, 기본 44근무일·여유 포함 53근무일. 착수일은 정하지 않았다 | [작업표](../plan/ai-packing-wbs.md) 3장 | → 12/22에 바뀜
 
 ## 2026-12-21
 
@@ -462,6 +462,7 @@ naneozim에서 정한 것을 날짜순으로 모은 곳이다. **제품·화면 
 | 이름 매칭 API (AI·N, #264) | `POST /trips/{t}/catalog-suggestions` `{ name, externalProcessing }` → 늘 200 `{ status, candidates, keepsDetail }`. 동의는 화면이 기억하고 요청마다 보내며 false면 400이다. 횟수 초과·시간 초과·모델 실패·꺼짐도 오류 코드 대신 상태(`MATCHED`·`READY`·`NONE`·`FAILED`·`OFF`)로 준다. 이유: 사용자가 실패를 알 필요가 없다. 이 기능은 저장·확정을 막지 않으므로 화면은 후보가 없을 때와 같은 문구로 '확인 필요'를 유지하고, `OFF`면 버튼을 숨긴다. 실패가 드물도록 같은 이름의 성공 결과를 `catalog_suggestion`에 저장해 다시 쓰고(모델 호출·횟수에 넣지 않음), 횟수 제한(계정당 분당 5회)은 처음 짐 고르기와 따로 센다. `keepsDetail`은 입력에 숫자가 있으면 true | [openapi](../../backend/openapi.yaml) `suggestCatalogItems`, [api.md](../plan/api.md#이름-매칭-ain-1218-이후), [data-model](../plan/data-model.md), [설계](../plan/ai-packing.md) 5장, NT105~NT108, GitHub #264 |
 | 방 만들기 짐 고르기 켜기 (#262 T14) | 빌드 플래그(`VITE_INITIAL_ITEMS`)를 지워 방 만들기의 짐 고르기를 늘 켠다. T14가 머지되면 운영에서 바로 켜진다. 추천을 끄는 것은 T15에서 서버 쪽에 두고, 꺼도 기본 짐 체크 목록으로 같은 흐름이다 | `frontend/src/pages/TripCreateView.vue` |
 | 여행방 공개 ID (#305) | 주소·API 경로·응답의 여행방 ID는 DB 순번 대신 `trip.public_id`(무작위 72비트 base64url 12자)다. 애플리케이션이 방을 만들 때 만들고, 기존 행만 마이그레이션 SQL로 채운다. 멤버 확인 인터셉터가 공개 ID를 내부 ID로 바꾸고, 모양이 틀리거나 없는 공개 ID(옛 숫자 주소 포함)는 400이 아니라 404 `TRIP_NOT_FOUND`다. 명세의 경로 `{tripId}`와 `CreateTripResponse.tripId`·`JoinTripResponse.tripId`·`MeResponse.lastTripId`·`InvitePreviewResponse`·`InviteMembersResponse.joinedTripId`·`TripSummary.id`가 string이 된다. BE·FE를 한 번에 배포하고 숫자 ID는 같이 받지 않는다 | [ADR 0009](adr/0009-trip-public-id.md), [openapi](../../backend/openapi.yaml), [api.md](../plan/api.md#공통), [data-model](../plan/data-model.md#trip), NT109·NT110, GitHub #305 |
+| 이름 매칭 지표와 끄기 (#264 N04) | 모델 호출 한 줄 로그는 그대로 두고 Micrometer(`naneozim.ai.*`)에도 센다: 호출 결과·이유별 건수, 지연, 입력·출력 토큰 합계(schema 태그로 T·N 구분), 이름 매칭 응답 상태별 건수와 저장된 결과 재사용. 같은 이름 중복 요청은 재사용과 같은 것으로 센다(앞 결과가 저장된 뒤 온 요청. 저장 전에 겹쳐 온 요청은 각자 모델 호출로 센다). 태그에 이름·응답·키·사용자·방 ID를 넣지 않고, 비용 단가는 코드에 두지 않는다. 고른 후보의 선택률과 그 후보로 저장한 건수는 화면이 알아야 하므로 N05에서 정한다. 모호한 이름 20건 평가는 N01 평가셋 뒤에 따로 한다. 지표는 공개하지 않고 backend 안의 내부 포트 8081로만 본다(`docker compose exec backend curl -s localhost:8081/api/actuator/metrics/<이름>`). 8080·공개 HTTPS의 `/api/actuator/metrics`는 막힌다. `CATALOG_SUGGESTIONS_ENABLED=false`(기본 true)면 이름 매칭만 `OFF`이고 여행지 추천은 그대로다 | [설계 6장](../plan/ai-packing.md#6-비용과-검증), [infra/README.md](../../infra/README.md), `backend/.env.example`, `infra/.env.example` |
 | 여행지 태그 검토일 (#262 T08) | 검토일은 여행지 단위로 `backend/seed/destination-reviews.json`(`{"제주": "2026-12-22"}`)에 따로 적는다. 태그 JSON을 다시 만들어도 남고, 생성 코드가 이 파일을 읽어 그 여행지 행의 `reviewed_at`에 넣는다. 검토일이 없는 여행지는 적재하지 않는다 | `backend/seed/README.md`, BE #311 |
 | 여행지 태그 검토 방식 (#262 T08) | 360칸을 설계 7장 태그 기준으로 먼저 점검해 의심 칸에 고칠 안과 이유를 단 표를 만들고, 사람이 그 칸만 정한다. 검토일은 사람이 확인한 날이다 | [검토 표](../plan/ai-destination-tags.md) |
 | 미리 만든 여행지 태그 (#262 T08) | 30곳은 AI 결과 대신 검토 규칙으로 고친 값을 쓴다(360칸 중 354칸). 수돗물·복장·걷기·쇼핑·테마파크·렌터카는 여행지마다 12개월 같게, 날씨·모기·미세먼지·물놀이·스키는 평년 기후와 계절로 정한다. LONG_FLIGHT는 인천 출발 직항 기준으로 발리에만 붙인다. 이유: AI가 여행지로 정해지는 태그를 달마다 다르게 골랐다. 지시문은 BE #318에서 고친다 | [검토 규칙](../plan/ai-destination-review.md), `backend/seed/destination-tags.json`·`destination-reviews.json` |
@@ -471,6 +472,7 @@ naneozim에서 정한 것을 날짜순으로 모은 곳이다. **제품·화면 
 | 항목 | 결정 | 반영한 곳 |
 |---|---|---|
 | 이름 매칭 평가 미달 처리 (#264 N04) | 평가 도구와 결과만 `Refs #264`로 올린다. 정답 없는 이름이 기준(5/5)에 못 미쳐(3/5) 지시문은 BE #328에서 고치고, 거기서 다시 평가해 기준을 넘으면 #264를 닫는다. 앱을 띄운 직후 첫 호출이 4초를 넘는 문제는 BE #329에서 다룬다 | [평가 결과](../plan/ai-catalog-eval.md#결과), GitHub #328 |
+| AI 짐 추천 착수일 | 12/21에 여행지 맞춤 초기 짐(T, GitHub #260)부터 착수했다. 순서(T → N → R → D)와 인일 추정은 12/20 그대로다 | [작업표](../plan/ai-packing-wbs.md) 요약, [결정 대기](open.md) |
 
 ## 기술 결정 (ADR)
 
