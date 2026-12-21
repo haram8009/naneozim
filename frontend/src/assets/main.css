@@ -107,6 +107,9 @@
   /* 꾹 눌러 든 짐 줄(Figma 1127:5648 '보조배터리' 줄의 Drop shadow 0 4 4 #000 25%). */
   --shadow-lifted: 0 4px 4px rgb(0 0 0 / 0.25);
 
+  /* 웹에서 앱 기둥(#app) 좌우의 옅은 그림자. Figma 변수 없음(log 12/21 '웹에서 보이는 모양'). */
+  --shadow-app-column: -8px 0 24px -8px rgb(0 0 0 / 0.12), 8px 0 24px -8px rgb(0 0 0 / 0.12);
+
   /* Figma 화면 폭(390). 이보다 좁으면(360 등) 넘치는 곳만 다르게 놓는다(xs:). */
   --breakpoint-xs: 24.375rem;
 
@@ -161,6 +164,8 @@
 
 @layer base {
   :root {
+    /* 고정 머리글(h-14) 밑으로 포커스·scrollIntoView 대상이 가리지 않게 한다 */
+    scroll-padding-top: calc(var(--spacing) * 14);
     color: var(--color-ink);
     /* 앱 기둥 밖의 배경. 가운데가 가장 진하고 좌우로 갈수록 옅어진다. */
     background: linear-gradient(
@@ -184,8 +189,6 @@
     margin-inline: auto;
     overflow-x: clip;
     background: var(--color-paper);
-    box-shadow:
-      -8px 0 24px -8px rgb(0 0 0 / 0.12),
-      8px 0 24px -8px rgb(0 0 0 / 0.12);
+    box-shadow: var(--shadow-app-column);
   }
 }
