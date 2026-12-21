@@ -58,12 +58,11 @@ variable "instance_availability_domain" {
 locals {
   anywhere = "0.0.0.0/0"
 
-  # 모든 곳에서 받는 TCP 포트. 80·443은 호스트 Caddy(#58), 8080·18080은 같은 서버를 쓰는 다른 프로젝트다.
+  # 모든 곳에서 받는 TCP 포트. 호스트 Caddy가 받는다(#58).
+  # 같은 서버의 다른 프로젝트 포트(8080·18080)는 보안 목록에서 열지 않는다(2026-12-21 콘솔 확인).
   public_tcp_ports = {
-    http          = 80
-    https         = 443
-    other_project = 8080
-    other_admin   = 18080
+    http  = 80
+    https = 443
   }
 }
 
@@ -140,6 +139,19 @@ resource "oci_core_security_list" "production" {
         min = ingress_security_rules.value
         max = ingress_security_rules.value
       }
+    }
+  }
+
+  # UDP 443: HTTP/3(QUIC). 지금 보안 목록에 있는 규칙이라 그대로 옮긴다.
+  ingress_security_rules {
+    source      = local.anywhere
+    source_type = "CIDR_BLOCK"
+    protocol    = "17"
+    stateless   = false
+
+    udp_options {
+      min = 443
+      max = 443
     }
   }
 

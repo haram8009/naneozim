@@ -8,10 +8,10 @@
 |---|---|---|
 | TCP 22 | 스택 변수 `ssh_source_cidrs` | 배포와 운영 감시 SSH(GitHub 호스팅 러너), 관리자 접속 |
 | TCP 80·443 | 모든 곳 | 호스트 Caddy의 HTTPS와 인증서 발급([#58](https://github.com/haram8009/naneozim/issues/58)) |
-| TCP 8080·18080 | 모든 곳 | 같은 서버를 쓰는 다른 프로젝트 |
+| UDP 443 | 모든 곳 | HTTP/3(QUIC) |
 | ICMP 3/4, ICMP 3 | 모든 곳, VCN 안 | OCI 기본 보안 목록의 경로 MTU 발견과 도달 불가 알림 |
 
-egress는 모든 곳으로 연다. 호스트 방화벽(`/etc/iptables/rules.v4`)은 이 구성 밖이다.
+같은 서버를 쓰는 다른 프로젝트의 포트(8080·18080)는 보안 목록에서 열지 않는다. egress는 모든 곳으로 연다. 호스트 방화벽(`/etc/iptables/rules.v4`)은 이 구성 밖이다.
 
 ## 스택 변수
 
