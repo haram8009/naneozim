@@ -883,6 +883,10 @@ components:
         visible: { type: boolean }
         needsPurchase: { type: boolean }
         assigneeMemberId: { type: integer, format: int64 }
+        catalogItemId:
+          type: integer
+          format: int64
+          description: 이름 확인에서 고른 품목(AI·N, log 12/22). 보내면 이름으로 다시 찾지 않고 이 품목으로 품목·반입 판정·예상 무게를 정하며 name은 그대로 저장한다. 보내지 않으면 name으로 찾는다. 품목 사전에 없는 ID면 400
     UpdateItemRequest:
       type: object
       required: [version]
@@ -901,6 +905,10 @@ components:
           format: int64
           nullable: true
           description: 공용 짐만. 보내지 않으면 그대로, null이면 미정, ID면 이 방의 활성 멤버로 바꾼다(지금 담당자와 같으면 그대로). 담당자가 바뀌면 체크가 풀리고 위치는 새 담당자의 기본값이다(보낸 location보다 앞선다)
+        catalogItemId:
+          type: integer
+          format: int64
+          description: 이름 확인에서 고른 품목(AI·N, log 12/22). 보내면 이름으로 다시 찾지 않고 이 품목으로 정한다. 보내지 않으면 name을 바꿀 때만 name으로 다시 찾고, name도 그대로면 지금 품목을 둔다. 품목 사전에 없는 ID면 400
     CheckItemRequest:
       type: object
       required: [checked]
