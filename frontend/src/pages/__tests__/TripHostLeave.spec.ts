@@ -1,0 +1,288 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import { createPinia } from 'pinia'
+import { createMemoryHistory } from 'vue-router'
+import { http, HttpResponse } from 'msw'
+import type { components } from '@/api/schema'
+import App from '@/App.vue'
+import { mockTripHome } from '@/mocks/handlers'
+import { server } from '@/mocks/server'
+import { createAppRouter } from '@/router'
+
+type TripHome = components['schemas']['TripHomeResponse']
+type ErrorCode = components['schemas']['ErrorCode']
+
+let wrapper: VueWrapper | undefined
+afterEach(() => wrapper?.unmount())
+
+let router: ReturnType<typeof createAppRouter>
+
+async function open(path = '/trips/42/manage') {
+  router = createAppRouter(createMemoryHistory())
+  wrapper = mount(App, { global: { plugins: [createPinia(), router] }, attachTo: document.body })
+  await router.push(path)
+  await router.isReady()
+  await flushPromises()
+  return wrapper
+}
+
+/** 하람(2)이 보는 홈. 방장은 시온(1) 그대로다. */
+function asMember() {
+  const home: TripHome = mockTripHome(42)
+  home.me = { memberId: 2, isHost: false }
+  return home
+}
+
+/** 시온 혼자 남은 방. */
+function alone() {
+  const home: TripHome = mockTripHome(42)
+  home.members = home.members.slice(0, 1)
+  return home
+}
+
+function homes(...list: TripHome[]) {
+  let calls = 0
+  server.use(
+    http.get('*/api/trips/:tripId', () => {
+      const home = list[Math.min(calls, list.length - 1)]!
+      calls += 1
+      return HttpResponse.json(home)
+    }),
+  )
+  return () => calls
+}
+
+function button(scope: VueWrapper | ReturnType<VueWrapper['get']>, text: string) {
+  const found = scope.findAll('button').find((b) => b.text().trim() === text)
+  if (!found) throw new Error(`'${text}' 버튼이 없다`)
+  return found
+}
+
+function link(w: VueWrapper, text: string) {
+  return w.findAll('a').find((a) => a.text().trim() === text)
+}
+
+function dialog(w: VueWrapper) {
+  return w.get('[role="dialog"]')
+}
+
+async function choose(scope: ReturnType<VueWrapper['get']> | VueWrapper, label: string) {
+  const option = scope.findAll('label').find((l) => l.text().includes(label))
+  if (!option) throw new Error(`'${label}' 선택지가 없다`)
+  await option.get('input').setValue(true)
+}
+
+function recordTransfer(status = 204, error?: { code: ErrorCode; message: string }) {
+  const sent: unknown[] = []
+  server.use(
+    http.put('*/api/trips/:tripId/host', async ({ request }) => {
+      sent.push(await request.json())
+      if (error) return HttpResponse.json(error, { status })
+      return new HttpResponse(null, { status: 204 })
+    }),
+  )
+  return sent
+}
+
+function recordLeave(status = 204, error?: { code: ErrorCode; message: string }) {
+  const sent: unknown[] = []
+  server.use(
+    http.post('*/api/trips/:tripId/me/leave', async ({ request }) => {
+      sent.push(await request.json())
+      if (error) return HttpResponse.json(error, { status })
+      return new HttpResponse(null, { status: 204 })
+    }),
+  )
+  return sent
+}
+
+describe('여행방 관리 · 넘기기와 나가기 줄', () => {
+  it('방장에게는 방장 넘기기와 방 나가기 줄이 있다', async () => {
+    const w = await open()
+    expect(link(w, '방장 넘기기')).toBeTruthy()
+    expect(button(w.get('main'), '방 나가기').exists()).toBe(true)
+  })
+
+  it('멤버에게는 방장 넘기기 없이 방 나가기만 있다', async () => {
+    homes(asMember())
+    const w = await open()
+    expect(link(w, '방장 넘기기')).toBeUndefined()
+    expect(button(w.get('main'), '방 나가기').exists()).toBe(true)
+  })
+
+  it('혼자 남은 방장에게는 넘길 사람이 없어 방장 넘기기가 없다', async () => {
+    homes(alone())
+    const w = await open()
+    expect(link(w, '방장 넘기기')).toBeUndefined()
+  })
+
+  it('내 줄 시트에 방 나가기가 있고, 누르면 나가기 확인이 뜬다', async () => {
+    homes(asMember())
+    const w = await open()
+    await w
+      .get('main')
+      .findAll('li button')
+      .find((b) => b.text().includes('(나)'))!
+      .trigger('click')
+    await button(dialog(w), '방 나가기').trigger('click')
+    expect(dialog(w).get('h2').text()).toBe('도쿄 여행방에서 나갈까요?')
+  })
+})
+
+describe('방장 넘기기', () => {
+  it('나 아닌 멤버를 고르기 전에는 넘길 수 없다', async () => {
+    const w = await open('/trips/42/manage/host')
+    expect(w.get('h1').text()).toBe('방장 넘기기')
+    expect(w.text()).toContain(
+      '넘기면 나는 일반 멤버가 돼요. 여행 정보 수정과 멤버 내보내기를 할 수 없어요.',
+    )
+    const labels = w
+      .get('main')
+      .findAll('label')
+      .map((l) => l.text())
+    expect(labels).toEqual(['하하람', '민민지', '준준호'])
+    expect(button(w, '방장 넘기기').attributes('disabled')).toBeDefined()
+  })
+
+  it('NT85 고른 멤버에게 한 번 묻고 넘긴 뒤 토스트를 띄우고 홈으로 간다', async () => {
+    const sent = recordTransfer()
+    const w = await open('/trips/42/manage/host')
+    await choose(w.get('main'), '하람')
+    await button(w, '방장 넘기기').trigger('click')
+    expect(dialog(w).get('h2').text()).toBe('하람 님에게 방장을 넘길까요?')
+    expect(dialog(w).text()).toContain(
+      '넘기면 시온 님은 일반 멤버가 돼요. 여행 정보 수정과 멤버 내보내기는 하람 님만 할 수 있어요.',
+    )
+    await button(dialog(w), '넘기기').trigger('click')
+    await flushPromises()
+    expect(sent).toEqual([{ memberId: 2 }])
+    expect(w.text()).toContain('이제 하람 님이 방장이에요.')
+    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('trip-home'))
+  })
+
+  it('취소하면 보내지 않고 닫는다', async () => {
+    const sent = recordTransfer()
+    const w = await open('/trips/42/manage/host')
+    await choose(w.get('main'), '민지')
+    await button(w, '방장 넘기기').trigger('click')
+    await button(dialog(w), '취소').trigger('click')
+    expect(sent).toEqual([])
+    expect(w.find('[role="dialog"]').exists()).toBe(false)
+  })
+
+  it.each([
+    [403, 'FORBIDDEN', '방장만 할 수 있어요.'],
+    [400, 'INVALID_INPUT', '나가지 않은 다른 멤버에게만 넘길 수 있어요.'],
+  ] as const)(
+    'NT85 이미 방장이 아니거나 고른 멤버가 나갔으면(%i) 서버 문구를 띄우고 관리 화면으로 간다',
+    async (status, code, message) => {
+      recordTransfer(status, { code, message })
+      const w = await open('/trips/42/manage/host')
+      await choose(w.get('main'), '하람')
+      await button(w, '방장 넘기기').trigger('click')
+      await button(dialog(w), '넘기기').trigger('click')
+      await flushPromises()
+      expect(w.text()).toContain(message)
+      await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('trip-manage'))
+    },
+  )
+
+  it('방장이 아닌 사람이 주소로 열면 관리 화면으로 보낸다', async () => {
+    homes(asMember())
+    await open('/trips/42/manage/host')
+    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('trip-manage'))
+  })
+})
+
+describe('방 나가기', () => {
+  it('멤버는 맡은 공용 짐 수와 함께 묻고, 나가면 토스트를 띄우고 사이트 입구로 간다', async () => {
+    const sent = recordLeave()
+    homes(asMember())
+    const w = await open()
+    await button(w.get('main'), '방 나가기').trigger('click')
+    expect(dialog(w).get('h2').text()).toBe('도쿄 여행방에서 나갈까요?')
+    expect(dialog(w).text()).toContain(
+      '가져가기로 한 공용 짐 1개는 미정이 돼요. 지출과 정산 기록은 남아요. 초대 링크로 다시 들어오면 내 짐이 이어져요.',
+    )
+    await button(dialog(w), '나가기').trigger('click')
+    await flushPromises()
+    expect(sent).toEqual([{ nextHostMemberId: null }])
+    expect(w.text()).toContain('도쿄 여행방에서 나왔어요.')
+    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('trip-create'))
+  })
+
+  it('맡은 공용 짐이 없으면 짐 문장을 뺀다', async () => {
+    const home = asMember()
+    home.sharedItems = home.sharedItems.filter((item) => item.assigneeMemberId !== 2)
+    homes(home)
+    const w = await open()
+    await button(w.get('main'), '방 나가기').trigger('click')
+    expect(dialog(w).text()).not.toContain('공용 짐')
+  })
+
+  it('NT83 방장은 다음 방장을 고르기 전에는 나갈 수 없고, 고른 멤버를 보낸다', async () => {
+    const sent = recordLeave()
+    const w = await open()
+    await button(w.get('main'), '방 나가기').trigger('click')
+    expect(dialog(w).get('h2').text()).toBe('누가 방장을 맡을까요?')
+    expect(dialog(w).text()).toContain(
+      '나가기 전에 다음 방장을 골라 주세요. 가져가기로 한 공용 짐 2개는 미정이 돼요.',
+    )
+    expect(dialog(w).text()).toContain('남은 멤버 중 한 명이 무작위로 맡아요')
+    expect(button(dialog(w), '나가기').attributes('disabled')).toBeDefined()
+    await choose(dialog(w), '민지')
+    await button(dialog(w), '나가기').trigger('click')
+    await flushPromises()
+    expect(sent).toEqual([{ nextHostMemberId: 3 }])
+  })
+
+  it('NT83 방장이 아무에게나를 고르면 다음 방장 없이 보낸다', async () => {
+    const sent = recordLeave()
+    const w = await open()
+    await button(w.get('main'), '방 나가기').trigger('click')
+    await choose(dialog(w), '아무에게나')
+    await button(dialog(w), '나가기').trigger('click')
+    await flushPromises()
+    expect(sent).toEqual([{ nextHostMemberId: null }])
+  })
+
+  it('NT84 마지막 멤버는 방이 닫힌다고 묻고, 나가면 닫았다고 알린다', async () => {
+    const sent = recordLeave()
+    homes(alone())
+    const w = await open()
+    await button(w.get('main'), '방 나가기').trigger('click')
+    expect(dialog(w).get('h2').text()).toBe('나가면 여행방이 닫혀요')
+    expect(dialog(w).text()).toContain(
+      '마지막 멤버라 나가면 도쿄 여행방이 닫혀요. 초대 링크로도 다시 들어올 수 없고, 짐과 지출 기록도 볼 수 없어요.',
+    )
+    await button(dialog(w), '나가고 닫기').trigger('click')
+    await flushPromises()
+    expect(sent).toEqual([{ nextHostMemberId: null }])
+    expect(w.text()).toContain('도쿄 여행방을 닫았어요.')
+  })
+
+  it('고른 다음 방장이 먼저 나갔으면(400) 서버 문구를 띄우고 시트를 닫은 뒤 다시 불러온다', async () => {
+    recordLeave(400, { code: 'INVALID_INPUT', message: '나가지 않은 다른 멤버를 골라 주세요.' })
+    const calls = homes(mockTripHome(42))
+    const w = await open()
+    await button(w.get('main'), '방 나가기').trigger('click')
+    await choose(dialog(w), '민지')
+    await button(dialog(w), '나가기').trigger('click')
+    await flushPromises()
+    expect(w.text()).toContain('나가지 않은 다른 멤버를 골라 주세요.')
+    expect(w.find('[role="dialog"]').exists()).toBe(false)
+    expect(calls()).toBe(2)
+    expect(router.currentRoute.value.name).toBe('trip-manage')
+  })
+
+  it('NT82 이미 나간 방이면(404 TRIP_NOT_FOUND) 서버 문구를 띄우고 사이트 입구로 간다', async () => {
+    recordLeave(404, { code: 'TRIP_NOT_FOUND', message: '여행방을 찾을 수 없어요.' })
+    homes(asMember())
+    const w = await open()
+    await button(w.get('main'), '방 나가기').trigger('click')
+    await button(dialog(w), '나가기').trigger('click')
+    await flushPromises()
+    expect(w.text()).toContain('여행방을 찾을 수 없어요.')
+    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('trip-create'))
+  })
+})

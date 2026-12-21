@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { computed, nextTick, ref } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { ApiError, api, call } from '@/api/client'
 import type { components } from '@/api/schema'
 import bagIcon from '@/assets/icons/bag.svg'
+import crownIcon from '@/assets/icons/crown.svg'
 import editIcon from '@/assets/icons/edit.svg'
+import leaveIcon from '@/assets/icons/leave.svg'
 import userIcon from '@/assets/icons/user.svg'
 import userRemoveIcon from '@/assets/icons/user-remove.svg'
 import Tag from '@/components/atoms/tag/Tag.vue'
@@ -12,6 +14,7 @@ import ConfirmSheet from '@/components/molecules/confirm-sheet/ConfirmSheet.vue'
 import MenuRow from '@/components/molecules/menu-row/MenuRow.vue'
 import PageHeader from '@/components/molecules/page-header/PageHeader.vue'
 import { Sheet, SheetTitle } from '@/components/molecules/sheet'
+import LeaveTripSheet from '@/components/organisms/leave-trip-sheet/LeaveTripSheet.vue'
 import MemberAvatar from '@/components/organisms/member-avatar/MemberAvatar.vue'
 import RenameMemberSheet from '@/components/organisms/rename-member-sheet/RenameMemberSheet.vue'
 import { useTripErrorHandler } from '@/composables/useTripErrorHandler'
@@ -24,6 +27,7 @@ type Member = components['schemas']['HomeMember']
  * 여행방 관리(Figma 방장 1304:5538, 멤버 1304:5622, log 12/19 B안). 홈 앱 바의 ⚙로 연다.
  * 홈 응답을 5초마다 다시 불러 멤버와 방장을 보인다. 방문 기록은 남기지 않는다(홈에서만).
  * 방장은 모든 멤버 줄을, 멤버는 내 줄만 누를 수 있다. 누르면 멤버 할 일 시트(1304:5691)가 뜬다.
+ * 방장은 '방장 넘기기'(HostTransferView)로 다른 멤버에게 넘긴다. 누구나 '방 나가기'로 나가고, 나가면 사이트 입구로 간다.
  * 여행 정보 수정·내 여행·계정 설정은 아직 화면이 없어 준비 중 화면으로 간다(ComingSoonView).
  */
 /** 한 여행방에 들어올 수 있는 사람 수(S2). */
@@ -32,6 +36,7 @@ const MEMBER_LIMIT = 6
 const RELOAD_ON: ReadonlySet<string> = new Set(['FORBIDDEN', 'NOT_FOUND'])
 
 const route = useRoute()
+const router = useRouter()
 const toast = useToastStore()
 const handleError = useTripErrorHandler()
 const tripId = computed(() => Number(route.params.tripId))
@@ -160,13 +165,70 @@ function remove() {
   )
 }
 
+/** 방 나가기 확인 시트(LeaveTripSheet). 멤버 할 일 시트와 따로 연다. */
+const leaving = ref(false)
+const myItemCount = computed(
+  () =>
+    (home.value?.sharedItems ?? []).filter((item) => item.assigneeMemberId === me.value?.memberId)
+      .length,
+)
+/** 방장이면 다음 방장 후보(나 아닌 멤버). 방장이 아니면 고르지 않는다. */
+const nextHostCandidates = computed(() => {
+  if (!home.value?.me.isHost) return undefined
+  return home.value.members
+    .map((m, index) => ({ memberId: m.memberId, name: m.name, colorIndex: index }))
+    .filter((m) => m.memberId !== home.value?.me.memberId)
+})
+
+function openLeave() {
+  sheet.value = null
+  leaving.value = true
+}
+
+async function closeLeave() {
+  leaving.value = false
+  await nextTick()
+  document.querySelector<HTMLElement>('[data-leave-row]')?.focus()
+}
+
+/**
+ * 방을 나가고 토스트를 띄운 뒤 사이트 입구로 간다(이슈 #253). 입구는 나가지 않은 방 중 마지막 방이나 만들기로 보낸다.
+ * 고른 다음 방장이 먼저 나갔으면(400) 서버 문구를 띄우고 다시 불러와 새로 고르게 한다.
+ */
+async function leave(nextHostMemberId: number | null) {
+  const current = home.value
+  if (!current) return
+  const last = current.members.length === 1
+  sending.value = true
+  try {
+    await call(
+      api.POST('/trips/{tripId}/me/leave', {
+        params: { path: { tripId: tripId.value } },
+        body: { nextHostMemberId },
+      }),
+    )
+  } catch (error) {
+    void closeLeave()
+    if (error instanceof ApiError && error.code === 'INVALID_INPUT') {
+      toast.show(error.message)
+      return void reload()
+    }
+    return handleError(error)
+  } finally {
+    sending.value = false
+  }
+  const { destination } = current.trip
+  toast.show(last ? `${destination} 여행방을 닫았어요.` : `${destination} 여행방에서 나왔어요.`)
+  await router.replace({ name: 'entry' })
+}
+
 function soon(section: 'trip' | 'trips' | 'account') {
   return { name: 'trip-coming-soon', params: { tripId: tripId.value, section } }
 }
 </script>
 
 <template>
-  <div :inert="sheet !== null">
+  <div :inert="sheet !== null || leaving">
     <PageHeader title="여행방 관리" :back="{ name: 'trip-home', params: { tripId } }" />
     <main v-if="home && me" class="pb-6">
       <h2 class="px-5 pt-5 pb-1.5 text-14 font-bold text-muted">여행</h2>
@@ -200,9 +262,19 @@ function soon(section: 'trip' | 'trips' | 'account') {
         </li>
       </ul>
 
+      <template v-if="me.isHost && home.members.length > 1">
+        <div class="h-2 bg-surface" />
+        <MenuRow :icon="crownIcon" :to="{ name: 'host-transfer', params: { tripId } }" chevron>
+          방장 넘기기
+        </MenuRow>
+      </template>
       <div class="h-2 bg-surface" />
       <MenuRow :icon="bagIcon" :to="soon('trips')" chevron>내 여행</MenuRow>
       <MenuRow :icon="userIcon" :to="soon('account')" chevron>계정 설정</MenuRow>
+      <div class="h-2 bg-surface" />
+      <MenuRow :icon="leaveIcon" button danger data-leave-row @click="openLeave">
+        방 나가기
+      </MenuRow>
     </main>
   </div>
 
@@ -222,6 +294,9 @@ function soon(section: 'trip' | 'trips' | 'account') {
         @click="go('remove')"
       >
         내보내기
+      </MenuRow>
+      <MenuRow v-if="isSelf" :icon="leaveIcon" button danger flush @click="openLeave">
+        방 나가기
       </MenuRow>
     </div>
   </Sheet>
@@ -243,5 +318,15 @@ function soon(section: 'trip' | 'trips' | 'account') {
     :busy="sending"
     @confirm="remove"
     @cancel="close()"
+  />
+  <LeaveTripSheet
+    v-if="leaving && home"
+    :destination="home.trip.destination"
+    :item-count="myItemCount"
+    :last="home.members.length === 1"
+    :candidates="nextHostCandidates"
+    :busy="sending"
+    @confirm="leave"
+    @cancel="closeLeave"
   />
 </template>

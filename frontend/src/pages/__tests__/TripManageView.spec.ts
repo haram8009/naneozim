@@ -183,14 +183,14 @@ describe('여행방 관리', () => {
       ).toEqual(['이름 고치기', '내보내기'])
     })
 
-    it('내 줄을 누르면 이름 고치기만 뜨고, 고치는 시트 제목은 방에서 쓸 내 이름이다', async () => {
+    it('내 줄을 누르면 이름 고치기와 방 나가기가 뜨고, 고치는 시트 제목은 방에서 쓸 내 이름이다', async () => {
       const w = await open()
       await openMember(w, '시온')
       expect(
         dialog(w)
           .findAll('button')
           .map((b) => b.text()),
-      ).toEqual(['이름 고치기'])
+      ).toEqual(['이름 고치기', '방 나가기'])
       await dialogButton(w, '이름 고치기').trigger('click')
       expect(dialog(w).get('h2').text()).toBe('방에서 쓸 내 이름')
     })
