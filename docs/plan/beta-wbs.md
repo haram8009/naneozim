@@ -35,7 +35,7 @@
 
 ### I1 · 검증 서버 격리
 
-선행·관련 #67 · #205 · A 0 / B 1.5인일
+선행·관련 #333 · #67 · #205 · A 0 / B 1.5인일
 
 파일 `infra/docker-compose.yml` · `infra/deploy/release.sh` · `+infra/tests/test-staging.sh`
 
@@ -47,7 +47,7 @@
 
 ### W1 · 소개·개인정보·베타 진입
 
-선행·관련 I1 · #14 · A 2 / B 0.5인일
+선행·관련 #334 #335 #336 · I1 · #14 · A 2 / B 0.5인일
 
 파일 `router/enterSite.ts` · `pages/PrivacyView.vue` · `+pages/IntroView.vue` · `pages/TripManageView.vue` · `+pages/__tests__/BetaEntry.spec.ts`
 
@@ -59,7 +59,7 @@
 
 ### T1 · 검토 여행지 적재
 
-- [x] #311과 #329 종료. #362의 `V14__destination_profile_seed.sql`과 후속 `V15__destination_profile_seed_v2.sql`을 그대로 사용한다.
+- [x] #311 종료. #362의 `V14__destination_profile_seed.sql`과 후속 `V15__destination_profile_seed_v2.sql`을 그대로 사용한다.
 - [ ] T3에서 `./gradlew test --tests '*DestinationSeedMigrationTest'`와 검토 여행지의 모델 호출 0건을 확인한다.
 
 ### T2 · 계절별 태그 일관성
@@ -69,7 +69,7 @@
 
 ### T3 · 추천·참여 실기기 통합
 
-선행·관련 I1 T1 T2 · #260 #262 · A 1 / B 1인일
+선행·관련 I1 T1 T2 · #260 #262 #329 · A 1 / B 1인일
 
 파일 `pages/TripCreateView.vue` · `composables/useInitialItems.ts` · `pages/__tests__/InitialItemsSheet.spec.ts`
 
@@ -105,7 +105,7 @@
 
 ### N2 · 후보 품질과 중단 확인
 
-선행·관련 T3 · #264 PR #324 · #328 · A 0.5 / B 1인일
+선행·관련 T3 · #264 PR #324 · #328 #329 · A 0.5 / B 1인일
 
 파일 `recommendation/application/CatalogSuggestions.java` · `recommendation/CatalogSuggestionApiTest.java` · `docs/plan/ai-catalog-eval.md`
 
@@ -165,7 +165,7 @@
 
 ### W2 · 방 단위 모의 구분
 
-선행·관련 W1 C1 · A 0.5 / B 1인일
+선행·관련 #337 · W1 C1 · A 0.5 / B 1인일
 
 파일 `backend/openapi.yaml` · `onboarding/application/TripCreation.java` · `+onboarding/BetaCohortApiTest.java` · `router/index.ts` · `pages/TripCreateView.vue`
 
@@ -225,7 +225,7 @@
 
 ### W4 · 의견 저장과 재시도
 
-선행·관련 W1 · A 1.5 / B 1.5인일
+선행·관련 #340 · W1 · A 1.5 / B 1.5인일
 
 파일 `backend/openapi.yaml` · `+feedback/api/FeedbackController.java` · `+feedback/FeedbackApiTest.java` · `+pages/FeedbackView.vue` · `+pages/__tests__/FeedbackView.spec.ts`
 
@@ -249,19 +249,19 @@
 
 ### W3 · 행동 분석과 오류 정보 제한
 
-선행·관련 W2 N3 D4 · A 2 / B 1.5인일
+선행·관련 #343 · W2 N3 D4 · A 2 / B 1.5인일
 
 파일 `main.ts` · `+utils/betaEvents.ts` · `+__tests__/betaEvents.spec.ts` · `expense/application/Settlement.java`
 
 - [ ] 거부 또는 철회 후 초대 URL과 입력값이 전송되지 않는다 — `expect(transport).not.toHaveBeenCalled()` 초대 토큰이 든 URL에서 철회 후 호출 증가량 0을 확인한다.
 - [ ] `pnpm test betaEvents.spec.ts`로 첫 결과를 기록한다.
-- [ ] trackBeta(event: BetaEvent): void 허용 목록과 동의 철회를 먼저 구현한다. PostHog 자동 수집을 차단하고 이벤트 표에 맞춰 연결한다. 원본 오류·스택의 경로·금액·멤버 ID를 버린다. 동의 전 브라우저 외부 전송 0건과 동의 후 중복 0건을 네트워크에서 확인한다.
+- [ ] trackBeta(event: BetaEvent): void 허용 목록과 동의 철회를 먼저 구현한다. PostHog 자동 수집을 차단하고 이벤트 표에 맞춰 연결한다. 원본 오류·스택의 경로·금액·멤버 ID를 버린다. 분석 동의 전 분석 서비스 전송 0건과 동의 후 중복 0건을 네트워크에서 확인한다.
 - [ ] 같은 검사 통과와 위 인수 조건을 확인하고 결과를 이슈 초안에 붙인다.
 - [ ] 변경 파일만 검토·커밋한다. `git commit -m "feat: 행동 분석과 오류 정보 제한"`
 
 ### I2 · 장애·백업·복구 훈련
 
-선행·관련 I1 · #67 #204 #205 #206 · A 0.5 / B 2인일
+선행·관련 #352 · I1 · #67 #204 #205 #206 · A 0.5 / B 2인일
 
 파일 `infra/deploy/release.sh` · `infra/tests/test-deploy.sh` · `infra/tests/test-backup.sh` · `.github/workflows/production-monitor.yml`
 
@@ -273,7 +273,7 @@
 
 ### Q1 · 첫 외부 공개 판정
 
-선행·관련 D5 W3 W4 I2 · #14 #67 · A 2 / B 1.5인일
+선행·관련 #353 · D5 W3 W4 I2 · #14 #67 · A 2 / B 1.5인일
 
 파일 `infra/tests/test-backup.sh` · `docs/product/test-scenarios.md` · `docs/product/beta-scenarios.md`
 
@@ -285,7 +285,7 @@
 
 ### W5 · 주소와 PWA 재진입
 
-선행·관련 I1 W1 · #2 #6 · A 1.5 / B 1인일
+선행·관련 #346 · I1 W1 · #2 #6 · A 1.5 / B 1인일
 
 파일 `frontend/public/manifest.webmanifest` · `+composables/useInstallGuide.ts` · `+pages/__tests__/InstallGuide.spec.ts` · `infra/README.md`
 
@@ -297,7 +297,7 @@
 
 ### W6 · Sheets 동기화·운영 요약
 
-선행·관련 W4 W3 · A 1 / B 2인일
+선행·관련 #349 · W4 W3 · A 1 / B 2인일
 
 파일 `+feedback/application/SheetExport.java` · `+feedback/SheetExportTest.java` · `+feedback/application/DailySummary.java`
 
@@ -309,7 +309,7 @@
 
 ### Q2 · 전체 베타 전 운영 리허설
 
-선행·관련 Q1 W5 W6 · A 1.5 / B 1인일
+선행·관련 #355 · Q1 W5 W6 · A 1.5 / B 1인일
 
 파일 `pages/__tests__/InstallGuide.spec.ts` · `docs/product/beta-survey.md` · `docs/plan/beta-roadmap.md`
 
@@ -321,7 +321,7 @@
 
 ### X1 · 토스 기술 실험
 
-선행·관련 I1 · 별도 경로 · A 1 / B 2인일
+선행·관련 #358 · I1 · 별도 경로 · A 1 / B 2인일
 
 파일 `docs/plan/apps-in-toss.md` · `router/goToLogin.ts` · `api/client.ts`
 
@@ -337,7 +337,7 @@
 
 | 묶음 | 독립 검토 순서와 인수인계 |
 |---|---|
-| T1~T3 | #311·#329 시드 확인 → #318 지시문 회귀 → T14 두 계정 → T15 검증 환경. T1·T2가 같은 캐시를 다루므로 마이그레이션 전후를 대조한다 |
+| T1~T3 | #311 시드 확인 → #318 지시문 회귀 → T14 두 계정 → T15 검증 환경에서 #329 첫 호출 확인. T1·T2가 같은 캐시를 다루므로 마이그레이션 전후를 대조한다 |
 | N1~N3 | N03 목 응답 → N05 기존 연결 검증, N04 평가 → N06 두 계정. 새 요청 전에 [외부 처리](beta-infrastructure.md) 조건을 확인한다 |
 | R1~R3 | R01 계약 → R03 새 테이블 → R05 합산 → R07 검토 데이터. R06 화면은 R01 이후 목으로 시작하고 R08에서 실제 계약을 대조한다 |
 | D1~D5 | D01 계약 → D02 기존 사례 연결·D03 엔진 선정 → D05 입력 → D07 계산 → D09 전수 검증 → D10 미리보기 → D12 일괄 적용 → D13 잠금 회귀. 화면은 D04 → D06 → D08 → D11을 병행하고 D14 → D15에서 합친다 |
