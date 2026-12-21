@@ -51,11 +51,6 @@ async function run() {
   sheet.value = found.value ? 'candidates' : null
 }
 
-function find() {
-  if (consented.value) void run()
-  else sheet.value = 'consent'
-}
-
 function accept() {
   consent()
   void run()
@@ -71,10 +66,6 @@ function confirm({ candidate, rename }: { candidate: CatalogCandidate | null; re
   if (candidate) emit('choose', candidate, rename)
   else notFound.value = true
 }
-
-function closeConsent() {
-  if (!searching.value) sheet.value = null
-}
 </script>
 
 <template>
@@ -83,7 +74,7 @@ function closeConsent() {
     :chosen-name="chosenName"
     :searchable="!off"
     :busy="searching && sheet !== 'consent'"
-    @search="find"
+    @search="consented ? run() : (sheet = 'consent')"
     @keep="notFound = false"
     @change="change"
   />
@@ -91,7 +82,7 @@ function closeConsent() {
     v-if="sheet === 'consent'"
     :busy="searching"
     @accept="accept"
-    @close="closeConsent"
+    @close="searching || (sheet = null)"
   />
   <CatalogCandidateSheet
     v-else-if="sheet === 'candidates' && result"
