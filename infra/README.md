@@ -8,6 +8,7 @@ OCI 서버(Ampere A1, arm64, Ubuntu) 한 대에 Docker Compose로 Nginx · Sprin
 | [`nginx/default.conf`](nginx/default.conf) | `/api` → backend, `/docs/` → Swagger 페이지, 나머지 → frontend |
 | [`docs/`](docs/) | 서버 Swagger 페이지(`index.html`, `swagger-initializer.js`). 배포 때 `backend/openapi.yaml`과 함께 서버의 `docs/`로 복사한다 |
 | [`.env.example`](.env.example) | 서버의 `.env`에 넣을 이름. `.env`는 커밋하지 않는다 |
+| [`host/`](host/) | 서버 호스트 설정: [`bootstrap.sh`](host/bootstrap.sh), Caddy, iptables INPUT 규칙, PostgreSQL 백업 실행 파일과 systemd 유닛. [서버 호스트 설정](#서버-호스트-설정-bootstrapsh) |
 | [`../backend/Dockerfile`](../backend/Dockerfile) | 백엔드 이미지(Gradle 빌드 → JRE 21, root 아닌 사용자) |
 | [`../frontend/Dockerfile`](../frontend/Dockerfile) | 프론트 이미지(Vite 빌드 → Nginx 정적 파일, 화면 주소는 `index.html`로). 저장소 루트에서 빌드한다(`openapi.yaml`로 타입을 만든다) |
 | [`../.github/workflows/backend-deploy.yml`](../.github/workflows/backend-deploy.yml), [`frontend-deploy.yml`](../.github/workflows/frontend-deploy.yml) | 자동 배포 |
@@ -17,20 +18,14 @@ OCI 서버(Ampere A1, arm64, Ubuntu) 한 대에 Docker Compose로 Nginx · Sprin
 
 운영 주소는 [naneozim.duckdns.org](https://naneozim.duckdns.org/)다. DuckDNS의 A 레코드가 OCI 서버의 공개 IP를 가리킨다. 호스트의 Caddy가 TCP 80·443을 받고 Let's Encrypt 인증서 발급과 자동 갱신을 맡는다. Caddy는 요청을 `127.0.0.1:8000`의 Compose Nginx로 넘긴다. 세션과 CSRF 쿠키는 HTTPS를 사용한다.
 
-호스트의 `/etc/caddy/Caddyfile`과 `/etc/iptables/rules.v4`가 공개 경로를 구성한다. OCI 네트워크와 호스트 방화벽에서 TCP 80·443으로 접속할 수 있어야 한다. 공개 TLS를 호스트에 두면 앱 배포 중 Nginx 설정과 컨테이너를 교체해도 인증서 설정을 따로 유지할 수 있다.
-
-```caddyfile
-naneozim.duckdns.org {
-    reverse_proxy 127.0.0.1:8000
-}
-```
+[`host/caddy/Caddyfile`](host/caddy/Caddyfile)과 [`host/iptables/rules.v4`](host/iptables/rules.v4)가 공개 경로를 구성하고, [`bootstrap.sh`](host/bootstrap.sh)가 서버의 `/etc/caddy/Caddyfile`과 `/etc/iptables/rules.v4`에 둔다. OCI 네트워크(보안 목록)와 호스트 방화벽 모두 TCP 80·443을 받아야 한다. 공개 TLS를 호스트에 두면 앱 배포 중 Nginx 설정과 컨테이너를 교체해도 인증서 설정을 따로 유지할 수 있다.
 
 운영 `.env`의 `PUBLIC_ORIGIN`은 `https://naneozim.duckdns.org`이고, 카카오 앱의 REST API 키에 `https://naneozim.duckdns.org/api/auth/kakao/callback`을 등록한다. 주소를 바꿀 때는 DNS와 인증서, 두 설정을 함께 확인한다. 빠른 터널은 테스트용으로 쓸 수 있다. 운영 전환에서 홈과 API HTTP 200, Actuator `UP`, 카카오 로그인 후 기존 여행방 복귀를 확인했다. [도메인 작업 #58](https://github.com/haram8009/naneozim/issues/58)
 
 ## 서버 처음 준비 (사람이 할 일)
 
-1. **서버에 Docker 설치:** Docker Engine과 Compose 플러그인. 배포 사용자를 `docker` 그룹에 넣는다(`sudo usermod -aG docker <사용자>` 뒤 다시 로그인). 서버가 arm64라 이미지는 arm64로 빌드한다(배포 워크플로가 arm 러너를 쓴다).
-2. **폴더와 `.env`:** 배포 사용자의 홈에 `naneozim/`을 만들고(다른 곳이면 GitHub 변수 `DEPLOY_DIR`), [`.env.example`](.env.example)을 `naneozim/.env`로 복사해 값을 채운다. 비밀번호는 새로 만든다.
+1. **폴더와 `.env`:** 배포 사용자의 홈에 `naneozim/`을 만들고, [`.env.example`](.env.example)을 `naneozim/.env`로 복사해 값을 채운다. 비밀번호는 새로 만든다. 호스트 설정(`BACKUP_OCI_*`, 선택 `SSH_*`)도 같은 파일에 넣는다. 호스트 설정과 백업이 이 경로를 쓰므로 Compose 폴더도 `naneozim`으로 둔다(GitHub 변수 `DEPLOY_DIR`를 바꾸지 않는다).
+2. **호스트 설정:** 저장소를 받아 `sudo infra/host/bootstrap.sh`를 배포 사용자로 실행한다. Docker(snap)와 Compose, `flock`·`curl`·`jq`, Caddy, 방화벽, 백업 타이머를 맞춘다. 처음 실행 뒤 `docker` 그룹을 쓰려면 다시 로그인한다. 서버가 arm64라 이미지는 arm64로 빌드한다(배포 워크플로가 arm 러너를 쓴다). [서버 호스트 설정](#서버-호스트-설정-bootstrapsh)
 3. **GHCR 로그인(한 번):** 이미지가 비공개이면 `read:packages` 권한의 토큰으로 `docker login ghcr.io -u <GitHub 사용자>`를 한다. 패키지를 공개로 바꾸면 필요 없다.
 4. **GitHub secrets**(저장소 Settings → Secrets and variables → Actions):
 
@@ -47,7 +42,30 @@ naneozim.duckdns.org {
 6. **카카오 콘솔:** 터널 주소(또는 도메인)로 `PUBLIC_ORIGIN`을 정하고 다음을 등록한다.
    - Redirect URI: `${PUBLIC_ORIGIN}/api/auth/kakao/callback`
    - 사이트 도메인: `${PUBLIC_ORIGIN}`
-7. **공개 HTTPS:** 운영은 위 [HTTPS와 도메인](#https와-도메인)의 Caddy와 방화벽을 재현하고 공개 주소에서 홈·API를 확인한다.
+7. **공개 HTTPS:** DuckDNS가 새 서버의 공개 IP를 가리키게 하고, OCI 보안 목록에서 TCP 80·443을 연다. Caddy가 인증서를 받으면 공개 주소에서 홈·API를 확인한다.
+
+### 서버 호스트 설정 (`bootstrap.sh`)
+
+```bash
+git clone https://github.com/haram8009/naneozim.git && cd naneozim
+sudo infra/host/bootstrap.sh                 # 배포 사용자로 sudo. 다른 사용자면 sudo DEPLOY_USER=<사용자> …
+```
+
+| 파일 | 서버에 두는 곳 |
+|---|---|
+| [`host/caddy/Caddyfile`](host/caddy/Caddyfile) | `/etc/caddy/Caddyfile`. 바뀌면 `caddy validate` 뒤 `systemctl reload caddy` |
+| [`host/iptables/rules.v4`](host/iptables/rules.v4) | `/etc/iptables/rules.v4`의 filter 표 `-A INPUT` 줄과 지금 INPUT 체인. SSH(`SSH_PORT`, `SSH_ALLOW_CIDR`), 80·443만 받고 나머지는 REJECT |
+| [`host/backup/backup.sh`](host/backup/backup.sh), [`object_storage.py`](host/backup/object_storage.py) | `~/.local/lib/naneozim-backup/`. OCI SDK는 같은 폴더의 `venv`에 [`requirements.txt`](host/backup/requirements.txt)의 버전으로 설치한다 |
+| [`host/systemd/naneozim-postgres-backup.{service,timer}`](host/systemd/) | `/etc/systemd/system/`. 배포 사용자와 홈을 채워 두고 타이머를 켠다 |
+
+- **다시 실행해도 된다.** 파일 내용·권한이 같고 패키지·서비스가 이미 켜져 있으면 아무것도 바꾸지 않고 '바뀐 것 없음'을 찍는다. 바꾼 것은 줄마다 '바꿈:'으로 찍는다.
+- **비공개 값은 `~/naneozim/.env`에서 읽는다.** OCI 네임스페이스·버킷 이름(`BACKUP_OCI_NAMESPACE`, `BACKUP_OCI_BUCKET`), SSH 포트와 허용 대역(`SSH_PORT`, `SSH_ALLOW_CIDR`)이다. 배포 사용자 이름은 sudo를 부른 사용자에서 얻는다. 저장소 파일에는 이 값을 쓰지 않는다. 백업 서비스는 `EnvironmentFile=`로 같은 파일을 읽는다.
+- **바꾸기 전에 검사한다.** `.env`에 백업 값이 없거나, `SSH_PORT`가 sshd 설정과 다르면 아무것도 바꾸지 않고 멈춘다(방화벽이 SSH를 막지 않게).
+- **방화벽은 INPUT만 맡는다.** 클라우드 이미지가 만든 `InstanceServices` 같은 체인과 Docker가 실행 중에 만드는 체인은 그대로 둔다. 지금 규칙은 `iptables-restore --noflush`로 INPUT만 한 번에 바꾸고, `netfilter-persistent reload`는 Docker 체인까지 지우므로 쓰지 않는다. 같은 서버의 다른 프로젝트가 Docker로 연 포트(8080·18080)는 FORWARD 체인을 지나므로 INPUT 규칙의 영향을 받지 않는다. 처음 `rules.v4`를 바꿀 때 원래 파일을 `rules.v4.before-bootstrap`에 남긴다.
+- **Docker는 snap이다.** snap Docker는 홈 밖의 파일을 읽지 못하므로 Compose 폴더와 `.env`는 배포 사용자의 홈 아래에 둔다.
+- IPv6 규칙(`rules.v6`)과 OCI 리소스(인스턴스, VCN, 보안 목록)는 다루지 않는다.
+
+포트를 열거나 닫을 때는 `host/iptables/rules.v4`를 고친 PR을 머지한 뒤 서버에서 `git pull`과 `sudo infra/host/bootstrap.sh`를 실행한다.
 
 ### 주소가 바뀌면 (빠른 터널)
 
@@ -155,12 +173,12 @@ frontend가 떠 있지 않으면 `/`는 502다. `/api`는 그대로 동작한다
 
 | 항목 | 운영 값 |
 |---|---|
-| 외부 저장소 | OCI Object Storage 도쿄(`ap-tokyo-1`)의 비공개 버킷 `naneozim-postgres-backup` |
+| 외부 저장소 | OCI Object Storage 도쿄(`ap-tokyo-1`)의 비공개 버킷. 네임스페이스와 버킷 이름은 서버 `.env`의 `BACKUP_OCI_NAMESPACE`, `BACKUP_OCI_BUCKET` |
 | 파일 | `naneozim/postgres/naneozim-<UTC 시각>.dump`, PostgreSQL 커스텀 덤프 |
 | 일정 | `naneozim-postgres-backup.timer`, 매일 03:15 UTC(12:15 KST), 중단으로 놓친 실행은 서버 복귀 후 실행 |
 | 보관 | `expire-postgres-after-7-days`가 백업 prefix의 객체를 7일 후 만료 |
 | 업로드 권한 | 운영 인스턴스 한 대로 제한한 `naneozim-backup-instance` Dynamic Group과 `naneozim-postgres-backup` IAM 정책의 `OBJECT_CREATE` 권한 |
-| 실행 파일 | 호스트의 `~/.local/lib/naneozim-backup/backup.sh`와 `object_storage.py`, `/etc/systemd/system/naneozim-postgres-backup.{service,timer}` |
+| 실행 파일 | [`host/backup/`](host/backup/)과 [`host/systemd/`](host/systemd/). `bootstrap.sh`가 `~/.local/lib/naneozim-backup/`과 `/etc/systemd/system/`에 둔다 |
 
 앱과 PostgreSQL이 같은 서버에 있으므로 서버 디스크를 잃어도 덤프를 가져올 수 있게 Object Storage에 보관한다. OCI SDK의 인스턴스 인증을 사용해 백업 서버에 장기 저장소 키를 둘 필요가 없다. 복원은 별도 읽기 권한이 있는 작업자가 수행하거나, 검증 대상 객체 하나에만 임시 읽기 권한을 부여한다. 서버가 하루에 한 번 덤프를 만들기 때문에 장애 시 마지막 성공 백업 이후의 쓰기는 유실될 수 있다.
 
@@ -179,7 +197,7 @@ sudo journalctl -u naneozim-postgres-backup.service -n 20 --no-pager
 
    ```bash
    umask 077
-   oci os object get --bucket-name naneozim-postgres-backup --name "$BACKUP_OBJECT" --file ./restore.dump
+   oci os object get --bucket-name "$BACKUP_OCI_BUCKET" --name "$BACKUP_OBJECT" --file ./restore.dump
    sha256sum ./restore.dump
    pg_restore --exit-on-error --no-owner --no-privileges --dbname="$RESTORE_DATABASE_URL" ./restore.dump
    psql "$RESTORE_DATABASE_URL" -v ON_ERROR_STOP=1 -c 'SELECT count(*) FROM public.trip;' -c 'SELECT count(*) FROM public.expense;'
@@ -193,4 +211,4 @@ sudo journalctl -u naneozim-postgres-backup.service -n 20 --no-pager
 
 OCI 버킷, 객체 만료 정책, Dynamic Group, IAM 정책은 도쿄 리전의 OCI Resource Manager 스택 `naneozim-postgres-backup-tf`가 관리한다. [import](https://docs.hashicorp.com/terraform/language/import)로 기존 리소스 네 개를 상태에 등록했다. 인수 계획과 적용 결과 모두 리소스 생성·수정·삭제가 0건이었고, 후속 계획에서 차이가 없음을 확인했다. 인수 직후 새 운영 덤프를 업로드하고 버킷에서 내려받아 검증했다.
 
-호스트 실행 파일과 systemd 유닛, Caddy 설정을 저장소 파일과 설치 스크립트로 관리하는 것은 후속 작업이다. DuckDNS와 카카오 콘솔 변경에는 위 운영 절차를 사용한다.
+호스트 실행 파일과 systemd 유닛, Caddy와 방화벽 설정은 [`host/`](host/)에서 관리한다([서버 호스트 설정](#서버-호스트-설정-bootstrapsh)). DuckDNS와 카카오 콘솔 변경에는 위 운영 절차를 사용한다.
