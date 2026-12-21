@@ -8,7 +8,7 @@
 
 ## 1. 모델 선택
 
-모델 이름·버전·단가는 2026-12 작성 시점의 값이라 M07 전에 공식 페이지에서 다시 확인한다. 첫 평가 대상으로 [GPT-5.4 nano](https://developers.openai.com/api/docs/models/gpt-5.4-nano)를 쓴다. 분류와 정보 추출에 맞는 모델이고 구조화 출력을 지원한다. 같은 한국어 평가셋으로 [GPT-5.4 mini](https://developers.openai.com/api/docs/models/gpt-5.4-mini)를 비교한다. 실시간으로 두 모델을 연속 호출하지 않는다.
+모델은 SSAFY GMS를 거쳐 부른다([ADR 0008](../decisions/adr/0008-ai-provider-gms.md)). 쓸 수 있는 모델은 GMS 목록이 정하므로 평가 대상 두 개는 그 목록에서 고른다([결정 대기](../decisions/open.md)). 목록에 있으면 첫 평가 대상은 [GPT-5.4 nano](https://developers.openai.com/api/docs/models/gpt-5.4-nano), 비교 대상은 [GPT-5.4 mini](https://developers.openai.com/api/docs/models/gpt-5.4-mini)다. 분류와 정보 추출에 맞고 구조화 출력을 지원한다. 없으면 GMS에 있는 작은 모델 두 개(예: gpt-5-mini, gpt-4o-mini)를 같은 한국어 평가셋으로 비교한다. 실시간으로 두 모델을 연속 호출하지 않는다.
 
 기획안에서 AI에 맡겼던 순위와 설명은 첫 버전에서 서버의 점수와 문구로 처리한다. 모델은 문장의 의미를 추출한다. 이렇게 하면 전체 보유 짐, 여행방 정보, 반입 규칙을 모델에 보내지 않아도 된다. 초기에는 별도 학습, 벡터 DB, 웹 검색을 사용하지 않는다.
 
@@ -53,7 +53,15 @@
 
 ## 3. 모델 연결
 
-Spring Boot의 기존 RestClient를 사용한다. 서버 환경 변수 OPENAI_API_KEY와 PACKING_MODEL을 주입한다. 시험 모델은 gpt-5.4-nano-2026-03-17로 고정한다. POST https://api.openai.com/v1/responses 에 Bearer 인증과 JSON 본문을 보낸다. [Responses API](https://developers.openai.com/api/docs/quickstart)와 [구조화 출력](https://developers.openai.com/api/docs/guides/structured-outputs)을 따른다.
+Spring Boot의 기존 RestClient를 사용한다. 서버 환경 변수 세 개를 주입한다.
+
+| 환경 변수 | 값 |
+|---|---|
+| OPENAI_BASE_URL | `https://gms.ssafy.io/gmsapi/api.openai.com/v1` (OpenAI 직접 호출로 바꾸면 `https://api.openai.com/v1`) |
+| OPENAI_API_KEY | SSAFY GMS에서 발급한 키. 서버 secrets에만 두고 로그에 남기지 않는다 |
+| PACKING_MODEL | GMS 목록에서 고른 모델. 날짜가 붙은 버전이 있으면 그것으로 고정한다 |
+
+POST {OPENAI_BASE_URL}/responses 에 Bearer 인증과 JSON 본문을 보낸다. 주소만 다르고 요청·응답 형식은 OpenAI와 같다. [Responses API](https://developers.openai.com/api/docs/quickstart)와 [구조화 출력](https://developers.openai.com/api/docs/guides/structured-outputs)을 따른다.
 
 | 필드 | 값 |
 |---|---|
@@ -151,14 +159,14 @@ max_output_tokens는 100이다. input에는 이름과 후보 목록만 넣는다
 
 ## 6. 비용과 검증
 
-공식 모델 페이지의 표준 단가 기준이다. 지시문과 스키마를 포함해 입력 1,000토큰, 출력 200토큰으로 가정했다. 별칭 후보 요청은 사전 길이에 따라 별도 측정한다.
+GMS 키를 쓰는 동안 비용은 GMS 할당량으로 본다. 시범 운영 전에 키의 할당량과 호출 제한을 확인하고, 아래 1회 토큰 가정으로 하루에 몇 번 부를 수 있는지 계산한다. 아래 표는 OpenAI 직접 키로 바꿨을 때의 참고값이다. 공식 모델 페이지의 표준 단가 기준이고, 지시문과 스키마를 포함해 입력 1,000토큰, 출력 200토큰으로 가정했다. 별칭 후보 요청은 사전 길이에 따라 별도 측정한다.
 
 | 모델 | 입력 / 출력 100만 토큰당 | 1회 | 1만 회 |
 |---|---|---|---|
 | nano | $0.20 / $1.25 | $0.00045 | $4.50 |
 | mini | $0.75 / $4.50 | $0.00165 | $16.50 |
 
-시범 운영에서는 계정당 분당 5회로 제한하고 토큰 수, 지연 시간, 실패 유형과 추천 채택률만 집계한다. 원문, 응답 본문, API 키는 로그에서 제외한다. 외부 처리 전에 안내하고 연락처와 예약번호를 제거한다. store=false여도 [공급자의 기본 오남용 모니터링 로그](https://developers.openai.com/api/docs/guides/your-data)는 통상 최대 30일 보관될 수 있다.
+시범 운영에서는 계정당 분당 5회로 제한하고 토큰 수, 지연 시간, 실패 유형과 추천 채택률만 집계한다. 원문, 응답 본문, API 키는 로그에서 제외한다. 외부 처리 전에 안내하고 연락처와 예약번호를 제거한다. 요청은 SSAFY GMS를 거쳐 OpenAI로 간다. store=false여도 [공급자의 기본 오남용 모니터링 로그](https://developers.openai.com/api/docs/guides/your-data)는 통상 최대 30일 보관될 수 있고, GMS의 보관 기간은 따로 확인한다.
 
 한국어 일정 80건과 모호한 짐 이름 20건을 준비한다. 일정에는 부정문, 대여, 복합 활동, 당일치기, 명령 삽입을 포함한다. 두 모델에 같은 데이터를 넣고 활동 집합 정확도 90% 이상, 제외 요청 재추천율 5% 이하, 정답 품목의 상위 3개 포함률 90% 이상을 초기 목표로 둔다. 정답이 없는 입력은 빈 후보로 별도 채점한다. 두 모델이 모두 통과하면 nano를 선택한다. 어느 쪽도 통과하지 않으면 실패 유형별로 별칭과 지시문을 수정하고 새 평가셋으로 확인한다.
 
@@ -280,4 +288,4 @@ output: {"known":true,"tags":["HOT","RAINY","STRONG_SUN","MOSQUITO","WATER"]}
 - **방 만들기** — 지금은 POST /trips가 기본 목록을 바로 만든다. 방이 생기기 전에 추천이 필요하므로 POST /packing-suggestions(목적지, 날짜, 국내/국제)가 기본 짐과 추천 짐을 돌려주고, POST /trips가 체크한 품목을 받는 안이다.
 - **참여** — 지금은 참여할 때 개인 짐을 만든다. 필수 짐만 만들고 개인 짐은 선택 화면에서 고른 뒤 저장한다. 고르지 않고 나간 멤버는 member에 초기 짐 선택 완료 시각을 두고, 내 짐에 처음 들어올 때 선택 화면을 다시 보인다.
 - **패키지** — tag_item·destination_profile은 reference, AI 호출은 새 recommendation 패키지다. onboarding이 부르므로 [ADR 0007](../decisions/adr/0007-package-dependency-direction.md)의 순서에서 onboarding 바로 아래에 둔다.
-- 위 API와 패키지 순서는 계약·구조 변경이라 [결정 대기](../decisions/open.md)에서 확인한 뒤 openapi.yaml부터 고친다.
+- API는 [api.md](api.md#처음-짐-고르기-ait-1218-이후)와 openapi.yaml에 있다(log 12/21). 패키지 순서는 아직 [결정 대기](../decisions/open.md)다.

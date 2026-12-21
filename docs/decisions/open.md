@@ -21,11 +21,11 @@
 방향은 [결정 기록](log.md) 12/20, 흐름은 [여행지 맞춤 추천 기획](../product/ai-packing-proposal.md)에 있다.
 
 - [ ] 착수일. 순서는 정했다(log 12/20). [작업표](../plan/ai-packing-wbs.md) 기준 첫 출시(여행지 맞춤 초기 짐)는 착수 후 15근무일, 여유 포함 18근무일
-- [ ] 방 만들기·참여 API 변경. POST /packing-suggestions를 새로 두고 POST /trips가 체크한 품목을 받는 안, 참여 때 개인 짐을 만들지 않고 member에 초기 짐 선택 완료 시각을 두는 안. 계약 변경이라 openapi.yaml부터 확인받는다 ([설계 7장](../plan/ai-packing.md#7-여행지-맞춤-초기-짐-추천))
 - [ ] 새 recommendation 패키지를 ADR 0007 의존 순서에서 onboarding 바로 아래에 둘지
 - [ ] 미리 만들 여행지 30곳 목록과 tag_item 1차 초안 검토, 새 품목(핫팩·방수팩·아쿠아슈즈·스카프)의 예상 무게와 별칭
-- [ ] 외부 모델 공급자와 데이터 경계. 여행지 추천은 목적지와 월만, 이름 매칭은 짐 이름과 사전만 보낸다. 정하면 ADR로 쓴다. 단가·모델 버전은 평가 직전 다시 확인한다 ([설계](../plan/ai-packing.md) 1·3장)
-- [ ] 이름 매칭의 외부 처리 안내 문구와 검토 담당. 공급자가 오남용 모니터링 로그를 최대 30일 보관할 수 있다는 점을 알릴지
+- [ ] GMS에서 쓸 모델 두 개(평가 대상). GMS 콘솔의 모델 목록에서 고르고, 구조화 출력(strict json_schema)과 `store=false`가 GMS를 거쳐도 그대로 되는지 T05에서 확인한다 ([설계](../plan/ai-packing.md) 1·3장)
+- [ ] SSAFY 과정이 끝난 뒤에도 운영한다면 GMS 키를 OpenAI 직접 키로 언제 바꿀지 ([ADR 0008](adr/0008-ai-provider-gms.md))
+- [ ] 이름 매칭의 외부 처리 안내 문구와 검토 담당. 요청이 SSAFY GMS를 거쳐 OpenAI로 가고, OpenAI가 오남용 모니터링 로그를 최대 30일 보관할 수 있다는 점을 알릴지. GMS의 보관 기간은 확인이 필요하다
 - [ ] 분배 계산 엔진. CP-SAT 라이브러리인지 Java 직접 탐색인지. arm64 운영 이미지에서 D03 기술 검증으로 고르고 ADR로 쓴다 ([통합 작업표](../plan/ai-integrated-wbs.md) 4장)
 - [ ] 분배 미리보기·적용 저장 방식. 15분 미리보기, Idempotency-Key 영수증 24시간, 기존 쓰기 경로(수동 배정·체크·허용량 변경)에 공통 잠금 순서를 둘지 변경 버전을 둘지 (D13)
 - [ ] 반입 검사의 검토 상태(UNREVIEWED / EXEMPT / RULED)와 규칙 적용 범위(GENERAL / CARRIER_ONLY / UNKNOWN)를 들일지. 들이면 지금 '검사 불필요'로 보이는 미검토 품목이 '확인 필요'로 바뀐다 (S10, [설계 검토](../plan/ai-packing-review.md) 3장)
