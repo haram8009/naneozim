@@ -276,8 +276,8 @@ output: {"known":true,"tags":["HOT","RAINY","STRONG_SUN","MOSQUITO","WATER"]}
 
 | 테이블 | 키 | 내용 |
 |---|---|---|
-| destination_profile | 목적지 키, 출발 월, 태그 버전 | known, tags, 출처 SEEDED(미리 만들고 검토) 또는 GENERATED(실시간), reviewed_at, 만든 시각 |
-| trip_recommendation | trip_id | 그 방에서 쓴 태그, 상태 READY / NONE(known=false·태그 0개) / SKIPPED(실패 후 기본 짐으로 진행) |
+| destination_profile | 목적지 키, 노선, 출발 월, 태그 버전 | known, tags, 출처 SEEDED(미리 만들고 검토) 또는 GENERATED(실시간), reviewed_at, 만든 시각 |
+| trip_recommendation | trip_id | 그 방에서 쓴 태그, 상태 READY / NONE(known=false·태그 0개) / SKIPPED(실패 후 기본 짐으로 진행) / OFF(추천 기능 꺼짐) |
 
 - 목적지 키는 입력을 정규화한 문자열(NFC, 공백 제거, 영문 소문자)이다. 미리 만드는 여행지에는 별칭(오키나와·okinawa·나하)을 함께 넣는다.
 - 멤버가 참여하면 trip_recommendation의 태그로 개인 추천을 만들고 AI를 다시 부르지 않는다. SKIPPED·NONE이면 기본 개인 짐만 보인다.
@@ -287,5 +287,5 @@ output: {"known":true,"tags":["HOT","RAINY","STRONG_SUN","MOSQUITO","WATER"]}
 
 - **방 만들기** — 지금은 POST /trips가 기본 목록을 바로 만든다. 방이 생기기 전에 추천이 필요하므로 POST /packing-suggestions(목적지, 날짜, 국내/국제)가 기본 짐과 추천 짐을 돌려주고, POST /trips가 체크한 품목을 받는 안이다.
 - **참여** — 지금은 참여할 때 개인 짐을 만든다. 필수 짐만 만들고 개인 짐은 선택 화면에서 고른 뒤 저장한다. 고르지 않고 나간 멤버는 member에 초기 짐 선택 완료 시각을 두고, 내 짐에 처음 들어올 때 선택 화면을 다시 보인다.
-- **패키지** — tag_item·destination_profile은 reference, AI 호출은 새 recommendation 패키지다. onboarding이 부르므로 [ADR 0007](../decisions/adr/0007-package-dependency-direction.md)의 순서에서 onboarding 바로 아래에 둔다.
-- API는 [api.md](api.md#처음-짐-고르기-ait-1218-이후)와 openapi.yaml에 있다(log 12/21). 패키지 순서는 아직 [결정 대기](../decisions/open.md)다.
+- **패키지** — tag_item과 태그 목록(`PackingTag`)은 reference, AI 호출과 destination_profile·trip_recommendation은 새 recommendation 패키지다. destination_profile은 키에 노선(trip)이 들어가 reference에 둘 수 없다. onboarding이 부르므로 [ADR 0007](../decisions/adr/0007-package-dependency-direction.md)의 순서에서 onboarding 바로 아래에 둔다.
+- API는 [api.md](api.md#처음-짐-고르기-ait-1218-이후)와 openapi.yaml에 있다(log 12/21). 패키지 순서는 `onboarding`·`view` → `recommendation` → `settlement`다([ADR 0007](../decisions/adr/0007-package-dependency-direction.md)).

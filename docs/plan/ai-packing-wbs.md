@@ -51,7 +51,7 @@ D는 착수 후 근무일이다. 1명이 순차로 하면 57 ÷ 0.7 = 82근무�
 | T01 | B | 1 | - | API 계약 | openapi.yaml에 POST /packing-suggestions, POST /trips 선택 품목 본문, 초기 개인 짐 조회·저장, 오류와 known=false·실패 예시. 계약 검사 통과(open.md 확인 뒤) |
 | T02 | A | 1.5 | - | 태그 기준과 품목표 검토 | 19개 태그 기준·이유 문구, tag_item 초안의 분류·수량·국내/국제 확정. 새 품목 4개의 무게·별칭 |
 | T03 | A | 0.5 | - | 미리 만들 여행지 선정 | 한국 출발 인기 여행지 30곳과 별칭(한글·영문·대표 도시) |
-| T04 | B | 1 | T01 | 스키마 추가 | Flyway로 tag_item·destination_profile·trip_recommendation, member 초기 짐 선택 완료 시각, 새 품목. 기존 짐·참여 데이터 보존 테스트 |
+| T04 | B | 1 | T01 | 스키마 추가 | Flyway로 tag_item·destination_profile·trip_recommendation(빈 테이블), member 초기 짐 선택 완료 시각. 기존 짐·참여 데이터 보존 테스트. tag_item 데이터와 새 품목 4개는 T02 검토 뒤 별도 마이그레이션 |
 | T05 | B | 1 | T01 | 외부 호출 공통 처리 | RestClient와 가짜 클라이언트, GMS 주소·키·모델 환경 변수(ADR 0008), GMS를 거친 strict 스키마 실제 요청 1회 확인, 4초·8초 시간 제한, 계정당 횟수 제한, 로그 마스킹 테스트 (이름 매칭도 쓴다) |
 | T06 | B | 1.5 | T04, T05 | 태그 추출과 캐시 | 지시문·strict 스키마, known=false, 목적지 키 정규화, 캐시 조회·저장, 같은 키 동시 요청에도 한 행. 거절·잘림·429·5xx·시간 초과 구분 |
 | T07 | B | 0.5 | T06 | 미리 만들기 스크립트 | 30곳 × 12개월을 같은 지시문으로 만들어 검토용 표와 SEEDED 적재 SQL로 출력 |

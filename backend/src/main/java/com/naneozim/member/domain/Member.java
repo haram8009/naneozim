@@ -49,6 +49,10 @@ public class Member {
   @Column(name = "last_opened_at")
   private Instant lastOpenedAt;
 
+  /** 처음 개인 짐을 고른 때. null이면 아직 고르지 않아 내 짐에 처음 들어올 때 고르는 화면을 다시 보인다(api.md 처음 짐 고르기). */
+  @Column(name = "initial_items_chosen_at")
+  private Instant initialItemsChosenAt;
+
   protected Member() {}
 
   /** 지금 참여하고 지금 방을 연 멤버. 이름은 앞뒤 공백을 지운 1~10자여야 한다(부르는 쪽이 검사). */
@@ -58,6 +62,8 @@ public class Member {
     this.name = name;
     this.joinedAt = Instant.now();
     this.lastOpenedAt = joinedAt;
+    // 처음 짐 고르기(#261 T11) 전까지 참여는 개인 짐을 바로 만들므로 참여 시각에 고른 것으로 둔다. T11에서 null로 바꾼다
+    this.initialItemsChosenAt = joinedAt;
   }
 
   /** 나간 멤버가 다시 참여한다. 확정은 풀리고 지금 방을 연 것으로 둔다(S22, log 다시 참여한 멤버). */
@@ -90,6 +96,10 @@ public class Member {
 
   public boolean isConfirmed() {
     return confirmedAt != null;
+  }
+
+  public boolean hasChosenInitialItems() {
+    return initialItemsChosenAt != null;
   }
 
   public Instant getLastOpenedAt() {

@@ -88,6 +88,11 @@ _Avoid_: 물품, 카테고리
 _English_: `PackingTemplate` (틀 한 줄)
 _Avoid_: 템플릿, 추천 목록
 
+**여행지 태그**:
+목적지와 출발 월로 AI가 고르는 여행지 특징(더움, 물놀이 …) 19개 중 하나. 태그마다 검토한 **품목**이 이어져 추천 짐이 된다([AI 짐 추천 설계](docs/plan/ai-packing.md) 7장).
+_English_: `PackingTag` (태그 → 품목 `tag_item`, 여행지별 캐시 `DestinationProfile`, 방마다 쓴 추천 `TripRecommendation`)
+_Avoid_: 키워드, 카테고리
+
 **분류**:
 **짐**이 누구의 몫인지를 나타내는 값. **공용 짐**, **필수 짐**, **개인 짐** 중 하나다.
 _English_: `category` (`SHARED` / `REQUIRED` / `PERSONAL`)

@@ -43,6 +43,8 @@ set -a; source .env; set +a; ./gradlew bootRun   # 셸
 
 IntelliJ는 실행 설정의 Environment variables 옆 'Paths to ".env" files'에 `backend/.env`를 지정한다. 값을 넣지 않으면 위 표의 기본값을 쓴다.
 
+AI 추천을 켜려면 `.env`의 `OPENAI_API_KEY`에 SSAFY GMS 키를, `PACKING_MODEL`에 GMS 목록의 모델 이름을 넣는다. 둘 중 하나라도 비면 추천이 꺼지고 기본 짐만 보인다(키는 커밋하지 않는다, [ADR 0008](../docs/decisions/adr/0008-ai-provider-gms.md)).
+
 세션 쿠키 `SESSION`과 CSRF 쿠키 `XSRF-TOKEN`은 `Secure`라서 HTTPS나 `localhost`에서만 브라우저가 저장한다.
 
 ### 로그인한 세션 만들기 (카카오 없이)
