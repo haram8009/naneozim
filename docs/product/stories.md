@@ -155,6 +155,9 @@ Acceptance Criteria:
 - [ ] 국내/국제, 숙소 유형, 숙박 일수(출발일과 종료일로 계산)에 따라 15~20개 항목이 만들어진다
 - [ ] 각 항목은 공유 / 개인 / 필수 중 하나로 분류되고, 품목별 예상 무게가 들어 있다
 - [ ] 공유 항목은 방에 하나씩 만들어지고, 필수와 개인 항목은 멤버가 참여할 때 멤버별로 만들어진다
+- [ ] (AI·T) 방장은 방을 만들기 전에 기본 공용·필수 짐(체크됨)과 여행지 추천 공용·필수 짐(체크 안 됨)을 한 목록으로 보고, 체크한 것만 공용·필수 짐으로 등록된다. 추천을 불러오지 못하면 다시 불러오거나 기본 짐으로 진행할 수 있고, 다시 실패하면 기본 짐으로만 진행한다. 여행지를 알아보지 못하면 '여행지 정보를 찾지 못해 기본 짐만 보여드려요'와 기본 짐만 보인다. 어느 경우에도 방은 만들 수 있다
+- [ ] (AI·T) 멤버는 참여 직후(방장은 방을 만든 직후) 시트에서 기본 개인 짐(체크됨)과 여행지 추천 개인 짐(체크 안 됨) 중 체크한 것만 개인 짐으로 등록된다. 추천은 방을 만들 때의 결과를 다시 쓰고, 추천이 없는 방이면 기본 개인 짐만 보인다. 시트를 닫으면 개인 짐 없이 두고, 내 짐에 처음 들어올 때 같은 시트를 다시 보인다
+- [ ] (AI·T) 처음 고르기가 끝나면 추천으로 들어온 짐과 기본 짐을 구분하지 않는다. 여행 정보를 고쳐도 다시 추천하지 않는다
 - [ ] 공유와 필수 항목은 멤버 누구나 추가, 삭제, 이름 변경할 수 있다. 분류는 필수와 개인 사이에서만 바꾼다. 개인 항목은 본인 것만 바꿀 수 있다
 - [ ] 필수 항목을 추가하거나 삭제하면 모든 멤버의 목록에 반영된다. 추가된 필수 짐은 멤버마다 체크하지 않은 상태로 생기고, 이미 있는 짐과 체크는 바뀌지 않는다. 같은 이름의 개인 짐이 있어도 합치지 않는다
 - [ ] 공유와 필수 항목을 지우기 전에는 모두의 목록에서 사라진다는 확인을 받고, 담당자가 있으면 이름을 보여준다. 필수 항목은 다른 멤버가 이미 체크했어도 함께 사라진다고 알린다. 개인 항목도 지우기 전에 확인을 받고, 목록을 확정했다면 확정이 풀린다고 알린다
@@ -163,7 +166,7 @@ Acceptance Criteria:
 - [ ] 국제 여행 목록에는 여권이 '필수'로 들어간다
 - [ ] 당일치기(0박) 여행에도 목록이 만들어진다
 
-**화면**: [공용 짐 추가](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1114-14377) · [공용 짐 수정](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-7344) · [공용 짐 삭제 확인](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-7605) · [내 짐 추가 · 개인](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-9111) · [필수](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-9181) · [내 짐 수정 · 개인](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-8205) · [필수](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-8282) · [개인 짐 삭제 확인](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-8561) · [필수 짐 삭제 확인](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-9019)
+**화면**: [공용 짐 추가](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1114-14377) · [공용 짐 수정](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-7344) · [공용 짐 삭제 확인](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-7605) · [내 짐 추가 · 개인](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-9111) · [필수](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-9181) · [내 짐 수정 · 개인](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-8205) · [필수](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-8282) · [개인 짐 삭제 확인](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-8561) · [필수 짐 삭제 확인](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-9019) · (AI·T) [초기 짐 고르기 · 방 만들기](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1314-5111) · [참여 직후](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1314-5713) · [내 짐 첫 진입](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1314-7313)
 
 Priority: P0 | Effort: M | Dependencies: S1, S3
 

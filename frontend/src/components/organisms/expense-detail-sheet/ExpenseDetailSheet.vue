@@ -39,13 +39,18 @@ const invalidPayer = computed(
   () =>
     draft.value.payerMemberId !== props.expense.payerMemberId && !active(draft.value.payerMemberId),
 )
-const invalidShares = computed(
-  () => sharesChanged.value && !draft.value.shareMemberIds.every(active),
+// 원래 있던 나간 멤버는 남길 수 있고, 새로 넣은 사람만 나가지 않은 멤버여야 한다(S22, log 12/21).
+// 원래 있던 나간 멤버도 '나감'으로 보이니 뺄 사람의 이름을 알린다.
+const leftNewShares = computed(() =>
+  draft.value.shareMemberIds
+    .filter((id) => !props.expense.shareMemberIds.includes(id) && !active(id))
+    .map((id) => personOf(props.members, id).name),
 )
+const invalidShares = computed(() => leftNewShares.value.length > 0)
 const fields = computed(() => {
   const values = expenseFields(draft.value)
   if (!values || invalidShares.value || invalidPayer.value) return null
-  // 서버는 PATCH에 포함된 멤버가 방에 남아 있는지 검사한다. 그대로인 멤버는 보내지 않는다.
+  // 서버는 새로 넣거나 바꾼 멤버가 나가지 않았는지 검사한다. 그대로인 칸은 보내지 않아 기존 기록을 유지한다.
   const { payerMemberId, shareMemberIds, ...rest } = values
   return {
     ...rest,
@@ -96,7 +101,7 @@ function save() {
         결제자를 다시 선택해 주세요.
       </p>
       <p v-if="invalidShares" role="alert" class="mt-2 text-14 text-danger">
-        나눌 사람을 바꾸려면 나간 멤버를 제외해 주세요.
+        {{ leftNewShares.join(', ') }} 님이 나갔어요. 나눌 사람에서 빼 주세요.
       </p>
       <p
         v-if="!expense.canEdit"

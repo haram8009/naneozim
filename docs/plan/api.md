@@ -159,7 +159,7 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 | 메서드·경로 | 누가 | 요청 → 응답 | 오류 | 동시성 | 근거 |
 |---|---|---|---|---|---|
 | `GET /trips/{t}/expenses` | 멤버 | → `items: [{ id, title, amountWon, payerMemberId, shareCount, itemId, registeredByMemberId }]`(최근 것부터), `tripAmountWon`, `settlement { members: [{ memberId, paidWon, owedWon, balanceWon }], transfers: [{ fromMemberId, toMemberId, amountWon }] } \| null` | 404 | | S11, S13 |
-| `POST /trips/{t}/expenses` | 멤버 | 헤더 `Idempotency-Key: <uuid>`, `{ title, amountWon, payerMemberId, shareMemberIds, itemId?, itemVersion? }` → 201 `Expense`. 같은 키면 처음 만든 지출을 200으로 | 400 `INVALID_INPUT`, `itemId` 오류(담당·구매) | 멱등키 UNIQUE. 결제자·나눌 사람 중 나가지 않은 멤버 행을 짐 행보다 먼저 `FOR SHARE`로 잠근다(나가기는 지출이 커밋된 뒤에 나간다) | S11, S21, NT96 |
+| `POST /trips/{t}/expenses` | 멤버 | 헤더 `Idempotency-Key: <uuid>`, `{ title, amountWon, payerMemberId, shareMemberIds, itemId?, itemVersion? }` → 201 `Expense`. 같은 키면 입력을 다시 검사하지 않고 처음 만든 지출을 200으로(그 사이 결제자·나눌 사람이 나갔거나 짐이 바뀌어도) | 400 `INVALID_INPUT`, `itemId` 오류(담당·구매) | 멱등키 UNIQUE. 결제자·나눌 사람 중 나가지 않은 멤버 행을 짐 행보다 먼저 `FOR SHARE`로 잠근다(나가기는 지출이 커밋된 뒤에 나간다) | S11, S21, NT96, NT97 |
 | `GET /trips/{t}/expenses/{id}` | 멤버 | → `Expense { id, title, amountWon, payerMemberId, shareMemberIds, itemId, itemName, registeredByMemberId, canEdit, version }` | 404 `EXPENSE_NOT_FOUND` | | S12 |
 | `PATCH /trips/{t}/expenses/{id}` | 등록자, 방장 | `{ version, title?, amountWon?, payerMemberId?, shareMemberIds? }` → 200 `Expense`. `itemId`는 바꾸지 않는다 | 400 `INVALID_INPUT`, 403 `FORBIDDEN`, 409 `EXPENSE_VERSION_CONFLICT`(+`latest`) | `expense.version`. 보낸 결제자·나눌 사람 중 나가지 않은 멤버 행을 지출 행보다 먼저 `FOR SHARE`로 잠근다 | S12, NT95 |
 | `DELETE /trips/{t}/expenses/{id}` | 등록자, 방장 | → 204. 구매 지출이면 짐은 '새로 사야 해요'로 남는다 | 403 `FORBIDDEN` | | S12, S21 |
@@ -191,11 +191,11 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 
 | 메서드·경로 | 누가 | 요청 → 응답 | 오류 | 동시성 | 근거 |
 |---|---|---|---|---|---|
-| `POST /packing-suggestions` | 로그인 | `{ destination, route, startDate, endDate, retry }` → 200 `{ status, items }`. `items`는 공용·필수 짐의 `{ catalogItemId, name, category, quantity, recommended, carriageCaution }`이고 분류별로 기본 짐, 추천 짐 순서. `status`가 `READY`가 아니면 기본 짐만. AI에는 목적지·노선·출발 월만 보내고 결과는 목적지 키·출발 월로 저장해 다시 쓴다 | 400 `INVALID_INPUT`(만들기와 같은 입력 규칙), 401 | 같은 키 동시 요청에도 저장은 한 행 | S5, NT97~NT99 |
-| `POST /trips` (덧붙임) | 로그인 | `initialItems: { catalogItemIds }`가 있으면 그 공용·필수 짐만 만들고 방장의 개인 짐은 만들지 않는다(방장도 처음 개인 짐을 고른다). 서버는 같은 목적지·노선·출발 월의 제안을 저장된 결과로 다시 만들어 보낸 품목이 그 안에 있는지 보고, 그 방의 추천 상태(`READY`·`NONE`·`SKIPPED`·`OFF`)를 남긴다. 저장된 결과가 없으면 `SKIPPED`(기본 짐만). 없으면 지금처럼 기본 목록 전부 | 400 `INVALID_INPUT`(제안에 없는 품목) | | S5, NT97, NT103 |
-| `POST /invites/{token}/join` (바뀜) | 로그인 | 필수 짐 값 행만 만들고 개인 짐은 만들지 않는다. 개인 짐은 아래에서 고른다 | | | S5, NT100 |
-| `GET /trips/{t}/me/initial-items` | 멤버 | → `{ pending, items }`. `pending`이면 고를 개인 짐을 추천 짐, 기본 짐 순서로. 방의 추천 상태가 `READY`가 아니면 기본 짐만. AI를 다시 부르지 않는다 | 404 | | S5, NT100~NT102 |
-| `POST /trips/{t}/me/initial-items` | 멤버 | `{ catalogItemIds }` → 204. 고른 짐만 개인 짐(비공개·체크 안 됨)으로 만들고 `member.initial_items_chosen_at`을 적는다. 이미 골랐으면 아무것도 바꾸지 않고 204 | 400 `INVALID_INPUT`(고를 짐에 없는 품목), 404 | `member` 행을 잠가 두 번 보내도 한 번만 만든다 | S5, S17, NT100 |
+| `POST /packing-suggestions` | 로그인 | `{ destination, route, startDate, endDate, retry }` → 200 `{ status, items }`. `items`는 공용·필수 짐의 `{ catalogItemId, name, category, quantity, recommended, carriageCaution }`이고 분류별로 기본 짐, 추천 짐 순서. `status`가 `READY`가 아니면 기본 짐만. AI에는 목적지·노선·출발 월만 보내고 결과는 목적지 키·출발 월로 저장해 다시 쓴다 | 400 `INVALID_INPUT`(만들기와 같은 입력 규칙), 401 | 같은 키 동시 요청에도 저장은 한 행 | S5, NT98~NT100 |
+| `POST /trips` (덧붙임) | 로그인 | `initialItems: { catalogItemIds }`가 있으면 그 공용·필수 짐만 만들고 방장의 개인 짐은 만들지 않는다(방장도 처음 개인 짐을 고른다). 서버는 같은 목적지·노선·출발 월의 제안을 저장된 결과로 다시 만들어 보낸 품목이 그 안에 있는지 보고, 그 방의 추천 상태(`READY`·`NONE`·`SKIPPED`·`OFF`)를 남긴다. 저장된 결과가 없으면 `SKIPPED`(기본 짐만). 없으면 지금처럼 기본 목록 전부 | 400 `INVALID_INPUT`(제안에 없는 품목) | | S5, NT98, NT104 |
+| `POST /invites/{token}/join` (바뀜) | 로그인 | 필수 짐 값 행만 만들고 개인 짐은 만들지 않는다. 개인 짐은 아래에서 고른다 | | | S5, NT101 |
+| `GET /trips/{t}/me/initial-items` | 멤버 | → `{ pending, items }`. `pending`이면 고를 개인 짐을 추천 짐, 기본 짐 순서로. 방의 추천 상태가 `READY`가 아니면 기본 짐만. AI를 다시 부르지 않는다 | 404 | | S5, NT101~NT103 |
+| `POST /trips/{t}/me/initial-items` | 멤버 | `{ catalogItemIds }` → 204. 고른 짐만 개인 짐(비공개·체크 안 됨)으로 만들고 `member.initial_items_chosen_at`을 적는다. 이미 골랐으면 아무것도 바꾸지 않고 204 | 400 `INVALID_INPUT`(고를 짐에 없는 품목), 404 | `member` 행을 잠가 두 번 보내도 한 번만 만든다 | S5, S17, NT101 |
 
 - **화면 흐름:** 새 여행방 '다음' → `POST /packing-suggestions`(로그인이 없으면 먼저 카카오 로그인) → `FAILED`면 '다시 불러오기'가 `retry: true`로 다시 부르고, 다시 `FAILED`면 기본 짐으로만 진행 → '선택한 짐으로 설정'이 `POST /trips` → 홈에서 `GET …/me/initial-items`의 `pending`이면 시트. 시트를 닫으면 API를 부르지 않고, 내 짐에 들어올 때 다시 `pending`을 본다.
 - **기존 데이터:** 이 기능 전에 참여한 멤버는 개인 짐이 이미 있으므로 마이그레이션에서 `initial_items_chosen_at`을 참여 시각으로 채운다(`pending` false). 나갔다 다시 참여한 멤버는 고른 기록을 그대로 쓴다.

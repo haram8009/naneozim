@@ -31,8 +31,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 
 /**
- * 지출 등록·수정과 방 나가기가 겹칠 때(S22, #281, NT95, NT96). 지출 쪽이 멤버를 '나가지 않음'으로 본 뒤 나가기가 먼저 커밋되면 나간 멤버가 지출에 새로
- * 들어간다. 지출 쪽이 넣을 멤버 행을 잠가 나가기가 지출 커밋을 기다리게 한다.
+ * 지출 등록·수정과 방 나가기가 겹칠 때(S22, #281, #285, NT95, NT96, NT97). 지출 쪽이 멤버를 '나가지 않음'으로 본 뒤 나가기가 먼저 커밋되면
+ * 나간 멤버가 지출에 새로 들어간다. 지출 쪽이 넣을 멤버 행을 잠가 나가기가 지출 커밋을 기다리게 한다.
  *
  * <p>순서를 정해 재현하려고 테스트가 따로 연 연결로 지출 쪽이 멤버를 본 다음 단계(지출 INSERT, 나눌 사람 DELETE)를 막아 둔다. 이 경쟁을 잡는 것은 이 두
  * 테스트다. 20회 동시 요청 테스트는 잠금을 더해도 교착·500이 없는지만 본다(경쟁에서 진 쪽의 결과는 고치기 전에도 같다).
@@ -132,6 +132,62 @@ class ExpenseLeaveRaceApiTest {
         blocker.rollback();
         assertThat(created.get(20, TimeUnit.SECONDS)).isEqualTo(201);
         assertThat(leave.get(20, TimeUnit.SECONDS)).isEqualTo(204);
+      } finally {
+        pool.shutdownNow();
+      }
+    }
+  }
+
+  @Test
+  @DisplayName("NT97 같은 멱등키 등록이 커밋되기 전에 다시 보낸 요청은 그 사이 결제자가 나가도 처음 지출을 200으로 받는다")
+  void 같은_키_재시도가_나가기와_겹쳐도_처음_지출이다() throws Exception {
+    UUID key = UUID.randomUUID();
+    long first;
+    try (Connection blocker = dataSource.getConnection()) {
+      blocker.setAutoCommit(false);
+      // 처음 요청 A: 준호를 결제자로 같은 키 지출을 넣고 아직 커밋하지 않았다
+      try (PreparedStatement insert =
+          blocker.prepareStatement(
+              ("insert into expense (trip_id, title, amount_won, payer_member_id,"
+                      + " registered_by_member_id, idempotency_key, version, created_at,"
+                      + " updated_at) values (%d, '택시', 30000, %d, %d, '%s', 0, now(), now())"
+                      + " returning id")
+                  .formatted(trip, junho, haram, key))) {
+        try (var rs = insert.executeQuery()) {
+          rs.next();
+          first = rs.getLong(1);
+        }
+      }
+      // 재시도 B가 키를 본 다음 멤버를 잠그기 전에 멈추고, 나가기가 B보다 먼저 줄을 서게 한다
+      run(blocker, "select 1 from member where id = " + junho + " for update");
+
+      ExecutorService pool = Executors.newFixedThreadPool(2);
+      try {
+        Future<Integer> leave = pool.submit(this::leaveJunho);
+        awaitWaiting(1);
+        Future<String> retry =
+            pool.submit(
+                () -> {
+                  var response =
+                      mvc.perform(
+                              post("/trips/{t}/expenses", trip)
+                                  .cookie(haramLogin)
+                                  .with(csrf())
+                                  .header("Idempotency-Key", key.toString())
+                                  .contentType(MediaType.APPLICATION_JSON)
+                                  .content(body("택시", 30_000, junho, haram, junho)))
+                          .andReturn()
+                          .getResponse();
+                  return response.getStatus() + " " + response.getContentAsString();
+                });
+        awaitWaiting(2);
+        blocker.commit();
+
+        assertThat(leave.get(20, TimeUnit.SECONDS)).isEqualTo(204);
+        String answer = retry.get(20, TimeUnit.SECONDS);
+        assertThat(answer).startsWith("200 ");
+        assertThat(((Number) JsonPath.read(answer.substring(4), "$.id")).longValue())
+            .isEqualTo(first);
       } finally {
         pool.shutdownNow();
       }

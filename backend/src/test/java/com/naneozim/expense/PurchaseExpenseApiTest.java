@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.jayway.jsonpath.JsonPath;
 import com.naneozim.support.IntegrationTest;
 import com.naneozim.support.Sessions;
 import com.naneozim.support.TripFixtures;
@@ -77,6 +78,26 @@ class PurchaseExpenseApiTest {
     assertThat(needsPurchase(item)).isTrue();
     // 같은 멱등키로 다시 보내면 처음 지출을 200으로 돌려준다
     buy(kakaoMinji, key, 0).andExpect(status().isOk()).andExpect(jsonPath("$.itemId").value(item));
+    assertThat(count("select count(*) from expense where item_id = ?", item)).isEqualTo(1);
+  }
+
+  @Test
+  @DisplayName("NT97 구매 지출을 등록한 뒤 결제자가 나가도 같은 멱등키로 다시 보내면 처음 지출을 200으로 받는다")
+  void 구매_지출_등록_뒤_결제자가_나가도_같은_멱등키_재시도는_처음_지출이다() throws Exception {
+    UUID key = UUID.randomUUID();
+    String first =
+        buy(kakaoHaram, key, 0)
+            .andExpect(status().isCreated())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    long id = ((Number) JsonPath.read(first, "$.id")).longValue();
+    jdbc.update("update member set left_at = now() where id = ?", minji);
+
+    buy(kakaoHaram, key, 0)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.id").value(id))
+        .andExpect(jsonPath("$.itemId").value(item));
     assertThat(count("select count(*) from expense where item_id = ?", item)).isEqualTo(1);
   }
 
