@@ -8,7 +8,11 @@ permissions:
 
 jobs:
   validate:
-    name: Validate OCI backup configuration
+    name: Validate OCI ${{ matrix.stack }} configuration
+    strategy:
+      fail-fast: false
+      matrix:
+        stack: [oci-backup, oci-network]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -20,5 +24,5 @@ jobs:
           terraform_version: 1.5.7
           terraform_wrapper: false
       - run: terraform fmt -check -recursive infra/terraform
-      - run: terraform -chdir=infra/terraform/oci-backup init -backend=false -input=false
-      - run: terraform -chdir=infra/terraform/oci-backup validate
+      - run: terraform -chdir=infra/terraform/${{ matrix.stack }} init -backend=false -input=false
+      - run: terraform -chdir=infra/terraform/${{ matrix.stack }} validate
