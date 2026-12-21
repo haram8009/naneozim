@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, reactive, ref, useId, watch } from 'vue'
+import { computed, nextTick, reactive, ref, useId, useTemplateRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api, ApiError, call } from '@/api/client'
 import type { components } from '@/api/schema'
@@ -109,10 +109,18 @@ let submitted: TripDraft | null = null
 /** 응답이 늦게 와도 지금 보이는 단계의 요청만 쓴다. 기본 짐으로 가거나 폼으로 돌아가면 올린다. */
 let requestSeq = 0
 
+/** '다음'으로 들어올 때만 true. 기기 뒤로·앞으로로 들어오면 고친 폼과 어긋날 수 있어 폼으로 돌린다. */
+let entering = false
 if (picking.value) void router.replace({ name: 'trip-create' })
 watch(picking, (now) => {
   if (!now) requestSeq += 1
+  else if (!entering) void router.replace({ name: 'trip-create' })
+  entering = false
 })
+
+/** 단계가 바뀌면 제목으로 포커스를 옮겨 화면 낭독기가 새 상태를 읽게 한다. */
+const heading = useTemplateRef('heading')
+watch([picking, phase], () => void nextTick(() => heading.value?.focus()))
 
 const trimmed = (d: TripDraft) => ({
   destination: d.destination.trim(),
@@ -148,6 +156,7 @@ async function next() {
     hostName: form.hostName,
   }
   if (draft) storeDraft(submitted)
+  entering = true
   await router.push({ name: 'trip-create', query: { step: 'items' } })
   void load(false)
 }
@@ -163,6 +172,7 @@ async function load(retry: boolean) {
   if (!submitted) return
   const seq = ++requestSeq
   phase.value = retry ? 'retrying' : 'loading'
+  if (!retry) fallback.value = null
   const failed = retry ? 'failedAgain' : 'failed'
   try {
     const result = await call(
@@ -178,7 +188,10 @@ async function load(retry: boolean) {
   } catch (error) {
     if (seq !== requestSeq) return
     // 끊김·서버 오류도 추천을 못 만든 것과 같다. 어느 경우에도 방은 만들 수 있다(S5).
-    if (error instanceof ApiError && error.status > 0 && error.status < 500)
+    if (
+      error instanceof ApiError &&
+      (error.code === 'UNAUTHENTICATED' || error.code === 'INVALID_INPUT')
+    )
       return backToForm(error)
     phase.value = failed
   }
@@ -225,7 +238,12 @@ async function create(catalogItemIds: number[] | null) {
     storeDraft(null)
     await router.replace({ name: 'trip-home', params: { tripId } })
   } catch (error) {
-    if (error instanceof ApiError && error.code === 'UNAUTHENTICATED') await backToForm(error)
+    // 고른 짐을 거절하면(저장된 제안이 바뀜) 폼에서 '다음'으로 제안을 다시 부르게 한다(NT104).
+    if (
+      error instanceof ApiError &&
+      (error.code === 'UNAUTHENTICATED' || error.code === 'INVALID_INPUT')
+    )
+      await backToForm(error)
     else handleError(error)
   } finally {
     sending.value = false
@@ -235,10 +253,19 @@ async function create(catalogItemIds: number[] | null) {
 
 <template>
   <div v-if="picking" class="flex min-h-dvh flex-col">
-    <PageHeader title="새 여행방" :back="{ name: 'trip-create' }" center />
+    <PageHeader title="새 여행방" center @back="router.back()" />
     <main class="flex flex-1 flex-col px-5 pt-2 pb-6">
-      <h2 class="text-20 font-bold text-ink">{{ title }}</h2>
-      <p v-if="subtitle" class="pt-1.5 text-14 text-brand-ink" role="status">{{ subtitle }}</p>
+      <h2
+        ref="heading"
+        tabindex="-1"
+        class="text-20 font-bold text-ink outline-none"
+        :aria-describedby="subtitle ? `${id}-subtitle` : undefined"
+      >
+        {{ title }}
+      </h2>
+      <p v-if="subtitle" :id="`${id}-subtitle`" class="pt-1.5 text-14 text-brand-ink">
+        {{ subtitle }}
+      </p>
       <InitialItemList
         v-if="phase === 'loading' || phase === 'list'"
         class="pt-6"

@@ -253,25 +253,6 @@ describe('여행방 만들기', () => {
     await vi.waitFor(() => expect(bodies).toHaveLength(1))
   })
 
-  it('서버가 입력을 거절하면 문구를 토스트로 띄우고 다시 누를 수 있다', async () => {
-    capturePost(() =>
-      HttpResponse.json(
-        {
-          code: 'INVALID_INPUT',
-          message: '지난 날짜는 출발일로 고를 수 없어요.',
-        } satisfies ErrorResponse,
-        { status: 400 },
-      ),
-    )
-    const { router, w } = await open()
-    await toPicker(w)
-    await confirm(w).trigger('click')
-    await flushPromises()
-    expect(w.get('[role="status"]').text()).toBe('지난 날짜는 출발일로 고를 수 없어요.')
-    expect(router.currentRoute.value.path).toBe('/trips/new')
-    expect(confirm(w).attributes('disabled')).toBeUndefined()
-  })
-
   it('짐 제안이 입력을 거절하면 토스트를 띄우고 폼으로 돌아간다', async () => {
     captureSuggestions(() =>
       HttpResponse.json(
@@ -568,10 +549,88 @@ describe('여행방 만들기 · 처음 짐 고르기', () => {
   it('뒤로를 누르면 입력이 남은 폼으로 돌아간다', async () => {
     const { router, w } = await open()
     await toPicker(w)
-    await w.get('a[aria-label="뒤로"]').trigger('click')
-    await flushPromises()
-    expect(router.currentRoute.value.fullPath).toBe('/trips/new')
+    await w.get('button[aria-label="뒤로"]').trigger('click')
+    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/trips/new'))
     expect(input(w, '어디로 가나요?').element.value).toBe('  도쿄 ')
     expect(submit(w).attributes('disabled')).toBeUndefined()
+  })
+  it.each([
+    { status: 404, code: 'NOT_FOUND' },
+    { status: 500, code: 'INTERNAL_ERROR' },
+  ] as const)(
+    '짐 제안이 $status $code면 실패 화면을 보이고 방은 만들 수 있다',
+    async ({ status, code }) => {
+      captureSuggestions(() =>
+        HttpResponse.json(
+          { code, message: '잠시 후 다시 시도해 주세요.' } satisfies ErrorResponse,
+          { status },
+        ),
+      )
+      const bodies = capturePost()
+      const { router, w } = await open()
+      await fill(w)
+      await submit(w).trigger('click')
+      await vi.waitFor(() => expect(w.get('h2').text()).toBe('추천 짐을 불러오지 못했어요'))
+      await button(w, '기본 짐 목록으로 진행하기')!.trigger('click')
+      await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/trips/7'))
+      expect(bodies[0]!.initialItems).toBeUndefined()
+    },
+  )
+
+  it('앞선 시도의 기본 짐을 다른 입력의 요청에 쓰지 않는다', async () => {
+    let calls = 0
+    captureSuggestions(() => (++calls === 1 ? defaultsOnly('FAILED') : HttpResponse.error()))
+    const bodies = capturePost()
+    const { router, w } = await open()
+    await fill(w)
+    await submit(w).trigger('click')
+    await vi.waitFor(() => expect(button(w, '다시 불러오기')).toBeDefined())
+    await w.get('button[aria-label="뒤로"]').trigger('click')
+    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/trips/new'))
+    await radio(w, '국내').setValue(true)
+    await submit(w).trigger('click')
+    await vi.waitFor(() => expect(button(w, '다시 불러오기')).toBeDefined())
+    await button(w, '기본 짐 목록으로 진행하기')!.trigger('click')
+    await vi.waitFor(() => expect(bodies).toHaveLength(1))
+    expect(bodies[0]!.route).toBe('DOMESTIC')
+    expect(bodies[0]!.initialItems).toBeUndefined()
+  })
+
+  it('NT104 고른 짐을 서버가 거절하면 토스트를 띄우고 폼으로 돌아가 다시 부르게 한다', async () => {
+    capturePost(() =>
+      HttpResponse.json(
+        {
+          code: 'INVALID_INPUT',
+          message: '고를 수 없는 짐이 있어요. 다시 불러와 주세요.',
+        } satisfies ErrorResponse,
+        { status: 400 },
+      ),
+    )
+    const { router, w } = await open()
+    await toPicker(w)
+    await confirm(w).trigger('click')
+    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/trips/new'))
+    expect(w.get('[role="status"]').text()).toBe('고를 수 없는 짐이 있어요. 다시 불러와 주세요.')
+    expect(submit(w).attributes('disabled')).toBeUndefined()
+  })
+
+  it('뒤로 간 뒤 기기 앞으로로 짐 고르기에 다시 들어오면 폼으로 돌린다', async () => {
+    const { router, w } = await open()
+    await toPicker(w)
+    await w.get('button[aria-label="뒤로"]').trigger('click')
+    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/trips/new'))
+    router.forward()
+    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/trips/new'))
+    await flushPromises()
+    expect(w.find('h2').exists()).toBe(false)
+  })
+
+  it('단계가 바뀌면 제목으로 포커스를 옮긴다', async () => {
+    captureSuggestions(() => defaultsOnly('FAILED'))
+    const { w } = await open()
+    await fill(w)
+    await submit(w).trigger('click')
+    await vi.waitFor(() => expect(w.get('h2').text()).toBe('추천 짐을 불러오지 못했어요'))
+    await vi.waitFor(() => expect(document.activeElement).toBe(w.get('h2').element))
   })
 })
