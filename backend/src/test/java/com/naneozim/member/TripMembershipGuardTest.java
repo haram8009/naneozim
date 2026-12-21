@@ -22,9 +22,12 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.bind.annotation.RequestMethod;
+import org.springframework.web.servlet.HandlerExecutionChain;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
+import org.springframework.web.util.ServletRequestPathUtils;
 
 // 여행방 경로의 멤버 확인을 서비스마다 부르는 것에 기대지 않고 한곳에서 강제한다(#304, api.md 공통 멤버 확인)
 @IntegrationTest
@@ -94,14 +97,34 @@ class TripMembershipGuardTest {
   }
 
   @Test
-  void 여행방_아래_API는_모두_경로_변수_이름이_tripId다() throws Exception {
-    // 이름이 다르면 인터셉터가 방 번호를 못 찾고, 위 테스트도 그 API를 모으지 못한다
-    List<String> underTrip =
+  void tripId를_받거나_여행방_아래에_있는_API는_모두_멤버_확인_인터셉터를_거친다() throws Exception {
+    // 서비스 검사만으로도 404가 나는 GET·DELETE까지, 인터셉터가 실제로 걸리는지 처리기 체인에서 본다.
+    // 경로 변수 이름이 tripId가 아니거나 /trips/{tripId} 밖에서 tripId를 받으면 실패한다
+    List<Endpoint> guarded =
         mappings.getHandlerMethods().keySet().stream()
-            .flatMap(info -> info.getPathPatternsCondition().getPatternValues().stream())
-            .filter(pattern -> pattern.startsWith("/trips/{"))
+            .flatMap(
+                info ->
+                    info.getPathPatternsCondition().getPatternValues().stream()
+                        .filter(p -> p.contains("{tripId}") || p.startsWith("/trips/{"))
+                        .flatMap(
+                            p ->
+                                info.getMethodsCondition().getMethods().stream()
+                                    .map(m -> new Endpoint(m, p))))
             .toList();
-    assertThat(underTrip).isNotEmpty().allMatch(pattern -> pattern.startsWith("/trips/{tripId}"));
+    assertThat(guarded).hasSizeGreaterThanOrEqualTo(23);
+
+    for (Endpoint endpoint : guarded) {
+      assertThat(endpoint.pattern()).as("경로 변수 이름과 자리").matches("/trips/\\{tripId}(/.*)?");
+      MockHttpServletRequest request =
+          new MockHttpServletRequest(endpoint.method().name(), "/api" + endpoint.uri(tripId));
+      request.setContextPath("/api");
+      ServletRequestPathUtils.parseAndCache(request);
+      HandlerExecutionChain chain = mappings.getHandler(request);
+      assertThat(chain).as(endpoint.toString()).isNotNull();
+      assertThat(chain.getInterceptorList())
+          .as(endpoint.toString())
+          .anyMatch(i -> i.getClass().getSimpleName().equals("TripMembershipInterceptor"));
+    }
   }
 
   @Test
