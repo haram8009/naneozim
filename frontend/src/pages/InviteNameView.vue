@@ -121,7 +121,12 @@ async function join() {
         body: { name: sent },
       }),
     )
-    await router.replace({ name: 'trip-home', params: { tripId: String(tripId) } })
+    // 홈이 참여 직후 개인 짐 시트를 띄운다(AI·T, log 12/21)
+    await router.replace({
+      name: 'trip-home',
+      params: { tripId: String(tripId) },
+      state: { pickInitialItems: true },
+    })
   } catch (error) {
     if (!(error instanceof ApiError)) throw error
     if (error.code === 'MEMBER_NAME_DUPLICATE') {

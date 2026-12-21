@@ -6,12 +6,14 @@ import AppIcon from '@/components/atoms/app-icon/AppIcon.vue'
 import { ApiError, api, call, confirmationBlockers } from '@/api/client'
 import type { components } from '@/api/schema'
 import ConfirmIssuesSheet from '@/components/organisms/confirm-issues-sheet/ConfirmIssuesSheet.vue'
+import InitialItemsSheet from '@/components/organisms/initial-items-sheet/InitialItemsSheet.vue'
 import DropDock from '@/components/organisms/drop-dock/DropDock.vue'
 import MyBagCard from '@/components/organisms/my-bag-card/MyBagCard.vue'
 import MyItemRow from '@/components/organisms/my-item-row/MyItemRow.vue'
 import MyItemsViewSwitch from '@/components/organisms/my-items-view-switch/MyItemsViewSwitch.vue'
 import ProgressBar from '@/components/atoms/progress-bar/ProgressBar.vue'
 import { Button } from '@/components/atoms/button'
+import { useInitialItems } from '@/composables/useInitialItems'
 import { useItemCheck } from '@/composables/useItemCheck'
 import { useLongPressDrag } from '@/composables/useLongPressDrag'
 import { useMyItems } from '@/composables/useMyItems'
@@ -55,6 +57,23 @@ const { shown, toggle } = useItemCheck(tripId, reload)
 const toast = useToastStore()
 const handleError = useTripErrorHandler()
 
+/** 개인 짐을 아직 고르지 않았으면 들어올 때마다 고르는 시트를 띄운다(log 12/21, NT102). */
+const initial = useInitialItems(tripId)
+void initial.check()
+const pageTitle = useTemplateRef('page-title')
+/** 저절로 뜬 시트라 돌아갈 버튼이 없다. 닫히면 화면 제목으로 포커스를 돌려준다. */
+function afterInitial() {
+  if (!initial.open.value) void nextTick(() => pageTitle.value?.focus())
+}
+function closeInitial() {
+  initial.close()
+  afterInitial()
+}
+async function chooseInitial(catalogItemIds: number[]) {
+  if (await initial.choose(catalogItemIds)) void reload()
+  afterInitial()
+}
+
 /** 누른 값을 반영한 내 짐. 진행률과 목록은 이 값으로 그린다. */
 const items = computed(() => (myItems.value?.items ?? []).map(({ item }) => shown(item)))
 const view = ref<'category' | 'bag'>('category')
@@ -82,7 +101,7 @@ const reviewing = ref(false)
 const warningRows = computed(() => (myItems.value ? confirmWarningRows(myItems.value) : []))
 /** '목록 확정'과 '확정 취소'는 같은 버튼이라 바뀌어도 포커스가 남는다. */
 const confirmButton = useTemplateRef('confirm-button')
-useTabBarInert(() => reviewing.value)
+useTabBarInert(() => reviewing.value || initial.open.value)
 
 /** 시트를 취소하면 포커스를 목록 확정 버튼으로 돌려준다. */
 function closeReview() {
@@ -275,7 +294,7 @@ const sections = computed<
 </script>
 
 <template>
-  <main class="flex flex-col gap-6 px-5 pt-4 pb-6" :inert="reviewing">
+  <main class="flex flex-col gap-6 px-5 pt-4 pb-6" :inert="reviewing || initial.open.value">
     <!-- 끄는 동안은 위쪽 대신 놓을 곳 세 칸. 목록을 내려 본 채로 들어도 보이게 위에 붙인다.
          든 사이 다시 불러 짐이 빠지면 칸이 없어지므로 위쪽도 targets 하나로 되돌린다. -->
     <div v-if="targets" class="sticky top-0 z-20 -mx-5 -mt-1 bg-paper px-5 pt-1 pb-2">
@@ -285,7 +304,7 @@ const sections = computed<
       v-if="!targets"
       class="sticky top-0 z-10 -mx-5 -mt-4 flex h-14 shrink-0 items-center justify-between gap-3 bg-paper px-5"
     >
-      <h1 class="text-26 font-bold text-ink">내 짐</h1>
+      <h1 ref="page-title" tabindex="-1" class="text-26 font-bold text-ink outline-none">내 짐</h1>
       <RouterLink
         :to="{ name: 'my-item-create', params: { tripId: route.params.tripId } }"
         aria-label="짐 추가"
@@ -368,5 +387,13 @@ const sections = computed<
     :busy="confirming"
     @confirm="confirm"
     @cancel="closeReview"
+  />
+  <InitialItemsSheet
+    v-if="initial.open.value && initial.destination.value"
+    :items="initial.items.value"
+    :destination="initial.destination.value"
+    :busy="initial.sending.value"
+    @choose="chooseInitial"
+    @close="closeInitial"
   />
 </template>

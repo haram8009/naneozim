@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { withCopula, withObjectParticle } from '../josa'
+import { withCopula, withObjectParticle, withReason } from '../josa'
 
 describe('withObjectParticle', () => {
   it('받침이 있으면 을, 없으면 를을 붙인다', () => {
@@ -25,5 +25,11 @@ describe('withCopula', () => {
     expect(withCopula('하람')).toBe('하람이에요')
     expect(withCopula('민지')).toBe('민지예요')
     expect(withCopula('Joe')).toBe('Joe예요')
+  })
+
+  it('받침이 있으면 이라서, 없으면 라서를 붙인다', () => {
+    expect(withReason('부산')).toBe('부산이라서')
+    expect(withReason('오키나와')).toBe('오키나와라서')
+    expect(withReason('LA')).toBe('LA라서')
   })
 })

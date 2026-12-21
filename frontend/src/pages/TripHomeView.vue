@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, nextTick, ref } from 'vue'
-import { RouterLink, useRoute } from 'vue-router'
+import { computed, nextTick, ref, useTemplateRef } from 'vue'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { ApiError, api, call } from '@/api/client'
 import type { components } from '@/api/schema'
 import brandMark from '@/assets/brand-mark.svg'
@@ -10,10 +10,12 @@ import shareIcon from '@/assets/icons/share.svg'
 import AppIcon from '@/components/atoms/app-icon/AppIcon.vue'
 import AssigneeSheet from '@/components/organisms/assignee-sheet/AssigneeSheet.vue'
 import ConfirmSheet from '@/components/molecules/confirm-sheet/ConfirmSheet.vue'
+import InitialItemsSheet from '@/components/organisms/initial-items-sheet/InitialItemsSheet.vue'
 import MemberCardsSection from '@/components/organisms/member-cards-section/MemberCardsSection.vue'
 import SharedItemsSection from '@/components/organisms/shared-items-section/SharedItemsSection.vue'
 import TripHero from '@/components/organisms/trip-hero/TripHero.vue'
 import { Button } from '@/components/atoms/button'
+import { useInitialItems } from '@/composables/useInitialItems'
 import { useInviteShare } from '@/composables/useInviteShare'
 import { useItemCheck } from '@/composables/useItemCheck'
 import { useNewHost } from '@/composables/useNewHost'
@@ -43,6 +45,29 @@ const { shown, toggle } = useItemCheck(tripId, reload)
 const newHostId = useNewHost(home)
 const { share } = useInviteShare(tripId)
 
+/** 참여하거나 방을 만든 직후에만 개인 짐을 묻는다(log 12/21). 그 뒤로는 내 짐에 들어올 때 묻는다. */
+const initial = useInitialItems(tripId, () => home.value?.trip.destination)
+const router = useRouter()
+if (router.options.history.state.pickInitialItems) {
+  void initial.check()
+  // 한 번만 묻는다. 같은 기록으로 돌아오거나 새로 고쳐도 다시 묻지 않게 표시를 끈다.
+  // 브라우저 기록은 state를 덮어쓰기만 하므로 키를 지우지 않고 false로 바꾼다.
+  void router.replace({ path: route.fullPath, state: { pickInitialItems: false }, force: true })
+}
+const pageTitle = useTemplateRef('page-title')
+/** 저절로 뜬 시트라 돌아갈 버튼이 없다. 닫히면 화면 제목으로 포커스를 돌려준다. */
+function afterInitial() {
+  if (!initial.open.value) void nextTick(() => pageTitle.value?.focus())
+}
+function closeInitial() {
+  initial.close()
+  afterInitial()
+}
+async function chooseInitial(catalogItemIds: number[]) {
+  if (await initial.choose(catalogItemIds)) void reload()
+  afterInitial()
+}
+
 function invite() {
   if (home.value) void share(home.value.trip)
 }
@@ -69,7 +94,7 @@ const sharedProgress = computed(() => {
 /** 담당자를 고르는 짐. 'pick'은 담당자 선택 시트, 'clear'는 담당 비우기 확인 시트. */
 const assigning = ref<{ item: Item; step: 'pick' | 'clear' } | null>(null)
 const sending = ref(false)
-useTabBarInert(() => assigning.value !== null)
+useTabBarInert(() => assigning.value !== null || initial.open.value)
 
 const options = computed(() => {
   if (!home.value || !assigning.value) return []
@@ -141,7 +166,7 @@ async function assign(memberId: number | null) {
 <template>
   <header
     class="sticky top-0 z-10 flex h-14 shrink-0 items-center bg-paper justify-between px-5"
-    :inert="assigning !== null"
+    :inert="assigning !== null || initial.open.value"
   >
     <p class="flex items-center gap-2 text-20 font-bold text-ink">
       <img :src="brandMark" alt="" width="28" height="28" />
@@ -165,8 +190,8 @@ async function assign(memberId: number | null) {
       </RouterLink>
     </div>
   </header>
-  <main class="flex flex-col gap-7 px-5 pb-6" :inert="assigning !== null">
-    <h1 class="sr-only">여행방 홈</h1>
+  <main class="flex flex-col gap-7 px-5 pb-6" :inert="assigning !== null || initial.open.value">
+    <h1 ref="page-title" tabindex="-1" class="sr-only">여행방 홈</h1>
     <template v-if="home">
       <TripHero :trip="home.trip" :member-count="home.members.length" />
       <div class="flex flex-col gap-3.5">
@@ -219,5 +244,13 @@ async function assign(memberId: number | null) {
     :busy="sending"
     @confirm="assign(null)"
     @cancel="closeAssign()"
+  />
+  <InitialItemsSheet
+    v-if="initial.open.value && initial.destination.value"
+    :items="initial.items.value"
+    :destination="initial.destination.value"
+    :busy="initial.sending.value"
+    @choose="chooseInitial"
+    @close="closeInitial"
   />
 </template>
