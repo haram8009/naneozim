@@ -144,6 +144,22 @@ describe('여행방 만들기', () => {
     expect(suggestions).toHaveLength(0)
   })
 
+  it('제안을 불러오는 중 화면을 떠나면 늦게 온 401로 로그인하러 가거나 돌아오지 않는다', async () => {
+    captureSuggestions(async () => {
+      await delay(50)
+      return loginRequired()
+    })
+    const { router, w } = await open()
+    await fill(w)
+    await submit(w).trigger('click')
+    await router.push({ name: 'privacy' })
+    await flushPromises()
+    await new Promise((resolve) => setTimeout(resolve, 150))
+    await flushPromises()
+    expect(goToLogin).not.toHaveBeenCalled()
+    expect(router.currentRoute.value.name).toBe('privacy')
+  })
+
   it('처음에는 모든 칸이 비어 있고 만들기 버튼이 잠겨 있다', async () => {
     const { w } = await open()
     expect(w.get('h1').text()).toBe('새 여행방')

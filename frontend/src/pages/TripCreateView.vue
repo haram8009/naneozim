@@ -1,5 +1,14 @@
 <script setup lang="ts">
-import { computed, nextTick, reactive, ref, useId, useTemplateRef, watch } from 'vue'
+import {
+  computed,
+  nextTick,
+  onScopeDispose,
+  reactive,
+  ref,
+  useId,
+  useTemplateRef,
+  watch,
+} from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api, ApiError, call } from '@/api/client'
 import type { components } from '@/api/schema'
@@ -113,8 +122,11 @@ const shown = ref<{ status: SuggestionStatus; items: SuggestedItem[] } | null>(n
 const fallback = ref<SuggestedItem[] | null>(null)
 const checkedIds = ref<Set<number>>(new Set())
 let submitted: TripDraft | null = null
-/** 응답이 늦게 와도 지금 보이는 단계의 요청만 쓴다. 기본 짐으로 가거나 폼으로 돌아가면 올린다. */
+/** 응답이 늦게 와도 지금 보이는 단계의 요청만 쓴다. 기본 짐으로 가거나 폼으로 돌아가거나 화면을 떠나면 올린다. */
 let requestSeq = 0
+onScopeDispose(() => {
+  requestSeq += 1
+})
 
 /** '다음'으로 들어올 때만 true. 기기 뒤로·앞으로로 들어오면 고친 폼과 어긋날 수 있어 폼으로 돌린다. */
 let entering = false
