@@ -182,6 +182,20 @@ class ItemUpdateApiTest {
   }
 
   @Test
+  void 분류를_null로_보내면_수량도_바뀌지_않고_생략하면_수정된다() throws Exception {
+    long id = create(kakaoHaram, "{\"category\":\"PERSONAL\",\"name\":\"양말\"}");
+
+    expect400(id, "{\"version\":0,\"category\":null,\"quantity\":3}", "입력한 내용을 다시 확인해 주세요.");
+    assertThat(jdbc.queryForObject("select quantity from item where id = ?", Integer.class, id))
+        .isEqualTo(1);
+
+    update(kakaoHaram, id, "{\"version\":0,\"quantity\":2}")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.category").value("PERSONAL"))
+        .andExpect(jsonPath("$.quantity").value(2));
+  }
+
+  @Test
   @DisplayName("NT15b 개인 짐을 필수로 바꾸려 해도 공개와 체크가 유지되고 필수 짐 값은 생기지 않는다")
   void 개인에서_필수로_변경할_수_없다() throws Exception {
     long id = create(kakaoHaram, "{\"category\":\"PERSONAL\",\"name\":\"여권\",\"visible\":true}");
