@@ -1,0 +1,26 @@
+import type { Meta, StoryObj } from '@storybook/vue3-vite'
+import NameCheckNotice from './NameCheckNotice.vue'
+
+const meta = {
+  title: 'Organisms/NameCheckNotice',
+  component: NameCheckNotice,
+  args: { state: 'unmatched' },
+} satisfies Meta<typeof NameCheckNotice>
+
+export default meta
+type Story = StoryObj<typeof meta>
+
+/** 사전에서 찾지 못한 이름(Figma 확인 필요 1314:7638) */
+export const Unmatched: Story = {}
+
+/** 후보를 기다리는 동안 */
+export const Searching: Story = { args: { busy: true } }
+
+/** 후보가 없거나 실패(1314:7715) */
+export const NotFound: Story = { args: { state: 'notFound' } }
+
+/** 서버가 기능을 꺼 두었을 때. 찾은 적이 없으니 확인 필요 문구 그대로 링크만 숨긴다 */
+export const Off: Story = { args: { state: 'unmatched', searchable: false } }
+
+/** 후보를 고른 뒤(1314:8051) */
+export const Chosen: Story = { args: { state: 'chosen', chosenName: '보조배터리' } }

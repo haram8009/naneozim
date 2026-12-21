@@ -1,0 +1,75 @@
+<script setup lang="ts">
+import alertCircle from '@/assets/icons/alert-circle.svg'
+import AppIcon from '@/components/atoms/app-icon/AppIcon.vue'
+import { withDirection } from '@/utils/josa'
+
+/**
+ * 짐 이름 칸 아래의 이름 확인(log 12/22, Figma 이름 확인 섹션 1314:7637).
+ * - `unmatched`: 사전에서 찾지 못한 이름(확인 필요 1314:7638). [비슷한 품목 찾기]
+ * - `notFound`: 찾아봤지만 후보가 없거나 실패(후보 없음 1314:7715). [비슷한 품목 찾기] [그대로 두기]
+ * - `chosen`: 후보를 골라 그 품목으로 미리 본 뒤(고른 뒤 판정 1314:8051). '보조배터리로 확인했어요 · 바꾸기'
+ * 서버가 기능을 꺼 두었으면(`searchable` false) 링크 없이 '확인 필요'만 남긴다.
+ * `busy`(후보를 기다리는 최대 4초)면 찾기 버튼을 잠가 '찾는 중이에요'로 바꾼다. 누른 버튼에 포커스가 남도록
+ * disabled 대신 aria-disabled로 잠그고, 바뀐 글자와 결과 문구는 role="status" 자리에서 낭독기가 읽는다.
+ * 글자 버튼은 줄 높이를 그대로 두고 누르는 영역만 위아래로 44px까지 넓힌다.
+ */
+withDefaults(
+  defineProps<{
+    state: 'unmatched' | 'notFound' | 'chosen'
+    chosenName?: string
+    searchable?: boolean
+    busy?: boolean
+  }>(),
+  { chosenName: '', searchable: true },
+)
+const emit = defineEmits<{ search: []; keep: []; change: [] }>()
+</script>
+
+<template>
+  <!-- 결과 문구가 바뀌면 낭독기가 읽도록 상태 자리는 늘 두고 안쪽만 바꾼다(CarriageNotice와 같다). -->
+  <div role="status">
+    <p v-if="state === 'chosen'" class="text-12 text-muted">
+      {{ withDirection(chosenName) }} 확인했어요 ·
+      <button
+        type="button"
+        aria-label="고른 품목 바꾸기"
+        class="-mx-2 -my-3.5 px-2 py-3.5"
+        @click="emit('change')"
+      >
+        바꾸기
+      </button>
+    </p>
+    <div v-else class="flex flex-col gap-1">
+      <p class="flex items-center gap-1.5 text-14 font-bold text-ink">
+        <AppIcon :src="alertCircle" class="size-4 text-warn" />
+        확인 필요
+      </p>
+      <p class="text-12 break-keep text-muted">
+        {{
+          state === 'notFound'
+            ? '비슷한 품목을 찾지 못했어요.'
+            : '이름만으로는 반입 규칙을 확인할 수 없어요.'
+        }}
+      </p>
+      <div v-if="searchable" class="mt-1 flex gap-4 text-12">
+        <button
+          type="button"
+          class="-my-3.5 py-3.5 text-brand aria-disabled:opacity-50"
+          :aria-disabled="busy"
+          @click="busy || emit('search')"
+        >
+          {{ busy ? '찾는 중이에요' : '비슷한 품목 찾기' }}
+        </button>
+        <button
+          v-if="state === 'notFound'"
+          type="button"
+          class="-my-3.5 py-3.5 text-muted aria-disabled:opacity-50"
+          :aria-disabled="busy"
+          @click="busy || emit('keep')"
+        >
+          그대로 두기
+        </button>
+      </div>
+    </div>
+  </div>
+</template>

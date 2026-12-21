@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { withCopula, withObjectParticle, withReason } from '../josa'
+import { withCopula, withDirection, withObjectParticle, withReason } from '../josa'
 
 describe('withObjectParticle', () => {
   it('받침이 있으면 을, 없으면 를을 붙인다', () => {
@@ -31,5 +31,20 @@ describe('withCopula', () => {
     expect(withReason('부산')).toBe('부산이라서')
     expect(withReason('오키나와')).toBe('오키나와라서')
     expect(withReason('LA')).toBe('LA라서')
+  })
+})
+
+describe('withDirection', () => {
+  it('받침이 없거나 ㄹ이면 로, 그 밖의 받침이면 으로를 붙인다', () => {
+    expect(withDirection('보조배터리')).toBe('보조배터리로')
+    expect(withDirection('지갑')).toBe('지갑으로')
+    expect(withDirection('물')).toBe('물로')
+  })
+
+  it('숫자와 영문으로 끝나면 읽는 소리로 고른다', () => {
+    expect(withDirection('충전기 1')).toBe('충전기 1로')
+    expect(withDirection('충전기 3')).toBe('충전기 3으로')
+    expect(withDirection('케이블 1m')).toBe('케이블 1m으로')
+    expect(withDirection('110V')).toBe('110V로')
   })
 })

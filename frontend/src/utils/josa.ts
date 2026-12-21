@@ -25,3 +25,21 @@ export function withCopula(word: string): string {
 export function withReason(word: string): string {
   return `${word}${endsWithFinalConsonant(word) ? '이라서' : '라서'}`
 }
+
+/** 읽을 때 ㄹ 받침으로 끝나는 숫자(일·칠·팔)와 영문 글자(엘·알). 로/으로에서 받침이 없는 것처럼 '로'를 붙인다. */
+const DIGITS_WITH_RIEUL = new Set(['1', '7', '8'])
+const LETTERS_WITH_RIEUL = new Set(['l', 'r'])
+
+function endsWithRieul(word: string): boolean {
+  const trimmed = word.trim()
+  const last = trimmed.charAt(trimmed.length - 1)
+  const code = last.charCodeAt(0) - 0xac00
+  if (code >= 0 && code < 11172) return code % 28 === 8
+  if (/\d/.test(last)) return DIGITS_WITH_RIEUL.has(last)
+  return LETTERS_WITH_RIEUL.has(last.toLowerCase())
+}
+
+/** 이름 뒤에 로/으로를 붙인다. ㄹ 받침은 '로'다. '보조배터리로 확인했어요', '지갑으로', '물로' */
+export function withDirection(word: string): string {
+  return `${word}${endsWithFinalConsonant(word) && !endsWithRieul(word) ? '으로' : '로'}`
+}
