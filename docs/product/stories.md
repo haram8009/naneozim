@@ -75,7 +75,7 @@ Acceptance Criteria:
 - [ ] (보류, 2026-12-07) 방장이 링크를 재발급하면 이전 링크로는 새로 참여할 수 없다. 이미 참여한 멤버는 영향받지 않는다
 - [ ] 링크에는 만료가 없다. 없는 토큰, 폐기된 토큰, 닫힌 여행방의 링크를 열면 모두 같은 화면에 "열 수 없는 초대 링크예요. 방장에게 새 링크를 요청하세요."가 표시된다. API는 셋을 구분하지 않고 404를 돌려준다. 새 링크를 요청하는 버튼은 두지 않는다. 아래 '메인 화면으로 가기' 버튼을 누르면 여행방 만들기 처음 화면으로 간다
 
-**화면**: [여행방 홈 · 방장 혼자('동행자 초대하기')](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-6615) · [초대 미리보기 · 열 수 없는 링크](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1397-7959)
+**화면**: [여행방 홈 · 방장 혼자('동행자 초대하기')](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-6615) · [초대 미리보기 · 열 수 없는 링크](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1408-7590)
 
 Priority: P0 | Effort: M | Dependencies: S1, SP1
 
