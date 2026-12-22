@@ -1,5 +1,7 @@
 ## Backlog: naneozim 1차 MVP
 
+신규 범위는 [스마트 짐 관리 v1.1](../plan/smart-packing/README.md)에서 관리한다.
+
 **팀**: RAM ON
 **서비스**: naneozim. "나눠, 짐!"과 "나랑 너랑 짐"이라는 뜻을 담았다
 **플랫폼**: 일반 웹앱 (MVP는 앱인토스를 쓰지 않는다)

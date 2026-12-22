@@ -1,5 +1,7 @@
 ## Product Requirements Document: naneozim 1차 MVP
 
+신규 범위는 [스마트 짐 관리 v1.1](smart-packing/README.md)에서 관리한다.
+
 **Team**: RAM ON
 **Date**: 2026-11-30 (2026-12-01 결정 반영)
 **Status**: 최종안
