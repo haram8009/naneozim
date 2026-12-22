@@ -15,10 +15,19 @@ public record CreateItemRequest(
     ItemLocation location,
     Boolean visible,
     Boolean needsPurchase,
-    Long assigneeMemberId) {
+    Long assigneeMemberId,
+    Long catalogItemId) {
 
   NewItem toNewItem() {
     return new NewItem(
-        category, name, quantity, weightG, location, visible, needsPurchase, assigneeMemberId);
+        category,
+        name,
+        quantity,
+        weightG,
+        location,
+        visible,
+        needsPurchase,
+        assigneeMemberId,
+        catalogItemId);
   }
 }
