@@ -58,6 +58,17 @@ class ErasureScriptsTest {
     assertThat(count("required_item_state where member_id = ?", room.leaver())).isZero();
     assertThat(count("member_baggage where member_id = ?", room.leaver())).isZero();
     assertThat(name(room.leaver())).isEqualTo("나간 멤버");
+    // 남기는 멤버 행에는 언제 방을 쓰고 확정했는지도 남기지 않는다. joined_at은 비울 수 없어 나간 시각과 같게 둔다
+    assertThat(
+            jdbc.queryForMap(
+                """
+                select last_opened_at is null as opened, confirmed_at is null as confirmed,
+                       initial_items_chosen_at is null as chosen, joined_at = left_at as joined
+                from member where id = ?
+                """,
+                room.leaver()))
+        .containsAllEntriesOf(
+            Map.of("opened", true, "confirmed", true, "chosen", true, "joined", true));
     // 남은 멤버의 기록과 정산
     assertThat(count("item where owner_member_id = ?", room.stayer())).isEqualTo(1);
     assertThat(count("required_item_state where member_id = ?", room.stayer())).isEqualTo(1);
@@ -153,6 +164,10 @@ class ErasureScriptsTest {
     long stayerUser = fixtures.user(stayerKakao);
     long stayer = fixtures.member(tripId, stayerUser, "지우", Instant.now());
     long leaver = fixtures.member(tripId, leaverUser, "하람", Instant.now(), Instant.now());
+    jdbc.update(
+        "update member set joined_at = now() - interval '1 day', confirmed_at = now(),"
+            + " initial_items_chosen_at = now() where id = ?",
+        leaver);
     jdbc.update("update trip set host_member_id = ? where id = ?", stayer, tripId);
     long required =
         jdbc.queryForObject(

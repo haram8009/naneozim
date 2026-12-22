@@ -1,7 +1,7 @@
 -- 삭제 요청: 한 방에서 나간 멤버 한 명의 기록을 지운다(privacy-beta.md 삭제 요청 처리 순서 5단계).
 -- 방장 넘기기와 방 닫기는 앱의 나가기가 하므로, 요청자가 앱에서 그 방을 먼저 나가야 한다.
 -- 개인 짐, 필수 짐 상태, 수하물을 지우고 담당을 비운다. 지출은 다른 멤버의 정산이 달라지지 않게
--- 금액과 멤버 행을 남기고 이름만 '나간 멤버'로 바꾼다. 아무 표도 가리키지 않는 멤버는 행도 지운다.
+-- 금액과 멤버 행을 남기고 이름을 '나간 멤버'로 바꾸고 활동 시각을 비운다. 아무 표도 가리키지 않는 멤버는 행도 지운다.
 --
 --   psql "$DB" -v ON_ERROR_STOP=1 --single-transaction \
 --     -c "set local naneozim.member_id = '<멤버 ID>'" \
@@ -49,7 +49,12 @@ BEGIN
                    WHERE e.payer_member_id = target OR e.registered_by_member_id = target)
        OR EXISTS (SELECT 1 FROM expense_share s WHERE s.member_id = target);
   IF kept THEN
-    UPDATE member m SET name = '나간 멤버' WHERE m.id = target;
+    -- 언제 방을 쓰고 확정했는지도 남기지 않는다. joined_at은 비울 수 없어 나간 시각과 같게 둔다.
+    -- 마지막으로 쓴 날(정리 기준)은 left_at이 그대로라 바뀌지 않는다
+    UPDATE member m
+       SET name = '나간 멤버', joined_at = m.left_at, last_opened_at = NULL, confirmed_at = NULL,
+           initial_items_chosen_at = NULL
+     WHERE m.id = target;
   ELSE
     DELETE FROM member m WHERE m.id = target;
   END IF;
