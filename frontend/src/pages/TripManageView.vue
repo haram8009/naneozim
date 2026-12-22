@@ -29,7 +29,7 @@ type Member = components['schemas']['HomeMember']
  * 홈 응답을 5초마다 다시 불러 멤버와 방장을 보인다. 방문 기록은 남기지 않는다(홈에서만).
  * 방장은 모든 멤버 줄을, 멤버는 내 줄만 누를 수 있다. 누르면 멤버 할 일 시트(1304:5691)가 뜬다.
  * 방장은 '방장 넘기기'(HostTransferView)로 다른 멤버에게 넘긴다. 누구나 '방 나가기'로 나가고, 나가면 사이트 입구로 간다.
- * 화면이 없는 여행 정보 수정·내 여행·계정 설정은 베타에서 숨기고, 서비스 안내와 개인정보 처리방침을 둔다(log 12/22).
+ * 화면이 없는 여행 정보 수정·내 여행·계정 설정은 베타에서 숨기고, 서비스 안내, 개인정보 처리방침, 의견 보내기(#342)를 둔다(log 12/22).
  */
 /** 한 여행방에 들어올 수 있는 사람 수(S2). */
 const MEMBER_LIMIT = 6
@@ -43,8 +43,10 @@ const handleError = useTripErrorHandler()
 const tripId = computed(() => String(route.params.tripId))
 const guideRow = useTemplateRef<{ $el: HTMLElement }>('guide')
 const privacyRow = useTemplateRef<{ $el: HTMLElement }>('privacy')
+const feedbackRow = useTemplateRef<{ $el: HTMLElement }>('feedback')
 useReturnFocus(guideRow, { name: 'trip-guide', params: { tripId: tripId.value } })
 useReturnFocus(privacyRow, { name: 'privacy' })
+useReturnFocus(feedbackRow, { name: 'feedback' })
 /** 나가기를 보낸 뒤로는 다시 불러오지 않는다. 나간 방의 조회는 404라 나간 토스트를 덮는다. */
 const departing = ref(false)
 const { home, reload } = useTripHome(tripId, { poll: true, paused: () => departing.value })
@@ -278,6 +280,9 @@ async function leave(nextHostMemberId: number | null) {
       </MenuRow>
       <MenuRow ref="privacy" :icon="lockIcon" :to="{ name: 'privacy' }" chevron
         >개인정보 처리방침</MenuRow
+      >
+      <MenuRow ref="feedback" :icon="editIcon" :to="{ name: 'feedback' }" chevron
+        >의견 보내기</MenuRow
       >
       <div class="h-2 bg-surface" />
       <MenuRow :icon="leaveIcon" button danger data-leave-row @click="openLeave">

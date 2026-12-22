@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { ref } from 'vue'
-import { Field, FieldHint, FieldInput, FieldLabel } from '.'
+import { Field, FieldHint, FieldInput, FieldLabel, FieldTextarea } from '.'
 
 const meta = {
   title: 'Molecules/Field',
@@ -89,6 +89,19 @@ export const Disabled: Story = {
       <div class="p-5"><Field>
         <FieldLabel>무엇을 샀나요?</FieldLabel>
         <FieldInput v-model="name" disabled />
+      </Field></div>`,
+  }),
+}
+
+/** 여러 줄 칸과 글자 수: 의견 보내기(1414:31502)의 '내용' */
+export const Multiline: Story = {
+  render: () => ({
+    components: { Field, FieldLabel, FieldTextarea },
+    setup: () => ({ text: ref('짐을 저장하고 돌아오면 목록이 맨 위로 올라가요.') }),
+    template: `
+      <div class="p-5"><Field>
+        <FieldLabel>내용</FieldLabel>
+        <FieldTextarea v-model="text" :maxlength="1000" />
       </Field></div>`,
   }),
 }

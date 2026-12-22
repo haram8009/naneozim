@@ -151,6 +151,12 @@ export function createAppRouter(history: RouterHistory) {
         component: () => import('@/pages/InviteNameView.vue'),
       },
       {
+        path: '/feedback',
+        name: 'feedback',
+        meta: { title: '의견 보내기' },
+        component: () => import('@/pages/FeedbackView.vue'),
+      },
+      {
         path: '/privacy',
         name: 'privacy',
         meta: { title: '개인정보 처리방침' },
