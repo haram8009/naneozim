@@ -5,6 +5,9 @@ import App from './App.vue'
 import router from './router'
 import './assets/main.css'
 
+// 글꼴 CSS는 따로 받는다. 받기 전에는 system-ui로 그리고, 받지 못해도 화면은 그대로 쓴다(#213, #401)
+import('@fontsource-variable/noto-sans-kr/index.css').catch(() => undefined)
+
 const app = createApp(App)
 
 app.use(createPinia())

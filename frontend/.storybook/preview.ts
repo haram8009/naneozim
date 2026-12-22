@@ -1,5 +1,6 @@
 import { setup, type Preview } from '@storybook/vue3-vite'
 import { createMemoryHistory, createRouter } from 'vue-router'
+import '@fontsource-variable/noto-sans-kr/index.css'
 import '../src/assets/main.css'
 
 // RouterLink를 쓰는 컴포넌트(아래 탭 등)를 위한 이름만 있는 라우터. 화면은 그리지 않는다.
