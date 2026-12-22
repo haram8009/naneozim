@@ -147,12 +147,12 @@ describe('초대 미리보기 (S3, Figma 1122:6316)', () => {
     expect(w.text()).not.toContain('오사카')
   })
 
-  it('개인정보 처리방침을 누르면 준비 중 화면을 연다 (log 12/13)', async () => {
+  it('개인정보 처리방침을 누르면 처리방침을 연다', async () => {
     previewResponds({})
     const { router, w } = await open()
     const link = w.findAll('a').find((a) => a.text() === '개인정보 처리방침')!
     await link.trigger('click')
-    await vi.waitFor(() => expect(w.text()).toContain('준비 중이에요'))
+    await vi.waitFor(() => expect(w.text()).toContain('무엇을, 왜 저장하나요?'))
     expect(router.currentRoute.value.path).toBe('/privacy')
   })
 
