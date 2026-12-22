@@ -91,6 +91,29 @@ export function resetMockState() {
 
 export const mockMe = { lastTripId: null } satisfies components['schemas']['MeResponse']
 
+/** 내 여행(Figma 1394:7190의 예시, 2026-12-22 기준). 서버처럼 출발일이 빠른 순이다. */
+export const mockMyTrips = {
+  trips: [
+    myTrip('taipeiTrip_1', '타이베이', 'INTERNATIONAL', '2026-06-12', '2026-06-16', -193, 2),
+    myTrip('busanTrip_12', '부산', 'DOMESTIC', '2026-10-09', '2026-10-11', -74, 5),
+    myTrip('tokyoTrip_42', '도쿄', 'INTERNATIONAL', '2026-12-21', '2026-12-24', -1, 4),
+    myTrip('osakaTrip_12', '오사카', 'INTERNATIONAL', '2027-01-15', '2027-01-18', 24, 4),
+    myTrip('jejuTrip_123', '제주', 'DOMESTIC', '2027-03-05', '2027-03-07', 73, 3),
+  ],
+} satisfies components['schemas']['MyTripsResponse']
+
+function myTrip(
+  id: string,
+  destination: string,
+  route: components['schemas']['Route'],
+  startDate: string,
+  endDate: string,
+  dDay: number,
+  memberCount: number,
+) {
+  return { trip: { id, destination, route, startDate, endDate, dDay }, memberCount }
+}
+
 /** 공용 짐 한 줄. 쓰지 않는 필드는 null(api.md 짐). */
 function sharedItem(
   id: number,
@@ -422,6 +445,8 @@ export function mockCarriagePreview(name: string) {
 
 export const handlers = [
   http.get('*/api/me', () => HttpResponse.json(mockMe)),
+  http.get('*/api/me/trips', () => HttpResponse.json(mockMyTrips)),
+  http.post('*/api/auth/logout', () => new HttpResponse(null, { status: 204 })),
   // 이름 입력: 이미 참여한 사람은 홈 예시의 앞 세 명.
   http.get('*/api/invites/:token/members', () =>
     HttpResponse.json({

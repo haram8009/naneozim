@@ -42,6 +42,9 @@ export const Ended: Story = {
   },
 }
 
+/** 내 여행의 지난 여행 */
+export const BadgeText: Story = { args: { trip, memberCount: 4, badgeText: '종료' } }
+
 /** 초대 미리보기의 정사각 카드. 인원은 보이지 않는다 */
 export const Square: Story = {
   args: { trip, shape: 'square' },

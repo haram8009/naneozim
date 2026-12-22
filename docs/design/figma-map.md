@@ -412,8 +412,8 @@ Figma UXUI 파일에서 어떤 화면이 어디에 있는지와 작업 규칙만
 |---|---|---|
 | [`[확정]` 메뉴](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1399-7722) | 1399:7722 | 홈의 초대 옆 메뉴 → 내 계정, 내 여행, 방 설정, 멤버 관리, 서비스 안내 순 |
 | [`[확정]` 메뉴 · 멤버](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1399-7939) | 1399:7939 | 같은 다섯 항목. 방 정보와 멤버 관리는 멤버 화면으로 연결 |
-| [`[확정]` 내 계정](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1393-7169) | 1393:7169 | 프로필, 개인정보 처리방침, 아이콘이 있는 로그아웃, 회색 회원탈퇴. 프로필 화살표와 로그인 제공자 문구 없음 |
-| [`[확정]` 내 여행](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1394-7190) | 1394:7190 | 진행 중인 여행, 다가오는 여행, 지난 여행을 홈의 여행 요약 카드로 표시 |
+| [`[확정]` 내 계정](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1393-7169) | 1393:7169 | 프로필, 개인정보 처리방침, 로그아웃, 회색 회원 탈퇴. 앱에서는 프로필과 회원 탈퇴를 숨긴다(log 12/22) |
+| [`[확정]` 내 여행](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1394-7190) | 1394:7190 | 진행 중인 여행('n일차'), 다가오는 여행('D-n'), 지난 여행('종료')을 홈의 여행 요약 카드로 표시. 아래에 고정한 '+ 새 여행방 만들기' |
 | [`[확정]` 방 정보 · 방장](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1399-7814) | 1399:7814 | 방 설정에서 진입. 여행명 우측 끝 연필 → 여행 정보 수정(468:6362). 제목 아래 대표 이미지, 국내·국제 구분, 일정 |
 | [`[확정]` 방 정보 · 멤버](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1399-7864) | 1399:7864 | 조회만 가능. 두 역할 모두 멤버 정보와 방장 전용 문구 없음 |
 | [`[확정]` 멤버 관리 · 방장](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1397-8126) | 1397:8126 | 멤버 목록, 방장 넘기기, 방 나가기 |

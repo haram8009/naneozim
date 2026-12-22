@@ -66,17 +66,19 @@ describe('메뉴', () => {
     await arrive('trip-home', '여행방 홈')
   })
 
-  it('되는 메뉴만 정한 차례로 보인다', async () => {
+  it('메뉴 다섯 줄을 정한 차례로 보인다', async () => {
     const w = await open()
     expect(
       w
         .get('main')
         .findAll('a')
         .map((a) => a.text()),
-    ).toEqual(['방 설정', '멤버 관리', '서비스 안내BETA', '개인정보 처리방침'])
+    ).toEqual(['내 계정', '내 여행', '방 설정', '멤버 관리', '서비스 안내BETA'])
   })
 
   it.each([
+    ['내 계정', 'my-account', '내 계정'],
+    ['내 여행', 'my-trips', '내 여행'],
     ['방 설정', 'trip-info', '방 정보'],
     ['멤버 관리', 'member-manage', '멤버 관리'],
   ])("'%s'에서 뒤로 가면 메뉴로 돌아온다", async (row, name, title) => {
@@ -100,6 +102,8 @@ describe('메뉴', () => {
 
 describe('메뉴의 포커스', () => {
   it.each([
+    ['내 계정', 'my-account', '내 계정'],
+    ['내 여행', 'my-trips', '내 여행'],
     ['방 설정', 'trip-info', '방 정보'],
     ['멤버 관리', 'member-manage', '멤버 관리'],
   ])("'%s'에서 브라우저 뒤로 돌아오면 누른 줄로 포커스가 온다", async (row, name, title) => {

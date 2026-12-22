@@ -42,6 +42,8 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 | 화면 | API |
 |---|---|
 | 여행방 홈 / 챙긴 짐 펼침 / 방장 혼자 | `GET /trips/{t}` |
+| 내 여행 (#417) | `GET /me/trips` |
+| 내 계정 (#417) | `POST /auth/logout` |
 | 메뉴 · 방 정보 (#417) | `GET /trips/{t}`. 메뉴는 접근 권한만 확인한다 |
 | 공용 짐 추가 | `POST /trips/{t}/items` (`category: SHARED`), 예상 무게는 `GET /trips/{t}/me/carriage-preview` |
 | 담당자 선택 / 담당 비우기 확인 | `POST /trips/{t}/items/{id}/assignee` |

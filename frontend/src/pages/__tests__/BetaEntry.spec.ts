@@ -220,7 +220,7 @@ describe('NT53 개인정보 처리방침', () => {
     await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/intro'))
   })
 
-  it.each(['/intro', '/invites/abc', '/trips/tokyoTrip_42/menu'])(
+  it.each(['/intro', '/invites/abc', '/trips/tokyoTrip_42/menu/account'])(
     '%s에서 열고 뒤로 가면 원래 화면의 같은 링크로 포커스가 돌아온다',
     async (path) => {
       loggedOut()
