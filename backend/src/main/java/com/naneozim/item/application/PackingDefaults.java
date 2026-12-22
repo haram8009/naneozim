@@ -1,5 +1,7 @@
 package com.naneozim.item.application;
 
+import com.naneozim.common.error.ApiException;
+import com.naneozim.common.error.ErrorCode;
 import com.naneozim.item.domain.ItemLocation;
 import java.sql.Types;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -38,6 +40,20 @@ class PackingDefaults {
             .list()
             .getFirst();
     return location == null ? null : ItemLocation.valueOf(location);
+  }
+
+  /**
+   * 그 멤버의 확정을 풀고 커밋할 때까지 나가지 못하게 한다. 그 사이 나갔으면 없는 방과 같은 404(#467). 나가기의 trip 잠금(FOR NO KEY UPDATE)은
+   * 짐 추가의 FOR KEY SHARE를 막지 않으므로, 나가기와 함께 고치는 멤버 행에서 차례를 정하고 다시 본다.
+   */
+  void releaseActive(long memberId) {
+    int active =
+        jdbc.sql("update member set confirmed_at = null where id = :id and left_at is null")
+            .param("id", memberId)
+            .update();
+    if (active == 0) {
+      throw ApiException.of(ErrorCode.TRIP_NOT_FOUND);
+    }
   }
 
   /** 그 멤버의 확정을 푼다(S19 본인의 짐·수량·무게·위치 변경). */

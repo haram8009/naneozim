@@ -1,6 +1,9 @@
 package com.naneozim.item.application;
 
+import com.naneozim.common.error.ApiException;
+import com.naneozim.common.error.ErrorCode;
 import com.naneozim.item.domain.PackingValues;
+import com.naneozim.member.application.Membership;
 import java.sql.Types;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
@@ -13,9 +16,11 @@ import org.springframework.stereotype.Component;
 class RequiredStates {
 
   private final JdbcClient jdbc;
+  private final Membership membership;
 
-  RequiredStates(JdbcClient jdbc) {
+  RequiredStates(JdbcClient jdbc, Membership membership) {
     this.jdbc = jdbc;
+    this.membership = membership;
   }
 
   void lockTrip(long tripId) {
@@ -25,8 +30,14 @@ class RequiredStates {
         .single();
   }
 
-  /** 부른 사람의 값은 mine으로, 나가지 않은 다른 멤버의 값은 수량 1, 품목의 예상 무게, 그 멤버의 기본 위치, 체크 안 함으로 만든다. */
+  /**
+   * 부른 사람의 값은 mine으로, 나가지 않은 다른 멤버의 값은 수량 1, 품목의 예상 무게, 그 멤버의 기본 위치, 체크 안 함으로 만든다. {@link
+   * #lockTrip}을 기다리는 동안 부른 사람이 나갔으면 없는 방과 같은 404다(#467).
+   */
   void create(long itemId, long tripId, long me, Long catalogId, PackingValues mine) {
+    if (!membership.isActiveMember(me, tripId)) {
+      throw ApiException.of(ErrorCode.TRIP_NOT_FOUND);
+    }
     jdbc.sql(
             """
             insert into required_item_state (item_id, member_id, trip_id, quantity, weight_g,
