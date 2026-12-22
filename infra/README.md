@@ -78,6 +78,21 @@ docker compose logs tunnel | grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' | 
 docker compose up -d backend
 ```
 
+### 카카오 어드민 키
+
+회원 탈퇴 때 카카오 [연결 해제 API](https://developers.kakao.com/docs/ko/kakaologin/rest-api)를 부르는 데만 쓴다. 비어 있어도 배포와 로그인은 그대로 되고 연결 해제만 실패한다. 회원 탈퇴를 공개하기 전에 넣는다.
+
+1. 카카오 앱 소유자(Owner)가 콘솔의 [앱] > [어드민 키]에서 이 서버용 키를 준비한다. [사용 가능 API]는 연결 해제로 좁히고, [호출 허용 IP 주소]에 이 서버가 밖으로 나가는 공인 IP를 등록한다([어드민 키 안내](https://developers.kakao.com/docs/ko/app-setting/app)).
+2. 서버에서 편집기로 `~/naneozim/.env`의 `KAKAO_ADMIN_KEY`에 넣는다. 명령줄에 값을 쓰면 셸 기록에 남는다. 채팅, 이슈, 저장소에도 적지 않는다.
+3. `KAKAO_ADMIN_KEY`를 받는 버전이 배포된 뒤, 다른 배포가 돌지 않을 때 backend를 다시 띄우고 들어갔는지만 본다. 값은 출력하지 않는다.
+
+```bash
+cd ~/naneozim && docker compose up -d --wait backend
+docker compose exec -T backend sh -c 'test -n "$KAKAO_ADMIN_KEY" && echo set || echo empty'
+```
+
+키가 새면 콘솔에서 새 키로 바꾸고 2~3을 다시 한다. 실패하면 backend 로그에 '카카오 연결 해제 실패'와 상태·오류 코드만 남는다. 401 `-401`은 키, 403 `-3`은 [사용 가능 API] 설정을 확인한다.
+
 ### 터널이 주소를 못 받으면 (429)
 
 빠른 터널은 Cloudflare가 요청 수를 제한한다. 로그에 `status 429`나 `failed to parse quick Tunnel ID`(옛 cloudflared가 429를 이렇게 찍는다)가 나오며 `tunnel`이 다시 시작하기를 되풀이하면, 다시 시작할 때마다 요청이 늘어 제한이 길어진다. 멈추고 1~2분 기다린 뒤 한 번만 띄운다.
@@ -336,13 +351,14 @@ cp backend/openapi.yaml "$stage/docs/"
 
 검증 전용 카카오 앱과 HTTPS 호스트를 준비한다. 검증 호스트만 별도 Caddy 사이트로 `reverse_proxy 127.0.0.1:8001`에 연결한다. 호스트 설정을 다시 설치하면 Caddyfile이 교체되므로 사이트 유지 여부를 확인한다. 카카오 콘솔에는 검증 호스트의 `/api/auth/kakao/callback`만 등록한다. 실제 DNS·인증서·콘솔 변경은 담당자와 조율한다.
 
-`$stage/.env.staging`에는 아래 이름만 한 줄에 하나씩 따옴표 없이 쓴다. 비밀번호는 별도로 생성한 긴 난수(예: 32바이트 hex)를 쓴다. 같은 커밋으로 빌드한 arm64 이미지에 각각 `staging-<40자리 소문자 SHA>` 태그를 붙여 레지스트리에 준비한다. 아래 예시 값은 모두 교체한다.
+`$stage/.env.staging`에는 아래 이름만 한 줄에 하나씩 따옴표 없이 쓴다. 비밀번호는 별도로 생성한 긴 난수(예: 32바이트 hex)를 쓴다. 같은 커밋으로 빌드한 arm64 이미지에 각각 `staging-<40자리 소문자 SHA>` 태그를 붙여 레지스트리에 준비한다. 아래 예시 값은 모두 교체한다. `KAKAO_ADMIN_KEY`는 비워도 되고, 넣으면 검증 전용 카카오 앱의 키여야 한다(운영과 같으면 검사가 거부한다).
 
 ```dotenv
 PUBLIC_ORIGIN=https://stage.example.test
 DB_PASSWORD=
 KAKAO_CLIENT_ID=
 KAKAO_CLIENT_SECRET=
+KAKAO_ADMIN_KEY=
 BACKEND_IMAGE=ghcr.io/haram8009/naneozim-backend:staging-0123456789abcdef0123456789abcdef01234567
 FRONTEND_IMAGE=ghcr.io/haram8009/naneozim-frontend:staging-0123456789abcdef0123456789abcdef01234567
 ```
