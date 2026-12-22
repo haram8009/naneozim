@@ -12,13 +12,15 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.config.CronTask;
 import org.springframework.scheduling.config.ScheduledTaskHolder;
@@ -28,6 +30,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 // 보관 기간이 지난 기록 정리(#394, privacy-beta.md 보관 기준). 합성 데이터의 시각을 옛날로 돌려 확인한다
 @IntegrationTest
+@ExtendWith(OutputCaptureExtension.class)
 class RetentionCleanupTest {
 
   private static final AtomicLong KAKAO_IDS = new AtomicLong(2_700_000_000L);
@@ -93,6 +96,9 @@ class RetentionCleanupTest {
       strings = {
         "update member set last_opened_at = now() where trip_id = ?",
         "update member set joined_at = now() where trip_id = ?",
+        "update member set confirmed_at = now() where trip_id = ?",
+        "update member set left_at = now() where trip_id = ?",
+        "update member set initial_items_chosen_at = now() where trip_id = ?",
         "update item set updated_at = now() where trip_id = ?",
         "update required_item_state set updated_at = now() where trip_id = ?",
         "update expense set updated_at = now() where trip_id = ?",
@@ -108,21 +114,32 @@ class RetentionCleanupTest {
     assertThat(rowsOf(tripId)).isEqualTo(ROOM_TABLES.size());
   }
 
-  @Test
-  void 정리하는_사이에_방을_열면_지우지_않는다() throws Exception {
+  // 커밋 전의 수정은 정리에 보이지 않는다. 기다리면 다른 요청과 교착하므로 쓰는 중인 방은 건너뛰어야 한다
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "update member set last_opened_at = now() where trip_id = ?",
+        "update item set updated_at = now() where trip_id = ?",
+        "update required_item_state set updated_at = now() where trip_id = ?",
+        "update expense set updated_at = now() where trip_id = ?",
+        "update member_baggage set updated_at = now()"
+            + " where member_id in (select id from member where trip_id = ?)",
+        "insert into invite (trip_id, token, created_at, revoked_at)"
+            + " select id, 'busy-' || id, now(), now() from trip where id = ?"
+      })
+  void 누가_쓰는_중인_방은_기다리지_않고_남긴다(String write) {
     long tripId = room(oldUser(), YEAR.plusDays(30));
-    CompletableFuture<Void> running =
-        new TransactionTemplate(transactions)
-            .execute(
-                tx -> {
-                  jdbc.update("update member set last_opened_at = now() where trip_id = ?", tripId);
-                  CompletableFuture<Void> started = CompletableFuture.runAsync(cleanup::run);
-                  awaitLockWait();
-                  return started;
-                });
-    running.get(20, TimeUnit.SECONDS);
 
-    assertThat(rowsOf(tripId)).isEqualTo(ROOM_TABLES.size());
+    new TransactionTemplate(transactions)
+        .executeWithoutResult(
+            tx -> {
+              jdbc.update(write, tripId);
+              assertThat(CompletableFuture.runAsync(cleanup::run))
+                  .succeedsWithin(Duration.ofSeconds(5));
+            });
+
+    assertThat(exists("trip", tripId)).isTrue();
+    assertThat(rowsOf(tripId)).isGreaterThanOrEqualTo(ROOM_TABLES.size());
   }
 
   @Test
@@ -145,6 +162,31 @@ class RetentionCleanupTest {
 
     assertThat(rowsOf(blocked)).isEqualTo(ROOM_TABLES.size());
     assertThat(rowsOf(next)).isZero();
+  }
+
+  @Test
+  void 계정을_지우지_못해도_AI_생성_결과를_지우고_번호를_로그에_남기지_않는다(CapturedOutput output) {
+    long blocked = oldUser();
+    suggestion("정리격리", 91);
+    jdbc.execute(
+        "create function block_delete() returns trigger language plpgsql as"
+            + " $$ begin raise exception 'blocked user %', old.id; end $$");
+    jdbc.execute(
+        "create trigger block_delete before delete on app_user for each row when (old.id = "
+            + blocked
+            + ") execute function block_delete()");
+    try {
+      cleanup.run();
+    } finally {
+      jdbc.execute("drop trigger block_delete on app_user");
+      jdbc.execute("drop function block_delete()");
+    }
+
+    assertThat(
+            jdbc.queryForObject(
+                "select count(*) from catalog_suggestion where name_key = '정리격리'", Integer.class))
+        .isZero();
+    assertThat(output).contains("보관 기간 정리").doesNotContain("blocked user");
   }
 
   @Test
@@ -345,26 +387,6 @@ class RetentionCleanupTest {
         """,
         key,
         ago(Duration.ofDays(days)));
-  }
-
-  private void awaitLockWait() {
-    for (int i = 0; i < 200; i++) {
-      // 이 트랜잭션을 기다리는 연결이 생겨야 정리와 실제로 겹친 것이다
-      Integer waiting =
-          jdbc.queryForObject(
-              "select count(*) from pg_stat_activity"
-                  + " where pg_backend_pid() = any(pg_blocking_pids(pid))",
-              Integer.class);
-      if (waiting > 0) {
-        return;
-      }
-      try {
-        Thread.sleep(50);
-      } catch (InterruptedException e) {
-        throw new IllegalStateException(e);
-      }
-    }
-    throw new AssertionError("정리가 방을 여는 트랜잭션을 기다리지 않았다");
   }
 
   private static OffsetDateTime ago(Duration age) {

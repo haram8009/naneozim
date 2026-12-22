@@ -2,8 +2,11 @@ package com.naneozim.retention.application;
 
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
+import java.util.List;
+import java.util.function.Supplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
@@ -37,27 +40,46 @@ public class RetentionCleanup {
             now.minusDays(CLOSED_TRIP_DAYS).toOffsetDateTime(),
             now.minusYears(IDLE_TRIP_YEARS).toOffsetDateTime());
     int deletedTrips = 0;
-    int failedTrips = 0;
-    for (long tripId : trips.find(cutoff)) {
+    int busyTrips = 0;
+    for (long tripId : attempt("find", () -> trips.find(cutoff), List.<Long>of())) {
       try {
         if (trips.deleteIfExpired(tripId, cutoff)) {
           deletedTrips++;
         }
+      } catch (PessimisticLockingFailureException e) {
+        // 누가 쓰는 중인 방이다. 다음 날 다시 본다
+        busyTrips++;
       } catch (RuntimeException e) {
-        failedTrips++;
-        // DB 오류 문구에는 이름 같은 행의 값이 들어갈 수 있어 종류만 남긴다
-        log.error("보관 기간이 지난 방을 지우지 못했다: type={}", e.getClass().getSimpleName());
+        logFailure("trip", e);
       }
     }
     // 방을 지운 뒤에 봐야 이번에 마지막 방이 없어진 계정도 함께 지운다
-    int deletedUsers = records.deleteUnusedUsers(now.toOffsetDateTime());
+    int deletedUsers = attempt("users", () -> records.deleteUnusedUsers(now.toOffsetDateTime()), 0);
     int deletedGenerated =
-        records.deleteGenerated(now.minusDays(GENERATED_DAYS).toOffsetDateTime());
+        attempt(
+            "generated",
+            () -> records.deleteGenerated(now.minusDays(GENERATED_DAYS).toOffsetDateTime()),
+            0);
     log.info(
-        "보관 기간 정리: trips={} failedTrips={} users={} generated={}",
+        "보관 기간 정리: trips={} busyTrips={} users={} generated={}",
         deletedTrips,
-        failedTrips,
+        busyTrips,
         deletedUsers,
         deletedGenerated);
+  }
+
+  /** 한 단계가 실패해도 나머지를 이어 간다. */
+  private static <T> T attempt(String step, Supplier<T> action, T fallback) {
+    try {
+      return action.get();
+    } catch (RuntimeException e) {
+      logFailure(step, e);
+      return fallback;
+    }
+  }
+
+  /** DB 오류 문구에는 이름이나 번호가 들어갈 수 있어 종류만 남긴다. */
+  private static void logFailure(String step, RuntimeException e) {
+    log.error("보관 기간 정리 실패: step={} type={}", step, e.getClass().getSimpleName());
   }
 }
