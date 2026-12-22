@@ -42,6 +42,7 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 | 화면 | API |
 |---|---|
 | 여행방 홈 / 챙긴 짐 펼침 / 방장 혼자 | `GET /trips/{t}` |
+| 메뉴 · 방 정보 (#417) | `GET /trips/{t}`. 메뉴는 접근 권한만 확인한다 |
 | 공용 짐 추가 | `POST /trips/{t}/items` (`category: SHARED`), 예상 무게는 `GET /trips/{t}/me/carriage-preview` |
 | 담당자 선택 / 담당 비우기 확인 | `POST /trips/{t}/items/{id}/assignee` |
 | 홈의 체크 상자 | `POST /trips/{t}/items/{id}/check` |
@@ -172,7 +173,7 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 
 ### 방과 멤버 (S22·S4, 12/18 이후)
 
-화면은 [여행방 관리](../design/figma-map.md#여행방-관리-s22s4-1219)(log 12/19).
+화면은 [메뉴와 하위 화면](../design/figma-map.md#메뉴와-하위-화면-417)(log 12/22), 멤버별 시트는 [여행방 관리](../design/figma-map.md#여행방-관리-s22s4-1219)(log 12/19).
 
 | 메서드·경로 | 누가 | 요청 → 응답 | 오류 | 동시성 | 근거 |
 |---|---|---|---|---|---|
