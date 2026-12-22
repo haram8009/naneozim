@@ -102,7 +102,7 @@ export function useCarriagePreview(
  *
  * 이름 확인(N03, log 12/22): 사전에 없는 이름이고 항공편이 있으면 `nameCheck`가 'unmatched'다.
  * 후보를 고르면(`choose`) 이름을 바꾸지 않는 한 고른 품목 이름으로 미리 보고 'chosen'이 된다.
- * 고른 품목은 저장에 쓰지 않는다. 짐 이름이 바뀌면 고른 품목을 잊는다.
+ * 고른 품목은 `catalogItemId`로 저장 요청에 보낸다. 이름을 그 품목의 표준명으로 바꿔도 남고, 다른 이름으로 고치면 잊는다(log 12/22 N05).
  * `catalogOff`는 서버가 이름 확인 찾기를 꺼 두었는지(OFF)다. 이름 확인 표시는 이름을 고치면 다시 그려지므로
  * 여행방 단위로 여기에 기억하고, 다른 방으로 가면 잊는다(openapi `CatalogSuggestionStatus` 'OFF … 버튼을 숨긴다').
  */
@@ -114,6 +114,8 @@ export function useItemFormCarriage(
   const { excludeItemId, fillEmpty = () => true } = options
   const estimatedG = ref<number | null>(null)
   const chosen = ref<CatalogCandidate | null>(null)
+  /** 이름 확인에서 고른 품목. 이름을 표준명으로 바꿔도 남아 저장 요청에 보낸다(log 12/22 N05). */
+  const picked = ref<CatalogCandidate | null>(null)
   const catalogOff = ref(false)
   watch(tripId, () => (catalogOff.value = false))
   const { preview } = useCarriagePreview(tripId, () => ({
@@ -131,8 +133,8 @@ export function useItemFormCarriage(
     form.value.weightKg = kgInput(next.estimatedWeightG)
   }
   watch(preview, (next) => {
-    // 고른 품목의 예상 무게는 저장되지 않으므로 칸을 채우지 않는다(log 12/22).
-    if (next && !chosen.value) fill(next)
+    // 고른 품목도 별칭으로 찾은 이름처럼 예상 무게를 채운다. 저장하면 서버가 그 품목의 무게로 둔다(log 12/22 N05).
+    if (next) fill(next)
   })
   // 이름을 지우면 그 이름으로 채운 예상 무게도 지운다. 직접 넣은 무게는 남긴다.
   watch(
@@ -149,6 +151,7 @@ export function useItemFormCarriage(
     (name) => {
       const before = chosen.value
       chosen.value = null
+      if (picked.value?.name !== name) picked.value = null
       if (before?.name === name && preview.value) fill(preview.value)
     },
   )
@@ -157,9 +160,12 @@ export function useItemFormCarriage(
    * null('잘 모르겠어요')이면 고른 품목을 잊는다.
    */
   function choose(candidate: CatalogCandidate | null, rename: boolean) {
+    picked.value = candidate
     if (candidate && rename) form.value.name = candidate.name
     else chosen.value = candidate
   }
+  /** 저장 요청에 보낼 품목 ID. 고르지 않았거나 고른 뒤 이름을 다른 이름으로 고쳤으면 undefined. */
+  const catalogItemId = computed(() => picked.value?.catalogItemId)
   // 사전에 없다고 판정받은 이름. 고른 품목을 잊어 미리보기를 다시 받는 동안에도 이름 확인을 그대로 둔다.
   const unmatchedName = ref<string | null>(null)
   watch(preview, (next) => {
@@ -182,5 +188,5 @@ export function useItemFormCarriage(
     const next = carriageNotice(verdict)
     return next?.kind === 'unknown' && nameCheck.value ? null : next
   })
-  return { estimatedG, estimated, notice, chosen, nameCheck, choose, catalogOff }
+  return { estimatedG, estimated, notice, chosen, nameCheck, choose, catalogItemId, catalogOff }
 }

@@ -25,7 +25,11 @@ public record ItemResponse(
     Boolean visible,
     Boolean needsPurchase,
     Long assigneeMemberId,
-    PurchaseExpenseSummary purchaseExpense) {
+    PurchaseExpenseSummary purchaseExpense,
+    CatalogCandidate catalogItem) {
+
+  /** 짐의 품목과 표준명(AI·N, log 12/22). 짐 수정 화면이 고른 품목으로 다시 연다. */
+  public record CatalogCandidate(long catalogItemId, String name) {}
 
   /** 구매 지출(S21). canDelete는 보는 사람 기준이라 OwnItem을 만든 쪽이 보는 사람으로 채운다. payerLeft는 결제자가 나갔는지(S22). */
   public record PurchaseExpenseSummary(
@@ -56,6 +60,9 @@ public record ItemResponse(
                 own.purchase().payerName(),
                 own.purchase().payerLeft(),
                 own.purchase().amountWon(),
-                own.purchase().canDelete()));
+                own.purchase().canDelete()),
+        item.getCatalogItemId() == null
+            ? null
+            : new CatalogCandidate(item.getCatalogItemId(), item.getCatalogItemName()));
   }
 }

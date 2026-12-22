@@ -114,6 +114,7 @@ function sharedItem(
     needsPurchase: false,
     assigneeMemberId,
     purchaseExpense: null,
+    catalogItem: null,
   }
 }
 
@@ -204,6 +205,7 @@ function myItem(
       needsPurchase: category === 'SHARED' ? false : null,
       assigneeMemberId: category === 'SHARED' ? 1 : null,
       purchaseExpense: null,
+      catalogItem: null,
     },
     carriage: allowedEverywhere,
   }
