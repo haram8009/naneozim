@@ -18,6 +18,7 @@ import jakarta.servlet.http.Cookie;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
@@ -165,6 +166,51 @@ class ItemWriteConcurrencyApiTest {
   }
 
   @Test
+  @DisplayName("지출 등록이 멤버를 잠근 뒤 필수 짐을 추가해도 교착하지 않고 둘 다 저장된다 (#463)")
+  void 지출_등록과_필수_짐_추가가_겹쳐도_둘_다_성공한다() throws Exception {
+    // 다른 방의 지출이 같은 멱등키를 커밋하지 않고 쥐고 있으면 등록이 멤버를 잠근 뒤 INSERT에서 멈춘다. 이 방의 trip 행은 잡지 않는다
+    TripFixtures fixtures = new TripFixtures(jdbc);
+    long other = fixtures.trip();
+    long outsider = fixtures.member(other, fixtures.user(1_870_000_000L + other), "지우", null);
+    UUID key = UUID.randomUUID();
+
+    try (var pool = Executors.newFixedThreadPool(2)) {
+      var requests =
+          tx.execute(
+              transaction -> {
+                transaction.setRollbackOnly();
+                jdbc.update(
+                    """
+                    insert into expense (trip_id, title, amount_won, payer_member_id,
+                                         registered_by_member_id, idempotency_key, version,
+                                         created_at, updated_at)
+                    values (?, '막기', 1, ?, ?, ?, 0, now(), now())
+                    """,
+                    other,
+                    outsider,
+                    outsider,
+                    key);
+                int holder = jdbc.queryForObject("select pg_backend_pid()", Integer.class);
+                var expense = pool.submit(() -> addExpense(key));
+                await()
+                    .alias("지출 등록이 INSERT에서 기다린다")
+                    .atMost(Duration.ofSeconds(10))
+                    .until(() -> waitsFor(holder));
+                var addition = pool.submit(() -> add(minjiLogin, REQUIRED));
+                await()
+                    .alias("필수 짐 추가가 지출 등록을 기다린다")
+                    .atMost(Duration.ofSeconds(10))
+                    .until(() -> waitsBehind(holder));
+                return List.of(expense, addition);
+              });
+      requests.get(0).get(10, TimeUnit.SECONDS).andExpect(status().isCreated());
+      requests.get(1).get(10, TimeUnit.SECONDS).andExpect(status().isCreated());
+    }
+    assertPassportValues();
+    assertThat(confirmedMembers()).isEmpty();
+  }
+
+  @Test
   void 필수_짐_추가와_개인에서_필수로_변경이_겹치면_추가만_성공한다() throws Exception {
     List<ResultActions> responses =
         Concurrent.atOnce(List.of(() -> add(minjiLogin, REQUIRED), this::convertWallet));
@@ -215,6 +261,33 @@ class ItemWriteConcurrencyApiTest {
         """,
         Boolean.class,
         holder);
+  }
+
+  /** holder를 기다리는 요청을 다시 기다리는 요청이 있는지. */
+  private boolean waitsBehind(int holder) {
+    return jdbc.queryForObject(
+        """
+        select exists (
+          select 1 from pg_locks a join pg_locks b on a.pid = any(pg_blocking_pids(b.pid))
+          where not a.granted and not b.granted and ? = any(pg_blocking_pids(a.pid))
+        )
+        """,
+        Boolean.class,
+        holder);
+  }
+
+  private ResultActions addExpense(UUID key) throws Exception {
+    return mvc.perform(
+        post("/trips/{t}/expenses", publicId(trip))
+            .cookie(haramLogin)
+            .with(csrf())
+            .header("Idempotency-Key", key.toString())
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(
+                """
+                {"title":"택시","amountWon":30000,"payerMemberId":%d,"shareMemberIds":[%d,%d]}
+                """
+                    .formatted(haram, haram, minji)));
   }
 
   private void lockShared(long memberId) {
