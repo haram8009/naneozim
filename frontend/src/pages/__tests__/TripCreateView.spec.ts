@@ -8,7 +8,7 @@ import type { components } from '@/api/schema'
 import { createAppRouter } from '@/router'
 import { server } from '@/mocks/server'
 import { goToLogin } from '@/router/goToLogin'
-import { mockPackingSuggestion } from '@/mocks/handlers'
+import { mockMe, mockPackingSuggestion } from '@/mocks/handlers'
 
 type CreateTripRequest = components['schemas']['CreateTripRequest']
 type CreateTripResponse = components['schemas']['CreateTripResponse']
@@ -814,6 +814,15 @@ describe('여행방 만들기 · 모의 시작 경로 (#339)', () => {
     await createFromPicker(w, router)
 
     expect(bodies[0]).not.toHaveProperty('betaCohort')
+  })
+
+  it('로그인 실패가 아닌 사이트 주소로 다시 들어와 만들기가 열리면 모의 선택을 지운다', async () => {
+    server.use(http.get('*/api/me', () => HttpResponse.json({ ...mockMe, lastTripId: null })))
+    const { router } = await open('/beta/demo')
+    await router.push('/')
+    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('trip-create'))
+
+    expect(window.sessionStorage.getItem(DEMO_KEY)).toBeNull()
   })
 
   it('짐 고르기 단계로 가거나 폼으로 돌아와도 만들기 흐름이라 모의 선택을 남긴다', async () => {
