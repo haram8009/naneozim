@@ -92,33 +92,21 @@ class OpenAiResponsesClientTest {
   }
 
   @Test
-  void temperature를_정한_요청은_그_값을_보낸다() {
-    ResponsesRequest steady =
+  void reasoning을_정한_요청은_그_값을_보낸다() {
+    ResponsesRequest reasoned =
         new ResponsesRequest(
             REQUEST.instructions(),
             REQUEST.input(),
             REQUEST.schemaName(),
             REQUEST.schema(),
             REQUEST.maxOutputTokens(),
-            0.0);
+            "medium");
     server
         .expect(requestTo(BASE_URL + "/responses"))
-        .andExpect(jsonPath("$.temperature").value(0.0))
+        .andExpect(jsonPath("$.reasoning.effort").value("medium"))
         .andRespond(withSuccess(completed("{\"known\":true}"), MediaType.APPLICATION_JSON));
 
-    client.send(steady, TIMEOUT);
-
-    server.verify();
-  }
-
-  @Test
-  void temperature를_정하지_않은_요청은_보내지_않는다() {
-    server
-        .expect(requestTo(BASE_URL + "/responses"))
-        .andExpect(jsonPath("$.temperature").doesNotExist())
-        .andRespond(withSuccess(completed("{\"known\":true}"), MediaType.APPLICATION_JSON));
-
-    client.send(REQUEST, TIMEOUT);
+    client.send(reasoned, TIMEOUT);
 
     server.verify();
   }

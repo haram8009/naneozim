@@ -105,9 +105,9 @@ public class CatalogSuggestions {
                 CatalogPrompt.SCHEMA_NAME,
                 CatalogPrompt.SCHEMA,
                 CatalogPrompt.MAX_OUTPUT_TOKENS,
-                CatalogPrompt.TEMPERATURE),
+                CatalogPrompt.REASONING_EFFORT),
             CatalogAnswer.class,
-            Attempt.FIRST);
+            Attempt.NAME_MATCH);
     if (!(answer instanceof Success<CatalogAnswer> success) || success.value().ids() == null) {
       return empty(CatalogSuggestionStatus.FAILED, keepsDetail);
     }
