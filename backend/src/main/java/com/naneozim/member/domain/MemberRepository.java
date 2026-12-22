@@ -83,7 +83,7 @@ public interface MemberRepository extends JpaRepository<Member, Long> {
       nativeQuery = true)
   Optional<Long> lockActive(long memberId, long tripId);
 
-  /** 나가지 않은 멤버 행들을 ID 순서로 FOR SHARE 잠근다(#281). 지출에 넣을 멤버가 그 사이 나가지 못하게 한다. */
+  /** 나가지 않은 멤버 행들을 ID 순서로 FOR SHARE 잠근다(#281). 지출을 쓰는 사람(#473)과 넣을 멤버가 그 사이 나가지 못하게 한다. */
   @Query(
       value =
           "select id from member where trip_id = :tripId and id in (:ids) and left_at is null"
