@@ -151,7 +151,7 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 | 메서드·경로 | 누가 | 요청 → 응답 | 오류 | 동시성 | 근거 |
 |---|---|---|---|---|---|
 | `POST /trips/{t}/items/{id}/assignee` | 누구나 | `{ assigneeMemberId \| null, version }` → 200 `Item`. `null`은 미정. 담당자가 바뀌면 `checked = false`, 위치는 새 담당자의 기본값. 확정은 유지하고 다시 계산한다. 같은 사람이면 그대로 200 | 400 `INVALID_INPUT`, 409 `SHARED_ITEM_ASSIGNEE_CONFLICT`(+`latest`) | `item.version`. 부른 사람과 새 담당자의 멤버 행을 짐 행보다 먼저 `FOR SHARE`로 잠근다. 기다리는 동안 부른 사람이 나갔으면 404(#484) | S6, S19, NT24 |
-| `POST /trips/{t}/items/{id}/check` (공용 짐) | 담당자, 미정이면 누구나 | `{ checked, version }` → 200 `Item`. 미정인 짐을 체크하면 체크한 사람이 담당자가 된다 | 403 `FORBIDDEN`, 409 `SHARED_ITEM_ASSIGNEE_CONFLICT`(+`latest`) | `item.version` | S6, log 12/03 |
+| `POST /trips/{t}/items/{id}/check` (공용 짐) | 담당자, 미정이면 누구나 | `{ checked, version }` → 200 `Item`. 미정인 짐을 체크하면 체크한 사람이 담당자가 된다 | 403 `FORBIDDEN`, 409 `SHARED_ITEM_ASSIGNEE_CONFLICT`(+`latest`) | `item.version`. 기다리는 동안 부른 사람이 나갔으면 404 `TRIP_NOT_FOUND`(#484) | S6, log 12/03 |
 | `PATCH …/items/{id}` `{ needsPurchase }` | 누구나 | 짐 PATCH 그대로 | 409 `PURCHASE_EXPENSE_EXISTS` | `item.version` | S21 |
 | `DELETE …/items/{id}` (구매 지출 있음) | 그 지출의 등록자, 방장 | → 204. 같은 트랜잭션에서 지출부터 지운다 | 403 `FORBIDDEN` | | S21 |
 | `POST /trips/{t}/expenses` + `itemId`, `itemVersion` | 누구나 | 짐이 공용 짐이고 구매 지출이 아직 없어야 한다. 짐 행의 `version`을 확인하며 `needsPurchase`를 함께 켠다 | 400 `INVALID_INPUT`, 409 `PURCHASE_EXPENSE_EXISTS` · `ITEM_VERSION_CONFLICT`(+`latest`: 짐) | `expense.item_id` UNIQUE, 멱등키, `item.version` | S21, NT64 |
