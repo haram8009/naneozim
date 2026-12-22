@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { RouterLink, useRoute, useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { ApiError, api, call } from '@/api/client'
 import type { components } from '@/api/schema'
-import brandMark from '@/assets/brand-mark.svg'
+import BrandHeader from '@/components/molecules/brand-header/BrandHeader.vue'
+import PrivacyLink from '@/components/molecules/privacy-link/PrivacyLink.vue'
 import TripHero from '@/components/organisms/trip-hero/TripHero.vue'
 import { Button } from '@/components/atoms/button'
 import { goToLogin } from '@/router/goToLogin'
@@ -90,21 +91,17 @@ async function startJoin() {
 
 <template>
   <div class="flex min-h-dvh flex-col">
-    <header class="sticky top-0 z-10 flex h-14 shrink-0 items-center bg-paper px-5">
-      <p class="flex items-center gap-2 text-20 font-bold text-ink">
-        <img :src="brandMark" alt="" width="28" height="28" />
-        나너짐
-      </p>
-    </header>
+    <BrandHeader />
     <template v-if="closed">
       <main class="flex flex-1 flex-col gap-3.5 px-5 pt-1.5 pb-6">
         <h1 class="text-26 font-bold text-ink">열 수 없는 초대 링크예요</h1>
         <p class="pt-2 text-16 text-ink-2">방장에게 새 링크를 요청하세요.</p>
       </main>
-      <footer class="sticky bottom-0 bg-paper px-5 pt-3 pb-safe-7">
+      <footer class="sticky bottom-0 flex flex-col gap-2.5 bg-paper px-5 pt-3 pb-safe-7">
         <Button class="w-full" @click="router.push({ name: 'trip-create' })">
           메인 화면으로 가기
         </Button>
+        <p><PrivacyLink /></p>
       </footer>
     </template>
     <template v-else-if="preview && trip">
@@ -120,12 +117,9 @@ async function startJoin() {
         <Button class="w-full" :disabled="preview.full || checkingLogin" @click="startJoin">
           여행 참여
         </Button>
-        <p v-if="!preview.full" class="text-14 text-muted">
-          카카오 로그인 후 이름을 정해요 ·
-          <!-- 글자 줄은 그대로 두고 위아래로 누르는 영역만 44px까지 넓힌다 -->
-          <RouterLink :to="{ name: 'privacy' }" class="-my-3 inline-block py-3 underline">
-            개인정보 처리방침
-          </RouterLink>
+        <p class="text-14 text-muted">
+          <template v-if="!preview.full">카카오 로그인 후 이름을 정해요 · </template>
+          <PrivacyLink />
         </p>
       </footer>
     </template>

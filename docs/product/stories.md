@@ -75,7 +75,7 @@ Acceptance Criteria:
 - [ ] (보류, 2026-12-07) 방장이 링크를 재발급하면 이전 링크로는 새로 참여할 수 없다. 이미 참여한 멤버는 영향받지 않는다
 - [ ] 링크에는 만료가 없다. 없는 토큰, 폐기된 토큰, 닫힌 여행방의 링크를 열면 모두 같은 화면에 "열 수 없는 초대 링크예요. 방장에게 새 링크를 요청하세요."가 표시된다. API는 셋을 구분하지 않고 404를 돌려준다. 새 링크를 요청하는 버튼은 두지 않는다. 아래 '메인 화면으로 가기' 버튼을 누르면 여행방 만들기 처음 화면으로 간다
 
-**화면**: [여행방 홈 · 방장 혼자('동행자 초대하기')](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-6615) · [초대 미리보기 · 열 수 없는 링크](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-6420)
+**화면**: [여행방 홈 · 방장 혼자('동행자 초대하기')](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-6615) · [초대 미리보기 · 열 수 없는 링크](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1397-7959)
 
 Priority: P0 | Effort: M | Dependencies: S1, SP1
 
@@ -97,14 +97,14 @@ Acceptance Criteria:
 - [ ] 여행 상세에는 여행 개요, 여행 금액(등록된 지출 합계), 공용 짐, 공용 짐을 얼마나 챙겼는지(챙긴 공용 짐 수 / 전체 공용 짐 수)가 보인다
 - [ ] 이미 참여한 사람이 링크를 열면 이름을 다시 묻지 않고 여행 상세가 열린다
 - [ ] 로그인한 사람이 초대 링크 없이 사이트를 열면, 나가지 않은 방 중 마지막으로 연 여행방의 홈으로 바로 간다. 그런 방이 없으면 여행방 만들기 처음 화면이 열린다. 내 여행 목록 화면은 두지 않는다 (2026-12-07)
-- [ ] 로그인하지 않은 사람이 초대 링크 없이 사이트를 열면 여행방 만들기 처음 화면이 열린다. '만들기'를 누르면 카카오 로그인을 요청하고, 돌아오면 입력한 값이 그대로 있다 (2026-12-10)
+- [ ] 로그인하지 않은 사람이 초대 링크 없이 사이트를 열면 서비스 소개가 열리고 '여행방 만들기'를 누르면 여행방 만들기 처음 화면이 열린다. '만들기'를 누르면 카카오 로그인을 요청하고, 돌아오면 입력한 값이 그대로 있다 (2026-12-22)
 - [ ] 카카오 로그인에 성공하면 입력이 채워진 폼으로 돌아온다. '만들기'를 다시 눌러 방을 만들면 같은 탭에서 다음 만들기 화면은 빈 폼으로 열린다. 로그인을 취소하면 입력이 채워진 폼으로 돌아오고 카카오 로그인 화면이 다시 열리지 않는다. 로그인이나 방 생성에 실패해도 초안은 남는다
 - [ ] 카카오 로그인에 실패하면 "카카오 로그인에 실패했어요. 다시 시도해 주세요."가 표시된다 (2026-12-10)
 - [ ] 종료일이 지난 여행에도 참여할 수 있다. 닫힌 여행방에는 참여할 수 없다
 - [ ] 한 방에는 최대 6명까지 참여한다. 가득 찬 방이면 "인원이 가득 찼어요"가 표시되고, 마지막 자리에 동시에 참여해도 6명을 넘지 않는다
 - [ ] 참여하지 않은 사람에게는 API도 미리보기 정보만 돌려준다. 예외로 로그인한 뒤 이름 입력 단계에서는 이미 참여한 멤버의 이름도 돌려준다
 
-**화면**: [초대 미리보기](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-6316) · [인원 마감](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-6368) · [이름 입력 · 처음](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-5444) · [중복 오류](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-6435) · [여행방 홈(여행 상세)](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1127-6040)
+**화면**: [초대 미리보기](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1397-7906) · [인원 마감](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1397-7935) · [이름 입력 · 처음](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-5444) · [중복 오류](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-6435) · [여행방 홈(여행 상세)](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1127-6040)
 
 Priority: P0 | Effort: M | Dependencies: S2
 

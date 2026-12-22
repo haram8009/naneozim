@@ -371,9 +371,25 @@ Figma UXUI 파일에서 어떤 화면이 어디에 있는지와 작업 규칙만
 | 360 · 놓을 곳 칸 | `[확정]` 내 짐 · 가방별 · 끄는 중 · 360 · A 칸 여백 줄임 (log 12/14) | 1146:4852 | 1127:5648 | 놓을 곳 세 칸의 좌우 여백 12→8 |
 | 360 · 놓을 곳 칸 | `[미사용]` 내 짐 · 가방별 · 끄는 중 · 360 · B 두 줄 문구 (A로 정함, log 12/14) | 1146:5037 | 1127:5648 | '기내' 칸 문구를 '0.6kg에서 / 0.8kg로' |
 
+### 베타 첫 방문과 여행방 관리 (#336, 12/22)
+
+[시안](prototypes/beta-entry.html) A안을 배포한 화면대로 옮겼다. 원본 화면은 고치지 않았다. 초대 3개는 `초대 미리보기` 섹션의 원본 오른쪽에, 나머지는 새 섹션 `첫 방문`(1397:7982, 초대 미리보기 오른쪽)과 `여행방 관리 · 베타`(1397:8125, 여행방 관리 위)에 있다. 머리글은 새 컴포넌트 `Navigation/App bar · BETA`(1397:7898, '변하는 부분')이고 새 로고 `Brand/Logo · ㄴㄴ`와 BETA 태그를 쓴다.
+
+| 화면 | 노드 | 내용 |
+|---|---|---|
+| [`[확정]` 첫 방문 소개](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1397-7983) | 1397:7983 | '여행방 만들기', 아래 개인정보 처리방침 링크 |
+| [`[확정]` 접속 오류](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1397-8081) | 1397:8081 | 내 정보를 못 불러왔을 때. '다시 시도' |
+| [`[확정]` 개인정보 처리방침 · 준비 중](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1397-8105) | 1397:8105 | 운영 주체와 접수처가 정해지면 내용을 채운다 |
+| [`[확정]` 초대 미리보기 · 베타](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1397-7906) | 1397:7906 | 1122:6316 복제. BETA 머리글, 버튼 아래 안내와 처리방침 링크 |
+| [`[확정]` 초대 미리보기 · 인원 마감 · 베타](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1397-7935) | 1397:7935 | 1122:6368 복제. BETA 머리글과 처리방침 링크 |
+| [`[확정]` 초대 미리보기 · 열 수 없는 링크 · 베타](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1397-7959) | 1397:7959 | 1122:6420 복제. BETA 머리글과 처리방침 링크 |
+| [`[확정]` 여행방 관리 · 방장 · 베타](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1397-8126) | 1397:8126 | 1304:5538 복제. 여행 정보 수정·내 여행·계정 설정을 빼고 서비스 안내(`icon/bag`, BETA)와 개인정보 처리방침(`icon/lock`) |
+| [`[확정]` 여행방 관리 · 멤버 · 베타](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1397-8198) | 1397:8198 | 1304:5622 복제. 바꾼 메뉴는 방장과 같다 |
+| [`[확정]` 서비스 안내](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1397-8261) | 1397:8261 | 소개와 같고 버튼만 '관리로 돌아가기' |
+
 ### 여행방 관리 (S22·S4, 12/19)
 
-여행방 섹션 아래 `여행방 관리` 섹션(1304:5537). [log 12/19](../decisions/log.md#2026-12-19) B안이고 [시안](prototypes/members.html)을 옮겼다. 12/18 이후 구현할 화면이지만 정했으므로 `[확정]`이다. 예시 멤버는 시온(방장)·하람·민지·준호.
+여행방 섹션 아래 `여행방 관리` 섹션(1304:5537). [log 12/19](../decisions/log.md#2026-12-19) B안이고 [시안](prototypes/members.html)을 옮겼다. 12/18 이후 구현할 화면이지만 정했으므로 `[확정]`이다. 예시 멤버는 시온(방장)·하람·민지·준호. 베타 앱의 메뉴는 [위 베타 화면](#베타-첫-방문과-여행방-관리-336-1222)을 따른다.
 
 | 화면 | 노드 | 내용 |
 |---|---|---|

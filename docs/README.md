@@ -9,7 +9,7 @@
 | 무엇을 왜 만드나, 누가 쓰나 | [PRODUCT.md](../PRODUCT.md) |
 | 용어 (공용 짐, 구매 지출, 반입 검사 …) | [GLOSSARY.md](../GLOSSARY.md) |
 | 완성본 베타 기획·실행 순서 | [기획](product/beta-plan.md) · [일정과 공개 체크리스트](plan/beta-roadmap.md) · [실행 작업표](plan/beta-wbs.md) · [개발 진행판](https://github.com/haram8009/naneozim/issues/359) |
-| 베타 참여자와 운영자 자료 | [화면 흐름](design/beta-flows.md) · [진행표](product/beta-scenarios.md) · [안내·설문·인터뷰](product/beta-survey.md) |
+| 베타 참여자와 운영자 자료 | [화면 흐름](design/beta-flows.md) · [첫 방문 시안](design/prototypes/beta-entry.html) · [진행표](product/beta-scenarios.md) · [안내·설문·인터뷰](product/beta-survey.md) |
 | 베타 기술 검증 | [분석과 지표](plan/beta-analytics.md) · [환경·복구](plan/beta-infrastructure.md) · [앱인토스 실험](plan/apps-in-toss.md) |
 | 기능 목록과 12/18 범위 | [product/prd.md](product/prd.md) |
 | 기능별 인수 조건 (S1~S22) | [product/stories.md](product/stories.md) |
