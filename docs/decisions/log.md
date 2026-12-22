@@ -518,6 +518,7 @@ naneozim에서 정한 것을 날짜순으로 모은 곳이다. **제품·화면 
 | 처리방침 공개 (#335·#336) | OpenAI 직접 호출로 바꾸기를 기다리지 않고 SSAFY GMS를 문안에 적어 `/privacy`에 먼저 공개한다. 시행일은 2026-12-22다. GMS의 보관 기간은 공개된 안내가 없어 확인하지 못했다고 그대로 적는다. 운영에서 AI를 켜기 전에 SSAFY에 묻는다 | [처리 안내](../plan/privacy-beta.md), `frontend/src/pages/PrivacyView.vue`, [결정 대기](open.md), [베타 화면 흐름](../design/beta-flows.md) |
 | 서버 오류 기록 (#344 W3) | 처리하지 못한 예외는 앱 버전, 예외 종류(원인 포함), 스택 위치만 남기고 예외 메시지는 남기지 않는다. 메시지에는 SQL DETAIL의 행 값·입력 원문·카카오 응답이 실릴 수 있다. 카카오 로그인 실패는 원인 예외 종류만 남긴다. 정산 차액 오류는 지출·멤버 수만 남기고 멤버 ID와 금액은 남기지 않는다. Hibernate의 SQL 오류 로그는 끈다. 오류 응답은 지금처럼 `code`와 정해진 문구뿐이다. 앱 버전은 배포한 커밋 SHA(`APP_VERSION`, 없으면 `dev`)다. 외부 오류 수집기는 도입할 때 따로 정한다 | [개인정보 기준](../plan/privacy-beta.md) 오류 기록, `backend/Dockerfile`, `.github/workflows/backend-deploy.yml`, GitHub #344 |
 | 추천 출처 집계 (#344 W3) | 처음 짐 고르기 응답마다 `naneozim.ai.packing.suggestions`를 `source` 태그로 센다: 추천이 있으면 `REVIEWED`(기본 데이터이거나 검토한 행)·`CACHED`(검토하지 않은 저장 결과)·`GENERATED`(이번에 모델이 만든 것), 없으면 `NONE`·`FAILED`·`OFF`. 실패 이유와 지연은 #324의 `naneozim.ai.model.*`로 본다. 실제·모의로 나누지 않는다: 방을 만들기 전 호출이라 분류를 모르고, 분류별 집계는 `trip.beta_cohort`로 DB에서 본다 | [AI 짐 추천 설계](../plan/ai-packing.md), GitHub #344 |
+| DB 오류 메시지의 행 값 (#344 W3) | PostgreSQL 연결 속성 `logServerErrorDetail=false`로 DB 오류 메시지에 행의 값(DETAIL)을 넣지 않는다. 처리하지 못한 예외는 이미 메시지 없이 남기지만(#410), 필터 단계처럼 처리기를 거치지 않는 오류는 메시지를 그대로 남기므로 한 겹 더 막는다. 제약 이름은 남아 원인은 찾을 수 있다 | `application.properties`, [처리 안내](../plan/privacy-beta.md) |
 
 ## 기술 결정 (ADR)
 
