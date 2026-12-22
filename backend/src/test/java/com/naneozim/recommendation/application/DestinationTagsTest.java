@@ -12,6 +12,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.naneozim.recommendation.application.TagLookup.Failed;
 import com.naneozim.recommendation.application.TagLookup.None;
 import com.naneozim.recommendation.application.TagLookup.Off;
+import com.naneozim.recommendation.application.TagLookup.Origin;
 import com.naneozim.recommendation.application.TagLookup.Ready;
 import com.naneozim.recommendation.domain.DestinationProfile;
 import com.naneozim.recommendation.domain.DestinationProfile.Source;
@@ -86,7 +87,7 @@ class DestinationTagsTest {
 
     TagLookup result = destinationTags.lookup(USER, "가상섬", Route.INTERNATIONAL, 6, Attempt.FIRST);
 
-    assertThat(result).isEqualTo(new Ready(List.of(HOT, RAINY, WATER)));
+    assertThat(result).isEqualTo(new Ready(List.of(HOT, RAINY, WATER), Origin.GENERATED));
     assertThat(fake.calls()).hasSize(1);
     FakeResponsesClient.Call call = fake.calls().getFirst();
     assertThat(call.request().input()).isEqualTo("목적지: 가상섬 / 국내·국제: 국제 / 출발 월: 6");
@@ -109,7 +110,7 @@ class DestinationTagsTest {
 
     TagLookup result = destinationTags.lookup(USER, " 가상 섬", Route.INTERNATIONAL, 6, Attempt.RETRY);
 
-    assertThat(result).isEqualTo(new Ready(List.of(HOT)));
+    assertThat(result).isEqualTo(new Ready(List.of(HOT), Origin.CACHED));
     assertThat(fake.calls()).isEmpty();
   }
 
@@ -123,7 +124,7 @@ class DestinationTagsTest {
     TagLookup result =
         destinationTags.lookup(USER, "Virtual Isle", Route.INTERNATIONAL, 6, Attempt.FIRST);
 
-    assertThat(result).isEqualTo(new Ready(List.of(WATER)));
+    assertThat(result).isEqualTo(new Ready(List.of(WATER), Origin.REVIEWED));
     assertThat(fake.calls()).isEmpty();
   }
 
@@ -135,7 +136,7 @@ class DestinationTagsTest {
 
     TagLookup result = destinationTags.lookup(USER, "가상시", Route.INTERNATIONAL, 8, Attempt.FIRST);
 
-    assertThat(result).isEqualTo(new Ready(List.of(RAINY)));
+    assertThat(result).isEqualTo(new Ready(List.of(RAINY), Origin.GENERATED));
     assertThat(fake.calls()).hasSize(2);
     assertThat(fake.calls().get(1).request().input()).contains("국내·국제: 국제");
     assertThat(fake.calls().get(0).request().input()).contains("국내·국제: 국내");
@@ -193,7 +194,8 @@ class DestinationTagsTest {
 
     TagLookup result = destinationTags.lookup(USER, "가상섬", Route.INTERNATIONAL, 6, Attempt.FIRST);
 
-    assertThat(result).isEqualTo(new Ready(List.of(HOT, TAP_WATER, WATER, SHOPPING)));
+    assertThat(result)
+        .isEqualTo(new Ready(List.of(HOT, TAP_WATER, WATER, SHOPPING), Origin.GENERATED));
   }
 
   @Test
@@ -203,7 +205,7 @@ class DestinationTagsTest {
     fake.respondWith("{\"known\":true,\"destinationTags\":[\"SHOPPING\"],\"monthTags\":[\"HOT\"]}");
     TagLookup result = destinationTags.lookup(USER, "가상섬", Route.INTERNATIONAL, 6, Attempt.FIRST);
 
-    assertThat(result).isEqualTo(new Ready(List.of(HOT, TAP_WATER, DRIVE)));
+    assertThat(result).isEqualTo(new Ready(List.of(HOT, TAP_WATER, DRIVE), Origin.GENERATED));
     assertThat(fake.calls()).hasSize(1);
   }
 
@@ -216,7 +218,7 @@ class DestinationTagsTest {
 
     TagLookup result = destinationTags.lookup(USER, "가상섬", Route.INTERNATIONAL, 6, Attempt.FIRST);
 
-    assertThat(result).isEqualTo(new Ready(List.of(HOT, DRIVE)));
+    assertThat(result).isEqualTo(new Ready(List.of(HOT, DRIVE), Origin.GENERATED));
   }
 
   @Test
@@ -226,7 +228,7 @@ class DestinationTagsTest {
 
     TagLookup result = destinationTags.lookup(USER, "가상섬", Route.INTERNATIONAL, 6, Attempt.FIRST);
 
-    assertThat(result).isEqualTo(new Ready(List.of(DRIVE)));
+    assertThat(result).isEqualTo(new Ready(List.of(DRIVE), Origin.GENERATED));
     assertThat(saved("가상섬", 6).isKnown()).isTrue();
   }
 
@@ -248,7 +250,7 @@ class DestinationTagsTest {
 
     TagLookup result = destinationTags.lookup(USER, "가상섬", Route.INTERNATIONAL, 6, Attempt.FIRST);
 
-    assertThat(result).isEqualTo(new Ready(List.of(HOT, SHOPPING)));
+    assertThat(result).isEqualTo(new Ready(List.of(HOT, SHOPPING), Origin.GENERATED));
   }
 
   @Test
@@ -324,7 +326,7 @@ class DestinationTagsTest {
 
     TagLookup result = destinationTags.lookup(USER, "가상섬", Route.INTERNATIONAL, 6, Attempt.RETRY);
 
-    assertThat(result).isEqualTo(new Ready(List.of(HOT)));
+    assertThat(result).isEqualTo(new Ready(List.of(HOT), Origin.GENERATED));
     assertThat(fake.calls()).hasSize(2);
     assertThat(fake.calls().get(1).timeout()).isEqualTo(Attempt.RETRY.timeout());
   }
@@ -347,7 +349,7 @@ class DestinationTagsTest {
                 .toList());
 
     assertThat(fake.calls()).hasSize(requests);
-    assertThat(results).containsOnly(new Ready(List.of(HOT, WATER)));
+    assertThat(results).containsOnly(new Ready(List.of(HOT, WATER), Origin.GENERATED));
     assertThat(count()).isEqualTo(1);
   }
 

@@ -65,7 +65,13 @@ public class TripCreation {
 
     // trip(방장 없이) → 방장 member → host_member_id 순서(data-model trip)
     Trip trip =
-        trips.save(new Trip(destination, input.route(), input.startDate(), input.endDate()));
+        trips.save(
+            new Trip(
+                destination,
+                input.route(),
+                input.startDate(),
+                input.endDate(),
+                input.betaCohort()));
     Member host = new Member(trip.getId(), userId, hostName);
     if (replay == null) {
       // 옛 방 만들기는 방장의 개인 짐 기본 목록을 바로 만든다. 고르면 방장도 방을 만든 뒤 고른다(log 12/21 처음 짐 고르기 API)

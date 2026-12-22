@@ -51,6 +51,11 @@ _Avoid_: 여행 유형, 여행 종류, 테마
 _English_: `route` (`DOMESTIC` / `INTERNATIONAL`)
 _Avoid_: 국내/국제 구분, 지역
 
+**베타 분류**:
+**여행방**이 실제 여행인지 모의 테스트인지. 방을 만들 때 정하고 바꾸지 않으며, 초대로 들어온 **멤버**도 방의 분류를 따른다. 베타 집계에만 쓰고 권한과는 관계없다.
+_English_: `betaCohort` (`REAL` / `DEMO`)
+_Avoid_: 테스트 방, 방 유형
+
 **초대 링크**:
 추측할 수 없는 토큰으로 **여행방**을 가리키는 링크. 재발급하면 이전 링크로는 새로 참여할 수 없다.
 _English_: `Invite`, `inviteUrl`
@@ -288,3 +293,10 @@ _Avoid_: 잔액, 미수금
 **정산** 결과에서 한 **멤버**가 다른 멤버에게 보내야 할 금액. 앱이 실제로 보내지는 않는다.
 _English_: `Transfer`
 _Avoid_: 이체, 결제, 송금 요청
+
+## 의견
+
+**의견**:
+베타 사용자가 앱에서 보내는 오류·불편·제안·긍정의 글. 보낸 화면과 앱 버전을 함께 저장하고, 운영자가 시트에서 본다.
+_English_: `Feedback` (분류 `FeedbackCategory`: `BUG` / `INCONVENIENCE` / `SUGGESTION` / `PRAISE`)
+_Avoid_: 문의, 리뷰, 신고

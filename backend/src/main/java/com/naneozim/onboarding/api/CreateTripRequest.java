@@ -1,6 +1,7 @@
 package com.naneozim.onboarding.api;
 
 import com.naneozim.onboarding.application.NewTrip;
+import com.naneozim.trip.domain.BetaCohort;
 import com.naneozim.trip.domain.Route;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
@@ -13,7 +14,8 @@ public record CreateTripRequest(
     @NotNull LocalDate startDate,
     @NotNull LocalDate endDate,
     @NotNull String hostName,
-    @Valid InitialTripItems initialItems) {
+    @Valid InitialTripItems initialItems,
+    BetaCohort betaCohort) {
 
   NewTrip toNewTrip() {
     return new NewTrip(
@@ -22,6 +24,7 @@ public record CreateTripRequest(
         startDate,
         endDate,
         hostName,
-        initialItems == null ? null : initialItems.catalogItemIds());
+        initialItems == null ? null : initialItems.catalogItemIds(),
+        betaCohort == null ? BetaCohort.REAL : betaCohort);
   }
 }

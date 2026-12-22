@@ -15,10 +15,21 @@ public sealed interface TagLookup {
     return this instanceof Ready;
   }
 
+  /** 추천 태그의 출처(#344 추천 출처 집계). */
+  enum Origin {
+    /** 미리 만든(SEEDED) 행이거나 사람이 검토한 행. */
+    REVIEWED,
+    /** 전에 모델이 만들어 저장했고 아직 검토하지 않은 행. */
+    CACHED,
+    /** 이번 요청에서 모델이 만든 것. */
+    GENERATED
+  }
+
   /** 캐시에 있거나 모델이 답한 태그. 하나 이상이다. */
-  record Ready(List<PackingTag> tags) implements TagLookup {
+  record Ready(List<PackingTag> tags, Origin origin) implements TagLookup {
     public Ready {
       tags = List.copyOf(tags);
+      java.util.Objects.requireNonNull(origin);
       if (tags.isEmpty()) {
         throw new IllegalArgumentException("태그가 없으면 None이다");
       }

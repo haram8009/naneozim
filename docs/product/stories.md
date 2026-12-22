@@ -75,7 +75,7 @@ Acceptance Criteria:
 - [ ] (보류, 2026-12-07) 방장이 링크를 재발급하면 이전 링크로는 새로 참여할 수 없다. 이미 참여한 멤버는 영향받지 않는다
 - [ ] 링크에는 만료가 없다. 없는 토큰, 폐기된 토큰, 닫힌 여행방의 링크를 열면 모두 같은 화면에 "열 수 없는 초대 링크예요. 방장에게 새 링크를 요청하세요."가 표시된다. API는 셋을 구분하지 않고 404를 돌려준다. 새 링크를 요청하는 버튼은 두지 않는다. 아래 '메인 화면으로 가기' 버튼을 누르면 여행방 만들기 처음 화면으로 간다
 
-**화면**: [여행방 홈 · 방장 혼자('동행자 초대하기')](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-6615) · [초대 미리보기 · 열 수 없는 링크](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1397-7959)
+**화면**: [여행방 홈 · 방장 혼자('동행자 초대하기')](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-6615) · [초대 미리보기 · 열 수 없는 링크](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1408-7590)
 
 Priority: P0 | Effort: M | Dependencies: S1, SP1
 
@@ -104,7 +104,7 @@ Acceptance Criteria:
 - [ ] 한 방에는 최대 6명까지 참여한다. 가득 찬 방이면 "인원이 가득 찼어요"가 표시되고, 마지막 자리에 동시에 참여해도 6명을 넘지 않는다
 - [ ] 참여하지 않은 사람에게는 API도 미리보기 정보만 돌려준다. 예외로 로그인한 뒤 이름 입력 단계에서는 이미 참여한 멤버의 이름도 돌려준다
 
-**화면**: [초대 미리보기](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1397-7906) · [인원 마감](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1397-7935) · [이름 입력 · 처음](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-5444) · [중복 오류](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-6435) · [여행방 홈(여행 상세)](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1127-6040)
+**화면**: [초대 미리보기](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1407-7662) · [인원 마감](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1397-7935) · [이름 입력 · 처음](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-5444) · [중복 오류](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-6435) · [여행방 홈(여행 상세)](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1127-6040)
 
 Priority: P0 | Effort: M | Dependencies: S2
 
@@ -253,7 +253,7 @@ Acceptance Criteria:
 
 **12/18 이후 · [이름 확인](../plan/ai-packing.md#5-낯선-이름을-품목에-맞추는-흐름)**
 
-- [ ] 짐 추가·수정에서 이름이 사전과 맞지 않으면 '확인 필요' 아래에 [비슷한 품목 찾기]를 보인다. 처음 누르면 외부 처리 안내를 열고 [찾아보기]로 동의한 뒤에만 후보를 요청한다. [안 할래요]는 요청 없이 돌아간다
+- [ ] 짐 추가·수정에서 이름이 사전과 맞지 않으면 '확인 필요' 아래에 [비슷한 품목 찾기]를 보인다. 누를 때만 후보를 요청하고, 외부 처리는 가입할 때 보는 처리방침에서 알린다
 - [ ] 사전 후보 1~3개와 '잘 모르겠어요'를 보인다. [이 품목으로 확인]을 누르면 고른 품목으로 반입을 미리 본다. 이름 변경은 따로 동의받는다. 숫자가 있는 이름은 변경 동의를 묻지 않고 원문을 유지한다
 - [ ] 후보가 없거나 조회에 실패하면 [비슷한 품목 찾기]와 [그대로 두기]를 보인다. 후보를 고르지 않아도 '확인 필요' 상태로 저장·확정할 수 있다. 기능이 꺼져 있으면 찾기 링크를 숨긴다
 

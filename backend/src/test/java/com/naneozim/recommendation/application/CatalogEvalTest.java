@@ -105,69 +105,68 @@ class CatalogEvalTest {
     assertThat(CatalogEval.score(cases, outcomes).passes()).isFalse();
   }
 
-  @Test
-  void 결과는_한_줄에_한_건인_JSON으로_쓰고_그대로_다시_읽는다() {
-    Report report =
-        new Report(
-            "gpt-5.4-nano",
-            LocalDate.of(2026, 12, 22),
-            123,
-            1,
-            List.of(outcome(BATTERY, READY, List.of("보조배터리")), outcome(GOLF, NONE, List.of())));
+  static Report run(Outcome... outcomes) {
+    return new Report("gpt-5.4-nano", LocalDate.of(2026, 12, 22), 123, 2, List.of(outcomes));
+  }
 
-    String json = CatalogEval.json(report);
+  @Test
+  void 결과는_회차마다_한_줄에_한_건인_JSON으로_쓰고_그대로_다시_읽는다() {
+    List<Report> runs =
+        List.of(
+            run(outcome(BATTERY, READY, List.of("보조배터리")), outcome(GOLF, NONE, List.of())),
+            run(outcome(BATTERY, READY, List.of("칼")), outcome(GOLF, NONE, List.of())));
+
+    String json = CatalogEval.json(runs);
 
     assertThat(json.lines())
         .contains(
             "{\"id\":\"A01\",\"status\":\"READY\",\"candidates\":[\"보조배터리\"],"
                 + "\"keepsDetail\":false,\"inputTokens\":900,\"outputTokens\":10,\"latencyMs\":700},");
-    assertThat(CatalogEval.readReport(json)).isEqualTo(report);
+    assertThat(CatalogEval.readRuns(json)).isEqualTo(runs);
   }
 
   @Test
-  void 결과_절은_건별_표와_채점_토큰_1회_비용을_적는다() {
-    Report report =
-        new Report(
-            "gpt-5.4-nano",
-            LocalDate.of(2026, 12, 22),
-            123,
-            1,
-            List.of(
+  void 세_번_모두_기준을_넘어야_통과한다() {
+    Report pass = run(outcome(BATTERY, READY, List.of("보조배터리")), outcome(GOLF, NONE, List.of()));
+    Report miss =
+        run(outcome(BATTERY, READY, List.of("보조배터리")), outcome(GOLF, READY, List.of("우산")));
+    List<Case> cases = List.of(BATTERY, GOLF);
+
+    assertThat(CatalogEval.RUNS).isEqualTo(3);
+    assertThat(CatalogEval.passes(cases, List.of(pass, pass, pass))).isTrue();
+    assertThat(CatalogEval.passes(cases, List.of(pass, miss, pass))).isFalse();
+    assertThat(CatalogEval.passes(cases, List.of(pass, pass))).as("세 번을 다 돌리지 않았다").isFalse();
+  }
+
+  @Test
+  void 결과_절은_회차별_채점과_건별_후보_토큰_1회_비용을_적는다() {
+    List<Report> runs =
+        List.of(
+            run(
                 outcome(BATTERY, READY, List.of("보조배터리", "휴대폰 충전기")),
-                outcome(GOLF, READY, List.of("우산"))));
-
-    String section = CatalogEval.resultSection(List.of(BATTERY, GOLF), report);
-
-    assertThat(section)
-        .startsWith("## 결과\n")
-        .contains("| A01 | 배터리 | READY | 보조배터리, 휴대폰 충전기 | false | 맞음 | 900 / 10 | 700 |")
-        .contains("| N03 | 골프채 | READY | 우산 | false | 틀림 | 900 / 10 | 700 |")
-        .contains("| 정답 있는 이름 | 1 / 1 |")
-        .contains("| 정답 없는 이름 | 0 / 1 |")
-        .contains("| 판정 | 기준 미달 |")
-        .contains("| 요청 토큰(응답 온 호출 평균) | 입력 900, 출력 10 |")
-        // nano 단가 $0.20 / $1.25: 900 × 0.20 + 10 × 1.25 = 192.5 / 100만
-        .contains("| 1회 비용 | $0.000193 (1만 회 $1.93) |");
-  }
-
-  @Test
-  void 시간_제한에_걸린_호출은_호출_수에_넣고_토큰_평균에서는_뺀다() {
-    Report report =
-        new Report(
-            "gpt-5.4-nano",
-            LocalDate.of(2026, 12, 22),
-            123,
-            1,
-            List.of(
+                outcome(GOLF, READY, List.of("우산"))),
+            run(outcome(BATTERY, READY, List.of("보조배터리")), outcome(GOLF, NONE, List.of())),
+            run(
                 new Outcome("A01", FAILED, List.of(), false, 0, 0, 4000),
                 outcome(GOLF, NONE, List.of())));
 
-    String section = CatalogEval.resultSection(List.of(BATTERY, GOLF), report);
+    String section = CatalogEval.resultSection(List.of(BATTERY, GOLF), runs);
 
     assertThat(section)
-        .contains("| 모델 호출 | 2번 |")
+        .startsWith("## 결과\n")
+        .contains("| 지시문 버전 | 2 |")
+        .contains("| 돌린 횟수 | 3번 (3번 모두 기준을 넘어야 통과) |")
+        .contains("| 정답 있는 이름 | 1 / 1 · 1 / 1 · 0 / 1 |")
+        .contains("| 정답 없는 이름 | 0 / 1 · 1 / 1 · 1 / 1 |")
+        .contains("| 판정 | 기준 미달 |")
+        .contains("| 모델 호출 | 6번 |")
+        // 시간 제한에 걸린 호출은 호출 수에 넣고 토큰 평균에서는 뺀다
         .contains("| 요청 토큰(응답 온 호출 평균) | 입력 900, 출력 10 |")
-        .contains("| A01 | 배터리 | FAILED | - | false | 틀림 | 0 / 0 | 4000 |");
+        // nano 단가 $0.20 / $1.25: 900 × 0.20 + 10 × 1.25 = 192.5 / 100만
+        .contains("| 1회 비용 | $0.000193 (1만 회 $1.93) |")
+        .contains("| ID | 입력 | 1회 | 2회 | 3회 | 맞은 횟수 |")
+        .contains("| A01 | 배터리 | 보조배터리, 휴대폰 충전기 | 보조배터리 | ✗ FAILED | 2 / 3 |")
+        .contains("| N03 | 골프채 | ✗ 우산 | - | - | 2 / 3 |");
   }
 
   @Test

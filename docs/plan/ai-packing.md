@@ -103,7 +103,7 @@ sequenceDiagram
     F->>S: carriage-preview (기존)
     S-->>F: Catalog.match 실패 → UNMATCHED
     F-->>U: 확인 필요 + [비슷한 품목 찾기]
-    U->>F: 클릭 (첫 사용이면 외부 처리 안내에 동의)
+    U->>F: 클릭
     F->>S: POST catalog-suggestions
     S->>S: 권한·동의·입력 검사, 별칭 재검색, 이름 정리, 저장 결과·횟수 확인
     S->>M: SSAFY GMS를 거쳐 정리한 이름 + 번호·표준명 목록 (store=false, 4초)
@@ -118,17 +118,7 @@ sequenceDiagram
 
 **1. 시작** — 짐을 추가하거나 고칠 때 carriage-preview가 별칭을 찾지 못하면 '확인 필요' 아래에 [비슷한 품목 찾기]를 보인다. 저장과 확정은 막지 않는다. 입력할 때는 후보를 요청하지 않는다.
 
-처음 [비슷한 품목 찾기]를 누르면 [외부 처리 안내](../design/figma-map.md#이름-확인-n03)를 연다.
-
-> **비슷한 품목을 AI로 찾아볼까요?**
->
-> 입력한 짐 이름과 나너짐의 품목 목록을 SSAFY GMS를 거쳐 OpenAI에 보낼 수 있어요.
->
-> OpenAI는 오남용 방지를 위해 요청과 응답이 담긴 기록을 기본적으로 최대 30일 보관할 수 있어요.
->
-> 동의하지 않아도 짐을 저장할 수 있어요.
-
-[안 할래요]를 누르면 요청 없이 폼으로 돌아간다. [찾아보기]를 누르면 브라우저가 동의를 계속 기억하고(localStorage) 후보 요청마다 `externalProcessing: true`를 보낸다. 응답을 기다리는 최대 4초 동안 누른 버튼을 잠그고 '찾는 중이에요'를 보인다. 요청마다 순번을 올려 이전 이름·다른 방의 늦은 응답을 버린다.
+[비슷한 품목 찾기]를 누르면 바로 `externalProcessing: true`로 후보를 요청한다. 외부 처리는 [처리방침](privacy-beta.md)에서 알린다. 응답을 기다리는 최대 4초 동안 누른 버튼을 잠그고 '찾는 중이에요'를 보인다. 요청마다 순번을 올려 이전 이름·다른 방의 늦은 응답을 버린다.
 
 **2. 서버 사전 처리** — 모델을 부르기 전에 차례로 검사한다.
 
@@ -183,7 +173,7 @@ GMS 키를 쓰는 동안 비용은 GMS 할당량으로 본다. 시범 운영 전
 | nano | $0.20 / $1.25 | $0.00045 | $4.50 |
 | mini | $0.75 / $4.50 | $0.00165 | $16.50 |
 
-시범 운영에서는 계정당 분당 5회로 제한하고 토큰 수, 지연 시간, 실패 유형과 추천 채택률만 집계한다. 서버가 세는 지표는 Micrometer의 `naneozim.ai.model.calls`(schema·result·reason), `naneozim.ai.model.latency`(schema·result), `naneozim.ai.model.tokens`(schema·type), `naneozim.ai.catalog.suggestions`(status), `naneozim.ai.catalog.reused`, 고른 후보로 품목을 정한 짐 추가·수정 `naneozim.ai.catalog.chosen`(action, 선택률은 이 값 ÷ `READY` 응답 수, log 12/22)이고 보는 법은 [infra/README.md](../../infra/README.md#확인과-로그)다(log 12/21). 비용은 토큰 합계로 위 표에서 계산한다. 원문, 응답 본문, API 키는 로그에서 제외한다. 외부 처리 전에 안내하고 연락처와 예약번호를 제거한다. 요청은 SSAFY GMS를 거쳐 OpenAI로 간다. store=false여도 [공급자의 기본 오남용 모니터링 로그](https://developers.openai.com/api/docs/guides/your-data)는 통상 최대 30일 보관될 수 있고, GMS의 보관 기간은 따로 확인한다.
+시범 운영에서는 계정당 분당 5회로 제한하고 토큰 수, 지연 시간, 실패 유형과 추천 채택률만 집계한다. 서버가 세는 지표는 Micrometer의 `naneozim.ai.model.calls`(schema·result·reason), `naneozim.ai.model.latency`(schema·result), `naneozim.ai.model.tokens`(schema·type), `naneozim.ai.catalog.suggestions`(status), 처음 짐 고르기 응답의 추천 출처 `naneozim.ai.packing.suggestions`(source: `REVIEWED`·`CACHED`·`GENERATED`·`NONE`·`FAILED`·`OFF`, log 12/22), `naneozim.ai.catalog.reused`, 고른 후보로 품목을 정한 짐 추가·수정 `naneozim.ai.catalog.chosen`(action, 선택률은 이 값 ÷ `READY` 응답 수, log 12/22)이고 보는 법은 [infra/README.md](../../infra/README.md#확인과-로그)다(log 12/21). 비용은 토큰 합계로 위 표에서 계산한다. 원문, 응답 본문, API 키는 로그에서 제외한다. 외부 처리 전에 안내하고 연락처와 예약번호를 제거한다. 요청은 SSAFY GMS를 거쳐 OpenAI로 간다. store=false여도 [공급자의 기본 오남용 모니터링 로그](https://developers.openai.com/api/docs/guides/your-data)는 통상 최대 30일 보관될 수 있고, GMS의 보관 기간은 따로 확인한다.
 
 한국어 일정 80건과 모호한 짐 이름 20건을 준비한다. 일정에는 부정문, 대여, 복합 활동, 당일치기, 명령 삽입을 포함한다. 두 모델에 같은 데이터를 넣고 활동 집합 정확도 90% 이상, 제외 요청 재추천율 5% 이하, 정답 품목의 상위 3개 포함률 90% 이상을 초기 목표로 둔다. 정답이 없는 입력은 빈 후보로 별도 채점한다. 두 모델이 모두 통과하면 nano를 선택한다. 어느 쪽도 통과하지 않으면 실패 유형별로 별칭과 지시문을 수정하고 새 평가셋으로 확인한다.
 

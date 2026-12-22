@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia } from 'pinia'
 import { createMemoryHistory } from 'vue-router'
@@ -8,7 +8,6 @@ import App from '@/App.vue'
 import type { components } from '@/api/schema'
 import { createAppRouter } from '@/router'
 import { mockCarriagePreview, mockMyItems } from '@/mocks/handlers'
-import { CONSENT_KEY } from '@/composables/useCatalogSuggestion'
 import { server } from '@/mocks/server'
 import { setStepper, stepperValue } from '@/__tests__/stepper'
 import { goToLogin } from '@/router/goToLogin'
@@ -378,8 +377,6 @@ describe('내 짐 삭제', () => {
   })
 
   it('이름 확인 시트가 열린 동안에도 뒤 화면을 막는다', async () => {
-    localStorage.setItem(CONSENT_KEY, '1')
-    onTestFinished(() => localStorage.clear())
     const { wrapper } = await open()
     await field(wrapper, '무엇을 챙기나요?').setValue('배터리')
     await vi.waitFor(() => expect(wrapper.text()).toContain('확인 필요'))
@@ -563,7 +560,6 @@ describe('내 짐 수정 · 예상 무게와 반입 안내', () => {
   })
 
   it('NT105 사전에 없는 이름으로 고치면 고른 품목으로 미리 보고 이름은 그대로 두고 그 품목으로 저장한다', async () => {
-    localStorage.setItem(CONSENT_KEY, '1')
     const queries = capturePreview()
     const bodies = capturePatch()
     const { wrapper } = await open()
@@ -599,7 +595,6 @@ describe('내 짐 수정 · 예상 무게와 반입 안내', () => {
   }
 
   it('NT105 고른 뒤 이름을 다른 이름으로 고치면 고른 품목 없이 저장한다', async () => {
-    localStorage.setItem(CONSENT_KEY, '1')
     const bodies = capturePatch()
     const { wrapper } = await open()
     await pickBattery(wrapper)
@@ -612,7 +607,6 @@ describe('내 짐 수정 · 예상 무게와 반입 안내', () => {
   })
 
   it('고른 품목을 서버가 거부하면 문구를 토스트로 띄우고 고친 값을 그대로 둔다', async () => {
-    localStorage.setItem(CONSENT_KEY, '1')
     itemFails('patch', 400, 'INVALID_INPUT', '입력값을 확인해 주세요.')
     const { router, wrapper } = await open()
     await pickBattery(wrapper)
@@ -625,7 +619,6 @@ describe('내 짐 수정 · 예상 무게와 반입 안내', () => {
   })
 
   it('충돌해 최신 값으로 다시 채우면 이름이 같아도 고른 품목을 잊는다', async () => {
-    localStorage.setItem(CONSENT_KEY, '1')
     // 다른 멤버가 품목을 고르지 않고 같은 이름으로 고친 짐.
     const latest = {
       ...mockMyItems().items[5]!.item,
@@ -750,16 +743,13 @@ describe('내 짐 수정 · 예상 무게와 반입 안내', () => {
     await vi.waitFor(() => expect(wrapper.text()).toContain('보조배터리로 확인했어요'))
   })
 
-  it('NT105 고른 품목으로 저장한 짐을 동의 전인 브라우저에서 열고 바꾸기를 누르면 외부 처리 안내부터 연다', async () => {
+  it('NT105 고른 품목으로 저장한 짐을 열고 바꾸기를 누르면 바로 찾아 후보를 보인다', async () => {
     savedWithPick()
-    let sent = 0
-    server.use(http.post('*/api/trips/:tripId/catalog-suggestions', () => void (sent += 1)))
     const { wrapper } = await open()
     await vi.waitFor(() => expect(wrapper.text()).toContain('보조배터리로 확인했어요'))
     await button(wrapper, '바꾸기').trigger('click')
-    await flushPromises()
-    expect(wrapper.get('[role="dialog"]').text()).toContain('비슷한 품목을 AI로 찾아볼까요?')
-    expect(sent).toBe(0)
+    await vi.waitFor(() => expect(wrapper.find('[role="dialog"]').exists()).toBe(true))
+    expect(wrapper.get('[role="dialog"]').text()).toContain('보조배터리')
   })
 
   it('NT105 항공편이 없는 방에서는 고른 품목으로 저장한 짐도 이름 확인 없이 연다', async () => {
@@ -785,7 +775,6 @@ describe('내 짐 수정 · 예상 무게와 반입 안내', () => {
   })
 
   it('NT105 이름 바꾸기에 동의하면 표준명과 고른 품목을 함께 저장한다', async () => {
-    localStorage.setItem(CONSENT_KEY, '1')
     const bodies = capturePatch()
     const { wrapper } = await open()
     await field(wrapper, '무엇을 챙기나요?').setValue('배터리')
@@ -802,8 +791,6 @@ describe('내 짐 수정 · 예상 무게와 반입 안내', () => {
   })
 
   it('기능이 꺼진 뒤 이름을 고쳐도 찾기 링크를 다시 보이지 않는다', async () => {
-    localStorage.setItem(CONSENT_KEY, '1')
-    onTestFinished(() => localStorage.clear())
     let sent = 0
     server.use(
       http.post('*/api/trips/:tripId/catalog-suggestions', () => {
