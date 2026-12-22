@@ -1,6 +1,6 @@
 # 개발 계획 · 스마트 짐 관리
 
-[제품 정책](../../product/smart-packing/README.md) · [설계](architecture.md) · [이슈 및 요구사항 연결](issues.md)
+[마일스톤 10](https://github.com/haram8009/naneozim/milestone/10) · [제품 정책](../../product/smart-packing/README.md) · [설계](architecture.md) · [이슈 및 요구사항 연결](issues.md)
 
 ## 범위와 순서
 
@@ -43,7 +43,7 @@ Wave 1 · 선행·연결 #335 #333 · [화면 대조](../../product/smart-packin
 
 ### S24 · 물품명 입력 후 예상 무게와 품목 후보를 자동으로 확인한다
 
-Wave 2 · 선행·연결 S23 #263 #328 · [화면 대조](../../product/smart-packing/figma-review.md) · [1314-7638](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1314-7638) · [1314-7845](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1314-7845) · [1314-7980](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1314-7980)
+Wave 2 · 선행·연결 #435 #263 #328 · [화면 대조](../../product/smart-packing/figma-review.md) · [1314-7638](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1314-7638) · [1314-7845](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1314-7845) · [1314-7980](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1314-7980)
 
 - 서버 및 의존성(3인일) — 기존 사전·별칭·후보 서비스를 연결하고 캐시 키를 분리한다. 단건과 일괄 분석에 동일한 결과 계약, 모델 응답 검증, 시간 제한을 적용한다.
 - 화면 및 기기(3인일) — 포커스 해제·완료·검색 선택 중복 요청을 합친다. 입력 버전, 분석 취소, 후보 시트, g 입력·총합, 수동값 보존을 구현한다.
@@ -52,7 +52,7 @@ Wave 2 · 선행·연결 S23 #263 #328 · [화면 대조](../../product/smart-pa
 
 ### S25 · 짐별 추가 조건을 입력하고 저장 시 다시 검사한다
 
-Wave 2 · 선행·연결 S24 #267 #268 · [화면 대조](../../product/smart-packing/figma-review.md) · [1347-16197](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1347-16197) · [1314-8400](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1314-8400) · [1122-9111](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-9111)
+Wave 2 · 선행·연결 #438 #267 #268 · [화면 대조](../../product/smart-packing/figma-review.md) · [1347-16197](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1347-16197) · [1314-8400](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1314-8400) · [1122-9111](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-9111)
 
 - 서버 및 의존성(4인일) — #267 공통 판정에 조건 입력·등록 경로·무게 출처를 연결한다. 운반자별 합산, 수정 전 행 제외, 최종 재검사와 요청 재전송 보호를 구현한다.
 - 화면 및 기기(4인일) — 배터리·액체 전용 시트와 나머지 5종 공통 입력, 복수 단계·취소·복원 및 저장 가능 상태 표시를 구현한다.
@@ -61,7 +61,7 @@ Wave 2 · 선행·연결 S24 #267 #268 · [화면 대조](../../product/smart-pa
 
 ### S26 · 목록 확정 전 확인할 짐을 하나씩 정리한다
 
-Wave 2 · 선행·연결 S25 #266 #432 · [화면 대조](../../product/smart-packing/figma-review.md) · [1347-9805](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1347-9805) · [1347-9714](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1347-9714) · [1347-9775](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1347-9775)
+Wave 2 · 선행·연결 #441 #266 #432 · [화면 대조](../../product/smart-packing/figma-review.md) · [1347-9805](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1347-9805) · [1347-9714](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1347-9714) · [1347-9775](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1347-9775)
 
 - 서버 및 의존성(3인일) — 목록 확정 시 최신 규칙·운반자·조건을 다시 읽고 차단과 경고를 분리한다. 담당자·노선·규칙 변경 시 재검사하고 확인 근거를 무효화한다.
 - 화면 및 기기(3인일) — 확정 전 목록과 단계별 정리·결과 시트를 연결한다. 위치·수량·제외는 명시적 선택으로만 반영하고 미해결 항목 재진입과 출처를 제공한다.
@@ -70,7 +70,7 @@ Wave 2 · 선행·연결 S25 #266 #432 · [화면 대조](../../product/smart-pa
 
 ### S27 · 세 여행에서 직접 등록한 짐을 추천받고 저장한다
 
-Wave 3 · 선행·연결 S25 · [화면 대조](../../product/smart-packing/figma-review.md) · [1127-4922](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1127-4922)
+Wave 3 · 선행·연결 #441 · [화면 대조](../../product/smart-packing/figma-review.md) · [1127-4922](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1127-4922)
 
 - 서버 및 의존성(3인일) — 계정·여행·품목별 유효 집계와 등록 경로를 관리한다. 마지막 삭제·복원·탈퇴, 표시·보류·영구 제외 및 동시 요청 중복 방지를 구현한다.
 - 화면 및 기기(2인일) — 단일 저장 안내와 복수 후보 수 안내·선택 시트를 연결한다. 무시·다음에·제외를 구분하고 최근 등록 한 행의 기본값을 보여준다.
@@ -79,7 +79,7 @@ Wave 3 · 선행·연결 S25 · [화면 대조](../../product/smart-packing/figm
 
 ### S28 · 개인 저장 목록을 관리하고 여행에 다시 추가한다
 
-Wave 3 · 선행·연결 S27 #260 #417 · [화면 대조](../../product/smart-packing/figma-review.md) · [1314-5713](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1314-5713) · [1314-7313](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1314-7313) · [1399-7722](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1399-7722)
+Wave 3 · 선행·연결 #447 #260 #417 · [화면 대조](../../product/smart-packing/figma-review.md) · [1314-5713](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1314-5713) · [1314-7313](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1314-7313) · [1399-7722](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1399-7722)
 
 - 서버 및 의존성(3인일) — 계정별 저장·제외 관리와 초기 선택 계약을 확장한다. 초기 선택 이후에는 별도 일괄 추가로 복사하고 행별 재검증·재시도를 지원한다.
 - 화면 및 기기(4인일) — 메뉴와 전체보기에서 직접 추가·편집·삭제·제외 해제를 제공한다. 초기 6개, 세 영역 중복 제거, 이미 등록됨, 위치·수량 수정과 조건 재확인을 구현한다.
@@ -88,7 +88,7 @@ Wave 3 · 선행·연결 S27 #260 #417 · [화면 대조](../../product/smart-pa
 
 ### S29 · 지난 여행에서 다음 여행에 가져갈 짐을 저장한다
 
-Wave 3 · 선행·연결 S28 #417 · [화면 대조](../../product/smart-packing/figma-review.md) · [1394-7190](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1394-7190)
+Wave 3 · 선행·연결 #450 #417 · [화면 대조](../../product/smart-packing/figma-review.md) · [1394-7190](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1394-7190)
 
 - 서버 및 의존성(2인일) — KST 종료일 경과·권한·참여·출시 기준을 확인한다. 후보 필터와 정렬, 계정별 1회 처리 및 저장·완료의 원자성을 구현한다.
 - 화면 및 기기(2인일) — 지난 방 첫 진입에 저장 시트를 연결하고 3회 미만은 미선택한다. 건너뛰기·닫기·실패 재시도 및 과거 짐 직접 저장을 제공한다.
@@ -97,7 +97,7 @@ Wave 3 · 선행·연결 S28 #417 · [화면 대조](../../product/smart-packing
 
 ### S30 · 사진 한 장을 분석해 개인 짐과 인식 결과를 대조한다
 
-Wave 4 · 선행·연결 P0 S23 S24 · [화면 대조](../../product/smart-packing/figma-review.md) · [1127-4922](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1127-4922) · [1127-5098](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1127-5098) · [1127-5845](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1127-5845)
+Wave 4 · 선행·연결 #434 #435 #438 · [화면 대조](../../product/smart-packing/figma-review.md) · [1127-4922](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1127-4922) · [1127-5098](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1127-5098) · [1127-5845](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1127-5845)
 
 - 서버 및 의존성(4인일) — 이미지 전용 입력 검증, 여행 권한 검사, 한 장 인식과 본인 행 매칭, 분석 종료·취소·실패 시 삭제 및 1시간 잔여 정리를 구현한다.
 - 화면 및 기기(3인일) — 상단 촬영·갤러리·미리보기, 방향 보정·축소·메타데이터 제거, 권한·취소·재시도, 인식 행 편집·삭제·후보 지정과 재매칭을 구현한다.
@@ -106,7 +106,7 @@ Wave 4 · 선행·연결 P0 S23 S24 · [화면 대조](../../product/smart-packi
 
 ### S31 · 검토한 사진 결과로 기존 짐을 체크하고 새 짐을 등록한다
 
-Wave 4 · 선행·연결 S30 S26 S28 · [화면 대조](../../product/smart-packing/figma-review.md) · [1127-4922](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1127-4922) · [1347-9805](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1347-9805)
+Wave 4 · 선행·연결 #456 #444 #450 · [화면 대조](../../product/smart-packing/figma-review.md) · [1127-4922](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1127-4922) · [1347-9805](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1347-9805)
 
 - 서버 및 의존성(4인일) — 행별 버전·권한과 중복 요청을 검사한다. 기존 체크와 PHOTO 신규 등록을 분기하고 성공 행만 집계·확정 해제한다. 실패 행만 재시도한다.
 - 화면 및 기기(3인일) — 결과 검토·제외 건수·위치 일괄 및 개별 설정·확정 해제 안내·적용·부분 성공·추천·다른 사진 흐름을 구현한다.
@@ -115,7 +115,7 @@ Wave 4 · 선행·연결 S30 S26 S28 · [화면 대조](../../product/smart-pack
 
 ### P5 · 세 기능의 통합 회귀와 운영 중단·복구를 검증한다
 
-Wave 5 · 선행·연결 S29 S31 #353 #352 · [화면 대조](../../product/smart-packing/figma-review.md) · [1127-4922](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1127-4922)
+Wave 5 · 선행·연결 #453 #459 #353 #352 · [화면 대조](../../product/smart-packing/figma-review.md) · [1127-4922](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1127-4922)
 
 - 서버 및 의존성(2인일) — 두 계정·동시 요청·삭제·요금 차단·규칙 버전 변경과 이전 클라이언트 호환을 합성 데이터로 검증한다.
 - 화면 및 기기(2인일) — 실기기 초대부터 여행 종료까지 두 계정 흐름을 검증하고 기능별 OFF·복귀와 비공개 데이터 노출 여부를 기록한다.
