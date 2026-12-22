@@ -194,7 +194,7 @@ describe('방장 넘기기', () => {
     },
   )
 
-  it('NT82 넘기는 사이 방이 없어졌으면(404 TRIP_NOT_FOUND) 서버 문구를 띄우고 사이트 입구로 간다', async () => {
+  it('NT82 넘기는 사이 방이 없어졌으면(404 TRIP_NOT_FOUND) 서버 문구를 띄우고 내 여행으로 간다', async () => {
     recordTransfer(404, { code: 'TRIP_NOT_FOUND', message: '여행방을 찾을 수 없어요.' })
     const w = await open('/trips/tokyoTrip_42/menu/members/host')
     await choose(w.get('main'), '하람')
@@ -202,7 +202,7 @@ describe('방장 넘기기', () => {
     await button(dialog(w), '넘기기').trigger('click')
     await flushPromises()
     expect(w.text()).toContain('여행방을 찾을 수 없어요.')
-    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('trip-create'))
+    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('trips'))
   })
 
   it('로그인이 풀렸으면(401) 이 화면 주소를 들고 로그인으로 보낸다', async () => {
@@ -240,7 +240,7 @@ describe('방장 넘기기', () => {
 })
 
 describe('방 나가기', () => {
-  it('멤버는 맡은 공용 짐 수와 함께 묻고, 나가면 토스트를 띄우고 사이트 입구로 간다', async () => {
+  it('멤버는 맡은 공용 짐 수와 함께 묻고, 나가면 토스트를 띄우고 내 여행으로 간다', async () => {
     const sent = recordLeave()
     homes(asMember())
     const w = await open()
@@ -253,7 +253,7 @@ describe('방 나가기', () => {
     await flushPromises()
     expect(sent).toEqual([{ nextHostMemberId: null }])
     expect(w.text()).toContain('도쿄 여행방에서 나왔어요.')
-    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('trip-create'))
+    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('trips'))
   })
 
   it('맡은 공용 짐이 없으면 짐 문장을 뺀다', async () => {
@@ -320,7 +320,7 @@ describe('방 나가기', () => {
     expect(router.currentRoute.value.name).toBe('member-manage')
   })
 
-  it('NT82 이미 나간 방이면(404 TRIP_NOT_FOUND) 서버 문구를 띄우고 사이트 입구로 간다', async () => {
+  it('NT82 이미 나간 방이면(404 TRIP_NOT_FOUND) 서버 문구를 띄우고 내 여행으로 간다', async () => {
     recordLeave(404, { code: 'TRIP_NOT_FOUND', message: '여행방을 찾을 수 없어요.' })
     homes(asMember())
     const w = await open()
@@ -328,7 +328,7 @@ describe('방 나가기', () => {
     await button(dialog(w), '나가기').trigger('click')
     await flushPromises()
     expect(w.text()).toContain('여행방을 찾을 수 없어요.')
-    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('trip-create'))
+    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('trips'))
   })
 })
 

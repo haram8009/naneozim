@@ -75,6 +75,13 @@ export function createAppRouter(history: RouterHistory) {
         },
       },
       {
+        // 방에 묶이지 않은 내 여행. 방을 나가거나 내보내진 사람이 온다(#430). 방 안에서는 my-trips로 연다.
+        path: '/trips',
+        name: 'trips',
+        meta: { title: '내 여행' },
+        component: () => import('@/pages/MyTripsView.vue'),
+      },
+      {
         path: '/trips/new',
         name: 'trip-create',
         meta: { title: '새 여행방' },

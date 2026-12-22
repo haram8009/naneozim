@@ -154,14 +154,14 @@ describe.each(['/menu', '/menu/info'])('%s의 여행방 접근', (path) => {
     expect(goToLogin).toHaveBeenCalledWith(HOME + path)
   })
 
-  it('보는 동안 내보내졌으면(404) 서버 문구를 띄우고 사이트 입구로 간다', async () => {
+  it('보는 동안 내보내졌으면(404) 서버 문구를 띄우고 내 여행으로 간다', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const w = await open(HOME + path)
     tripFails(404, 'TRIP_NOT_FOUND', '여행방을 찾을 수 없어요.')
     await vi.advanceTimersByTimeAsync(5000)
     await vi.waitFor(() => {
       expect(w.text()).toContain('여행방을 찾을 수 없어요.')
-      expect(router.currentRoute.value.path).not.toBe(HOME + path)
+      expect(router.currentRoute.value.name).toBe('trips')
     })
   })
 })

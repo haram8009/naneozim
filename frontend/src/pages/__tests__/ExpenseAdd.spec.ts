@@ -264,7 +264,7 @@ describe('지출 추가', () => {
     expect(button(w, '지출 등록').attributes('disabled')).toBeUndefined()
   })
 
-  it('NT08 등록하다 방에서 빠졌으면 토스트를 띄우고 사이트 입구로 보낸다', async () => {
+  it('NT08 등록하다 방에서 빠졌으면 토스트를 띄우고 내 여행으로 보낸다', async () => {
     createIs(() =>
       HttpResponse.json(
         { code: 'TRIP_NOT_FOUND', message: '여행방을 찾을 수 없어요.' } satisfies ErrorResponse,

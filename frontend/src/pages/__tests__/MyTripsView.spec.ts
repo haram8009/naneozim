@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia } from 'pinia'
-import { createMemoryHistory } from 'vue-router'
+import { createMemoryHistory, createWebHistory, type RouterHistory } from 'vue-router'
 import { http, HttpResponse } from 'msw'
 import type { components } from '@/api/schema'
 import App from '@/App.vue'
@@ -27,10 +27,10 @@ afterEach(() => {
   vi.mocked(goToLogin).mockClear()
 })
 
-async function open() {
-  router = createAppRouter(createMemoryHistory())
+async function open(path = PATH, history: RouterHistory = createMemoryHistory()) {
+  router = createAppRouter(history)
   wrapper = mount(App, { global: { plugins: [createPinia(), router] }, attachTo: document.body })
-  await router.push(PATH)
+  await router.push(path)
   await router.isReady()
   await flushPromises()
   return wrapper
@@ -144,5 +144,31 @@ describe('내 여행', () => {
     tripsRespond(mockMyTrips.trips)
     await vi.advanceTimersByTimeAsync(5000)
     await vi.waitFor(() => expect(sections(w)).toHaveLength(3))
+  })
+
+  it('방에 묶이지 않은 주소(/trips)로 열면 뒤로 없이 같은 목록을 보인다', async () => {
+    const w = await open('/trips')
+    expect(router.currentRoute.value.name).toBe('trips')
+    expect(w.get('h1').text()).toBe('내 여행')
+    expect(w.find('[aria-label="뒤로"]').exists()).toBe(false)
+    expect(sections(w)).toHaveLength(3)
+  })
+
+  it.each([PATH, '/trips'])(
+    '%s에서 연 만들기 화면은 뒤로를 누르면 그 목록으로 돌아간다',
+    async (path) => {
+      const w = await open(path, createWebHistory())
+      await w.get('a[href="/trips/new"]').trigger('click')
+      await vi.waitFor(() => expect(w.get('h1').text()).toBe('새 여행방'))
+      await w.get('[aria-label="뒤로"]').trigger('click')
+      await vi.waitFor(() => expect(router.currentRoute.value.path).toBe(path))
+    },
+  )
+
+  it('내 여행이 아닌 곳에서 연 만들기 화면에는 뒤로가 없다', async () => {
+    const w = await open('/privacy', createWebHistory())
+    await router.push('/trips/new')
+    await vi.waitFor(() => expect(w.get('h1').text()).toBe('새 여행방'))
+    expect(w.find('[aria-label="뒤로"]').exists()).toBe(false)
   })
 })
