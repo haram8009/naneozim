@@ -1134,7 +1134,7 @@ components:
       required: [category, text, screen, version]
       properties:
         category: { $ref: '#/components/schemas/FeedbackCategory' }
-        text: { type: string, minLength: 1, maxLength: 1000, description: 앞뒤 공백을 지우고 센다 }
+        text: { type: string, minLength: 1, maxLength: 1000, description: '길이는 앞뒤 공백을 지운 뒤 문자 수로 센다. 공백만 있으면 400' }
         screen: { type: string, minLength: 1, maxLength: 100, description: 보낸 화면(주소나 화면 이름) }
         version: { type: string, minLength: 1, maxLength: 40, description: 보낸 앱 버전 }
     FeedbackResponse:

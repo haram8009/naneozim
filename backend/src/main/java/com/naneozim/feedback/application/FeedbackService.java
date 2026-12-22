@@ -83,9 +83,14 @@ public class FeedbackService {
     throw ApiException.of(ErrorCode.INVALID_INPUT);
   }
 
-  /** DB VARCHAR와 명세 maxLength처럼 문자(코드 포인트)로 센다. 빈 값은 받지 않는다. */
+  /**
+   * DB VARCHAR와 명세 maxLength처럼 문자(코드 포인트)로 센다. 빈 값과 PostgreSQL 문자열에 넣을 수 없는 NUL은 받지 않는다(넣으면 500).
+   */
   private static String bounded(String value, int max) {
-    if (value == null || value.isEmpty() || value.codePointCount(0, value.length()) > max) {
+    if (value == null
+        || value.isEmpty()
+        || value.indexOf('\u0000') >= 0
+        || value.codePointCount(0, value.length()) > max) {
       throw ApiException.of(ErrorCode.INVALID_INPUT);
     }
     return value;

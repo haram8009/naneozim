@@ -146,6 +146,11 @@ class FeedbackApiTest {
     expect400(body("BUG", "글", "/", "1".repeat(41)));
     expect400("{\"category\":\"BUG\",\"text\":\"글\",\"screen\":\"/\"}");
     expect400("{\"category\":\"BUG\",\"screen\":\"/\",\"version\":\"1\"}");
+    expect400("{");
+    // PostgreSQL 문자열에 넣을 수 없는 NUL은 500이 아니라 입력 오류다
+    expect400(body("BUG", "글\\u0000", "/", "1"));
+    expect400(body("BUG", "글", "/\\u0000", "1"));
+    expect400(body("BUG", "글", "/", "1\\u0000"));
     assertThat(countMine()).isEqualTo(before);
 
     // 글자 수는 문자(코드 포인트)로 센다: 이모지 1000개는 UTF-16으로 2000이지만 1000자다
