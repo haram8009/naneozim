@@ -109,8 +109,8 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 
 | 메서드·경로 | 누가 | 요청 → 응답 | 오류 | 동시성 | 근거 |
 |---|---|---|---|---|---|
-| `POST /trips/{t}/items` | 멤버 | `{ category, name, quantity?, weightG?, location?, visible?, needsPurchase?, assigneeMemberId? }` → 201 `Item`. 개인 짐은 부른 사람이 주인. 필수 짐은 부른 사람의 값 행과 다른 멤버의 기본값 행을 만들고 모두의 확정을 푼다. 무게가 없으면 품목과 맞춰 예상 무게를 채운다 | 400 `INVALID_INPUT` | 멱등키 없음, 버튼 잠금 | S5, S19, NT15, NT25 |
-| `PATCH /trips/{t}/items/{id}` | 공용·필수는 누구나, 개인은 주인만 | `{ version, name?, quantity?, weightG?, location?, visible?, needsPurchase?, category?, assigneeMemberId? }` → 200 `Item`. 필수 짐의 `name`은 모두에게, 나머지는 부른 사람의 값만 바뀐다. `assigneeMemberId`는 공용 짐만(다른 짐은 `null`이어도 400): 보내지 않으면 그대로, `null`은 미정, ID는 이 방의 활성 멤버(지금 담당자와 같으면 그대로). 담당자가 바뀌면 담당자 정하기처럼 `checked = false`, 위치는 새 담당자의 기본값(보낸 `location`보다 앞선다) | 404 `ITEM_NOT_FOUND`, 409 `ITEM_VERSION_CONFLICT`(+`latest`), 400 `INVALID_INPUT` | `item.version`. 필수 짐의 내 값은 `version`을 올리지 않는다 | S5, S6, S17, S19, NT15, NT16, NT19, NT23 |
+| `POST /trips/{t}/items` | 멤버 | `{ category, name, quantity?, weightG?, location?, visible?, needsPurchase?, assigneeMemberId?, catalogItemId? }` → 201 `Item`. 개인 짐은 부른 사람이 주인. `catalogItemId`(이름 확인에서 고른 품목)를 보내면 이름으로 찾지 않고 그 품목으로 정하고 이름은 그대로 둔다(사전에 없는 ID면 400). 필수 짐은 부른 사람의 값 행과 다른 멤버의 기본값 행을 만들고 모두의 확정을 푼다. 무게가 없으면 품목과 맞춰 예상 무게를 채운다 | 400 `INVALID_INPUT` | 멱등키 없음, 버튼 잠금 | S5, S19, NT15, NT25 |
+| `PATCH /trips/{t}/items/{id}` | 공용·필수는 누구나, 개인은 주인만 | `{ version, name?, quantity?, weightG?, location?, visible?, needsPurchase?, category?, assigneeMemberId?, catalogItemId? }` → 200 `Item`. `catalogItemId`를 보내면 그 품목으로 정한다. 보내지 않으면 `name`을 바꿀 때만 이름으로 다시 찾는다. 필수 짐의 `name`은 모두에게, 나머지는 부른 사람의 값만 바뀐다. `assigneeMemberId`는 공용 짐만(다른 짐은 `null`이어도 400): 보내지 않으면 그대로, `null`은 미정, ID는 이 방의 활성 멤버(지금 담당자와 같으면 그대로). 담당자가 바뀌면 담당자 정하기처럼 `checked = false`, 위치는 새 담당자의 기본값(보낸 `location`보다 앞선다) | 404 `ITEM_NOT_FOUND`, 409 `ITEM_VERSION_CONFLICT`(+`latest`), 400 `INVALID_INPUT` | `item.version`. 필수 짐의 내 값은 `version`을 올리지 않는다 | S5, S6, S17, S19, NT15, NT16, NT19, NT23 |
 | `DELETE /trips/{t}/items/{id}` | 공용·필수는 누구나, 개인은 주인만 | → 204. 필수 짐은 모든 멤버의 값 행을 함께 지운다 | 404 | | S5, NT15, NT16 |
 | `POST /trips/{t}/items/{id}/check` | 개인은 주인, 필수는 각자 자기 값 | `{ checked }` → 200 `Item` | 400 `INVALID_INPUT`, 404 | 자기 것만 바꾼다. 개인 짐과 필수 짐의 내 값은 `version`을 올리지 않는다 | S8 |
 | `GET /trips/{t}/me/items` | 멤버 | → `{ items: Item[] }`. 내 개인 짐, 필수 짐(내 값), 내가 가져가는 공용 짐 | 404 | | S8 |
@@ -210,6 +210,7 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 |---|---|---|---|---|---|
 | `POST /trips/{t}/catalog-suggestions` | 멤버 | `{ name, externalProcessing }` → 200 `{ status, candidates, keepsDetail }`. 별칭을 다시 찾아 있으면 `MATCHED`와 그 품목. 없으면 숫자열(4자리 이상)·이메일을 지운 이름으로 저장된 결과를 찾고, 없을 때만 모델에 이름과 `번호. 표준명` 목록을 보낸다(4초, 재시도 없음). 목록 밖·중복 번호와 넷째부터는 버린다. 후보가 있으면 `READY`, 없으면 `NONE`, 지운 뒤 비면 모델 없이 `NONE`. 시간 초과·외부 오류·횟수 초과는 `FAILED`, 꺼져 있으면 `OFF`(후보 빈 배열). `keepsDetail`은 입력에 숫자가 있으면 true | 400 `INVALID_INPUT`(`externalProcessing`이 false, 이름 1~20자 밖), 401, 404 | 같은 이름 동시 요청에도 저장은 한 행 | S10, NT105~NT108 |
 
+- **고른 품목의 저장:** 후보를 고르고 이름은 그대로 저장하면 짐 추가·수정에 `catalogItemId`를 함께 보낸다. 서버는 그 품목으로 반입 판정을 하고, 그 필드가 붙은 추가와, 그 필드로 품목이 바뀐 수정을 세어 선택률(÷ `READY` 응답 수)을 본다. 같은 품목을 다시 보낸 수정은 세지 않는다(log 12/22).
 - **실패를 드러내지 않는다:** 화면은 `READY`·`MATCHED`가 아니면 모두 '비슷한 품목을 찾지 못했어요'와 '확인 필요' 유지로 보인다. `OFF`면 버튼을 숨긴다. 저장·확정은 막지 않는다.
 - **다시 쓰기와 횟수:** `READY`·`NONE`만 `catalog_suggestion`에 저장한다. 저장된 결과로 답하면 모델을 부르지 않고 횟수에도 넣지 않는다. 횟수는 계정당 분당 5회이고 `POST /packing-suggestions`와 따로 센다.
 - **로그:** 이름·응답 본문·키는 남기지 않고 상태, 지연, 토큰 수만 남긴다.

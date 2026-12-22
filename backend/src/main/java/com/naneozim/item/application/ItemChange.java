@@ -5,7 +5,7 @@ import com.naneozim.item.domain.ItemLocation;
 
 /**
  * 짐 수정 입력. version 말고는 null이면 바꾸지 않는다(openapi UpdateItemRequest). 담당자는 null이 미정이라 보냈는지를
- * changesAssignee로 따로 받는다.
+ * changesAssignee로 따로 받는다. catalogItemId는 이름 확인에서 고른 품목이고, 없으면 이름이 바뀔 때만 이름으로 품목을 다시 찾는다.
  */
 public record ItemChange(
     long version,
@@ -17,4 +17,5 @@ public record ItemChange(
     Boolean needsPurchase,
     ItemCategory category,
     boolean changesAssignee,
-    Long assigneeMemberId) {}
+    Long assigneeMemberId,
+    Long catalogItemId) {}

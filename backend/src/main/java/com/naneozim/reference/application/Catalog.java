@@ -33,6 +33,21 @@ public class Catalog {
         .optional();
   }
 
+  /** 번호로 찾은 품목. 이름 확인에서 고른 품목을 저장할 때 쓴다(openapi CreateItemRequest.catalogItemId). */
+  @Transactional(readOnly = true)
+  public Optional<CatalogMatch> byId(long catalogItemId) {
+    return jdbc.sql(
+            """
+            select c.id, c.default_weight_g,
+              exists (select 1 from carriage_rule r where r.catalog_item_id = c.id)
+            from catalog_item c
+            where c.id = ?
+            """)
+        .param(catalogItemId)
+        .query((rs, i) -> new CatalogMatch(rs.getLong(1), rs.getInt(2), rs.getBoolean(3)))
+        .optional();
+  }
+
   /** 품목 사전 전체(번호 순). 이름 매칭이 후보 목록으로 보낸다. 품목은 마이그레이션으로만 늘어 사람이 검토한 것뿐이다. */
   @Transactional(readOnly = true)
   public List<CatalogEntry> entries() {

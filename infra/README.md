@@ -58,6 +58,7 @@ sudo infra/host/bootstrap.sh                 # 배포 사용자로 sudo. 다른 
 | [`host/backup/backup.sh`](host/backup/backup.sh), [`object_storage.py`](host/backup/object_storage.py) | `~/.local/lib/naneozim-backup/`. OCI SDK는 같은 폴더의 `venv`에 [`requirements.txt`](host/backup/requirements.txt)의 버전으로 설치한다 |
 | [`host/systemd/naneozim-postgres-backup.{service,timer}`](host/systemd/) | `/etc/systemd/system/`. 배포 사용자와 홈을 채워 두고 타이머를 켠다 |
 | [`host/monitor/dispatch.sh`](host/monitor/dispatch.sh), [`host/systemd/naneozim-monitor-dispatch.{service,timer}`](host/systemd/) | `~/.local/lib/naneozim-monitor/`과 `/etc/systemd/system/`. `MONITOR_DISPATCH_TOKEN`이 있을 때만 타이머를 켜고, 없으면 끈다. [운영 감시](#운영-감시와-discord-알림) |
+| [`host/log-retention/prune.py`](host/log-retention/prune.py), [`host/systemd/naneozim-log-prune.{service,timer}`](host/systemd/) | `/usr/local/lib/naneozim-logs/`와 `/etc/systemd/system/`. 30일 지난 컨테이너 로그를 매일 지운다. root로 돌아 배포 사용자가 고칠 수 없는 폴더에 둔다. [로그 보관 기간](#로그-보관-기간과-가리는-정보) |
 
 - **다시 실행해도 된다.** 파일 내용·권한이 같고 패키지·서비스가 이미 켜져 있으면 아무것도 바꾸지 않고 '바뀐 것 없음'을 찍는다. 바꾼 것은 줄마다 '바꿈:'으로 찍는다.
 - **비공개 값은 `~/naneozim/.env`에서 읽는다.** OCI 네임스페이스·버킷 이름(`BACKUP_OCI_NAMESPACE`, `BACKUP_OCI_BUCKET`), SSH 포트와 허용 대역(`SSH_PORT`, `SSH_ALLOW_CIDR`), 운영 감시 호출 토큰(`MONITOR_DISPATCH_TOKEN`)이다. 배포 사용자 이름은 sudo를 부른 사용자에서 얻는다. 저장소 파일에는 이 값을 쓰지 않는다. 백업 서비스는 `EnvironmentFile=`로 같은 파일을 읽는다.
@@ -136,6 +137,47 @@ docker compose logs -f --tail 200 backend              # nginx, db, tunnel도 �
 ```
 
 헬스 체크는 로그인 없이 열린 유일한 운영 주소다. DB 같은 세부는 내보내지 않는다.
+
+### 로그 상한
+
+컨테이너마다 json-file 로그를 10MB × 3개까지만 남긴다([`docker-compose.yml`](docker-compose.yml)의 `x-logging`, [결정 기록](../docs/decisions/log.md#2026-12-22)). 상한을 넘으면 가장 오래된 파일부터 지워지고, `docker compose logs`는 남은 최근 로그를 그대로 보여 준다. `bash infra/tests/test-logging.sh`가 운영·검증 Compose의 모든 서비스에 상한이 있는지 본다.
+
+설정은 컨테이너를 새로 만들 때만 적용된다. 자동 배포는 backend·frontend·nginx만 다시 만들고 db는 건드리지 않는다. 이 변경이 처음 배포된 뒤 서버에서 한 번 확인하고 db를 다시 만든다.
+
+```bash
+cd ~/naneozim
+docker info --format '{{.LoggingDriver}}'                     # 데몬 기본값(바꾸지 않는다)
+docker compose ps -q | xargs docker inspect --format '{{.Name}} {{.HostConfig.LogConfig.Type}} {{json .HostConfig.LogConfig.Config}}'
+docker compose ps -q | xargs docker inspect --format '{{.LogPath}}' | xargs sudo du -h   # 컨테이너별 로그 크기
+df -h /
+# db만 상한이 없으면: 백업 타이머가 최근에 성공했는지 본 뒤 몇 초 재시작을 감수하고 다시 만든다
+systemctl list-timers naneozim-postgres-backup.timer
+docker compose up -d --no-deps --wait db
+# tunnel도 자동 배포가 다시 만들지 않는다. 빠른 터널 주소가 바뀌지만 운영 주소는 Caddy를 거쳐 영향이 없다
+docker compose --profile tunnel up -d --no-deps tunnel
+docker compose ps                                              # backend가 healthy로 돌아오는지
+docker compose logs --tail 20 db backend                       # 최근 로그가 그대로 보이는지
+```
+
+다시 만든 컨테이너는 예전 로그 파일을 함께 지운다. 장애를 조사하는 중이면 먼저 `docker compose logs --no-color <서비스> > 파일`로 받아 둔다.
+
+### 로그 보관 기간과 가리는 정보
+
+용량 상한만으로는 기록이 적은 컨테이너에 오래된 로그가 남는다. `naneozim-log-prune.timer`가 매일 04:40(KST)에 나너짐 운영·검증 컨테이너의 로그에서 29일보다 오래된 줄을 지워 30일을 넘기지 않는다. 다른 프로젝트의 로그와 호스트 저널은 건드리지 않는다.
+
+| 로그 | 적지 않는 것 | 장애를 볼 때 |
+|---|---|---|
+| 앞단 Nginx | 초대 토큰(`/invites/***`), 쿼리(카카오 `code`·`state`), Referer | 접속 로그의 상태, `upstream` 상태, 걸린 시간. 오류 로그는 요청 주소를 그대로 적어 `crit` 이상만 남긴다 |
+| frontend Nginx | 접속 로그 전체(앞단이 적는다) | 초대 미리보기 카드 실패(`r.warn`)도 남지 않는다. 볼 때만 `frontend/nginx.conf`의 `error_log`를 `warn`으로 바꾼다 |
+| Caddy(호스트 저널) | 요청 주소·헤더·IP | 오류 이유와 상태는 남는다 |
+
+이 설정을 처음 적용하려면 서버에서 `git pull` 뒤 `sudo infra/host/bootstrap.sh`를 실행한다. 적용 전에 Caddy가 저널에 적은 줄은 그대로 남는다.
+
+```bash
+systemctl list-timers naneozim-log-prune.timer
+sudo systemctl start naneozim-log-prune.service && journalctl -u naneozim-log-prune.service -n 5 --no-pager
+docker compose logs --tail 20 nginx                            # 초대 주소가 ***로 보이는지
+```
 
 AI 지표(모델 호출 건수·지연·토큰, 이름 매칭 상태)는 서버 안에서만 본다. backend의 8081은 Docker가 밖에 열지 않고 Nginx도 넘기지 않는다. 미터 이름은 [ai-packing.md 6장](../docs/plan/ai-packing.md#6-비용과-검증).
 

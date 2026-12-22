@@ -1,3 +1,15 @@
+{
+  # 프록시 오류를 적을 때 요청(주소의 초대 토큰, 쿼리의 인증 코드, 헤더, IP)을 뺀다(#395). 오류 이유와 상태는 남는다
+  log {
+    format filter {
+      wrap json
+      fields {
+        request delete
+      }
+    }
+  }
+}
+
 naneozim.duckdns.org {
   reverse_proxy 127.0.0.1:8000
 }
