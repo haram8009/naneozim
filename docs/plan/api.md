@@ -286,7 +286,7 @@ PRD '반드시 지킬 기준'과 conventions 8장의 머지 전 필수 테스트
 | `PURCHASE_EXPENSE_EXISTS` | 409 | 이미 구매 지출이 있어요. 지출을 지우면 바꿀 수 있어요. |
 | `CONFIRMATION_BLOCKED` | 409 | 확정하기 전에 고칠 짐이 있어요. |
 | `NOT_FOUND` | 404·405 | 요청 주소를 다시 확인해 주세요. 없는 주소나 허용하지 않는 메서드 |
-| `INTERNAL_ERROR` | 500 | 잠시 후 다시 시도해 주세요. |
+| `INTERNAL_ERROR` | 500 | 잠시 후 다시 시도해 주세요. / 탈퇴하지 못했어요. 잠시 뒤 다시 시도해 주세요. (`DELETE /me`) |
 
 **`INVALID_INPUT` · `FORBIDDEN`의 message**
 
