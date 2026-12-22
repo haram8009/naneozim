@@ -6,6 +6,7 @@ import {
 } from 'vue-router'
 import { pageTitle } from '@/composables/useDocumentTitle'
 import { useToastStore } from '@/stores/useToastStore'
+import { endDemo, startDemo } from '@/utils/betaDemo'
 import { enterSite } from './enterSite'
 
 declare module 'vue-router' {
@@ -28,6 +29,9 @@ const TRIP = '/trips/:tripId([A-Za-z0-9_-]{12})'
  */
 const onlyThroughEntry: NavigationGuardWithThis<undefined> = (to, from) =>
   to.redirectedFrom || from.matched.length > 0 ? true : { name: 'entry' }
+
+/** 모의 선택을 남기는 화면. 입구는 로그인 실패(`?loginError`)를 만들기로 돌릴 때만 흐름이다. */
+const DEMO_FLOW = new Set<unknown>(['beta-demo', 'trip-create'])
 
 export function createAppRouter(history: RouterHistory) {
   const router = createRouter({
@@ -59,6 +63,16 @@ export function createAppRouter(history: RouterHistory) {
         beforeEnter: onlyThroughEntry,
         meta: { title: '연결 확인' },
         component: () => import('@/pages/EntryErrorView.vue'),
+      },
+      {
+        // 모의 시작 경로. 화면 없이 모의 선택을 남기고 만들기로 보낸다(#339).
+        path: '/beta/demo',
+        name: 'beta-demo',
+        component: { render: () => null },
+        beforeEnter: () => {
+          startDemo()
+          return { name: 'trip-create' }
+        },
       },
       {
         path: '/trips/new',
@@ -165,6 +179,12 @@ export function createAppRouter(history: RouterHistory) {
         },
       },
     ],
+  })
+  // 만들기 흐름(모의 시작 경로 · 만들기 · 로그인 실패로 거치는 입구)을 떠나면 모의 선택을 지운다(#339, log 12/22).
+  // 카카오 로그인에서 돌아온 첫 이동도 여기를 지난다. 취소는 만들기로, 실패는 `/?loginError`로 와서 남는다.
+  router.beforeEach((to) => {
+    const loginFailed = to.name === 'entry' && 'loginError' in to.query
+    if (!loginFailed && !DEMO_FLOW.has(to.name)) endDemo()
   })
   // 화면마다 탭 제목을 바꾼다. 불러온 값으로 정하는 제목은 화면이 useDocumentTitle로 덮는다.
   router.afterEach((to, _from, failure) => {

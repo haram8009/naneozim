@@ -17,6 +17,7 @@ import { Segment, SegmentOption } from '@/components/molecules/segment'
 import DateRangeField from '@/components/molecules/date-range-field/DateRangeField.vue'
 import { useTripErrorHandler } from '@/composables/useTripErrorHandler'
 import { todayInSeoul } from '@/utils/calendar'
+import { endDemo, inDemo } from '@/utils/betaDemo'
 import { Button } from '@/components/atoms/button'
 import PageHeader from '@/components/molecules/page-header/PageHeader.vue'
 import InitialItemList, {
@@ -278,10 +279,13 @@ async function create(catalogItemIds: number[] | null) {
           ...trimmed(submitted),
           hostName: submitted.hostName.trim(),
           ...(catalogItemIds && { initialItems: { catalogItemIds } }),
+          // 모의 시작 경로로 온 방만 DEMO다. 일반 방은 보내지 않고 서버가 REAL로 둔다(log 12/22)
+          ...(inDemo() && { betaCohort: 'DEMO' as const }),
         },
       }),
     )
     storeDraft(null)
+    endDemo()
     // 방장도 방을 만든 직후 홈에서 개인 짐을 고른다(log 12/21)
     await router.replace({
       name: 'trip-home',
