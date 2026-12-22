@@ -1,5 +1,6 @@
 package com.naneozim.member.domain;
 
+import com.naneozim.trip.domain.Trip;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
@@ -23,6 +24,20 @@ public interface MemberRepository extends JpaRepository<Member, Long> {
       order by m.lastOpenedAt desc nulls last, m.joinedAt desc, m.id desc
       """)
   List<String> findOpenTripPublicIdsByLastOpened(long userId, Limit limit);
+
+  /** 사용자가 나가지 않았고 닫히지 않은 방과 나가지 않은 멤버 수. 출발일이 빠른 순이다(GET /me/trips, #425). */
+  @Query(
+      """
+      select new com.naneozim.member.domain.MemberRepository$OpenTrip(
+          t, (select count(o) from Member o where o.tripId = t.id and o.leftAt is null))
+      from Member m, Trip t
+      where t.id = m.tripId
+        and m.userId = :userId and m.leftAt is null and t.closedAt is null
+      order by t.startDate, t.endDate, t.id
+      """)
+  List<OpenTrip> findOpenTrips(long userId);
+
+  record OpenTrip(Trip trip, long memberCount) {}
 
   @Query(
       "select m.id from Member m where m.tripId = :tripId and m.userId = :userId and m.leftAt is null")

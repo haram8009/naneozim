@@ -50,6 +50,15 @@ paths:
       responses:
         '302': { description: '세션을 만들고 redirect로 보낸다. 취소하면 로그인 없이, 실패하면 `/?loginError`로' }
 
+  /auth/logout:
+    post:
+      tags: [Auth]
+      operationId: logout
+      description: 이 브라우저의 나너짐 세션만 끝낸다. 다른 기기의 로그인과 카카오 로그인은 그대로다
+      responses:
+        '204': { description: 로그아웃함 }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
   /me:
     get:
       tags: [Member]
@@ -58,6 +67,17 @@ paths:
         '200':
           description: OK
           content: { application/json: { schema: { $ref: '#/components/schemas/MeResponse' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /me/trips:
+    get:
+      tags: [View]
+      operationId: getMyTrips
+      description: 나가지 않았고 닫히지 않은 방. 출발일이 빠른 순
+      responses:
+        '200':
+          description: OK
+          content: { application/json: { schema: { $ref: '#/components/schemas/MyTripsResponse' } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
 
   /trips:
@@ -847,6 +867,17 @@ components:
         startDate: { type: string, format: date }
         endDate: { type: string, format: date }
         dDay: { type: integer, format: int32, description: Asia/Seoul 기준. 출발일까지 남은 날 }
+    MyTripsResponse:
+      type: object
+      required: [trips]
+      properties:
+        trips: { type: array, items: { $ref: '#/components/schemas/MyTrip' } }
+    MyTrip:
+      type: object
+      required: [trip, memberCount]
+      properties:
+        trip: { $ref: '#/components/schemas/TripSummary' }
+        memberCount: { type: integer, format: int32, description: 나가지 않은 멤버 수 }
     MeSummary:
       type: object
       required: [memberId, isHost]

@@ -21,10 +21,12 @@ import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/** 카카오 로그인(api.md 여행방·초대·참여). state와 돌아갈 주소는 로그인 전 세션에 둔다(PENDING). */
+/** 카카오 로그인과 로그아웃(api.md 여행방·초대·참여). state와 돌아갈 주소는 로그인 전 세션에 둔다(PENDING). */
 @RestController
 public class AuthController {
 
@@ -96,6 +98,18 @@ public class AuthController {
     }
     signIn(user);
     return found(redirect);
+  }
+
+  /** 이 브라우저의 세션만 끝낸다(#425). 쿠키는 Spring Session이 지운다. 로그인한 동안 쓴 CSRF 토큰도 새로 바꾼다. */
+  @PostMapping("/auth/logout")
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  void logout() {
+    HttpSession session = request.getSession(false);
+    if (session != null) {
+      session.invalidate();
+    }
+    SecurityContextHolder.clearContext();
+    csrfTokenRotation.rotate(request);
   }
 
   /** 세션 고정을 막으려고 세션 ID와 CSRF 토큰을 바꾼 뒤 로그인 정보를 세션에 담는다. */

@@ -15,9 +15,6 @@ import com.naneozim.view.api.TripHomeResponse;
 import com.naneozim.view.api.TripHomeResponse.HomeMember;
 import com.naneozim.view.api.TripHomeResponse.MeSummary;
 import com.naneozim.view.api.TripHomeResponse.Progress;
-import com.naneozim.view.api.TripHomeResponse.TripSummary;
-import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 import org.springframework.stereotype.Service;
@@ -30,9 +27,6 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 public class TripHomeAssembler {
-
-  /** D-day의 오늘은 Asia/Seoul 기준이다(data-model trip). */
-  private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
 
   private static final MemberProgress NO_ITEMS = new MemberProgress(0, 0, false);
 
@@ -90,13 +84,7 @@ public class TripHomeAssembler {
             .toList();
 
     return new TripHomeResponse(
-        new TripSummary(
-            trip.getPublicId(),
-            trip.getDestination(),
-            trip.getRoute(),
-            trip.getStartDate(),
-            trip.getEndDate(),
-            trip.dDay(LocalDate.now(SEOUL))),
+        TripSummaries.of(trip, TripSummaries.today()),
         new MeSummary(viewerId, viewerId == hostId),
         memberCards,
         shared.items().stream().map(ItemResponse::of).toList(),
