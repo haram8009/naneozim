@@ -649,7 +649,6 @@ components:
           allOf: [ { $ref: '#/components/schemas/InitialTripItems' } ]
         betaCohort:
           description: 베타 집계용 실제·모의 분류(W2). 없으면 REAL. 만들 때만 정하고 조회 응답에는 없다
-          default: REAL
           allOf: [ { $ref: '#/components/schemas/BetaCohort' } ]
     InitialTripItems:
       type: object
