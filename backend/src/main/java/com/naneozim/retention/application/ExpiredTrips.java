@@ -17,11 +17,13 @@ class ExpiredTrips {
   record Cutoff(
       OffsetDateTime closedBefore, OffsetDateTime usedBefore, OffsetDateTime demoUsedBefore) {}
 
-  // last_opened_at은 홈을 열 때만 바뀐다. 다른 화면만 쓰는 방을 지우지 않게 기록을 고친 때도 함께 본다
+  // last_opened_at은 홈을 열 때만 바뀐다. 다른 화면만 쓰는 방을 지우지 않게 기록을 고친 때도 함께 본다.
+  // 닫은 것도 쓴 것으로 센다. 실제 방은 닫히면 30일 기준으로 넘어가므로 모의 방에만 영향이 있다
   private static final String LAST_USED =
       """
       greatest(
           t.created_at,
+          t.closed_at,
           (select max(greatest(m.joined_at, m.last_opened_at, m.confirmed_at, m.left_at,
                               m.initial_items_chosen_at))
              from member m where m.trip_id = t.id),

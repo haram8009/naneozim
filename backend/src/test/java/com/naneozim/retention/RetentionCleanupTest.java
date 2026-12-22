@@ -116,9 +116,33 @@ class RetentionCleanupTest {
   }
 
   @Test
-  void 최근에_고친_모의_방은_남긴다() {
+  void 최근에_닫은_모의_방은_닫은_날부터_14일_동안_남긴다() {
+    long tripId = demo(room(oldUser(), Duration.ofDays(20)));
+    close(tripId, Duration.ofDays(1));
+
+    cleanup.run();
+
+    assertThat(rowsOf(tripId)).isEqualTo(ROOM_TABLES.size());
+  }
+
+  // 모의 방도 실제 방과 같은 방법으로 쓴 날을 센다
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "update member set last_opened_at = now() where trip_id = ?",
+        "update member set joined_at = now() where trip_id = ?",
+        "update member set confirmed_at = now() where trip_id = ?",
+        "update member set left_at = now() where trip_id = ?",
+        "update member set initial_items_chosen_at = now() where trip_id = ?",
+        "update item set updated_at = now() where trip_id = ?",
+        "update required_item_state set updated_at = now() where trip_id = ?",
+        "update expense set updated_at = now() where trip_id = ?",
+        "update member_baggage set updated_at = now()"
+            + " where member_id in (select id from member where trip_id = ?)"
+      })
+  void 최근에_열거나_고친_모의_방은_남긴다(String touch) {
     long tripId = demo(room(oldUser(), Duration.ofDays(30)));
-    jdbc.update("update item set updated_at = now() where trip_id = ?", tripId);
+    jdbc.update(touch, tripId);
 
     cleanup.run();
 
