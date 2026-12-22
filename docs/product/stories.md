@@ -56,10 +56,10 @@ Acceptance Criteria:
 - [ ] 다른 멤버의 이름은 받지 않는다. 이름은 각자 참여할 때 입력한다
 - [ ] 방을 만든 사람이 방장이자 첫 멤버가 된다
 - [ ] 방 화면에 D-day가 표시된다
-- [ ] 방장만 여행 정보를 수정할 수 있다. 다른 멤버에게는 수정 버튼이 없고 API도 거부한다. 날짜 규칙은 만들 때와 같다
+- [ ] 방장만 여행 정보를 수정할 수 있다. 다른 멤버에게는 수정 버튼이 없고 API도 거부한다. 날짜 규칙은 만들 때와 같고, 이미 출발한 여행은 출발일을 그대로 두면 고칠 수 있다
 - [ ] 여행 정보를 수정해도 짐 목록은 그대로 두고 기본 짐을 추가하거나 지우지 않는다
 
-**화면**: [여행방 만들기 · 처음 진입](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-5481) · [여행방 만들기 · 기본](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-5542) · [출발일 선택 중](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-5601) · [당일치기](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-5778) · [지난 출발일 오류](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-5800) · [선이 차오르는 중](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-5824) · [종료일 선택 중](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-5947) · [완료](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-6069) · [당일치기 완료](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-6195) · [이후: 여행 유형 있음 처음 진입](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=468-5137) · [기본](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=468-5220) · [여행 정보 수정](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=468-6362) · [다시 고치기](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=471-9682) · [종료일 선택 중](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=471-9809) · [홈 방장 수정 버튼](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=471-9931)
+**화면**: [여행방 만들기 · 처음 진입](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-5481) · [여행방 만들기 · 기본](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-5542) · [출발일 선택 중](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-5601) · [당일치기](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-5778) · [지난 출발일 오류](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-5800) · [선이 차오르는 중](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-5824) · [종료일 선택 중](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-5947) · [완료](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-6069) · [당일치기 완료](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-6195) · [이후: 여행 유형 있음 처음 진입](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=468-5137) · [기본](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=468-5220) · [여행 정보 수정](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1436-7606) · [국내국제 변경](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1436-7679) · [홈 방장 수정 버튼](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=471-9931)
 
 Priority: P0 | Effort: M | Dependencies: SP1
 
@@ -228,7 +228,7 @@ Acceptance Criteria:
 - [ ] 확정 여부는 모두에게 보이고, 위험 물품 검사 결과는 본인에게만 보인다
 - [ ] 확정 뒤 본인이 항목, 수량, 무게, 위치, 허용량을 바꾸거나 '항공편 없음'으로 바꾸거나 취소하면 확정이 풀린다. 체크와 공개 여부 변경으로는 풀리지 않는다
 - [ ] 공용 짐이 배정되거나 해제되거나 무게가 바뀌면 확정은 유지하고, 위험 물품과 무게를 자동으로 다시 계산해 문제가 있으면 담당자의 화면에 표시한다
-- [ ] 다른 멤버가 필수 항목을 추가하면 모두의 확정이 풀린다. 삭제하면 확정은 유지하고 무게와 위험 물품을 다시 계산한다
+- [ ] 다른 멤버가 필수 항목을 추가하거나 방장이 국내·국제를 바꾸면 모두의 확정이 풀린다. 삭제하면 확정은 유지하고 무게와 위험 물품을 다시 계산한다
 
 **화면**: [내 짐 · 종류별('내 가방' 칸·목록 확정)](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1127-4922) · [목록 확정 · 확인할 짐 시트](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1127-5452) · [내 짐 · 확정 후](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1127-5276) · [끄는 중 · 가방별](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1127-5648) · [종류별](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1127-5845) · [수하물 허용량 · 바꾸면 확정 풀림](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-7804)
 

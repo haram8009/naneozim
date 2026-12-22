@@ -13,7 +13,7 @@ declare module 'vue-router' {
   interface RouteMeta {
     /** 아래 탭이 있는 화면. 토스트를 탭 위로 올린다. */
     tabBar?: boolean
-    /** 아래에 고정 버튼이 있고 토스트와 함께 오는 화면. 토스트를 버튼 위로 올린다(#430). */
+    /** 아래에 고정 버튼이 있고 그 버튼을 토스트와 함께 쓰는 화면. 토스트를 버튼 위로 올린다(#430). */
     toastAboveAction?: boolean
     /** 방이나 짐이 달라지면 편집 폼을 새로 연다(#149). */
     itemEditor?: boolean
@@ -142,6 +142,12 @@ export function createAppRouter(history: RouterHistory) {
         name: 'trip-info',
         meta: { title: '방 정보' },
         component: () => import('@/pages/TripInfoView.vue'),
+      },
+      {
+        path: `${TRIP}/menu/info/edit`,
+        name: 'trip-edit',
+        meta: { title: '여행 정보 수정', toastAboveAction: true },
+        component: () => import('@/pages/TripEditView.vue'),
       },
       {
         path: `${TRIP}/menu/members`,

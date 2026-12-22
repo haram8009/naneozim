@@ -323,7 +323,7 @@ output: {"known":true,"tags":["HOT","RAINY","STRONG_SUN","MOSQUITO","WATER"]}
 | trip_recommendation | trip_id | 그 방에서 쓴 태그, 상태 READY / NONE(known=false·태그 0개) / SKIPPED(실패 후 기본 짐으로 진행) / OFF(추천 기능 꺼짐) |
 
 - 목적지 키는 입력을 정규화한 문자열(NFC, 공백 제거, 영문 소문자)이다. 미리 만드는 여행지에는 별칭(오키나와·okinawa·나하)을 함께 넣는다.
-- 멤버가 참여하면 trip_recommendation의 태그로 개인 추천을 만들고 AI를 다시 부르지 않는다. SKIPPED·NONE이면 기본 개인 짐만 보인다.
+- 멤버가 참여하면 trip_recommendation의 태그로 개인 추천을 만들고 AI를 다시 부르지 않는다. SKIPPED·NONE이거나, 여행 정보 수정으로 목적지·노선·출발 월이 바뀌어 행이 지워졌으면 기본 개인 짐만 보인다.
 - 한국 출발 인기 여행지 약 30곳 × 12개월을 출시 전에 같은 지시문으로 만들고 사람이 여행지마다 12개월 표를 훑어 검토한다. GENERATED는 나중에 검토해 SEEDED로 올릴 수 있다.
 
 ### 기존 코드와 API에 생기는 변화
