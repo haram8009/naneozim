@@ -60,7 +60,7 @@ describe('베타 첫 방문', () => {
     const { router, w } = await open('/')
     expect(w.get('h1').text()).toBe('여행 짐, 누가 뭘 챙길까요?')
     expect(w.get('header').text()).toContain('BETA')
-    expect(w.text()).toMatch(/시작하면\s+개인정보 처리방침\s*에 동의하는 것으로 봐요\./)
+    expect(w.text()).toContain('시작하면 개인정보 처리방침에 동의하는 것으로 봐요.')
     await link(w, '여행방 만들기').trigger('click')
     await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/trips/new'))
   })
@@ -109,8 +109,8 @@ describe('베타 첫 방문', () => {
     const { router, w } = await open('/invites/abc')
     expect(router.currentRoute.value.fullPath).toBe('/invites/abc')
     expect(w.get('h1').text()).toBe('여행방에 초대받았어요')
-    const agreement = /참여하면\s+개인정보 처리방침\s*에 동의하는 것으로 봐요\./
-    expect(agreement.test(w.text())).toBe(!full)
+    const agreement = '참여하면 개인정보 처리방침에 동의하는 것으로 봐요.'
+    expect(w.text().includes(agreement)).toBe(!full)
     await link(w, '개인정보 처리방침').trigger('click')
     await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/privacy'))
   })

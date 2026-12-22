@@ -104,7 +104,7 @@ Acceptance Criteria:
 - [ ] 한 방에는 최대 6명까지 참여한다. 가득 찬 방이면 "인원이 가득 찼어요"가 표시되고, 마지막 자리에 동시에 참여해도 6명을 넘지 않는다
 - [ ] 참여하지 않은 사람에게는 API도 미리보기 정보만 돌려준다. 예외로 로그인한 뒤 이름 입력 단계에서는 이미 참여한 멤버의 이름도 돌려준다
 
-**화면**: [초대 미리보기](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1397-7906) · [인원 마감](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1397-7935) · [이름 입력 · 처음](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-5444) · [중복 오류](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-6435) · [여행방 홈(여행 상세)](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1127-6040)
+**화면**: [초대 미리보기](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1407-7662) · [인원 마감](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1397-7935) · [이름 입력 · 처음](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-5444) · [중복 오류](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-6435) · [여행방 홈(여행 상세)](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1127-6040)
 
 Priority: P0 | Effort: M | Dependencies: S2
 
