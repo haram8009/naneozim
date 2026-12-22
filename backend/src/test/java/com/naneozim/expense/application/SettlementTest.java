@@ -134,11 +134,31 @@ class SettlementTest {
     Settlement s =
         Settlement.of(
             List.of(
-                new MemberBalance(HARAM, 100_000, 33_334, 66_667),
-                new MemberBalance(MINJI, 0, 33_333, -33_333),
-                new MemberBalance(JUNHO, 0, 33_333, -33_333)));
+                new MemberBalance(424_241, 987_654, 329_219, 658_436),
+                new MemberBalance(424_242, 0, 329_217, -329_217),
+                new MemberBalance(424_243, 0, 329_218, -329_218)));
 
     assertThat(s).isNull();
-    assertThat(output).contains("ERROR").contains("정산 차액 합계가 0이 아니에요").contains("sum=1");
+    assertThat(output).contains("ERROR").contains("정산 차액 합계가 0이 아니에요").contains("members=3");
+    // 오류 기록에 멤버 ID와 금액을 남기지 않는다(#344)
+    // 시각·PID와 우연히 겹치지 않게 6자리 값으로 본다
+    assertThat(output.getAll())
+        .doesNotContain("424241", "424242", "424243", "987654", "329219", "329217", "329218")
+        .doesNotContain("658436", "memberId=", "balanceWon=");
+  }
+
+  @Test
+  void 나눌_사람이_없는_지출은_멤버_ID와_금액_없이_기록한다(CapturedOutput output) {
+    Settlement s =
+        Settlement.calculate(
+            List.of(515_151L, 515_152L),
+            List.of(
+                new Spend(123_457, 515_151L, List.of(515_152L)),
+                new Spend(678_913, 515_152L, List.of())));
+
+    assertThat(s).isNull();
+    assertThat(output).contains("ERROR").contains("나눌 사람이 없는 지출").contains("spends=2");
+    assertThat(output.getAll())
+        .doesNotContain("515151", "515152", "123457", "678913", "amountWon=");
   }
 }

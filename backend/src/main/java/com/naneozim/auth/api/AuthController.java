@@ -2,6 +2,7 @@ package com.naneozim.auth.api;
 
 import com.naneozim.auth.application.KakaoLoginService;
 import com.naneozim.auth.infra.KakaoLoginException;
+import com.naneozim.common.error.SafeThrowable;
 import com.naneozim.common.security.CsrfTokenRotation;
 import com.naneozim.common.security.LoginUser;
 import jakarta.servlet.http.HttpServletRequest;
@@ -89,7 +90,8 @@ public class AuthController {
     try {
       user = kakaoLogin.login(code);
     } catch (KakaoLoginException e) {
-      log.warn("카카오 로그인 실패", e);
+      // 메시지와 원인에는 인가 코드나 카카오 응답이 실릴 수 있어 종류만 남긴다(#344)
+      log.warn("카카오 로그인 실패 type={}", SafeThrowable.types(e));
       return found(LoginRedirect.LOGIN_ERROR);
     }
     signIn(user);

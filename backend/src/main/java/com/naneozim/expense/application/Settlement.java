@@ -32,7 +32,8 @@ public record Settlement(List<MemberBalance> members, List<Transfer> transfers) 
       List<Long> shares = s.shareMemberIds().stream().distinct().toList();
       if (shares.isEmpty()) {
         // API는 막지만 DB 제약은 없다. 목록 전체가 500이 되지 않게 정산만 뺀다
-        log.error("나눌 사람이 없는 지출이 있어 정산하지 않아요: {}", s);
+        // 멤버 ID와 금액은 남기지 않는다(#344)
+        log.error("나눌 사람이 없는 지출이 있어 정산하지 않아요: spends={}", spends.size());
         return null;
       }
       long share = s.amountWon() / shares.size();
@@ -55,7 +56,8 @@ public record Settlement(List<MemberBalance> members, List<Transfer> transfers) 
   static Settlement of(List<MemberBalance> members) {
     long sum = members.stream().mapToLong(MemberBalance::balanceWon).sum();
     if (sum != 0) {
-      log.error("정산 차액 합계가 0이 아니에요: sum={}, members={}", sum, members);
+      // 멤버 ID와 금액(차액 합계 포함)은 남기지 않는다(#344)
+      log.error("정산 차액 합계가 0이 아니에요: members={}", members.size());
       return null;
     }
     List<long[]> left = new ArrayList<>();
