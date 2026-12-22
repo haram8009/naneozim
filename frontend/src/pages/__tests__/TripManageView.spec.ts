@@ -123,21 +123,21 @@ describe('여행방 관리', () => {
     expect(document.title).toContain('여행방 관리')
   })
 
-  it('방장에게는 여행 정보 수정과 모든 멤버 줄을 누를 수 있게 보인다', async () => {
+  it('방장에게는 모든 멤버 줄을 누를 수 있게 보인다', async () => {
     const w = await open()
     expect(w.text()).toContain('멤버 4/6')
-    expect(w.findAll('a').some((a) => a.text() === '여행 정보 수정')).toBe(true)
+    expect(w.findAll('a').some((a) => a.text() === '여행 정보 수정')).toBe(false)
     expect(readText(memberRow(w, '시온').element)).toBe('시온 (나)방장')
     for (const name of ['시온', '하람', '민지', '준호']) {
       expect(memberRow(w, name).find('button').exists()).toBe(true)
     }
   })
 
-  it('멤버에게는 여행 정보 수정이 방장만으로 잠기고 내 줄만 누를 수 있다', async () => {
+  it('멤버에게는 여행 정보 수정이 숨겨지고 내 줄만 누를 수 있다', async () => {
     homes(asMember())
     const w = await open()
     expect(w.findAll('a').some((a) => a.text().includes('여행 정보 수정'))).toBe(false)
-    expect(readText(w.get('main').element)).toContain('여행 정보 수정 방장만')
+    expect(readText(w.get('main').element)).not.toContain('여행 정보 수정')
     expect(readText(memberRow(w, '하람').element)).toBe('하람 (나)')
     expect(memberRow(w, '하람').find('button').exists()).toBe(true)
     for (const name of ['시온', '민지', '준호']) {
@@ -157,17 +157,20 @@ describe('여행방 관리', () => {
     expect(memberRow(w, '하람2')).toBeTruthy()
   })
 
-  it('내 여행과 계정 설정은 준비 중 화면으로 가고, 뒤로 누르면 관리 화면으로 돌아온다', async () => {
+  it('준비 중 메뉴를 숨기고 서비스 안내에서 관리로 돌아온다', async () => {
     const w = await open()
+    expect(w.text()).not.toContain('내 여행')
+    expect(w.text()).not.toContain('계정 설정')
+    expect(w.text()).not.toContain('삭제 요청')
     await w
       .findAll('a')
-      .find((a) => a.text() === '내 여행')!
+      .find((a) => a.text() === '서비스 안내BETA')!
       .trigger('click')
-    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('trip-coming-soon'))
-    await flushPromises()
-    expect(w.get('h1').text()).toBe('내 여행')
-    expect(w.text()).toContain('준비 중이에요.')
-    await w.get('a[aria-label="뒤로"]').trigger('click')
+    await vi.waitFor(() => expect(w.text()).toContain('관리로 돌아가기'))
+    await w
+      .findAll('button')
+      .find((b) => b.text() === '관리로 돌아가기')!
+      .trigger('click')
     await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('trip-manage'))
   })
 
