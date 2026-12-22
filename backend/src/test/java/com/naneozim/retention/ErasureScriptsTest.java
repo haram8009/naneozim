@@ -52,7 +52,7 @@ class ErasureScriptsTest {
     long otherMember = fixtures.member(otherTrip, room.leaverUserId(), "하람", Instant.now());
     String before = expenses(room);
 
-    run("erase-member.sql", Map.of("naneozim.member_id", room.leaver()));
+    run("erase-member.sql", Map.of("naneozim.member_id", room.leaver(), "naneozim.dry_run", "off"));
 
     assertThat(count("item where owner_member_id = ?", room.leaver())).isZero();
     assertThat(count("required_item_state where member_id = ?", room.leaver())).isZero();
@@ -75,7 +75,7 @@ class ErasureScriptsTest {
         fixtures.member(
             room.tripId(), fixtures.user(KAKAO_IDS.incrementAndGet()), "조용", null, Instant.now());
 
-    run("erase-member.sql", Map.of("naneozim.member_id", quiet));
+    run("erase-member.sql", Map.of("naneozim.member_id", quiet, "naneozim.dry_run", "off"));
 
     assertThat(count("member where id = ?", quiet)).isZero();
   }
@@ -85,22 +85,29 @@ class ErasureScriptsTest {
     Room room = room();
     int rows = rows(room);
 
-    assertThatThrownBy(() -> run("erase-member.sql", Map.of("naneozim.member_id", room.stayer())))
+    assertThatThrownBy(
+            () ->
+                run(
+                    "erase-member.sql",
+                    Map.of("naneozim.member_id", room.stayer(), "naneozim.dry_run", "off")))
         .hasMessageContaining("나가지 않은 멤버");
 
     assertThat(rows(room)).isEqualTo(rows);
   }
 
   @Test
-  void 확인만_하면_건수를_보이고_되돌린다() {
+  // 확인 줄을 빠뜨려도 지우지 않는다. 지우려면 dry_run을 off로 직접 적는다
+  void 기본은_확인만_하고_되돌린다() {
     Room room = room();
     int rows = rows(room);
 
+    assertThatThrownBy(() -> run("erase-member.sql", Map.of("naneozim.member_id", room.leaver())))
+        .hasMessageContaining("확인만 했다");
     assertThatThrownBy(
             () ->
                 run(
-                    "erase-member.sql",
-                    Map.of("naneozim.member_id", room.leaver(), "naneozim.dry_run", "on")))
+                    "erase-trip.sql",
+                    Map.of("naneozim.trip_public_id", TripFixtures.publicId(room.tripId()))))
         .hasMessageContaining("확인만 했다");
 
     assertThat(rows(room)).isEqualTo(rows);
@@ -112,7 +119,13 @@ class ErasureScriptsTest {
     Room kept = room();
     int keptRows = rows(kept);
 
-    run("erase-trip.sql", Map.of("naneozim.trip_public_id", TripFixtures.publicId(room.tripId())));
+    run(
+        "erase-trip.sql",
+        Map.of(
+            "naneozim.trip_public_id",
+            TripFixtures.publicId(room.tripId()),
+            "naneozim.dry_run",
+            "off"));
 
     assertThat(rows(room)).isZero();
     assertThat(count("trip where id = ?", room.tripId())).isZero();

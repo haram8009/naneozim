@@ -5,15 +5,15 @@
 --
 --   psql "$DB" -v ON_ERROR_STOP=1 --single-transaction \
 --     -c "set local naneozim.member_id = '<멤버 ID>'" \
---     -c "set local naneozim.dry_run = 'on'" \
+--     -c "set local naneozim.dry_run = 'off'" \
 --     -f backend/ops/erase-member.sql
 --
--- dry_run이 on이면 건수만 보이고 되돌린다. 건수가 예상과 같으면 그 줄을 빼고 다시 돌린다.
+-- 기본은 건수만 보이고 되돌린다. 먼저 dry_run 줄을 빼고 돌려 건수를 보고, 예상과 같으면 그 줄을 넣어 다시 돌린다.
 -- 검증: ErasureScriptsTest
 DO $$
 DECLARE
   target  bigint  := current_setting('naneozim.member_id')::bigint;
-  dry_run boolean := coalesce(nullif(current_setting('naneozim.dry_run', true), ''), 'off')::boolean;
+  dry_run boolean := coalesce(nullif(current_setting('naneozim.dry_run', true), ''), 'on')::boolean;
   room    bigint;
   n_items int;
   n_states int;
