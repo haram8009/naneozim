@@ -21,6 +21,7 @@ vi.mock('@/router/goToLogin', () => ({ goToLogin: vi.fn<(path: string) => void>(
 /** 서울 2026-12-03(목) 아침. 날짜만 가짜로 두어 MSW와 화면의 타이머는 그대로 돈다. */
 const setToday = (date: string) => vi.setSystemTime(new Date(`${date}T09:00:00+09:00`))
 const DRAFT_KEY = 'naneozim:trip-create-draft'
+const DEMO_KEY = 'naneozim:beta-demo'
 
 let wrapper: VueWrapper | undefined
 beforeEach(() => {
@@ -31,6 +32,7 @@ afterEach(() => {
   vi.unstubAllEnvs()
   wrapper?.unmount()
   window.sessionStorage.removeItem(DRAFT_KEY)
+  window.sessionStorage.removeItem(DEMO_KEY)
   vi.useRealTimers()
   vi.mocked(goToLogin).mockClear()
 })
@@ -710,5 +712,88 @@ describe('여행방 만들기 · 처음 짐 고르기', () => {
       expect(w.get('[role="status"]').text()).toBe('페이지를 새로 고친 뒤 다시 시도해 주세요.'),
     )
     expect(router.currentRoute.value.fullPath).toBe('/trips/new')
+  })
+})
+
+describe('여행방 만들기 · 모의 시작 경로 (#339)', () => {
+  /** 짐 제안을 보이고 '선택한 짐으로 설정'으로 만든 뒤 홈에 갈 때까지 기다린다. */
+  async function createFromPicker(
+    w: VueWrapper,
+    router: Awaited<ReturnType<typeof open>>['router'],
+  ) {
+    await vi.waitFor(() => expect(confirm(w).attributes('disabled')).toBeUndefined())
+    await confirm(w).trigger('click')
+    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/trips/newTrip_0007'))
+  }
+
+  it('/beta/demo로 시작하면 만들기 화면을 열고 모의 방(DEMO)으로 만든다', async () => {
+    const bodies = capturePost()
+    const { router, w } = await open('/beta/demo')
+    expect(router.currentRoute.value.name).toBe('trip-create')
+
+    await fill(w)
+    await submit(w).trigger('click')
+    await createFromPicker(w, router)
+
+    expect(bodies).toHaveLength(1)
+    expect(bodies[0]!.betaCohort).toBe('DEMO')
+  })
+
+  it('모의 방을 만든 뒤 같은 탭에서 다시 만들면 일반 방으로 보낸다', async () => {
+    const bodies = capturePost()
+    const { router, w } = await open('/beta/demo')
+    await fill(w)
+    await submit(w).trigger('click')
+    await createFromPicker(w, router)
+
+    await router.push('/trips/new')
+    await flushPromises()
+    await fill(w)
+    await submit(w).trigger('click')
+    await vi.waitFor(() => expect(router.currentRoute.value.query.step).toBe('items'))
+    await vi.waitFor(() => expect(confirm(w).attributes('disabled')).toBeUndefined())
+    await confirm(w).trigger('click')
+    await vi.waitFor(() => expect(bodies).toHaveLength(2))
+
+    expect(bodies[0]!.betaCohort).toBe('DEMO')
+    expect(bodies[1]).not.toHaveProperty('betaCohort')
+    expect(window.sessionStorage.getItem(DEMO_KEY)).toBeNull()
+  })
+
+  it('모의로 시작해 로그인을 다녀오면 입력과 모의 선택을 그대로 두고 DEMO로 만든다', async () => {
+    captureSuggestions(loginRequired)
+    const { w } = await open('/beta/demo')
+    await fill(w)
+    await submit(w).trigger('click')
+    await vi.waitFor(() => expect(goToLogin).toHaveBeenCalledWith('/trips/new'))
+
+    captureSuggestions(() => HttpResponse.json(mockPackingSuggestion))
+    const bodies = capturePost()
+    const { router, w: back } = await open()
+    await submit(back).trigger('click')
+    await createFromPicker(back, router)
+
+    expect(bodies[0]!.betaCohort).toBe('DEMO')
+  })
+
+  it('모의로 시작해 로그인을 취소하면 모의 선택을 비우고 입력은 남긴 채 일반 방으로 만든다', async () => {
+    captureSuggestions(loginRequired)
+    const { w } = await open('/beta/demo')
+    await fill(w)
+    await submit(w).trigger('click')
+    await vi.waitFor(() => expect(goToLogin).toHaveBeenCalledWith('/trips/new'))
+
+    server.use(http.get('*/api/me', loginRequired))
+    const { router, w: back } = await open('/?loginError')
+    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('trip-create'))
+    expect(window.sessionStorage.getItem(DEMO_KEY)).toBeNull()
+    expect(input(back, '어디로 가나요?').element.value).toBe('  도쿄 ')
+
+    captureSuggestions(() => HttpResponse.json(mockPackingSuggestion))
+    const bodies = capturePost()
+    await submit(back).trigger('click')
+    await createFromPicker(back, router)
+
+    expect(bodies[0]).not.toHaveProperty('betaCohort')
   })
 })

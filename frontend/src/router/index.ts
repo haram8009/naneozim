@@ -6,6 +6,7 @@ import {
 } from 'vue-router'
 import { pageTitle } from '@/composables/useDocumentTitle'
 import { useToastStore } from '@/stores/useToastStore'
+import { startDemo } from '@/utils/betaDemo'
 import { enterSite } from './enterSite'
 
 declare module 'vue-router' {
@@ -59,6 +60,16 @@ export function createAppRouter(history: RouterHistory) {
         beforeEnter: onlyThroughEntry,
         meta: { title: '연결 확인' },
         component: () => import('@/pages/EntryErrorView.vue'),
+      },
+      {
+        // 모의 시작 경로. 화면 없이 모의 선택을 남기고 만들기로 보낸다(#339).
+        path: '/beta/demo',
+        name: 'beta-demo',
+        component: { render: () => null },
+        beforeEnter: () => {
+          startDemo()
+          return { name: 'trip-create' }
+        },
       },
       {
         path: '/trips/new',

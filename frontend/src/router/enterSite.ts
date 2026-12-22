@@ -1,6 +1,7 @@
 import type { RouteLocationNormalized, RouteLocationRaw } from 'vue-router'
 import { api, ApiError, call } from '@/api/client'
 import { useToastStore } from '@/stores/useToastStore'
+import { endDemo } from '@/utils/betaDemo'
 
 export const LOGIN_ERROR_MESSAGE = '카카오 로그인에 실패했어요. 다시 시도해 주세요.'
 
@@ -16,7 +17,11 @@ export async function enterSite(
 ): Promise<RouteLocationRaw> {
   const toast = useToastStore()
   const loginFailed = 'loginError' in to.query
-  if (loginFailed) toast.show(LOGIN_ERROR_MESSAGE)
+  if (loginFailed) {
+    toast.show(LOGIN_ERROR_MESSAGE)
+    // 로그인을 취소하면 모의 선택은 끝난다. 입력은 만들기 화면이 그대로 복원한다(#339).
+    endDemo()
+  }
 
   try {
     const { lastTripId } = await call(api.GET('/me'))
