@@ -21,6 +21,7 @@ import java.util.List;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -107,6 +108,63 @@ class ItemWriteConcurrencyApiTest {
   }
 
   @Test
+  @DisplayName("지출처럼 멤버를 ID 순서로 잠그는 중에 필수 짐을 추가해도 교착하지 않는다 (#463)")
+  void 필수_짐_추가는_멤버를_ID_순서로_잠근다() throws Exception {
+    TripFixtures fixtures = new TripFixtures(jdbc);
+    long other = fixtures.trip();
+    long kakao = 1_860_000_000L + other * 10;
+    long earlierUser = fixtures.user(kakao);
+    long laterUser = fixtures.user(kakao + 1);
+    // 인덱스(trip_id, user_id) 순서와 행이 놓인 순서를 모두 멤버 ID와 반대로 만든다. 갱신이 어느 쪽으로 읽어도 second가 먼저다.
+    // 이름은 인덱스에 있어 바꾸면 인덱스도 새 자리를 가리킨다. confirmed_at만 바꾸면(HOT) 옛 순서대로 읽는다
+    long first = fixtures.member(other, laterUser, "민지", null);
+    long second = fixtures.member(other, earlierUser, "하람", null);
+    await()
+        .alias("이름을 바꾼 첫 멤버의 행이 뒤에 놓인다")
+        .until(
+            () -> {
+              jdbc.update(
+                  "update member set name = case name when '민지' then '민지2' else '민지' end"
+                      + " where id = ?",
+                  first);
+              return jdbc.queryForObject(
+                  "select (select ctid from member where id = ?)"
+                      + " > (select ctid from member where id = ?)",
+                  Boolean.class,
+                  first,
+                  second);
+            });
+    jdbc.update("update member set confirmed_at = now() where trip_id = ?", other);
+    Cookie login = Sessions.login(mvc, kakao);
+
+    try (var pool = Executors.newSingleThreadExecutor()) {
+      var addition =
+          tx.execute(
+              transaction -> {
+                // MemberRepository.lockActiveAll이 첫 행을 잠그고 다음 행으로 가기 전
+                lockShared(first);
+                int holder = jdbc.queryForObject("select pg_backend_pid()", Integer.class);
+                var request = pool.submit(() -> add(login, other, REQUIRED));
+                await()
+                    .alias("필수 짐 추가가 첫 멤버의 잠금을 기다린다")
+                    .atMost(Duration.ofSeconds(10))
+                    .until(() -> waitsFor(holder));
+                assertThatCode(() -> lockShared(second))
+                    .as("필수 짐 추가가 다음 멤버를 먼저 잡고 있지 않다")
+                    .doesNotThrowAnyException();
+                return request;
+              });
+      addition.get(10, TimeUnit.SECONDS).andExpect(status().isCreated());
+    }
+    assertThat(
+            jdbc.queryForObject(
+                "select count(*) from member where trip_id = ? and confirmed_at is not null",
+                Integer.class,
+                other))
+        .isZero();
+  }
+
+  @Test
   void 필수_짐_추가와_개인에서_필수로_변경이_겹치면_추가만_성공한다() throws Exception {
     List<ResultActions> responses =
         Concurrent.atOnce(List.of(() -> add(minjiLogin, REQUIRED), this::convertWallet));
@@ -159,9 +217,17 @@ class ItemWriteConcurrencyApiTest {
         holder);
   }
 
+  private void lockShared(long memberId) {
+    jdbc.queryForObject("select id from member where id = ? for share", Long.class, memberId);
+  }
+
   private ResultActions add(Cookie login, String body) throws Exception {
+    return add(login, trip, body);
+  }
+
+  private ResultActions add(Cookie login, long tripId, String body) throws Exception {
     return mvc.perform(
-        post("/trips/{t}/items", publicId(trip))
+        post("/trips/{t}/items", publicId(tripId))
             .cookie(login)
             .with(csrf())
             .contentType(MediaType.APPLICATION_JSON)
