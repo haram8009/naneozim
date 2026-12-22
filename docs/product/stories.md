@@ -166,7 +166,7 @@ Acceptance Criteria:
 - [ ] 국제 여행 목록에는 여권이 '필수'로 들어간다
 - [ ] 당일치기(0박) 여행에도 목록이 만들어진다
 
-**화면**: [공용 짐 추가](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1114-14377) · [공용 짐 수정](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-7344) · [공용 짐 삭제 확인](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-7605) · [내 짐 추가 · 개인](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-9111) · [필수](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-9181) · [내 짐 수정 · 개인](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-8205) · [필수](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-8282) · [개인 짐 삭제 확인](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-8561) · [필수 짐 삭제 확인](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-9019) · (AI·T) [초기 짐 고르기 · 방 만들기](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1314-5111) · [참여 직후](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1314-5713) · [내 짐 첫 진입](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1314-7313)
+**화면**: [공용 짐 추가](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1114-14377) · [공용 짐 수정](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-7344) · [공용 짐 삭제 확인](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-7605) · [내 짐 추가 · 개인](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-9111) · [필수](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-9181) · [내 짐 수정 · 개인](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1386-7143) · [필수](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1386-7218) · [개인 짐 삭제 확인](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-8561) · [필수 짐 삭제 확인](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-9019) · (AI·T) [초기 짐 고르기 · 방 만들기](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1314-5111) · [참여 직후](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1314-5713) · [내 짐 첫 진입](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1314-7313)
 
 Priority: P0 | Effort: M | Dependencies: S1, S3
 
@@ -182,7 +182,7 @@ Acceptance Criteria:
 - [ ] 배정받은 공용 짐은 물품과 무게가 무조건 공개되고, 공개 해제 버튼이 없다. API로 해제해도 거부한다
 - [ ] 비공개 항목의 이름과 물품별 무게는 다른 멤버의 API 응답에도 들어가지 않는다
 
-**화면**: [내 짐 수정 · 개인('동행자에게 공개')](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-8205) · [다른 멤버의 짐](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-9241)
+**화면**: [내 짐 수정 · 개인('동행자에게 공개')](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1386-7143) · [다른 멤버의 짐](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-9241)
 
 Priority: P0 | Effort: S | Dependencies: S5, S6
 
@@ -257,7 +257,7 @@ Acceptance Criteria:
 - [ ] 사전 후보 1~3개와 '잘 모르겠어요'를 보인다. [이 품목으로 확인]을 누르면 고른 품목으로 반입을 미리 본다. 이름 변경은 따로 동의받는다. 숫자가 있는 이름은 변경 동의를 묻지 않고 원문을 유지한다
 - [ ] 후보가 없거나 조회에 실패하면 [비슷한 품목 찾기]와 [그대로 두기]를 보인다. 후보를 고르지 않아도 '확인 필요' 상태로 저장·확정할 수 있다. 기능이 꺼져 있으면 찾기 링크를 숨긴다
 
-**화면**: [내 짐 · 종류별(줄 안 경고)](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1127-4922) · [내 짐 추가](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-9111) · [내 짐 수정](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-8205) · [끄는 중 · 가방별](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1127-5648) · [종류별](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1127-5845) · [목록 확정 · 확인할 짐 시트](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1127-5452)
+**화면**: [내 짐 · 종류별(줄 안 경고)](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1127-4922) · [내 짐 추가](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-9111) · [내 짐 수정](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1386-7143) · [끄는 중 · 가방별](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1127-5648) · [종류별](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1127-5845) · [목록 확정 · 확인할 짐 시트](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1127-5452)
 
 Priority: P0 | Effort: L | Dependencies: S3, S5, SP3
 
