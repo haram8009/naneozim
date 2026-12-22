@@ -218,7 +218,10 @@ describe('NT53 개인정보 처리방침', () => {
     const { w } = await open('/privacy')
     const notice = w.findAll('section').find((s) => s.find('h2').text().startsWith('12월 31일'))!
     expect(notice.text()).toContain('앱에서 바로 회원 탈퇴를 할 수 있게 돼요')
+    expect(notice.text()).toContain('계정과 카카오 사용자 번호')
     expect(notice.text()).toContain('모든 기기의 로그인 상태')
+    expect(notice.text()).toContain('직접 쓴 이름은 지워지지 않으니')
+    expect(notice.text()).toContain('최대 7일 남았다가')
     expect(notice.text()).toContain("이름 없이 '탈퇴한 멤버'의 기록으로")
     expect(notice.text()).toContain('카카오에도 나너짐과의 연결을 끊어 달라고')
     expect(notice.text()).toContain('탈퇴한 계정의 내부 번호는 30일 동안')
