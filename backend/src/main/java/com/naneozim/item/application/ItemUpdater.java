@@ -172,7 +172,10 @@ public class ItemUpdater {
     }
     Optional<CatalogMatch> match = chosen.isPresent() ? chosen : catalog.match(name);
     Integer estimate = match.map(CatalogMatch::defaultWeightG).orElse(null);
-    item.rename(name, match.map(CatalogMatch::catalogItemId).orElse(null));
+    item.rename(
+        name,
+        match.map(CatalogMatch::catalogItemId).orElse(null),
+        match.map(CatalogMatch::name).orElse(null));
     if (item instanceof SharedItem shared) {
       shared.changeValues(shared.getValues().withEstimate(estimate));
     } else if (item instanceof PersonalItem personal) {

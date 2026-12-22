@@ -23,13 +23,15 @@ public class Catalog {
     return jdbc.sql(
             """
             select c.id, c.default_weight_g,
-              exists (select 1 from carriage_rule r where r.catalog_item_id = c.id)
+              exists (select 1 from carriage_rule r where r.catalog_item_id = c.id), c.name
             from catalog_alias a
             join catalog_item c on c.id = a.catalog_item_id
             where a.alias = ?
             """)
         .param(CatalogNames.normalize(name))
-        .query((rs, i) -> new CatalogMatch(rs.getLong(1), rs.getInt(2), rs.getBoolean(3)))
+        .query(
+            (rs, i) ->
+                new CatalogMatch(rs.getLong(1), rs.getInt(2), rs.getBoolean(3), rs.getString(4)))
         .optional();
   }
 
@@ -39,12 +41,14 @@ public class Catalog {
     return jdbc.sql(
             """
             select c.id, c.default_weight_g,
-              exists (select 1 from carriage_rule r where r.catalog_item_id = c.id)
+              exists (select 1 from carriage_rule r where r.catalog_item_id = c.id), c.name
             from catalog_item c
             where c.id = ?
             """)
         .param(catalogItemId)
-        .query((rs, i) -> new CatalogMatch(rs.getLong(1), rs.getInt(2), rs.getBoolean(3)))
+        .query(
+            (rs, i) ->
+                new CatalogMatch(rs.getLong(1), rs.getInt(2), rs.getBoolean(3), rs.getString(4)))
         .optional();
   }
 
