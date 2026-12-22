@@ -132,7 +132,19 @@ export function useItemFormCarriage(
     estimatedG.value = next.estimatedWeightG
     form.value.weightKg = kgInput(next.estimatedWeightG)
   }
+  /**
+   * 짐 수정에서 저장된 짐의 품목. 이름만으로는 품목을 찾지 못하는 짐이면(이름 확인에서 고른 품목으로 저장한 짐) 첫 판정이 온 뒤
+   * 이 품목을 고른 상태로 두고 표준명으로 다시 미리 본다. 이름을 고치거나 다시 고르면 잊는다(log 12/22 N05).
+   */
+  let saved: { name: string; candidate: CatalogCandidate } | null = null
   watch(preview, (next) => {
+    if (next && saved && !chosen.value && !next.catalogMatched) {
+      if (saved.name === form.value.name.trim()) {
+        chosen.value = saved.candidate
+        saved = null
+        return
+      }
+    }
     // 고른 품목도 별칭으로 찾은 이름처럼 예상 무게를 채운다. 저장하면 서버가 그 품목의 무게로 둔다(log 12/22 N05).
     if (next) fill(next)
   })
@@ -152,6 +164,7 @@ export function useItemFormCarriage(
       const before = chosen.value
       chosen.value = null
       if (picked.value?.name !== name) picked.value = null
+      if (saved && saved.name !== name) saved = null
       if (before?.name === name && preview.value) fill(preview.value)
     },
   )
@@ -160,9 +173,14 @@ export function useItemFormCarriage(
    * null('잘 모르겠어요')이면 고른 품목을 잊는다.
    */
   function choose(candidate: CatalogCandidate | null, rename: boolean) {
+    saved = null
     picked.value = candidate
     if (candidate && rename) form.value.name = candidate.name
     else chosen.value = candidate
+  }
+  /** 짐 수정이 불러온 짐의 이름과 품목을 넘긴다. 표준명이 이름과 같으면(별칭으로 찾은 짐) 고른 상태로 열 일이 없다. */
+  function restore(name: string, candidate: CatalogCandidate | null) {
+    saved = candidate && candidate.name !== name ? { name, candidate } : null
   }
   /** 저장 요청에 보낼 품목 ID. 고르지 않았거나 고른 뒤 이름을 다른 이름으로 고쳤으면 undefined. */
   const catalogItemId = computed(() => picked.value?.catalogItemId)
@@ -188,5 +206,15 @@ export function useItemFormCarriage(
     const next = carriageNotice(verdict)
     return next?.kind === 'unknown' && nameCheck.value ? null : next
   })
-  return { estimatedG, estimated, notice, chosen, nameCheck, choose, catalogItemId, catalogOff }
+  return {
+    estimatedG,
+    estimated,
+    notice,
+    chosen,
+    nameCheck,
+    choose,
+    restore,
+    catalogItemId,
+    catalogOff,
+  }
 }

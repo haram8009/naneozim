@@ -114,6 +114,7 @@ function sharedItem(
     needsPurchase: false,
     assigneeMemberId,
     purchaseExpense: null,
+    catalogItem: null,
   }
 }
 
@@ -204,6 +205,10 @@ function myItem(
       needsPurchase: category === 'SHARED' ? false : null,
       assigneeMemberId: category === 'SHARED' ? 1 : null,
       purchaseExpense: null,
+      // 별칭으로 찾은 짐은 표준명이 이름과 다르다(openapi ItemResponse.catalogItem).
+      catalogItem: name.startsWith('보조배터리')
+        ? { catalogItemId: 2301, name: '보조배터리' }
+        : null,
     },
     carriage: allowedEverywhere,
   }
