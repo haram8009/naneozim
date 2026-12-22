@@ -52,7 +52,7 @@ export function createAppRouter(history: RouterHistory) {
         component: () => import('@/pages/IntroView.vue'),
       },
       {
-        path: `${TRIP}/manage/guide`,
+        path: `${TRIP}/menu/guide`,
         name: 'trip-guide',
         meta: { title: '서비스 안내' },
         component: () => import('@/pages/IntroView.vue'),
@@ -106,13 +106,30 @@ export function createAppRouter(history: RouterHistory) {
         ],
       },
       {
-        path: `${TRIP}/manage`,
-        name: 'trip-manage',
-        meta: { title: '여행방 관리' },
-        component: () => import('@/pages/TripManageView.vue'),
+        path: `${TRIP}/menu`,
+        name: 'trip-menu',
+        meta: { title: '메뉴' },
+        component: () => import('@/pages/TripMenuView.vue'),
       },
       {
-        path: `${TRIP}/manage/host`,
+        // 없앤 여행방 관리 화면(#417). 열어 둔 탭이나 저장한 주소는 메뉴로 보낸다.
+        path: `${TRIP}/manage/:rest(.*)*`,
+        redirect: (to) => ({ name: 'trip-menu', params: { tripId: to.params.tripId } }),
+      },
+      {
+        path: `${TRIP}/menu/info`,
+        name: 'trip-info',
+        meta: { title: '방 정보' },
+        component: () => import('@/pages/TripInfoView.vue'),
+      },
+      {
+        path: `${TRIP}/menu/members`,
+        name: 'member-manage',
+        meta: { title: '멤버 관리' },
+        component: () => import('@/pages/MemberManageView.vue'),
+      },
+      {
+        path: `${TRIP}/menu/members/host`,
         name: 'host-transfer',
         meta: { title: '방장 넘기기' },
         component: () => import('@/pages/HostTransferView.vue'),

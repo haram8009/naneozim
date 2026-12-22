@@ -6,6 +6,7 @@ import {
   formatKg,
   formatKgOf,
   formatTripDates,
+  formatTripPeriod,
   gramsFromKgInput,
   kgInput,
 } from '../format'
@@ -76,6 +77,20 @@ describe('formatTripDates', () => {
 
   it('당일치기는 하루만 쓴다', () => {
     expect(formatTripDates('2026-12-20', '2026-12-20')).toBe('12월 20일')
+  })
+})
+
+describe('formatTripPeriod', () => {
+  it('두 날짜의 달을 모두 쓰고 몇 박 며칠을 붙인다', () => {
+    expect(formatTripPeriod('2026-12-03', '2026-12-06')).toBe('12월 3일 – 12월 6일 · 3박 4일')
+  })
+
+  it('해가 바뀌어도 박 수를 센다', () => {
+    expect(formatTripPeriod('2026-12-30', '2027-01-02')).toBe('12월 30일 – 1월 2일 · 3박 4일')
+  })
+
+  it('당일치기는 하루만 쓴다', () => {
+    expect(formatTripPeriod('2026-12-20', '2026-12-20')).toBe('12월 20일 · 당일치기')
   })
 })
 
