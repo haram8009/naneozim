@@ -92,8 +92,10 @@ function accept() {
   void run()
 }
 
+// 짐 수정은 저장된 품목으로 'chosen'을 열어 받은 후보 없이 [바꾸기]가 보일 수 있다. 동의 전이면 안내부터 연다(log 12/22 N05).
 function change() {
   if (found.value) sheet.value = 'candidates'
+  else if (!consented.value) sheet.value = 'consent'
   else void run()
 }
 

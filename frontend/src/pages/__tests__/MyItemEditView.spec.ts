@@ -750,7 +750,19 @@ describe('내 짐 수정 · 예상 무게와 반입 안내', () => {
     await vi.waitFor(() => expect(wrapper.text()).toContain('보조배터리로 확인했어요'))
   })
 
-  it('항공편이 없는 방에서는 고른 품목으로 저장한 짐도 이름 확인 없이 연다', async () => {
+  it('NT105 고른 품목으로 저장한 짐을 동의 전인 브라우저에서 열고 바꾸기를 누르면 외부 처리 안내부터 연다', async () => {
+    savedWithPick()
+    let sent = 0
+    server.use(http.post('*/api/trips/:tripId/catalog-suggestions', () => void (sent += 1)))
+    const { wrapper } = await open()
+    await vi.waitFor(() => expect(wrapper.text()).toContain('보조배터리로 확인했어요'))
+    await button(wrapper, '바꾸기').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[role="dialog"]').text()).toContain('비슷한 품목을 AI로 찾아볼까요?')
+    expect(sent).toBe(0)
+  })
+
+  it('NT105 항공편이 없는 방에서는 고른 품목으로 저장한 짐도 이름 확인 없이 연다', async () => {
     savedWithPick()
     const queries: string[] = []
     server.use(
