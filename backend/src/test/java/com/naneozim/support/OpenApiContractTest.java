@@ -299,6 +299,8 @@ class OpenApiContractTest {
               "민지",
               "payerLeft",
               false,
+              "payerWithdrawn",
+              false,
               "amountWon",
               12000,
               "canDelete",
