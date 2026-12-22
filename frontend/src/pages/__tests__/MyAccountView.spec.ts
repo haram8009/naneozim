@@ -1,0 +1,111 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import { createPinia } from 'pinia'
+import { createMemoryHistory } from 'vue-router'
+import { delay, http, HttpResponse } from 'msw'
+import type { components } from '@/api/schema'
+import App from '@/App.vue'
+import { server } from '@/mocks/server'
+import { createAppRouter } from '@/router'
+
+type ErrorResponse = components['schemas']['ErrorResponse']
+
+const PATH = '/trips/tokyoTrip_42/menu/account'
+let wrapper: VueWrapper | undefined
+let router: ReturnType<typeof createAppRouter>
+afterEach(() => {
+  wrapper?.unmount()
+  window.sessionStorage.clear()
+})
+
+async function open() {
+  router = createAppRouter(createMemoryHistory())
+  wrapper = mount(App, { global: { plugins: [createPinia(), router] }, attachTo: document.body })
+  await router.push(PATH)
+  await router.isReady()
+  await flushPromises()
+  return wrapper
+}
+
+const unauthenticated = () =>
+  HttpResponse.json(
+    { code: 'UNAUTHENTICATED', message: '로그인이 필요해요.' } satisfies ErrorResponse,
+    { status: 401 },
+  )
+
+/** 로그아웃을 받으면 그 뒤로 /me가 401이 된다. */
+function logoutResponds(respond: () => HttpResponse<ErrorResponse | null> | Response) {
+  let calls = 0
+  server.use(
+    http.post('*/api/auth/logout', async () => {
+      calls += 1
+      await delay(10)
+      server.use(http.get('*/api/me', unauthenticated))
+      return respond()
+    }),
+  )
+  return () => calls
+}
+
+const logoutRow = (w: VueWrapper) => w.findAll('button').find((b) => b.text() === '로그아웃')!
+
+describe('내 계정', () => {
+  it('개인정보 처리방침과 로그아웃만 보인다', async () => {
+    const w = await open()
+    expect(w.get('h1').text()).toBe('내 계정')
+    expect(
+      w
+        .get('main')
+        .findAll('a, button')
+        .map((row) => row.text()),
+    ).toEqual(['개인정보 처리방침', '로그아웃'])
+  })
+
+  it.each([
+    ['로그아웃하면', () => new HttpResponse(null, { status: 204 })],
+    ['이미 로그아웃된 상태(401)여도', unauthenticated],
+  ])('%s 쓰던 내용을 지우고 첫 화면으로 간다', async (_name, respond) => {
+    window.sessionStorage.setItem('draft', '쓰던 내용')
+    logoutResponds(respond)
+    const w = await open()
+    await logoutRow(w).trigger('click')
+    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('intro'))
+    expect(w.text()).toContain('로그아웃했어요.')
+    expect(window.sessionStorage.getItem('draft')).toBeNull()
+  })
+
+  it('두 번 눌러도 한 번만 보낸다', async () => {
+    const calls = logoutResponds(() => new HttpResponse(null, { status: 204 }))
+    const w = await open()
+    void logoutRow(w).trigger('click')
+    void logoutRow(w).trigger('click')
+    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('intro'))
+    expect(calls()).toBe(1)
+  })
+
+  it('보내는 동안 로그아웃 줄이 잠긴 것으로 보이고, 실패하면 풀린다', async () => {
+    server.use(
+      http.post('*/api/auth/logout', async () => {
+        await delay(10)
+        return HttpResponse.error()
+      }),
+    )
+    const w = await open()
+    await logoutRow(w).trigger('click')
+    expect(logoutRow(w).attributes('aria-disabled')).toBe('true')
+    await vi.waitFor(() => expect(logoutRow(w).attributes('aria-disabled')).toBe('false'))
+  })
+
+  it('로그아웃하지 못하면 화면에 남아 알리고 다시 누를 수 있다', async () => {
+    window.sessionStorage.setItem('draft', '쓰던 내용')
+    server.use(http.post('*/api/auth/logout', () => HttpResponse.error()))
+    const w = await open()
+    await logoutRow(w).trigger('click')
+    await vi.waitFor(() => expect(w.text()).toContain('잠시 후 다시 시도해 주세요.'))
+    expect(router.currentRoute.value.name).toBe('my-account')
+    expect(window.sessionStorage.getItem('draft')).toBe('쓰던 내용')
+    logoutResponds(() => new HttpResponse(null, { status: 204 }))
+    await logoutRow(w).trigger('click')
+    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('intro'))
+  })
+})

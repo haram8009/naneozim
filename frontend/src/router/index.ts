@@ -117,6 +117,18 @@ export function createAppRouter(history: RouterHistory) {
         redirect: (to) => ({ name: 'trip-menu', params: { tripId: to.params.tripId } }),
       },
       {
+        path: `${TRIP}/menu/account`,
+        name: 'my-account',
+        meta: { title: '내 계정' },
+        component: () => import('@/pages/MyAccountView.vue'),
+      },
+      {
+        path: `${TRIP}/menu/trips`,
+        name: 'my-trips',
+        meta: { title: '내 여행' },
+        component: () => import('@/pages/MyTripsView.vue'),
+      },
+      {
         path: `${TRIP}/menu/info`,
         name: 'trip-info',
         meta: { title: '방 정보' },
