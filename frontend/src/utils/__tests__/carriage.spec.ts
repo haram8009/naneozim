@@ -28,6 +28,7 @@ function item(overrides: Partial<Item> = {}): Item {
     needsPurchase: null,
     assigneeMemberId: null,
     purchaseExpense: null,
+    catalogItem: null,
     ...overrides,
   }
 }

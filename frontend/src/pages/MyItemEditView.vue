@@ -45,7 +45,7 @@ const confirmingDelete = ref(false)
 const checkingName = ref(false)
 const sheetOpen = computed(() => confirmingDelete.value || checkingName.value)
 const deleteButton = useTemplateRef('delete-button')
-const { estimatedG, estimated, notice, chosen, nameCheck, choose, catalogOff } =
+const { estimatedG, estimated, notice, chosen, nameCheck, choose, catalogItemId, catalogOff } =
   useItemFormCarriage(tripId, form, {
     excludeItemId: () => item.value?.id,
     fillEmpty: () => item.value?.weightEstimated === true,
@@ -58,6 +58,8 @@ watch(confirmingDelete, (open) => {
 
 function fill(next: Item) {
   item.value = next
+  // 충돌로 최신 값을 다시 채우면 고른 품목도 잊는다. 이름이 같으면 이름 칸 감시가 잊지 않는다(log 12/22 N05).
+  choose(null, false)
   estimatedG.value = next.weightEstimated ? next.weightG : null
   form.value = {
     name: next.name,
@@ -101,6 +103,8 @@ const changes = computed<Omit<UpdateItemRequest, 'version'>>(() => {
     ...(location !== before.location && location !== null && { location }),
     ...(before.category === 'PERSONAL' &&
       visible.value !== (before.visible ?? false) && { visible: visible.value }),
+    // 이름 확인에서 고른 품목. 서버가 이름으로 다시 찾지 않고 이 품목으로 정한다(log 12/22 N05).
+    ...(catalogItemId.value !== undefined && { catalogItemId: catalogItemId.value }),
   }
 })
 

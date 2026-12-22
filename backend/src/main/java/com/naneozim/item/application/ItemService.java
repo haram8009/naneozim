@@ -100,6 +100,7 @@ public class ItemService {
           }
           case REQUIRED -> createRequired(tripId, me, name, catalogId, values);
         };
+    item.knowCatalogItemName(match.map(CatalogMatch::name).orElse(null));
     if (in.catalogItemId() != null) {
       choices.countAfterCommit("create");
     }
