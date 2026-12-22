@@ -29,6 +29,7 @@ import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -37,7 +38,8 @@ import tools.jackson.databind.json.JsonMapper;
  * 돌린다(backend/eval/README.md). {@code EVAL_RUN=report}이면 부르지 않고 저장한 JSON으로 문서의 결과 절만 다시 만든다.
  *
  * <p>실시간 요청과 같은 경로(CatalogSuggestions → ModelCaller → ResponsesClient)로 부른다. 서버 사용자 요청이 아니므로 멤버 확인과
- * 계정당 분당 횟수 제한만 거치지 않는다(T07 미리 만들기와 같은 근거). DB는 실행마다 새 Testcontainers라 예전 저장 행에 적중하지 않는다.
+ * 계정당 분당 횟수 제한만 거치지 않는다(T07 미리 만들기와 같은 근거). DB는 실행마다 새 Testcontainers이고, 회차 사이에 저장
+ * 행(catalog_suggestion)을 지워 앞 회차 결과에 적중하지 않는다.
  */
 @EnabledIfEnvironmentVariable(named = "EVAL_RUN", matches = "true|report")
 @SpringBootTest
@@ -55,6 +57,7 @@ class CatalogEvalRun {
   @Autowired ResponsesClient client;
   @Autowired OpenAiProperties properties;
   @Autowired JsonMapper json;
+  @Autowired JdbcClient jdbc;
 
   @Test
   void 평가셋_20건을_세_번_돌려_채점한다() throws IOException, InterruptedException {
@@ -80,7 +83,11 @@ class CatalogEvalRun {
   private List<Report> runs(List<Case> cases) throws InterruptedException {
     List<Report> runs = new ArrayList<>();
     for (int i = 0; i < CatalogEval.RUNS; i++) {
-      runs.add(run(cases));
+      // 앞 회차가 저장한 결과를 다시 쓰면 모델을 부르지 않는다
+      jdbc.sql("delete from catalog_suggestion").update();
+      Report report = run(cases);
+      assertThat(report.outcomes()).as("회차마다 모든 건이 모델을 불러야 한다").allMatch(Outcome::called);
+      runs.add(report);
     }
     return runs;
   }
