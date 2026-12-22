@@ -3,9 +3,11 @@ package com.naneozim.recommendation.application;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.TreeMap;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import tools.jackson.core.type.TypeReference;
@@ -56,13 +58,22 @@ final class CatalogEval {
   record Report(
       String model, LocalDate ranOn, int catalogSize, int promptVersion, List<Outcome> outcomes) {}
 
-  /** 정답 있는 이름 answered/answeredTotal, 정답 없는 이름 empty/emptyTotal. */
-  record Score(int answered, int answeredTotal, int empty, int emptyTotal) {
+  /**
+   * 모든 회차를 합친 점수. 정답 있는 이름 answered/answeredTotal, 정답 없는 이름 empty/emptyTotal.
+   *
+   * @param weak 부른 횟수의 {@link #MIN_CASE_PERCENT}%를 맞히지 못한 이름의 ID
+   */
+  record Score(int answered, int answeredTotal, int empty, int emptyTotal, List<String> weak) {
 
-    /** 작업표 N06: 정답 있는 15건 중 14건 이상, 정답 없는 5건 모두. */
     boolean passes() {
-      return answered >= answeredTotal - 1 && empty == emptyTotal;
+      return atLeast(answered, answeredTotal, MIN_PERCENT)
+          && atLeast(empty, emptyTotal, MIN_PERCENT)
+          && weak.isEmpty();
     }
+  }
+
+  private static boolean atLeast(int right, int total, int percent) {
+    return right * 100 >= total * percent;
   }
 
   /** 공식 표준 단가(ai-packing.md 6장), 100만 토큰당 달러. */
@@ -77,8 +88,14 @@ final class CatalogEval {
 
   private static final JsonMapper JSON = JsonMapper.builder().build();
 
-  /** 같은 입력도 실행마다 답이 바뀌어 연속으로 돌린 횟수. 모두 기준을 넘어야 통과다(log 12/22, #328). */
-  static final int RUNS = 3;
+  /** 같은 입력도 실행마다 답이 바뀌어 이름마다 부르는 횟수(log 12/23, #328). */
+  static final int RUNS = 10;
+
+  /** 정답 있는 이름과 정답 없는 이름이 각각 맞아야 하는 비율. */
+  static final int MIN_PERCENT = 95;
+
+  /** 이름 하나하나가 맞아야 하는 비율. 매번 틀리는 이름이 전체 비율에 묻히지 않게 한다. */
+  static final int MIN_CASE_PERCENT = 80;
 
   private CatalogEval() {}
 
@@ -101,23 +118,32 @@ final class CatalogEval {
   }
 
   /** 응답이 없는 건은 틀린 것으로 센다. */
-  static Score score(List<Case> cases, List<Outcome> outcomes) {
-    Map<String, Outcome> byId = byId(outcomes);
+  static Score score(List<Case> cases, List<Report> runs) {
+    List<Map<String, Outcome>> byRun = runs.stream().map(r -> byId(r.outcomes())).toList();
     int answered = 0;
     int answeredTotal = 0;
     int empty = 0;
     int emptyTotal = 0;
+    List<String> weak = new ArrayList<>();
     for (Case c : cases) {
-      boolean ok = Optional.ofNullable(byId.get(c.id())).map(o -> correct(c, o)).orElse(false);
+      int right = right(c, byRun);
       if (c.hasAnswer()) {
-        answeredTotal++;
-        answered += ok ? 1 : 0;
+        answeredTotal += runs.size();
+        answered += right;
       } else {
-        emptyTotal++;
-        empty += ok ? 1 : 0;
+        emptyTotal += runs.size();
+        empty += right;
+      }
+      if (!atLeast(right, runs.size(), MIN_CASE_PERCENT)) {
+        weak.add(c.id());
       }
     }
-    return new Score(answered, answeredTotal, empty, emptyTotal);
+    return new Score(answered, answeredTotal, empty, emptyTotal, List.copyOf(weak));
+  }
+
+  private static int right(Case c, List<Map<String, Outcome>> byRun) {
+    return (int)
+        byRun.stream().map(m -> m.get(c.id())).filter(o -> o != null && correct(c, o)).count();
   }
 
   /** 회차마다 머리 줄 하나 뒤에 한 줄에 한 건. 다시 돌렸을 때 바뀐 건만 diff에 보인다. */
@@ -142,35 +168,38 @@ final class CatalogEval {
     return JSON.readValue(json, new TypeReference<List<Report>>() {});
   }
 
-  /** {@link #RUNS}번을 다 돌렸고, 응답을 못 받은 건이 없고, 회차마다 기준을 넘었다. */
+  /** {@link #RUNS}번을 다 돌렸고, 모델을 부르지 않은 건이 없고, 합친 점수가 기준을 넘었다. */
   static boolean passes(List<Case> cases, List<Report> runs) {
-    return runs.size() == RUNS
-        && unanswered(runs) == 0
-        && runs.stream().allMatch(r -> score(cases, r.outcomes()).passes());
+    return runs.size() == RUNS && notEvaluated(runs) == 0 && score(cases, runs).passes();
   }
 
-  /** OFF·FAILED·MATCHED인 건수. 있으면 원인을 확인하고 다시 평가하기 전까지 통과로 보지 않는다(문서 '채점' 절). */
-  private static long unanswered(List<Report> runs) {
+  /** OFF·MATCHED인 건수. 모델이 답한 것이 아니라 원인을 고치고 다시 평가한다(문서 '채점' 절). */
+  private static long notEvaluated(List<Report> runs) {
+    return count(runs, CatalogSuggestionStatus.OFF) + count(runs, CatalogSuggestionStatus.MATCHED);
+  }
+
+  private static long count(List<Report> runs, CatalogSuggestionStatus status) {
     return runs.stream()
         .flatMap(r -> r.outcomes().stream())
-        .filter(
-            o ->
-                o.status() != CatalogSuggestionStatus.READY
-                    && o.status() != CatalogSuggestionStatus.NONE)
+        .filter(o -> o.status() == status)
         .count();
   }
 
   private static String verdict(List<Case> cases, List<Report> runs) {
-    long unanswered = unanswered(runs);
-    if (unanswered > 0) {
-      return "다시 평가 필요 (OFF·FAILED·MATCHED %d건)".formatted(unanswered);
+    long notEvaluated = notEvaluated(runs);
+    if (notEvaluated > 0) {
+      return "다시 평가 필요 (OFF·MATCHED %d건)".formatted(notEvaluated);
     }
     return passes(cases, runs) ? "통과" : "기준 미달";
   }
 
+  private static String rate(int right, int total) {
+    return "%d / %d (%.1f%%)".formatted(right, total, total == 0 ? 0 : right * 100.0 / total);
+  }
+
   static String resultSection(List<Case> cases, List<Report> runs) {
     Report first = runs.getFirst();
-    List<Score> scores = runs.stream().map(r -> score(cases, r.outcomes())).toList();
+    Score score = score(cases, runs);
     List<Outcome> called =
         runs.stream().flatMap(r -> r.outcomes().stream()).filter(Outcome::called).toList();
     List<Outcome> answered = called.stream().filter(o -> o.inputTokens() > 0).toList();
@@ -186,19 +215,14 @@ final class CatalogEval {
     md.append(row("돌린 날", first.ranOn().toString()));
     md.append(row("보낸 품목 수", String.valueOf(first.catalogSize())));
     md.append(row("지시문 버전", String.valueOf(first.promptVersion())));
-    md.append(row("돌린 횟수", "%d번 (%d번 모두 기준을 넘어야 통과)".formatted(runs.size(), RUNS)));
+    md.append(row("이름마다 부른 횟수", "%d번 (기준 %d번)".formatted(runs.size(), RUNS)));
+    md.append(row("정답 있는 이름", rate(score.answered(), score.answeredTotal())));
+    md.append(row("정답 없는 이름", rate(score.empty(), score.emptyTotal())));
     md.append(
         row(
-            "정답 있는 이름",
-            scores.stream()
-                .map(x -> x.answered() + " / " + x.answeredTotal())
-                .collect(Collectors.joining(" · "))));
-    md.append(
-        row(
-            "정답 없는 이름",
-            scores.stream()
-                .map(x -> x.empty() + " / " + x.emptyTotal())
-                .collect(Collectors.joining(" · "))));
+            MIN_CASE_PERCENT + "%를 못 맞힌 이름",
+            score.weak().isEmpty() ? "없음" : String.join(", ", score.weak())));
+    md.append(row("응답 실패(FAILED)", count(runs, CatalogSuggestionStatus.FAILED) + "번"));
     md.append(row("판정", verdict(cases, runs)));
     md.append(row("모델 호출", called.size() + "번"));
     md.append(
@@ -211,25 +235,29 @@ final class CatalogEval {
                     Math.round(called.stream().mapToLong(Outcome::latencyMs).average().orElse(0)),
                     called.stream().mapToLong(Outcome::latencyMs).max().orElse(0))));
     md.append(row("1회 비용", cost(first.model(), answered)));
-    md.append("\n후보 칸은 응답 순서다. 틀린 칸은 앞에 ✗를 붙이고, READY·NONE이 아니면 상태를 적는다.\n");
-    StringBuilder head = new StringBuilder("\n| ID | 입력 |");
-    StringBuilder rule = new StringBuilder("|---|---|");
-    for (int i = 1; i <= runs.size(); i++) {
-      head.append(" ").append(i).append("회 |");
-      rule.append("---|");
-    }
-    md.append(head).append(" 맞은 횟수 |\n").append(rule).append("---:|\n");
+    md.append("\n답 칸은 같은 답을 묶어 많이 나온 순서로 적고 괄호에 횟수를 적는다. 후보가 없으면 -, 틀린 답은 앞에 ✗를 붙인다.\n");
+    md.append("\n| ID | 입력 | 답(횟수) | 맞은 횟수 |\n|---|---|---|---:|\n");
     List<Map<String, Outcome>> byRun = runs.stream().map(r -> byId(r.outcomes())).toList();
     for (Case c : cases) {
-      md.append("| ").append(c.id()).append(" | ").append(c.input()).append(" |");
-      int right = 0;
-      for (Map<String, Outcome> byId : byRun) {
-        Outcome o = byId.get(c.id());
-        boolean ok = o != null && correct(c, o);
-        right += ok ? 1 : 0;
-        md.append(" ").append(ok ? "" : "✗ ").append(cell(o)).append(" |");
-      }
-      md.append(" ").append(right).append(" / ").append(runs.size()).append(" |\n");
+      Map<String, Long> answers =
+          byRun.stream()
+              .map(m -> m.get(c.id()))
+              .collect(
+                  Collectors.groupingBy(
+                      o -> (o != null && correct(c, o) ? "" : "✗ ") + cell(o),
+                      TreeMap::new,
+                      Collectors.counting()));
+      String cells =
+          answers.entrySet().stream()
+              .sorted(
+                  Map.Entry.<String, Long>comparingByValue()
+                      .reversed()
+                      .thenComparing(e -> e.getKey().startsWith("✗")))
+              .map(e -> e.getKey() + " (" + e.getValue() + ")")
+              .collect(Collectors.joining("<br>"));
+      md.append(
+          "| %s | %s | %s | %d / %d |\n"
+              .formatted(c.id(), c.input(), cells, right(c, byRun), runs.size()));
     }
     return md.toString();
   }
