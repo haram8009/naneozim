@@ -14,15 +14,15 @@
 사이트 주소를 연 뒤 보낼 곳을 고르는 동안은 가운데에 브랜드 마크와 '나너짐'이 보인다.
 
 - 사이트 주소 열기(로그인, 참여한 방 있음) `[시스템]` → [여행방 홈](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1127-6040) `[확정]` · 방이 없으면 [여행방 만들기 · 처음 진입](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-5481) `[확정]` (S3)
-- 사이트 주소 열기(로그인 안 함) `[시스템]` → [첫 방문 소개 A안](prototypes/beta-entry.html) `[확정]` → (여행방 만들기) [여행방 만들기 · 처음 진입](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-5481) `[확정]` → (값 입력 후 만들기) 카카오 로그인 `[시스템 화면]` → (로그인 성공) 여행방 만들기 · 기본(넣은 값 그대로) → (만들기 다시 누름) 여행방 홈 · 방장 혼자 (S1 · S3)
-- 사이트 주소 열기(내 정보를 못 불러옴) `[시스템]` → [접속 오류](prototypes/beta-entry.html) `[확정]` → (다시 시도) 사이트 주소 열기 (S3)
+- 사이트 주소 열기(로그인 안 함) `[시스템]` → [첫 방문 소개](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1397-7983) `[확정]` → (여행방 만들기) [여행방 만들기 · 처음 진입](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-5481) `[확정]` → (값 입력 후 만들기) 카카오 로그인 `[시스템 화면]` → (로그인 성공) 여행방 만들기 · 기본(넣은 값 그대로) → (만들기 다시 누름) 여행방 홈 · 방장 혼자 (S1 · S3)
+- 사이트 주소 열기(내 정보를 못 불러옴) `[시스템]` → [접속 오류](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1397-8081) `[확정]` → (다시 시도) 사이트 주소 열기 (S3)
 - 카카오 로그인을 취소하면 입력이 채워진 여행방 만들기 화면으로 돌아온다 (S3)
 
 ## 참여 · 동행자
 
-- [초대 미리보기](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-6316) `[확정]` → (여행 참여) [이름 입력 · 처음](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-5444) `[확정]` → (참여 완료) [여행방 홈](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1127-6040) `[확정]` (S3)
-- [초대 미리보기 · 인원 마감](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-6368) `[확정]` (S3)
-- [초대 미리보기 · 열 수 없는 링크](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-6420) `[확정]` → (메인 화면으로 가기) [여행방 만들기 · 처음 진입](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-5481) `[확정]` (S2)
+- [초대 미리보기](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1397-7906) `[확정]` → (여행 참여) [이름 입력 · 처음](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-5444) `[확정]` → (참여 완료) [여행방 홈](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1127-6040) `[확정]` (S3)
+- [초대 미리보기 · 인원 마감](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1397-7935) `[확정]` (S3)
+- [초대 미리보기 · 열 수 없는 링크](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1397-7959) `[확정]` → (메인 화면으로 가기) [여행방 만들기 · 처음 진입](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-5481) `[확정]` (S2)
 - [이름 입력 · 처음](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-5444) `[확정]` → (이미 있는 이름) [이름 입력 · 중복 오류](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-6435) `[확정]` (S3)
 
 ## 여행방 안 공통
