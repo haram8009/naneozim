@@ -702,7 +702,7 @@ describe('내 짐 수정 · 예상 무게와 반입 안내', () => {
     expect(bodies[0]).not.toHaveProperty('catalogItemId')
   })
 
-  it('충돌의 최신 짐에 고른 품목이 있으면 그 품목으로 확인한 상태로 다시 채운다', async () => {
+  it('NT105 충돌의 최신 짐에 고른 품목이 있으면 그 품목으로 확인한 상태로 다시 채운다', async () => {
     const latest = {
       ...mockMyItems().items[5]!.item,
       name: '배터리',
@@ -718,6 +718,58 @@ describe('내 짐 수정 · 예상 무게와 반입 안내', () => {
     expect(field(wrapper, '무엇을 챙기나요?').element.value).toBe('배터리')
     await vi.waitFor(() => expect(wrapper.text()).toContain('보조배터리로 확인했어요'))
     expect(wrapper.text()).not.toContain('확인 필요')
+  })
+
+  it('NT105 미리보기 조건이 그대로인 충돌에서도 최신 짐의 고른 품목으로 다시 채운다', async () => {
+    const response = mockMyItems()
+    Object.assign(response.items[5]!.item, { name: '배터리', catalogItem: null })
+    server.use(http.get('*/api/trips/:tripId/me/items', () => HttpResponse.json(response)))
+    const latest = {
+      ...response.items[5]!.item,
+      catalogItem: { catalogItemId: 2301, name: '보조배터리' },
+      version: 3,
+    }
+    itemFails('patch', 409, 'ITEM_VERSION_CONFLICT', '다른 멤버가 먼저 바꿨어요.', latest)
+    const { wrapper } = await open()
+    await vi.waitFor(() => expect(wrapper.text()).toContain('확인 필요'))
+    await radio(wrapper, '위탁').setValue(true)
+    await button(wrapper, '저장').trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain('다른 멤버가 먼저 바꿨어요.')
+    await vi.waitFor(() => expect(wrapper.text()).toContain('보조배터리로 확인했어요'))
+  })
+
+  it('NT105 고친 이름을 저장된 이름으로 되돌리면 저장된 품목으로 다시 보인다', async () => {
+    savedWithPick()
+    capturePreview()
+    const { wrapper } = await open()
+    await vi.waitFor(() => expect(wrapper.text()).toContain('보조배터리로 확인했어요'))
+    await field(wrapper, '무엇을 챙기나요?').setValue('배터리팩')
+    await vi.waitFor(() => expect(wrapper.text()).toContain('확인 필요'))
+    await field(wrapper, '무엇을 챙기나요?').setValue('배터리')
+    await vi.waitFor(() => expect(wrapper.text()).toContain('보조배터리로 확인했어요'))
+  })
+
+  it('항공편이 없는 방에서는 고른 품목으로 저장한 짐도 이름 확인 없이 연다', async () => {
+    savedWithPick()
+    const queries: string[] = []
+    server.use(
+      http.get('*/api/trips/:tripId/me/carriage-preview', ({ request }) => {
+        queries.push(new URL(request.url).searchParams.get('name') ?? '')
+        return HttpResponse.json({
+          catalogMatched: false,
+          estimatedWeightG: null,
+          restricted: false,
+          carriage: null,
+        } satisfies components['schemas']['CarriagePreviewResponse'])
+      }),
+    )
+    const { wrapper } = await open()
+    await vi.waitFor(() => expect(queries.length).toBeGreaterThan(0))
+    await new Promise((resolve) => setTimeout(resolve, 400))
+    await flushPromises()
+    expect(wrapper.text()).not.toContain('보조배터리로 확인했어요')
+    expect(queries.every((name) => name === '배터리')).toBe(true)
   })
 
   it('NT105 이름 바꾸기에 동의하면 표준명과 고른 품목을 함께 저장한다', async () => {

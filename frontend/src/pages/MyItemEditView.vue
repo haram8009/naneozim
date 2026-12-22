@@ -69,8 +69,6 @@ function fill(next: Item) {
   item.value = next
   // 충돌로 최신 값을 다시 채우면 고른 품목도 잊는다. 이름이 같으면 이름 칸 감시가 잊지 않는다(log 12/22 N05).
   choose(null, false)
-  // 고른 품목으로 저장한 짐이면 그 품목으로 다시 연다(log 12/22 N05).
-  restore(next.name, next.catalogItem)
   estimatedG.value = next.weightEstimated ? next.weightG : null
   form.value = {
     name: next.name,
@@ -80,6 +78,8 @@ function fill(next: Item) {
     location: next.location,
   }
   visible.value = next.visible ?? false
+  // 고른 품목으로 저장한 짐이면 그 품목으로 다시 연다(log 12/22 N05).
+  restore(next.name, next.catalogItem)
 }
 
 function backToList(message?: string) {
