@@ -137,6 +137,27 @@ docker compose logs -f --tail 200 backend              # nginx, db, tunnel도 �
 
 헬스 체크는 로그인 없이 열린 유일한 운영 주소다. DB 같은 세부는 내보내지 않는다.
 
+### 로그 상한
+
+컨테이너마다 json-file 로그를 10MB × 3개까지만 남긴다([`docker-compose.yml`](docker-compose.yml)의 `x-logging`, [결정 기록](../docs/decisions/log.md#2026-12-22)). 상한을 넘으면 가장 오래된 파일부터 지워지고, `docker compose logs`는 남은 최근 로그를 그대로 보여 준다. `bash infra/tests/test-logging.sh`가 운영·검증 Compose의 모든 서비스에 상한이 있는지 본다.
+
+설정은 컨테이너를 새로 만들 때만 적용된다. 자동 배포는 backend·frontend·nginx만 다시 만들고 db는 건드리지 않는다. 이 변경이 처음 배포된 뒤 서버에서 한 번 확인하고 db를 다시 만든다.
+
+```bash
+cd ~/naneozim
+docker info --format '{{.LoggingDriver}}'                     # 데몬 기본값(바꾸지 않는다)
+docker compose ps -q | xargs docker inspect --format '{{.Name}} {{.HostConfig.LogConfig.Type}} {{json .HostConfig.LogConfig.Config}}'
+docker compose ps -q | xargs docker inspect --format '{{.LogPath}}' | xargs sudo du -h   # 컨테이너별 로그 크기
+df -h /
+# db만 상한이 없으면: 백업 타이머가 최근에 성공했는지 본 뒤 몇 초 재시작을 감수하고 다시 만든다
+systemctl list-timers naneozim-postgres-backup.timer
+docker compose up -d --no-deps --wait db
+docker compose ps                                              # backend가 healthy로 돌아오는지
+docker compose logs --tail 20 db backend                       # 최근 로그가 그대로 보이는지
+```
+
+다시 만든 컨테이너는 예전 로그 파일을 함께 지운다. 장애를 조사하는 중이면 먼저 `docker compose logs --no-color <서비스> > 파일`로 받아 둔다.
+
 AI 지표(모델 호출 건수·지연·토큰, 이름 매칭 상태)는 서버 안에서만 본다. backend의 8081은 Docker가 밖에 열지 않고 Nginx도 넘기지 않는다. 미터 이름은 [ai-packing.md 6장](../docs/plan/ai-packing.md#6-비용과-검증).
 
 ```bash
