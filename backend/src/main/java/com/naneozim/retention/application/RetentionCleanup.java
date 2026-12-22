@@ -21,6 +21,8 @@ public class RetentionCleanup {
   private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
   private static final int CLOSED_TRIP_DAYS = 30;
   private static final int IDLE_TRIP_YEARS = 1;
+  // 한 방의 모의 테스트는 그 방을 마지막으로 쓴 날 끝난 것으로 본다
+  private static final int IDLE_DEMO_TRIP_DAYS = 14;
   private static final int GENERATED_DAYS = 90;
 
   private final ExpiredTrips trips;
@@ -38,7 +40,8 @@ public class RetentionCleanup {
     var cutoff =
         new ExpiredTrips.Cutoff(
             now.minusDays(CLOSED_TRIP_DAYS).toOffsetDateTime(),
-            now.minusYears(IDLE_TRIP_YEARS).toOffsetDateTime());
+            now.minusYears(IDLE_TRIP_YEARS).toOffsetDateTime(),
+            now.minusDays(IDLE_DEMO_TRIP_DAYS).toOffsetDateTime());
     int deletedTrips = 0;
     int busyTrips = 0;
     for (long tripId : attempt("find", () -> trips.find(cutoff), List.<Long>of())) {

@@ -90,6 +90,41 @@ class RetentionCleanupTest {
     assertThat(rowsOf(recent)).isEqualTo(ROOM_TABLES.size());
   }
 
+  // 모의 방은 그 방의 모의 테스트가 끝난 날(마지막으로 쓴 날)부터 14일 보관한다(privacy-beta.md 보관 기준)
+  @Test
+  void 마지막으로_쓴_날부터_14일이_지난_모의_방만_지운다() {
+    long expired = demo(room(oldUser(), Duration.ofDays(15)));
+    long recent = demo(room(oldUser(), Duration.ofDays(13)));
+    long real = room(oldUser(), Duration.ofDays(15));
+    jdbc.update("update trip set beta_cohort = 'REAL' where id = ?", real);
+
+    cleanup.run();
+
+    assertThat(rowsOf(expired)).isZero();
+    assertThat(rowsOf(recent)).isEqualTo(ROOM_TABLES.size());
+    assertThat(rowsOf(real)).isEqualTo(ROOM_TABLES.size());
+  }
+
+  @Test
+  void 닫힌_지_30일이_안_됐어도_14일_동안_안_쓴_모의_방은_지운다() {
+    long tripId = demo(room(oldUser(), Duration.ofDays(20)));
+    close(tripId, Duration.ofDays(20));
+
+    cleanup.run();
+
+    assertThat(rowsOf(tripId)).isZero();
+  }
+
+  @Test
+  void 최근에_고친_모의_방은_남긴다() {
+    long tripId = demo(room(oldUser(), Duration.ofDays(30)));
+    jdbc.update("update item set updated_at = now() where trip_id = ?", tripId);
+
+    cleanup.run();
+
+    assertThat(rowsOf(tripId)).isEqualTo(ROOM_TABLES.size());
+  }
+
   // 방문은 홈을 열 때만 기록된다. 다른 화면에서 고친 방도 쓰고 있는 방이다
   @ParameterizedTest
   @ValueSource(
@@ -316,6 +351,11 @@ class RetentionCleanupTest {
         expenseId,
         memberId,
         tripId);
+    return tripId;
+  }
+
+  private long demo(long tripId) {
+    jdbc.update("update trip set beta_cohort = 'DEMO' where id = ?", tripId);
     return tripId;
   }
 
