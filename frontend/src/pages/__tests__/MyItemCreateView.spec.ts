@@ -511,7 +511,7 @@ describe('내 짐 추가 · 이름 확인', () => {
     })
   })
 
-  it('고른 뒤 이름을 다른 이름으로 고치면 고른 품목 없이 이름으로 저장한다', async () => {
+  it('NT105 고른 뒤 이름을 다른 이름으로 고치면 고른 품목 없이 이름으로 저장한다', async () => {
     captureSuggest()
     const bodies = capturePost()
     const { wrapper } = await open()
@@ -563,9 +563,10 @@ describe('내 짐 추가 · 이름 확인', () => {
     },
   )
 
-  it('고른 뒤 바꾸기에서 잘 모르겠어요로 확인하면 고른 품목을 잊고 후보 없음을 보인다', async () => {
+  it('고른 뒤 바꾸기에서 잘 모르겠어요로 확인하면 고른 품목을 잊고 후보 없음을 보이며 품목 없이 저장한다', async () => {
     localStorage.setItem(CONSENT_KEY, '1')
     captureSuggest()
+    const bodies = capturePost()
     const { wrapper } = await open()
     await unmatched(wrapper, '배터리')
     await press(wrapper, '비슷한 품목 찾기')
@@ -578,6 +579,24 @@ describe('내 짐 추가 · 이름 확인', () => {
     expect(wrapper.text()).toContain('비슷한 품목을 찾지 못했어요.')
     expect(wrapper.text()).not.toContain('보조배터리로 확인했어요')
     expect(document.activeElement?.textContent?.trim()).toBe('비슷한 품목 찾기')
+    await press(wrapper, '추가')
+    expect(bodies[0]).not.toHaveProperty('catalogItemId')
+  })
+
+  it('고른 품목을 서버가 거부하면 문구를 토스트로 띄우고 넣은 값과 추가 버튼을 그대로 둔다', async () => {
+    localStorage.setItem(CONSENT_KEY, '1')
+    captureSuggest()
+    createFails(400, 'INVALID_INPUT', '입력값을 확인해 주세요.')
+    const { wrapper } = await open()
+    await unmatched(wrapper, '배터리')
+    await press(wrapper, '비슷한 품목 찾기')
+    await press(wrapper, '이 품목으로 확인')
+    await vi.waitFor(() => expect(wrapper.text()).toContain('보조배터리로 확인했어요'))
+    await press(wrapper, '추가')
+    expect(wrapper.text()).toContain('입력값을 확인해 주세요.')
+    expect(field(wrapper, '무엇을 챙기나요?').element.value).toBe('배터리')
+    expect(wrapper.text()).toContain('보조배터리로 확인했어요')
+    expect(button(wrapper, '추가').attributes('disabled')).toBeUndefined()
   })
 
   it('잘 모르겠어요로 확인하면 후보 없음을 보인다', async () => {

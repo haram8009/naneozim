@@ -579,10 +579,30 @@ describe('내 짐 수정 · 예상 무게와 반입 안내', () => {
         excludeItemId: '201',
       }),
     )
+    // 예상 무게인 짐이라 고른 품목의 예상 무게를 채우고 보내지 않는다(log 12/22 N05).
+    await vi.waitFor(() => expect(field(wrapper, '무게 (1개) kg').element.value).toBe('0.2'))
+    expect(wrapper.text()).toContain('예상')
     await button(wrapper, '저장').trigger('click')
     await flushPromises()
     expect(bodies[0]).toMatchObject({ name: '배터리', catalogItemId: 2301 })
     expect(bodies[0]).not.toHaveProperty('weightG')
+  })
+
+  it('NT105 이름 바꾸기에 동의하면 표준명과 고른 품목을 함께 저장한다', async () => {
+    localStorage.setItem(CONSENT_KEY, '1')
+    const bodies = capturePatch()
+    const { wrapper } = await open()
+    await field(wrapper, '무엇을 챙기나요?').setValue('배터리')
+    await vi.waitFor(() => expect(wrapper.text()).toContain('확인 필요'))
+    await button(wrapper, '비슷한 품목 찾기').trigger('click')
+    await flushPromises()
+    await wrapper.get('[role="dialog"] input[type="checkbox"]').setValue(true)
+    await button(wrapper, '이 품목으로 확인').trigger('click')
+    await flushPromises()
+    expect(field(wrapper, '무엇을 챙기나요?').element.value).toBe('보조배터리')
+    await button(wrapper, '저장').trigger('click')
+    await flushPromises()
+    expect(bodies).toEqual([{ version: 0, name: '보조배터리', catalogItemId: 2301 }])
   })
 
   it('기능이 꺼진 뒤 이름을 고쳐도 찾기 링크를 다시 보이지 않는다', async () => {
