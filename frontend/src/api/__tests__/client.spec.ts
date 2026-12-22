@@ -55,6 +55,7 @@ describe('call', () => {
       needsPurchase: false,
       assigneeMemberId: 7,
       purchaseExpense: null,
+      catalogItem: null,
     }
     server.use(
       http.get('*/api/me', () =>
