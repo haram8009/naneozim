@@ -23,7 +23,8 @@ public record UpdateItemRequest(
     Boolean visible,
     Boolean needsPurchase,
     @JsonDeserialize(using = CategoryDeserializer.class) ItemCategory category,
-    AssigneeChange assigneeMemberId) {
+    AssigneeChange assigneeMemberId,
+    Long catalogItemId) {
 
   ItemChange toChange() {
     return new ItemChange(
@@ -36,7 +37,8 @@ public record UpdateItemRequest(
         needsPurchase,
         category,
         assigneeMemberId != null,
-        assigneeMemberId == null ? null : assigneeMemberId.memberId());
+        assigneeMemberId == null ? null : assigneeMemberId.memberId(),
+        catalogItemId);
   }
 
   /** PATCH의 category는 생략할 수 있지만 명시적인 null은 허용하지 않는다. */

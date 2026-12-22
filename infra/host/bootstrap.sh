@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # 운영 서버(Ubuntu arm64)에 호스트 설정을 둔다: Docker·Compose, flock·curl·jq, Caddy, iptables, PostgreSQL 백업 타이머,
-# 운영 감시 호출 타이머.
+# 운영 감시 호출 타이머, 30일 지난 로그 정리 타이머.
 # 다시 실행해도 결과가 같다. 이미 같은 파일과 상태면 아무것도 바꾸지 않는다.
 #
 #   sudo infra/host/bootstrap.sh                       # sudo를 부른 사용자가 배포 사용자
@@ -189,6 +189,18 @@ install_backup() {
   enable_now naneozim-postgres-backup.timer
 }
 
+# 나너짐 컨테이너의 30일 지난 로그를 매일 지우는 타이머(#395). root로 돌므로 스크립트도 root 소유 폴더에 둔다.
+install_log_prune() {
+  local lib=/usr/local/lib/naneozim-logs unit reload=
+  ensure_dir "$lib" 755 root
+  put "$here/log-retention/prune.py" "$lib/prune.py" 644 root || true
+  for unit in naneozim-log-prune.service naneozim-log-prune.timer; do
+    if put "$here/systemd/$unit" "/etc/systemd/system/$unit" 644 root; then reload=1; fi
+  done
+  if [[ $reload ]]; then systemctl daemon-reload; fi
+  enable_now naneozim-log-prune.timer
+}
+
 # 운영 감시 워크플로를 10분마다 부르는 타이머(#330). 토큰이 없으면 켜지 않고, 켜져 있었으면 끈다.
 install_monitor_dispatch() {
   local lib unit reload= timer=naneozim-monitor-dispatch.timer
@@ -247,6 +259,7 @@ main() {
   install_iptables
   install_backup
   install_monitor_dispatch
+  install_log_prune
 
   if ((${#changes[@]})); then say "바뀐 것 ${#changes[@]}개"; else say '바뀐 것 없음'; fi
 }

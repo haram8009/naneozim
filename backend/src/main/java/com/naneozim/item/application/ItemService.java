@@ -33,6 +33,7 @@ public class ItemService {
   private final JdbcClient jdbc;
   private final PackingDefaults defaults;
   private final PurchaseExpenses purchases;
+  private final CatalogChoices choices;
 
   ItemService(
       ItemRepository items,
@@ -41,7 +42,8 @@ public class ItemService {
       RequiredStates requiredStates,
       JdbcClient jdbc,
       PackingDefaults defaults,
-      PurchaseExpenses purchases) {
+      PurchaseExpenses purchases,
+      CatalogChoices choices) {
     this.items = items;
     this.membership = membership;
     this.catalog = catalog;
@@ -49,6 +51,7 @@ public class ItemService {
     this.jdbc = jdbc;
     this.defaults = defaults;
     this.purchases = purchases;
+    this.choices = choices;
   }
 
   /**
@@ -60,7 +63,11 @@ public class ItemService {
     long me = membership.requireMemberId(tripId, userId);
     String name = validName(in.name());
     validate(tripId, in);
-    Optional<CatalogMatch> match = catalog.match(name);
+    // 이름 확인에서 고른 품목이 있으면 이름으로 찾지 않고 그 품목으로 정한다. 이름은 원문 그대로다(log 12/22)
+    Optional<CatalogMatch> match =
+        in.catalogItemId() != null
+            ? Optional.of(choices.require(in.catalogItemId()))
+            : catalog.match(name);
     Long catalogId = match.map(CatalogMatch::catalogItemId).orElse(null);
     PackingValues values =
         new PackingValues(
@@ -93,6 +100,9 @@ public class ItemService {
           }
           case REQUIRED -> createRequired(tripId, me, name, catalogId, values);
         };
+    if (in.catalogItemId() != null) {
+      choices.countAfterCommit("create");
+    }
     return new OwnItem(item, values);
   }
 

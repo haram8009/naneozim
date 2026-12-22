@@ -161,7 +161,7 @@ max_output_tokens는 100이다. input에는 정리한 이름과 사전의 `번�
 
 **5. 선택과 판정** — 서버가 준 후보 1~3개에 화면에서 '잘 모르겠어요'를 덧붙인다. 위 '배터리' 예시에서는 '보조배터리'만 후보로 온다. 이름 변경은 따로 동의한 경우에만 한다. '샤오미 배터리 20000mAh'처럼 원문에 숫자가 있으면 `keepsDetail: true`라서 이름 변경 동의를 숨기고 원문을 유지한다.
 
-[이 품목으로 확인]을 누르면 고른 표준명으로 `carriage-preview`를 다시 호출한다. [바꾸기]를 누르면 직전 후보 시트로 돌아간다. 현재 서버는 저장할 때 폼의 이름으로 품목을 다시 찾는다. 그래서 N03에서는 이름을 바꾸지 않고 저장하면 저장한 짐이 '확인 필요'로 돌아간다. [선택한 품목도 함께 저장하는 방식](../decisions/open.md)은 N05 전에 정한다. 보조배터리 용량(Wh) 선택은 [R06](../design/figma-map.md#용량-고르기-r06)에서 검토한다.
+[이 품목으로 확인]을 누르면 고른 표준명으로 `carriage-preview`를 다시 호출한다. [바꾸기]를 누르면 직전 후보 시트로 돌아간다. 저장할 때는 고른 품목을 `catalogItemId`로 함께 보낸다. 서버는 이름으로 다시 찾지 않고 그 품목으로 판정하므로, 이름을 바꾸지 않아도 저장한 짐이 고른 품목의 판정을 유지한다(log 12/22). 보조배터리 용량(Wh) 선택은 [R06](../design/figma-map.md#용량-고르기-r06)에서 검토한다.
 
 고른 품목을 전체 별칭으로 등록하지 않는다. 자주 나오는 이름은 사람이 검토해 새 마이그레이션으로 별칭에 더한다.
 
@@ -183,7 +183,7 @@ GMS 키를 쓰는 동안 비용은 GMS 할당량으로 본다. 시범 운영 전
 | nano | $0.20 / $1.25 | $0.00045 | $4.50 |
 | mini | $0.75 / $4.50 | $0.00165 | $16.50 |
 
-시범 운영에서는 계정당 분당 5회로 제한하고 토큰 수, 지연 시간, 실패 유형과 추천 채택률만 집계한다. 서버가 세는 지표는 Micrometer의 `naneozim.ai.model.calls`(schema·result·reason), `naneozim.ai.model.latency`(schema·result), `naneozim.ai.model.tokens`(schema·type), `naneozim.ai.catalog.suggestions`(status), `naneozim.ai.catalog.reused`이고 보는 법은 [infra/README.md](../../infra/README.md#확인과-로그)다(log 12/21). 비용은 토큰 합계로 위 표에서 계산한다. 원문, 응답 본문, API 키는 로그에서 제외한다. 외부 처리 전에 안내하고 연락처와 예약번호를 제거한다. 요청은 SSAFY GMS를 거쳐 OpenAI로 간다. store=false여도 [공급자의 기본 오남용 모니터링 로그](https://developers.openai.com/api/docs/guides/your-data)는 통상 최대 30일 보관될 수 있고, GMS의 보관 기간은 따로 확인한다.
+시범 운영에서는 계정당 분당 5회로 제한하고 토큰 수, 지연 시간, 실패 유형과 추천 채택률만 집계한다. 서버가 세는 지표는 Micrometer의 `naneozim.ai.model.calls`(schema·result·reason), `naneozim.ai.model.latency`(schema·result), `naneozim.ai.model.tokens`(schema·type), `naneozim.ai.catalog.suggestions`(status), `naneozim.ai.catalog.reused`, 고른 후보로 품목을 정한 짐 추가·수정 `naneozim.ai.catalog.chosen`(action, 선택률은 이 값 ÷ `READY` 응답 수, log 12/22)이고 보는 법은 [infra/README.md](../../infra/README.md#확인과-로그)다(log 12/21). 비용은 토큰 합계로 위 표에서 계산한다. 원문, 응답 본문, API 키는 로그에서 제외한다. 외부 처리 전에 안내하고 연락처와 예약번호를 제거한다. 요청은 SSAFY GMS를 거쳐 OpenAI로 간다. store=false여도 [공급자의 기본 오남용 모니터링 로그](https://developers.openai.com/api/docs/guides/your-data)는 통상 최대 30일 보관될 수 있고, GMS의 보관 기간은 따로 확인한다.
 
 한국어 일정 80건과 모호한 짐 이름 20건을 준비한다. 일정에는 부정문, 대여, 복합 활동, 당일치기, 명령 삽입을 포함한다. 두 모델에 같은 데이터를 넣고 활동 집합 정확도 90% 이상, 제외 요청 재추천율 5% 이하, 정답 품목의 상위 3개 포함률 90% 이상을 초기 목표로 둔다. 정답이 없는 입력은 빈 후보로 별도 채점한다. 두 모델이 모두 통과하면 nano를 선택한다. 어느 쪽도 통과하지 않으면 실패 유형별로 별칭과 지시문을 수정하고 새 평가셋으로 확인한다.
 
