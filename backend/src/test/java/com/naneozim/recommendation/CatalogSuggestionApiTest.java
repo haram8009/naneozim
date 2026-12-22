@@ -20,6 +20,7 @@ import jakarta.servlet.http.Cookie;
 import java.time.Instant;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.Callable;
 import java.util.concurrent.atomic.AtomicLong;
 import org.hamcrest.Matchers;
@@ -90,7 +91,7 @@ class CatalogSuggestionApiTest {
   }
 
   private void respondIds(long... ids) {
-    StringBuilder json = new StringBuilder("{\"ids\":[");
+    StringBuilder json = new StringBuilder("{\"kind\":\"전기를 저장하는 물건\",\"ids\":[");
     for (int i = 0; i < ids.length; i++) {
       json.append(i == 0 ? "" : ",").append(ids[i]);
     }
@@ -116,6 +117,12 @@ class CatalogSuggestionApiTest {
         .as("이름과 번호. 표준명 목록만 보낸다")
         .contains("배터리", powerBank + ". 보조배터리", camera + ". 카메라");
     assertThat(call.request().temperature()).as("같은 이름에 실행마다 답이 흔들리지 않게").isEqualTo(0.0);
+    assertThat(
+            List.<Object>copyOf(((Map<?, ?>) call.request().schema().get("properties")).keySet()))
+        .as("고르기 전에 물건이 무엇인지 먼저 적게 kind가 ids 앞에 온다")
+        .containsExactly("kind", "ids");
+    assertThat(List.<Object>copyOf((List<?>) call.request().schema().get("required")))
+        .containsExactly("kind", "ids");
   }
 
   @Test
