@@ -181,7 +181,7 @@ describe('방장 넘기기', () => {
     [403, 'FORBIDDEN', '방장만 할 수 있어요.'],
     [400, 'INVALID_INPUT', '나가지 않은 다른 멤버에게만 넘길 수 있어요.'],
   ] as const)(
-    'NT85 이미 방장이 아니거나 고른 멤버가 나갔으면(%i) 서버 문구를 띄우고 관리 화면으로 간다',
+    'NT85 이미 방장이 아니거나 고른 멤버가 나갔으면(%i) 서버 문구를 띄우고 멤버 관리로 간다',
     async (status, code, message) => {
       recordTransfer(status, { code, message })
       const w = await open('/trips/tokyoTrip_42/menu/members/host')
@@ -215,7 +215,7 @@ describe('방장 넘기기', () => {
     expect(goToLogin).toHaveBeenCalledWith('/trips/tokyoTrip_42/menu/members/host')
   })
 
-  it('넘길 멤버가 없으면 관리 화면으로 보낸다', async () => {
+  it('넘길 멤버가 없으면 멤버 관리로 보낸다', async () => {
     homes(alone())
     await open('/trips/tokyoTrip_42/menu/members/host')
     await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('member-manage'))
@@ -232,7 +232,7 @@ describe('방장 넘기기', () => {
     ).toBe('넘기면 나는 일반 멤버가 돼요. 여행 정보 수정과 멤버 내보내기를 할 수 없어요.')
   })
 
-  it('방장이 아닌 사람이 주소로 열면 관리 화면으로 보낸다', async () => {
+  it('방장이 아닌 사람이 주소로 열면 멤버 관리로 보낸다', async () => {
     homes(asMember())
     await open('/trips/tokyoTrip_42/menu/members/host')
     await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('member-manage'))

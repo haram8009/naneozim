@@ -148,6 +148,25 @@ describe('멤버 관리', () => {
     expect(memberRow(w, '하람2')).toBeTruthy()
   })
 
+  it.each([true, false])(
+    '보는 동안 방장이 바뀌면 지금 역할의 권한만 보인다 (방장이 됨 %s)',
+    async (becomesHost) => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      const host = asMember()
+      host.me.isHost = true
+      homes(...(becomesHost ? [asMember(), host] : [host, asMember()]))
+      const w = await open()
+      const expectHost = (isHost: boolean) => {
+        expect(w.findAll('a').some((a) => a.text() === '방장 넘기기')).toBe(isHost)
+        expect(memberRow(w, '민지').find('button').exists()).toBe(isHost)
+      }
+      expectHost(!becomesHost)
+      await vi.advanceTimersByTimeAsync(5000)
+      await flushPromises()
+      expectHost(becomesHost)
+    },
+  )
+
   describe('멤버 할 일', () => {
     it('방장이 다른 멤버 줄을 누르면 이름 고치기와 내보내기가 뜬다', async () => {
       const w = await open()

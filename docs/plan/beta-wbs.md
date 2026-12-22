@@ -49,7 +49,7 @@
 
 선행·관련 #334 #335 #336 · I1 · #14 · A 2 / B 0.5인일
 
-파일 `router/enterSite.ts` · `pages/PrivacyView.vue` · `+pages/IntroView.vue` · `+pages/EntryErrorView.vue` · `pages/TripManageView.vue` · `+pages/__tests__/BetaEntry.spec.ts`
+파일 `router/enterSite.ts` · `pages/PrivacyView.vue` · `+pages/IntroView.vue` · `+pages/EntryErrorView.vue` · `pages/TripMenuView.vue` · `+pages/__tests__/BetaEntry.spec.ts`
 
 - [ ] 초대는 소개를 건너뛰고 로그인 전 삭제 연락처를 연다 — `expect(router.currentRoute.value.path).toBe('/privacy')`
 - [ ] `pnpm test BetaEntry.spec.ts`로 첫 결과를 기록한다.

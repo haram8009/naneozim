@@ -15,14 +15,14 @@ import { formatTripPeriod } from '@/utils/format'
  */
 const route = useRoute()
 const tripId = computed(() => String(route.params.tripId))
-const { home } = useTripHome(tripId)
+const { home } = useTripHome(tripId, { poll: true })
 </script>
 
 <template>
   <div>
     <PageHeader title="방 정보" center :back="{ name: 'trip-menu', params: { tripId } }" />
     <main v-if="home" class="border-t border-line pb-6">
-      <h2 class="px-5 py-2.5 text-26 font-bold break-keep text-ink">
+      <h2 class="px-5 py-2.5 text-26 font-bold break-keep wrap-break-word text-ink">
         {{ home.trip.destination }} 여행
       </h2>
       <img :src="artwork" alt="" class="h-56 w-full object-cover" />

@@ -1,22 +1,29 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia } from 'pinia'
-import { createMemoryHistory } from 'vue-router'
+import { createMemoryHistory, createWebHistory, type RouterHistory } from 'vue-router'
 import { http, HttpResponse } from 'msw'
 import type { components } from '@/api/schema'
 import App from '@/App.vue'
 import { mockTripHome } from '@/mocks/handlers'
 import { server } from '@/mocks/server'
 import { createAppRouter } from '@/router'
+import { goToLogin } from '@/router/goToLogin'
+
+vi.mock('@/router/goToLogin', () => ({ goToLogin: vi.fn<(path: string) => void>() }))
 
 let wrapper: VueWrapper | undefined
-afterEach(() => wrapper?.unmount())
+afterEach(() => {
+  wrapper?.unmount()
+  vi.useRealTimers()
+  vi.mocked(goToLogin).mockClear()
+})
 
 let router: ReturnType<typeof createAppRouter>
 const HOME = '/trips/tokyoTrip_42'
 
-async function open(path = `${HOME}/menu`) {
-  router = createAppRouter(createMemoryHistory())
+async function open(path = `${HOME}/menu`, history: RouterHistory = createMemoryHistory()) {
+  router = createAppRouter(history)
   wrapper = mount(App, { global: { plugins: [createPinia(), router] }, attachTo: document.body })
   await router.push(path)
   await router.isReady()
@@ -28,6 +35,16 @@ function tripResponds(change: (home: components['schemas']['TripHomeResponse']) 
   const home: components['schemas']['TripHomeResponse'] = mockTripHome('tokyoTrip_42')
   change(home)
   server.use(http.get('*/api/trips/:tripId', () => HttpResponse.json(home)))
+}
+
+function tripFails(status: number, code: components['schemas']['ErrorCode'], message: string) {
+  server.use(
+    http.get('*/api/trips/:tripId', () =>
+      HttpResponse.json({ code, message } satisfies components['schemas']['ErrorResponse'], {
+        status,
+      }),
+    ),
+  )
 }
 
 const link = (w: VueWrapper, text: string) => w.findAll('a').find((a) => a.text().trim() === text)!
@@ -81,6 +98,20 @@ describe('메뉴', () => {
   )
 })
 
+describe('메뉴의 포커스', () => {
+  it.each([
+    ['방 설정', 'trip-info', '방 정보'],
+    ['멤버 관리', 'member-manage', '멤버 관리'],
+  ])("'%s'에서 브라우저 뒤로 돌아오면 누른 줄로 포커스가 온다", async (row, name, title) => {
+    const w = await open(undefined, createWebHistory())
+    await link(w, row).trigger('click')
+    await arrive(name, title)
+    router.back()
+    await arrive('trip-menu', '메뉴')
+    await vi.waitFor(() => expect(document.activeElement?.textContent?.trim()).toBe(row))
+  })
+})
+
 describe('방 정보', () => {
   it.each([true, false])(
     '여행명, 국내·국제, 일정을 보이고 멤버는 보이지 않는다 (방장 %s)',
@@ -109,5 +140,24 @@ describe('방 정보', () => {
     })
     const w = await open(`${HOME}/menu/info`)
     expect(w.get('main').text()).toContain('국내')
+  })
+})
+
+describe.each(['/menu', '/menu/info'])('%s의 여행방 접근', (path) => {
+  it('로그인이 풀렸으면(401) 이 화면 주소를 들고 로그인으로 보낸다', async () => {
+    tripFails(401, 'UNAUTHENTICATED', '로그인이 필요해요.')
+    await open(HOME + path)
+    expect(goToLogin).toHaveBeenCalledWith(HOME + path)
+  })
+
+  it('보는 동안 내보내졌으면(404) 서버 문구를 띄우고 사이트 입구로 간다', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const w = await open(HOME + path)
+    tripFails(404, 'TRIP_NOT_FOUND', '여행방을 찾을 수 없어요.')
+    await vi.advanceTimersByTimeAsync(5000)
+    await vi.waitFor(() => {
+      expect(w.text()).toContain('여행방을 찾을 수 없어요.')
+      expect(router.currentRoute.value.path).not.toBe(HOME + path)
+    })
   })
 })
