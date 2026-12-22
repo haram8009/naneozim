@@ -24,6 +24,26 @@ function back() {
       <p class="text-muted">시행일: 2026년 12월 22일</p>
     </div>
     <section class="flex flex-col gap-3">
+      <h2 class="text-16 font-bold text-ink">12월 29일부터 바뀌어요</h2>
+      <p>
+        앱에서 의견을 보낼 수 있게 돼요. 의견을 보낼 때만 저장하고, 보내지 않아도 나너짐을 쓸 수
+        있어요.
+      </p>
+      <ul class="flex list-disc flex-col gap-1.5 pl-5">
+        <li>
+          저장하는 정보: 의견의 종류와 내용, 보던 화면 이름, 앱 버전, 보낸 시각. 누가 보냈는지 알 수
+          있게 계정 번호와 연결해요.
+        </li>
+        <li>
+          쓰는 곳: 오류를 고치고 서비스를 개선하는 데 써요(개인정보 보호법 제15조 제1항 제6호).
+        </li>
+        <li>
+          보관 기간: 첫 베타 평가를 마친 날부터 90일. 운영자가 직접 지워요. 그 전에 계정 번호가
+          지워지면 의견도 함께 지워요.
+        </li>
+      </ul>
+    </section>
+    <section class="flex flex-col gap-3">
       <h2 class="text-16 font-bold text-ink">1. 무엇을, 왜 저장하나요?</h2>
       <ul class="flex list-disc flex-col gap-1.5 pl-5">
         <li>

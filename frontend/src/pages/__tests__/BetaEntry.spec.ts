@@ -204,6 +204,15 @@ describe('NT53 개인정보 처리방침', () => {
     )
   })
 
+  it('바뀌기 7일 전에 의견을 저장하는 항목과 기간을 미리 알린다', async () => {
+    loggedOut()
+    const { w } = await open('/privacy')
+    const notice = w.findAll('section').find((s) => s.find('h2').text().startsWith('12월 29일'))!
+    expect(notice.text()).toContain('의견의 종류와 내용, 보던 화면 이름, 앱 버전, 보낸 시각')
+    expect(notice.text()).toContain('첫 베타 평가를 마친 날부터 90일')
+    expect(notice.text()).toContain('보내지 않아도 나너짐을 쓸 수 있어요')
+  })
+
   it('바로 열었으면 뒤로가 사이트 입구로 간다', async () => {
     loggedOut()
     const { router, w } = await open('/privacy')
