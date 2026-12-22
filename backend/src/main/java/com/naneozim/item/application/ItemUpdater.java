@@ -38,6 +38,7 @@ public class ItemUpdater {
   private final JdbcClient jdbc;
   private final PackingDefaults defaults;
   private final PurchaseExpenses purchases;
+  private final CatalogChoices choices;
 
   ItemUpdater(
       ItemRepository items,
@@ -47,7 +48,8 @@ public class ItemUpdater {
       Catalog catalog,
       JdbcClient jdbc,
       PackingDefaults defaults,
-      PurchaseExpenses purchases) {
+      PurchaseExpenses purchases,
+      CatalogChoices choices) {
     this.items = items;
     this.states = states;
     this.requiredStates = requiredStates;
@@ -56,14 +58,18 @@ public class ItemUpdater {
     this.jdbc = jdbc;
     this.defaults = defaults;
     this.purchases = purchases;
+    this.choices = choices;
   }
 
   @Transactional
   public OwnItem update(
       long tripId, long userId, long itemId, ItemChange in, Function<OwnItem, Record> view) {
     long me = membership.requireMemberId(tripId, userId);
-    if (in.name() != null) {
-      // 필수 짐 이름이 바뀌면 모든 값 행의 예상 무게가 바뀐다. 참여 중인 멤버도 새 무게를 받도록 trip 행부터 잠근다.
+    // 고른 품목은 잠그기 전에 찾고, 사전에 없으면 짐을 찾은 뒤(남의 개인 짐은 404 먼저) 400으로 던진다
+    boolean choosing = in.catalogItemId() != null;
+    Optional<CatalogMatch> chosen = choosing ? choices.find(in.catalogItemId()) : Optional.empty();
+    if (in.name() != null || choosing) {
+      // 필수 짐 이름이나 고른 품목이 바뀌면 모든 값 행의 예상 무게가 바뀐다. 참여 중인 멤버도 새 무게를 받도록 trip 행부터 잠근다.
       requiredStates.lockTrip(tripId);
     }
     // FOR NO KEY UPDATE는 값 행 INSERT의 FK 검사(KEY SHARE)를 막지 않는다
@@ -77,6 +83,9 @@ public class ItemUpdater {
             .findVisible(itemId, tripId, me)
             .orElseThrow(() -> ApiException.of(ErrorCode.ITEM_NOT_FOUND));
     validate(item.getCategory(), in);
+    if (choosing && chosen.isEmpty()) {
+      throw CatalogChoices.unknown();
+    }
     // 지금 담당자를 그대로 보내면 바꾸지 않으니 나간 멤버여도 다른 필드는 고칠 수 있다
     boolean reassign =
         item instanceof SharedItem shared
@@ -91,8 +100,10 @@ public class ItemUpdater {
       throw ApiException.conflict(ErrorCode.ITEM_VERSION_CONFLICT, view.apply(own(item, me)));
     }
     String oldName = item.getName();
-    if (in.name() != null) {
-      rename(item, ItemService.validName(in.name()));
+    Long oldCatalogId = item.getCatalogItemId();
+    if (in.name() != null || chosen.isPresent()) {
+      String name = in.name() == null ? item.getName() : ItemService.validName(in.name());
+      rename(item, name, chosen);
     }
     if (item instanceof SharedItem shared) {
       shared.changeValues(change(shared.getValues(), in));
@@ -106,7 +117,9 @@ public class ItemUpdater {
         shared.assign(assignee, defaults.location(assignee, shared.getCatalogItemId()));
       }
     } else if (item instanceof PersonalItem personal) {
-      if (changesBag(personal.getValues(), in) || !oldName.equals(item.getName())) {
+      if (changesBag(personal.getValues(), in)
+          || !oldName.equals(item.getName())
+          || !Objects.equals(oldCatalogId, item.getCatalogItemId())) {
         defaults.release(me);
       }
       personal.changeValues(change(personal.getValues(), in));
@@ -121,6 +134,10 @@ public class ItemUpdater {
       mine.changeValues(change(mine.getValues(), in));
     }
     items.flush();
+    // 지금과 같은 품목을 다시 보낸 것은 선택으로 세지 않는다
+    if (chosen.isPresent() && !Objects.equals(oldCatalogId, item.getCatalogItemId())) {
+      choices.countAfterCommit("update");
+    }
     return own(item, me);
   }
 
@@ -143,12 +160,17 @@ public class ItemUpdater {
     return values.with(in.quantity(), in.weightG(), in.location());
   }
 
-  /** 이름이 바뀌면 품목을 다시 찾고, 직접 넣지 않은 무게를 새 품목의 예상 무게로 바꾼다. 필수 짐은 모든 멤버의 값에 같은 규칙. */
-  private void rename(Item item, String name) {
-    if (name.equals(item.getName())) {
+  /**
+   * 이름이 바뀌면 품목을 다시 찾고, 직접 넣지 않은 무게를 새 품목의 예상 무게로 바꾼다. 이름 확인에서 고른 품목이 있으면 이름으로 찾지 않고 그 품목으로 정한다(log
+   * 12/22). 필수 짐은 모든 멤버의 값에 같은 규칙.
+   */
+  private void rename(Item item, String name, Optional<CatalogMatch> chosen) {
+    boolean sameItem =
+        chosen.map(c -> Objects.equals(c.catalogItemId(), item.getCatalogItemId())).orElse(true);
+    if (name.equals(item.getName()) && sameItem) {
       return;
     }
-    Optional<CatalogMatch> match = catalog.match(name);
+    Optional<CatalogMatch> match = chosen.isPresent() ? chosen : catalog.match(name);
     Integer estimate = match.map(CatalogMatch::defaultWeightG).orElse(null);
     item.rename(name, match.map(CatalogMatch::catalogItemId).orElse(null));
     if (item instanceof SharedItem shared) {

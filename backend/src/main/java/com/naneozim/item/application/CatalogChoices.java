@@ -5,6 +5,7 @@ import com.naneozim.common.error.ErrorCode;
 import com.naneozim.reference.application.Catalog;
 import com.naneozim.reference.application.CatalogMatch;
 import io.micrometer.core.instrument.MeterRegistry;
+import java.util.Optional;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -27,7 +28,16 @@ class CatalogChoices {
   }
 
   CatalogMatch require(long catalogItemId) {
-    return catalog.byId(catalogItemId).orElseThrow(() -> ApiException.of(ErrorCode.INVALID_INPUT));
+    return find(catalogItemId).orElseThrow(CatalogChoices::unknown);
+  }
+
+  /** 사전에서 찾기만 한다. 수정은 잠그기 전에 찾고, 짐을 찾은 뒤(404 먼저) 없으면 400으로 던진다. */
+  Optional<CatalogMatch> find(long catalogItemId) {
+    return catalog.byId(catalogItemId);
+  }
+
+  static ApiException unknown() {
+    return ApiException.of(ErrorCode.INVALID_INPUT);
   }
 
   /** 커밋된 뒤에만 센다. 409 등으로 되돌린 요청은 세지 않는다. */
