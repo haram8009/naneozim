@@ -42,17 +42,20 @@ function tripIs(trip: Partial<Home['trip']> = {}, isHost = true) {
   server.use(http.get('*/api/trips/:tripId', () => HttpResponse.json(home)))
 }
 
-/** 보낸 내용을 모은다. error가 있으면 그 오류로 답한다. */
-function saves(error?: {
-  status: number
-  code: components['schemas']['ErrorCode']
-  message: string
-}) {
+/** 보낸 내용을 모은다. error가 있으면 그 오류로, held가 있으면 그것이 끝난 뒤에 답한다. */
+function saves(
+  error?: {
+    status: number
+    code: components['schemas']['ErrorCode']
+    message: string
+  },
+  held?: Promise<void>,
+) {
   const sent: Update[] = []
   server.use(
     http.put('*/api/trips/:tripId', async ({ request }) => {
       sent.push((await request.json()) as Update)
-      await delay(10)
+      await (held ?? delay(10))
       if (!error) return new HttpResponse(null, { status: 204 })
       const { status, ...body } = error
       return HttpResponse.json(body satisfies components['schemas']['ErrorResponse'], { status })
@@ -162,11 +165,14 @@ describe('여행 정보 수정', () => {
     ],
   ])('저장하는 사이 화면을 떠났으면 늦은 응답(%s)은 알리기만 한다', async (_, error, text) => {
     tripIs()
-    const sent = saves(error)
+    let answer = () => {}
+    const sent = saves(error, new Promise<void>((resolve) => (answer = resolve)))
     const w = await open()
     await destination(w).setValue('오사카')
     await save(w).trigger('click')
     await router.push('/trips/new')
+    expect(w.text()).not.toContain(text)
+    answer()
     await vi.waitFor(() => expect(w.text()).toContain(text))
     await flushPromises()
     expect(sent).toHaveLength(1)
