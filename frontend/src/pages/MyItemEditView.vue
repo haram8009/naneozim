@@ -58,6 +58,8 @@ watch(confirmingDelete, (open) => {
 
 function fill(next: Item) {
   item.value = next
+  // 충돌로 최신 값을 다시 채우면 고른 품목도 잊는다. 이름이 같으면 이름 칸 감시가 잊지 않는다(log 12/22 N05).
+  choose(null, false)
   estimatedG.value = next.weightEstimated ? next.weightG : null
   form.value = {
     name: next.name,
