@@ -119,6 +119,35 @@ class ExpenseCallerLeaveRaceApiTest {
   }
 
   @Test
+  void 나가기를_기다린_구매한_공용_짐_삭제는_짐과_지출을_지우지_않고_404다() throws Exception {
+    long item =
+        jdbc.queryForObject(
+            """
+            insert into item (trip_id, category, name, quantity, weight_estimated, location,
+                              checked, needs_purchase, version, created_at, updated_at)
+            values (?, 'SHARED', '멀티탭', 1, false, 'CHECKED', false, true, 0, now(), now())
+            returning id
+            """,
+            Long.class,
+            trip);
+    long id = id(create(UUID.randomUUID()));
+    jdbc.update("update expense set item_id = ? where id = ?", item, id);
+
+    List<MockHttpServletResponse> responses =
+        inOrder(
+            "trip",
+            trip,
+            this::leave,
+            () -> send(delete("/trips/{t}/items/{i}", publicId(trip), item), minjiLogin, ""));
+
+    assertThat(responses.get(0).getStatus()).isEqualTo(204);
+    expectTripNotFound(responses.get(1));
+    assertThat(expenses()).isEqualTo(1);
+    assertThat(jdbc.queryForObject("select count(*) from item where trip_id = ?", Long.class, trip))
+        .isEqualTo(1);
+  }
+
+  @Test
   void 나가기와_등록_수정_삭제를_20회_동시에_보내도_404면_그대로이고_500이_없다() throws Exception {
     for (int round = 0; round < 20; round++) {
       setUp();

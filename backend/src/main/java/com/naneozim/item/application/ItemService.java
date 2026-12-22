@@ -125,6 +125,10 @@ public class ItemService {
   public void delete(long tripId, long userId, long itemId) {
     long me = membership.requireMemberId(tripId, userId);
     requiredStates.lockTrip(tripId);
+    // 나가기도 trip 행을 잠그니, 기다리는 사이 나갔으면 여기서 보인다. 구매 지출까지 지우므로 다시 본다(#473)
+    if (!membership.isActiveMember(me, tripId)) {
+      throw ApiException.of(ErrorCode.TRIP_NOT_FOUND);
+    }
     // 없는 짐은 구매 지출 권한(403)보다 먼저 404다. 남의 개인 짐은 아래 DELETE가 404로 거른다
     jdbc.sql("select id from item where id = :id and trip_id = :tripId for update")
         .param("id", itemId)
