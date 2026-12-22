@@ -10,6 +10,7 @@ import com.naneozim.item.domain.Item;
 import com.naneozim.item.domain.ItemRepository;
 import com.naneozim.item.domain.SharedItem;
 import com.naneozim.member.application.Membership;
+import com.naneozim.member.domain.MemberNames;
 import com.naneozim.trip.domain.Trip;
 import com.naneozim.trip.domain.TripRepository;
 import java.sql.Types;
@@ -196,16 +197,19 @@ public class ExpenseService {
   private List<ExpenseList.MemberName> settlementMembers(long tripId) {
     return jdbc.sql(
             """
-            select m.id, m.name, m.left_at is not null from member m
+            select m.id, %s, m.left_at is not null, m.withdrawn_at is not null from member m
             where m.trip_id = :tripId
               and (m.left_at is null
                 or m.id in (select payer_member_id from expense where trip_id = :tripId)
                 or m.id in (select member_id from expense_share where trip_id = :tripId))
             order by m.id
-            """)
+            """
+                .formatted(MemberNames.DISPLAY_NAME))
         .param("tripId", tripId)
         .query(
-            (rs, i) -> new ExpenseList.MemberName(rs.getLong(1), rs.getString(2), rs.getBoolean(3)))
+            (rs, i) ->
+                new ExpenseList.MemberName(
+                    rs.getLong(1), rs.getString(2), rs.getBoolean(3), rs.getBoolean(4)))
         .list();
   }
 

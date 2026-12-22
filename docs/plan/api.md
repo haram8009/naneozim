@@ -86,7 +86,7 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 | `GET /auth/kakao/callback` | 카카오 | 세션을 만들고 302로 `redirect`. 로그인을 취소하면 로그인 없이 `redirect`(미리보기)로 | 실패 시 302 `/?loginError` | | S3, NT10 |
 | `POST /auth/logout` | 로그인 | → 204. 이 브라우저의 세션만 끝내고 CSRF 토큰을 새로 준다. 다른 기기와 카카오 로그인은 그대로다 | 401 | | #425 |
 | `GET /me` | 로그인 | → `{ lastTripId \| null }`. 나가지 않았고 닫히지 않은 방 중 `last_opened_at`이 가장 늦은 방. 연 적이 없는(`NULL`) 방은 뒤, 그끼리는 나중에 참여한 방 먼저 | 401 `UNAUTHENTICATED` | | S3, NT75 |
-| `GET /me/trips` | 로그인 | → `{ trips: [{ trip: TripSummary, memberCount }] }`. 나가지 않았고 닫히지 않은 방, 출발일이 빠른 순. 진행 중·다가오는·지난 여행은 화면이 날짜로 나눈다 | 401 | | S3, #425 |
+| `GET /me/trips` | 로그인 | → `{ trips: [{ trip: TripSummary, memberCount, isHost }] }`. `isHost`는 내가 그 방의 방장인지다. 나가지 않았고 닫히지 않은 방, 출발일이 빠른 순. 진행 중·다가오는·지난 여행은 화면이 날짜로 나눈다 | 401 | | S3, #425 |
 | `POST /trips` | 로그인 | `{ destination, route, startDate, endDate, hostName, betaCohort? }` → 201 `{ tripId }`. 한 트랜잭션에서 trip(방장 NULL) → 방장 member → `host_member_id`, 초대, 기본 목록(노선 기준: 공용 짐, 필수 짐과 방장의 값, 방장의 개인 짐), `last_opened_at` | 400 `INVALID_INPUT` | 멱등키 없음. 프론트가 요청 중 버튼을 잠근다 | S1, S5, NT01~03, NT14, NT54. `betaCohort`(`REAL`·`DEMO`, 없으면 `REAL`)는 베타 집계용이고 조회 응답에는 없다(#338) |
 | `POST /trips/{t}/visits` | 멤버 | → 204. `last_opened_at = now` | 404 `TRIP_NOT_FOUND` | | S3, NT75 |
 | `GET /trips/{t}` (홈) | 멤버 | → `trip { id, destination, route, startDate, endDate, dDay }`, `me { memberId, isHost }`, `members [{ memberId, name, isHost, … }]`. `dDay`는 Asia/Seoul 기준으로 서버가 계산. 진행률·가방·공용 짐·여행 금액은 뒤 묶음 | 401, 404 | | S1, S3, NT08, NT09 |
@@ -155,7 +155,7 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 | `PATCH …/items/{id}` `{ needsPurchase }` | 누구나 | 짐 PATCH 그대로 | 409 `PURCHASE_EXPENSE_EXISTS` | `item.version` | S21 |
 | `DELETE …/items/{id}` (구매 지출 있음) | 그 지출의 등록자, 방장 | → 204. 같은 트랜잭션에서 지출부터 지운다 | 403 `FORBIDDEN` | | S21 |
 | `POST /trips/{t}/expenses` + `itemId`, `itemVersion` | 누구나 | 짐이 공용 짐이고 구매 지출이 아직 없어야 한다. 짐 행의 `version`을 확인하며 `needsPurchase`를 함께 켠다 | 400 `INVALID_INPUT`, 409 `PURCHASE_EXPENSE_EXISTS` · `ITEM_VERSION_CONFLICT`(+`latest`: 짐) | `expense.item_id` UNIQUE, 멱등키, `item.version` | S21, NT64 |
-| 홈 (덧붙임) | 멤버 | `sharedItems: Item[]`(짐마다 `purchaseExpense { expenseId, payerName, payerLeft, amountWon, canDelete } \| null`), `sharedProgress { checkedCount, totalCount }`. 공용 짐 수정 화면도 이 값으로 그린다 | | | S3, S6, S21 |
+| 홈 (덧붙임) | 멤버 | `sharedItems: Item[]`(짐마다 `purchaseExpense { expenseId, payerName, payerLeft, payerWithdrawn, amountWon, canDelete } \| null`), `sharedProgress { checkedCount, totalCount }`. 공용 짐 수정 화면도 이 값으로 그린다 | | | S3, S6, S21 |
 
 - **보는 사람에 따라 달라지는 것:** `canDelete`는 보는 사람이 그 지출의 등록자나 방장일 때만 `true`.
 - **충돌 message:** 담당자가 있으면 "담당자가 {이름}(으)로 먼저 정해졌어요."(서버가 조사를 맞춘다), 비었거나 담당자가 부른 사람 자신이면 "다른 멤버가 먼저 바꿨어요."
@@ -187,21 +187,21 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 | `PUT /trips/{t}/host` | 방장 | `{ memberId }` → 204. 보낸 사람은 일반 멤버 | 400 `INVALID_INPUT`(자기 자신, 나가지 않은 멤버가 아님), 403 `FORBIDDEN`, 404 | `trip` 행을 잠근다 | S22 |
 | `PATCH /trips/{t}/members/{memberId}` | 본인, 방장 | `{ name }` → 200 `{ memberId, name }` | 400, 403 `FORBIDDEN`, 404 `NOT_FOUND`(그 방의 나가지 않은 멤버가 아님), 409 `MEMBER_NAME_DUPLICATE` | 이름 UNIQUE(`left_at IS NULL`) | S4 |
 | `DELETE /trips/{t}/members/{memberId}` | 방장 | → 204. 나가기와 같은 규칙으로 `left_at`, 공용 짐 미정. 초대 토큰을 새로 만든다 | 400 `INVALID_INPUT`(자기 자신), 403 `FORBIDDEN`, 404 `NOT_FOUND` | `trip` 행을 잠근다. 나가기와 같이 그 멤버를 넣는 지출 등록·수정이 진행 중이면 커밋을 기다린다 | S4, NT95·NT96 |
-| 경비 (덧붙임) | 멤버 | `GET /trips/{t}/expenses`에 `members: [{ memberId, name, left }]`(나간 멤버 포함). 경비 화면은 이 목록으로 이름을 찾는다 | | | S22, log 12/19 |
-| 공용 짐 (덧붙임) | 멤버 | `purchaseExpense.payerLeft` | | | S22 |
+| 경비 (덧붙임) | 멤버 | `GET /trips/{t}/expenses`에 `members: [{ memberId, name, left, withdrawn }]`(나간 멤버와 탈퇴한 멤버 포함). 경비 화면은 이 목록으로 이름을 찾는다 | | | S22, log 12/19 |
+| 공용 짐 (덧붙임) | 멤버 | `purchaseExpense.payerLeft`, `payerWithdrawn` | | | S22 |
 
 - **나간 사람:** 나가거나 내보내진 사람의 다음 요청은 멤버가 아니므로 404 `TRIP_NOT_FOUND`다. 다시 참여하면 `UNIQUE (trip_id, user_id)` 행을 다시 쓴다(data-model).
 - **'새 방장' 배지:** API에 없다. 프론트가 방마다 마지막으로 본 방장을 브라우저에 기억해 바뀐 방장을 처음 볼 때 한 번 보인다(log 12/19).
 
 ### 회원 탈퇴 (#417, 구현 전)
 
-아직 구현하지 않았고 `openapi.yaml`에도 없다. 명세는 구현하는 이슈에서 사람이 확인한 뒤 고친다. 지우는 범위와 잠금 순서는 [탈퇴 정책](withdrawal.md)을 따른다.
+`DELETE /me`는 아직 구현하지 않았고 `openapi.yaml`에도 없다(#470). 명세는 구현하는 이슈에서 사람이 확인한 뒤 고친다. 아래 덧붙인 필드(#469)와 401(#467)은 구현했다. 지우는 범위와 잠금 순서는 [탈퇴 정책](withdrawal.md)을 따른다.
 
 | 메서드·경로 | 누가 | 요청 → 응답 | 오류 | 동시성 | 근거 |
 |---|---|---|---|---|---|
 | `DELETE /me` | 로그인 | 본문 없음 → 204. 카카오 연결을 끊은 뒤 한 트랜잭션에서 모든 방에 나가기 규칙을 적용하고 개인 기록, 계정, 모든 세션을 지운다 | 401, 403 `FORBIDDEN`(CSRF), 카카오나 DB 처리가 실패하면 500 `INTERNAL_ERROR`이고 바뀐 것이 없다 | `app_user` → `trip`(id 순서) → `member` → `item` 순서로 잠근다. 두 번 보내면 늦은 쪽도 204 | #470, NT111~NT120 |
 | `GET /me/trips` (덧붙임) | 로그인 | 여행마다 `isHost` | | | #469 |
-| 경비 `members`, `purchaseExpense` (덧붙임) | 멤버 | `withdrawn`, `payerWithdrawn`. '탈퇴한 멤버 1' 같은 이름은 서버가 만들어 보낸다 | | | #469, NT114 |
+| 경비 `members`, `purchaseExpense` (덧붙임) | 멤버 | `withdrawn`, `payerWithdrawn`. '탈퇴한 멤버 1' 같은 이름은 서버가 만들어 보낸다. 탈퇴한 멤버는 `left`·`payerLeft`도 true이고, 화면은 '나감'을 달지 않는다 | | | #469, NT114 |
 | `POST /trips`, `POST /invites/{token}/join`, `POST /feedback`, `GET /me` (덧붙임) | 로그인 | 세션은 있는데 계정이 없으면 401 | 401 `UNAUTHENTICATED` | | #467 |
 
 ### 처음 짐 고르기 (AI·T, 12/18 이후)

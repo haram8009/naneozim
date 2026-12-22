@@ -25,11 +25,12 @@ public interface MemberRepository extends JpaRepository<Member, Long> {
       """)
   List<String> findOpenTripPublicIdsByLastOpened(long userId, Limit limit);
 
-  /** 사용자가 나가지 않았고 닫히지 않은 방과 나가지 않은 멤버 수. 출발일이 빠른 순이다(GET /me/trips, #425). */
+  /** 사용자가 나가지 않았고 닫히지 않은 방과 나가지 않은 멤버 수, 내가 방장인지. 출발일이 빠른 순이다(GET /me/trips, #425). */
   @Query(
       """
       select new com.naneozim.member.domain.MemberRepository$OpenTrip(
-          t, (select count(o) from Member o where o.tripId = t.id and o.leftAt is null))
+          t, (select count(o) from Member o where o.tripId = t.id and o.leftAt is null),
+          case when t.hostMemberId = m.id then true else false end)
       from Member m, Trip t
       where t.id = m.tripId
         and m.userId = :userId and m.leftAt is null and t.closedAt is null
@@ -37,7 +38,7 @@ public interface MemberRepository extends JpaRepository<Member, Long> {
       """)
   List<OpenTrip> findOpenTrips(long userId);
 
-  record OpenTrip(Trip trip, long memberCount) {}
+  record OpenTrip(Trip trip, long memberCount, boolean isHost) {}
 
   @Query(
       "select m.id from Member m where m.tripId = :tripId and m.userId = :userId and m.leftAt is null")

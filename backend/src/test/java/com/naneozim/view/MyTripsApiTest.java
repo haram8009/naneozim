@@ -67,6 +67,20 @@ class MyTripsApiTest {
   }
 
   @Test
+  void 방마다_내가_방장인지_준다() throws Exception {
+    long me = fixtures.user(42508);
+    long hosting = tripFrom(TODAY.plusDays(1));
+    long joined = tripFrom(TODAY.plusDays(2));
+    long mine = fixtures.member(hosting, me, "하람", null);
+    fixtures.member(joined, me, "하람", null);
+    long minji = fixtures.member(joined, fixtures.user(42509), "민지", null);
+    jdbc.update("update trip set host_member_id = ? where id = ?", mine, hosting);
+    jdbc.update("update trip set host_member_id = ? where id = ?", minji, joined);
+
+    myTrips(42508).andExpect(jsonPath("$.trips[*].isHost").value(contains(true, false)));
+  }
+
+  @Test
   void 나간_방과_닫힌_방과_남의_방은_없다() throws Exception {
     long me = fixtures.user(42505);
     long mine = fixtures.trip();

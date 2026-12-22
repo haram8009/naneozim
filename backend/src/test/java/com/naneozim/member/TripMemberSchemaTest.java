@@ -3,10 +3,13 @@ package com.naneozim.member;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.naneozim.member.domain.Member;
+import com.naneozim.member.domain.MemberRepository;
 import com.naneozim.support.IntegrationTest;
 import com.naneozim.support.TripFixtures;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -20,6 +23,7 @@ class TripMemberSchemaTest {
   private static final Instant NOW = Instant.parse("2026-12-10T01:00:00Z");
 
   @Autowired JdbcTemplate jdbc;
+  @Autowired MemberRepository members;
 
   TripFixtures fixtures;
 
@@ -122,6 +126,38 @@ class TripMemberSchemaTest {
     assertThatThrownBy(
             () -> jdbc.update("update trip set host_member_id = ? where id = ?", outsider, trip))
         .isInstanceOf(DataIntegrityViolationException.class);
+  }
+
+  @Test
+  void 한_방에서_여러_명이_탈퇴할_수_있고_엔티티로도_읽는다() {
+    long trip = fixtures.trip();
+    long first = fixtures.member(trip, fixtures.user(8010), "민지", null);
+    long second = fixtures.member(trip, fixtures.user(8011), "준호", null, NOW);
+
+    fixtures.withdraw(first, NOW);
+    fixtures.withdraw(second, NOW);
+
+    assertThat(members.findAllById(List.of(first, second)))
+        .hasSize(2)
+        .allMatch(Member::hasLeft)
+        .noneMatch(m -> m.belongsTo(0));
+  }
+
+  @Test
+  void 계정_연결과_탈퇴한_때와_나간_때가_어긋나면_거부한다() {
+    long member = fixtures.member(fixtures.trip(), fixtures.user(8012), "민지", null);
+
+    for (String wrong :
+        new String[] {
+          "user_id = null, left_at = now()",
+          "withdrawn_at = now(), left_at = now()",
+          "user_id = null, withdrawn_at = now()"
+        }) {
+      assertThatThrownBy(() -> jdbc.update("update member set " + wrong + " where id = ?", member))
+          .as(wrong)
+          .isInstanceOf(DataIntegrityViolationException.class)
+          .hasMessageContaining("member_withdrawn_ck");
+    }
   }
 
   private void insertTrip(String publicId) {

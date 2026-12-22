@@ -117,7 +117,7 @@ public class TripLeave {
   /** 나가지 않은 멤버가 아니면 없는 방과 같은 404(api.md 공통 멤버 확인). */
   private static Member caller(List<Member> active, long userId) {
     return active.stream()
-        .filter(m -> m.getUserId() == userId)
+        .filter(m -> m.belongsTo(userId))
         .findFirst()
         .orElseThrow(() -> ApiException.of(ErrorCode.TRIP_NOT_FOUND));
   }
