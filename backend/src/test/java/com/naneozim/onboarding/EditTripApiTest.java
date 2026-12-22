@@ -10,7 +10,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
-import com.naneozim.support.Concurrent;
 import com.naneozim.support.IntegrationTest;
 import com.naneozim.support.Sessions;
 import com.naneozim.support.TripFixtures;
@@ -18,7 +17,11 @@ import jakarta.servlet.http.Cookie;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
-import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -29,6 +32,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.transaction.support.TransactionTemplate;
 
 // 여행 정보 수정(api.md 방과 멤버, S1, NT55). 모든 응답은 계약 검사가 openapi.yaml과 대조한다
 @IntegrationTest
@@ -41,6 +45,7 @@ class EditTripApiTest {
 
   @Autowired MockMvc mvc;
   @Autowired JdbcTemplate jdbc;
+  @Autowired TransactionTemplate tx;
 
   Cookie haram;
   Cookie minji;
@@ -63,17 +68,7 @@ class EditTripApiTest {
             .getContentAsString();
     tripId = TripFixtures.adopt(jdbc, JsonPath.read(created, "$.tripId"));
     minji = login();
-    String token =
-        jdbc.queryForObject(
-            "select token from invite where trip_id = ? and revoked_at is null",
-            String.class,
-            tripId);
-    String joined =
-        send(post("/invites/{token}/join", token), minji, "{\"name\":\"민지\"}")
-            .andReturn()
-            .getResponse()
-            .getContentAsString();
-    minjiId = ((Number) JsonPath.read(joined, "$.memberId")).longValue();
+    minjiId = join(minji, "민지");
   }
 
   @Test
@@ -167,33 +162,81 @@ class EditTripApiTest {
   }
 
   @Test
-  @DisplayName("방장 넘기기와 겹쳐도 넘긴 뒤에는 옛 방장이 고치지 못한다")
+  @DisplayName("방장을 넘기는 중에 온 옛 방장의 수정은 넘기기가 끝난 뒤 403이고 바뀌지 않는다")
   void 방장_넘기기와_겹친다() throws Exception {
-    for (int round = 0; round < 10; round++) {
-      setUp();
-      List<Integer> statuses =
-          Concurrent.atOnce(
-              List.<Callable<Integer>>of(
-                  () ->
-                      edit(haram, "부산", "DOMESTIC", START, END)
-                          .andReturn()
-                          .getResponse()
-                          .getStatus(),
-                  () ->
-                      send(
-                              put("/trips/{t}/host", publicId(tripId)),
-                              haram,
-                              "{\"memberId\":" + minjiId + "}")
-                          .andReturn()
-                          .getResponse()
-                          .getStatus()));
-      assertThat(statuses.get(0)).isIn(204, 403);
-      assertThat(statuses.get(1)).isEqualTo(204);
-      assertThat(
+    int status =
+        editWhile(
+            () -> {
               jdbc.queryForObject(
-                  "select host_member_id from trip where id = ?", Long.class, tripId))
-          .isEqualTo(minjiId);
+                  "select id from trip where id = ? for update", Long.class, tripId);
+              jdbc.update("update trip set host_member_id = ? where id = ?", minjiId, tripId);
+            });
+    assertThat(status).isEqualTo(403);
+    assertThat(
+            jdbc.queryForObject("select destination from trip where id = ?", String.class, tripId))
+        .isEqualTo("제주");
+  }
+
+  @Test
+  @DisplayName("옛 노선으로 확정하는 중에 노선을 바꾸면 확정이 끝난 뒤 그 확정도 푼다")
+  void 확정과_노선_변경이_겹친다() throws Exception {
+    int status =
+        editWhile(
+            () -> jdbc.update("update member set confirmed_at = now() where id = ?", minjiId));
+    assertThat(status).isEqualTo(204);
+    assertThat(confirmed()).isZero();
+  }
+
+  /** 다른 트랜잭션이 held를 하고 커밋하기 전에 방장이 노선을 바꾼다. */
+  private int editWhile(Runnable held) throws Exception {
+    CountDownLatch locked = new CountDownLatch(1);
+    CountDownLatch release = new CountDownLatch(1);
+    ExecutorService pool = Executors.newFixedThreadPool(2);
+    try {
+      Future<?> other =
+          pool.submit(
+              () ->
+                  tx.executeWithoutResult(
+                      s -> {
+                        held.run();
+                        locked.countDown();
+                        try {
+                          release.await(10, TimeUnit.SECONDS);
+                        } catch (InterruptedException e) {
+                          Thread.currentThread().interrupt();
+                        }
+                      }));
+      assertThat(locked.await(10, TimeUnit.SECONDS)).isTrue();
+      Future<Integer> editing =
+          pool.submit(
+              () ->
+                  edit(haram, "부산", "INTERNATIONAL", START, END)
+                      .andReturn()
+                      .getResponse()
+                      .getStatus());
+      Thread.sleep(500);
+      assertThat(editing.isDone()).as("앞 트랜잭션이 끝나기를 기다린다").isFalse();
+      release.countDown();
+      other.get(10, TimeUnit.SECONDS);
+      return editing.get(10, TimeUnit.SECONDS);
+    } finally {
+      release.countDown();
+      pool.shutdownNow();
     }
+  }
+
+  private long join(Cookie who, String name) throws Exception {
+    String token =
+        jdbc.queryForObject(
+            "select token from invite where trip_id = ? and revoked_at is null",
+            String.class,
+            tripId);
+    String joined =
+        send(post("/invites/{token}/join", token), who, "{\"name\":\"" + name + "\"}")
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    return ((Number) JsonPath.read(joined, "$.memberId")).longValue();
   }
 
   private ResultActions edit(

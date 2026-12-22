@@ -62,6 +62,11 @@ public class Confirmation {
   /** 여행방 모두의 확정을 푼다(노선이 바뀜, S19). 확정하는 중인 멤버 행의 잠금을 기다렸다가 푼다. 부르는 쪽의 트랜잭션 안에서 쓴다. */
   @Transactional(propagation = Propagation.MANDATORY)
   public void releaseAll(long tripId) {
+    // 지출 등록·수정(MemberRepository.lockActiveAll)과 같은 ID 순서로 먼저 잠가 교착을 막는다
+    jdbc.sql("select id from member where trip_id = :trip order by id for no key update")
+        .param("trip", tripId)
+        .query(Long.class)
+        .list();
     jdbc.sql("update member set confirmed_at = null where trip_id = :trip")
         .param("trip", tripId)
         .update();
