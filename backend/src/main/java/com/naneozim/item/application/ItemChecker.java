@@ -28,18 +28,21 @@ public class ItemChecker {
   private final Membership membership;
   private final JdbcClient jdbc;
   private final SharedItemAssigner assigner;
+  private final ItemLocks locks;
 
   ItemChecker(
       ItemRepository items,
       RequiredItemStateRepository states,
       Membership membership,
       JdbcClient jdbc,
-      SharedItemAssigner assigner) {
+      SharedItemAssigner assigner,
+      ItemLocks locks) {
     this.items = items;
     this.states = states;
     this.membership = membership;
     this.jdbc = jdbc;
     this.assigner = assigner;
+    this.locks = locks;
   }
 
   @Transactional
@@ -52,17 +55,17 @@ public class ItemChecker {
       Function<OwnItem, Record> view) {
     long me = membership.requireMemberId(tripId, userId);
     // ItemUpdater도 같은 행을 먼저 잠근다. 그래서 수정이 checked를 옛 값으로 덮어쓰지 않는다(개인 짐 체크는 version을 올리지 않는다)
-    jdbc.sql("select id from item where id = :id and trip_id = :tripId for no key update")
-        .param("id", itemId)
-        .param("tripId", tripId)
-        .query(Long.class)
-        .optional();
+    locks.lock(tripId, itemId, me, null);
     Item item =
         items
             .findVisible(itemId, tripId, me)
             .orElseThrow(() -> ApiException.of(ErrorCode.ITEM_NOT_FOUND));
     if (item instanceof SharedItem shared) {
       return assigner.checkLocked(shared, me, checked, version, view);
+    }
+    // 개인·필수 짐은 짐 행 뒤에 부른 사람을 잠근다(ItemLocks). 나가기나 탈퇴를 기다렸다면 없는 방과 같은 404다(#470, #484)
+    if (!membership.lockActiveMember(me, tripId)) {
+      throw ApiException.of(ErrorCode.TRIP_NOT_FOUND);
     }
     if (item instanceof PersonalItem personal) {
       // 엔티티를 바꾸면 @Version이 오른다. 체크는 version을 올리지 않으니 checked만 SQL로 바꾼다(log 12/11 개인 짐 체크)
@@ -71,10 +74,6 @@ public class ItemChecker {
           .param("id", itemId)
           .update();
       return new OwnItem(personal, withChecked(personal.getValues(), checked));
-    }
-    // 탈퇴가 내 값을 지우는 중이면 기다렸다가 없는 방과 같은 404다(#470)
-    if (!membership.lockActiveMember(me, tripId)) {
-      throw ApiException.of(ErrorCode.TRIP_NOT_FOUND);
     }
     RequiredItemState mine =
         states
