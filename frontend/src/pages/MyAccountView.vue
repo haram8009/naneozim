@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useTemplateRef } from 'vue'
+import { ref, useTemplateRef } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ApiError, api, call } from '@/api/client'
 import MenuRow from '@/components/molecules/menu-row/MenuRow.vue'
@@ -19,20 +19,20 @@ const handleError = useTripErrorHandler()
 useReturnFocus(useTemplateRef<{ $el: HTMLElement }>('privacy'), { name: 'privacy' })
 
 /** 보낸 뒤 화면을 옮길 때까지 다시 보내지 않는다. */
-let sending = false
+const sending = ref(false)
 
 /**
  * 이 브라우저에서 로그아웃하고 사이트 입구로 간다. 입구는 로그인하지 않은 사람에게 소개를 보인다.
  * 이미 로그아웃된 상태(401)도 같은 결과다. 함께 쓰는 기기에 남지 않게 쓰던 내용(sessionStorage)을 지운다.
  */
 async function logout() {
-  if (sending) return
-  sending = true
+  if (sending.value) return
+  sending.value = true
   try {
     await call(api.POST('/auth/logout'))
   } catch (error) {
     if (!(error instanceof ApiError) || error.code !== 'UNAUTHENTICATED') {
-      sending = false
+      sending.value = false
       return handleError(error)
     }
   }
@@ -55,7 +55,15 @@ async function logout() {
     />
     <main class="border-t border-line pb-6">
       <MenuRow ref="privacy" :to="{ name: 'privacy' }" chevron>개인정보 처리방침</MenuRow>
-      <MenuRow button danger @click="logout">로그아웃</MenuRow>
+      <MenuRow
+        button
+        :danger="!sending"
+        :disabled="sending"
+        :aria-disabled="sending"
+        @click="logout"
+      >
+        로그아웃
+      </MenuRow>
     </main>
   </div>
 </template>

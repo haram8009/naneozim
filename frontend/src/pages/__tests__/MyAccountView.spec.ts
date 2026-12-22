@@ -83,6 +83,19 @@ describe('내 계정', () => {
     expect(calls()).toBe(1)
   })
 
+  it('보내는 동안 로그아웃 줄이 잠긴 것으로 보이고, 실패하면 풀린다', async () => {
+    server.use(
+      http.post('*/api/auth/logout', async () => {
+        await delay(10)
+        return HttpResponse.error()
+      }),
+    )
+    const w = await open()
+    await logoutRow(w).trigger('click')
+    expect(logoutRow(w).attributes('aria-disabled')).toBe('true')
+    await vi.waitFor(() => expect(logoutRow(w).attributes('aria-disabled')).toBe('false'))
+  })
+
   it('로그아웃하지 못하면 화면에 남아 알리고 다시 누를 수 있다', async () => {
     window.sessionStorage.setItem('draft', '쓰던 내용')
     server.use(http.post('*/api/auth/logout', () => HttpResponse.error()))
