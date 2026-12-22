@@ -1,8 +1,8 @@
 package com.naneozim.onboarding.application;
 
-import com.naneozim.carriage.application.Confirmation;
 import com.naneozim.common.error.ApiException;
 import com.naneozim.common.error.ErrorCode;
+import com.naneozim.member.application.ConfirmationRelease;
 import com.naneozim.member.application.Membership;
 import com.naneozim.recommendation.application.InitialPacking;
 import com.naneozim.trip.application.TripInputRules;
@@ -24,17 +24,17 @@ public class TripEdit {
 
   private final Membership membership;
   private final TripRepository trips;
-  private final Confirmation confirmation;
+  private final ConfirmationRelease confirmations;
   private final InitialPacking initialPacking;
 
   TripEdit(
       Membership membership,
       TripRepository trips,
-      Confirmation confirmation,
+      ConfirmationRelease confirmations,
       InitialPacking initialPacking) {
     this.membership = membership;
     this.trips = trips;
-    this.confirmation = confirmation;
+    this.confirmations = confirmations;
     this.initialPacking = initialPacking;
   }
 
@@ -68,7 +68,7 @@ public class TripEdit {
             || !YearMonth.from(trip.getStartDate()).equals(YearMonth.from(startDate));
     trip.edit(destination, route, startDate, endDate);
     if (routeChanged) {
-      confirmation.releaseAll(tripId);
+      confirmations.releaseAll(tripId);
     }
     if (placeChanged) {
       initialPacking.forget(tripId);
