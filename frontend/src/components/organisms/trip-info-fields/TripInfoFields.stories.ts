@@ -36,3 +36,16 @@ export const Empty: Story = {
 
 /** 이미 출발한 여행. 지난 출발일을 그대로 고를 수 있다. */
 export const Departed: Story = { args: { today: '2026-12-04', departed: '2026-12-03' } }
+
+/** 여행 정보 수정 · 국내국제 변경(Figma 1436:7679) */
+export const RouteChanged: Story = {
+  args: {
+    route: 'DOMESTIC',
+    routeHint: '저장하면 반입 기준이 달라져서 모두의 확정이 풀려요.',
+  },
+}
+
+/** 고른 출발일이 그사이 지난 날이 됐다. */
+export const DateError: Story = {
+  args: { today: '2026-12-04', dateError: '출발일은 오늘이나 이후여야 해요' },
+}

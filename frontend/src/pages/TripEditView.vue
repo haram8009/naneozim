@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ApiError, api, call } from '@/api/client'
 import type { components } from '@/api/schema'
@@ -59,6 +59,9 @@ const routeHint = computed(() =>
 
 const choosingDates = ref(false)
 const sending = ref(false)
+/** 저장하는 사이 화면을 떠났다. 늦은 응답은 알리기만 하고 지금 화면을 옮기지 않는다. */
+let left = false
+onBeforeUnmount(() => (left = true))
 async function save() {
   today.value = todayInSeoul()
   const { route: tripRoute, startDate, endDate } = form
@@ -82,6 +85,7 @@ async function save() {
     )
   } catch (error) {
     sending.value = false
+    if (left && error instanceof ApiError) return toast.show(error.message)
     if (!(error instanceof ApiError) || error.code !== 'FORBIDDEN') return handleError(error)
     // 그 사이 방장이 바뀌었다. 지금 권한의 방 정보를 보인다.
     toast.show(error.message)
@@ -89,6 +93,7 @@ async function save() {
   }
   // 성공하면 방 정보로 옮길 때까지 버튼을 꺼 둔다.
   toast.show('여행 정보를 고쳤어요.')
+  if (left) return
   await router.replace(info.value)
 }
 </script>

@@ -138,6 +138,41 @@ describe('여행 정보 수정', () => {
     expect(w.text()).not.toContain(notice)
   })
 
+  it('NT55 바꾼 국내·국제를 보낸다', async () => {
+    tripIs()
+    const sent = saves()
+    const w = await open()
+    await choose(w, '국내')
+    await save(w).trigger('click')
+    await at('trip-info')
+    expect(sent[0]).toMatchObject({ destination: '도쿄', route: 'DOMESTIC' })
+  })
+
+  it.each([
+    ['성공', undefined, '여행 정보를 고쳤어요.'],
+    [
+      '403',
+      { status: 403, code: 'FORBIDDEN', message: '방장만 할 수 있어요.' } as const,
+      '방장만 할 수 있어요.',
+    ],
+    [
+      '404',
+      { status: 404, code: 'TRIP_NOT_FOUND', message: '여행방을 찾을 수 없어요.' } as const,
+      '여행방을 찾을 수 없어요.',
+    ],
+  ])('저장하는 사이 화면을 떠났으면 늦은 응답(%s)은 알리기만 한다', async (_, error, text) => {
+    tripIs()
+    const sent = saves(error)
+    const w = await open()
+    await destination(w).setValue('오사카')
+    await save(w).trigger('click')
+    await router.push('/trips/new')
+    await vi.waitFor(() => expect(w.text()).toContain(text))
+    await flushPromises()
+    expect(sent).toHaveLength(1)
+    expect(router.currentRoute.value.path).toBe('/trips/new')
+  })
+
   it('목적지를 비우면 저장할 수 없다', async () => {
     tripIs()
     const w = await open()
@@ -216,7 +251,8 @@ describe('여행 정보 수정', () => {
     const w = await open()
     await w.get('button[aria-expanded]').trigger('click')
     await day(w, '1월 20일').trigger('click')
-    await save(w).trigger('pointerdown')
+    await w.get('h1').trigger('pointerdown')
+    expect(w.get('button[aria-expanded]').attributes('aria-expanded')).toBe('true')
     expect(save(w).attributes('disabled')).toBeDefined()
     await day(w, '1월 22일').trigger('click')
     expect(save(w).attributes('disabled')).toBeUndefined()
