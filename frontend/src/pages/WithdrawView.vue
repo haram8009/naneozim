@@ -149,7 +149,10 @@ async function withdraw() {
         aria-hidden="true"
         class="pointer-events-none absolute inset-x-0 bottom-full h-10 border-b border-line bg-linear-to-t from-paper to-transparent"
       />
-      <label class="flex min-h-14 cursor-pointer items-center gap-3 text-16 text-ink">
+      <label
+        class="flex min-h-14 items-center gap-3 text-16 text-ink"
+        :class="trips ? 'cursor-pointer' : 'opacity-50'"
+      >
         <input
           v-model="confirmed"
           type="checkbox"

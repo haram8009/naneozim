@@ -194,6 +194,20 @@ describe('회원 탈퇴 보내기', () => {
     await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('intro'))
   })
 
+  it('완료한 뒤 뒤로 가면 내 계정이고, 거기서 여행을 열면 로그인으로 보낸다', async () => {
+    withdrawResponds(done)
+    const w = await open('/account')
+    await agreeAndSend(w)
+    await vi.waitFor(() => expect(w.get('h1').text()).toBe('탈퇴했어요'))
+    server.use(http.get('*/api/me/trips', unauthenticated))
+    router.back()
+    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('account'))
+    expect(goToLogin).not.toHaveBeenCalled()
+    await router.push('/trips')
+    await vi.waitFor(() => expect(goToLogin).toHaveBeenCalledWith('/trips'))
+    expect(w.text()).not.toContain('도쿄 여행')
+  })
+
   it('완료 화면의 주소를 바로 열면 입구가 다시 고른다', async () => {
     server.use(http.get('*/api/me', unauthenticated))
     router = createAppRouter(createMemoryHistory())

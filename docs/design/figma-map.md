@@ -439,7 +439,7 @@ Figma UXUI 파일에서 어떤 화면이 어디에 있는지와 작업 규칙만
 | [`[확정]` 탈퇴 완료](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1441-8662) | 1441:8662 | '탈퇴했어요', 지운 것과 다른 기기에 남을 수 있는 내용, [처음으로] → 첫 방문 소개 |
 | [`[확정]` 내 여행 · 여행 없음 · 머리글에 내 계정](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1441-8723) | 1441:8723 | `/trips`의 머리글 오른쪽에 '내 계정'. 제목은 왼쪽(경비 머리글과 같은 App bar). 여행이 있어도 같은 자리다 |
 | [`[확정]` 경비 · 탈퇴한 멤버 한 명 · 부분](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1441-8793) | 1441:8793 | 송금 줄과 결제자에 '탈퇴한 멤버'. '나감' 태그는 달지 않는다 |
-| [`[확정]` 경비 · 탈퇴한 멤버 두 명](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1441-8888) | 1441:8888 | 탈퇴한 순서로 1·2. 송금 줄, 결제자, 정산 자세히에서 같은 이름이다. 아바타 글자는 '탈', 색은 남은 멤버 다음 색을 탈퇴한 순서로 쓴다(log 12/23. 그림의 색과 다를 수 있다) |
+| [`[확정]` 경비 · 탈퇴한 멤버 두 명](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1441-8888) | 1441:8888 | 탈퇴한 순서로 1·2. 송금 줄, 결제자, 정산 자세히에서 같은 이름이다. 아바타 글자는 '탈', 색은 남은 멤버 다음 색을 참여한 순서로 쓴다(log 12/23. 그림의 색과 다를 수 있다) |
 | [`[확정]` 경비 · 탈퇴한 멤버끼리 송금 · 부분](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1441-9126) | 1441:9126 | 두 이름과 금액이 한 줄(350px)에 375px로 넘쳐 금액을 아래 줄에 둔다 |
 | [`[확정]` 지출 상세 · 탈퇴한 멤버](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1447-9120) | 1447:9120 | 1122:9880 복제. 결제자와 나눌 사람 칩의 이름만 '탈퇴한 멤버'로 바꿨다. 앱의 칩은 네 칸 중 두 칸을 쓰고('나감' 칩과 같음), 넘치면 다음 줄로 간다 |
 | [`[확정]` 공용 짐 수정 · 산 사람이 탈퇴 · 부분](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1447-9289) | 1447:9289 | 1122:7430 복제. '탈퇴한 멤버가 30,000원에 샀어요.' '님'을 붙이지 않는다. 번호가 있으면 읽는 소리에 맞는 조사를 쓴다(탈퇴한 멤버 1이, 탈퇴한 멤버 2가) |

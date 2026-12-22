@@ -97,7 +97,7 @@ export function createAppRouter(history: RouterHistory) {
       {
         path: '/account/withdraw',
         name: 'withdraw',
-        meta: { title: '회원 탈퇴' },
+        meta: { title: '회원 탈퇴', toastAboveAction: true },
         component: () => import('@/pages/WithdrawView.vue'),
       },
       {
