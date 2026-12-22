@@ -193,17 +193,24 @@ describe('NT53 개인정보 처리방침', () => {
     expect(w.text()).toContain('요청받은 날부터 10일 안에 결과를 알려 드려요')
   })
 
-  it('AI에 보내는 정보와 거치는 곳, 해외 업체의 연락처를 알린다', async () => {
+  it('지금 맡기는 업체와 연락처만 적고, AI로 보내는 정보가 없다고 알린다', async () => {
     loggedOut()
     const { w } = await open('/privacy')
-    expect(w.findAll('h3').map((h) => h.text())).toEqual(['Oracle Cloud', 'SSAFY GMS', 'OpenAI'])
-    expect(w.text()).toContain(
-      '[비슷한 품목 찾기]를 누를 때만 짐 이름과 서비스의 품목 목록을 보내요',
-    )
-    expect(w.text()).toContain('privacy@openai.com')
+    expect(w.findAll('h3').map((h) => h.text())).toEqual(['Oracle Cloud'])
+    expect(w.text()).not.toMatch(/GMS|OpenAI/)
+    expect(w.text()).toContain('지금은 AI로 보내는 정보가 없어요')
     expect(link(w, '문의 양식').attributes('href')).toBe(
       'https://www.oracle.com/kr/legal/data-privacy-inquiry-form/',
     )
+  })
+
+  it('바뀌기 7일 전에 의견을 저장하는 항목과 기간을 미리 알린다', async () => {
+    loggedOut()
+    const { w } = await open('/privacy')
+    const notice = w.findAll('section').find((s) => s.find('h2').text().startsWith('12월 29일'))!
+    expect(notice.text()).toContain('의견의 종류와 내용, 보던 화면 이름, 앱 버전, 보낸 시각')
+    expect(notice.text()).toContain('첫 베타 평가를 마친 날부터 90일')
+    expect(notice.text()).toContain('보내지 않아도 나너짐을 쓸 수 있어요')
   })
 
   it('바로 열었으면 뒤로가 사이트 입구로 간다', async () => {

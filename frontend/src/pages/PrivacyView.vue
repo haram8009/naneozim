@@ -5,6 +5,7 @@ import PageHeader from '@/components/molecules/page-header/PageHeader.vue'
 /**
  * 개인정보 처리방침. 로그인 없이 열린다(NT53). 문안의 원본은 docs/plan/privacy-beta.md이고 두 곳을 함께 고친다.
  * 처리하는 정보, 맡기는 업체, 보관 기간이 바뀌면 시행일도 바꾸고 7일 전에 알린다.
+ * 운영에서 AI를 켜기 전에 4·5번에 AI 업체와 보내는 정보를 먼저 적는다(log 12/22 '처리방침의 AI 업체').
  */
 const router = useRouter()
 
@@ -22,6 +23,26 @@ function back() {
       <p>RAMON(이하 '운영자')은 나너짐 베타를 운영하면서 아래와 같이 개인정보를 처리해요.</p>
       <p class="text-muted">시행일: 2026년 12월 22일</p>
     </div>
+    <section class="flex flex-col gap-3">
+      <h2 class="text-16 font-bold text-ink">12월 29일부터 바뀌어요</h2>
+      <p>
+        앱에서 의견을 보낼 수 있게 돼요. 의견을 보낼 때만 저장하고, 보내지 않아도 나너짐을 쓸 수
+        있어요.
+      </p>
+      <ul class="flex list-disc flex-col gap-1.5 pl-5">
+        <li>
+          저장하는 정보: 의견의 종류와 내용, 보던 화면 이름, 앱 버전, 보낸 시각. 누가 보냈는지 알 수
+          있게 계정 번호와 연결해요.
+        </li>
+        <li>
+          쓰는 곳: 오류를 고치고 서비스를 개선하는 데 써요(개인정보 보호법 제15조 제1항 제6호).
+        </li>
+        <li>
+          보관 기간: 첫 베타 평가를 마친 날부터 90일. 운영자가 직접 지워요. 그 전에 계정 번호가
+          지워지면 의견도 함께 지워요.
+        </li>
+      </ul>
+    </section>
     <section class="flex flex-col gap-3">
       <h2 class="text-16 font-bold text-ink">1. 무엇을, 왜 저장하나요?</h2>
       <ul class="flex list-disc flex-col gap-1.5 pl-5">
@@ -80,8 +101,8 @@ function back() {
     <section class="flex flex-col gap-3">
       <h2 class="text-16 font-bold text-ink">4. 외부 업체와 해외 보관</h2>
       <p>
-        아래 업체에 일을 맡겨요. Oracle Cloud와 OpenAI는 해외에서 정보를 처리해요. 다른 회사나
-        사람에게 팔거나 넘기지 않아요.
+        아래 업체에 일을 맡겨요. Oracle Cloud는 해외에서 정보를 처리해요. 다른 회사나 사람에게
+        팔거나 넘기지 않아요.
       </p>
       <h3 class="pt-1 font-bold text-ink">Oracle Cloud</h3>
       <ul class="flex list-disc flex-col gap-1.5 pl-5">
@@ -108,36 +129,12 @@ function back() {
           정지를 요청해 주세요. 거부하면 나너짐을 쓸 수 없어요.
         </li>
       </ul>
-      <h3 class="pt-1 font-bold text-ink">SSAFY GMS</h3>
-      <ul class="flex list-disc flex-col gap-1.5 pl-5">
-        <li>맡기는 일: AI 요청을 OpenAI에 전달(SSAFY가 운영하는 AI 연결 서비스)</li>
-        <li>보내는 정보: 5번의 정보. 한국에 있는 서버를 거쳐요.</li>
-        <li>보관 기간: 공개된 안내가 없어 확인하지 못했어요. 확인하면 여기에 적을게요.</li>
-      </ul>
-      <h3 class="pt-1 font-bold text-ink">OpenAI</h3>
-      <ul class="flex list-disc flex-col gap-1.5 pl-5">
-        <li>맡기는 일: 추천 결과 만들기, 비슷한 품목 찾기</li>
-        <li>보내는 정보: 5번의 정보</li>
-        <li>
-          국가, 시기, 방법: 미국. 여행방을 만들 때와 비슷한 품목을 찾을 때 SSAFY GMS를 거쳐 암호화된
-          통신으로 보내요.
-        </li>
-        <li>보관 기간: 오남용을 막기 위해 기본적으로 최대 30일</li>
-        <li>연락처: OpenAI OpCo, LLC, Data Protection Officer · privacy@openai.com</li>
-        <li>근거: 서비스 제공에 필요한 위탁(같은 항 제3호)</li>
-        <li>
-          거부 방법: [비슷한 품목 찾기]를 누르지 않으면 짐 이름을 보내지 않고, 짐은 그대로 저장할 수
-          있어요. 여행방을 만들 때 보내는 정보는 따로 끌 수 없어서, 원하지 않으면 여행방을 만들지
-          않아야 해요.
-        </li>
-      </ul>
     </section>
     <section class="flex flex-col gap-3">
       <h2 class="text-16 font-bold text-ink">5. AI에는 무엇을 보내나요?</h2>
       <p>
-        AI 기능을 켜 둔 동안에만 보내요. 여행방을 만들 때 여행지, 국내·국제 구분, 출발 월을 보내요.
-        [비슷한 품목 찾기]를 누를 때만 짐 이름과 서비스의 품목 목록을 보내요. 찾지 않아도 짐을
-        저장할 수 있어요. 여행지와 짐 이름에는 사람 이름이나 연락처를 적지 마세요.
+        지금은 AI로 보내는 정보가 없어요. AI 기능을 켜게 되면 보내는 정보와 맡기는 업체를 여기에
+        적고 7일 전에 알릴게요.
       </p>
     </section>
     <section class="flex flex-col gap-3">

@@ -379,7 +379,7 @@ Figma UXUI 파일에서 어떤 화면이 어디에 있는지와 작업 규칙만
 |---|---|---|
 | [`[확정]` 첫 방문 소개](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1407-7614) | 1407:7614 | '여행방 만들기', 아래 '시작하면 개인정보 처리방침에 동의하는 것으로 봐요.'(처리방침만 링크). 문구를 넣기 전 1397:7983은 `[미사용]`, 보관 · 미사용 > 첫 방문 |
 | [`[확정]` 접속 오류](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1397-8081) | 1397:8081 | 내 정보를 못 불러왔을 때. '다시 시도' |
-| [`[확정]` 개인정보 처리방침](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1408-7526) | 1408:7526 | 공개한 문안 전체. 프레임은 844px로 자르고 아래는 스크롤. 원본은 [처리 안내](../plan/privacy-beta.md). '준비 중' 1397:8105는 `[미사용]`, 보관 · 미사용 > 첫 방문 |
+| [`[확정]` 개인정보 처리방침](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1409-7526) | 1409:7526 | 공개한 문안 전체. 프레임은 844px로 자르고 아래는 스크롤. 원본은 [처리 안내](../plan/privacy-beta.md). '준비 중' 1397:8105와 AI 업체를 적었던 1408:7526은 `[미사용]`, 보관 · 미사용 > 첫 방문 |
 | [`[확정]` 초대 미리보기 · 베타](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1407-7662) | 1407:7662 | 1122:6316 복제. BETA 머리글, 버튼 아래 '카카오 로그인 후 이름을 정해요.'와 '참여하면 개인정보 처리방침에 동의하는 것으로 봐요.' 두 줄. 문구를 바꾸기 전 1397:7906은 `[미사용]`, 보관 · 미사용 > 초대 미리보기 |
 | [`[확정]` 초대 미리보기 · 인원 마감 · 베타](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1397-7935) | 1397:7935 | 1122:6368 복제. BETA 머리글과 처리방침 링크 |
 | [`[확정]` 초대 미리보기 · 열 수 없는 링크 · 베타](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1408-7590) | 1408:7590 | 1122:6420 복제. BETA 머리글과 '시작하면 개인정보 처리방침에 동의하는 것으로 봐요.' 문구를 바꾸기 전 1397:7959는 `[미사용]`, 보관 · 미사용 > 초대 미리보기 |
