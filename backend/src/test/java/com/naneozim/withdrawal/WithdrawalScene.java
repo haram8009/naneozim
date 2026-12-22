@@ -54,6 +54,11 @@ final class WithdrawalScene {
     return new Person(kakaoId, userId, session);
   }
 
+  /** 로그인한 계정이 곧바로 지워질 수 있어 계정 번호를 다시 찾지 않는다. */
+  Person loginDuringWithdrawal(Person who) throws Exception {
+    return new Person(who.kakaoId(), who.userId(), Sessions.login(mvc, who.kakaoId()));
+  }
+
   MockHttpServletResponse withdraw(Person who) throws Exception {
     return mvc.perform(delete("/me").cookie(who.session()).with(csrf())).andReturn().getResponse();
   }

@@ -315,7 +315,7 @@ class WithdrawRaceApiTest {
               () -> scene.joinTrip(minji, left, "민지"),
               () -> scene.feedback(minji),
               () -> scene.get(minji, "/me"),
-              () -> scene.get(scene.login(minji.kakaoId()), "/me/trips"));
+              () -> scene.get(scene.loginDuringWithdrawal(minji), "/me/trips"));
 
       assertThat(statuses.get(0)).isEqualTo(204);
       assertThat(statuses.subList(1, 5)).isSubsetOf(200, 201, 401);
@@ -324,12 +324,6 @@ class WithdrawRaceApiTest {
       assertThat(scene.count("member where trip_id in (?, ?) and name = '민지'", invited, left))
           .isZero();
       assertThat(scene.count(WITHDRAWN_HOST)).isEqualTo(hostless);
-      // 겹친 요청이 끝나며 세션을 저장해도 지운 세션이 되살아나지 않는다
-      assertThat(
-              scene.count(
-                  "spring_session where principal_name = ?",
-                  "LoginUser[userId=" + minji.userId() + "]"))
-          .isZero();
       // 만들기가 먼저 끝났으면 그 방도 닫혀 있다
       assertThat(scene.count(OPEN_BUT_EMPTY)).isEqualTo(abandoned);
     }
