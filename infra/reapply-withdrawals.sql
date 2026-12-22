@@ -1,6 +1,7 @@
 -- 백업을 되살린 뒤, 그 백업보다 나중에 탈퇴한 계정을 다시 지운다(#470). 쓰는 법은 infra/README.md '되살린 뒤 탈퇴한 계정 다시 지우기'
 -- user_ids: 백엔드 로그의 '회원 탈퇴 userId=' 번호를 탈퇴한 순서로 적은 배열. 예: -v user_ids='{12,34}'
 -- 반드시 backend를 멈춘 채, 서비스를 다시 열기 전에 한 번에 돌린다. 연 뒤에는 같은 번호를 새 사용자가 받았을 수 있다
+-- 다시 지울 번호가 없어도 '{}'로 돌린다. 되살린 DB가 계정 번호를 다시 쓰지 않게 한다(#483)
 -- 결과는 회원 탈퇴 API(AccountErasure, TripLeave)와 같아야 한다. ReapplyWithdrawalsTest가 둘을 비교한다
 begin;
 
@@ -48,5 +49,9 @@ where principal_name in (select 'LoginUser[userId=' || user_id || ']' from gone)
 
 -- 의견은 FK로 함께 지워진다. 출력의 'DELETE n'이 다시 지운 계정 수다(백업 뒤에 가입한 계정은 세지 않는다)
 delete from app_user where id in (select user_id from gone);
+
+-- 되살린 DB는 백업 때의 번호부터 다시 매긴다. 같은 번호를 받은 새 사용자가 나중 복원에서 옛 탈퇴 기록으로
+-- 지워지지 않게, 되살릴 때마다 커지는 지금 시각(초)으로 건너뛴다
+select setval('app_user_seq', greatest(nextval('app_user_seq'), extract(epoch from now())::bigint));
 
 commit;
