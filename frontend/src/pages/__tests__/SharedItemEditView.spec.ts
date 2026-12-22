@@ -639,6 +639,16 @@ describe('공용 짐 수정 · 구매 지출 있음', () => {
     await vi.waitFor(() => expect(wrapper.text()).toContain(sentence))
   })
 
+  it.each([
+    ['경비에도 없으면', () => HttpResponse.json(mockExpenses())],
+    ['경비를 부르지 못하면', () => HttpResponse.json(null, { status: 500 })],
+  ])('등록한 사람이 방을 떠났고 %s 방장에게만 말하라고 안내한다', async (_name, expenses) => {
+    purchased(false, registeredBy(9))
+    server.use(http.get('*/api/trips/:tripId/expenses', expenses))
+    const { wrapper } = await open()
+    await vi.waitFor(() => expect(wrapper.text()).toContain('지우려면 방장에게 말해 주세요.'))
+  })
+
   it('등록한 사람을 불러오지 못하면 이름 없이 알린다', async () => {
     purchased(false, () => HttpResponse.json(null, { status: 500 }))
     const { wrapper } = await open()

@@ -103,6 +103,7 @@ watch(
       if (name === null) {
         // 홈에는 나가지 않은 멤버만 있다. 탈퇴했는지는 경비의 멤버로 안다. 거기에도 없으면(등록만 하고 방을 떠남)
         // 나갔는지 탈퇴했는지 알 수 없어, 언제나 맞는 방장만 안내한다.
+        registrantWithdrawn.value = true
         const { members } = await call(
           api.GET('/trips/{tripId}/expenses', { params: { path: { tripId: target.tripId } } }),
         )

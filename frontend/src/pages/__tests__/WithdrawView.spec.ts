@@ -259,6 +259,28 @@ describe('회원 탈퇴 보내기', () => {
     expect(w.text()).not.toContain('탈퇴했어요')
   })
 
+  it('서버가 거부하면(403) 서버 문구로 할 일을 알린다', async () => {
+    const message = '페이지를 새로 고친 뒤 다시 시도해 주세요.'
+    withdrawResponds(() =>
+      HttpResponse.json({ code: 'FORBIDDEN', message } satisfies ErrorResponse, { status: 403 }),
+    )
+    const w = await open()
+    await agreeAndSend(w)
+    await vi.waitFor(() => expect(w.get('[role="alert"]').text()).toBe(message))
+  })
+
+  it('서버가 실패했다고 답하면 여행방을 다시 불러 바뀐 영향을 보인다', async () => {
+    tripsAre(trip('제주', 2, true))
+    withdrawResponds(serverFailed)
+    const w = await open()
+    await agreeAndSend(w)
+    await vi.waitFor(() => expect(w.text()).toContain(FAILED))
+    expect(w.text()).toContain('제주 여행방의 방장이 바뀌어요')
+    tripsAre(trip('제주', 1, true))
+    await vi.advanceTimersByTimeAsync(5000)
+    await vi.waitFor(() => expect(w.text()).toContain('제주 여행방이 닫혀요'))
+  })
+
   it('응답을 받지 못한 뒤에는 여행방을 다시 부르지 않아 로그인으로 보내지 않는다', async () => {
     withdrawResponds(() => HttpResponse.error())
     const w = await open()

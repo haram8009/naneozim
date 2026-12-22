@@ -11,14 +11,15 @@ import { goToLogin } from '@/router/goToLogin'
 /**
  * 회원 탈퇴 확인(Figma 1441:8233, #472). 내 계정의 '회원 탈퇴'로 연다. 해당하는 영향만 줄로 보이고,
  * 되돌릴 수 없다고 체크해야 보낼 수 있다. 실패하면 완료로 보이지 않고 다시 시도하게 한다.
- * 한 번 보낸 뒤에는 여행방을 다시 부르지 않는다. 탈퇴된 뒤의 401이 이 화면을 로그인으로 보내지 않게 하려는 것이다.
+ * 보낸 뒤에는 앱이 실패했다고 답할 때까지 여행방을 다시 부르지 않는다. 탈퇴된 뒤의 401이 이 화면을 로그인으로 보내지 않게 하려는 것이다.
  */
 const route = useRoute()
 const router = useRouter()
 
 const confirmed = ref(false)
 const sending = ref(false)
-const failed = ref(false)
+/** 실패 안내. 앱이 답했으면 그 문구, 답을 받지 못했으면 Figma 1441:8534의 문구. */
+const failure = ref<string | null>(null)
 const sent = ref(false)
 /** 앞 요청의 답을 서버에서 받지 못했다. 이미 탈퇴됐을 수 있어, 이때의 401만 완료로 본다(NT120). */
 let lostAnswer = false
@@ -83,7 +84,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('scroll', measure)
   window.removeEventListener('resize', measure)
 })
-watch([rows, failed], measure, { flush: 'post' })
+watch([rows, failure], measure, { flush: 'post' })
 
 /** 온 내 계정으로 돌아간다. 주소로 바로 열었으면 방에 묶이지 않은 내 계정으로 간다. */
 function back() {
@@ -100,7 +101,7 @@ async function withdraw() {
   if (sending.value || !confirmed.value || !trips.value) return
   sending.value = true
   sent.value = true
-  failed.value = false
+  failure.value = null
   try {
     await call(api.DELETE('/me'))
   } catch (error) {
@@ -110,8 +111,10 @@ async function withdraw() {
       if (!(error instanceof ApiError)) throw error
       if (loggedOut) return goToLogin(route.fullPath)
       // 0은 연결이 끊긴 것, 502 이상은 앱이 아니라 중간 서버의 답이다.
-      if (error.status === 0 || error.status >= 502) lostAnswer = true
-      failed.value = true
+      const lost = error.status === 0 || error.status >= 502
+      if (lost) lostAnswer = true
+      else if (!lostAnswer) sent.value = false
+      failure.value = lost ? '탈퇴하지 못했어요. 잠시 뒤 다시 시도해 주세요.' : error.message
       await nextTick()
       actions.value?.querySelector<HTMLElement>('[data-withdraw]')?.focus()
       return
@@ -165,8 +168,8 @@ async function withdraw() {
         />
         되돌릴 수 없다는 것을 확인했어요
       </label>
-      <p v-if="failed" role="alert" class="mt-1.5 text-14 text-danger">
-        탈퇴하지 못했어요. 잠시 뒤 다시 시도해 주세요.
+      <p v-if="failure" role="alert" class="mt-1.5 text-14 text-danger">
+        {{ failure }}
       </p>
       <div ref="actions" class="mt-1.5 flex gap-2.5">
         <Button variant="secondary" class="flex-1" :disabled="sending" @click="back">취소</Button>
@@ -177,7 +180,7 @@ async function withdraw() {
           :disabled="!confirmed || !trips || sending"
           @click="withdraw"
         >
-          {{ sending ? '탈퇴하는 중…' : failed ? '다시 시도' : '탈퇴하기' }}
+          {{ sending ? '탈퇴하는 중…' : failure ? '다시 시도' : '탈퇴하기' }}
         </Button>
       </div>
     </footer>
