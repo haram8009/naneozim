@@ -412,8 +412,8 @@ Figma UXUI 파일에서 어떤 화면이 어디에 있는지와 작업 규칙만
 |---|---|---|
 | [`[확정]` 메뉴](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1399-7722) | 1399:7722 | 홈의 초대 옆 메뉴 → 내 계정, 내 여행, 방 설정, 멤버 관리, 서비스 안내 순 |
 | [`[확정]` 메뉴 · 멤버](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1399-7939) | 1399:7939 | 같은 다섯 항목. 방 정보와 멤버 관리는 멤버 화면으로 연결 |
-| [`[확정]` 내 계정](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1393-7169) | 1393:7169 | 프로필, 개인정보 처리방침, 로그아웃, 회색 회원 탈퇴. 앱에서는 프로필과 회원 탈퇴를 숨긴다(log 12/22). 회원 탈퇴는 [탈퇴 확인](#회원-탈퇴-417-1222-시안)으로 간다 |
-| [`[확정]` 내 여행](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1394-7190) | 1394:7190 | 진행 중인 여행('n일차'), 다가오는 여행('D-n'), 지난 여행('종료')을 홈의 여행 요약 카드로 표시. 아래에 고정한 '+ 새 여행방 만들기'. 방을 나가거나 내보내져 `/trips`로 오면 뒤로가 없다. 여기서 연 만들기 화면에는 뒤로가 있다(log 12/22) |
+| [`[확정]` 내 계정](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1393-7169) | 1393:7169 | 프로필, 개인정보 처리방침, 로그아웃, 회색 회원 탈퇴. 앱에서는 프로필과 회원 탈퇴를 숨긴다(log 12/22). 회원 탈퇴는 [탈퇴 확인](#회원-탈퇴-417-1222)으로 간다 |
+| [`[확정]` 내 여행](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1394-7190) | 1394:7190 | 진행 중인 여행('n일차'), 다가오는 여행('D-n'), 지난 여행('종료')을 홈의 여행 요약 카드로 표시. 아래에 고정한 '+ 새 여행방 만들기'. 방을 나가거나 내보내져 `/trips`로 오면 뒤로가 없고 머리글은 [내 계정이 있는 것](#회원-탈퇴-417-1222)을 쓴다. 여기서 연 만들기 화면에는 뒤로가 있다(log 12/22) |
 | [`[확정]` 방 정보 · 방장](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1399-7814) | 1399:7814 | 방 설정에서 진입. 여행명 우측 끝 연필 → 여행 정보 수정(1436:7606. Figma의 프로토타입 연결은 원본 468:6362에 남아 있다). 제목 아래 대표 이미지, 국내·국제 구분, 일정 |
 | [`[확정]` 방 정보 · 멤버](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1399-7864) | 1399:7864 | 조회만 가능. 두 역할 모두 멤버 정보와 방장 전용 문구 없음 |
 | [`[확정]` 여행 정보 수정](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1436-7606) | 1436:7606 | 방 정보의 연필로 연다. 468:6362를 복제해 받지 않는 '어떤 여행인가요?'를 뺐다. 목적지, 국내·국제, 날짜, '이미 만든 짐 목록은 그대로 유지돼요.', [저장]. 날짜 칸은 여행방 만들기의 `[확정]` 날짜 상태(1122:5601·1122:5947·1122:6069)와 같다 |
@@ -422,28 +422,33 @@ Figma UXUI 파일에서 어떤 화면이 어디에 있는지와 작업 규칙만
 | [`[확정]` 멤버 관리 · 멤버](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1397-8198) | 1397:8198 | 멤버 목록, 방 나가기 |
 | [`[확정]` 서비스 안내](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1397-8261) | 1397:8261 | BETA 소개, ‘메뉴로 돌아가기’ 버튼, 개인정보 처리방침 링크 |
 
-### 회원 탈퇴 (#417, 12/22 시안)
+### 회원 탈퇴 (#417, 12/22)
 
-작업 페이지 오른쪽 아래(x 10570, y 8100)의 `회원 탈퇴 (#417)` 섹션(1441:8183)에 있다. 정책은 [회원 탈퇴 정책](../plan/withdrawal.md)을 따르고, 두 버전 가운데 고를 것은 [결정 대기](../decisions/open.md)에 있다. 모두 확정 화면을 복제해 기존 컴포넌트로 만들었다.
+작업 페이지 오른쪽 아래(x 10570, y 8100)의 `회원 탈퇴 (#417)` 섹션(1441:8183)에 있다. 정책은 [회원 탈퇴 정책](../plan/withdrawal.md)을, 고른 이유는 [결정 기록](../decisions/log.md#2026-12-22)을 따른다. `[대기]` 두 장의 문구는 [결정 대기](../decisions/open.md)에 있다. 모두 확정 화면을 복제해 기존 컴포넌트로 만들었다.
 
 | 화면 | 노드 | 표시와 동작 |
 |---|---|---|
-| [`[대기]` 탈퇴 확인 · 여행 없음](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1441-8188) | 1441:8188 | 참여 중인 방이 없을 때. 계정과 의견을 지움, 나간 방의 지출, 직접 쓴 이름, 재가입 |
-| [`[대기]` 탈퇴 확인 · 일반](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1441-8233) | 1441:8233 | 내 계정의 '회원 탈퇴'로 연다. 나가는 방 수, 남는 지출, 직접 쓴 이름, 재가입을 줄로 나눠 보이고 아래에 '되돌릴 수 없다는 것을 확인했어요' 체크와 [취소] [탈퇴하기]. 체크하기 전에는 [탈퇴하기]가 잠긴다 |
-| [`[대기]` 탈퇴 확인 · 방장인 방](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1441-8281) | 1441:8281 | 일반에 '제주, 부산 여행방의 방장이 바뀌어요' 줄을 더한다 |
-| [`[대기]` 탈퇴 확인 · 닫히는 방](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1441-8332) | 1441:8332 | 일반에 '강릉 여행방이 닫혀요' 줄을 더한다 |
-| [`[대기]` 탈퇴 확인 · 체크함 · 부분](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1441-8431) | 1441:8431 | [탈퇴하기]가 danger로 켜진다 |
-| [`[대기]` 탈퇴 확인 · 처리 중 · 부분](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1441-8484) | 1441:8484 | 두 버튼이 잠기고 '탈퇴하는 중…' |
-| [`[대기]` 탈퇴 확인 · 실패 · 부분](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1441-8534) | 1441:8534 | 버튼 위에 '탈퇴하지 못했어요. 잠시 뒤 다시 시도해 주세요.', 체크는 그대로 두고 [다시 시도] |
-| [`[대기]` 탈퇴 확인 · 일반 · 시트](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1441-8538) | 1441:8538 | 다른 버전. 같은 내용을 내 계정 위 시트로 보인다 |
-| [`[대기]` 탈퇴 확인 · 방장과 닫히는 방 · 시트](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1441-8597) | 1441:8597 | 다른 버전에서 내용이 가장 긴 경우. 시트 높이 656px |
-| [`[대기]` 탈퇴 완료](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1441-8662) | 1441:8662 | '탈퇴했어요', 지운 것과 다른 기기에 남을 수 있는 내용, [처음으로] → 첫 방문 소개 |
-| [`[대기]` 탈퇴 완료 · 첫 방문 소개 토스트](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1441-8679) | 1441:8679 | 다른 버전. 바로 첫 방문 소개로 가고 토스트로 알린다 |
-| [`[대기]` 내 여행 · 여행 없음 · 머리글에 내 계정](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1441-8723) | 1441:8723 | `/trips`의 머리글 오른쪽에 '내 계정'. 제목은 왼쪽(경비 머리글과 같은 App bar). 여행이 있어도 같은 자리다 |
-| [`[대기]` 내 여행 · 여행 없음 · 목록 아래 내 계정](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1441-8758) | 1441:8758 | 다른 버전. 안내 아래에 메뉴와 같은 '내 계정' 줄 |
-| [`[대기]` 경비 · 탈퇴한 멤버 한 명 · 부분](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1441-8793) | 1441:8793 | 송금 줄과 결제자에 '탈퇴한 멤버'. '나감' 태그는 달지 않는다 |
-| [`[대기]` 경비 · 탈퇴한 멤버 두 명](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1441-8888) | 1441:8888 | 탈퇴한 순서로 1·2. 송금 줄, 결제자, 정산 자세히에서 같은 이름이다. 아바타 글자는 '탈', 색은 원래 멤버 색 |
-| [`[대기]` 경비 · 탈퇴한 멤버끼리 송금 · 부분](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1441-9126) | 1441:9126 | 두 이름과 금액이 한 줄(350px)에 375px로 넘쳐 금액을 아래 줄에 둔다 |
+| [`[확정]` 탈퇴 확인 · 여행 없음](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1441-8188) | 1441:8188 | 참여 중인 방이 없을 때. 계정과 의견을 지움, 나간 방의 지출, 직접 쓴 이름, 재가입 |
+| [`[확정]` 탈퇴 확인 · 일반](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1441-8233) | 1441:8233 | 내 계정의 '회원 탈퇴'로 연다. 나가는 방 수, 남는 지출, 직접 쓴 이름, 재가입을 줄로 나눠 보이고 아래에 '되돌릴 수 없다는 것을 확인했어요' 체크와 [취소] [탈퇴하기]. 체크하기 전에는 [탈퇴하기]가 잠긴다 |
+| [`[확정]` 탈퇴 확인 · 방장인 방](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1441-8281) | 1441:8281 | 일반에 '제주, 부산 여행방의 방장이 바뀌어요' 줄을 더한다 |
+| [`[확정]` 탈퇴 확인 · 닫히는 방](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1441-8332) | 1441:8332 | 일반에 '강릉 여행방이 닫혀요' 줄을 더한다 |
+| [`[확정]` 탈퇴 확인 · 체크함 · 부분](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1441-8431) | 1441:8431 | [탈퇴하기]가 danger로 켜진다 |
+| [`[확정]` 탈퇴 확인 · 처리 중 · 부분](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1441-8484) | 1441:8484 | 두 버튼이 잠기고 '탈퇴하는 중…' |
+| [`[확정]` 탈퇴 확인 · 실패 · 부분](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1441-8534) | 1441:8534 | 버튼 위에 '탈퇴하지 못했어요. 잠시 뒤 다시 시도해 주세요.', 체크는 그대로 두고 [다시 시도] |
+| [`[확정]` 탈퇴 확인 · 방장과 닫히는 방 · 360x640](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1447-9087) | 1447:9087 | 내용이 가장 긴 경우를 작은 화면에서 본 것. 아래 '작은 화면' 참고 |
+| [`[확정]` 탈퇴 완료](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1441-8662) | 1441:8662 | '탈퇴했어요', 지운 것과 다른 기기에 남을 수 있는 내용, [처음으로] → 첫 방문 소개 |
+| [`[확정]` 내 여행 · 여행 없음 · 머리글에 내 계정](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1441-8723) | 1441:8723 | `/trips`의 머리글 오른쪽에 '내 계정'. 제목은 왼쪽(경비 머리글과 같은 App bar). 여행이 있어도 같은 자리다 |
+| [`[확정]` 경비 · 탈퇴한 멤버 한 명 · 부분](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1441-8793) | 1441:8793 | 송금 줄과 결제자에 '탈퇴한 멤버'. '나감' 태그는 달지 않는다 |
+| [`[확정]` 경비 · 탈퇴한 멤버 두 명](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1441-8888) | 1441:8888 | 탈퇴한 순서로 1·2. 송금 줄, 결제자, 정산 자세히에서 같은 이름이다. 아바타 글자는 '탈', 색은 원래 멤버 색 |
+| [`[확정]` 경비 · 탈퇴한 멤버끼리 송금 · 부분](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1441-9126) | 1441:9126 | 두 이름과 금액이 한 줄(350px)에 375px로 넘쳐 금액을 아래 줄에 둔다 |
+| [`[확정]` 지출 상세 · 탈퇴한 멤버](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1447-9120) | 1447:9120 | 1122:9880 복제. 결제자와 나눌 사람 칩의 이름만 '탈퇴한 멤버'로 바꿨다. 칩은 글자만큼 넓어지고, 넘치면 다음 줄로 간다 |
+| [`[확정]` 공용 짐 수정 · 산 사람이 탈퇴 · 부분](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1447-9289) | 1447:9289 | 1122:7430 복제. '탈퇴한 멤버 님이 30,000원에 샀어요.' |
+| [`[대기]` 지출 상세 · 읽기 전용 · 등록한 사람이 탈퇴](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1447-9202) | 1447:9202 | 1122:9954 복제. 안내가 '탈퇴한 멤버 님이 등록한 지출이에요. 고치거나 지우려면 방장에게 말해 주세요.' |
+| [`[대기]` 공용 짐 수정 · 등록한 사람이 탈퇴 · 부분](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1447-9347) | 1447:9347 | 1122:7517 복제. 삭제 버튼 아래 안내가 '구매 지출이 있어서 이 짐은 지울 수 없어요. / 지우려면 방장에게 말해 주세요.' |
+
+**작은 화면 (360x640):** 가장 긴 내용(방장이고 닫히는 방도 있음, 여섯 줄)은 537px이고 보이는 자리는 440px라 97px을 스크롤한다. 내용만 스크롤하고, 체크와 [취소] [탈퇴하기]가 있는 아래 영역(156px)은 늘 보인다. 처음에는 마지막 줄 '다시 가입해도 이어지지 않아요'가 가려진다. 여행방 이름이 길거나 많으면 제목이 다음 줄로 간다. Figma에서 잰 값이고 휴대폰 브라우저에서는 확인하지 않았다.
+
+**고르지 않은 안:** [시트 · 일반](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1441-8538)(1441:8538), [시트 · 방장과 닫히는 방](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1441-8597)(1441:8597), [첫 방문 소개 토스트](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1441-8679)(1441:8679), [목록 아래 내 계정](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1441-8758)(1441:8758)은 `[미사용]`으로 보관 · 미사용 > 회원 탈퇴(1447:9086)에 옮겼다.
 
 ### 의견 보내기 (#342)
 
