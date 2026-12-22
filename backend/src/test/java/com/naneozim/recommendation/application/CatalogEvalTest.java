@@ -139,6 +139,24 @@ class CatalogEvalTest {
   }
 
   @Test
+  void 응답을_못_받은_건이_있으면_점수가_넘어도_다시_평가하기_전까지_통과가_아니다() {
+    List<Case> cases = List.of(BATTERY, SPRAY, GOLF);
+    Outcome spray = outcome(SPRAY, READY, List.of("데오드란트"));
+    Outcome golf = outcome(GOLF, NONE, List.of());
+    Report pass = run(outcome(BATTERY, READY, List.of("보조배터리")), spray, golf);
+
+    for (CatalogSuggestionStatus status : List.of(OFF, FAILED, MATCHED)) {
+      Report broken = run(outcome(BATTERY, status, List.of()), spray, golf);
+      assertThat(CatalogEval.score(cases, broken.outcomes()).passes()).as("점수는 넘는다").isTrue();
+
+      List<Report> runs = List.of(pass, broken, pass);
+      assertThat(CatalogEval.passes(cases, runs)).as(status.name()).isFalse();
+      assertThat(CatalogEval.resultSection(cases, runs))
+          .contains("| 판정 | 다시 평가 필요 (OFF·FAILED·MATCHED 1건) |");
+    }
+  }
+
+  @Test
   void 결과_절은_회차별_채점과_건별_후보_토큰_1회_비용을_적는다() {
     List<Report> runs =
         List.of(
@@ -158,7 +176,7 @@ class CatalogEvalTest {
         .contains("| 돌린 횟수 | 3번 (3번 모두 기준을 넘어야 통과) |")
         .contains("| 정답 있는 이름 | 1 / 1 · 1 / 1 · 0 / 1 |")
         .contains("| 정답 없는 이름 | 0 / 1 · 1 / 1 · 1 / 1 |")
-        .contains("| 판정 | 기준 미달 |")
+        .contains("| 판정 | 다시 평가 필요 (OFF·FAILED·MATCHED 1건) |")
         .contains("| 모델 호출 | 6번 |")
         // 시간 제한에 걸린 호출은 호출 수에 넣고 토큰 평균에서는 뺀다
         .contains("| 요청 토큰(응답 온 호출 평균) | 입력 900, 출력 10 |")

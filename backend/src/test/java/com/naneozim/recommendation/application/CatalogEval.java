@@ -142,9 +142,30 @@ final class CatalogEval {
     return JSON.readValue(json, new TypeReference<List<Report>>() {});
   }
 
-  /** {@link #RUNS}번을 다 돌렸고 회차마다 기준을 넘었다. */
+  /** {@link #RUNS}번을 다 돌렸고, 응답을 못 받은 건이 없고, 회차마다 기준을 넘었다. */
   static boolean passes(List<Case> cases, List<Report> runs) {
-    return runs.size() == RUNS && runs.stream().allMatch(r -> score(cases, r.outcomes()).passes());
+    return runs.size() == RUNS
+        && unanswered(runs) == 0
+        && runs.stream().allMatch(r -> score(cases, r.outcomes()).passes());
+  }
+
+  /** OFF·FAILED·MATCHED인 건수. 있으면 원인을 확인하고 다시 평가하기 전까지 통과로 보지 않는다(문서 '채점' 절). */
+  private static long unanswered(List<Report> runs) {
+    return runs.stream()
+        .flatMap(r -> r.outcomes().stream())
+        .filter(
+            o ->
+                o.status() != CatalogSuggestionStatus.READY
+                    && o.status() != CatalogSuggestionStatus.NONE)
+        .count();
+  }
+
+  private static String verdict(List<Case> cases, List<Report> runs) {
+    long unanswered = unanswered(runs);
+    if (unanswered > 0) {
+      return "다시 평가 필요 (OFF·FAILED·MATCHED %d건)".formatted(unanswered);
+    }
+    return passes(cases, runs) ? "통과" : "기준 미달";
   }
 
   static String resultSection(List<Case> cases, List<Report> runs) {
@@ -178,7 +199,7 @@ final class CatalogEval {
             scores.stream()
                 .map(x -> x.empty() + " / " + x.emptyTotal())
                 .collect(Collectors.joining(" · "))));
-    md.append(row("판정", passes(cases, runs) ? "통과" : "기준 미달"));
+    md.append(row("판정", verdict(cases, runs)));
     md.append(row("모델 호출", called.size() + "번"));
     md.append(
         row("요청 토큰(응답 온 호출 평균)", "입력 %d, 출력 %d".formatted(Math.round(avgIn), Math.round(avgOut))));
