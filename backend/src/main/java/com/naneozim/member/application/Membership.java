@@ -7,6 +7,7 @@ import com.naneozim.trip.domain.TripPublicId;
 import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
+import java.util.stream.Stream;
 import org.springframework.stereotype.Service;
 
 /** 경로의 여행방에서 부른 사람이 멤버인지 확인한다(api.md 공통 멤버 확인). */
@@ -48,15 +49,17 @@ public class Membership {
   }
 
   /**
-   * 지출에 넣을 멤버 중 나가지 않은 멤버의 행을 커밋할 때까지 FOR SHARE로 잠근다(#281). 나간 멤버는 건너뛰고, 판정은 잠근 뒤 {@link
-   * #isActiveMember}로 한다. 잠금 순서 trip → member → item → expense에 맞춰 짐·지출 행보다 먼저 부른다. 여러 지출이 같은 멤버들을
-   * 잠가도 ID 순서라 서로 기다리지 않는다. 쿼리는 한 번이다.
+   * 지출을 쓰는 사람(#473)과 지출에 넣을 멤버(#281) 중 나가지 않은 멤버의 행을 커밋할 때까지 FOR SHARE로 잠그고, 쓰는 사람이 아직 나가지 않았는지
+   * 돌려준다. 넣을 멤버 중 나간 멤버는 건너뛰고, 판정은 잠근 뒤 {@link #isActiveMember}로 한다. 잠금 순서 trip → member → item →
+   * expense에 맞춰 짐·지출 행보다 먼저 부른다. 여러 지출이 같은 멤버들을 잠가도 ID 순서라 서로 기다리지 않는다. 쿼리는 한 번이다.
    */
-  public void lockActiveMembers(long tripId, Collection<Long> memberIds) {
-    List<Long> ids = memberIds.stream().filter(Objects::nonNull).distinct().toList();
-    if (!ids.isEmpty()) {
-      members.lockActiveAll(tripId, ids);
-    }
+  public boolean lockWriterAndMembers(long tripId, long writer, Collection<Long> memberIds) {
+    List<Long> ids =
+        Stream.concat(Stream.of(writer), memberIds.stream())
+            .filter(Objects::nonNull)
+            .distinct()
+            .toList();
+    return members.lockActiveAll(tripId, ids).contains(writer);
   }
 
   public boolean isActiveMember(long memberId, long tripId) {
