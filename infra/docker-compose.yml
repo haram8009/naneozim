@@ -51,6 +51,8 @@ services:
       PACKING_MODEL: ${PACKING_MODEL:-}
       # 이름 매칭만 끌 때 false(기본 true). 여행지 추천은 그대로다
       CATALOG_SUGGESTIONS_ENABLED: ${CATALOG_SUGGESTIONS_ENABLED:-true}
+      # 보관 기간이 지난 기록 정리 시각(KST). 멈추려면 -
+      RETENTION_CRON: ${RETENTION_CRON:-0 30 4 * * *}
       # Nginx 뒤에서 X-Forwarded-* 를 믿는다(https 주소로 리다이렉트)
       SERVER_FORWARD_HEADERS_STRATEGY: native
     healthcheck:
