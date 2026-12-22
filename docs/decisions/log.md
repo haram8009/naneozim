@@ -513,6 +513,7 @@ naneozim에서 정한 것을 날짜순으로 모은 곳이다. **제품·화면 
 | 베타의 나이 제한 (#335) | 지금은 만 14세 이상 제한을 두지 않고 처리방침 문안에서도 뺀다. 만 14세 미만의 개인정보를 처리하려면 법정대리인의 동의가 필요하므로, 모집한 참여자 밖으로 공개할 때 다시 본다 | [처리 안내](../plan/privacy-beta.md), [결정 대기](open.md) |
 | AI 외부 처리 안내의 기준 (#335) | SSAFY GMS의 보관 기간·국가·연락처는 따로 확인하지 않는다. 나중에 OpenAI 직접 호출로 바꾸고 처리방침 문안도 그 기준으로 적는다. 바꾸는 시점은 정하지 않았다 | [처리 안내](../plan/privacy-beta.md), [결정 대기](open.md) |
 | 여행방 실제·모의 분류 (#338 W2) | `createTrip`의 선택 필드 `betaCohort`(`REAL`·`DEMO`)로 받고, 생략하면 `REAL`이다. 만들 때만 정하고 바꾸지 않는다. 이 변경 전에 만든 방은 미분류(null)로 두고 집계에서 뺀다. 초대 참여자는 방의 분류를 따르고, 분류는 멤버 권한과 관계없다. 홈 등 조회 응답에는 보내지 않는다. 이유: 집계는 서버·DB에서 하므로 화면이 알 필요가 없다 | `backend/openapi.yaml` `CreateTripRequest`, [API](../plan/api.md) `POST /trips`, [데이터 모델](../plan/data-model.md) trip, GLOSSARY 베타 분류, GitHub #338 |
+| 의견 접수 API (#341 W4) | `POST /feedback`, 로그인 필요. 헤더 `Idempotency-Key`(UUID)와 `{ category, text, screen, version }` → 201 `{ id }`. 같은 사용자가 같은 키로 다시 보내면 입력을 다시 검사하지 않고 처음 저장한 의견을 200으로 준다(지출과 같은 방식). 키는 사용자마다 따로다. category는 `BUG`·`INCONVENIENCE`·`SUGGESTION`·`PRAISE`(오류·불편·제안·긍정), text는 앞뒤 공백을 지운 1~1000자, screen 1~100자·version 1~40자는 자유 문자열이다. 사용자당 횟수는 제한하지 않는다(베타가 소수라 스팸은 운영자가 본다). 저장할 때 시트 전송 상태는 `PENDING`이고 보내는 것은 #350이다. 글은 로그에 남기지 않는다. 계정이 지워지면 그 사람의 의견도 함께 지운다 | `backend/openapi.yaml` `createFeedback`, [API](../plan/api.md), [데이터 모델](../plan/data-model.md) feedback, GitHub #341 |
 
 ## 기술 결정 (ADR)
 
