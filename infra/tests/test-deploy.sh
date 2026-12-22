@@ -27,6 +27,7 @@ case "$*" in
   "ps "*) # backend 컨테이너. -a가 없으면 켜진 것만
     [[ -e "$BOX/log" ]] || exit 0
     [[ "$*" == "ps -a"* || ! -e "$BOX/stopped" ]] && echo old || true ;;
+  "compose logs"*) printf 'backend | 켜지 못한 이유\nbackend | Withdrawal : 회원 탈퇴 userId=77\n' ;;
   logs*)
     [[ ! ${FAIL_LOGS:-} ]] || exit 1
     [[ ! ${FAIL_LOGS_STOPPED:-} || ! -e "$BOX/stopped" ]] || exit 1
@@ -85,7 +86,10 @@ grep -Fq 'candidate-ok' "$root/docker-compose.override.yml"
 printf 'bad\n' > "$incoming/nginx/default.conf"
 if INVALID_CONFIG=1 run_deploy backend ghcr.io/example/backend:candidate-invalid; then exit 1; fi
 [[ $(cat "$root/nginx/default.conf") == new ]]
-if FAIL_BACKEND=1 run_deploy backend ghcr.io/example/backend:candidate-fail; then exit 1; fi
+if FAIL_BACKEND=1 run_deploy backend ghcr.io/example/backend:candidate-fail 2> "$work/failed"; then exit 1; fi
+# 저장소가 공개라 배포 로그도 공개다. 실패한 이유는 보이고 탈퇴한 계정 번호는 보이지 않는다 (#483)
+grep -Fq '켜지 못한 이유' "$work/failed"
+if grep -Fq 'userId=' "$work/failed"; then exit 1; fi
 grep -Fq 'candidate-good' "$root/docker-compose.override.yml"
 [[ $(cat "$root/nginx/default.conf") == new ]]
 if FAIL_PUBLIC=1 run_deploy backend ghcr.io/example/backend:candidate-public; then exit 1; fi

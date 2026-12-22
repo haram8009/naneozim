@@ -128,7 +128,8 @@ finish() {
     applying=0
   fi
   if (( applying && status )); then
-    docker compose logs --tail 80 "$service" nginx >&2 || true
+    # 배포 로그는 공개된다. 탈퇴한 계정 번호는 빼고 보인다(#483)
+    docker compose logs --tail 80 "$service" nginx | sed '/회원 탈퇴 userId=/d' >&2 || true
     if apply_snapshot "$last_good" "$service"; then
       rm -- "$state/pending"
       printf 'Deployment failed. Restored and verified %s\n' "${last_good##*/}" >&2
