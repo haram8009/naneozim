@@ -144,6 +144,12 @@ export function createAppRouter(history: RouterHistory) {
         component: () => import('@/pages/TripInfoView.vue'),
       },
       {
+        path: `${TRIP}/menu/info/edit`,
+        name: 'trip-edit',
+        meta: { title: '여행 정보 수정' },
+        component: () => import('@/pages/TripEditView.vue'),
+      },
+      {
         path: `${TRIP}/menu/members`,
         name: 'member-manage',
         meta: { title: '멤버 관리' },

@@ -19,9 +19,9 @@ import AppIcon from '@/components/atoms/app-icon/AppIcon.vue'
  * 여행방 만들기의 '언제 가나요?'(Figma Date range field, 1122:5542 · 5601 · 5824 · 5947 · 5778 · 5800).
  * 카드를 누르면 달력이 펼쳐지고, 출발 → 종료를 차례로 누르면 닫힌다. 같은 날을 두 번 누르면 당일치기,
  * 종료를 고르다 출발보다 앞선 날을 누르면 출발을 다시 고른다(log '날짜 선택' v2, 프로토타입 date-picker).
- * 오늘보다 앞선 날은 누를 수 없다. 다 고르기 전에 닫으면 전에 넣은 날짜로 돌아간다.
+ * 오늘보다 앞선 날은 누를 수 없다. `departed`(이미 출발한 여행의 지금 출발일)만 다시 고를 수 있다(#432). 다 고르기 전에 닫으면 전에 넣은 날짜로 돌아간다.
  */
-const props = defineProps<{ today: string; error?: string }>()
+const props = defineProps<{ today: string; error?: string; departed?: string }>()
 const startDate = defineModel<string | null>('startDate', { required: true })
 const endDate = defineModel<string | null>('endDate', { required: true })
 
@@ -64,7 +64,8 @@ const sides = computed(() =>
 )
 
 const cells = computed(() => monthCells(month.value))
-const atFirstMonth = computed(() => month.value <= monthOf(props.today))
+const firstMonth = computed(() => monthOf(props.departed ?? props.today))
+const atFirstMonth = computed(() => month.value <= firstMonth.value)
 
 function show() {
   open.value = true
@@ -72,7 +73,7 @@ function show() {
   draftStart.value = startDate.value
   draftEnd.value = endDate.value
   const startMonth = monthOf(startDate.value ?? props.today)
-  month.value = startMonth > monthOf(props.today) ? startMonth : monthOf(props.today)
+  month.value = startMonth > firstMonth.value ? startMonth : firstMonth.value
   announcement.value = '출발일을 골라 주세요'
 }
 
@@ -235,7 +236,7 @@ onBeforeUnmount(() => {
               :aria-label="cellLabel(date)"
               :aria-pressed="picked(date)"
               :data-red="isRedDay(date) || undefined"
-              :disabled="date < today"
+              :disabled="date < today && date !== departed"
               class="relative flex h-11 items-center justify-center text-16 font-medium disabled:opacity-40"
               :class="
                 picked(date)

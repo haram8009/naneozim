@@ -13,12 +13,11 @@ import { useRoute, useRouter } from 'vue-router'
 import { api, ApiError, call } from '@/api/client'
 import type { components } from '@/api/schema'
 import { Field, FieldInput, FieldLabel } from '@/components/molecules/field'
-import { Segment, SegmentOption } from '@/components/molecules/segment'
-import DateRangeField from '@/components/molecules/date-range-field/DateRangeField.vue'
 import { useTripErrorHandler } from '@/composables/useTripErrorHandler'
 import { todayInSeoul } from '@/utils/calendar'
 import { endDemo, inDemo } from '@/utils/betaDemo'
 import { Button } from '@/components/atoms/button'
+import TripInfoFields from '@/components/organisms/trip-info-fields/TripInfoFields.vue'
 import PageHeader from '@/components/molecules/page-header/PageHeader.vue'
 import InitialItemList, {
   type InitialItemSection,
@@ -51,10 +50,6 @@ const id = useId()
 const NAME_MAX = 10
 const DRAFT_KEY = 'naneozim:trip-create-draft'
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
-const routes: { value: Route; label: string }[] = [
-  { value: 'DOMESTIC', label: '국내' },
-  { value: 'INTERNATIONAL', label: '국제' },
-]
 
 function readDraft(): TripDraft | null {
   try {
@@ -375,34 +370,14 @@ async function create(catalogItemIds: number[] | null) {
       <h1 class="text-20 font-bold text-ink">새 여행방</h1>
     </header>
     <main class="flex flex-1 flex-col gap-6 px-5 pt-2">
-      <Field>
-        <FieldLabel>어디로 가나요?</FieldLabel>
-        <FieldInput
-          v-model="form.destination"
-          maxlength="20"
-          autocomplete="off"
-          placeholder="예: 도쿄, 제주"
-        />
-      </Field>
-
-      <div class="flex flex-col gap-2">
-        <Segment
-          v-model="form.route"
-          legend="국내와 국제 중 어디인가요?"
-          :aria-describedby="`${id}-route-hint`"
-        >
-          <SegmentOption v-for="option in routes" :key="option.value" :value="option.value">
-            {{ option.label }}
-          </SegmentOption>
-        </Segment>
-        <p :id="`${id}-route-hint`" class="text-14 text-muted">짐 목록과 반입 기준이 달라져요.</p>
-      </div>
-
-      <DateRangeField
+      <TripInfoFields
+        v-model:destination="form.destination"
+        v-model:route="form.route"
         v-model:start-date="form.startDate"
         v-model:end-date="form.endDate"
         :today="today"
-        :error="pastStart ? '출발일은 오늘이나 이후여야 해요' : undefined"
+        route-hint="짐 목록과 반입 기준이 달라져요."
+        :date-error="pastStart ? '출발일은 오늘이나 이후여야 해요' : undefined"
       />
 
       <Field>
