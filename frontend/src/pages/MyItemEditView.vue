@@ -45,7 +45,7 @@ const confirmingDelete = ref(false)
 const checkingName = ref(false)
 const sheetOpen = computed(() => confirmingDelete.value || checkingName.value)
 const deleteButton = useTemplateRef('delete-button')
-const { estimatedG, estimated, notice, chosen, nameCheck, choose, catalogOff } =
+const { estimatedG, estimated, notice, chosen, nameCheck, choose, catalogItemId, catalogOff } =
   useItemFormCarriage(tripId, form, {
     excludeItemId: () => item.value?.id,
     fillEmpty: () => item.value?.weightEstimated === true,
@@ -101,6 +101,8 @@ const changes = computed<Omit<UpdateItemRequest, 'version'>>(() => {
     ...(location !== before.location && location !== null && { location }),
     ...(before.category === 'PERSONAL' &&
       visible.value !== (before.visible ?? false) && { visible: visible.value }),
+    // 이름 확인에서 고른 품목. 서버가 이름으로 다시 찾지 않고 이 품목으로 정한다(log 12/22 N05).
+    ...(catalogItemId.value !== undefined && { catalogItemId: catalogItemId.value }),
   }
 })
 

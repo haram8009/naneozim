@@ -453,7 +453,7 @@ describe('내 짐 추가 · 이름 확인', () => {
     expect(sent).toHaveLength(0)
   })
 
-  it('NT105 찾아보기로 동의하면 후보를 보이고, 고르면 그 품목으로 위탁 금지를 보이되 이름은 그대로 둔다', async () => {
+  it('NT105 찾아보기로 동의하면 후보를 보이고, 고르면 그 품목으로 위탁 금지를 보이되 이름은 그대로 두고 그 품목으로 저장한다', async () => {
     const sent = captureSuggest()
     const queries = capturePreview()
     const bodies = capturePost()
@@ -468,8 +468,9 @@ describe('내 짐 추가 · 이름 확인', () => {
     expect(wrapper.text()).toContain('보조배터리로 확인했어요')
     expect(queries[queries.length - 1]).toMatchObject({ name: '보조배터리' })
     expect(field(wrapper, '무엇을 챙기나요?').element.value).toBe('배터리')
-    // 고른 품목은 판정에만 쓰고 무게 칸은 그대로 둔다(log 12/22). 저장 결과와 같게 보인다.
-    expect(field(wrapper, '무게 (1개) kg').element.value).toBe('')
+    // 고른 품목의 예상 무게를 '예상'으로 채우고, 무게는 보내지 않아 서버가 그 품목의 무게로 저장한다(log 12/22 N05).
+    await vi.waitFor(() => expect(field(wrapper, '무게 (1개) kg').element.value).toBe('0.2'))
+    expect(wrapper.text()).toContain('예상')
     expect(document.activeElement?.textContent?.trim()).toBe('바꾸기')
     await press(wrapper, '추가')
     expect(bodies[0]).toEqual({
@@ -477,11 +478,13 @@ describe('내 짐 추가 · 이름 확인', () => {
       name: '배터리',
       quantity: 1,
       location: 'CHECKED',
+      catalogItemId: 2301,
     })
   })
 
-  it('NT105 바꾸기를 누르면 후보 시트로 돌아가고 이름 바꾸기에 동의하면 이름을 바꾼다', async () => {
+  it('NT105 바꾸기를 누르면 후보 시트로 돌아가고 이름 바꾸기에 동의하면 이름을 바꾸고 그 품목으로 저장한다', async () => {
     captureSuggest()
+    const bodies = capturePost()
     const { wrapper } = await open()
     await unmatched(wrapper, '배터리')
     await press(wrapper, '비슷한 품목 찾기')
@@ -498,6 +501,34 @@ describe('내 짐 추가 · 이름 확인', () => {
     expect(document.activeElement).toBe(field(wrapper, '무엇을 챙기나요?').element)
     await vi.waitFor(() => expect(notice(wrapper).text()).toContain('위탁 수하물에 넣을 수 없어요'))
     expect(wrapper.text()).not.toContain('확인 필요')
+    await press(wrapper, '추가')
+    expect(bodies[0]).toEqual({
+      category: 'PERSONAL',
+      name: '보조배터리',
+      quantity: 1,
+      location: 'CHECKED',
+      catalogItemId: 2301,
+    })
+  })
+
+  it('고른 뒤 이름을 다른 이름으로 고치면 고른 품목 없이 이름으로 저장한다', async () => {
+    captureSuggest()
+    const bodies = capturePost()
+    const { wrapper } = await open()
+    await unmatched(wrapper, '배터리')
+    await press(wrapper, '비슷한 품목 찾기')
+    await press(wrapper, '찾아보기')
+    await press(wrapper, '이 품목으로 확인')
+    await vi.waitFor(() => expect(wrapper.text()).toContain('보조배터리로 확인했어요'))
+    await field(wrapper, '무엇을 챙기나요?').setValue('배터리팩')
+    await vi.waitFor(() => expect(wrapper.text()).toContain('확인 필요'))
+    await press(wrapper, '추가')
+    expect(bodies[0]).toEqual({
+      category: 'PERSONAL',
+      name: '배터리팩',
+      quantity: 1,
+      location: 'CHECKED',
+    })
   })
 
   it('NT105 동의를 기억해 안내 없이 찾고, 숫자가 있는 이름은 이름 바꾸기를 묻지 않는다', async () => {

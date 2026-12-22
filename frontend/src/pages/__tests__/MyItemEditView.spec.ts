@@ -562,7 +562,7 @@ describe('내 짐 수정 · 예상 무게와 반입 안내', () => {
     expect(bodies).toEqual([{ version: 0, quantity: 2 }])
   })
 
-  it('NT105 사전에 없는 이름으로 고치면 고른 품목으로 미리 보고 이름은 그대로 저장한다', async () => {
+  it('NT105 사전에 없는 이름으로 고치면 고른 품목으로 미리 보고 이름은 그대로 두고 그 품목으로 저장한다', async () => {
     localStorage.setItem(CONSENT_KEY, '1')
     const queries = capturePreview()
     const bodies = capturePatch()
@@ -581,7 +581,7 @@ describe('내 짐 수정 · 예상 무게와 반입 안내', () => {
     )
     await button(wrapper, '저장').trigger('click')
     await flushPromises()
-    expect(bodies[0]).toMatchObject({ name: '배터리' })
+    expect(bodies[0]).toMatchObject({ name: '배터리', catalogItemId: 2301 })
     expect(bodies[0]).not.toHaveProperty('weightG')
   })
 
