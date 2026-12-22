@@ -64,6 +64,18 @@ class RequestEnumNumberApiTest {
   }
 
   @Test
+  void 초기_짐_추천을_부를_때_경로에_숫자를_보내면_400이다() throws Exception {
+    for (String route : new String[] {"1", "\"0\""}) {
+      String body =
+          """
+          {"destination":"오사카","route":%s,"startDate":"%s","endDate":"%s"}
+          """
+              .formatted(route, TODAY, TODAY);
+      invalid(send(post("/packing-suggestions"), KAKAO_IDS.incrementAndGet(), body));
+    }
+  }
+
+  @Test
   void 짐을_추가할_때_분류나_위치에_숫자를_보내면_400이고_짐이_생기지_않는다() throws Exception {
     for (String body :
         new String[] {
