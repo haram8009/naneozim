@@ -776,7 +776,7 @@ describe('여행방 만들기 · 모의 시작 경로 (#339)', () => {
     expect(bodies[0]!.betaCohort).toBe('DEMO')
   })
 
-  it('모의로 시작해 로그인을 취소하면 모의 선택을 비우고 입력은 남긴 채 일반 방으로 만든다', async () => {
+  it('모의로 시작해 카카오 로그인이 실패해도(?loginError) 입력과 모의 선택을 남겨 DEMO로 만든다', async () => {
     captureSuggestions(loginRequired)
     const { w } = await open('/beta/demo')
     await fill(w)
@@ -786,7 +786,6 @@ describe('여행방 만들기 · 모의 시작 경로 (#339)', () => {
     server.use(http.get('*/api/me', loginRequired))
     const { router, w: back } = await open('/?loginError')
     await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('trip-create'))
-    expect(window.sessionStorage.getItem(DEMO_KEY)).toBeNull()
     expect(input(back, '어디로 가나요?').element.value).toBe('  도쿄 ')
 
     captureSuggestions(() => HttpResponse.json(mockPackingSuggestion))
@@ -794,6 +793,12 @@ describe('여행방 만들기 · 모의 시작 경로 (#339)', () => {
     await submit(back).trigger('click')
     await createFromPicker(back, router)
 
-    expect(bodies[0]).not.toHaveProperty('betaCohort')
+    expect(bodies[0]!.betaCohort).toBe('DEMO')
+  })
+
+  it('이미 로그인해 마지막 방이 있어도 /beta/demo는 그 방이 아니라 만들기로 간다', async () => {
+    const { router } = await open('/beta/demo')
+
+    expect(router.currentRoute.value.name).toBe('trip-create')
   })
 })
