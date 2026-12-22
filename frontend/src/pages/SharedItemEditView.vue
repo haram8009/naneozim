@@ -79,6 +79,8 @@ const deleteLocked = computed(() => !!purchase.value && !purchase.value.canDelet
 const showLockedReason = computed(() => deleteLocked.value && !registrantLoading.value)
 /** 구매 지출을 등록한 사람의 이름. 불러오기 전이나 못 불렀으면 null. */
 const registrantName = ref<string | null>(null)
+/** 등록한 사람이 탈퇴했는지. 말할 수 없으니 방장만 안내한다(Figma 1447:9347). */
+const registrantWithdrawn = ref(false)
 /** 등록한 사람을 불러오는 중. 그동안은 이름 없는 문장을 보였다 바꾸지 않게 안내를 비우고 삭제를 잠근다. */
 const registrantLoading = ref(false)
 
@@ -86,6 +88,7 @@ watch(
   () => purchase.value?.expenseId,
   async (expenseId) => {
     registrantName.value = null
+    registrantWithdrawn.value = false
     registrantLoading.value = expenseId !== undefined
     if (expenseId === undefined) return
     try {
@@ -95,8 +98,18 @@ watch(
         }),
       )
       if (!isCurrent() || purchase.value?.expenseId !== expenseId) return
-      registrantName.value =
-        home.value?.members.find((m) => m.memberId === expense.registeredByMemberId)?.name ?? null
+      const id = expense.registeredByMemberId
+      const name = home.value?.members.find((m) => m.memberId === id)?.name ?? null
+      if (name === null) {
+        // 홈에는 나가지 않은 멤버만 있다. 탈퇴했는지는 경비의 멤버로 안다. 거기에도 없으면(등록만 하고 방을 떠남)
+        // 나갔는지 탈퇴했는지 알 수 없어, 언제나 맞는 방장만 안내한다.
+        const { members } = await call(
+          api.GET('/trips/{tripId}/expenses', { params: { path: { tripId: target.tripId } } }),
+        )
+        if (!isCurrent() || purchase.value?.expenseId !== expenseId) return
+        registrantWithdrawn.value = members.find((m) => m.memberId === id)?.withdrawn ?? true
+      }
+      registrantName.value = name
     } catch (error) {
       // 지출이 없거나 서버가 답하지 못하면 이름 없이 '등록한 사람'으로 알린다(log 12/14).
       // 로그인 끊김 같은 다른 오류는 공통 처리로 넘긴다.
@@ -380,7 +393,8 @@ const deleteBody = computed(() => {
 /** 지울 수 없는 멤버에게 보이는 이유(Figma 1122:7517). */
 const deleteLockedReason = computed(() => {
   const who = registrantName.value ? `${registrantName.value} 님` : '등록한 사람'
-  return ['구매 지출이 있어서 이 짐은 지울 수 없어요.', `지우려면 ${who}이나 방장에게 말해 주세요.`]
+  const to = registrantWithdrawn.value ? '방장' : `${who}이나 방장`
+  return ['구매 지출이 있어서 이 짐은 지울 수 없어요.', `지우려면 ${to}에게 말해 주세요.`]
 })
 const deleteLockedId = useId()
 </script>

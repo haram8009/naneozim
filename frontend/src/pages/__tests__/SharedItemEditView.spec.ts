@@ -8,7 +8,7 @@ import App from '@/App.vue'
 import type { components } from '@/api/schema'
 import { PREVIEW_DELAY_MS } from '@/composables/useCarriagePreview'
 import { createAppRouter } from '@/router'
-import { mockTripHome } from '@/mocks/handlers'
+import { mockExpenses, mockTripHome } from '@/mocks/handlers'
 import { server } from '@/mocks/server'
 import { goToLogin } from '@/router/goToLogin'
 
@@ -595,6 +595,48 @@ describe('공용 짐 수정 · 구매 지출 있음', () => {
     const reason = wrapper.get(`#${remove.attributes('aria-describedby')}`)
     expect(reason.text()).toContain('구매 지출이 있어서 이 짐은 지울 수 없어요.')
     expect(reason.text()).toContain('지우려면 하람 님이나 방장에게 말해 주세요.')
+  })
+
+  it.each([
+    ['탈퇴한 멤버', '탈퇴한 멤버가 30,000원에 샀어요.'],
+    ['탈퇴한 멤버 1', '탈퇴한 멤버 1이 30,000원에 샀어요.'],
+    ['탈퇴한 멤버 2', '탈퇴한 멤버 2가 30,000원에 샀어요.'],
+  ])("산 사람이 '%s'면 '님'과 '나감' 없이 알린다", async (payerName, sentence) => {
+    purchased(false, registeredBy(2), () => ({
+      purchaseExpense: {
+        expenseId: 9,
+        payerName,
+        payerLeft: true,
+        payerWithdrawn: true,
+        amountWon: 30000,
+        canDelete: false,
+      },
+    }))
+    const { wrapper } = await open()
+    expect(wrapper.text().replace(/\s+/g, ' ')).toContain(sentence)
+    expect(wrapper.text()).not.toContain('나감')
+  })
+
+  it.each([
+    ['탈퇴했으면 방장에게만', { left: true, withdrawn: true }, '지우려면 방장에게 말해 주세요.'],
+    [
+      '나갔으면 등록한 사람이나 방장에게',
+      { left: true, withdrawn: false },
+      '지우려면 등록한 사람이나 방장에게 말해 주세요.',
+    ],
+  ])('등록한 사람이 %s 말하라고 안내한다', async (_name, state, sentence) => {
+    purchased(false, registeredBy(9))
+    const base = mockExpenses()
+    server.use(
+      http.get('*/api/trips/:tripId/expenses', () =>
+        HttpResponse.json({
+          ...base,
+          members: [...base.members, { memberId: 9, name: '옛 멤버', ...state }],
+        } satisfies components['schemas']['ExpenseListResponse']),
+      ),
+    )
+    const { wrapper } = await open()
+    await vi.waitFor(() => expect(wrapper.text()).toContain(sentence))
   })
 
   it('등록한 사람을 불러오지 못하면 이름 없이 알린다', async () => {

@@ -19,23 +19,32 @@ export type SettlementPeople = readonly (Pick<
   components['schemas']['ExpenseMember'],
   'memberId' | 'name'
 > &
-  Partial<Pick<components['schemas']['ExpenseMember'], 'left'>>)[]
+  Partial<Pick<components['schemas']['ExpenseMember'], 'left' | 'withdrawn'>>)[]
 
 /** 멤버 색 member-6(회색). 나간 멤버와 목록에 없는 멤버에 쓴다. */
 const LEFT_COLOR_INDEX = 5
 
 /**
- * 정산의 `memberId`를 이름, 멤버 색 번호, 나갔는지로.
+ * 정산의 `memberId`를 이름, 멤버 색 번호, '나감'을 달지(`left`), 탈퇴했는지로.
  * 색은 홈처럼 나가지 않은 멤버의 순서로 정해 화면마다 같은 사람이 같은 색이다(MemberAvatar).
  * 나간 멤버는 회색이고 이름 옆에 '나감'을 단다(S22). 목록에 없으면 '나간 멤버'로 보인다(GLOSSARY).
+ * 탈퇴한 멤버는 이름이 이미 '탈퇴한 멤버'라 '나감'을 달지 않는다. 글자가 모두 '탈'이라 색으로 구분되게
+ * 남은 멤버 다음 색을 차례로 쓴다(log 12/23 '탈퇴한 멤버의 색').
  */
 export function personOf(
   members: SettlementPeople,
   memberId: number,
-): { name: string; colorIndex: number; left: boolean } {
+): { name: string; colorIndex: number; left: boolean; withdrawn: boolean } {
   const member = members.find((m) => m.memberId === memberId)
-  if (!member) return { name: '나간 멤버', colorIndex: LEFT_COLOR_INDEX, left: false }
-  if (member.left) return { name: member.name, colorIndex: LEFT_COLOR_INDEX, left: true }
-  const colorIndex = members.filter((m) => !m.left).indexOf(member)
-  return { name: member.name, colorIndex, left: false }
+  if (!member) {
+    return { name: '나간 멤버', colorIndex: LEFT_COLOR_INDEX, left: false, withdrawn: false }
+  }
+  const { name } = member
+  const active = members.filter((m) => !m.left)
+  if (member.withdrawn) {
+    const colorIndex = active.length + members.filter((m) => m.withdrawn).indexOf(member)
+    return { name, colorIndex, left: false, withdrawn: true }
+  }
+  if (member.left) return { name, colorIndex: LEFT_COLOR_INDEX, left: true, withdrawn: false }
+  return { name, colorIndex: active.indexOf(member), left: false, withdrawn: false }
 }

@@ -4,6 +4,7 @@ import type { components } from '@/api/schema'
 import { Button } from '@/components/atoms/button'
 import { Sheet, SheetFooter, SheetTitle } from '@/components/molecules/sheet'
 import { expenseDraft, expenseFields, type ExpenseDraft, type ExpenseFields } from '@/utils/expense'
+import { withSubjectParticle } from '@/utils/josa'
 import { personOf } from '@/utils/settlement'
 import ExpenseForm from '@/components/organisms/expense-form/ExpenseForm.vue'
 
@@ -44,8 +45,14 @@ const invalidPayer = computed(
 const leftNewShares = computed(() =>
   draft.value.shareMemberIds
     .filter((id) => !props.expense.shareMemberIds.includes(id) && !active(id))
-    .map((id) => personOf(props.members, id).name),
+    .map((id) => personOf(props.members, id)),
 )
+/** '하람, 준호 님이', '하람, 탈퇴한 멤버가'. 탈퇴한 멤버에는 '님'을 붙이지 않는다. */
+const leftNewSharesText = computed(() => {
+  const people = leftNewShares.value
+  const names = people.map((person) => person.name).join(', ')
+  return withSubjectParticle(people[people.length - 1]?.withdrawn ? names : `${names} 님`)
+})
 const invalidShares = computed(() => leftNewShares.value.length > 0)
 const fields = computed(() => {
   const values = expenseFields(draft.value)
@@ -61,7 +68,19 @@ const fields = computed(() => {
 const changed = computed(
   () => JSON.stringify(draft.value) !== JSON.stringify(expenseDraft(props.expense)),
 )
-const registrar = computed(() => personOf(props.members, props.expense.registeredByMemberId).name)
+/**
+ * 읽기 전용 안내. 탈퇴한 사람에게는 말할 수 없어 방장에게만 말하라고 하고, 여럿이어도 번호를 붙이지 않는다(1447:9202).
+ * 목록에 없는 사람(등록만 하고 나갔거나 탈퇴함)도 방장만 안내한다.
+ */
+const readonlyNotice = computed(() => {
+  const id = props.expense.registeredByMemberId
+  const { name, withdrawn } = personOf(props.members, id)
+  const known = props.members.some((m) => m.memberId === id)
+  if (withdrawn || !known) {
+    return `${withdrawn ? '탈퇴한' : '나간'} 멤버가 등록한 지출이에요. 고치거나 지우려면 방장에게 말해 주세요.`
+  }
+  return `${name} 님이 등록한 지출이에요. 고치거나 지우려면 ${name} 님이나 방장에게 말해 주세요.`
+})
 
 const title = useTemplateRef('title')
 onMounted(() => (title.value?.$el as HTMLElement | undefined)?.focus())
@@ -101,7 +120,7 @@ function save() {
         결제자를 다시 선택해 주세요.
       </p>
       <p v-if="invalidShares" role="alert" class="mt-2 text-14 text-danger">
-        {{ leftNewShares.join(', ') }} 님이 나갔어요. 나눌 사람에서 빼 주세요.
+        {{ leftNewSharesText }} 나갔어요. 나눌 사람에서 빼 주세요.
       </p>
       <p
         v-if="!expense.canEdit"
@@ -110,8 +129,7 @@ function save() {
         class="mt-6 text-14 break-keep transition-colors"
         :class="flashing ? 'font-bold text-ink' : 'text-muted'"
       >
-        {{ registrar }} 님이 등록한 지출이에요. 고치거나 지우려면 {{ registrar }} 님이나 방장에게
-        말해 주세요.
+        {{ readonlyNotice }}
       </p>
     </div>
     <SheetFooter v-if="expense.canEdit" class="mt-6 px-5">

@@ -16,6 +16,11 @@ export function withObjectParticle(word: string): string {
   return `${word}${endsWithFinalConsonant(word) ? '을' : '를'}`
 }
 
+/** 이름 뒤에 이/가를 붙인다. '하람 님이', '탈퇴한 멤버가', '탈퇴한 멤버 1이' */
+export function withSubjectParticle(word: string): string {
+  return `${word}${endsWithFinalConsonant(word) ? '이' : '가'}`
+}
+
 /** 이름 뒤에 이에요/예요를 붙인다. '담당자는 시온이에요.', '담당자는 민지예요.' */
 export function withCopula(word: string): string {
   return `${word}${endsWithFinalConsonant(word) ? '이에요' : '예요'}`
