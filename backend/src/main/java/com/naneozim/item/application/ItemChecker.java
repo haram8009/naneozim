@@ -72,6 +72,10 @@ public class ItemChecker {
           .update();
       return new OwnItem(personal, withChecked(personal.getValues(), checked));
     }
+    // 탈퇴가 내 값을 지우는 중이면 기다렸다가 없는 방과 같은 404다(#470)
+    if (!membership.lockActiveMember(me, tripId)) {
+      throw ApiException.of(ErrorCode.TRIP_NOT_FOUND);
+    }
     RequiredItemState mine =
         states
             .findById(new RequiredItemState.Key(item.getId(), me))
