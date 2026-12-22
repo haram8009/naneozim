@@ -14,6 +14,7 @@ import com.naneozim.member.application.ConfirmationRelease;
 import com.naneozim.member.application.Membership;
 import com.naneozim.reference.application.Catalog;
 import com.naneozim.reference.application.CatalogMatch;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -67,7 +68,7 @@ public class ItemService {
     long me = membership.requireMemberId(tripId, userId);
     String name = validName(in.name());
     if (in.category() == ItemCategory.SHARED) {
-      lockTripForShared(tripId, me);
+      lockForShared(tripId, me, in.assigneeMemberId());
     }
     validate(tripId, in);
     // 이름 확인에서 고른 품목이 있으면 이름으로 찾지 않고 그 품목으로 정한다. 이름은 원문 그대로다(log 12/22)
@@ -179,15 +180,16 @@ public class ItemService {
   }
 
   /**
-   * 나가기는 trip → member 순서로 잠근다. 담당 멤버 행을 잡은 채 INSERT의 여행방 FK 잠금을 기다리지 않게 먼저 잡는다(#150, #173). 탈퇴를
-   * 기다린 사이 나갔으면 짐을 만들지 않는다(#470).
+   * 나가기는 trip → member 순서로 잠근다. 멤버 행을 잡은 채 INSERT의 여행방 FK 잠금을 기다리지 않게 먼저 잡는다(#150, #173). 부른 사람과
+   * 담당자를 ID 순서로 잠그고, 기다린 사이 부른 사람이 나갔으면 짐을 만들지 않는다(#470, #484).
    */
-  private void lockTripForShared(long tripId, long me) {
+  private void lockForShared(long tripId, long me, Long assignee) {
     jdbc.sql("select id from trip where id = :tripId for key share")
         .param("tripId", tripId)
         .query(Long.class)
         .single();
-    if (!membership.isActiveMember(me, tripId)) {
+    List<Long> others = assignee == null ? List.of() : List.of(assignee);
+    if (!membership.lockWriterAndMembers(tripId, me, others)) {
       throw ApiException.of(ErrorCode.TRIP_NOT_FOUND);
     }
   }

@@ -6,6 +6,7 @@ import static com.naneozim.withdrawal.WithdrawalScene.ok;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 import com.jayway.jsonpath.JsonPath;
 import com.naneozim.retention.application.RetentionCleanup;
@@ -365,6 +366,35 @@ class WithdrawRaceApiTest {
   }
 
   @Test
+  void 공용_짐_쓰기와_20회_겹쳐도_탈퇴한_사람이_담당자로_남지_않는다() throws Exception {
+    for (int round = 0; round < ROUNDS; round++) {
+      setUp();
+      long trip = scene.trip(haram, "하람");
+      long h = scene.memberId(haram, trip);
+      long m = scene.join(minji, trip, "민지");
+      long tent = scene.shared(haram, trip, "텐트", h);
+      long stove = scene.shared(haram, trip, "버너", m);
+      long chair = scene.shared(haram, trip, "의자", m);
+      long lamp = scene.shared(haram, trip, "랜턴", h);
+
+      List<Integer> statuses =
+          atOnce(
+              () -> scene.withdraw(minji),
+              () -> assign(minji, trip, tent, m),
+              () -> changeQuantity(minji, trip, stove),
+              () -> scene.check(minji, trip, chair),
+              () -> assign(haram, trip, lamp, m),
+              () -> assign(haram, trip, chair, h));
+
+      assertThat(statuses.get(0)).isEqualTo(204);
+      assertThat(statuses.subList(1, 4)).isSubsetOf(200, 401, 403, 404, 409);
+      assertThat(statuses.get(4)).isIn(200, 400);
+      assertThat(statuses.get(5)).isIn(200, 409);
+      assertThat(scene.count("item where assignee_member_id = ?", m)).isZero();
+    }
+  }
+
+  @Test
   void 지출_등록과_20회_겹쳐도_등록된_금액은_맞고_차액_합계는_0이다() throws Exception {
     for (int round = 0; round < ROUNDS; round++) {
       setUp();
@@ -500,6 +530,14 @@ class WithdrawRaceApiTest {
         who,
         patch("/trips/{t}/items/{i}", publicId(trip), item),
         "{\"quantity\":3,\"version\":" + scene.version(item) + "}");
+  }
+
+  private MockHttpServletResponse assign(Person who, long trip, long item, long assignee)
+      throws Exception {
+    return scene.send(
+        who,
+        post("/trips/{t}/items/{i}/assignee", publicId(trip), item),
+        "{\"assigneeMemberId\":%d,\"version\":%d}".formatted(assignee, scene.version(item)));
   }
 
   private MockHttpServletResponse editExpense(Person who, long trip, long expense, String field)
