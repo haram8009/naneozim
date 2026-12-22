@@ -81,7 +81,7 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 | `GET /auth/kakao/login?redirect=` | 누구나 | → 302 카카오. `redirect`는 같은 사이트의 경로만 받고, 아니면 `/` | | | SP1 |
 | `GET /auth/kakao/callback` | 카카오 | 세션을 만들고 302로 `redirect`. 로그인을 취소하면 로그인 없이 `redirect`(미리보기)로 | 실패 시 302 `/?loginError` | | S3, NT10 |
 | `GET /me` | 로그인 | → `{ lastTripId \| null }`. 나가지 않았고 닫히지 않은 방 중 `last_opened_at`이 가장 늦은 방. 연 적이 없는(`NULL`) 방은 뒤, 그끼리는 나중에 참여한 방 먼저 | 401 `UNAUTHENTICATED` | | S3, NT75 |
-| `POST /trips` | 로그인 | `{ destination, route, startDate, endDate, hostName }` → 201 `{ tripId }`. 한 트랜잭션에서 trip(방장 NULL) → 방장 member → `host_member_id`, 초대, 기본 목록(노선 기준: 공용 짐, 필수 짐과 방장의 값, 방장의 개인 짐), `last_opened_at` | 400 `INVALID_INPUT` | 멱등키 없음. 프론트가 요청 중 버튼을 잠근다 | S1, S5, NT01~03, NT14, NT54 |
+| `POST /trips` | 로그인 | `{ destination, route, startDate, endDate, hostName, betaCohort? }` → 201 `{ tripId }`. 한 트랜잭션에서 trip(방장 NULL) → 방장 member → `host_member_id`, 초대, 기본 목록(노선 기준: 공용 짐, 필수 짐과 방장의 값, 방장의 개인 짐), `last_opened_at` | 400 `INVALID_INPUT` | 멱등키 없음. 프론트가 요청 중 버튼을 잠근다 | S1, S5, NT01~03, NT14, NT54. `betaCohort`(`REAL`·`DEMO`, 없으면 `REAL`)는 베타 집계용이고 조회 응답에는 없다(#338) |
 | `POST /trips/{t}/visits` | 멤버 | → 204. `last_opened_at = now` | 404 `TRIP_NOT_FOUND` | | S3, NT75 |
 | `GET /trips/{t}` (홈) | 멤버 | → `trip { id, destination, route, startDate, endDate, dDay }`, `me { memberId, isHost }`, `members [{ memberId, name, isHost, … }]`. `dDay`는 Asia/Seoul 기준으로 서버가 계산. 진행률·가방·공용 짐·여행 금액은 뒤 묶음 | 401, 404 | | S1, S3, NT08, NT09 |
 | `GET /trips/{t}/invite` | 멤버 | → `{ inviteUrl }`. 도메인 환경변수로 만든다. 공유 문구는 프론트가 만든다 | 404 | | S2, NT04~06 |
@@ -214,6 +214,14 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 - **실패를 드러내지 않는다:** 화면은 `READY`·`MATCHED`가 아니면 모두 '비슷한 품목을 찾지 못했어요'와 '확인 필요' 유지로 보인다. `OFF`면 버튼을 숨긴다. 저장·확정은 막지 않는다.
 - **다시 쓰기와 횟수:** `READY`·`NONE`만 `catalog_suggestion`에 저장한다. 저장된 결과로 답하면 모델을 부르지 않고 횟수에도 넣지 않는다. 횟수는 계정당 분당 5회이고 `POST /packing-suggestions`와 따로 센다.
 - **로그:** 이름·응답 본문·키는 남기지 않고 상태, 지연, 토큰 수만 남긴다.
+
+### 의견 (베타 W4, 12/18 이후)
+
+| 메서드·경로 | 누가 | 요청 → 응답 | 오류 | 동시성 | 근거 |
+|---|---|---|---|---|---|
+| `POST /feedback` | 로그인 | 헤더 `Idempotency-Key` + `{ category, text, screen, version }` → 201 `{ id }`. `category`는 `BUG`·`INCONVENIENCE`·`SUGGESTION`·`PRAISE`, `text`는 앞뒤 공백을 지운 1~1000자, `screen` 1~100자·`version` 1~40자. 시트 전송 상태 `PENDING`으로 저장한다 | 400 `INVALID_INPUT`(분류·길이 밖, 멱등키 없음), 401 | 같은 사용자가 같은 키로 다시 보내면 입력을 다시 보지 않고 처음 의견을 200으로. 키는 사용자마다 따로다 | #341 |
+
+- **로그:** 글은 남기지 않는다. 시트로 보내는 것은 #350이다.
 
 ## 필수 API 테스트
 

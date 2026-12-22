@@ -104,7 +104,8 @@ public class CatalogSuggestions {
                 CatalogPrompt.input(scrubbed, entries),
                 CatalogPrompt.SCHEMA_NAME,
                 CatalogPrompt.SCHEMA,
-                CatalogPrompt.MAX_OUTPUT_TOKENS),
+                CatalogPrompt.MAX_OUTPUT_TOKENS,
+                CatalogPrompt.TEMPERATURE),
             CatalogAnswer.class,
             Attempt.FIRST);
     if (!(answer instanceof Success<CatalogAnswer> success) || success.value().ids() == null) {

@@ -173,6 +173,9 @@ class OpenAiResponsesClient implements ResponsesClient, AutoCloseable {
     body.put("text", Map.of("format", format));
     body.put("store", false);
     body.put("max_output_tokens", request.maxOutputTokens());
+    if (request.temperature() != null) {
+      body.put("temperature", request.temperature());
+    }
     return body;
   }
 

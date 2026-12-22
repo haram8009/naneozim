@@ -101,7 +101,9 @@ async function startJoin() {
         <Button class="w-full" @click="router.push({ name: 'trip-create' })">
           메인 화면으로 가기
         </Button>
-        <p><PrivacyLink /></p>
+        <p class="text-14 break-keep text-muted">
+          시작하면 <PrivacyLink />에 동의하는 것으로 봐요.
+        </p>
       </footer>
     </template>
     <template v-else-if="preview && trip">
@@ -117,9 +119,10 @@ async function startJoin() {
         <Button class="w-full" :disabled="preview.full || checkingLogin" @click="startJoin">
           여행 참여
         </Button>
-        <p class="text-14 text-muted">
-          <template v-if="!preview.full">카카오 로그인 후 이름을 정해요 · </template>
-          <PrivacyLink />
+        <p v-if="preview.full" class="text-14 text-muted"><PrivacyLink /></p>
+        <p v-else class="text-14 break-keep text-muted">
+          카카오 로그인 후 이름을 정해요.<br />
+          참여하면 <PrivacyLink />에 동의하는 것으로 봐요.
         </p>
       </footer>
     </template>

@@ -58,6 +58,7 @@ sudo infra/host/bootstrap.sh                 # 배포 사용자로 sudo. 다른 
 | [`host/backup/backup.sh`](host/backup/backup.sh), [`object_storage.py`](host/backup/object_storage.py) | `~/.local/lib/naneozim-backup/`. OCI SDK는 같은 폴더의 `venv`에 [`requirements.txt`](host/backup/requirements.txt)의 버전으로 설치한다 |
 | [`host/systemd/naneozim-postgres-backup.{service,timer}`](host/systemd/) | `/etc/systemd/system/`. 배포 사용자와 홈을 채워 두고 타이머를 켠다 |
 | [`host/monitor/dispatch.sh`](host/monitor/dispatch.sh), [`host/systemd/naneozim-monitor-dispatch.{service,timer}`](host/systemd/) | `~/.local/lib/naneozim-monitor/`과 `/etc/systemd/system/`. `MONITOR_DISPATCH_TOKEN`이 있을 때만 타이머를 켜고, 없으면 끈다. [운영 감시](#운영-감시와-discord-알림) |
+| [`host/log-retention/prune.py`](host/log-retention/prune.py), [`host/systemd/naneozim-log-prune.{service,timer}`](host/systemd/) | `/usr/local/lib/naneozim-logs/`와 `/etc/systemd/system/`. 30일 지난 컨테이너 로그를 매일 지운다. root로 돌아 배포 사용자가 고칠 수 없는 폴더에 둔다. [로그 보관 기간](#로그-보관-기간과-가리는-정보) |
 
 - **다시 실행해도 된다.** 파일 내용·권한이 같고 패키지·서비스가 이미 켜져 있으면 아무것도 바꾸지 않고 '바뀐 것 없음'을 찍는다. 바꾼 것은 줄마다 '바꿈:'으로 찍는다.
 - **비공개 값은 `~/naneozim/.env`에서 읽는다.** OCI 네임스페이스·버킷 이름(`BACKUP_OCI_NAMESPACE`, `BACKUP_OCI_BUCKET`), SSH 포트와 허용 대역(`SSH_PORT`, `SSH_ALLOW_CIDR`), 운영 감시 호출 토큰(`MONITOR_DISPATCH_TOKEN`)이다. 배포 사용자 이름은 sudo를 부른 사용자에서 얻는다. 저장소 파일에는 이 값을 쓰지 않는다. 백업 서비스는 `EnvironmentFile=`로 같은 파일을 읽는다.
@@ -103,7 +104,40 @@ docker compose logs tunnel | grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' | 
 
 [배포 실패 알림](../.github/workflows/deploy-notify.yml)은 원래 실행 링크를 보낸다. 실행에서 결과가 기록된 경우 Discord에서도 배포 SHA와 복구 상태를 확인할 수 있다. 이미지 digest는 배포 실행 로그에 남는다. 잠금이 풀리기 전에 실행이 중단된 경우 다음 배포는 기록된 정상 릴리스를 먼저 복구한다. `.deploy/last-good`과 `.deploy/previous`에는 마지막 정상 릴리스와 그 직전 릴리스 디렉터리 이름이 들어 있다.
 
-Flyway 변경은 머지 전에 새 스키마에서 직전 앱의 읽기·쓰기가 가능한지 확인한다. 호환되지 않는 변경은 호환 기간을 두고 나눠 배포한다. 별도 점검 시간과 DB 복구 절차를 정한 경우에만 한 번에 적용한다. 앱 이미지를 되돌려도 적용된 DB 마이그레이션은 남는다.
+### 스키마 변경과 복구
+
+자동 복구는 앱 이미지만 되돌린다. 적용된 Flyway 마이그레이션은 남으므로, 직전 앱이 새 스키마에서도 돌아야 이미지 복구가 통한다. 직전 앱은 자기가 모르는 다음 번호 마이그레이션을 무시하고 뜬다(Flyway 기본값).
+
+**확인:** 마이그레이션을 바꾼 PR에서는 backend-ci의 `schema-compat`이 PR 기준 main의 백엔드 테스트를 PR의 마이그레이션으로 만든 DB에서 돌린다. 이 검사가 실패하면 그 PR만으로는 이미지 복구가 안 된다는 뜻이다. 로컬에서는 `bash infra/tests/schema-compat.sh origin/main`(Docker 필요)로 같은 검사를 한다. JPA 엔티티가 아닌 테이블도 있어 앱이 뜨는지만으로는 부족하다. 그래서 테스트 전체를 돌린다.
+
+| 변경 | 직전 앱 | 배포 방법 |
+|---|---|---|
+| 테이블·인덱스 추가, 빈 값 허용이나 기본값이 있는 컬럼 추가, 데이터 추가 | 그대로 돈다 | 한 번에. 실패하면 이미지 복구로 충분하다 |
+| 컬럼·테이블 삭제나 이름 변경, 타입 변경, 기존 컬럼에 NOT NULL·제약 추가 | 깨진다 | 나눠서. ① 새 구조를 더하고 앱이 옛·새 구조를 함께 쓰게 배포 → ② 다음 PR에서 옛 구조를 지운다. ②에서는 직전 앱이 이미 옛 구조를 쓰지 않으므로 검사를 통과한다 |
+
+나눌 수 없는 변경만 점검 시간을 정해 한 번에 적용한다. 순서는 이렇다.
+
+1. PR 본문에 `schema-compat` 실패 이유와 점검 시간, 복구 담당을 적는다. 점검 시간에는 신규 초대를 멈춘다.
+2. 머지 직전에 서버에서 덤프를 받아 둔다. 정기 백업(하루 한 번)만으로는 그 뒤의 쓰기를 잃는다.
+
+   ```bash
+   cd ~/naneozim && umask 077 && mkdir -p .deploy/schema
+   docker compose exec -T db pg_dump -Fc -U naneozim naneozim > .deploy/schema/before-V<번호>.dump
+   docker compose exec -T db psql -U naneozim -d naneozim -Atc 'select max(version::int) from flyway_schema_history where success'
+   ```
+
+3. 머지해 자동 배포한다. 배포가 실패해 이미지가 되돌아가도 직전 앱이 깨진 스키마에 붙어 있으므로, 공개 검사와 별개로 짐 추가·지출 등록을 직접 해 본다.
+4. 고칠 수 없으면 앱을 멈추고 덤프로 DB를 되돌린 뒤 직전 이미지로 띄운다. 덤프 뒤에 들어온 쓰기는 사라지므로 점검 시간 안에서만 한다.
+
+   ```bash
+   docker compose stop backend
+   docker compose exec -T db dropdb -U naneozim --force naneozim
+   docker compose exec -T db createdb -U naneozim naneozim
+   docker compose exec -T db pg_restore --exit-on-error --no-owner --no-privileges -U naneozim -d naneozim < .deploy/schema/before-V<번호>.dump
+   docker compose up -d --wait backend    # override가 가리키는 이미지가 직전 정상 릴리스인지 먼저 본다(아래 '수동')
+   ```
+
+5. 2에서 본 Flyway 번호로 돌아왔는지, 공개 HTTPS 검사와 쓰기가 되는지 확인한다. 끝나면 덤프 파일을 지운다.
 
 ### 수동
 
@@ -152,18 +186,41 @@ df -h /
 # db만 상한이 없으면: 백업 타이머가 최근에 성공했는지 본 뒤 몇 초 재시작을 감수하고 다시 만든다
 systemctl list-timers naneozim-postgres-backup.timer
 docker compose up -d --no-deps --wait db
+# tunnel도 자동 배포가 다시 만들지 않는다. 빠른 터널 주소가 바뀌지만 운영 주소는 Caddy를 거쳐 영향이 없다
+docker compose --profile tunnel up -d --no-deps tunnel
 docker compose ps                                              # backend가 healthy로 돌아오는지
 docker compose logs --tail 20 db backend                       # 최근 로그가 그대로 보이는지
 ```
 
 다시 만든 컨테이너는 예전 로그 파일을 함께 지운다. 장애를 조사하는 중이면 먼저 `docker compose logs --no-color <서비스> > 파일`로 받아 둔다.
 
-AI 지표(모델 호출 건수·지연·토큰, 이름 매칭 상태)는 서버 안에서만 본다. backend의 8081은 Docker가 밖에 열지 않고 Nginx도 넘기지 않는다. 미터 이름은 [ai-packing.md 6장](../docs/plan/ai-packing.md#6-비용과-검증).
+### 로그 보관 기간과 가리는 정보
+
+용량 상한만으로는 기록이 적은 컨테이너에 오래된 로그가 남는다. `naneozim-log-prune.timer`가 매일 04:40(KST)에 나너짐 운영·검증 컨테이너의 로그에서 29일보다 오래된 줄을 지워 30일을 넘기지 않는다. 다른 프로젝트의 로그와 호스트 저널은 건드리지 않는다.
+
+| 로그 | 적지 않는 것 | 장애를 볼 때 |
+|---|---|---|
+| 앞단 Nginx | 초대 토큰(`/invites/***`), 쿼리(카카오 `code`·`state`), Referer | 접속 로그의 상태, `upstream` 상태, 걸린 시간. 오류 로그는 요청 주소를 그대로 적어 `crit` 이상만 남긴다 |
+| frontend Nginx | 접속 로그 전체(앞단이 적는다) | 초대 미리보기 카드 실패(`r.warn`)도 남지 않는다. 볼 때만 `frontend/nginx.conf`의 `error_log`를 `warn`으로 바꾼다 |
+| Caddy(호스트 저널) | 요청 주소·헤더·IP | 오류 이유와 상태는 남는다 |
+
+이 설정을 처음 적용하려면 서버에서 `git pull` 뒤 `sudo infra/host/bootstrap.sh`를 실행한다. 적용 전에 Caddy가 저널에 적은 줄은 그대로 남는다.
+
+```bash
+systemctl list-timers naneozim-log-prune.timer
+sudo systemctl start naneozim-log-prune.service && journalctl -u naneozim-log-prune.service -n 5 --no-pager
+docker compose logs --tail 20 nginx                            # 초대 주소가 ***로 보이는지
+```
+
+AI 지표(모델 호출 건수·지연·토큰, 이름 매칭 상태, 처음 짐 고르기의 추천 출처)는 서버 안에서만 본다. backend의 8081은 Docker가 밖에 열지 않고 Nginx도 넘기지 않는다. 미터 이름은 [ai-packing.md 6장](../docs/plan/ai-packing.md#6-비용과-검증).
 
 ```bash
 docker compose exec backend curl -s localhost:8081/api/actuator/metrics/naneozim.ai.model.calls
 docker compose exec backend curl -s 'localhost:8081/api/actuator/metrics/naneozim.ai.model.tokens?tag=type:input'
+docker compose exec backend curl -s 'localhost:8081/api/actuator/metrics/naneozim.ai.packing.suggestions?tag=source:REVIEWED'
 ```
+
+앱 오류 기록(`docker compose logs backend`)의 미처리 예외 줄은 `version=<커밋 SHA>`와 예외 종류·스택 위치만 담고 예외 메시지는 담지 않는다.
 
 ## 로컬에서 확인
 

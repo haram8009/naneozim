@@ -8,6 +8,7 @@ import PrivacyLink from '@/components/molecules/privacy-link/PrivacyLink.vue'
 
 /**
  * 첫 방문 소개(시안 docs/design/prototypes/beta-entry.html A안, log 12/22).
+ * 여행방을 만들 때 카카오로 가입하므로 처음 온 사람에게는 처리방침 동의를 함께 알린다(관리에서 열면 링크만).
  * 로그인하지 않고 사이트 주소를 열면 보인다. 여행방 관리의 '서비스 안내'에서도 같은 화면을 열고 관리로 돌아간다.
  */
 const route = useRoute()
@@ -42,7 +43,10 @@ function backToManage() {
       >
         여행방 만들기
       </RouterLink>
-      <p class="text-center"><PrivacyLink /></p>
+      <p class="text-center text-14 break-keep text-muted">
+        <template v-if="tripId"><PrivacyLink /></template>
+        <template v-else>시작하면 <PrivacyLink />에 동의하는 것으로 봐요.</template>
+      </p>
     </footer>
   </div>
 </template>
