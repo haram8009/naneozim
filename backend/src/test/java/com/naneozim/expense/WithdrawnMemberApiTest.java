@@ -29,7 +29,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
-// 탈퇴한 멤버의 이름과 번호(#469, docs/plan/withdrawal.md 5장). 탈퇴 API는 #470이라 탈퇴한 행은 SQL로 만든다
+// 탈퇴한 멤버의 이름과 번호(#469, docs/plan/withdrawal.md 5장). 번호 순서를 정하려고 탈퇴한 행은 SQL로 만든다. 탈퇴 API는
+// WithdrawApiTest가 본다
 @IntegrationTest
 class WithdrawnMemberApiTest {
 
