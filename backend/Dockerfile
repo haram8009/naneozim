@@ -25,6 +25,9 @@ COPY --from=build /workspace/extracted/snapshot-dependencies/ ./
 COPY --from=build /workspace/extracted/application/ ./
 USER app
 EXPOSE 8080
+# 오류 기록에 적는 앱 버전(커밋 SHA, backend-deploy가 넘긴다). 바뀌어도 이 층만 다시 만든다
+ARG APP_VERSION=dev
+ENV APP_VERSION=$APP_VERSION
 # 컨테이너 메모리에 맞춰 힙을 잡는다. 시간대는 코드가 정한다(DB는 UTC, '오늘'은 Asia/Seoul)
 ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=75"
 ENTRYPOINT ["java", "org.springframework.boot.loader.launch.JarLauncher"]

@@ -60,6 +60,7 @@ describe('베타 첫 방문', () => {
     const { router, w } = await open('/')
     expect(w.get('h1').text()).toBe('여행 짐, 누가 뭘 챙길까요?')
     expect(w.get('header').text()).toContain('BETA')
+    expect(w.text()).toContain('시작하면 개인정보 처리방침에 동의하는 것으로 봐요.')
     await link(w, '여행방 만들기').trigger('click')
     await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/trips/new'))
   })
@@ -89,6 +90,7 @@ describe('베타 첫 방문', () => {
     const before = window.history.length
     await link(w, '서비스 안내BETA').trigger('click')
     await vi.waitFor(() => expect(w.text()).toContain('관리로 돌아가기'))
+    expect(w.text()).not.toContain('동의하는 것으로 봐요')
     expect(link(w, '개인정보 처리방침').attributes('href')).toBe('/privacy')
     await w
       .findAll('button')
@@ -107,6 +109,8 @@ describe('베타 첫 방문', () => {
     const { router, w } = await open('/invites/abc')
     expect(router.currentRoute.value.fullPath).toBe('/invites/abc')
     expect(w.get('h1').text()).toBe('여행방에 초대받았어요')
+    const agreement = '참여하면 개인정보 처리방침에 동의하는 것으로 봐요.'
+    expect(w.text().includes(agreement)).toBe(!full)
     await link(w, '개인정보 처리방침').trigger('click')
     await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/privacy'))
   })
@@ -124,6 +128,7 @@ describe('베타 첫 방문', () => {
       ),
     )
     const { w } = await open('/invites/abc')
+    expect(w.text()).toContain('시작하면 개인정보 처리방침에 동의하는 것으로 봐요.')
     expect(link(w, '개인정보 처리방침').attributes('href')).toBe('/privacy')
   })
 })
@@ -171,13 +176,41 @@ describe('접속 오류', () => {
 })
 
 describe('NT53 개인정보 처리방침', () => {
-  it('로그인하지 않아도 열리고, 접수처를 정하기 전에는 삭제 요청 안내를 보이지 않는다', async () => {
+  it('로그인하지 않아도 열리고, 채우지 않은 자리나 준비 중 문구가 없다', async () => {
     loggedOut()
     const { router, w } = await open('/privacy')
     expect(router.currentRoute.value.path).toBe('/privacy')
     expect(w.get('h1').text()).toBe('개인정보 처리방침')
-    expect(w.text()).not.toContain('삭제 요청')
-    expect(w.text()).not.toContain('미정')
+    expect(w.text()).toContain('시행일: 2026년 12월 22일')
+    expect(w.text()).not.toMatch(/준비 중|미정|\[(미국|국가|연락처|공개일)\]/)
+  })
+
+  it('삭제를 요청할 이메일과 회신 기한을 알린다', async () => {
+    loggedOut()
+    const { w } = await open('/privacy')
+    const mails = w.findAll('a[href="mailto:haram8009@gmail.com"]')
+    expect(mails).toHaveLength(2)
+    expect(w.text()).toContain('요청받은 날부터 10일 안에 결과를 알려 드려요')
+  })
+
+  it('지금 맡기는 업체와 연락처만 적고, AI로 보내는 정보가 없다고 알린다', async () => {
+    loggedOut()
+    const { w } = await open('/privacy')
+    expect(w.findAll('h3').map((h) => h.text())).toEqual(['Oracle Cloud'])
+    expect(w.text()).not.toMatch(/GMS|OpenAI/)
+    expect(w.text()).toContain('지금은 AI로 보내는 정보가 없어요')
+    expect(link(w, '문의 양식').attributes('href')).toBe(
+      'https://www.oracle.com/kr/legal/data-privacy-inquiry-form/',
+    )
+  })
+
+  it('바뀌기 7일 전에 의견을 저장하는 항목과 기간을 미리 알린다', async () => {
+    loggedOut()
+    const { w } = await open('/privacy')
+    const notice = w.findAll('section').find((s) => s.find('h2').text().startsWith('12월 29일'))!
+    expect(notice.text()).toContain('의견의 종류와 내용, 보던 화면 이름, 앱 버전, 보낸 시각')
+    expect(notice.text()).toContain('첫 베타 평가를 마친 날부터 90일')
+    expect(notice.text()).toContain('보내지 않아도 나너짐을 쓸 수 있어요')
   })
 
   it('바로 열었으면 뒤로가 사이트 입구로 간다', async () => {

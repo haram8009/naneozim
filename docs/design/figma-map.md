@@ -377,12 +377,12 @@ Figma UXUI 파일에서 어떤 화면이 어디에 있는지와 작업 규칙만
 
 | 화면 | 노드 | 내용 |
 |---|---|---|
-| [`[확정]` 첫 방문 소개](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1397-7983) | 1397:7983 | '여행방 만들기', 아래 개인정보 처리방침 링크 |
+| [`[확정]` 첫 방문 소개](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1407-7614) | 1407:7614 | '여행방 만들기', 아래 '시작하면 개인정보 처리방침에 동의하는 것으로 봐요.'(처리방침만 링크). 문구를 넣기 전 1397:7983은 `[미사용]`, 보관 · 미사용 > 첫 방문 |
 | [`[확정]` 접속 오류](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1397-8081) | 1397:8081 | 내 정보를 못 불러왔을 때. '다시 시도' |
-| [`[확정]` 개인정보 처리방침 · 준비 중](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1397-8105) | 1397:8105 | 운영 주체와 접수처가 정해지면 내용을 채운다 |
-| [`[확정]` 초대 미리보기 · 베타](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1397-7906) | 1397:7906 | 1122:6316 복제. BETA 머리글, 버튼 아래 안내와 처리방침 링크 |
+| [`[확정]` 개인정보 처리방침](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1409-7526) | 1409:7526 | 공개한 문안 전체. 프레임은 844px로 자르고 아래는 스크롤. 원본은 [처리 안내](../plan/privacy-beta.md). '준비 중' 1397:8105와 AI 업체를 적었던 1408:7526은 `[미사용]`, 보관 · 미사용 > 첫 방문 |
+| [`[확정]` 초대 미리보기 · 베타](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1407-7662) | 1407:7662 | 1122:6316 복제. BETA 머리글, 버튼 아래 '카카오 로그인 후 이름을 정해요.'와 '참여하면 개인정보 처리방침에 동의하는 것으로 봐요.' 두 줄. 문구를 바꾸기 전 1397:7906은 `[미사용]`, 보관 · 미사용 > 초대 미리보기 |
 | [`[확정]` 초대 미리보기 · 인원 마감 · 베타](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1397-7935) | 1397:7935 | 1122:6368 복제. BETA 머리글과 처리방침 링크 |
-| [`[확정]` 초대 미리보기 · 열 수 없는 링크 · 베타](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1397-7959) | 1397:7959 | 1122:6420 복제. BETA 머리글과 처리방침 링크 |
+| [`[확정]` 초대 미리보기 · 열 수 없는 링크 · 베타](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1408-7590) | 1408:7590 | 1122:6420 복제. BETA 머리글과 '시작하면 개인정보 처리방침에 동의하는 것으로 봐요.' 문구를 바꾸기 전 1397:7959는 `[미사용]`, 보관 · 미사용 > 초대 미리보기 |
 | [`[확정]` 여행방 관리 · 방장 · 베타](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1397-8126) | 1397:8126 | 1304:5538 복제. 여행 정보 수정·내 여행·계정 설정을 빼고 서비스 안내(`icon/bag`, BETA)와 개인정보 처리방침(`icon/lock`) |
 | [`[확정]` 여행방 관리 · 멤버 · 베타](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1397-8198) | 1397:8198 | 1304:5622 복제. 바꾼 메뉴는 방장과 같다 |
 | [`[확정]` 서비스 안내](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1397-8261) | 1397:8261 | 소개와 같고 버튼만 '관리로 돌아가기' |
@@ -448,8 +448,8 @@ Figma UXUI 파일에서 어떤 화면이 어디에 있는지와 작업 규칙만
 
 | 화면 | 노드 | 표시와 프로토타입 연결 |
 |---|---|---|
-| [`[확정]` 확인 필요](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1314-7638) | 1314:7638 | '배터리' 아래에 '이름만으로는 반입 규칙을 확인할 수 없어요.' [비슷한 품목 찾기] → 외부 처리 안내 |
-| [`[확정]` 외부 처리 안내](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1314-7791) | 1314:7791 | 짐 이름과 나너짐 품목 목록의 전송 경로(SSAFY GMS → OpenAI), OpenAI의 오남용 방지 기록 보관 기간(기본 최대 30일), 거절해도 저장 가능함을 안내한다. [안 할래요] → 이전 화면, [찾아보기] → 후보 고르기 |
+| [`[확정]` 확인 필요](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1314-7638) | 1314:7638 | '배터리' 아래에 '이름만으로는 반입 규칙을 확인할 수 없어요.' [비슷한 품목 찾기] → 후보 고르기 |
+| [`[미사용]` 외부 처리 안내](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1314-7791) | 1314:7791 | 찾을 때 따로 묻지 않기로 해 쓰지 않는다. 보관 · 미사용 > 이름 확인. '확인 필요'의 프로토타입 연결은 아직 이 화면을 가리킨다 |
 | [`[확정]` 후보 고르기](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1314-7845) | 1314:7845 | '어떤 배터리인가요?' 아래에 '보조배터리'와 '잘 모르겠어요'. 이름 변경 체크박스는 기본 해제. [이 품목으로 확인] → 고른 뒤 판정, [잘 모르겠어요] → 후보 없음 |
 | [`[확정]` 후보 없음](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1314-7715) | 1314:7715 | '비슷한 품목을 찾지 못했어요.' [비슷한 품목 찾기] → 후보 고르기, [그대로 두기] → 확인 필요 |
 | [`[확정]` 후보 고르기 · 용량 있는 이름](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1314-7980) | 1314:7980 | '샤오미 배터리 20000mAh'를 유지한다. '보조배터리'와 '잘 모르겠어요'만 보이고 이름 변경 체크박스는 없다. [이 품목으로 확인] → 고른 뒤 판정 |

@@ -1,17 +1,16 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { effectScope, nextTick, ref } from 'vue'
 import { flushPromises } from '@vue/test-utils'
 import { delay, http, HttpResponse } from 'msw'
 import type { components } from '@/api/schema'
 import { server } from '@/mocks/server'
-import { CONSENT_KEY, useCatalogSuggestion } from '../useCatalogSuggestion'
+import { useCatalogSuggestion } from '../useCatalogSuggestion'
 
 type SuggestionRequest = components['schemas']['CatalogSuggestionRequest']
 
 const handleError = vi.fn<(error: unknown) => void>()
 vi.mock('../useTripErrorHandler', () => ({ useTripErrorHandler: () => handleError }))
 
-beforeEach(() => localStorage.clear())
 afterEach(() => handleError.mockClear())
 
 function start(initial = '배터리') {
@@ -36,33 +35,13 @@ function respond(body: components['schemas']['CatalogSuggestionResponse'], wait 
 }
 
 describe('useCatalogSuggestion', () => {
-  it('동의하기 전에는 요청하지 않는다', async () => {
-    const sent = respond({ status: 'NONE', candidates: [], keepsDetail: false })
-    const { consented, search, scope } = start()
-    expect(consented.value).toBe(false)
-    expect(await search()).toBeNull()
-    expect(sent).toHaveLength(0)
-    scope.stop()
-  })
-
-  it('동의를 브라우저에 기억해 다음 화면에서도 묻지 않는다', () => {
-    const first = start()
-    first.consent()
-    first.scope.stop()
-    expect(localStorage.getItem(CONSENT_KEY)).toBe('1')
-    const second = start()
-    expect(second.consented.value).toBe(true)
-    second.scope.stop()
-  })
-
-  it('앞뒤 공백을 지운 이름과 동의를 보내고 후보를 받는다', async () => {
+  it('앞뒤 공백을 지운 이름을 보내고 후보를 받는다', async () => {
     const sent = respond({
       status: 'READY',
       candidates: [{ catalogItemId: 2301, name: '보조배터리' }],
       keepsDetail: false,
     })
-    const { consent, search, result, found, scope } = start('  배터리 ')
-    consent()
+    const { search, result, found, scope } = start('  배터리 ')
     await search()
     expect(sent).toEqual([{ name: '배터리', externalProcessing: true }])
     expect(result.value?.candidates).toEqual([{ catalogItemId: 2301, name: '보조배터리' }])
@@ -72,8 +51,7 @@ describe('useCatalogSuggestion', () => {
 
   it('기다리는 동안 찾는 중이고 응답이 오면 끝난다', async () => {
     respond({ status: 'NONE', candidates: [], keepsDetail: false }, 50)
-    const { consent, search, searching, scope } = start()
-    consent()
+    const { search, searching, scope } = start()
     const done = search()
     expect(searching.value).toBe(true)
     await done
@@ -83,8 +61,7 @@ describe('useCatalogSuggestion', () => {
 
   it('NT106 후보가 없거나 실패하면 후보 없음이다', async () => {
     respond({ status: 'FAILED', candidates: [], keepsDetail: false })
-    const { consent, search, found, result, scope } = start()
-    consent()
+    const { search, found, result, scope } = start()
     await search()
     expect(result.value?.status).toBe('FAILED')
     expect(found.value).toBe(false)
@@ -100,8 +77,7 @@ describe('useCatalogSuggestion', () => {
         ),
       ),
     )
-    const { consent, search, result, found, searching, scope } = start('배터리 20000mAh')
-    consent()
+    const { search, result, found, searching, scope } = start('배터리 20000mAh')
     await search()
     expect(result.value).toEqual({ status: 'FAILED', candidates: [], keepsDetail: true })
     expect(found.value).toBe(false)
@@ -119,8 +95,7 @@ describe('useCatalogSuggestion', () => {
         HttpResponse.json({ code, message }, { status }),
       ),
     )
-    const { consent, search, result, scope } = start()
-    consent()
+    const { search, result, scope } = start()
     await search()
     expect(handleError).toHaveBeenCalledTimes(1)
     expect(result.value).toBeNull()
@@ -136,8 +111,7 @@ describe('useCatalogSuggestion', () => {
         ),
       ),
     )
-    const { consent, search, result, scope } = start()
-    consent()
+    const { search, result, scope } = start()
     await search()
     expect(result.value?.status).toBe('FAILED')
     expect(handleError).not.toHaveBeenCalled()
@@ -146,8 +120,7 @@ describe('useCatalogSuggestion', () => {
 
   it('기능이 꺼져 있으면 off가 된다', async () => {
     respond({ status: 'OFF', candidates: [], keepsDetail: false })
-    const { consent, search, off, scope } = start()
-    consent()
+    const { search, off, scope } = start()
     await search()
     expect(off.value).toBe(true)
     scope.stop()
@@ -160,7 +133,6 @@ describe('useCatalogSuggestion', () => {
     const first = scope.run(() =>
       useCatalogSuggestion(ref('okinawaTrip_7'), () => '배터리', { off }),
     )!
-    first.consent()
     await first.search()
     scope.stop()
     expect(off.value).toBe(true)
@@ -178,7 +150,6 @@ describe('useCatalogSuggestion', () => {
     const tripId = ref('okinawaTrip_7')
     const scope = effectScope()
     const suggestion = scope.run(() => useCatalogSuggestion(tripId, () => '배터리', { off }))!
-    suggestion.consent()
     await suggestion.search()
     expect(off.value).toBe(true)
     tripId.value = 'osakaTrip_43'
@@ -189,8 +160,7 @@ describe('useCatalogSuggestion', () => {
 
   it('다른 여행방으로 바뀌면 꺼짐을 잊는다', async () => {
     respond({ status: 'OFF', candidates: [], keepsDetail: false })
-    const { tripId, consent, search, off, scope } = start()
-    consent()
+    const { tripId, search, off, scope } = start()
     await search()
     tripId.value = 'osakaTrip_43'
     await nextTick()
@@ -207,8 +177,7 @@ describe('useCatalogSuggestion', () => {
       },
       30,
     )
-    const { name, consent, search, result, searching, scope } = start()
-    consent()
+    const { name, search, result, searching, scope } = start()
     const done = search()
     name.value = '배터리팩'
     await nextTick()
@@ -225,8 +194,7 @@ describe('useCatalogSuggestion', () => {
       candidates: [{ catalogItemId: 2301, name: '보조배터리' }],
       keepsDetail: false,
     })
-    const { name, consent, search, result, scope } = start()
-    consent()
+    const { name, search, result, scope } = start()
     await search()
     name.value = '배터리 '
     await nextTick()

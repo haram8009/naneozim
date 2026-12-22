@@ -8,6 +8,7 @@ import com.naneozim.recommendation.application.TagLookup.Ready;
 import com.naneozim.reference.domain.PackingTag;
 import com.naneozim.trip.application.TripInputRules;
 import com.naneozim.trip.domain.Route;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
@@ -26,12 +27,18 @@ public class PackingSuggestions {
   private static final Set<ItemCategory> SHARED_REQUIRED =
       Set.of(ItemCategory.SHARED, ItemCategory.REQUIRED);
 
+  /** 응답마다 추천 출처를 센다. 태그는 source 하나이고 목적지·사용자는 넣지 않는다(#344). */
+  static final String SUGGESTIONS = "naneozim.ai.packing.suggestions";
+
   private final DestinationTags destinationTags;
   private final PackingCalculator calculator;
+  private final MeterRegistry meters;
 
-  PackingSuggestions(DestinationTags destinationTags, PackingCalculator calculator) {
+  PackingSuggestions(
+      DestinationTags destinationTags, PackingCalculator calculator, MeterRegistry meters) {
     this.destinationTags = destinationTags;
     this.calculator = calculator;
+    this.meters = meters;
   }
 
   public record Suggestion(SuggestionStatus status, List<SuggestedLine> items) {}
@@ -65,8 +72,19 @@ public class PackingSuggestions {
           case Off off -> SuggestionStatus.OFF;
           case Failed failed -> SuggestionStatus.FAILED;
         };
+    meters.counter(SUGGESTIONS, "source", source(lookup)).increment();
     List<PackingTag> tags = lookup instanceof Ready ready ? ready.tags() : List.of();
     int nights = (int) ChronoUnit.DAYS.between(startDate, endDate);
     return new Suggestion(status, calculator.calculate(route, nights, tags, SHARED_REQUIRED));
+  }
+
+  /** 추천이 있으면 그 출처(REVIEWED·CACHED·GENERATED), 없으면 상태(NONE·FAILED·OFF). */
+  private static String source(TagLookup lookup) {
+    return switch (lookup) {
+      case Ready ready -> ready.origin().name();
+      case None none -> "NONE";
+      case Off off -> "OFF";
+      case Failed failed -> "FAILED";
+    };
   }
 }
