@@ -215,6 +215,14 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 - **다시 쓰기와 횟수:** `READY`·`NONE`만 `catalog_suggestion`에 저장한다. 저장된 결과로 답하면 모델을 부르지 않고 횟수에도 넣지 않는다. 횟수는 계정당 분당 5회이고 `POST /packing-suggestions`와 따로 센다.
 - **로그:** 이름·응답 본문·키는 남기지 않고 상태, 지연, 토큰 수만 남긴다.
 
+### 의견 (베타 W4, 12/18 이후)
+
+| 메서드·경로 | 누가 | 요청 → 응답 | 오류 | 동시성 | 근거 |
+|---|---|---|---|---|---|
+| `POST /feedback` | 로그인 | 헤더 `Idempotency-Key` + `{ category, text, screen, version }` → 201 `{ id }`. `category`는 `BUG`·`INCONVENIENCE`·`SUGGESTION`·`PRAISE`, `text`는 앞뒤 공백을 지운 1~1000자, `screen` 1~100자·`version` 1~40자. 시트 전송 상태 `PENDING`으로 저장한다 | 400 `INVALID_INPUT`(분류·길이 밖, 멱등키 없음), 401 | 같은 사용자가 같은 키로 다시 보내면 입력을 다시 보지 않고 처음 의견을 200으로. 키는 사용자마다 따로다 | #341 |
+
+- **로그:** 글은 남기지 않는다. 시트로 보내는 것은 #350이다.
+
 ## 필수 API 테스트
 
 PRD '반드시 지킬 기준'과 conventions 8장의 머지 전 필수 테스트다. Testcontainers의 PostgreSQL로 돌리고, 시나리오는 [test-scenarios](../product/test-scenarios.md)가 원본이다.

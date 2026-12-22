@@ -293,3 +293,10 @@ _Avoid_: 잔액, 미수금
 **정산** 결과에서 한 **멤버**가 다른 멤버에게 보내야 할 금액. 앱이 실제로 보내지는 않는다.
 _English_: `Transfer`
 _Avoid_: 이체, 결제, 송금 요청
+
+## 의견
+
+**의견**:
+베타 사용자가 앱에서 보내는 오류·불편·제안·긍정의 글. 보낸 화면과 앱 버전을 함께 저장하고, 운영자가 시트에서 본다.
+_English_: `Feedback` (분류 `FeedbackCategory`: `BUG` / `INCONVENIENCE` / `SUGGESTION` / `PRAISE`)
+_Avoid_: 문의, 리뷰, 신고

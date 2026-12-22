@@ -183,6 +183,21 @@ erDiagram
 
 - 1인당 금액은 저장하지 않는다. `amount_won ÷ 인원`의 몫을 나눌 사람이 내고, 남는 원은 결제자가 부담한다. 결제자가 나눌 사람에 없어도 같다.
 
+## 의견
+
+### `feedback`
+| 컬럼 | 타입 | 제약 |
+|---|---|---|
+| id | bigint | PK |
+| user_id | bigint | NOT NULL, FK `app_user`. 계정을 지우면 함께 지운다 |
+| category | varchar(16) | NOT NULL, `BUG` / `INCONVENIENCE` / `SUGGESTION` / `PRAISE` |
+| text | varchar(1000) | NOT NULL, 앞뒤 공백을 지운 1~1000자 |
+| screen | varchar(100) | NOT NULL, 1~100자 |
+| version | varchar(40) | NOT NULL, 1~40자 |
+| idempotency_key | uuid | NOT NULL, `(user_id, idempotency_key)` UNIQUE |
+| sync_status | varchar(16) | NOT NULL, 기본 `PENDING`. 보낸 뒤의 값은 #350이 더한다 |
+| created_at | timestamptz | NOT NULL |
+
 ## 기준 데이터
 
 SQL로 직접 고친다. 처음 데이터는 Flyway로 넣는다.
