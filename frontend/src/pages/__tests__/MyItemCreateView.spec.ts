@@ -208,17 +208,17 @@ describe('내 짐 추가', () => {
     expect(goToLogin).toHaveBeenCalledWith('/trips/tokyoTrip_42/my-items/new')
   })
 
-  it('NT08 멤버가 아닌 여행방이면 토스트를 띄우고 사이트 입구로 보낸다', async () => {
+  it('NT08 멤버가 아닌 여행방이면 토스트를 띄우고 내 여행으로 보낸다', async () => {
     createFails(404, 'TRIP_NOT_FOUND', '여행방을 찾을 수 없어요.')
     const { router, wrapper } = await open()
     await field(wrapper, '무엇을 챙기나요?').setValue('카메라')
     await button(wrapper, '추가').trigger('click')
     await flushPromises()
     expect(wrapper.get('[role="status"]').text()).toBe('여행방을 찾을 수 없어요.')
-    await vi.waitFor(() => expect(router.currentRoute.value.name).not.toBe('my-item-create'))
+    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('trips'))
   })
 
-  it('NT08 멤버가 아닌 여행방 주소로 열면 넣기 전에 토스트를 띄우고 사이트 입구로 보낸다', async () => {
+  it('NT08 멤버가 아닌 여행방 주소로 열면 넣기 전에 토스트를 띄우고 내 여행으로 보낸다', async () => {
     server.use(
       http.get('*/api/trips/:tripId/me/items', () =>
         HttpResponse.json(
@@ -229,7 +229,7 @@ describe('내 짐 추가', () => {
     )
     const { router, wrapper } = await open()
     expect(wrapper.get('[role="status"]').text()).toBe('여행방을 찾을 수 없어요.')
-    await vi.waitFor(() => expect(router.currentRoute.value.name).not.toBe('my-item-create'))
+    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('trips'))
   })
 
   it('뒤로를 누르면 보내지 않고 내 짐으로 돌아간다', async () => {
@@ -390,11 +390,11 @@ describe('내 짐 추가 · 예상 무게와 반입 안내', () => {
     )
   })
 
-  it('NT08 미리보기에서 멤버가 아닌 여행방이면 토스트를 띄우고 사이트 입구로 보낸다', async () => {
+  it('NT08 미리보기에서 멤버가 아닌 여행방이면 토스트를 띄우고 내 여행으로 보낸다', async () => {
     previewFails(404, 'TRIP_NOT_FOUND', '여행방을 찾을 수 없어요.')
     const { router, wrapper } = await open()
     await field(wrapper, '무엇을 챙기나요?').setValue('보조배터리')
-    await vi.waitFor(() => expect(router.currentRoute.value.name).not.toBe('my-item-create'))
+    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('trips'))
     expect(wrapper.text()).toContain('여행방을 찾을 수 없어요.')
   })
 

@@ -18,7 +18,7 @@ import { useTripHome } from '@/composables/useTripHome'
 const route = useRoute()
 const tripId = computed(() => String(route.params.tripId))
 const params = computed(() => ({ tripId: tripId.value }))
-// 보일 값은 없지만 로그인이 풀렸거나 내보내진 사람을 로그인·입구로 보낸다.
+// 보일 값은 없지만 로그인이 풀렸거나 내보내진 사람을 로그인·내 여행으로 보낸다.
 useTripHome(tripId, { poll: true })
 type Row = { $el: HTMLElement }
 useReturnFocus(useTemplateRef<Row>('account'), { name: 'my-account', params: params.value })

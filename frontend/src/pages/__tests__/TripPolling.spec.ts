@@ -136,7 +136,7 @@ describe.each(screens)('$name 5초 새로고침', (screen) => {
     expect(wrapper.text()).toContain(screen.shown(0))
   })
 
-  it('다시 불러오다 여행방을 찾을 수 없으면 토스트를 띄우고 사이트 입구로 간다', async () => {
+  it('다시 불러오다 여행방을 찾을 수 없으면 토스트를 띄우고 내 여행으로 간다', async () => {
     const { router, wrapper } = await open(screen.path)
     const body = {
       code: 'TRIP_NOT_FOUND',
@@ -148,7 +148,7 @@ describe.each(screens)('$name 5초 새로고침', (screen) => {
     await vi.waitFor(() =>
       expect(wrapper.get('[role="status"]').text()).toBe('여행방을 찾을 수 없어요.'),
     )
-    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/trips/new'))
+    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('trips'))
   })
 
   it('다시 불러오다 로그인이 끊겼으면 이 화면으로 돌아오게 로그인으로 보낸다', async () => {

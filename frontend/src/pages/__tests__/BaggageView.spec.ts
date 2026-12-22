@@ -225,13 +225,13 @@ describe('수하물 허용량', () => {
     expect(goToLogin).toHaveBeenCalledWith('/trips/tokyoTrip_42/my-items/baggage')
   })
 
-  it('멤버가 아닌 여행방이면 토스트를 띄우고 사이트 입구로 간다', async () => {
+  it('멤버가 아닌 여행방이면 토스트를 띄우고 내 여행으로 간다', async () => {
     putFails(404, 'TRIP_NOT_FOUND', '여행방을 찾을 수 없어요.')
     const { router, wrapper } = await open()
     await saveButton(wrapper).trigger('click')
     await flushPromises()
     expect(wrapper.text()).toContain('여행방을 찾을 수 없어요.')
-    await vi.waitFor(() => expect(router.currentRoute.value.name).not.toBe('baggage'))
+    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('trips'))
   })
 
   it('닫기를 누르면 저장하지 않고 내 짐으로 간다', async () => {

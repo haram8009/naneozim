@@ -351,7 +351,7 @@ describe('멤버 관리', () => {
   })
 
   describe('내가 방에 없거나 로그인이 풀렸을 때', () => {
-    it('내보내진 뒤 보낸 요청이 404 TRIP_NOT_FOUND면 시트를 닫고 사이트 입구로 간다', async () => {
+    it('내보내진 뒤 보낸 요청이 404 TRIP_NOT_FOUND면 시트를 닫고 내 여행으로 간다', async () => {
       recordRename(404, { code: 'TRIP_NOT_FOUND', message: '여행방을 찾을 수 없어요.' })
       const w = await open()
       await openMember(w, '시온')
@@ -361,9 +361,7 @@ describe('멤버 관리', () => {
       await flushPromises()
       expect(w.find('[role="dialog"]').exists()).toBe(false)
       expect(w.text()).toContain('여행방을 찾을 수 없어요.')
-      await vi.waitFor(() =>
-        expect(router.currentRoute.value.path).not.toBe('/trips/tokyoTrip_42/menu/members'),
-      )
+      await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('trips'))
     })
 
     it('로그인이 풀렸으면(401) 이 화면으로 돌아오게 로그인으로 보낸다', async () => {
@@ -425,7 +423,7 @@ describe('멤버 관리', () => {
     expect(document.activeElement?.closest('main li')).not.toBeNull()
   })
 
-  it('다른 기기에서 내보내져 다시 불러오기가 404 TRIP_NOT_FOUND면 토스트를 띄우고 사이트 입구로 간다', async () => {
+  it('다른 기기에서 내보내져 다시 불러오기가 404 TRIP_NOT_FOUND면 토스트를 띄우고 내 여행으로 간다', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const w = await open()
     server.use(
@@ -439,9 +437,7 @@ describe('멤버 관리', () => {
     await vi.advanceTimersByTimeAsync(5000)
     await flushPromises()
     expect(w.text()).toContain('여행방을 찾을 수 없어요.')
-    await vi.waitFor(() =>
-      expect(router.currentRoute.value.path).not.toBe('/trips/tokyoTrip_42/menu/members'),
-    )
+    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('trips'))
   })
 
   it('응답 전에 내보내기를 두 번 눌러도 한 번만 보낸다', async () => {

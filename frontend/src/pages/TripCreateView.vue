@@ -32,12 +32,20 @@ type ErrorCode = components['schemas']['ErrorCode']
 
 /**
  * 여행방 만들기 · 처음 진입 / 기본(Figma 1122:5481 · 1122:5542). 여행 유형은 12/18에 받지 않는다(log 12/07).
- * '뒤로'는 돌아갈 화면이 없어 그리지 않는다(log 12/11). 빈 칸이 있으면 버튼을 잠근다.
+ * '뒤로'는 내 여행에서 열었을 때만 그린다(log 12/22). 다른 곳에서 열면 돌아갈 화면이 없다. 빈 칸이 있으면 버튼을 잠근다.
  * 멱등키가 없는 만들기라 보내는 동안 버튼을 잠근다(log '여행방 만들기 중복 요청').
  */
 const route = useRoute()
 const router = useRouter()
 const handleError = useTripErrorHandler()
+
+/** 내 여행에서 열었으면 그 주소. 짐 고르기 단계로 가면 기록의 앞 주소가 바뀌므로 처음 열 때 한 번 읽는다. */
+function openedFromTrips() {
+  const { back } = router.options.history.state
+  if (typeof back !== 'string') return undefined
+  return ['my-trips', 'trips'].includes(String(router.resolve(back).name)) ? back : undefined
+}
+const backTo = openedFromTrips()
 const id = useId()
 
 const NAME_MAX = 10
@@ -359,7 +367,11 @@ async function create(catalogItemIds: number[] | null) {
     </footer>
   </div>
   <div v-else class="flex min-h-dvh flex-col">
-    <header class="sticky top-0 z-10 flex h-14 shrink-0 items-center bg-paper justify-center">
+    <PageHeader v-if="backTo" title="새 여행방" center :back="backTo" />
+    <header
+      v-else
+      class="sticky top-0 z-10 flex h-14 shrink-0 items-center bg-paper justify-center"
+    >
       <h1 class="text-20 font-bold text-ink">새 여행방</h1>
     </header>
     <main class="flex flex-1 flex-col gap-6 px-5 pt-2">

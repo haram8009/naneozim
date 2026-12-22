@@ -485,13 +485,12 @@ describe('지출 상세', () => {
     expect(listCalls.length).toBe(before + 1)
   })
 
-  it('NT08 상세를 열다 방에서 빠졌으면 토스트를 띄우고 사이트 입구로 보낸다', async () => {
+  it('NT08 상세를 열다 방에서 빠졌으면 토스트를 띄우고 내 여행으로 보낸다', async () => {
     const { w } = await open(() => error(404, 'TRIP_NOT_FOUND', '여행방을 찾을 수 없어요.'))
     await row(w, '숙소 3박').trigger('click')
     await flushPromises()
     expect(w.get('[role="status"]').text()).toBe('여행방을 찾을 수 없어요.')
-    // 사이트 입구는 곧바로 다음 화면으로 보내므로 경비 화면을 떠났는지만 본다.
-    await vi.waitFor(() => expect(w.vm.$route.name).not.toBe('expenses'))
+    await vi.waitFor(() => expect(w.vm.$route.name).toBe('trips'))
   })
 
   it('로그인이 풀렸으면 경비 화면으로 돌아오게 로그인으로 보낸다', async () => {
