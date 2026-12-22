@@ -5,7 +5,7 @@ import AppIcon from '@/components/atoms/app-icon/AppIcon.vue'
 import Switch from '@/components/atoms/switch/Switch.vue'
 
 /**
- * Figma `Controls/Switch row`(내 짐 수정 · 개인 1122:8205의 '동행자에게 공개').
+ * Figma `Controls/Switch row`(내 짐 수정 · 개인 1386:7143의 '동행자에게 공개').
  * 줄 전체가 스위치 하나라 어디를 눌러도 바뀐다. 설명은 켜짐·꺼짐에 맞춰 화면이 넘긴다.
  */
 defineProps<{ label: string; description: string }>()
