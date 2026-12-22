@@ -1,4 +1,9 @@
-import { createRouter, createWebHistory, type RouterHistory } from 'vue-router'
+import {
+  createRouter,
+  createWebHistory,
+  type NavigationGuardWithThis,
+  type RouterHistory,
+} from 'vue-router'
 import { pageTitle } from '@/composables/useDocumentTitle'
 import { useToastStore } from '@/stores/useToastStore'
 import { enterSite } from './enterSite'
@@ -17,6 +22,13 @@ declare module 'vue-router' {
 /** 여행방 공개 ID(ADR 0009). 옛 숫자 주소(`/trips/37`)는 맞지 않아 아래 '없는 주소'로 간다. */
 const TRIP = '/trips/:tripId([A-Za-z0-9_-]{12})'
 
+/**
+ * 입구가 고르는 화면(소개·접속 오류). 새로고침이나 바로 열기(앞 화면 없음)는 입구부터 다시 고른다.
+ * 입구가 보냈거나 다른 화면에서 뒤로 왔으면 그대로 보인다.
+ */
+const onlyThroughEntry: NavigationGuardWithThis<undefined> = (to, from) =>
+  to.redirectedFrom || from.matched.length > 0 ? true : { name: 'entry' }
+
 export function createAppRouter(history: RouterHistory) {
   const router = createRouter({
     history,
@@ -32,6 +44,7 @@ export function createAppRouter(history: RouterHistory) {
         path: '/intro',
         name: 'intro',
         meta: { title: '서비스 안내' },
+        beforeEnter: onlyThroughEntry,
         component: () => import('@/pages/IntroView.vue'),
       },
       {
@@ -43,8 +56,7 @@ export function createAppRouter(history: RouterHistory) {
       {
         path: '/entry-error',
         name: 'entry-error',
-        // 새로고침이나 바로 열기는 입구부터 다시 고른다. 입구가 보냈을 때만 화면을 보인다.
-        beforeEnter: (to) => (to.redirectedFrom ? true : { name: 'entry' }),
+        beforeEnter: onlyThroughEntry,
         meta: { title: '연결 확인' },
         component: () => import('@/pages/EntryErrorView.vue'),
       },

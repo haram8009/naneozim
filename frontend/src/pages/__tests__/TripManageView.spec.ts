@@ -168,8 +168,8 @@ describe('여행방 관리', () => {
       .trigger('click')
     await vi.waitFor(() => expect(w.text()).toContain('관리로 돌아가기'))
     await w
-      .findAll('a')
-      .find((a) => a.text() === '관리로 돌아가기')!
+      .findAll('button')
+      .find((b) => b.text() === '관리로 돌아가기')!
       .trigger('click')
     await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('trip-manage'))
   })

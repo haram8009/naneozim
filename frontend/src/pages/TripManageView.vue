@@ -3,13 +3,15 @@ import { computed, nextTick, ref, useTemplateRef } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ApiError, api, call } from '@/api/client'
 import type { components } from '@/api/schema'
+import bagIcon from '@/assets/icons/bag.svg'
 import crownIcon from '@/assets/icons/crown.svg'
 import editIcon from '@/assets/icons/edit.svg'
 import leaveIcon from '@/assets/icons/leave.svg'
+import lockIcon from '@/assets/icons/lock.svg'
 import userRemoveIcon from '@/assets/icons/user-remove.svg'
 import Tag from '@/components/atoms/tag/Tag.vue'
 import ConfirmSheet from '@/components/molecules/confirm-sheet/ConfirmSheet.vue'
-import { usePrivacyReturnFocus } from '@/composables/usePrivacyReturnFocus'
+import { useReturnFocus } from '@/composables/useReturnFocus'
 import MenuRow from '@/components/molecules/menu-row/MenuRow.vue'
 import PageHeader from '@/components/molecules/page-header/PageHeader.vue'
 import { Sheet, SheetTitle } from '@/components/molecules/sheet'
@@ -38,8 +40,11 @@ const route = useRoute()
 const router = useRouter()
 const toast = useToastStore()
 const handleError = useTripErrorHandler()
-usePrivacyReturnFocus(useTemplateRef<{ $el: HTMLElement }>('privacy'))
 const tripId = computed(() => String(route.params.tripId))
+const guideRow = useTemplateRef<{ $el: HTMLElement }>('guide')
+const privacyRow = useTemplateRef<{ $el: HTMLElement }>('privacy')
+useReturnFocus(guideRow, { name: 'trip-guide', params: { tripId: tripId.value } })
+useReturnFocus(privacyRow, { name: 'privacy' })
 /** 나가기를 보낸 뒤로는 다시 불러오지 않는다. 나간 방의 조회는 404라 나간 토스트를 덮는다. */
 const departing = ref(false)
 const { home, reload } = useTripHome(tripId, { poll: true, paused: () => departing.value })
@@ -268,10 +273,12 @@ async function leave(nextHostMemberId: number | null) {
         </MenuRow>
       </template>
       <div class="h-2 bg-surface" />
-      <MenuRow :to="{ name: 'trip-guide', params: { tripId } }" chevron>
+      <MenuRow ref="guide" :icon="bagIcon" :to="{ name: 'trip-guide', params: { tripId } }" chevron>
         서비스 안내<Tag>BETA</Tag>
       </MenuRow>
-      <MenuRow ref="privacy" :to="{ name: 'privacy' }" chevron>개인정보 처리방침</MenuRow>
+      <MenuRow ref="privacy" :icon="lockIcon" :to="{ name: 'privacy' }" chevron
+        >개인정보 처리방침</MenuRow
+      >
       <div class="h-2 bg-surface" />
       <MenuRow :icon="leaveIcon" button danger data-leave-row @click="openLeave">
         방 나가기

@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ApiError, api, call } from '@/api/client'
 import type { components } from '@/api/schema'
-import brandMark from '@/assets/brand-mark.svg'
+import BrandHeader from '@/components/molecules/brand-header/BrandHeader.vue'
 import PrivacyLink from '@/components/molecules/privacy-link/PrivacyLink.vue'
 import TripHero from '@/components/organisms/trip-hero/TripHero.vue'
 import { Button } from '@/components/atoms/button'
@@ -91,12 +91,7 @@ async function startJoin() {
 
 <template>
   <div class="flex min-h-dvh flex-col">
-    <header class="sticky top-0 z-10 flex h-14 shrink-0 items-center bg-paper px-5">
-      <p class="flex items-center gap-2 text-20 font-bold text-ink">
-        <img :src="brandMark" alt="" width="28" height="28" />
-        나너짐
-      </p>
-    </header>
+    <BrandHeader />
     <template v-if="closed">
       <main class="flex flex-1 flex-col gap-3.5 px-5 pt-1.5 pb-6">
         <h1 class="text-26 font-bold text-ink">열 수 없는 초대 링크예요</h1>

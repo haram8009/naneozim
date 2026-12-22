@@ -10,7 +10,10 @@ export const LOGIN_ERROR_MESSAGE = '카카오 로그인에 실패했어요. 다�
  * 로그인하다 실패해 돌아온 사람은 이미 만들던 중이라 소개를 거치지 않고 만들기로 보낸다(NT81).
  * 어느 쪽이든 다른 주소로 보내므로 `?loginError`도 주소에서 사라진다.
  */
-export async function enterSite(to: RouteLocationNormalized): Promise<RouteLocationRaw> {
+export async function enterSite(
+  to: RouteLocationNormalized,
+  from: RouteLocationNormalized,
+): Promise<RouteLocationRaw> {
   const toast = useToastStore()
   const loginFailed = 'loginError' in to.query
   if (loginFailed) toast.show(LOGIN_ERROR_MESSAGE)
@@ -25,7 +28,8 @@ export async function enterSite(to: RouteLocationNormalized): Promise<RouteLocat
     // 토스트는 하나뿐이라, 로그인 실패 안내를 서버 오류 문구로 덮지 않는다.
     if (loginFailed) return { name: 'trip-create' }
     if (error.code === 'UNAUTHENTICATED') return { name: 'intro' }
-    toast.show(error.message)
+    // 오류 화면이 이미 안내한다. '다시 시도'가 또 실패했을 때만 눌린 것을 토스트로 알린다.
+    if (from.name === 'entry-error') toast.show(error.message)
     return { name: 'entry-error' }
   }
   return { name: 'trip-create' }

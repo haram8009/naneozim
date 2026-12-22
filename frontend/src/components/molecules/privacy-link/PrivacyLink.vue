@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { useTemplateRef } from 'vue'
 import { RouterLink } from 'vue-router'
-import { usePrivacyReturnFocus } from '@/composables/usePrivacyReturnFocus'
+import { useReturnFocus } from '@/composables/useReturnFocus'
 
 /** 로그인 전 화면 아래의 개인정보 처리방침 링크. 다녀오면 포커스가 이 링크로 돌아온다. */
-usePrivacyReturnFocus(useTemplateRef<{ $el: HTMLElement }>('link'))
+useReturnFocus(useTemplateRef<{ $el: HTMLElement }>('link'), { name: 'privacy' })
 </script>
 
 <template>

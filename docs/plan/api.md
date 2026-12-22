@@ -27,7 +27,7 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 | 화면 | API |
 |---|---|
 | 카카오 로그인 `[시스템]` | `GET /auth/kakao/login?redirect=…` → 302, `GET /auth/kakao/callback` |
-| 사이트 열기 (S3) | `GET /me` → `lastTripId`가 있으면 그 방 홈, 없으면 여행방 만들기 |
+| 사이트 열기 (S3) | `GET /me` → `lastTripId`가 있으면 그 방 홈, 없으면 여행방 만들기. 401이면 첫 방문 소개, 그 밖의 오류는 다시 시도 화면 |
 | 여행방 만들기 · 처음 진입 / 기본 | `POST /trips` |
 | 여행방에 들어감 (홈을 열 때 한 번) | `POST /trips/{t}/visits` → `member.last_opened_at` |
 

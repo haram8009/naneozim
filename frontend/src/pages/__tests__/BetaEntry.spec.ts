@@ -64,10 +64,41 @@ describe('베타 첫 방문', () => {
     await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/trips/new'))
   })
 
-  it('NT80 로그인을 취소하고 만들기로 돌아오면 소개를 거치지 않는다', async () => {
+  it('만들기 주소를 바로 열면 소개를 거치지 않는다', async () => {
     loggedOut()
     const { router } = await open('/trips/new')
     expect(router.currentRoute.value.fullPath).toBe('/trips/new')
+  })
+
+  it('소개 주소를 바로 열어도 참여한 방이 있으면 그 방 홈으로 간다', async () => {
+    server.use(
+      http.get('*/api/me', () =>
+        HttpResponse.json({
+          lastTripId: 'tokyoTrip_42',
+        } satisfies components['schemas']['MeResponse']),
+      ),
+    )
+    const { router } = await open('/intro')
+    expect(router.currentRoute.value.fullPath).toBe('/trips/tokyoTrip_42')
+  })
+
+  it('서비스 안내에서 돌아가면 기록을 쌓지 않고 관리의 같은 줄로 포커스가 돌아온다', async () => {
+    const manage = '/trips/tokyoTrip_42/manage'
+    const { router, w } = await open(manage, createWebHistory())
+    await vi.waitFor(() => link(w, '서비스 안내BETA'))
+    const before = window.history.length
+    await link(w, '서비스 안내BETA').trigger('click')
+    await vi.waitFor(() => expect(w.text()).toContain('관리로 돌아가기'))
+    expect(link(w, '개인정보 처리방침').attributes('href')).toBe('/privacy')
+    await w
+      .findAll('button')
+      .find((b) => b.text() === '관리로 돌아가기')!
+      .trigger('click')
+    await vi.waitFor(() => {
+      expect(router.currentRoute.value.path).toBe(manage)
+      expect(document.activeElement?.textContent?.trim()).toBe('서비스 안내BETA')
+    })
+    expect(window.history.length).toBe(before + 1)
   })
 
   it.each([false, true])('초대 링크는 소개보다 미리보기가 먼저다 (정원 마감 %s)', async (full) => {
@@ -102,9 +133,34 @@ describe('접속 오류', () => {
     server.use(http.get('*/api/me', () => HttpResponse.error()))
     const { router, w } = await open('/')
     expect(w.get('h1').text()).toBe('여행방을 확인하지 못했어요')
+    expect(w.get('header').text()).toBe('나너짐 BETA')
     loggedOut()
     await link(w, '다시 시도').trigger('click')
     await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/intro'))
+  })
+
+  it('다시 시도가 또 실패하면 화면에 남고 서버 문구를 토스트로 띄운다', async () => {
+    server.use(http.get('*/api/me', () => HttpResponse.error()))
+    const { router, w } = await open('/')
+    await link(w, '다시 시도').trigger('click')
+    await vi.waitFor(() =>
+      expect(w.get('[role="status"]').text()).toBe('잠시 후 다시 시도해 주세요.'),
+    )
+    expect(router.currentRoute.value.fullPath).toBe('/entry-error')
+  })
+
+  it('처리방침을 보고 뒤로 오면 오류 화면과 링크 포커스가 그대로 돌아온다', async () => {
+    server.use(http.get('*/api/me', () => HttpResponse.error()))
+    const { router, w } = await open('/', createWebHistory())
+    await link(w, '개인정보 처리방침').trigger('click')
+    await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/privacy'))
+    await flushPromises()
+    loggedOut()
+    await w.get('[aria-label="뒤로"]').trigger('click')
+    await vi.waitFor(() => {
+      expect(router.currentRoute.value.path).toBe('/entry-error')
+      expect(document.activeElement?.textContent?.trim()).toBe('개인정보 처리방침')
+    })
   })
 
   it('오류 화면을 새로고침해도 입구가 다시 고른다', async () => {
@@ -134,6 +190,7 @@ describe('NT53 개인정보 처리방침', () => {
   it.each(['/intro', '/invites/abc', '/trips/tokyoTrip_42/manage'])(
     '%s에서 열고 뒤로 가면 원래 화면의 같은 링크로 포커스가 돌아온다',
     async (path) => {
+      loggedOut()
       inviteResponds(false)
       const { router, w } = await open(path, createWebHistory())
       await vi.waitFor(() => link(w, '개인정보 처리방침'))

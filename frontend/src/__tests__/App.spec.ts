@@ -59,7 +59,7 @@ describe('사이트 진입', () => {
     expect(wrapper.get('[role="status"]').text()).toBe(
       '카카오 로그인에 실패했어요. 다시 시도해 주세요.',
     )
-    expect(router.currentRoute.value.query).not.toHaveProperty('loginError')
+    expect(router.currentRoute.value.fullPath).toBe('/trips/new')
   })
 
   it('NT81 로그인 실패로 돌아온 뒤 내 정보까지 못 불러와도 로그인 실패 문구를 남긴다', async () => {
@@ -80,18 +80,18 @@ describe('사이트 진입', () => {
     )
   })
 
-  it('네트워크가 끊기면 다시 시도 안내를 띄우고 다시 시도 화면을 연다', async () => {
+  it('네트워크가 끊기면 토스트로 버튼을 가리지 않고 다시 시도 화면을 연다', async () => {
     server.use(http.get('*/api/me', () => HttpResponse.error()))
     const { router, wrapper } = await open('/')
     expect(router.currentRoute.value.fullPath).toBe('/entry-error')
-    expect(wrapper.get('[role="status"]').text()).toBe('잠시 후 다시 시도해 주세요.')
+    expect(wrapper.get('[role="status"]').text()).toBe('')
   })
 
-  it('내 정보를 못 불러오면 서버 문구를 토스트로 띄우고 다시 시도 화면을 연다', async () => {
+  it('내 정보를 못 불러오면 다시 시도 화면을 연다', async () => {
     meResponds({ code: 'INTERNAL_ERROR', message: '잠시 후 다시 시도해 주세요.' }, 500)
     const { router, wrapper } = await open('/')
     expect(router.currentRoute.value.fullPath).toBe('/entry-error')
-    expect(wrapper.get('[role="status"]').text()).toBe('잠시 후 다시 시도해 주세요.')
+    expect(wrapper.get('[role="status"]').text()).toBe('')
   })
 
   it('없는 주소는 토스트를 띄우고 진입으로 보내 다시 고른다', async () => {
