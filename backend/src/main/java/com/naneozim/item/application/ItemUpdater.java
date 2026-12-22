@@ -8,6 +8,7 @@ import com.naneozim.item.domain.ItemLocation;
 import com.naneozim.item.domain.ItemRepository;
 import com.naneozim.item.domain.PackingValues;
 import com.naneozim.item.domain.PersonalItem;
+import com.naneozim.item.domain.RequiredItem;
 import com.naneozim.item.domain.RequiredItemState;
 import com.naneozim.item.domain.RequiredItemStateRepository;
 import com.naneozim.item.domain.SharedItem;
@@ -82,6 +83,9 @@ public class ItemUpdater {
         items
             .findVisible(itemId, tripId, me)
             .orElseThrow(() -> ApiException.of(ErrorCode.ITEM_NOT_FOUND));
+    if (item instanceof RequiredItem) {
+      defaults.lockActive(me);
+    }
     validate(item.getCategory(), in);
     if (choosing && chosen.isEmpty()) {
       throw CatalogChoices.unknown();

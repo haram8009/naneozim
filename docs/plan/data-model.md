@@ -80,7 +80,7 @@ erDiagram
 - `UNIQUE (trip_id, user_id)`: 다시 참여하면 이 행을 다시 쓴다(`left_at`을 비운다). 짐과 지출이 이어진다.
 - `UNIQUE (trip_id, name) WHERE left_at IS NULL`: 나가지 않은 멤버끼리 이름이 겹치지 않는다.
 - CHECK `member_withdrawn_ck`: `user_id`가 NULL인 것과 `withdrawn_at`이 있는 것은 늘 같고, `withdrawn_at`이 있으면 `left_at`도 있다. `UNIQUE (trip_id, user_id)`는 NULL끼리 겹쳐도 되어 한 방에서 여러 명이 탈퇴할 수 있다.
-- 탈퇴하면 `app_user` 행은 지우고 `member` 행은 이름을 '탈퇴한 멤버'로 바꿔 남긴다([탈퇴 정책](withdrawal.md#1-무엇을-언제-지우나), 탈퇴 API는 #470). 번호는 저장하지 않고 읽을 때 방 안의 `withdrawn_at`, `id` 순서로 센다.
+- 탈퇴하면 `app_user` 행은 지우고 `member` 행은 이름을 '탈퇴한 멤버'로 바꿔 남긴다([탈퇴 정책](withdrawal.md#1-무엇을-언제-지우나), `DELETE /me`). 번호는 저장하지 않고 읽을 때 방 안의 `withdrawn_at`, `id` 순서로 센다.
 - 6명 제한은 `trip` 행을 잠그고 나가지 않은 멤버 수를 센다.
 
 ### `invite`

@@ -68,6 +68,19 @@ paths:
           description: OK
           content: { application/json: { schema: { $ref: '#/components/schemas/MeResponse' } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
+    delete:
+      tags: [Member]
+      operationId: withdraw
+      description: |
+        회원 탈퇴. 되돌릴 수 없다. 카카오 연결을 끊은 뒤 모든 여행방에서 나가고 개인 기록, 계정, 모든 기기의 로그인을 지운다.
+        함께 쓴 지출과 공용 짐은 '탈퇴한 멤버'의 기록으로 남는다. 계정이 이미 지워졌으면 그대로 204다.
+      responses:
+        '204': { description: 탈퇴함. 이 브라우저의 로그인도 끝난다 }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500':
+          description: '`INTERNAL_ERROR`. 카카오 연결 해제나 삭제가 실패했다. 지운 것이 없고 다시 시도할 수 있다'
+          content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } }
 
   /me/trips:
     get:
