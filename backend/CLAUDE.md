@@ -31,6 +31,7 @@ Spring Boot 4.1 · Java 21 · Gradle(Kotlin DSL). 루트 `CLAUDE.md`와 [협업 
 
 - 스키마는 Flyway로만 바꾼다. `V<번호>__<설명>.sql`. **`main`에 들어간 마이그레이션은 고치지 않고** 새 번호로 덧붙인다.
 - 테이블·컬럼은 snake_case 단수형. 제약과 컬럼은 [데이터 모델](../docs/plan/data-model.md).
+- 나간 멤버까지 읽어 이름을 보이는 쿼리는 `m.name` 대신 `member.domain.MemberNames.DISPLAY_NAME`을 쓴다. 탈퇴한 멤버의 번호를 여기서 센다(#469).
 - 무게는 g 정수, 금액은 원 단위 `long`, 날짜는 `DATE`, 시각은 `timestamptz`, 오늘은 Asia/Seoul.
 
 ## 테스트

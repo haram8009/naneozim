@@ -25,7 +25,9 @@ public class MyTripsAssembler {
             .map(
                 row ->
                     new MyTrip(
-                        TripSummaries.of(row.trip(), today), Math.toIntExact(row.memberCount())))
+                        TripSummaries.of(row.trip(), today),
+                        Math.toIntExact(row.memberCount()),
+                        row.isHost()))
             .toList());
   }
 }

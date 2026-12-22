@@ -16,12 +16,12 @@ record ExpenseListResponse(
         list.tripAmountWon(),
         Settlement.of(list.settlement()),
         list.members().stream()
-            .map(m -> new ExpenseMember(m.memberId(), m.name(), m.left()))
+            .map(m -> new ExpenseMember(m.memberId(), m.name(), m.left(), m.withdrawn()))
             .toList());
   }
 
-  /** openapi ExpenseMember. 나간 멤버도 지출에 나오면 left로 남는다(S22). */
-  record ExpenseMember(long memberId, String name, boolean left) {}
+  /** openapi ExpenseMember. 나간 멤버도 지출에 나오면 left로 남는다(S22). 탈퇴한 멤버는 left와 withdrawn이 모두 true다. */
+  record ExpenseMember(long memberId, String name, boolean left, boolean withdrawn) {}
 
   record ExpenseSummary(
       long id,

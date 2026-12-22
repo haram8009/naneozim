@@ -69,15 +69,18 @@ erDiagram
 |---|---|---|
 | id | bigint | PK |
 | trip_id | bigint | NOT NULL, FK |
-| user_id | bigint | NOT NULL, FK `app_user` |
+| user_id | bigint | NULL, FK `app_user`. 탈퇴한 멤버만 NULL |
 | name | varchar(10) | NOT NULL, 앞뒤 공백을 지운 1~10자 |
 | joined_at | timestamptz | NOT NULL |
 | left_at | timestamptz | NULL이 아니면 나간 멤버 |
+| withdrawn_at | timestamptz | NULL이 아니면 탈퇴한 멤버. 회원 탈퇴를 한 때 (#469) |
 | confirmed_at | timestamptz | NULL이 아니면 목록 확정 |
 | last_opened_at | timestamptz | NULL. 이 멤버가 여행방을 마지막으로 연 때. 사이트를 열면 가장 최근 방으로 보낸다 (S3, 2026-12-07) |
 
 - `UNIQUE (trip_id, user_id)`: 다시 참여하면 이 행을 다시 쓴다(`left_at`을 비운다). 짐과 지출이 이어진다.
 - `UNIQUE (trip_id, name) WHERE left_at IS NULL`: 나가지 않은 멤버끼리 이름이 겹치지 않는다.
+- CHECK `member_withdrawn_ck`: `user_id`가 NULL인 것과 `withdrawn_at`이 있는 것은 늘 같고, `withdrawn_at`이 있으면 `left_at`도 있다. `UNIQUE (trip_id, user_id)`는 NULL끼리 겹쳐도 되어 한 방에서 여러 명이 탈퇴할 수 있다.
+- 탈퇴하면 `app_user` 행은 지우고 `member` 행은 이름을 '탈퇴한 멤버'로 바꿔 남긴다([탈퇴 정책](withdrawal.md#1-무엇을-언제-지우나), 탈퇴 API는 #470). 번호는 저장하지 않고 읽을 때 방 안의 `withdrawn_at`, `id` 순서로 센다.
 - 6명 제한은 `trip` 행을 잠그고 나가지 않은 멤버 수를 센다.
 
 ### `invite`
@@ -222,6 +225,5 @@ Spring Session JDBC의 기본 테이블(`spring_session`, `spring_session_attrib
 | 항공사 선택 (S18) | `airline` 테이블, `member_baggage.airline_id` |
 | 액체 용량 판정 (S10) | 짐에 `volume_ml`, `carriage_rule`에 용량 한도 |
 | 숙소 유형별 목록 (S5) | `trip.lodging_type` 채우기 |
-| 회원 탈퇴 (#469, 구현 전) | `member.withdrawn_at`(탈퇴한 시각)을 더하고 `member.user_id`를 NULL 허용으로 바꾼다. CHECK: `user_id`가 NULL이면 `withdrawn_at`과 `left_at`이 있다. 탈퇴하면 `app_user` 행은 지우고 `member` 행은 이름을 '탈퇴한 멤버'로 바꿔 남긴다. 번호는 저장하지 않고 방 안의 `withdrawn_at` 순서로 센다([탈퇴 정책](withdrawal.md#1-무엇을-언제-지우나)) |
 | 여행지 맞춤 초기 짐 (AI·T) | `member.initial_items_chosen_at`(처음 개인 짐을 고른 시각, 기존 멤버는 참여 시각으로 채움), `trip_recommendation`·`destination_profile`·`tag_item`([AI 짐 추천 설계](ai-packing.md#7-여행지-맞춤-초기-짐-추천) 7장) |
 | 이름 매칭 (AI·N) | `catalog_suggestion`: 이름별 후보 저장. 키는 (`name_key` 민감정보를 지우고 정규화한 이름, `catalog_version` 보낸 품목 목록(번호·표준명)의 지문, `prompt_version`), 값은 `catalog_item_ids BIGINT[]`(0~3개, 빈 배열이면 후보 없음)와 `created_at`. 성공한 결과만 저장하고, 품목을 더하거나 빼거나 이름을 바꾸거나 지시문이 바뀌면 키가 달라져 예전 행은 읽지 않는다 |

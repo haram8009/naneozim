@@ -118,7 +118,7 @@ describe('경비', () => {
     expensesAre(base, {
       ...base,
       items: [{ ...base.items[0]!, payerMemberId: 5 }],
-      members: [...base.members, { memberId: 5, name: '서연', left: false }],
+      members: [...base.members, { memberId: 5, name: '서연', left: false, withdrawn: false }],
     })
     const w = (await open()).wrapper
     await vi.advanceTimersByTimeAsync(10000)

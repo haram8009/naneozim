@@ -898,10 +898,11 @@ components:
         trips: { type: array, items: { $ref: '#/components/schemas/MyTrip' } }
     MyTrip:
       type: object
-      required: [trip, memberCount]
+      required: [trip, memberCount, isHost]
       properties:
         trip: { $ref: '#/components/schemas/TripSummary' }
         memberCount: { type: integer, format: int32, description: 나가지 않은 멤버 수 }
+        isHost: { type: boolean, description: 내가 방장이면 true }
     MeSummary:
       type: object
       required: [memberId, isHost]
@@ -952,11 +953,12 @@ components:
           allOf: [ { $ref: '#/components/schemas/CatalogCandidate' } ]
     PurchaseExpenseSummary:
       type: object
-      required: [expenseId, payerName, payerLeft, amountWon, canDelete]
+      required: [expenseId, payerName, payerLeft, payerWithdrawn, amountWon, canDelete]
       properties:
         expenseId: { type: integer, format: int64 }
-        payerName: { type: string }
+        payerName: { type: string, description: "탈퇴한 멤버는 경비 `members`와 같은 이름('탈퇴한 멤버', 둘부터 '탈퇴한 멤버 1')" }
         payerLeft: { type: boolean, description: 결제자가 방에서 나갔으면 true. 이름 옆에 '나감'(S22) }
+        payerWithdrawn: { type: boolean, description: "결제자가 회원 탈퇴를 했으면 true. 이때 payerLeft도 true지만 '나감'은 달지 않는다" }
         amountWon: { type: integer, format: int64 }
         canDelete: { type: boolean, description: 보는 사람이 지출의 등록자나 방장일 때만 true }
     CreateItemRequest:
@@ -1147,11 +1149,12 @@ components:
           allOf: [ { $ref: '#/components/schemas/Settlement' } ]
     ExpenseMember:
       type: object
-      required: [memberId, name, left]
+      required: [memberId, name, left, withdrawn]
       properties:
         memberId: { type: integer, format: int64 }
-        name: { type: string }
+        name: { type: string, description: "탈퇴한 멤버는 '탈퇴한 멤버', 한 방에 둘부터 탈퇴한 순서로 '탈퇴한 멤버 1'" }
         left: { type: boolean, description: 나간 멤버면 true. 이름 옆에 '나감'(S22) }
+        withdrawn: { type: boolean, description: "탈퇴한 멤버면 true. 이때 left도 true지만 '나감'은 달지 않는다" }
     ExpenseSummary:
       type: object
       required: [id, title, amountWon, payerMemberId, shareCount, itemId, registeredByMemberId]
