@@ -227,17 +227,20 @@ describe('회원 탈퇴 보내기', () => {
     expect(goToLogin).not.toHaveBeenCalled()
   })
 
-  it.each([
-    ['첫 요청부터', [unauthenticated]],
-    ['서버가 실패했다고 답한 뒤', [serverFailed, unauthenticated]],
-  ])('NT120 %s 401이면 완료로 보지 않고 다시 로그인하게 한다', async (_name, answers) => {
-    withdrawResponds(...answers)
+  it('NT120 첫 요청부터 401이면 완료로 보지 않고 다시 로그인하게 한다', async () => {
+    withdrawResponds(unauthenticated)
     const w = await open()
     await agreeAndSend(w)
-    if (answers.length > 1) {
-      await vi.waitFor(() => expect(w.text()).toContain(FAILED))
-      await button(w, '다시 시도')!.trigger('click')
-    }
+    await vi.waitFor(() => expect(goToLogin).toHaveBeenCalledWith(PATH))
+    expect(w.text()).not.toContain('탈퇴했어요')
+  })
+
+  it('NT120 서버가 실패했다고 답한 뒤의 401도 완료로 보지 않는다', async () => {
+    withdrawResponds(serverFailed, unauthenticated)
+    const w = await open()
+    await agreeAndSend(w)
+    await vi.waitFor(() => expect(w.text()).toContain(FAILED))
+    await button(w, '다시 시도')!.trigger('click')
     await vi.waitFor(() => expect(goToLogin).toHaveBeenCalledWith(PATH))
     expect(w.text()).not.toContain('탈퇴했어요')
   })
