@@ -373,7 +373,7 @@ Figma UXUI 파일에서 어떤 화면이 어디에 있는지와 작업 규칙만
 
 ### 베타 첫 방문과 여행방 관리 (#336, 12/22)
 
-[시안](prototypes/beta-entry.html) A안을 배포한 화면대로 옮겼다. 원본 화면은 고치지 않았다. 초대 3개는 `초대 미리보기` 섹션의 원본 오른쪽에, 나머지는 새 섹션 `첫 방문`(1397:7982, 초대 미리보기 오른쪽)과 `여행방 관리 · 베타`(1397:8125, 여행방 관리 위)에 있다. 머리글은 새 컴포넌트 `Navigation/App bar · BETA`(1397:7898, '변하는 부분')이고 새 로고 `Brand/Logo · ㄴㄴ`와 BETA 태그를 쓴다.
+[시안](prototypes/beta-entry.html) A안을 배포한 화면대로 옮겼다. 초대 3개는 `초대 미리보기` 섹션의 원본 오른쪽에, 나머지는 새 섹션 `첫 방문`(1397:7982, 초대 미리보기 오른쪽)과 `여행방 관리 · 베타`(1397:8125, 여행방 관리 위)에 있다. 머리글은 새 컴포넌트 `Navigation/App bar · BETA`(1397:7898, '변하는 부분')이고 새 로고 `Brand/Logo · ㄴㄴ`와 BETA 태그를 쓴다.
 
 | 화면 | 노드 | 내용 |
 |---|---|---|
@@ -383,18 +383,27 @@ Figma UXUI 파일에서 어떤 화면이 어디에 있는지와 작업 규칙만
 | [`[확정]` 초대 미리보기 · 베타](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1407-7662) | 1407:7662 | 1122:6316 복제. BETA 머리글, 버튼 아래 '카카오 로그인 후 이름을 정해요.'와 '참여하면 개인정보 처리방침에 동의하는 것으로 봐요.' 두 줄. 문구를 바꾸기 전 1397:7906은 `[미사용]`, 보관 · 미사용 > 초대 미리보기 |
 | [`[확정]` 초대 미리보기 · 인원 마감 · 베타](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1397-7935) | 1397:7935 | 1122:6368 복제. BETA 머리글과 처리방침 링크 |
 | [`[확정]` 초대 미리보기 · 열 수 없는 링크 · 베타](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1408-7590) | 1408:7590 | 1122:6420 복제. BETA 머리글과 '시작하면 개인정보 처리방침에 동의하는 것으로 봐요.' 문구를 바꾸기 전 1397:7959는 `[미사용]`, 보관 · 미사용 > 초대 미리보기 |
-| [`[확정]` 여행방 관리 · 방장 · 베타](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1397-8126) | 1397:8126 | 1304:5538 복제. 여행 정보 수정·내 여행·계정 설정을 빼고 서비스 안내(`icon/bag`, BETA)와 개인정보 처리방침(`icon/lock`) |
-| [`[확정]` 여행방 관리 · 멤버 · 베타](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1397-8198) | 1397:8198 | 1304:5622 복제. 바꾼 메뉴는 방장과 같다 |
-| [`[확정]` 서비스 안내](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1397-8261) | 1397:8261 | 소개와 같고 버튼만 '관리로 돌아가기' |
 
-### 여행방 관리 (S22·S4, 12/19)
-
-여행방 섹션 아래 `여행방 관리` 섹션(1304:5537). [log 12/19](../decisions/log.md#2026-12-19) B안이고 [시안](prototypes/members.html)을 옮겼다. 12/18 이후 구현할 화면이지만 정했으므로 `[확정]`이다. 예시 멤버는 시온(방장)·하람·민지·준호. 베타 앱의 메뉴는 [위 베타 화면](#베타-첫-방문과-여행방-관리-336-1222)을 따른다.
+### 메뉴와 하위 화면 (#417)
 
 | 화면 | 노드 | 내용 |
 |---|---|---|
-| [`[확정]` 여행방 관리 · 방장](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1304-5538) | 1304:5538 | 여행 정보 수정, 멤버 4/6(방장 배지), 방장 넘기기, 내 여행·계정 설정, 방 나가기 |
-| [`[확정]` 여행방 관리 · 멤버](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1304-5622) | 1304:5622 | 하람(나) 기준. 여행 정보 수정은 '방장만'으로 잠기고 방장 넘기기 묶음이 없다. 내 줄에만 › |
+| [`[확정]` 메뉴](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1399-7722) | 1399:7722 | 홈의 초대 옆 메뉴 → 내 계정, 내 여행, 방 설정, 멤버 관리, 서비스 안내 순 |
+| [`[확정]` 메뉴 · 멤버](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1399-7939) | 1399:7939 | 같은 다섯 항목. 방 정보와 멤버 관리는 멤버 화면으로 연결 |
+| [`[확정]` 내 계정](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1393-7169) | 1393:7169 | 프로필, 개인정보 처리방침, 아이콘이 있는 로그아웃, 회색 회원탈퇴. 프로필 화살표와 로그인 제공자 문구 없음 |
+| [`[확정]` 내 여행](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1394-7190) | 1394:7190 | 진행 중인 여행, 다가오는 여행, 지난 여행을 홈의 여행 요약 카드로 표시 |
+| [`[확정]` 방 정보 · 방장](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1399-7814) | 1399:7814 | 방 설정에서 진입. 여행명 우측 끝 연필 → 여행 정보 수정(468:6362). 제목 아래 대표 이미지, 국내·국제 구분, 일정 |
+| [`[확정]` 방 정보 · 멤버](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1399-7864) | 1399:7864 | 조회만 가능. 두 역할 모두 멤버 정보와 방장 전용 문구 없음 |
+| [`[확정]` 멤버 관리 · 방장](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1397-8126) | 1397:8126 | 멤버 목록, 방장 넘기기, 방 나가기 |
+| [`[확정]` 멤버 관리 · 멤버](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1397-8198) | 1397:8198 | 멤버 목록, 방 나가기 |
+| [`[확정]` 서비스 안내](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1397-8261) | 1397:8261 | 소개와 같고 버튼만 '메뉴로 돌아가기' |
+
+### 여행방 관리 (S22·S4, 12/19)
+
+`여행방 관리` 섹션(1304:5537)에서는 멤버별 동작과 확인 시트를 참조한다. 홈 진입과 화면 구성은 [메뉴와 하위 화면](#메뉴와-하위-화면-417)을 따른다.
+
+| 화면 | 노드 | 내용 |
+|---|---|---|
 | [`[확정]` 멤버 할 일 · 방장](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1304-5691) | 1304:5691 | 멤버 줄을 누르면 뜨는 시트. 이름 고치기, 내보내기(danger) |
 | [`[확정]` 이름 고치기](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1304-5777) | 1304:5777 | 확인 시트(1127:6864) 복제 + Input. '이 여행방에서만 바뀌어요.' |
 | [`[확정]` 이름 고치기 · 이미 쓰는 이름](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1304-5854) | 1304:5854 | Input error + '이미 쓰고 있는 이름이에요'(이름 입력 1122:6435와 같은 문구) |
@@ -404,7 +413,7 @@ Figma UXUI 파일에서 어떤 화면이 어디에 있는지와 작업 규칙만
 | [`[확정]` 방 나가기 확인 · 멤버](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1304-6063) | 1304:6063 | 여행방 관리 · 멤버 위. 공용 짐 미정, 기록 남음, 다시 들어오면 짐이 이어짐 |
 | [`[확정]` 방 나가기 확인 · 방장](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1304-6124) | 1304:6124 | 담당자 선택 시트(1127:6541) 복제. 멤버 + '아무에게나'(무작위)를 골라야 나간다 |
 | [`[확정]` 방 나가기 확인 · 마지막 멤버](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1304-6287) | 1304:6287 | '나가면 여행방이 닫혀요', danger '나가고 닫기' |
-| [`[확정]` 여행방 홈 · 관리 버튼 · 부분](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1304-6336) | 1304:6336 | `Navigation/App bar` variant `logo-manage` 인스턴스. '초대' 오른쪽 ⚙(`icon/settings`) |
+| [`[확정]` 여행방 홈 · 관리 버튼 · 부분](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1304-6336) | 1304:6336 | 홈(1127:6040)의 ‘초대’ 오른쪽에 ‘메뉴’ 텍스트 버튼 |
 | [`[확정]` 여행방 홈 · 새 방장 · 부분](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1304-6364) | 1304:6364 | 민지가 나가고 하람이 새 방장. 하람 카드 이름 옆 brand 채움 '새 방장' 태그(카드 인스턴스 분리) |
 | [`[확정]` 경비 · 나간 멤버 · 부분](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1304-6480) | 1304:6480 | 경비 · 정산 펼침(1114:15433) 복제. 송금 줄과 결제자 이름 옆 '나감' 태그(brand-soft) |
 
