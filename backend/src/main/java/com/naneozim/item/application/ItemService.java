@@ -66,6 +66,9 @@ public class ItemService {
   public OwnItem create(long tripId, long userId, NewItem in) {
     long me = membership.requireMemberId(tripId, userId);
     String name = validName(in.name());
+    if (in.category() == ItemCategory.SHARED) {
+      lockTripForShared(tripId, me);
+    }
     validate(tripId, in);
     // 이름 확인에서 고른 품목이 있으면 이름으로 찾지 않고 그 품목으로 정한다. 이름은 원문 그대로다(log 12/22)
     Optional<CatalogMatch> match =
@@ -175,6 +178,20 @@ public class ItemService {
     return item;
   }
 
+  /**
+   * 나가기는 trip → member 순서로 잠근다. 담당 멤버 행을 잡은 채 INSERT의 여행방 FK 잠금을 기다리지 않게 먼저 잡는다(#150, #173). 탈퇴를
+   * 기다린 사이 나갔으면 짐을 만들지 않는다(#470).
+   */
+  private void lockTripForShared(long tripId, long me) {
+    jdbc.sql("select id from trip where id = :tripId for key share")
+        .param("tripId", tripId)
+        .query(Long.class)
+        .single();
+    if (!membership.isActiveMember(me, tripId)) {
+      throw ApiException.of(ErrorCode.TRIP_NOT_FOUND);
+    }
+  }
+
   private void validate(long tripId, NewItem in) {
     boolean shared = in.category() == ItemCategory.SHARED;
     if (!shared && (in.needsPurchase() != null || in.assigneeMemberId() != null)) {
@@ -185,13 +202,6 @@ public class ItemService {
     }
     boolean badVisible = in.category() == ItemCategory.REQUIRED && in.visible() != null;
     boolean badLocation = shared && in.location() == ItemLocation.ON_BODY;
-    if (in.assigneeMemberId() != null) {
-      // 나가기는 trip → member 순서로 잠근다. 담당 멤버 행을 잡은 채 INSERT의 여행방 FK 잠금을 기다리지 않게 먼저 잡는다(#150, #173)
-      jdbc.sql("select id from trip where id = :tripId for key share")
-          .param("tripId", tripId)
-          .query(Long.class)
-          .single();
-    }
     boolean badAssignee =
         in.assigneeMemberId() != null
             && !membership.lockActiveMember(in.assigneeMemberId(), tripId);

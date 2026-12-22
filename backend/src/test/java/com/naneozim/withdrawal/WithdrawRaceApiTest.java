@@ -4,6 +4,7 @@ import static com.naneozim.support.TripFixtures.publicId;
 import static com.naneozim.withdrawal.WithdrawalScene.id;
 import static com.naneozim.withdrawal.WithdrawalScene.ok;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 
 import com.jayway.jsonpath.JsonPath;
@@ -163,7 +164,7 @@ class WithdrawRaceApiTest {
             List.of(() -> scene.withdraw(minji), () -> changeQuantity(minji, trip, book)));
 
     assertThat(responses.get(0).getStatus()).isEqualTo(204);
-    expectNotFound(responses.get(1));
+    expectNotFound(responses.get(1), "ITEM_NOT_FOUND");
     assertThat(scene.count("item where id = ?", book)).isZero();
   }
 
@@ -197,6 +198,48 @@ class WithdrawRaceApiTest {
     assertThat(responses.get(0).getStatus()).isEqualTo(204);
     expectNotFound(responses.get(1));
     assertThat(scene.count("required_item_state where member_id = ?", member)).isZero();
+  }
+
+  @Test
+  void 공용_짐_추가가_탈퇴를_기다리면_짐을_만들지_않고_404다() throws Exception {
+    long trip = scene.trip(minji, "민지");
+    long book = id(scene.addPersonal(minji, trip, "책"), "$.id");
+
+    // 탈퇴가 여행방을 잡은 채 개인 짐 앞에 서고, 다른 기기의 추가가 여행방을 기다린다
+    List<MockHttpServletResponse> responses =
+        inOrder(
+            "select id from item where id = " + book + " for update",
+            List.of(
+                () -> scene.withdraw(minji),
+                () -> scene.addItem(minji, trip, "{\"category\":\"SHARED\",\"name\":\"텐트\"}")));
+
+    assertThat(responses.get(0).getStatus()).isEqualTo(204);
+    expectNotFound(responses.get(1));
+    assertThat(scene.count("item where trip_id = ? and name = '텐트'", trip)).isZero();
+  }
+
+  @Test
+  void 탈퇴하는_사람을_담당자로_공용_짐을_추가해도_교착하지_않는다() throws Exception {
+    long trip = scene.trip(haram, "하람");
+    long member = scene.join(minji, trip, "민지");
+    long book = id(scene.addPersonal(minji, trip, "책"), "$.id");
+
+    List<MockHttpServletResponse> responses =
+        inOrder(
+            "select id from item where id = " + book + " for update",
+            List.of(
+                () -> scene.withdraw(minji),
+                () ->
+                    scene.addItem(
+                        haram,
+                        trip,
+                        "{\"category\":\"SHARED\",\"name\":\"텐트\",\"assigneeMemberId\":"
+                            + member
+                            + "}")));
+
+    assertThat(responses.get(0).getStatus()).isEqualTo(204);
+    assertThat(responses.get(1).getStatus()).isEqualTo(400);
+    assertThat(scene.count("item where assignee_member_id = ?", member)).isZero();
   }
 
   @Test
@@ -358,6 +401,38 @@ class WithdrawRaceApiTest {
   }
 
   @Test
+  void 지출_수정_삭제와_20회_겹쳐도_차액_합계는_0이다() throws Exception {
+    for (int round = 0; round < ROUNDS; round++) {
+      setUp();
+      long trip = scene.trip(haram, "하람");
+      long h = scene.memberId(haram, trip);
+      long m = scene.join(minji, trip, "민지");
+      long hotel = id(scene.spend(haram, trip, 30_000, h, h), "$.id");
+      long taxi = id(scene.spend(minji, trip, 20_000, m, h, m), "$.id");
+      long dinner = id(scene.spend(haram, trip, 10_000, m, h, m), "$.id");
+
+      List<Integer> statuses =
+          atOnce(
+              () -> scene.withdraw(minji),
+              () -> editExpense(haram, trip, hotel, "\"shareMemberIds\":[" + h + "," + m + "]"),
+              () -> editExpense(minji, trip, taxi, "\"amountWon\":50000"),
+              () ->
+                  scene.send(
+                      haram, delete("/trips/{t}/expenses/{e}", publicId(trip), dinner), "{}"));
+
+      assertThat(statuses.get(0)).isEqualTo(204);
+      assertThat(statuses.get(1)).isIn(200, 400);
+      assertThat(statuses.get(2)).isIn(200, 401, 404);
+      assertThat(statuses.get(3)).isEqualTo(204);
+      String expenses = ok(scene.get(haram, "/trips/" + publicId(trip) + "/expenses"));
+      assertThat(((Number) JsonPath.read(expenses, "$.tripAmountWon")).longValue())
+          .isEqualTo(30_000 + (statuses.get(2) == 200 ? 50_000 : 20_000));
+      List<Integer> balances = JsonPath.read(expenses, "$.settlement.members[*].balanceWon");
+      assertThat(balances.stream().mapToInt(Integer::intValue).sum()).isZero();
+    }
+  }
+
+  @Test
   void 보관_기간_정리와_20회_겹쳐도_끝난다() throws Exception {
     for (int round = 0; round < ROUNDS; round++) {
       setUp();
@@ -433,6 +508,14 @@ class WithdrawRaceApiTest {
         "{\"quantity\":3,\"version\":" + scene.version(item) + "}");
   }
 
+  private MockHttpServletResponse editExpense(Person who, long trip, long expense, String field)
+      throws Exception {
+    return scene.send(
+        who,
+        patch("/trips/{t}/expenses/{e}", publicId(trip), expense),
+        "{\"version\":0," + field + "}");
+  }
+
   private long required(Person who, long trip) throws Exception {
     return id(scene.addItem(who, trip, "{\"category\":\"REQUIRED\",\"name\":\"여권\"}"), "$.id");
   }
@@ -446,7 +529,13 @@ class WithdrawRaceApiTest {
   }
 
   private static void expectNotFound(MockHttpServletResponse response) throws Exception {
+    expectNotFound(response, "TRIP_NOT_FOUND");
+  }
+
+  private static void expectNotFound(MockHttpServletResponse response, String code)
+      throws Exception {
     String body = response.getContentAsString(StandardCharsets.UTF_8);
     assertThat(response.getStatus()).as(body).isEqualTo(404);
+    assertThat((String) JsonPath.read(body, "$.code")).isEqualTo(code);
   }
 }
