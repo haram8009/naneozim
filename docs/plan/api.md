@@ -166,10 +166,10 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 | 메서드·경로 | 누가 | 요청 → 응답 | 오류 | 동시성 | 근거 |
 |---|---|---|---|---|---|
 | `GET /trips/{t}/expenses` | 멤버 | → `items: [{ id, title, amountWon, payerMemberId, shareCount, itemId, registeredByMemberId }]`(최근 것부터), `tripAmountWon`, `settlement { members: [{ memberId, paidWon, owedWon, balanceWon }], transfers: [{ fromMemberId, toMemberId, amountWon }] } \| null` | 404 | | S11, S13 |
-| `POST /trips/{t}/expenses` | 멤버 | 헤더 `Idempotency-Key: <uuid>`, `{ title, amountWon, payerMemberId, shareMemberIds, itemId?, itemVersion? }` → 201 `Expense`. 같은 키면 입력을 다시 검사하지 않고 처음 만든 지출을 200으로(그 사이 결제자·나눌 사람이 나갔거나 짐이 바뀌어도) | 400 `INVALID_INPUT`, `itemId` 오류(담당·구매) | 멱등키 UNIQUE. `trip` 행을 `FOR KEY SHARE`로 먼저 잠가 필수 짐 추가와 교착하지 않는다. 이어서 결제자·나눌 사람 중 나가지 않은 멤버 행을 짐 행보다 먼저 `FOR SHARE`로 잠근다(나가기는 지출이 커밋된 뒤에 나간다) | S11, S21, NT96, NT97 |
+| `POST /trips/{t}/expenses` | 멤버 | 헤더 `Idempotency-Key: <uuid>`, `{ title, amountWon, payerMemberId, shareMemberIds, itemId?, itemVersion? }` → 201 `Expense`. 같은 키면 입력을 다시 검사하지 않고 처음 만든 지출을 200으로(그 사이 결제자·나눌 사람이 나갔거나 짐이 바뀌어도) | 400 `INVALID_INPUT`, `itemId` 오류(담당·구매) | 멱등키 UNIQUE. `trip` 행을 `FOR KEY SHARE`로 먼저 잠가 필수 짐 추가와 교착하지 않는다. 이어서 부른 사람과 결제자·나눌 사람 중 나가지 않은 멤버 행을 짐 행보다 먼저 `FOR SHARE`로 잠근다(나가기는 지출이 커밋된 뒤에 나간다). 기다리는 동안 부른 사람이 나갔으면 만들지 않고 404(#473). 이미 처리한 키는 그때도 처음 지출을 돌려준다 | S11, S21, NT96, NT97 |
 | `GET /trips/{t}/expenses/{id}` | 멤버 | → `Expense { id, title, amountWon, payerMemberId, shareMemberIds, itemId, itemName, registeredByMemberId, canEdit, version }` | 404 `EXPENSE_NOT_FOUND` | | S12 |
-| `PATCH /trips/{t}/expenses/{id}` | 등록자, 방장 | `{ version, title?, amountWon?, payerMemberId?, shareMemberIds? }` → 200 `Expense`. `itemId`는 바꾸지 않는다 | 400 `INVALID_INPUT`, 403 `FORBIDDEN`, 409 `EXPENSE_VERSION_CONFLICT`(+`latest`) | `expense.version`. 보낸 결제자·나눌 사람 중 나가지 않은 멤버 행을 지출 행보다 먼저 `FOR SHARE`로 잠근다 | S12, NT95 |
-| `DELETE /trips/{t}/expenses/{id}` | 등록자, 방장 | → 204. 구매 지출이면 짐은 '새로 사야 해요'로 남는다 | 403 `FORBIDDEN` | | S12, S21 |
+| `PATCH /trips/{t}/expenses/{id}` | 등록자, 방장 | `{ version, title?, amountWon?, payerMemberId?, shareMemberIds? }` → 200 `Expense`. `itemId`는 바꾸지 않는다 | 400 `INVALID_INPUT`, 403 `FORBIDDEN`, 409 `EXPENSE_VERSION_CONFLICT`(+`latest`) | `expense.version`. 부른 사람과 보낸 결제자·나눌 사람 중 나가지 않은 멤버 행을 지출 행보다 먼저 `FOR SHARE`로 잠근다. 기다리는 동안 부른 사람이 나갔으면 404(#473) | S12, NT95 |
+| `DELETE /trips/{t}/expenses/{id}` | 등록자, 방장 | → 204. 구매 지출이면 짐은 '새로 사야 해요'로 남는다 | 403 `FORBIDDEN` | 부른 사람의 멤버 행을 지출 행보다 먼저 `FOR SHARE`로 잠근다. 기다리는 동안 나갔으면 404(#473) | S12, S21 |
 | 홈 (덧붙임) | 멤버 | `tripAmountWon` | | | S3, S11 |
 
 - **보는 사람에 따라 달라지는 것:** `canEdit`는 등록자와 방장만 `true`. 지출과 정산은 모든 멤버에게 보인다.
