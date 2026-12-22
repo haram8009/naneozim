@@ -50,7 +50,7 @@
   --radius-sheet: 24px;
   --radius-pill: 999px;
 
-  --font-sans: 'Noto Sans KR', system-ui, sans-serif;
+  --font-sans: 'Noto Sans KR Variable', system-ui, sans-serif;
 
   /* 불러오는 굵기(400·500·700)만 둔다 */
   --font-weight-*: initial;
