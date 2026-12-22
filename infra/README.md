@@ -8,6 +8,7 @@ OCI 서버(Ampere A1, arm64, Ubuntu) 한 대에 Docker Compose로 Nginx · Sprin
 | [`nginx/default.conf`](nginx/default.conf) | `/api` → backend, `/docs/` → Swagger 페이지, 나머지 → frontend |
 | [`docs/`](docs/) | 서버 Swagger 페이지(`index.html`, `swagger-initializer.js`). 배포 때 `backend/openapi.yaml`과 함께 서버의 `docs/`로 복사한다 |
 | [`.env.example`](.env.example) | 서버의 `.env`에 넣을 이름. `.env`는 커밋하지 않는다 |
+| [`reapply-withdrawals.sql`](reapply-withdrawals.sql) | 백업을 되살린 뒤 탈퇴한 계정을 다시 지우는 SQL. [쓰는 법](#되살린-뒤-탈퇴한-계정-다시-지우기) |
 | [`host/`](host/) | 서버 호스트 설정: [`bootstrap.sh`](host/bootstrap.sh), Caddy, iptables INPUT 규칙, PostgreSQL 백업 실행 파일과 systemd 유닛. [서버 호스트 설정](#서버-호스트-설정-bootstrapsh) |
 | [`../backend/Dockerfile`](../backend/Dockerfile) | 백엔드 이미지(Gradle 빌드 → JRE 21, root 아닌 사용자) |
 | [`../frontend/Dockerfile`](../frontend/Dockerfile) | 프론트 이미지(Vite 빌드 → Nginx 정적 파일, 화면 주소는 `index.html`로). 저장소 루트에서 빌드한다(`openapi.yaml`로 타입을 만든다) |
@@ -324,6 +325,36 @@ sudo journalctl -u naneozim-postgres-backup.service -n 20 --no-pager
 3. 덤프 이름과 복원 결과를 기록하고 임시 DB, 다운로드 파일, 검증용 읽기 권한을 정리한다.
 
 2026-12-19에 `naneozim-20261218T171544Z.dump`를 버킷에서 내려받아 SHA-256 일치를 확인했다. 네트워크를 차단한 임시 PostgreSQL 17에 복원해 여행방과 지출 테이블을 조회했고, 임시 환경과 읽기 정책을 제거했다. [백업 작업 #67](https://github.com/haram8009/naneozim/issues/67)
+
+### 되살린 뒤 탈퇴한 계정 다시 지우기
+
+백업에는 그 뒤에 탈퇴한 사람의 기록이 남아 있다. 운영 DB를 백업으로 되살렸으면 **서비스를 다시 열기 전에** 같은 계정을 다시 지운다([탈퇴 정책](../docs/plan/withdrawal.md#1-무엇을-언제-지우나)). 되살린 DB는 계정 번호를 백업 때부터 다시 매긴다. 서비스를 연 뒤에 돌리면 같은 번호를 받은 새 사용자를 지울 수 있다.
+
+[`reapply-withdrawals.sql`](reapply-withdrawals.sql)이 회원 탈퇴 API와 같은 처리를 한 트랜잭션에서 한다. 카카오 연결은 탈퇴할 때 이미 끊었으므로 부르지 않는다. 서버의 `~/naneozim`에 이 파일을 복사해 두고 돌린다.
+
+```bash
+cd ~/naneozim && umask 077
+# 1. 컨테이너를 건드리기 전에 탈퇴한 시각과 번호를 받아 둔다. 다시 만든 컨테이너는 예전 로그를 지운다
+docker compose logs --no-log-prefix --no-color backend \
+  | sed -n 's/^\([^ ]*\) .*회원 탈퇴 userId=\([0-9][0-9]*\)$/\1 \2/p' > withdrawals.txt
+docker compose stop backend
+# 2. 백업을 빈 DB에 되살린다(위 '복원 리허설'의 pg_restore)
+# 3. 백업을 만든 시각(객체 이름의 UTC 시각) 뒤의 번호를 탈퇴한 순서대로 넘긴다
+since=2026-12-22T03:15
+ids="{$(awk -v since="$since" '$1 >= since { print $2 }' withdrawals.txt | paste -sd, -)}"; echo "$ids"
+docker compose exec -T db psql -U naneozim -d naneozim -v ON_ERROR_STOP=1 -v user_ids="$ids" < reapply-withdrawals.sql
+# 4. 0인지 본 뒤 서비스를 연다
+echo "select count(*) from app_user where id = any(:'user_ids'::bigint[]);" \
+  | docker compose exec -T db psql -U naneozim -d naneozim -v user_ids="$ids"
+docker compose up -d --wait backend
+rm withdrawals.txt
+```
+
+- 마지막 `DELETE n`이 다시 지운 계정 수다. 백업 뒤에 가입해 백업에 없는 계정은 세지 않는다. 두 번 돌려도 결과는 같다.
+- 방장이 탈퇴한 방의 새 방장은 다시 무작위로 정해서 처음과 다를 수 있다. 닫힌 방의 30일은 다시 지운 때부터 센다.
+- **한계:** 번호는 backend 로그에만 있다. 백업 뒤에 배포를 했으면 그 전의 번호는 컨테이너와 함께 지워져 찾을 수 없다. 탈퇴를 공개하기 전에 남길 곳을 정한다([결정 대기](../docs/decisions/open.md)).
+
+2026-12-22에 로컬에서 합성 데이터로 돌려 보았다. 백업을 뜬 뒤 두 명이 탈퇴한 DB를 이 Compose의 `db`(다른 프로젝트 이름)에 되살리고 위 명령을 실행했다. 탈퇴한 두 명의 계정은 0건이고, 방장, 닫힌 방, 지출 금액은 원래 DB와 같았다. backend 로그는 앱이 남긴 줄을 다른 컨테이너로 흘려 대신했고, 운영 서버에서는 하지 않았다.
 
 ### Terraform으로 관리하는 OCI 리소스
 

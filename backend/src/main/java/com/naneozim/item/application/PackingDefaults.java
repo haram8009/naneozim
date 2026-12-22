@@ -56,6 +56,18 @@ class PackingDefaults {
     }
   }
 
+  /**
+   * 자기 필수 짐 값을 고치기 전에 멤버 행을 잠그고 나가지 않았는지 본다(#470). 탈퇴가 그 사이 값을 지우면 없는 행을 고치게 되어 500이 된다. 확정을 풀 때 다시
+   * 잠그므로 처음부터 같은 세기로 잠근다(FOR SHARE로 잠갔다가 올리면 같은 멤버의 두 수정이 교착한다).
+   */
+  void lockActive(long memberId) {
+    jdbc.sql("select id from member where id = :id and left_at is null for no key update")
+        .param("id", memberId)
+        .query(Long.class)
+        .optional()
+        .orElseThrow(() -> ApiException.of(ErrorCode.TRIP_NOT_FOUND));
+  }
+
   /** 그 멤버의 확정을 푼다(S19 본인의 짐·수량·무게·위치 변경). */
   void release(long memberId) {
     jdbc.sql("update member set confirmed_at = null where id = :id").param("id", memberId).update();

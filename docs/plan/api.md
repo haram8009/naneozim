@@ -193,13 +193,13 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 - **나간 사람:** 나가거나 내보내진 사람의 다음 요청은 멤버가 아니므로 404 `TRIP_NOT_FOUND`다. 다시 참여하면 `UNIQUE (trip_id, user_id)` 행을 다시 쓴다(data-model).
 - **'새 방장' 배지:** API에 없다. 프론트가 방마다 마지막으로 본 방장을 브라우저에 기억해 바뀐 방장을 처음 볼 때 한 번 보인다(log 12/19).
 
-### 회원 탈퇴 (#417, 구현 전)
+### 회원 탈퇴 (#417)
 
-`DELETE /me`는 아직 구현하지 않았고 `openapi.yaml`에도 없다(#470). 명세는 구현하는 이슈에서 사람이 확인한 뒤 고친다. 아래 덧붙인 필드(#469)와 401(#467)은 구현했다. 지우는 범위와 잠금 순서는 [탈퇴 정책](withdrawal.md)을 따른다.
+모두 구현했다. 화면은 #472이고, 처리방침 예고(#471) 뒤 7일이 지나야 공개한다. 지우는 범위와 잠금 순서는 [탈퇴 정책](withdrawal.md)을 따른다.
 
 | 메서드·경로 | 누가 | 요청 → 응답 | 오류 | 동시성 | 근거 |
 |---|---|---|---|---|---|
-| `DELETE /me` | 로그인 | 본문 없음 → 204. 카카오 연결을 끊은 뒤 한 트랜잭션에서 모든 방에 나가기 규칙을 적용하고 개인 기록, 계정, 모든 세션을 지운다 | 401, 403 `FORBIDDEN`(CSRF), 카카오나 DB 처리가 실패하면 500 `INTERNAL_ERROR`이고 바뀐 것이 없다 | `app_user` → `trip`(id 순서) → `member` → `item` 순서로 잠근다. 두 번 보내면 늦은 쪽도 204 | #470, NT111~NT120 |
+| `DELETE /me` | 로그인 | 본문 없음 → 204. 카카오 연결을 끊은 뒤 한 트랜잭션에서 모든 방에 나가기 규칙을 적용하고 개인 기록, 계정, 모든 세션을 지운다 | 401, 403 `FORBIDDEN`(CSRF), 카카오나 DB 처리가 실패하면 500 `INTERNAL_ERROR`과 '탈퇴하지 못했어요. 잠시 뒤 다시 시도해 주세요.'이고 바뀐 것이 없다 | `app_user` → `trip`(id 순서) → 내 개인 짐 → `member` → 공용 짐 순서로 잠근다. 두 번 보내면 늦은 쪽도 204. 계정이 이미 없으면 카카오를 부르지 않고 204. 겹친 로그인은 기다렸다가 새 계정을 만든다 | #470, NT111~NT120 |
 | `GET /me/trips` (덧붙임) | 로그인 | 여행마다 `isHost` | | | #469 |
 | 경비 `members`, `purchaseExpense` (덧붙임) | 멤버 | `withdrawn`, `payerWithdrawn`. '탈퇴한 멤버 1' 같은 이름은 서버가 만들어 보낸다. 탈퇴한 멤버는 `left`·`payerLeft`도 true이고, 화면은 '나감'을 달지 않는다 | | | #469, NT114 |
 | `POST /trips`, `POST /invites/{token}/join`, `POST /feedback`, `GET /me` (덧붙임) | 로그인 | 세션은 있는데 계정이 없으면 401 | 401 `UNAUTHENTICATED` | | #467 |
@@ -286,7 +286,7 @@ PRD '반드시 지킬 기준'과 conventions 8장의 머지 전 필수 테스트
 | `PURCHASE_EXPENSE_EXISTS` | 409 | 이미 구매 지출이 있어요. 지출을 지우면 바꿀 수 있어요. |
 | `CONFIRMATION_BLOCKED` | 409 | 확정하기 전에 고칠 짐이 있어요. |
 | `NOT_FOUND` | 404·405 | 요청 주소를 다시 확인해 주세요. 없는 주소나 허용하지 않는 메서드 |
-| `INTERNAL_ERROR` | 500 | 잠시 후 다시 시도해 주세요. |
+| `INTERNAL_ERROR` | 500 | 잠시 후 다시 시도해 주세요. / 탈퇴하지 못했어요. 잠시 뒤 다시 시도해 주세요. (`DELETE /me`) |
 
 **`INVALID_INPUT` · `FORBIDDEN`의 message**
 
