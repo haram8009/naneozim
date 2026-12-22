@@ -2,6 +2,7 @@ package com.naneozim.onboarding.application;
 
 import com.naneozim.common.error.ApiException;
 import com.naneozim.common.error.ErrorCode;
+import com.naneozim.common.security.LoginAccounts;
 import com.naneozim.invite.application.InviteIssuer;
 import com.naneozim.item.application.DefaultItemList;
 import com.naneozim.item.application.DefaultItemList.ChosenItem;
@@ -23,6 +24,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class TripCreation {
 
+  private final LoginAccounts accounts;
   private final TripRepository trips;
   private final MemberRepository members;
   private final InviteIssuer invites;
@@ -30,11 +32,13 @@ public class TripCreation {
   private final InitialPacking initialPacking;
 
   TripCreation(
+      LoginAccounts accounts,
       TripRepository trips,
       MemberRepository members,
       InviteIssuer invites,
       DefaultItemList defaults,
       InitialPacking initialPacking) {
+    this.accounts = accounts;
     this.trips = trips;
     this.members = members;
     this.invites = invites;
@@ -45,6 +49,7 @@ public class TripCreation {
   /** 만든 방의 공개 ID(ADR 0009). */
   @Transactional
   public String create(long userId, NewTrip input) {
+    accounts.lock(userId);
     String destination = TripInputRules.destination(input.destination());
     String hostName = input.hostName().strip();
     if (!TripInputRules.lengthBetween(hostName, 1, 10)) {

@@ -99,7 +99,7 @@ public class ItemService {
                 .param("tripId", tripId)
                 .query(Long.class)
                 .single();
-            defaults.release(me);
+            defaults.releaseActive(me);
             yield items.save(new PersonalItem(tripId, me, name, catalogId, values, visible));
           }
           case REQUIRED -> createRequired(tripId, me, name, catalogId, values);
