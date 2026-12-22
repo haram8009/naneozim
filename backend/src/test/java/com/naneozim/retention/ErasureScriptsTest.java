@@ -145,6 +145,37 @@ class ErasureScriptsTest {
   }
 
   @Test
+  void 확인_번호로_만든_방의_방장과_같은_계정의_멤버를_찾는다() {
+    Room room = room();
+    long check = fixtures.trip();
+    long checkHost = fixtures.member(check, room.leaverUserId(), "확인", Instant.now());
+    jdbc.update(
+        "update trip set destination = '확인482913', host_member_id = ? where id = ?",
+        checkHost,
+        check);
+    long stranger = fixtures.trip();
+    long strangerHost =
+        fixtures.member(stranger, fixtures.user(KAKAO_IDS.incrementAndGet()), "남", Instant.now());
+    jdbc.update(
+        "update trip set destination = '확인111111', host_member_id = ? where id = ?",
+        strangerHost,
+        stranger);
+    String target = TripFixtures.publicId(room.tripId());
+
+    assertThat(find("확인482913", target))
+        .containsExactly(
+            Map.of(
+                "member_id",
+                room.leaver(),
+                "left",
+                true,
+                "check_trip",
+                TripFixtures.publicId(check)));
+    assertThat(find("확인111111", target)).isEmpty();
+    assertThat(find("확인000000", target)).isEmpty();
+  }
+
+  @Test
   void 멤버를_가리키는_표는_모두_개인_삭제_대상이다() {
     assertThat(
             jdbc.queryForList(
@@ -233,6 +264,19 @@ class ErasureScriptsTest {
                       jdbc.queryForObject(
                           "select set_config(?, ?, true)", String.class, key, value.toString()));
               jdbc.execute(sql);
+            });
+  }
+
+  private List<Map<String, Object>> find(String code, String target) {
+    String sql = read("find-requester.sql");
+    return new TransactionTemplate(transactions)
+        .execute(
+            tx -> {
+              jdbc.queryForObject(
+                  "select set_config('naneozim.check_code', ?, true)", String.class, code);
+              jdbc.queryForObject(
+                  "select set_config('naneozim.trip_public_id', ?, true)", String.class, target);
+              return jdbc.queryForList(sql);
             });
   }
 
