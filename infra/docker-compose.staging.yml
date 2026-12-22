@@ -1,0 +1,16 @@
+# deploy/staging.py에서만 기본 파일과 합친다. 프로젝트별 네트워크와 db-data를 쓴다.
+name: naneozim-staging
+services:
+  db:
+    environment:
+      POSTGRES_DB: naneozim_staging
+      POSTGRES_USER: naneozim_staging
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U naneozim_staging -d naneozim_staging"]
+  backend:
+    image: ${BACKEND_IMAGE:?검증용 백엔드 이미지 필요}
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/naneozim_staging
+      DB_USERNAME: naneozim_staging
+  frontend:
+    image: ${FRONTEND_IMAGE:?검증용 프론트 이미지 필요}

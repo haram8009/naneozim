@@ -137,6 +137,27 @@ docker compose logs -f --tail 200 backend              # nginx, db, tunnel도 �
 
 헬스 체크는 로그인 없이 열린 유일한 운영 주소다. DB 같은 세부는 내보내지 않는다.
 
+### 로그 상한
+
+컨테이너마다 json-file 로그를 10MB × 3개까지만 남긴다([`docker-compose.yml`](docker-compose.yml)의 `x-logging`, [결정 기록](../docs/decisions/log.md#2026-12-22)). 상한을 넘으면 가장 오래된 파일부터 지워지고, `docker compose logs`는 남은 최근 로그를 그대로 보여 준다. `bash infra/tests/test-logging.sh`가 운영·검증 Compose의 모든 서비스에 상한이 있는지 본다.
+
+설정은 컨테이너를 새로 만들 때만 적용된다. 자동 배포는 backend·frontend·nginx만 다시 만들고 db는 건드리지 않는다. 이 변경이 처음 배포된 뒤 서버에서 한 번 확인하고 db를 다시 만든다.
+
+```bash
+cd ~/naneozim
+docker info --format '{{.LoggingDriver}}'                     # 데몬 기본값(바꾸지 않는다)
+docker compose ps -q | xargs docker inspect --format '{{.Name}} {{.HostConfig.LogConfig.Type}} {{json .HostConfig.LogConfig.Config}}'
+docker compose ps -q | xargs docker inspect --format '{{.LogPath}}' | xargs sudo du -h   # 컨테이너별 로그 크기
+df -h /
+# db만 상한이 없으면: 백업 타이머가 최근에 성공했는지 본 뒤 몇 초 재시작을 감수하고 다시 만든다
+systemctl list-timers naneozim-postgres-backup.timer
+docker compose up -d --no-deps --wait db
+docker compose ps                                              # backend가 healthy로 돌아오는지
+docker compose logs --tail 20 db backend                       # 최근 로그가 그대로 보이는지
+```
+
+다시 만든 컨테이너는 예전 로그 파일을 함께 지운다. 장애를 조사하는 중이면 먼저 `docker compose logs --no-color <서비스> > 파일`로 받아 둔다.
+
 AI 지표(모델 호출 건수·지연·토큰, 이름 매칭 상태)는 서버 안에서만 본다. backend의 8081은 Docker가 밖에 열지 않고 Nginx도 넘기지 않는다. 미터 이름은 [ai-packing.md 6장](../docs/plan/ai-packing.md#6-비용과-검증).
 
 ```bash
@@ -237,3 +258,52 @@ sudo journalctl -u naneozim-postgres-backup.service -n 20 --no-pager
 OCI 버킷, 객체 만료 정책, Dynamic Group, IAM 정책은 도쿄 리전의 OCI Resource Manager 스택 `naneozim-postgres-backup-tf`가 관리한다. [import](https://docs.hashicorp.com/terraform/language/import)로 기존 리소스 네 개를 상태에 등록했다. 인수 계획과 적용 결과 모두 리소스 생성·수정·삭제가 0건이었고, 후속 계획에서 차이가 없음을 확인했다. 인수 직후 새 운영 덤프를 업로드하고 버킷에서 내려받아 검증했다.
 
 호스트 실행 파일과 systemd 유닛, Caddy와 방화벽 설정은 [`host/`](host/)에서 관리한다([서버 호스트 설정](#서버-호스트-설정-bootstrapsh)). DuckDNS와 카카오 콘솔 변경에는 위 운영 절차를 사용한다.
+
+## 베타 검증 서버 격리 (#333)
+
+12/22 02:34 KST에 확인한 공유 OCI 호스트는 arm64 2코어, 부하 평균 0.11/0.17/0.18, 가용 메모리 9/11 GiB, 여유 디스크 28/45 GiB, 스왑 없음이었다. 운영은 8000을 사용하며 8001은 비어 있었다. 다른 프로젝트도 있어 시작 직전에 `uptime`, `free -h`, `df -h`, `ss -ltn`, `docker stats --no-stream`으로 다시 확인한다. 여유가 부족하거나 검증 부하로 운영에 영향이 있으면 중단하고 별도 호스트 비용을 먼저 검토한다.
+
+### 준비와 실행
+
+검증은 운영 자동 배포와 분리한다. 같은 서버에서 배포 사용자로 체크아웃한 저장소 루트에서 실행한다. Python 3, Docker Compose, curl이 필요하다. 운영 폴더는 설정 비교에만 쓴다. 검증 폴더에 운영 파일, 덤프, 세션, 백업 타이머를 복사하지 않는다.
+
+```sh
+prod="$HOME/naneozim"
+stage="$HOME/naneozim-staging"
+install -d -m 700 "$stage"
+cp infra/docker-compose{,.staging}.yml "$stage/"
+cp -R infra/nginx infra/docs "$stage/"
+cp backend/openapi.yaml "$stage/docs/"
+(umask 077; touch "$stage/.env.staging")
+```
+
+검증 전용 카카오 앱과 HTTPS 호스트를 준비한다. 검증 호스트만 별도 Caddy 사이트로 `reverse_proxy 127.0.0.1:8001`에 연결한다. 호스트 설정을 다시 설치하면 Caddyfile이 교체되므로 사이트 유지 여부를 확인한다. 카카오 콘솔에는 검증 호스트의 `/api/auth/kakao/callback`만 등록한다. 실제 DNS·인증서·콘솔 변경은 담당자와 조율한다.
+
+`$stage/.env.staging`에는 아래 이름만 한 줄에 하나씩 따옴표 없이 쓴다. 비밀번호는 별도로 생성한 긴 난수(예: 32바이트 hex)를 쓴다. 같은 커밋으로 빌드한 arm64 이미지에 각각 `staging-<40자리 소문자 SHA>` 태그를 붙여 레지스트리에 준비한다. 아래 예시 값은 모두 교체한다.
+
+```dotenv
+PUBLIC_ORIGIN=https://stage.example.test
+DB_PASSWORD=
+KAKAO_CLIENT_ID=
+KAKAO_CLIENT_SECRET=
+BACKEND_IMAGE=ghcr.io/haram8009/naneozim-backend:staging-0123456789abcdef0123456789abcdef01234567
+FRONTEND_IMAGE=ghcr.io/haram8009/naneozim-frontend:staging-0123456789abcdef0123456789abcdef01234567
+```
+
+AI 호출, 분석, Sheets, Discord는 검증에서 꺼 둔다. 빌드에 운영 키가 포함된 이미지는 사용하지 않는다. 연동 시험 전 검증 전용 분석 프로젝트, 별도 시트와 채널을 준비하고 허용 목록과 대조 검사를 추가한다. 운영 웹후크와 Actions 비밀값을 재사용하지 않는다.
+
+```sh
+python3 infra/deploy/staging.py check "$prod" "$stage"  # 실제 Compose 설정만 비교
+python3 infra/deploy/staging.py up "$prod" "$stage"     # 재검사 후 검증 프로젝트만 실행
+# 아래 현장 확인이 끝나면 검증 컨테이너와 네트워크만 내린다. DB 볼륨은 유지한다.
+python3 infra/deploy/staging.py down "$prod" "$stage"
+```
+
+검증에서는 직접 `docker compose up`이나 운영용 release.sh를 사용하지 않는다. 시작할 때마다 Nginx를 다시 만들어 새 백엔드 주소를 반영하고 로컬 8001의 API 헬스를 확인한다. 실패하면 위 down으로 정리한다. up과 down은 배포 사용자 홈의 공통 잠금 파일을 쓰며, 검증 프로젝트 컨테이너의 작업 폴더가 하나라도 다르면 중단한다. down은 환경 파일 없이도 실행된다. 구성 검사와 실행 중에는 파일을 수정하지 않는다. 검증 DB는 첫 실행 때 빈 전용 볼륨에 Flyway로 초기화한다.
+
+### 확인 기록
+
+- 12/22 로컬에서 `bash infra/tests/test-staging.sh` 통과. 임시 설정을 실제 Compose로 해석했다. 같은 주소·볼륨·포트·인증 정보와 운영 배포 경로를 거부하고, 실행·종료 명령은 모의 Docker로 확인한다.
+- 12/22 별도 로컬 Docker 프로젝트에서 합성 API(BusyBox)와 실제 Nginx로 두 번 재생성한 뒤 각각 로컬 헬스 UP을 확인했다. 양쪽 환경 파일 없이 컨테이너와 네트워크를 정리했다.
+- 현장 확인은 미실시다. 두 호스트의 HTTPS 홈과 `/api/actuator/health`가 200이고 상태가 UP인지 확인한다. 새 브라우저 프로필에서 한쪽만 로그인하고 다른 쪽 `/api/me`가 401인지 확인한다. SESSION과 XSRF-TOKEN은 Secure이고 Domain이 없어야 한다. 반대 순서는 새 프로필로 반복한다.
+- 담당자 승인 후 전용 시험 계정으로 양쪽에 서로 다른 임의 이름의 합성 여행방을 하나씩 만든다. 각자 자신의 목록에만 표시되고 상대 환경에는 해당 이름이 없는지 확인한다. 숫자 ID는 우연히 겹칠 수 있다. 시험 방을 정리하고 시각·환경·검사별 성공 여부만 남긴다. 쿠키·실제 방 정보·콘솔 출력은 첨부하지 않는다.

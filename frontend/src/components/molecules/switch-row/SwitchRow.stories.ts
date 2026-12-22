@@ -19,7 +19,7 @@ export const Off: Story = {
   },
 }
 
-/** 동행자에게 공개 · 켜짐(Figma 내 짐 수정 · 개인 1122:8205) */
+/** 동행자에게 공개 · 켜짐(Figma 내 짐 수정 · 개인 1386:7143) */
 export const On: Story = {
   args: {
     modelValue: true,

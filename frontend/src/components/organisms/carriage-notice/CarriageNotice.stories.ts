@@ -17,7 +17,7 @@ const rule = {
   sourceUrl: 'https://www.jejuair.net/ko/customerServiceCenter/noticeDetail.do',
 } as const
 
-/** 규칙 있음: 위탁 금지(1122:8205) */
+/** 규칙 있음: 위탁 금지(1386:7143) */
 export const Rule: Story = { args: { notice: rule } }
 
 /** 규칙 있음: 조건부 허용의 긴 문구 */

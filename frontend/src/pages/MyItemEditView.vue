@@ -23,10 +23,10 @@ type Item = components['schemas']['ItemResponse']
 type UpdateItemRequest = components['schemas']['UpdateItemRequest']
 
 /**
- * 내 짐 수정 · 개인/필수(Figma 1122:8205 · 1122:8282)와 삭제 확인(1122:8561 · 1122:9019).
+ * 내 짐 수정 · 개인/필수(Figma 1386:7143 · 1386:7218)와 삭제 확인(1122:8561 · 1122:9019).
  * 짐 하나를 주는 API가 없어 내 짐 응답에서 찾는다. 공용 짐은 공용 짐 수정에서 고친다.
  * 미리보기로 예상 무게와 고른 위치의 반입 안내를 보인다. 개수 제한 합계에서는 이 짐을 뺀다(S19·S10).
- * 개인 짐은 '동행자에게 공개'를 고친다. 필수로 바꾸면 공개 칸이 사라지고 보내지 않는다(S17).
+ * 개인 짐만 '동행자에게 공개'를 고친다(S17).
  */
 const router = useRouter()
 const toast = useToastStore()
@@ -92,15 +92,14 @@ watch(myItems, (response) => {
 const changes = computed<Omit<UpdateItemRequest, 'version'>>(() => {
   const before = item.value
   if (!before) return {}
-  const { name, quantity, weightKg, category, location } = form.value
+  const { name, quantity, weightKg, location } = form.value
   const weightG = gramsFromKgInput(weightKg)
   return {
     ...(name.trim() !== before.name && { name: name.trim() }),
     ...(quantity !== before.quantity && { quantity }),
     ...(weightG !== null && weightG !== before.weightG && !estimated.value && { weightG }),
-    ...(category !== before.category && { category }),
     ...(location !== before.location && location !== null && { location }),
-    ...(category === 'PERSONAL' &&
+    ...(before.category === 'PERSONAL' &&
       visible.value !== (before.visible ?? false) && { visible: visible.value }),
   }
 })
@@ -158,8 +157,7 @@ async function remove() {
 }
 
 const required = computed(() => item.value?.category === 'REQUIRED')
-/** 지금 고른 분류. 공개 칸은 개인일 때만 보인다. */
-const personal = computed(() => form.value.category === 'PERSONAL')
+const personal = computed(() => item.value?.category === 'PERSONAL')
 const deleteBody = computed(() =>
   required.value
     ? ['모두의 필수 목록에서 사라져요.', '다른 멤버가 이미 체크했어도 함께 사라져요.']
@@ -176,7 +174,7 @@ const deleteBody = computed(() =>
   <main v-if="item" class="flex flex-col gap-6 px-5 pt-4 pb-safe-6" :inert="sheetOpen || undefined">
     <ItemForm
       v-model="form"
-      :categories="['PERSONAL', 'REQUIRED']"
+      :categories="[]"
       :weight-estimated="estimated"
       :name-hint="
         required
@@ -216,10 +214,7 @@ const deleteBody = computed(() =>
       >
         짐 삭제
       </Button>
-      <p v-if="required" class="text-center text-12 text-muted">
-        개인으로 바꾸면 다른 멤버 목록에서 빠져요.
-      </p>
-      <p v-else-if="personal" class="text-center text-12 text-muted">
+      <p v-if="personal" class="text-center text-12 text-muted">
         공개 여부만 바꾸면 확정은 유지돼요
       </p>
     </div>

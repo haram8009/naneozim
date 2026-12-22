@@ -45,7 +45,7 @@ class PackingDefaults {
     jdbc.sql("update member set confirmed_at = null where id = :id").param("id", memberId).update();
   }
 
-  /** 여행방 모두의 확정을 푼다(필수 짐 추가, 개인→필수, NT25). */
+  /** 여행방 모두의 확정을 푼다(필수 짐 추가, NT25). */
   void releaseAll(long tripId) {
     jdbc.sql("update member set confirmed_at = null where trip_id = :trip")
         .param("trip", tripId)

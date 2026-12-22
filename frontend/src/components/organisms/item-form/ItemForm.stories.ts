@@ -26,7 +26,7 @@ const personal: ItemFormValue = {
 
 /** 내 짐 수정 · 개인 */
 export const Personal: Story = {
-  args: { modelValue: personal, categories: ['PERSONAL', 'REQUIRED'] },
+  args: { modelValue: personal, categories: [] },
 }
 
 /** 내 짐 수정 · 필수: 이름 칸 아래 안내 */
@@ -39,7 +39,7 @@ export const Required: Story = {
       category: 'REQUIRED',
       location: 'ON_BODY',
     },
-    categories: ['PERSONAL', 'REQUIRED'],
+    categories: [],
     nameHint: ['이름을 바꾸면 모두의 목록에서 바뀌어요.', '수량과 무게는 내 것만 바뀌어요.'],
   },
 }
