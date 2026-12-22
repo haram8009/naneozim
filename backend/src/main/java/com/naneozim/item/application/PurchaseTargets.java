@@ -24,6 +24,8 @@ public class PurchaseTargets {
    * trip 행(KEY SHARE) → 짐 행(FOR NO KEY UPDATE) 순서로 잠근다. 짐 삭제·이름 바꾸기와 같은 순서라 교착이 없고(지출 INSERT의 trip
    * FK 검사가 삭제의 trip 잠금을 기다리게 되는 것을 막는다), 해제(PATCH)와는 짐 행에서 하나씩 처리된다(NT64). itemVersion이 없으면 400, 볼
    * 수 없는 짐은 404, 공용 짐이 아니면 400.
+   *
+   * <p>공용 짐만 잠근다. 지출 등록은 멤버를 잡고 있는데 개인·필수 짐의 수정은 짐을 잡은 채 멤버를 기다려, 그 짐까지 잠그면 교착한다(#484).
    */
   @Transactional
   public SharedItem lock(long tripId, long me, long itemId, Long itemVersion) {
@@ -34,7 +36,11 @@ public class PurchaseTargets {
         .param("tripId", tripId)
         .query(Long.class)
         .single();
-    jdbc.sql("select id from item where id = :id and trip_id = :tripId for no key update")
+    jdbc.sql(
+            """
+            select id from item where id = :id and trip_id = :tripId and category = 'SHARED'
+            for no key update
+            """)
         .param("id", itemId)
         .param("tripId", tripId)
         .query(Long.class)
