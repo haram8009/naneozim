@@ -4,6 +4,11 @@ umask 077
 
 cd "$1"
 root=$PWD
+# 운영 자동 배포가 검증 폴더의 Compose 기본값을 사용하지 않게 한다.
+if [[ -e .env.staging || -L .env.staging || -e docker-compose.staging.yml ]]; then
+  echo "Use staging.py for staging" >&2
+  exit 2
+fi
 incoming=$2
 service=$3
 image=$4

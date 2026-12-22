@@ -608,7 +608,7 @@ export const handlers = [
       )
     },
   ),
-  // 짐 고치기: 보낸 칸을 덮고 version을 올린다. 가짜 응답은 저장하지 않아 목록은 그대로다.
+  // 짐 고치기: 필수 짐의 개인별 값만 바꾸면 version을 유지한다. 가짜 응답은 저장하지 않아 목록은 그대로다.
   // 공용 짐의 담당자가 바뀌면 체크를 풀고 위치를 새 담당자의 기본값(지금은 위탁)으로 둔다.
   http.patch<{ tripId: string; itemId: string }, components['schemas']['UpdateItemRequest']>(
     '*/api/trips/:tripId/items/:itemId',
@@ -616,6 +616,23 @@ export const handlers = [
       const found = findMockItem(params.tripId, params.itemId)
       if (!found) return itemNotFound()
       const { version, ...changes } = await request.json()
+      if (changes.category !== undefined && changes.category !== found.category) {
+        return HttpResponse.json(
+          {
+            code: 'INVALID_INPUT',
+            message:
+              changes.category === null
+                ? '입력한 내용을 다시 확인해 주세요.'
+                : changes.category === 'SHARED' || found.category === 'SHARED'
+                  ? '공용 짐은 분류를 바꿀 수 없어요.'
+                  : '짐을 추가한 뒤에는 분류를 바꿀 수 없어요.',
+          } satisfies components['schemas']['ErrorResponse'],
+          { status: 400 },
+        )
+      }
+      const ownValuesOnly =
+        found.category === 'REQUIRED' &&
+        (changes.name === undefined || changes.name.trim() === found.name)
       const reassigned =
         changes.assigneeMemberId !== undefined &&
         changes.assigneeMemberId !== found.assigneeMemberId
@@ -623,9 +640,7 @@ export const handlers = [
         ...found,
         ...changes,
         ...(reassigned && { checked: false, location: 'CHECKED' }),
-        // 필수로 바꾸면 공개 여부는 개인 짐에만 있어 비운다.
-        ...(changes.category === 'REQUIRED' && { visible: null }),
-        version: version + 1,
+        version: ownValuesOnly ? version : version + 1,
       } satisfies Item)
     },
   ),

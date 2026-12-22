@@ -25,7 +25,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-// 확정은 검사하는 동안 짐 목록을 바꾸는 분류 바꾸기를 멤버 행 잠금으로 기다리게 한다 (Confirmation, GitHub #154).
+// 확정은 검사하는 동안 필수 짐 수량 수정를 멤버 행 잠금으로 기다리게 한다 (Confirmation, GitHub #154).
 // 모든 응답은 계약 검사가 openapi.yaml과 대조한다
 @IntegrationTest
 class ConfirmationLockTest {
@@ -35,7 +35,7 @@ class ConfirmationLockTest {
   @MockitoSpyBean MyBagCheck bagCheck;
 
   @Test
-  void 확정이_검사하는_동안_필수_짐을_개인_짐으로_바꾸는_요청은_확정이_끝난_뒤_반영된다() throws Exception {
+  void 확정이_검사하는_동안_필수_짐_수량을_바꾸면_확정이_끝난_뒤_확정이_풀린다() throws Exception {
     TripFixtures fixtures = new TripFixtures(jdbc);
     long trip = fixtures.trip();
     long kakao = 1_400_910_000L + trip;
@@ -51,13 +51,13 @@ class ConfirmationLockTest {
     long id = create(haram, trip, "{\"category\":\"REQUIRED\",\"name\":\"여권\"}");
     Cookie otherDevice = Sessions.login(mvc, kakao);
 
-    // 검사를 시작한 확정이 끝나기 전에 다른 기기에서 그 필수 짐을 개인 짐으로 바꾼다
-    CompletableFuture<Integer>[] recategorize = new CompletableFuture[1];
+    // 검사를 시작한 확정이 끝나기 전에 다른 기기에서 필수 짐 수량을 바꾼다
+    CompletableFuture<Integer>[] changeQuantity = new CompletableFuture[1];
     boolean[] waitedOnLock = new boolean[1];
     boolean[] doneDuringCheck = new boolean[1];
     doAnswer(
             call -> {
-              recategorize[0] =
+              changeQuantity[0] =
                   CompletableFuture.supplyAsync(
                       () -> {
                         try {
@@ -66,7 +66,7 @@ class ConfirmationLockTest {
                                       .cookie(otherDevice)
                                       .with(csrf())
                                       .contentType(MediaType.APPLICATION_JSON)
-                                      .content("{\"version\":0,\"category\":\"PERSONAL\"}"))
+                                      .content("{\"version\":0,\"quantity\":2}"))
                               .andReturn()
                               .getResponse()
                               .getStatus();
@@ -75,13 +75,13 @@ class ConfirmationLockTest {
                         }
                       });
               // 늦게 끝나는 것만 보지 않고, 그 요청이 이 확정 트랜잭션의 잠금을 기다리는지 DB에서 확인한다(이 스레드의 연결이 확정 트랜잭션이다)
-              for (int i = 0; i < 50 && !waitedOnLock[0] && !recategorize[0].isDone(); i++) {
+              for (int i = 0; i < 50 && !waitedOnLock[0] && !changeQuantity[0].isDone(); i++) {
                 waitedOnLock[0] = blockingOthers();
                 if (!waitedOnLock[0]) {
                   Thread.sleep(100);
                 }
               }
-              doneDuringCheck[0] = recategorize[0].isDone();
+              doneDuringCheck[0] = changeQuantity[0].isDone();
               return call.callRealMethod();
             })
         .when(bagCheck)
@@ -96,16 +96,16 @@ class ConfirmationLockTest {
     assertThat(waitedOnLock[0]).isTrue();
     assertThat(doneDuringCheck[0]).isFalse();
     assertThat(confirm).isEqualTo(200);
-    assertThat(recategorize[0].get(10, TimeUnit.SECONDS)).isEqualTo(200);
-    // 확정 뒤에 분류가 바뀌었다. 개인으로 바꾸기는 확정을 풀지 않는다(S19)
+    assertThat(changeQuantity[0].get(10, TimeUnit.SECONDS)).isEqualTo(200);
+    // 확정 뒤에 수량이 바뀌면 확정이 풀린다(S19)
     assertThat(
             jdbc.queryForObject(
-                "select confirmed_at is not null from member where trip_id = ?",
-                Boolean.class,
-                trip))
+                "select confirmed_at is null from member where trip_id = ?", Boolean.class, trip))
         .isTrue();
-    assertThat(jdbc.queryForObject("select category from item where id = ?", String.class, id))
-        .isEqualTo("PERSONAL");
+    assertThat(
+            jdbc.queryForObject(
+                "select quantity from required_item_state where item_id = ?", Integer.class, id))
+        .isEqualTo(2);
   }
 
   /** 지금 연결의 트랜잭션이 잡은 잠금을 다른 연결이 기다리는 중인지. */

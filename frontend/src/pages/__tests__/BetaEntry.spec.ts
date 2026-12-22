@@ -1,0 +1,207 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import { createPinia } from 'pinia'
+import { createMemoryHistory, createWebHistory, type RouterHistory } from 'vue-router'
+import { http, HttpResponse } from 'msw'
+import type { components } from '@/api/schema'
+import App from '@/App.vue'
+import { server } from '@/mocks/server'
+import { createAppRouter } from '@/router'
+
+let wrapper: VueWrapper | undefined
+afterEach(() => wrapper?.unmount())
+
+async function open(path: string, history: RouterHistory = createMemoryHistory()) {
+  const router = createAppRouter(history)
+  wrapper = mount(App, { global: { plugins: [createPinia(), router] }, attachTo: document.body })
+  await router.push(path)
+  await router.isReady()
+  await flushPromises()
+  return { router, w: wrapper }
+}
+
+function loggedOut() {
+  server.use(
+    http.get('*/api/me', () =>
+      HttpResponse.json(
+        {
+          code: 'UNAUTHENTICATED',
+          message: '로그인이 필요해요.',
+        } satisfies components['schemas']['ErrorResponse'],
+        { status: 401 },
+      ),
+    ),
+  )
+}
+
+function inviteResponds(full: boolean) {
+  server.use(
+    http.get('*/api/invites/:token', () =>
+      HttpResponse.json({
+        destination: '제주',
+        startDate: '2027-05-03',
+        endDate: '2027-05-05',
+        full,
+        joinedTripId: null,
+      } satisfies components['schemas']['InvitePreviewResponse']),
+    ),
+  )
+}
+
+function link(w: VueWrapper, text: string) {
+  const found = w.findAll('a').find((a) => a.text() === text)
+  if (!found) throw new Error(`'${text}' 링크가 없다`)
+  return found
+}
+
+describe('베타 첫 방문', () => {
+  it('소개에서 여행방 만들기를 누르면 만들기 처음 화면을 연다', async () => {
+    loggedOut()
+    const { router, w } = await open('/')
+    expect(w.get('h1').text()).toBe('여행 짐, 누가 뭘 챙길까요?')
+    expect(w.get('header').text()).toContain('BETA')
+    await link(w, '여행방 만들기').trigger('click')
+    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/trips/new'))
+  })
+
+  it('만들기 주소를 바로 열면 소개를 거치지 않는다', async () => {
+    loggedOut()
+    const { router } = await open('/trips/new')
+    expect(router.currentRoute.value.fullPath).toBe('/trips/new')
+  })
+
+  it('소개 주소를 바로 열어도 참여한 방이 있으면 그 방 홈으로 간다', async () => {
+    server.use(
+      http.get('*/api/me', () =>
+        HttpResponse.json({
+          lastTripId: 'tokyoTrip_42',
+        } satisfies components['schemas']['MeResponse']),
+      ),
+    )
+    const { router } = await open('/intro')
+    expect(router.currentRoute.value.fullPath).toBe('/trips/tokyoTrip_42')
+  })
+
+  it('서비스 안내에서 돌아가면 기록을 쌓지 않고 관리의 같은 줄로 포커스가 돌아온다', async () => {
+    const manage = '/trips/tokyoTrip_42/manage'
+    const { router, w } = await open(manage, createWebHistory())
+    await vi.waitFor(() => link(w, '서비스 안내BETA'))
+    const before = window.history.length
+    await link(w, '서비스 안내BETA').trigger('click')
+    await vi.waitFor(() => expect(w.text()).toContain('관리로 돌아가기'))
+    expect(link(w, '개인정보 처리방침').attributes('href')).toBe('/privacy')
+    await w
+      .findAll('button')
+      .find((b) => b.text() === '관리로 돌아가기')!
+      .trigger('click')
+    await vi.waitFor(() => {
+      expect(router.currentRoute.value.path).toBe(manage)
+      expect(document.activeElement?.textContent?.trim()).toBe('서비스 안내BETA')
+    })
+    expect(window.history.length).toBe(before + 1)
+  })
+
+  it.each([false, true])('초대 링크는 소개보다 미리보기가 먼저다 (정원 마감 %s)', async (full) => {
+    loggedOut()
+    inviteResponds(full)
+    const { router, w } = await open('/invites/abc')
+    expect(router.currentRoute.value.fullPath).toBe('/invites/abc')
+    expect(w.get('h1').text()).toBe('여행방에 초대받았어요')
+    await link(w, '개인정보 처리방침').trigger('click')
+    await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/privacy'))
+  })
+
+  it('열 수 없는 초대 링크에서도 개인정보 처리방침을 연다', async () => {
+    server.use(
+      http.get('*/api/invites/:token', () =>
+        HttpResponse.json(
+          {
+            code: 'INVITE_NOT_FOUND',
+            message: '열 수 없는 초대 링크예요. 방장에게 새 링크를 요청하세요.',
+          } satisfies components['schemas']['ErrorResponse'],
+          { status: 404 },
+        ),
+      ),
+    )
+    const { w } = await open('/invites/abc')
+    expect(link(w, '개인정보 처리방침').attributes('href')).toBe('/privacy')
+  })
+})
+
+describe('접속 오류', () => {
+  it('다시 시도하면 입구가 보낼 곳을 다시 고른다', async () => {
+    server.use(http.get('*/api/me', () => HttpResponse.error()))
+    const { router, w } = await open('/')
+    expect(w.get('h1').text()).toBe('여행방을 확인하지 못했어요')
+    expect(w.get('header').text()).toBe('나너짐 BETA')
+    loggedOut()
+    await link(w, '다시 시도').trigger('click')
+    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/intro'))
+  })
+
+  it('다시 시도가 또 실패하면 화면에 남고 서버 문구를 토스트로 띄운다', async () => {
+    server.use(http.get('*/api/me', () => HttpResponse.error()))
+    const { router, w } = await open('/')
+    await link(w, '다시 시도').trigger('click')
+    await vi.waitFor(() =>
+      expect(w.get('[role="status"]').text()).toBe('잠시 후 다시 시도해 주세요.'),
+    )
+    expect(router.currentRoute.value.fullPath).toBe('/entry-error')
+  })
+
+  it('처리방침을 보고 뒤로 오면 오류 화면과 링크 포커스가 그대로 돌아온다', async () => {
+    server.use(http.get('*/api/me', () => HttpResponse.error()))
+    const { router, w } = await open('/', createWebHistory())
+    await link(w, '개인정보 처리방침').trigger('click')
+    await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/privacy'))
+    await flushPromises()
+    loggedOut()
+    await w.get('[aria-label="뒤로"]').trigger('click')
+    await vi.waitFor(() => {
+      expect(router.currentRoute.value.path).toBe('/entry-error')
+      expect(document.activeElement?.textContent?.trim()).toBe('개인정보 처리방침')
+    })
+  })
+
+  it('오류 화면을 새로고침해도 입구가 다시 고른다', async () => {
+    loggedOut()
+    const { router } = await open('/entry-error')
+    expect(router.currentRoute.value.fullPath).toBe('/intro')
+  })
+})
+
+describe('NT53 개인정보 처리방침', () => {
+  it('로그인하지 않아도 열리고, 접수처를 정하기 전에는 삭제 요청 안내를 보이지 않는다', async () => {
+    loggedOut()
+    const { router, w } = await open('/privacy')
+    expect(router.currentRoute.value.path).toBe('/privacy')
+    expect(w.get('h1').text()).toBe('개인정보 처리방침')
+    expect(w.text()).not.toContain('삭제 요청')
+    expect(w.text()).not.toContain('미정')
+  })
+
+  it('바로 열었으면 뒤로가 사이트 입구로 간다', async () => {
+    loggedOut()
+    const { router, w } = await open('/privacy')
+    await w.get('[aria-label="뒤로"]').trigger('click')
+    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/intro'))
+  })
+
+  it.each(['/intro', '/invites/abc', '/trips/tokyoTrip_42/manage'])(
+    '%s에서 열고 뒤로 가면 원래 화면의 같은 링크로 포커스가 돌아온다',
+    async (path) => {
+      loggedOut()
+      inviteResponds(false)
+      const { router, w } = await open(path, createWebHistory())
+      await vi.waitFor(() => link(w, '개인정보 처리방침'))
+      await link(w, '개인정보 처리방침').trigger('click')
+      await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/privacy'))
+      await flushPromises()
+      await w.get('[aria-label="뒤로"]').trigger('click')
+      await vi.waitFor(() => {
+        expect(router.currentRoute.value.path).toBe(path)
+        expect(document.activeElement?.textContent?.trim()).toBe('개인정보 처리방침')
+      })
+    },
+  )
+})

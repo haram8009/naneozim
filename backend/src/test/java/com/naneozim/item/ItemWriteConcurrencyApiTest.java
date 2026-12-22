@@ -107,25 +107,25 @@ class ItemWriteConcurrencyApiTest {
   }
 
   @Test
-  void 필수_짐_추가와_개인에서_필수로_변경이_겹쳐도_두_짐의_값이_생긴다() throws Exception {
+  void 필수_짐_추가와_개인에서_필수로_변경이_겹치면_추가만_성공한다() throws Exception {
     List<ResultActions> responses =
         Concurrent.atOnce(List.of(() -> add(minjiLogin, REQUIRED), this::convertWallet));
 
     responses.get(0).andExpect(status().isCreated());
-    assertWalletConversion(responses.get(1));
+    assertWalletConversionRejected(responses.get(1));
     assertPassportValues();
     assertThat(confirmedMembers()).isEmpty();
   }
 
   @Test
-  void 개인_짐_추가와_개인에서_필수로_변경이_겹쳐도_두_짐이_저장된다() throws Exception {
+  void 개인_짐_추가와_개인에서_필수로_변경이_겹치면_추가한_사람만_확정이_풀린다() throws Exception {
     List<ResultActions> responses =
         Concurrent.atOnce(List.of(() -> add(minjiLogin, PERSONAL), this::convertWallet));
 
     responses.get(0).andExpect(status().isCreated());
-    assertWalletConversion(responses.get(1));
+    assertWalletConversionRejected(responses.get(1));
     assertPersonalOwner(minji);
-    assertThat(confirmedMembers()).isEmpty();
+    assertThat(confirmedMembers()).containsExactly(haram);
   }
 
   @Test
@@ -177,14 +177,12 @@ class ItemWriteConcurrencyApiTest {
             .content("{\"category\":\"REQUIRED\",\"version\":0}"));
   }
 
-  private void assertWalletConversion(ResultActions response) throws Exception {
+  private void assertWalletConversionRejected(ResultActions response) throws Exception {
     response
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.id").value(wallet))
-        .andExpect(jsonPath("$.category").value("REQUIRED"));
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
     assertThat(itemId("지갑")).isEqualTo(wallet);
-    assertThat(values(wallet))
-        .containsExactlyInAnyOrder(haram + " 3 120 f CABIN f", minji + " 1 150 t CHECKED f");
+    assertThat(values(wallet)).isEmpty();
   }
 
   private void assertPassportValues() {
