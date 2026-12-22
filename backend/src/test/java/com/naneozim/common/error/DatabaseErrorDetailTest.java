@@ -29,8 +29,13 @@ class DatabaseErrorDetailTest {
                         connection -> {
                           try (Statement statement = connection.createStatement()) {
                             statement.execute("create temp table redaction_probe (v text unique)");
-                            statement.execute(
-                                "insert into redaction_probe values ('SECRET-VAL-77'), ('SECRET-VAL-77')");
+                            try {
+                              statement.execute(
+                                  "insert into redaction_probe values ('SECRET-VAL-77'), ('SECRET-VAL-77')");
+                            } finally {
+                              // 임시 테이블은 풀의 연결에 남으므로 지운다
+                              statement.execute("drop table redaction_probe");
+                            }
                           }
                           return null;
                         }))
