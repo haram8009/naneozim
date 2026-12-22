@@ -193,6 +193,17 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 - **나간 사람:** 나가거나 내보내진 사람의 다음 요청은 멤버가 아니므로 404 `TRIP_NOT_FOUND`다. 다시 참여하면 `UNIQUE (trip_id, user_id)` 행을 다시 쓴다(data-model).
 - **'새 방장' 배지:** API에 없다. 프론트가 방마다 마지막으로 본 방장을 브라우저에 기억해 바뀐 방장을 처음 볼 때 한 번 보인다(log 12/19).
 
+### 회원 탈퇴 (#417, 구현 전)
+
+아직 구현하지 않았고 `openapi.yaml`에도 없다. 명세는 구현하는 이슈에서 사람이 확인한 뒤 고친다. 지우는 범위와 잠금 순서는 [탈퇴 정책](withdrawal.md)을 따른다.
+
+| 메서드·경로 | 누가 | 요청 → 응답 | 오류 | 동시성 | 근거 |
+|---|---|---|---|---|---|
+| `DELETE /me` | 로그인 | 본문 없음 → 204. 카카오 연결을 끊은 뒤 한 트랜잭션에서 모든 방에 나가기 규칙을 적용하고 개인 기록, 계정, 모든 세션을 지운다 | 401, 403 `FORBIDDEN`(CSRF), 카카오나 DB 처리가 실패하면 500 `INTERNAL_ERROR`이고 바뀐 것이 없다 | `app_user` → `trip`(id 순서) → `member` → `item` 순서로 잠근다. 두 번 보내면 늦은 쪽도 204 | #470, NT111~NT120 |
+| `GET /me/trips` (덧붙임) | 로그인 | 여행마다 `isHost` | | | #469 |
+| 경비 `members`, `purchaseExpense` (덧붙임) | 멤버 | `withdrawn`, `payerWithdrawn`. '탈퇴한 멤버 1' 같은 이름은 서버가 만들어 보낸다 | | | #469, NT114 |
+| `POST /trips`, `POST /invites/{token}/join`, `POST /feedback`, `GET /me` (덧붙임) | 로그인 | 세션은 있는데 계정이 없으면 401 | 401 `UNAUTHENTICATED` | | #467 |
+
 ### 처음 짐 고르기 (AI·T, 12/18 이후)
 
 화면은 [AI 짐 추천·분배](../design/figma-map.md#ai-짐-추천분배-1220-기획)(log 12/21), 설계는 [AI 짐 추천 설계](ai-packing.md#7-여행지-맞춤-초기-짐-추천) 7장. `POST /packing-suggestions`는 T09, `POST /trips`의 `initialItems`는 T10, 참여의 개인 짐 변경과 `…/me/initial-items`는 T11에서 구현했다.
