@@ -44,6 +44,24 @@ function back() {
       </ul>
     </section>
     <section class="flex flex-col gap-3">
+      <h2 class="text-16 font-bold text-ink">12월 31일부터 바뀌어요</h2>
+      <p>앱에서 바로 회원 탈퇴를 할 수 있게 돼요. 지금처럼 메일로도 삭제를 요청할 수 있어요.</p>
+      <ul class="flex list-disc flex-col gap-1.5 pl-5">
+        <li>
+          바로 지우는 정보: 계정, 표시 이름, 개인 짐, 필수 짐 체크, 수하물, 보낸 의견, 모든 기기의
+          로그인 상태.
+        </li>
+        <li>
+          남는 정보: 함께 쓴 지출과 공용 짐은 이름 없이 '탈퇴한 멤버'의 기록으로 여행방과 함께
+          남아요.
+        </li>
+        <li>카카오: 탈퇴할 때 카카오에도 나너짐과의 연결을 끊어 달라고 요청해요.</li>
+        <li>
+          백업: 탈퇴한 계정의 내부 번호는 30일 동안 남겨, 백업을 되살렸을 때 다시 지우는 데만 써요.
+        </li>
+      </ul>
+    </section>
+    <section class="flex flex-col gap-3">
       <h2 class="text-16 font-bold text-ink">1. 무엇을, 왜 저장하나요?</h2>
       <ul class="flex list-disc flex-col gap-1.5 pl-5">
         <li>
