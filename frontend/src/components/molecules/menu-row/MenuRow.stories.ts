@@ -45,7 +45,7 @@ export const Danger: Story = {
   }),
 }
 
-/** 누를 수 있는 멤버 줄: 아바타, (나), 방장 태그(여행방 관리 · 방장 1304:5538) */
+/** 누를 수 있는 멤버 줄: 아바타, (나), 방장 태그(멤버 관리 · 방장 1397:8126) */
 export const MemberRow: Story = {
   args: { button: true, chevron: true, tall: true },
   render: (args) => ({
@@ -58,7 +58,7 @@ export const MemberRow: Story = {
   }),
 }
 
-/** 누를 수 없는 멤버 줄: ›가 없다(여행방 관리 · 멤버 1304:5622의 남의 줄) */
+/** 누를 수 없는 멤버 줄: ›가 없다(멤버 관리 · 멤버 1397:8198의 남의 줄) */
 export const MemberRowStatic: Story = {
   args: { tall: true },
   render: (args) => ({

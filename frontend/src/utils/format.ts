@@ -65,3 +65,13 @@ export function formatTripDates(startDate: string, endDate: string): string {
   const to = start.month === end.month ? `${end.day}일` : `${end.month}월 ${end.day}일`
   return `${from} – ${to}`
 }
+
+/** 방 정보의 일정(Figma 1399:7814). 두 날짜의 달을 모두 쓰고 '3박 4일'을 붙인다. */
+export function formatTripPeriod(startDate: string, endDate: string): string {
+  const start = parts(startDate)
+  const end = parts(endDate)
+  const from = `${start.month}월 ${start.day}일`
+  const nights = Math.round((Date.parse(endDate) - Date.parse(startDate)) / 86_400_000)
+  if (nights === 0) return `${from} · 당일치기`
+  return `${from} – ${end.month}월 ${end.day}일 · ${nights}박 ${nights + 1}일`
+}
