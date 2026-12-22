@@ -5,6 +5,7 @@ import { createMemoryHistory, createWebHistory, type RouterHistory } from 'vue-r
 import { http, HttpResponse } from 'msw'
 import type { components } from '@/api/schema'
 import App from '@/App.vue'
+import AppToast from '@/components/molecules/app-toast/AppToast.vue'
 import { mockMyTrips } from '@/mocks/handlers'
 import { server } from '@/mocks/server'
 import { createAppRouter } from '@/router'
@@ -164,6 +165,11 @@ describe('내 여행', () => {
       await vi.waitFor(() => expect(router.currentRoute.value.path).toBe(path))
     },
   )
+
+  it.each([PATH, '/trips'])('%s의 토스트는 고정 버튼을 가리지 않게 위로 띄운다', async (path) => {
+    const w = await open(path)
+    expect(w.getComponent(AppToast).props('aboveTabBar')).toBe(true)
+  })
 
   it('내 여행이 아닌 곳에서 연 만들기 화면에는 뒤로가 없다', async () => {
     const w = await open('/privacy', createWebHistory())

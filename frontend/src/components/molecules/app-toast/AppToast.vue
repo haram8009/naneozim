@@ -1,5 +1,5 @@
 <script setup lang="ts">
-/** aboveTabBar: 아래 탭(높이 약 65)이 있는 화면에서는 탭 위 24에 띄운다. */
+/** aboveTabBar: 아래 탭(높이 약 65)이 있는 화면에서는 탭 위 24에 띄운다. 고정 버튼이 있는 내 여행도 쓴다. */
 defineProps<{ message: string | null; aboveTabBar?: boolean }>()
 </script>
 

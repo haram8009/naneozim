@@ -354,7 +354,7 @@ describe('나가기·넘기기 중 화면', () => {
     expect(w.text()).not.toContain('여행방을 찾을 수 없어요.')
   })
 
-  it('나가기가 끝나고 입구로 옮기는 동안 나가기 버튼을 다시 누를 수 없다', async () => {
+  it('나가기가 끝나고 내 여행으로 옮기는 동안 나가기 버튼을 다시 누를 수 없다', async () => {
     const sent = recordLeave()
     homes(asMember())
     const w = await open()

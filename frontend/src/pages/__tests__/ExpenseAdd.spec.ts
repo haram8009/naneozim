@@ -278,6 +278,7 @@ describe('지출 추가', () => {
     await flushPromises()
     expect(w.get('[role="status"]').text()).toBe('여행방을 찾을 수 없어요.')
     await vi.waitFor(() => expect(sheet(w).exists()).toBe(false))
+    await vi.waitFor(() => expect(w.vm.$route.name).toBe('trips'))
   })
 
   it('시트를 연 채 다른 방으로 옮기면 시트를 닫고 뒤 화면을 푼다', async () => {
