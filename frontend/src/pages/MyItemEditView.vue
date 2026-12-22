@@ -45,11 +45,20 @@ const confirmingDelete = ref(false)
 const checkingName = ref(false)
 const sheetOpen = computed(() => confirmingDelete.value || checkingName.value)
 const deleteButton = useTemplateRef('delete-button')
-const { estimatedG, estimated, notice, chosen, nameCheck, choose, catalogItemId, catalogOff } =
-  useItemFormCarriage(tripId, form, {
-    excludeItemId: () => item.value?.id,
-    fillEmpty: () => item.value?.weightEstimated === true,
-  })
+const {
+  estimatedG,
+  estimated,
+  notice,
+  chosen,
+  nameCheck,
+  choose,
+  restore,
+  catalogItemId,
+  catalogOff,
+} = useItemFormCarriage(tripId, form, {
+  excludeItemId: () => item.value?.id,
+  fillEmpty: () => item.value?.weightEstimated === true,
+})
 
 // 시트가 닫히면 포커스를 짐 삭제 버튼으로 돌려준다.
 watch(confirmingDelete, (open) => {
@@ -69,6 +78,8 @@ function fill(next: Item) {
     location: next.location,
   }
   visible.value = next.visible ?? false
+  // 고른 품목으로 저장한 짐이면 그 품목으로 다시 연다(log 12/22 N05).
+  restore(next.name, next.catalogItem)
 }
 
 function backToList(message?: string) {
