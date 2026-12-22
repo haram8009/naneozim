@@ -796,6 +796,35 @@ describe('여행방 만들기 · 모의 시작 경로 (#339)', () => {
     expect(bodies[0]!.betaCohort).toBe('DEMO')
   })
 
+  it.each([
+    ['초대 미리보기', '/invites/abc'],
+    ['기존 방 홈', '/trips/tokyoTrip_42'],
+    ['처리방침', '/privacy'],
+  ])('만들지 않고 %s(으)로 가면 모의 선택을 지우고, 돌아와 만들면 일반 방이다', async (_, path) => {
+    const bodies = capturePost()
+    const { router, w } = await open('/beta/demo')
+    await router.push(path)
+    await flushPromises()
+    expect(window.sessionStorage.getItem(DEMO_KEY)).toBeNull()
+
+    await router.push('/trips/new')
+    await flushPromises()
+    await fill(w)
+    await submit(w).trigger('click')
+    await createFromPicker(w, router)
+
+    expect(bodies[0]).not.toHaveProperty('betaCohort')
+  })
+
+  it('짐 고르기 단계로 가거나 폼으로 돌아와도 만들기 흐름이라 모의 선택을 남긴다', async () => {
+    const { router, w } = await open('/beta/demo')
+    await toPicker(w)
+    router.back()
+    await vi.waitFor(() => expect(router.currentRoute.value.query.step).toBeUndefined())
+
+    expect(window.sessionStorage.getItem(DEMO_KEY)).toBe('1')
+  })
+
   it('이미 로그인해 마지막 방이 있어도 /beta/demo는 그 방이 아니라 만들기로 간다', async () => {
     const { router } = await open('/beta/demo')
 

@@ -6,7 +6,7 @@ import {
 } from 'vue-router'
 import { pageTitle } from '@/composables/useDocumentTitle'
 import { useToastStore } from '@/stores/useToastStore'
-import { startDemo } from '@/utils/betaDemo'
+import { endDemo, startDemo } from '@/utils/betaDemo'
 import { enterSite } from './enterSite'
 
 declare module 'vue-router' {
@@ -29,6 +29,9 @@ const TRIP = '/trips/:tripId([A-Za-z0-9_-]{12})'
  */
 const onlyThroughEntry: NavigationGuardWithThis<undefined> = (to, from) =>
   to.redirectedFrom || from.matched.length > 0 ? true : { name: 'entry' }
+
+/** 모의 선택을 남기는 화면. 입구는 로그인 실패를 만들기로 돌리고, 그 밖에는 다른 화면으로 보내 거기서 지운다. */
+const DEMO_FLOW = new Set<unknown>(['beta-demo', 'trip-create', 'entry'])
 
 export function createAppRouter(history: RouterHistory) {
   const router = createRouter({
@@ -176,6 +179,11 @@ export function createAppRouter(history: RouterHistory) {
         },
       },
     ],
+  })
+  // 만들기 흐름(모의 시작 경로 · 만들기 · 로그인 실패로 거치는 입구)을 떠나면 모의 선택을 지운다(#339, log 12/22).
+  // 카카오 로그인은 사이트를 떠났다 만들기로 돌아오므로 여기를 지나지 않는다.
+  router.beforeEach((to) => {
+    if (!DEMO_FLOW.has(to.name)) endDemo()
   })
   // 화면마다 탭 제목을 바꾼다. 불러온 값으로 정하는 제목은 화면이 useDocumentTitle로 덮는다.
   router.afterEach((to, _from, failure) => {
