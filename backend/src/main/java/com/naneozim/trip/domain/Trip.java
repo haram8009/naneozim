@@ -12,6 +12,7 @@ import jakarta.persistence.Table;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
+import java.util.Objects;
 
 /**
  * 여행방(GLOSSARY Trip). 방장은 member를 ID로만 가리킨다(패키지를 넘는 참조, ADR 0007). 만들 때는 방장 없이 넣고 방장 멤버를 만든 뒤
@@ -64,18 +65,14 @@ public class Trip {
 
   protected Trip() {}
 
-  /** 숙소 유형은 12/18에 받지 않는다(log 12/02 숙소 유형 입력). */
-  public Trip(String destination, Route route, LocalDate startDate, LocalDate endDate) {
-    this(destination, route, startDate, endDate, BetaCohort.REAL);
-  }
-
+  /** 숙소 유형은 12/18에 받지 않는다(log 12/02 숙소 유형 입력). 분류는 null일 수 없다(미분류는 V16 전에 만든 방뿐이다). */
   public Trip(
       String destination,
       Route route,
       LocalDate startDate,
       LocalDate endDate,
       BetaCohort betaCohort) {
-    this.betaCohort = betaCohort;
+    this.betaCohort = Objects.requireNonNull(betaCohort, "betaCohort");
     this.publicId = TripPublicId.next();
     this.destination = destination;
     this.route = route;
