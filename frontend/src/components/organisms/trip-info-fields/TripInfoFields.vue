@@ -16,6 +16,8 @@ const destination = defineModel<string>('destination', { required: true })
 const route = defineModel<Route | null>('route', { required: true })
 const startDate = defineModel<string | null>('startDate', { required: true })
 const endDate = defineModel<string | null>('endDate', { required: true })
+/** 출발일만 고르고 종료일을 고르는 중. 이때는 저장하지 못하게 한다. */
+const choosingDates = defineModel<boolean>('choosingDates', { default: false })
 
 const id = useId()
 const routes: { value: Route; label: string }[] = [
@@ -51,6 +53,7 @@ const routes: { value: Route; label: string }[] = [
   <DateRangeField
     v-model:start-date="startDate"
     v-model:end-date="endDate"
+    v-model:choosing="choosingDates"
     :today="today"
     :departed="departed"
     :error="dateError"

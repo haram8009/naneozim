@@ -57,6 +57,7 @@ const routeHint = computed(() =>
     : '저장하면 반입 기준이 달라져서 모두의 확정이 풀려요.',
 )
 
+const choosingDates = ref(false)
 const sending = ref(false)
 async function save() {
   today.value = todayInSeoul()
@@ -64,6 +65,13 @@ async function save() {
   const destination = form.destination.trim()
   if (sending.value || !destination || !tripRoute || !startDate || !endDate || pastStart.value)
     return
+  const now = saved.value
+  const unchanged =
+    now?.destination === destination &&
+    now.route === tripRoute &&
+    now.startDate === startDate &&
+    now.endDate === endDate
+  if (unchanged) return void router.replace(info.value)
   sending.value = true
   try {
     await call(
@@ -95,6 +103,7 @@ async function save() {
           v-model:route="form.route"
           v-model:start-date="form.startDate"
           v-model:end-date="form.endDate"
+          v-model:choosing-dates="choosingDates"
           :today="today"
           :departed="departed"
           :route-hint="routeHint"
@@ -105,7 +114,7 @@ async function save() {
       <footer class="sticky bottom-0 bg-paper px-5 pt-3 pb-safe-7">
         <Button
           class="w-full"
-          :disabled="form.destination.trim() === '' || pastStart || sending"
+          :disabled="form.destination.trim() === '' || pastStart || choosingDates || sending"
           @click="save"
         >
           저장

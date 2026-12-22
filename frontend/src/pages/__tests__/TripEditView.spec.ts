@@ -5,6 +5,7 @@ import { createMemoryHistory } from 'vue-router'
 import { delay, http, HttpResponse } from 'msw'
 import type { components } from '@/api/schema'
 import App from '@/App.vue'
+import AppToast from '@/components/molecules/app-toast/AppToast.vue'
 import { mockTripHome } from '@/mocks/handlers'
 import { server } from '@/mocks/server'
 import { createAppRouter } from '@/router'
@@ -78,6 +79,7 @@ const choose = (w: VueWrapper, label: string) =>
     .find((l) => l.text() === label)!
     .get('input')
     .setValue(true)
+const day = (w: VueWrapper, date: string) => w.get(`button[aria-label^="${date}"]`)
 const at = (name: string) => vi.waitFor(() => expect(router.currentRoute.value.name).toBe(name))
 
 describe('방 정보의 수정 연필', () => {
@@ -95,7 +97,7 @@ describe('방 정보의 수정 연필', () => {
     await at('trip-info')
   })
 
-  it('방장이 아니면 연필이 없고, 주소로 열면 방 정보로 보낸다', async () => {
+  it('NT55 방장이 아니면 연필이 없고, 주소로 열면 방 정보로 보낸다', async () => {
     tripIs({}, false)
     const w = await open(`${HOME}/menu/info`)
     expect(w.get('main').text()).toContain('도쿄 여행')
@@ -106,7 +108,7 @@ describe('방 정보의 수정 연필', () => {
 })
 
 describe('여행 정보 수정', () => {
-  it('고친 값을 보내고 알린 뒤 방 정보로 간다', async () => {
+  it('NT55 고친 값을 보내고 알린 뒤 방 정보로 간다', async () => {
     tripIs()
     const sent = saves()
     const w = await open()
@@ -125,7 +127,7 @@ describe('여행 정보 수정', () => {
     expect(w.text()).toContain('여행 정보를 고쳤어요.')
   })
 
-  it('국내·국제를 바꾸면 모두의 확정이 풀린다고 미리 알리고, 되돌리면 알리지 않는다', async () => {
+  it('NT55 국내·국제를 바꾸면 모두의 확정이 풀린다고 미리 알리고, 되돌리면 알리지 않는다', async () => {
     tripIs()
     const w = await open()
     const notice = '저장하면 반입 기준이 달라져서 모두의 확정이 풀려요.'
@@ -149,11 +151,10 @@ describe('여행 정보 수정', () => {
     const w = await open()
     expect(save(w).attributes('disabled')).toBeUndefined()
     await w.get('button[aria-expanded]').trigger('click')
-    const day = (date: string) => w.get(`button[aria-label^="${date}"]`)
-    expect(day('12월 19일').attributes('disabled')).toBeDefined()
-    expect(day('12월 21일').attributes('disabled')).toBeDefined()
-    await day('12월 20일').trigger('click')
-    await day('12월 26일').trigger('click')
+    expect(day(w, '12월 19일').attributes('disabled')).toBeDefined()
+    expect(day(w, '12월 21일').attributes('disabled')).toBeDefined()
+    await day(w, '12월 20일').trigger('click')
+    await day(w, '12월 26일').trigger('click')
     await save(w).trigger('click')
     await at('trip-info')
     expect(sent[0]).toMatchObject({ startDate: '2026-12-20', endDate: '2026-12-26' })
@@ -163,6 +164,7 @@ describe('여행 정보 수정', () => {
     tripIs()
     saves({ status: 403, code: 'FORBIDDEN', message: '방장만 할 수 있어요.' })
     const w = await open()
+    await destination(w).setValue('오사카')
     await save(w).trigger('click')
     await at('trip-info')
     expect(w.text()).toContain('방장만 할 수 있어요.')
@@ -184,7 +186,59 @@ describe('여행 정보 수정', () => {
     tripIs()
     saves({ status: 401, code: 'UNAUTHENTICATED', message: '로그인이 필요해요.' })
     const w = await open()
+    await destination(w).setValue('오사카')
     await save(w).trigger('click')
     await vi.waitFor(() => expect(goToLogin).toHaveBeenCalledWith(`${HOME}/menu/info/edit`))
+  })
+
+  it('저장하는 사이 내보내졌으면(404) 서버 문구를 띄우고 내 여행으로 간다', async () => {
+    tripIs()
+    saves({ status: 404, code: 'TRIP_NOT_FOUND', message: '여행방을 찾을 수 없어요.' })
+    const w = await open()
+    await destination(w).setValue('오사카')
+    await save(w).trigger('click')
+    await at('trips')
+    expect(w.text()).toContain('여행방을 찾을 수 없어요.')
+  })
+
+  it('고친 것이 없으면 보내지 않고 방 정보로 간다', async () => {
+    tripIs()
+    const sent = saves()
+    const w = await open()
+    await save(w).trigger('click')
+    await at('trip-info')
+    expect(sent).toEqual([])
+    expect(w.text()).not.toContain('여행 정보를 고쳤어요.')
+  })
+
+  it('종료일을 고르기 전에는 저장할 수 없고, 바깥을 눌러도 고르던 출발일을 버리지 않는다', async () => {
+    tripIs()
+    const w = await open()
+    await w.get('button[aria-expanded]').trigger('click')
+    await day(w, '1월 20일').trigger('click')
+    await save(w).trigger('pointerdown')
+    expect(save(w).attributes('disabled')).toBeDefined()
+    await day(w, '1월 22일').trigger('click')
+    expect(save(w).attributes('disabled')).toBeUndefined()
+    expect(w.get('main').text()).toContain('1/20')
+  })
+
+  it('지난달에 출발한 여행도 그 달을 열어 종료일을 지난 날로 줄일 수 있다', async () => {
+    tripIs({ startDate: '2026-11-28', endDate: '2026-12-25' })
+    const sent = saves()
+    const w = await open()
+    await w.get('button[aria-expanded]').trigger('click')
+    await day(w, '11월 28일').trigger('click')
+    await w.get('button[aria-label="다음 달"]').trigger('click')
+    await day(w, '12월 21일').trigger('click')
+    await save(w).trigger('click')
+    await at('trip-info')
+    expect(sent[0]).toMatchObject({ startDate: '2026-11-28', endDate: '2026-12-21' })
+  })
+
+  it('토스트는 [저장]을 가리지 않게 위로 띄운다', async () => {
+    tripIs()
+    const w = await open()
+    expect(w.getComponent(AppToast).props('aboveTabBar')).toBe(true)
   })
 })

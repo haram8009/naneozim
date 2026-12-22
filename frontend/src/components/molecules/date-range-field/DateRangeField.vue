@@ -19,11 +19,13 @@ import AppIcon from '@/components/atoms/app-icon/AppIcon.vue'
  * 여행방 만들기의 '언제 가나요?'(Figma Date range field, 1122:5542 · 5601 · 5824 · 5947 · 5778 · 5800).
  * 카드를 누르면 달력이 펼쳐지고, 출발 → 종료를 차례로 누르면 닫힌다. 같은 날을 두 번 누르면 당일치기,
  * 종료를 고르다 출발보다 앞선 날을 누르면 출발을 다시 고른다(log '날짜 선택' v2, 프로토타입 date-picker).
- * 오늘보다 앞선 날은 누를 수 없다. `departed`(이미 출발한 여행의 지금 출발일)만 다시 고를 수 있다(#432). 다 고르기 전에 닫으면 전에 넣은 날짜로 돌아간다.
+ * 오늘보다 앞선 날은 누를 수 없다. `departed`(이미 출발한 여행의 지금 출발일)만 다시 고를 수 있고, 그대로 두면 종료일은
+ * 그 뒤 아무 날이나 된다(#432). `choosing`은 출발만 고른 상태다. 이미 날짜가 있으면 이때 바깥을 눌러도 닫지 않는다. 다 고르기 전에 닫으면 전에 넣은 날짜로 돌아간다.
  */
 const props = defineProps<{ today: string; error?: string; departed?: string }>()
 const startDate = defineModel<string | null>('startDate', { required: true })
 const endDate = defineModel<string | null>('endDate', { required: true })
+const choosing = defineModel<boolean>('choosing', { default: false })
 
 const CLOSE_DELAY_MS = 600
 
@@ -113,7 +115,20 @@ function band(date: string) {
   return date === s ? 'left-1/2 right-0' : date === e ? 'left-0 right-1/2' : 'inset-x-0'
 }
 
+watch(choosingEnd, (now) => (choosing.value = now), { flush: 'sync' })
+
+/** 오늘부터. 이미 출발한 여행은 지금 출발일과, 그 출발일을 둔 채 고르는 종료일도 된다. */
+function selectable(date: string) {
+  const { today, departed } = props
+  if (date >= today || date === departed) return true
+  return (
+    choosingEnd.value && departed !== undefined && draftStart.value === departed && date > departed
+  )
+}
+
 function onOutside(event: PointerEvent) {
+  // 닫으면 고르던 출발일을 버린다. 그 누름이 [저장]이면 옛 날짜가 저장되므로 고를 때까지 열어 둔다.
+  if (choosingEnd.value && startDate.value !== null) return
   if (root.value && !event.composedPath().includes(root.value)) hide()
 }
 watch(open, (isOpen) => {
@@ -236,7 +251,7 @@ onBeforeUnmount(() => {
               :aria-label="cellLabel(date)"
               :aria-pressed="picked(date)"
               :data-red="isRedDay(date) || undefined"
-              :disabled="date < today && date !== departed"
+              :disabled="!selectable(date)"
               class="relative flex h-11 items-center justify-center text-16 font-medium disabled:opacity-40"
               :class="
                 picked(date)

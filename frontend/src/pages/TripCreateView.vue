@@ -97,6 +97,7 @@ const form = reactive(
 // 보내기 직전에 다시 센다. 고른 뒤 자정이 지나면 출발일이 어제가 될 수 있다(NT54).
 const today = ref(todayInSeoul())
 const sending = ref(false)
+const choosingDates = ref(false)
 
 const pastStart = computed(() => form.startDate !== null && form.startDate < today.value)
 const valid = computed(
@@ -375,6 +376,7 @@ async function create(catalogItemIds: number[] | null) {
         v-model:route="form.route"
         v-model:start-date="form.startDate"
         v-model:end-date="form.endDate"
+        v-model:choosing-dates="choosingDates"
         :today="today"
         route-hint="짐 목록과 반입 기준이 달라져요."
         :date-error="pastStart ? '출발일은 오늘이나 이후여야 해요' : undefined"
@@ -392,7 +394,9 @@ async function create(catalogItemIds: number[] | null) {
       </Field>
     </main>
     <footer class="sticky bottom-0 bg-paper px-5 pt-3 pb-safe-7">
-      <Button class="w-full" :disabled="!valid || sending" @click="next"> 다음 </Button>
+      <Button class="w-full" :disabled="!valid || choosingDates || sending" @click="next">
+        다음
+      </Button>
     </footer>
   </div>
 </template>
