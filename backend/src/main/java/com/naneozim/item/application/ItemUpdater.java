@@ -14,7 +14,6 @@ import com.naneozim.item.domain.SharedItem;
 import com.naneozim.member.application.Membership;
 import com.naneozim.reference.application.Catalog;
 import com.naneozim.reference.application.CatalogMatch;
-import jakarta.persistence.EntityManager;
 import java.sql.Types;
 import java.util.Objects;
 import java.util.Optional;
@@ -37,7 +36,6 @@ public class ItemUpdater {
   private final Membership membership;
   private final Catalog catalog;
   private final JdbcClient jdbc;
-  private final EntityManager em;
   private final PackingDefaults defaults;
   private final PurchaseExpenses purchases;
   private final CatalogChoices choices;
@@ -49,7 +47,6 @@ public class ItemUpdater {
       Membership membership,
       Catalog catalog,
       JdbcClient jdbc,
-      EntityManager em,
       PackingDefaults defaults,
       PurchaseExpenses purchases,
       CatalogChoices choices) {
@@ -59,7 +56,6 @@ public class ItemUpdater {
     this.membership = membership;
     this.catalog = catalog;
     this.jdbc = jdbc;
-    this.em = em;
     this.defaults = defaults;
     this.purchases = purchases;
     this.choices = choices;
@@ -69,13 +65,11 @@ public class ItemUpdater {
   public OwnItem update(
       long tripId, long userId, long itemId, ItemChange in, Function<OwnItem, Record> view) {
     long me = membership.requireMemberId(tripId, userId);
-    boolean recategorize = in.category() != null;
     // 고른 품목은 잠그기 전에 찾고, 사전에 없으면 짐을 찾은 뒤(남의 개인 짐은 404 먼저) 400으로 던진다
     boolean choosing = in.catalogItemId() != null;
     Optional<CatalogMatch> chosen = choosing ? choices.find(in.catalogItemId()) : Optional.empty();
-    if (recategorize || in.name() != null || choosing) {
-      // 분류 바꾸기는 값 행을 만들거나 지우고, 필수 짐 이름 바꾸기는 모든 값 행의 예상 무게를 바꾼다. 참여·필수 짐 추가와 같은
-      // 순서가 되도록 trip 행부터 잠근다. 잠그지 않으면 같은 때 참여한 멤버의 값 행에 옛 품목의 무게가 남는다
+    if (in.name() != null || choosing) {
+      // 필수 짐 이름이나 고른 품목이 바뀌면 모든 값 행의 예상 무게가 바뀐다. 참여 중인 멤버도 새 무게를 받도록 trip 행부터 잠근다.
       requiredStates.lockTrip(tripId);
     }
     // FOR NO KEY UPDATE는 값 행 INSERT의 FK 검사(KEY SHARE)를 막지 않는다
@@ -107,12 +101,6 @@ public class ItemUpdater {
     }
     String oldName = item.getName();
     Long oldCatalogId = item.getCatalogItemId();
-    if (recategorize && in.category() != item.getCategory()) {
-      if (in.category() == ItemCategory.REQUIRED) {
-        defaults.releaseAll(tripId);
-      }
-      item = recategorize(item, me, in.category());
-    }
     if (in.name() != null || chosen.isPresent()) {
       String name = in.name() == null ? item.getName() : ItemService.validName(in.name());
       rename(item, name, chosen);
@@ -203,52 +191,6 @@ public class ItemUpdater {
     }
   }
 
-  /**
-   * 필수↔개인. 단일 테이블 상속이라 JPA로는 분류를 바꿀 수 없어 SQL로 바꾸고 다시 읽는다(ADR 0006). 개인→필수는 내 값을 내 값 행으로 옮기고 다른 멤버에게
-   * 기본값을 만든다. 필수→개인은 값 행을 먼저 지우고(FK) 내 값으로 내 비공개 짐을 만든다.
-   */
-  private Item recategorize(Item item, long me, ItemCategory to) {
-    long id = item.getId();
-    if (to == ItemCategory.REQUIRED) {
-      PackingValues mine = ((PersonalItem) item).getValues();
-      updateItem(id, "REQUIRED", null, null, null);
-      requiredStates.create(id, item.getTripId(), me, item.getCatalogItemId(), mine);
-    } else {
-      PackingValues mine = myState(item, me).getValues();
-      jdbc.sql("delete from required_item_state where item_id = :id").param("id", id).update();
-      updateItem(id, "PERSONAL", me, mine, false);
-    }
-    // 앞서 바꾼 엔티티가 있으면 버려지지 않게 내보낸 뒤 비운다
-    em.flush();
-    em.clear();
-    return items.findById(id).orElseThrow();
-  }
-
-  private void updateItem(long id, String category, Long owner, PackingValues v, Boolean visible) {
-    jdbc.sql(
-            """
-            update item
-            set category = :category, owner_member_id = :owner, visible = :visible,
-                quantity = :quantity, weight_g = :weightG, weight_estimated = :estimated,
-                location = :location, checked = :checked,
-                version = version + 1, updated_at = now()
-            where id = :id
-            """)
-        .param("category", category)
-        .param("owner", owner, Types.BIGINT)
-        .param("visible", visible, Types.BOOLEAN)
-        .param("quantity", v == null ? null : v.quantity(), Types.INTEGER)
-        .param("weightG", v == null ? null : v.weightG(), Types.INTEGER)
-        .param("estimated", v == null ? null : v.weightEstimated(), Types.BOOLEAN)
-        .param(
-            "location",
-            v == null || v.location() == null ? null : v.location().name(),
-            Types.VARCHAR)
-        .param("checked", v == null ? null : v.checked(), Types.BOOLEAN)
-        .param("id", id)
-        .update();
-  }
-
   private RequiredItemState myState(Item item, long me) {
     return states
         .findById(new RequiredItemState.Key(item.getId(), me))
@@ -265,20 +207,23 @@ public class ItemUpdater {
     return new OwnItem(item, myState(item, me).getValues());
   }
 
-  /** 공용이 들어가는 분류 바꾸기, 공용 짐 비공개, 공용 짐이 아닌 짐의 구매 표시·담당자는 정해진 문구의 400. */
+  /** 분류 변경, 공용 짐 비공개, 공용 짐이 아닌 짐의 구매 표시·담당자는 정해진 문구의 400. */
   private static void validate(ItemCategory now, ItemChange in) {
-    ItemCategory to = in.category() == null ? now : in.category();
-    if (now != to && (now == ItemCategory.SHARED || to == ItemCategory.SHARED)) {
-      throw ApiException.withMessage(ErrorCode.INVALID_INPUT, "공용 짐은 분류를 바꿀 수 없어요.");
+    if (in.category() != null && in.category() != now) {
+      String message =
+          now == ItemCategory.SHARED || in.category() == ItemCategory.SHARED
+              ? "공용 짐은 분류를 바꿀 수 없어요."
+              : "짐을 추가한 뒤에는 분류를 바꿀 수 없어요.";
+      throw ApiException.withMessage(ErrorCode.INVALID_INPUT, message);
     }
-    if (to == ItemCategory.SHARED && Boolean.FALSE.equals(in.visible())) {
+    if (now == ItemCategory.SHARED && Boolean.FALSE.equals(in.visible())) {
       throw ApiException.withMessage(ErrorCode.INVALID_INPUT, "공용 짐은 늘 공개돼요.");
     }
-    if (to != ItemCategory.SHARED && (in.needsPurchase() != null || in.changesAssignee())) {
+    if (now != ItemCategory.SHARED && (in.needsPurchase() != null || in.changesAssignee())) {
       throw ApiException.withMessage(ErrorCode.INVALID_INPUT, "공용 짐에서만 할 수 있어요.");
     }
-    boolean badVisible = to == ItemCategory.REQUIRED && in.visible() != null;
-    boolean badLocation = to == ItemCategory.SHARED && in.location() == ItemLocation.ON_BODY;
+    boolean badVisible = now == ItemCategory.REQUIRED && in.visible() != null;
+    boolean badLocation = now == ItemCategory.SHARED && in.location() == ItemLocation.ON_BODY;
     if (badVisible || badLocation) {
       throw ApiException.of(ErrorCode.INVALID_INPUT);
     }

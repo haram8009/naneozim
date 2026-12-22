@@ -14,14 +14,15 @@
 사이트 주소를 연 뒤 보낼 곳을 고르는 동안은 가운데에 브랜드 마크와 '나너짐'이 보인다.
 
 - 사이트 주소 열기(로그인, 참여한 방 있음) `[시스템]` → [여행방 홈](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1127-6040) `[확정]` · 방이 없으면 [여행방 만들기 · 처음 진입](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-5481) `[확정]` (S3)
-- 사이트 주소 열기(로그인 안 함) `[시스템]` → [여행방 만들기 · 처음 진입](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-5481) `[확정]` → (값 입력 후 만들기) 카카오 로그인 `[시스템 화면]` → (로그인 성공) 여행방 만들기 · 기본(넣은 값 그대로) → (만들기 다시 누름) 여행방 홈 · 방장 혼자 (S1 · S3)
+- 사이트 주소 열기(로그인 안 함) `[시스템]` → [첫 방문 소개](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1397-7983) `[확정]` → (여행방 만들기) [여행방 만들기 · 처음 진입](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-5481) `[확정]` → (값 입력 후 만들기) 카카오 로그인 `[시스템 화면]` → (로그인 성공) 여행방 만들기 · 기본(넣은 값 그대로) → (만들기 다시 누름) 여행방 홈 · 방장 혼자 (S1 · S3)
+- 사이트 주소 열기(내 정보를 못 불러옴) `[시스템]` → [접속 오류](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1397-8081) `[확정]` → (다시 시도) 사이트 주소 열기 (S3)
 - 카카오 로그인을 취소하면 입력이 채워진 여행방 만들기 화면으로 돌아온다 (S3)
 
 ## 참여 · 동행자
 
-- [초대 미리보기](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-6316) `[확정]` → (여행 참여) [이름 입력 · 처음](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-5444) `[확정]` → (참여 완료) [여행방 홈](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1127-6040) `[확정]` (S3)
-- [초대 미리보기 · 인원 마감](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-6368) `[확정]` (S3)
-- [초대 미리보기 · 열 수 없는 링크](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-6420) `[확정]` → (메인 화면으로 가기) [여행방 만들기 · 처음 진입](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-5481) `[확정]` (S2)
+- [초대 미리보기](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1397-7906) `[확정]` → (여행 참여) [이름 입력 · 처음](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-5444) `[확정]` → (참여 완료) [여행방 홈](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1127-6040) `[확정]` (S3)
+- [초대 미리보기 · 인원 마감](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1397-7935) `[확정]` (S3)
+- [초대 미리보기 · 열 수 없는 링크](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1397-7959) `[확정]` → (메인 화면으로 가기) [여행방 만들기 · 처음 진입](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-5481) `[확정]` (S2)
 - [이름 입력 · 처음](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-5444) `[확정]` → (이미 있는 이름) [이름 입력 · 중복 오류](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-6435) `[확정]` (S3)
 
 ## 여행방 안 공통
@@ -43,8 +44,8 @@
 ## 내 짐
 
 - [내 짐 · 종류별·가방별](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1127-4922) `[확정]` → (+ 추가) [내 짐 추가](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-9111) `[확정]` (S5 · S10)
-- [내 짐 · 종류별·가방별](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1127-4922) `[확정]` → (줄 누름) [내 짐 수정 · 개인](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-8205) `[확정]` → (짐 삭제) [개인 짐 삭제 확인](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-8561) `[확정]` (S5 · S17)
-- [내 짐 · 종류별·가방별](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1127-4922) `[확정]` → (필수 짐 줄 누름) [내 짐 수정 · 필수](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-8282) `[확정]` → (짐 삭제) [필수 짐 삭제 확인](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-9019) `[확정]` (S5)
+- [내 짐 · 종류별·가방별](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1127-4922) `[확정]` → (줄 누름) [내 짐 수정 · 개인](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1386-7143) `[확정]` → (짐 삭제) [개인 짐 삭제 확인](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-8561) `[확정]` (S5 · S17)
+- [내 짐 · 종류별·가방별](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1127-4922) `[확정]` → (필수 짐 줄 누름) [내 짐 수정 · 필수](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1386-7218) `[확정]` → (짐 삭제) [필수 짐 삭제 확인](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-9019) `[확정]` (S5)
 - [내 짐 · 종류별·가방별](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1127-4922) `[확정]` → (공용 짐 줄 누름) [공용 짐 수정](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-7344) `[확정]` → 저장·삭제·뒤로는 내 짐으로 (S5)
 - [내 짐 · 종류별·가방별](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1127-4922) `[확정]` → (허용량 수정 ›) [수하물 허용량 · 직접 입력](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-7825) `[확정]` (S18)
 - [내 짐 · 가방별](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1127-5098) `[확정]` → (꾹 눌러 끌기) [내 짐 · 가방별 · 끄는 중](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1127-5648) `[확정]` (S19 · S10)

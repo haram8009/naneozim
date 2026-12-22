@@ -890,7 +890,7 @@ components:
     UpdateItemRequest:
       type: object
       required: [version]
-      description: 보낸 필드만 바꾼다. 필수 짐의 name은 모두에게, 나머지는 부른 사람의 값만
+      description: 보낸 필드만 바꾼다. 필수 짐의 name은 모두에게, 나머지는 부른 사람의 값만 바꾼다. category는 생략하거나 기존 분류와 같은 값만 보낸다. 다르면 400 INVALID_INPUT.
       properties:
         version: { type: integer, format: int64 }
         name: { type: string, minLength: 1, maxLength: 20 }

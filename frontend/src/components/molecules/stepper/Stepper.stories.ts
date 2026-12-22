@@ -16,6 +16,6 @@ function story(quantity: number): StoryObj<typeof meta> {
   }
 }
 
-/** 1이면 하나 줄이기가 잠긴다(내 짐 수정 · 개인 1122:8205) */
+/** 1이면 하나 줄이기가 잠긴다(내 짐 수정 · 개인 1386:7143) */
 export const 하나 = story(1)
 export const 여럿 = story(3)
