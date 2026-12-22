@@ -71,10 +71,22 @@ class BetaCohortApiTest {
   @Test
   void 모의_방이어도_멤버가_아니면_방을_찾을_수_없다() throws Exception {
     long demo = created(create(login(), "\"DEMO\""));
+    Cookie stranger = login();
 
-    mvc.perform(get("/trips/{tripId}", TripFixtures.publicId(demo)).cookie(login()))
-        .andExpect(status().isNotFound())
-        .andExpect(jsonPath("$.code").value("TRIP_NOT_FOUND"));
+    String demoBody =
+        mvc.perform(get("/trips/{tripId}", TripFixtures.publicId(demo)).cookie(stranger))
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.code").value("TRIP_NOT_FOUND"))
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    String missingBody =
+        mvc.perform(get("/trips/{tripId}", "AAAAAAAAAAAA").cookie(stranger))
+            .andExpect(status().isNotFound())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    assertThat(demoBody).as("없는 방과 같은 응답").isEqualTo(missingBody);
   }
 
   @Test
