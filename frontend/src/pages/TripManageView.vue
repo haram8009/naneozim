@@ -1,16 +1,15 @@
 <script setup lang="ts">
-import { computed, nextTick, ref } from 'vue'
+import { computed, nextTick, ref, useTemplateRef } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ApiError, api, call } from '@/api/client'
 import type { components } from '@/api/schema'
-import bagIcon from '@/assets/icons/bag.svg'
 import crownIcon from '@/assets/icons/crown.svg'
 import editIcon from '@/assets/icons/edit.svg'
 import leaveIcon from '@/assets/icons/leave.svg'
-import userIcon from '@/assets/icons/user.svg'
 import userRemoveIcon from '@/assets/icons/user-remove.svg'
 import Tag from '@/components/atoms/tag/Tag.vue'
 import ConfirmSheet from '@/components/molecules/confirm-sheet/ConfirmSheet.vue'
+import { usePrivacyReturnFocus } from '@/composables/usePrivacyReturnFocus'
 import MenuRow from '@/components/molecules/menu-row/MenuRow.vue'
 import PageHeader from '@/components/molecules/page-header/PageHeader.vue'
 import { Sheet, SheetTitle } from '@/components/molecules/sheet'
@@ -28,7 +27,7 @@ type Member = components['schemas']['HomeMember']
  * 홈 응답을 5초마다 다시 불러 멤버와 방장을 보인다. 방문 기록은 남기지 않는다(홈에서만).
  * 방장은 모든 멤버 줄을, 멤버는 내 줄만 누를 수 있다. 누르면 멤버 할 일 시트(1304:5691)가 뜬다.
  * 방장은 '방장 넘기기'(HostTransferView)로 다른 멤버에게 넘긴다. 누구나 '방 나가기'로 나가고, 나가면 사이트 입구로 간다.
- * 여행 정보 수정·내 여행·계정 설정은 아직 화면이 없어 준비 중 화면으로 간다(ComingSoonView).
+ * 화면이 없는 여행 정보 수정·내 여행·계정 설정은 베타에서 숨기고, 서비스 안내와 개인정보 처리방침을 둔다(log 12/22).
  */
 /** 한 여행방에 들어올 수 있는 사람 수(S2). */
 const MEMBER_LIMIT = 6
@@ -39,6 +38,7 @@ const route = useRoute()
 const router = useRouter()
 const toast = useToastStore()
 const handleError = useTripErrorHandler()
+usePrivacyReturnFocus(useTemplateRef<{ $el: HTMLElement }>('privacy'))
 const tripId = computed(() => String(route.params.tripId))
 /** 나가기를 보낸 뒤로는 다시 불러오지 않는다. 나간 방의 조회는 404라 나간 토스트를 덮는다. */
 const departing = ref(false)
@@ -231,23 +231,12 @@ async function leave(nextHostMemberId: number | null) {
   toast.show(last ? `${destination} 여행방을 닫았어요.` : `${destination} 여행방에서 나왔어요.`)
   await router.replace({ name: 'entry' })
 }
-
-function soon(section: 'trip' | 'trips' | 'account') {
-  return { name: 'trip-coming-soon', params: { tripId: tripId.value, section } }
-}
 </script>
 
 <template>
   <div :inert="sheet !== null || leaving">
     <PageHeader title="여행방 관리" :back="{ name: 'trip-home', params: { tripId } }" />
     <main v-if="home && me" class="pb-6">
-      <h2 class="px-5 pt-5 pb-1.5 text-14 font-bold text-muted">여행</h2>
-      <MenuRow v-if="me.isHost" :icon="editIcon" :to="soon('trip')" chevron>여행 정보 수정</MenuRow>
-      <MenuRow v-else :icon="editIcon" disabled>
-        여행 정보 수정
-        <template #trailing><span class="text-14 text-muted">방장만</span></template>
-      </MenuRow>
-
       <h2 class="px-5 pt-5 pb-1.5 text-14 font-bold text-muted">
         멤버 {{ home.members.length }}/{{ MEMBER_LIMIT }}
       </h2>
@@ -279,8 +268,10 @@ function soon(section: 'trip' | 'trips' | 'account') {
         </MenuRow>
       </template>
       <div class="h-2 bg-surface" />
-      <MenuRow :icon="bagIcon" :to="soon('trips')" chevron>내 여행</MenuRow>
-      <MenuRow :icon="userIcon" :to="soon('account')" chevron>계정 설정</MenuRow>
+      <MenuRow :to="{ name: 'trip-guide', params: { tripId } }" chevron>
+        서비스 안내<Tag>BETA</Tag>
+      </MenuRow>
+      <MenuRow ref="privacy" :to="{ name: 'privacy' }" chevron>개인정보 처리방침</MenuRow>
       <div class="h-2 bg-surface" />
       <MenuRow :icon="leaveIcon" button danger data-leave-row @click="openLeave">
         방 나가기

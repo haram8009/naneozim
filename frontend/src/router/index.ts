@@ -29,6 +29,26 @@ export function createAppRouter(history: RouterHistory) {
         beforeEnter: enterSite,
       },
       {
+        path: '/intro',
+        name: 'intro',
+        meta: { title: '서비스 안내' },
+        component: () => import('@/pages/IntroView.vue'),
+      },
+      {
+        path: `${TRIP}/manage/guide`,
+        name: 'trip-guide',
+        meta: { title: '서비스 안내' },
+        component: () => import('@/pages/IntroView.vue'),
+      },
+      {
+        path: '/entry-error',
+        name: 'entry-error',
+        // 새로고침이나 바로 열기는 입구부터 다시 고른다. 입구가 보냈을 때만 화면을 보인다.
+        beforeEnter: (to) => (to.redirectedFrom ? true : { name: 'entry' }),
+        meta: { title: '연결 확인' },
+        component: () => import('@/pages/EntryErrorView.vue'),
+      },
+      {
         path: '/trips/new',
         name: 'trip-create',
         meta: { title: '새 여행방' },
@@ -70,12 +90,6 @@ export function createAppRouter(history: RouterHistory) {
         name: 'host-transfer',
         meta: { title: '방장 넘기기' },
         component: () => import('@/pages/HostTransferView.vue'),
-      },
-      {
-        // 여행방 관리에서 가는, 아직 화면이 없는 곳. 제목은 화면이 정한다.
-        path: `${TRIP}/manage/:section(trip|trips|account)`,
-        name: 'trip-coming-soon',
-        component: () => import('@/pages/ComingSoonView.vue'),
       },
       {
         path: `${TRIP}/my-items/new`,

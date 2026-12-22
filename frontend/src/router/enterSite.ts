@@ -5,8 +5,9 @@ import { useToastStore } from '@/stores/useToastStore'
 export const LOGIN_ERROR_MESSAGE = '카카오 로그인에 실패했어요. 다시 시도해 주세요.'
 
 /**
- * 사이트 주소를 열면 마지막으로 연 방으로, 방이 없거나 로그인하지 않았으면 만들기 처음 화면으로 보낸다(S3, log 12/10).
- * 로그인하지 않았어도 카카오로 바로 보내지 않는다. 로그인은 '만들기'를 누를 때 한다.
+ * 사이트 주소를 열면 마지막으로 연 방으로, 방이 없으면 만들기 처음 화면으로, 로그인하지 않았으면
+ * 첫 방문 소개로 보낸다(S3, log 12/22). 카카오로 바로 보내지 않는다. 로그인은 방을 만들 때 한다.
+ * 로그인하다 실패해 돌아온 사람은 이미 만들던 중이라 소개를 거치지 않고 만들기로 보낸다(NT81).
  * 어느 쪽이든 다른 주소로 보내므로 `?loginError`도 주소에서 사라진다.
  */
 export async function enterSite(to: RouteLocationNormalized): Promise<RouteLocationRaw> {
@@ -22,7 +23,10 @@ export async function enterSite(to: RouteLocationNormalized): Promise<RouteLocat
   } catch (error) {
     if (!(error instanceof ApiError)) throw error
     // 토스트는 하나뿐이라, 로그인 실패 안내를 서버 오류 문구로 덮지 않는다.
-    if (error.code !== 'UNAUTHENTICATED' && !loginFailed) toast.show(error.message)
+    if (loginFailed) return { name: 'trip-create' }
+    if (error.code === 'UNAUTHENTICATED') return { name: 'intro' }
+    toast.show(error.message)
+    return { name: 'entry-error' }
   }
   return { name: 'trip-create' }
 }

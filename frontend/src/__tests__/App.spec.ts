@@ -43,11 +43,12 @@ describe('사이트 진입', () => {
     expect(router.currentRoute.value.fullPath).toBe('/trips/new')
   })
 
-  it('NT80 로그인하지 않았으면 카카오로 보내지 않고 만들기 처음 화면을 연다', async () => {
+  it('NT80 로그인하지 않았으면 서비스 소개에서 만들기를 시작한다', async () => {
     meResponds({ code: 'UNAUTHENTICATED', message: '로그인이 필요해요.' }, 401)
     const before = window.location.href
     const { router, wrapper } = await open('/')
-    expect(router.currentRoute.value.fullPath).toBe('/trips/new')
+    expect(router.currentRoute.value.fullPath).toBe('/intro')
+    expect(wrapper.get('a[href="/trips/new"]').text()).toBe('여행방 만들기')
     expect(window.location.href).toBe(before)
     expect(wrapper.get('[role="status"]').text()).toBe('')
   })
@@ -79,17 +80,17 @@ describe('사이트 진입', () => {
     )
   })
 
-  it('네트워크가 끊기면 다시 시도 안내를 띄우고 만들기 처음 화면을 연다', async () => {
+  it('네트워크가 끊기면 다시 시도 안내를 띄우고 다시 시도 화면을 연다', async () => {
     server.use(http.get('*/api/me', () => HttpResponse.error()))
     const { router, wrapper } = await open('/')
-    expect(router.currentRoute.value.fullPath).toBe('/trips/new')
+    expect(router.currentRoute.value.fullPath).toBe('/entry-error')
     expect(wrapper.get('[role="status"]').text()).toBe('잠시 후 다시 시도해 주세요.')
   })
 
-  it('내 정보를 못 불러오면 서버 문구를 토스트로 띄우고 만들기 처음 화면을 연다', async () => {
+  it('내 정보를 못 불러오면 서버 문구를 토스트로 띄우고 다시 시도 화면을 연다', async () => {
     meResponds({ code: 'INTERNAL_ERROR', message: '잠시 후 다시 시도해 주세요.' }, 500)
     const { router, wrapper } = await open('/')
-    expect(router.currentRoute.value.fullPath).toBe('/trips/new')
+    expect(router.currentRoute.value.fullPath).toBe('/entry-error')
     expect(wrapper.get('[role="status"]').text()).toBe('잠시 후 다시 시도해 주세요.')
   })
 

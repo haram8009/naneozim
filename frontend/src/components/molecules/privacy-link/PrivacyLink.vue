@@ -1,0 +1,19 @@
+<script setup lang="ts">
+import { useTemplateRef } from 'vue'
+import { RouterLink } from 'vue-router'
+import { usePrivacyReturnFocus } from '@/composables/usePrivacyReturnFocus'
+
+/** 로그인 전 화면 아래의 개인정보 처리방침 링크. 다녀오면 포커스가 이 링크로 돌아온다. */
+usePrivacyReturnFocus(useTemplateRef<{ $el: HTMLElement }>('link'))
+</script>
+
+<template>
+  <!-- 글자 줄은 그대로 두고 위아래로 누르는 영역만 44px까지 넓힌다 -->
+  <RouterLink
+    ref="link"
+    :to="{ name: 'privacy' }"
+    class="-my-3 inline-block py-3 text-14 text-muted underline"
+  >
+    개인정보 처리방침
+  </RouterLink>
+</template>
