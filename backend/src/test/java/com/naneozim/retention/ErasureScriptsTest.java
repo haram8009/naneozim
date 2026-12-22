@@ -150,7 +150,7 @@ class ErasureScriptsTest {
     long check = fixtures.trip();
     long checkHost = fixtures.member(check, room.leaverUserId(), "확인", Instant.now());
     jdbc.update(
-        "update trip set destination = '확인482913', host_member_id = ? where id = ?",
+        "update trip set destination = '확인 482913', host_member_id = ? where id = ?",
         checkHost,
         check);
     long stranger = fixtures.trip();
@@ -162,7 +162,8 @@ class ErasureScriptsTest {
         stranger);
     String target = TripFixtures.publicId(room.tripId());
 
-    assertThat(find("확인482913", target))
+    // 숫자만 대조한다. 요청자가 앞에 글자를 붙이거나 띄어 써도 같은 번호다
+    assertThat(find("482913", target))
         .containsExactly(
             Map.of(
                 "member_id",
@@ -171,8 +172,23 @@ class ErasureScriptsTest {
                 true,
                 "check_trip",
                 TripFixtures.publicId(check)));
-    assertThat(find("확인111111", target)).isEmpty();
-    assertThat(find("확인000000", target)).isEmpty();
+    assertThat(find("111111", target)).isEmpty();
+    assertThat(find("000000", target)).isEmpty();
+  }
+
+  // 방장을 넘겨받은 사람의 계정으로 대조되지 않게, 멤버가 요청자 혼자인 확인 방만 인정한다
+  @Test
+  void 멤버가_둘인_확인_방은_인정하지_않는다() {
+    Room room = room();
+    long check = fixtures.trip();
+    long checkHost = fixtures.member(check, room.leaverUserId(), "확인", Instant.now());
+    fixtures.member(check, fixtures.user(KAKAO_IDS.incrementAndGet()), "손님", Instant.now());
+    jdbc.update(
+        "update trip set destination = '482913', host_member_id = ? where id = ?",
+        checkHost,
+        check);
+
+    assertThat(find("482913", TripFixtures.publicId(room.tripId()))).isEmpty();
   }
 
   @Test

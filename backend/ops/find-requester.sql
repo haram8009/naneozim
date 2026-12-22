@@ -1,13 +1,14 @@
--- 삭제 요청의 본인 확인(privacy-beta.md 본인 확인). 회신 메일로 보낸 확인 번호를 여행지로 적은 방을
+-- 삭제 요청의 본인 확인(privacy-beta.md 본인 확인). 회신 메일로 보낸 6자리 확인 번호를 여행지로 적은 방을
 -- 요청자가 만들면, 그 방의 방장과 같은 계정이 요청한 방에서 어느 멤버인지 찾는다.
--- 3일 안에 만든 방만 본다. 결과가 없으면 계정이 맞지 않는 것이므로 처리하지 않고, 계정이 있는지도 알리지 않는다.
+-- 숫자만 대조하고, 3일 안에 만들었고 멤버가 요청자 혼자인 방만 인정한다.
 --
 --   psql "$DB" -v ON_ERROR_STOP=1 --single-transaction \
---     -c "set local naneozim.check_code = '<확인 번호를 적은 여행지>'" \
+--     -c "set local naneozim.check_code = '<확인 번호>'" \
 --     -c "set local naneozim.trip_public_id = '<요청한 방 주소의 12자 ID>'" \
 --     -f backend/ops/find-requester.sql
 --
--- member_id는 erase-member.sql에, check_trip은 확인이 끝난 뒤 erase-trip.sql에 넣는다.
+-- member_id가 꼭 하나일 때만 erase-member.sql로 처리한다. 없거나 둘 이상이면 처리하지 않고,
+-- 계정이 있는지도 알리지 않는다. 결과와 관계없이 확인 번호는 한 번만 쓰고, check_trip은 모두 erase-trip.sql로 지운다.
 -- 검증: ErasureScriptsTest
 SELECT m.id                  AS member_id,
        m.left_at IS NOT NULL AS left,
@@ -16,7 +17,10 @@ SELECT m.id                  AS member_id,
   JOIN member h ON h.id = c.host_member_id
   JOIN member m ON m.user_id = h.user_id
   JOIN trip t   ON t.id = m.trip_id
- WHERE c.destination = current_setting('naneozim.check_code')
+ WHERE regexp_replace(c.destination, '[^0-9]', '', 'g')
+         = regexp_replace(current_setting('naneozim.check_code'), '[^0-9]', '', 'g')
+   AND regexp_replace(current_setting('naneozim.check_code'), '[^0-9]', '', 'g') <> ''
    AND c.created_at > now() - interval '3 days'
+   AND (SELECT count(*) FROM member cm WHERE cm.trip_id = c.id) = 1
    AND t.public_id = current_setting('naneozim.trip_public_id')
    AND c.id <> t.id;
