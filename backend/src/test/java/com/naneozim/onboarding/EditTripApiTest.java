@@ -130,19 +130,26 @@ class EditTripApiTest {
     edit(haram, "부산", "DOMESTIC", started, END).andExpect(status().isNoContent());
     edit(haram, "부산", "DOMESTIC", started.minusDays(1), END)
         .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
         .andExpect(jsonPath("$.message").value("지난 날짜는 출발일로 고를 수 없어요."));
     edit(haram, "부산", "DOMESTIC", started, started.minusDays(1))
         .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
         .andExpect(jsonPath("$.message").value("종료일은 출발일과 같거나 뒤여야 해요."));
   }
 
   @Test
   @DisplayName("입력이 틀리면 400, 방장이 아니면 403, 비멤버는 404, 비로그인은 401이고 바뀌지 않는다")
   void 여행_정보_수정_오류() throws Exception {
-    edit(haram, "  ", "DOMESTIC", START, END).andExpect(status().isBadRequest());
-    edit(haram, "가".repeat(21), "DOMESTIC", START, END).andExpect(status().isBadRequest());
+    edit(haram, "  ", "DOMESTIC", START, END)
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+    edit(haram, "가".repeat(21), "DOMESTIC", START, END)
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
     send(put("/trips/{t}", publicId(tripId)), haram, "{\"destination\":\"부산\"}")
-        .andExpect(status().isBadRequest());
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
     edit(minji, "부산", "DOMESTIC", START, END)
         .andExpect(status().isForbidden())
         .andExpect(jsonPath("$.code").value("FORBIDDEN"))
@@ -155,7 +162,8 @@ class EditTripApiTest {
                 .with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body("부산", "DOMESTIC", START, END)))
-        .andExpect(status().isUnauthorized());
+        .andExpect(status().isUnauthorized())
+        .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
     assertThat(
             jdbc.queryForObject("select destination from trip where id = ?", String.class, tripId))
         .isEqualTo("제주");
