@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, useTemplateRef } from 'vue'
+import { computed, ref, useTemplateRef } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ApiError, api, call } from '@/api/client'
 import MenuRow from '@/components/molecules/menu-row/MenuRow.vue'
@@ -9,14 +9,21 @@ import { useTripErrorHandler } from '@/composables/useTripErrorHandler'
 import { useToastStore } from '@/stores/useToastStore'
 
 /**
- * 내 계정(Figma 1393:7169, #417). 메뉴의 '내 계정'으로 연다.
- * 서버에 이름과 이메일이 없어 프로필을 두지 않고, 회원 탈퇴는 API가 생길 때까지 숨긴다(log 12/22).
+ * 내 계정(Figma 1393:7169, #417). 메뉴의 '내 계정'이나, 여행방이 없어도 되는 내 여행 머리글(`/account`, #472)로 연다.
+ * 서버에 이름과 이메일이 없어 프로필을 두지 않는다(log 12/22).
  */
 const route = useRoute()
 const router = useRouter()
 const toast = useToastStore()
 const handleError = useTripErrorHandler()
 useReturnFocus(useTemplateRef<{ $el: HTMLElement }>('privacy'), { name: 'privacy' })
+useReturnFocus(useTemplateRef<{ $el: HTMLElement }>('withdraw'), { name: 'withdraw' })
+
+const back = computed(() =>
+  route.params.tripId
+    ? { name: 'trip-menu', params: { tripId: String(route.params.tripId) } }
+    : { name: 'trips' },
+)
 
 /** 보낸 뒤 화면을 옮길 때까지 다시 보내지 않는다. */
 const sending = ref(false)
@@ -48,11 +55,7 @@ async function logout() {
 
 <template>
   <div>
-    <PageHeader
-      title="내 계정"
-      center
-      :back="{ name: 'trip-menu', params: { tripId: String(route.params.tripId) } }"
-    />
+    <PageHeader title="내 계정" center :back="back" />
     <main class="border-t border-line pb-6">
       <MenuRow ref="privacy" :to="{ name: 'privacy' }" chevron>개인정보 처리방침</MenuRow>
       <MenuRow
@@ -64,6 +67,7 @@ async function logout() {
       >
         로그아웃
       </MenuRow>
+      <MenuRow ref="withdraw" :to="{ name: 'withdraw' }" quiet>회원 탈퇴</MenuRow>
     </main>
   </div>
 </template>

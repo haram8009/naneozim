@@ -181,7 +181,7 @@ describe('NT53 개인정보 처리방침', () => {
     const { router, w } = await open('/privacy')
     expect(router.currentRoute.value.path).toBe('/privacy')
     expect(w.get('h1').text()).toBe('개인정보 처리방침')
-    expect(w.text()).toContain('시행일: 2026년 12월 22일')
+    expect(w.text()).toContain('시행일: 2026년 12월 31일')
     expect(w.text()).not.toMatch(/준비 중|미정|\[(미국|국가|연락처|공개일)\]/)
   })
 
@@ -213,18 +213,22 @@ describe('NT53 개인정보 처리방침', () => {
     expect(notice.text()).toContain('보내지 않아도 나너짐을 쓸 수 있어요')
   })
 
-  it('바뀌기 7일 전에 회원 탈퇴로 지우는 것과 남는 것을 미리 알린다', async () => {
+  it('회원 탈퇴로 지우는 것과 남는 것을 본문에 적고 예고는 뺀다', async () => {
     loggedOut()
     const { w } = await open('/privacy')
-    const notice = w.findAll('section').find((s) => s.find('h2').text().startsWith('12월 31일'))!
-    expect(notice.text()).toContain('앱에서 바로 회원 탈퇴를 할 수 있게 돼요')
-    expect(notice.text()).toContain('계정과 카카오 사용자 번호')
-    expect(notice.text()).toContain('모든 기기의 로그인 상태')
-    expect(notice.text()).toContain('직접 쓴 이름은 지워지지 않으니')
-    expect(notice.text()).toContain('최대 7일 남았다가')
-    expect(notice.text()).toContain("이름 없이 '탈퇴한 멤버'의 기록으로")
-    expect(notice.text()).toContain('카카오에도 나너짐과의 연결을 끊어 달라고')
-    expect(notice.text()).toContain('탈퇴한 계정의 내부 번호는 30일 동안')
+    const section = (start: string) =>
+      w.findAll('section').find((s) => s.find('h2').text().startsWith(start))
+    expect(section('12월 31일')).toBeUndefined()
+    const keep = section('3.')!.text()
+    expect(keep).toContain('표시 이름, 개인 짐, 필수 짐 체크, 수하물은 바로 지워요')
+    expect(keep).toContain("공용 짐과 지출은 '탈퇴한 멤버'의 기록으로 방과 함께 남아요")
+    expect(keep).toContain('계정 번호: 회원 탈퇴를 할 때까지')
+    expect(keep).toContain('회원 탈퇴를 하면 모든 기기에서 바로 끝나요')
+    expect(keep).toContain('백업을 되살렸을 때 다시 지우는 데만 써요')
+    const remove = section('6.')!.text()
+    expect(remove).toContain("앱의 '내 계정 → 회원 탈퇴'에서 바로 지울 수 있어요")
+    expect(remove).toContain('카카오에도 나너짐과의 연결을 끊어 달라고')
+    expect(remove).toContain("이름은 '탈퇴한 멤버'로 바꿔요")
   })
 
   it('바로 열었으면 뒤로가 사이트 입구로 간다', async () => {

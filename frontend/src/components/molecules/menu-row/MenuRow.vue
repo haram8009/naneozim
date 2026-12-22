@@ -8,6 +8,7 @@ import AppIcon from '@/components/atoms/app-icon/AppIcon.vue'
  * 목록 한 줄(Figma 메뉴 1399:7722, 멤버 관리 1397:8126의 Row). 앞 아이콘, 이름, 끝 ›, 아래 line.
  * `to`면 링크, `button`이면 버튼이고 click을 낸다. 둘 다 없으면 누를 수 없는 줄이다.
  * `chevron`이면 끝에 ›를 단다. `danger`는 빨강(방 나가기·내보내기·로그아웃), `disabled`는 muted 글자(방장만 잠긴 줄).
+ * `quiet`는 누를 수 있지만 덜 쓰는 줄의 muted 글자다(회원 탈퇴).
  * 아이콘 대신 아바타를 두려면 `leading`, 끝에 '방장만' 같은 글을 두려면 `trailing` slot을 쓴다.
  * `tall`은 아바타 줄(60px), `flush`는 시트 안처럼 좌우 여백을 바깥이 줄 때 쓴다.
  */
@@ -18,6 +19,7 @@ const props = defineProps<{
   chevron?: boolean
   danger?: boolean
   disabled?: boolean
+  quiet?: boolean
   tall?: boolean
   flush?: boolean
 }>()
@@ -25,7 +27,7 @@ defineEmits<{ click: [] }>()
 
 const tag = computed(() => (props.to ? RouterLink : props.button ? 'button' : 'div'))
 const tone = computed(() =>
-  props.danger ? 'text-danger' : props.disabled ? 'text-muted' : 'text-ink',
+  props.danger ? 'text-danger' : props.disabled || props.quiet ? 'text-muted' : 'text-ink',
 )
 </script>
 
