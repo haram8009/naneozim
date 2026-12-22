@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { api, ApiError, call } from '@/api/client'
 import { Button } from '@/components/atoms/button'
@@ -46,7 +46,11 @@ call(api.GET('/me')).then(
 )
 
 const sending = ref(false)
-const failed = ref(false)
+/** 보내지 못한 이유. 입력이 틀렸으면(400) 서버 문구를, 그 밖에는 정한 문구를 보인다. */
+const failure = ref<string | null>(null)
+/** 보내는 중에 닫았는지. 닫은 뒤에 온 응답으로는 화면을 옮기지 않고 토스트로만 알린다. */
+let left = false
+onBeforeUnmount(() => (left = true))
 const valid = computed(() => draft.category !== null && draft.text.trim() !== '')
 
 function close() {
@@ -61,7 +65,7 @@ async function send() {
   const key = sent?.category === category && sent.text === text ? sent.key : newIdempotencyKey()
   draft.sent = { key, category, text }
   sending.value = true
-  failed.value = false
+  failure.value = null
   try {
     await call(
       api.POST('/feedback', {
@@ -72,15 +76,17 @@ async function send() {
   } catch (error) {
     sending.value = false
     if (!(error instanceof ApiError)) throw error
+    if (left) return toast.show('의견을 보내지 못했어요. 쓴 내용은 그대로 있어요.')
     if (error.code === 'UNAUTHENTICATED') return goToLogin('/feedback')
-    failed.value = true
+    failure.value =
+      error.code === 'INVALID_INPUT' ? error.message : '보내지 못했어요. 쓴 내용은 그대로 있어요.'
     return
   }
   // 화면을 떠날 때까지 버튼은 잠가 둔다.
   stopStoring()
   storeFeedbackDraft(null)
   toast.show('의견을 보냈어요. 고마워요.')
-  close()
+  if (!left) close()
 }
 </script>
 
@@ -98,7 +104,7 @@ async function send() {
       >
     </main>
     <form v-else-if="loggedIn" class="flex flex-1 flex-col" @submit.prevent="send">
-      <main class="flex flex-1 flex-col gap-6 px-5 pt-1 pb-6">
+      <main class="flex flex-1 flex-col gap-6 px-5 pt-1 pb-6" :inert="sending">
         <ChipGroup v-model="draft.category" legend="어떤 의견인가요?" layout="wrap">
           <Chip v-for="{ value, label } in FEEDBACK_CATEGORIES" :key="value" :value="value">
             {{ label }}
@@ -115,13 +121,11 @@ async function send() {
             보던 화면 이름과 앱 버전도 함께 보내요. 여행 내용과 초대 링크는 보내지 않아요.
           </FieldHint>
         </Field>
-        <p v-if="failed" role="alert" class="text-14 text-danger">
-          보내지 못했어요. 쓴 내용은 그대로 있어요.
-        </p>
+        <p v-if="failure" role="alert" class="text-14 text-danger">{{ failure }}</p>
       </main>
       <footer class="sticky bottom-0 bg-paper px-5 pt-3 pb-safe-7">
         <Button type="submit" class="w-full" :disabled="!valid || sending">
-          {{ failed ? '다시 보내기' : '보내기' }}
+          {{ failure ? '다시 보내기' : '보내기' }}
         </Button>
       </footer>
     </form>

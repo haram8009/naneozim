@@ -168,6 +168,62 @@ describe('의견 보내기 (#342, Figma 1414:31151)', () => {
     expect(sent[1]!.key).not.toBe(sent[0]!.key)
   })
 
+  it.each([
+    ['저장', saved, '의견을 보냈어요. 고마워요.', ''],
+    ['로그인 끝남', () => error(401, 'UNAUTHENTICATED'), '의견을 보내지 못했어요.', TEXT],
+    ['실패', () => error(500, 'INTERNAL_ERROR'), '의견을 보내지 못했어요.', TEXT],
+  ])(
+    '보내는 중에 닫으면 늦게 온 응답(%s)이 화면을 옮기지 않고 알리기만 한다',
+    async (_name, reply, message, left) => {
+      let answer!: () => void
+      const waiting = new Promise<void>((resolve) => (answer = resolve))
+      server.use(
+        http.post('*/api/feedback', async () => {
+          await waiting
+          return reply()
+        }),
+      )
+      const { router, w } = await open()
+      await write(w)
+      await button(w, '보내기').trigger('click')
+      await w.get('[aria-label="닫기"]').trigger('click')
+      await vi.waitFor(() => expect(router.currentRoute.value.path).toBe(MANAGE))
+      const back = vi.spyOn(router, 'back')
+      const replace = vi.spyOn(router, 'replace')
+      answer()
+      await vi.waitFor(() => expect(w.text()).toContain(message))
+      expect(back).not.toHaveBeenCalled()
+      expect(replace).not.toHaveBeenCalled()
+      expect(goToLogin).not.toHaveBeenCalled()
+      expect((await open()).w.get('textarea').element.value).toBe(left)
+    },
+  )
+
+  it('보내는 동안은 종류와 내용을 고칠 수 없다', async () => {
+    server.use(http.post('*/api/feedback', () => delay('infinite')))
+    const { w } = await open()
+    await write(w)
+    expect(w.get('form main').attributes('inert')).not.toBe('true')
+    await button(w, '보내기').trigger('click')
+    expect(w.get('form main').attributes('inert')).toBe('true')
+  })
+
+  it('서버가 입력을 거부하면(400) 이유를 그대로 보인다', async () => {
+    feedback(() => error(400, 'INVALID_INPUT', '입력값을 확인해 주세요.'))
+    const { w } = await open()
+    await write(w)
+    await button(w, '보내기').trigger('click')
+    await vi.waitFor(() => expect(w.get('[role="alert"]').text()).toBe('입력값을 확인해 주세요.'))
+  })
+
+  it('이미 저장된 의견이면(200) 보낸 것으로 알린다', async () => {
+    feedback(() => HttpResponse.json({ id: 1 }))
+    const { w } = await open()
+    await write(w)
+    await button(w, '보내기').trigger('click')
+    await vi.waitFor(() => expect(w.text()).toContain('의견을 보냈어요. 고마워요.'))
+  })
+
   it('로그인하지 않았으면 쓰는 칸 대신 문의 메일을 보인다', async () => {
     server.use(http.get('*/api/me', () => error(401, 'UNAUTHENTICATED')))
     const { w } = await open('/privacy')
