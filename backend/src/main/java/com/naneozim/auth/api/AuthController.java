@@ -5,6 +5,7 @@ import com.naneozim.auth.infra.KakaoLoginException;
 import com.naneozim.common.error.SafeThrowable;
 import com.naneozim.common.security.CsrfTokenRotation;
 import com.naneozim.common.security.LoginUser;
+import com.naneozim.common.security.SignOut;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import java.net.URI;
@@ -41,15 +42,18 @@ public class AuthController {
   private final KakaoLoginService kakaoLogin;
   private final HttpServletRequest request;
   private final CsrfTokenRotation csrfTokenRotation;
+  private final SignOut signOut;
   private final SecureRandom random = new SecureRandom();
 
   AuthController(
       KakaoLoginService kakaoLogin,
       HttpServletRequest request,
-      CsrfTokenRotation csrfTokenRotation) {
+      CsrfTokenRotation csrfTokenRotation,
+      SignOut signOut) {
     this.kakaoLogin = kakaoLogin;
     this.request = request;
     this.csrfTokenRotation = csrfTokenRotation;
+    this.signOut = signOut;
   }
 
   @GetMapping("/auth/kakao/login")
@@ -100,16 +104,11 @@ public class AuthController {
     return found(redirect);
   }
 
-  /** 이 브라우저의 세션만 끝낸다(#425). 쿠키는 Spring Session이 지운다. 로그인한 동안 쓴 CSRF 토큰도 새로 바꾼다. */
+  /** 이 브라우저의 세션만 끝낸다(#425). */
   @PostMapping("/auth/logout")
   @ResponseStatus(HttpStatus.NO_CONTENT)
   void logout() {
-    HttpSession session = request.getSession(false);
-    if (session != null) {
-      session.invalidate();
-    }
-    SecurityContextHolder.clearContext();
-    csrfTokenRotation.rotate(request);
+    signOut.end(request);
   }
 
   /** 세션 고정을 막으려고 세션 ID와 CSRF 토큰을 바꾼 뒤 로그인 정보를 세션에 담는다. */
