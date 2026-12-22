@@ -57,10 +57,25 @@ public class Trip {
   @Column(name = "created_at", nullable = false)
   private Instant createdAt;
 
+  /** 만들 때만 정한다. 이 값이 생기기 전(V16)에 만든 방만 null(미분류)이다. */
+  @Enumerated(EnumType.STRING)
+  @Column(name = "beta_cohort", updatable = false, length = 8)
+  private BetaCohort betaCohort;
+
   protected Trip() {}
 
   /** 숙소 유형은 12/18에 받지 않는다(log 12/02 숙소 유형 입력). */
   public Trip(String destination, Route route, LocalDate startDate, LocalDate endDate) {
+    this(destination, route, startDate, endDate, BetaCohort.REAL);
+  }
+
+  public Trip(
+      String destination,
+      Route route,
+      LocalDate startDate,
+      LocalDate endDate,
+      BetaCohort betaCohort) {
+    this.betaCohort = betaCohort;
     this.publicId = TripPublicId.next();
     this.destination = destination;
     this.route = route;

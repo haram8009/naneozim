@@ -612,6 +612,10 @@ components:
     Route:
       type: string
       enum: [DOMESTIC, INTERNATIONAL]
+    BetaCohort:
+      type: string
+      description: 실제 여행방(REAL)인지 모의 테스트 여행방(DEMO)인지. 권한과 관계없다
+      enum: [REAL, DEMO]
     ItemCategory:
       type: string
       enum: [SHARED, REQUIRED, PERSONAL]
@@ -643,6 +647,9 @@ components:
         initialItems:
           description: 처음 짐 고르기에서 체크한 공용·필수 짐(AI·T). 없으면 기본 목록 전부
           allOf: [ { $ref: '#/components/schemas/InitialTripItems' } ]
+        betaCohort:
+          description: 베타 집계용 실제·모의 분류(W2). 없으면 REAL. 만들 때만 정하고 조회 응답에는 없다
+          allOf: [ { $ref: '#/components/schemas/BetaCohort' } ]
     InitialTripItems:
       type: object
       required: [catalogItemIds]

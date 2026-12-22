@@ -59,6 +59,7 @@ erDiagram
 | host_member_id | bigint | NULL, FK `member`. 닫힌 여행방과 만드는 중에만 NULL |
 | closed_at | timestamptz | NULL이 아니면 닫힌 여행방 |
 | created_at | timestamptz | NOT NULL |
+| beta_cohort | varchar(8) | NULL, `REAL` / `DEMO`(베타 분류). 만들 때만 정하고 바꾸지 않는다. V16 전에 만든 방만 NULL(미분류, 집계에서 뺀다) |
 
 - 지난 출발일 금지는 Asia/Seoul 오늘 기준으로 서버에서 검사한다(DB 제약 아님).
 - 만들 때는 `trip`(방장 NULL) → `member` → `trip.host_member_id` 순서로 한 트랜잭션에서 넣는다.
