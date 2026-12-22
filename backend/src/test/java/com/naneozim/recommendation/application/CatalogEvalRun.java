@@ -32,9 +32,9 @@ import org.springframework.context.annotation.Import;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * 이름 매칭 후보 평가(N04). 실제 GMS를 부르므로 ./gradlew check에서는 건너뛴다. backend/.env를 불러온 셸에서 {@code
- * EVAL_RUN=true ./gradlew test --tests '*CatalogEvalRun' --rerun}으로 돌린다(backend/eval/README.md).
- * {@code EVAL_RUN=report}이면 부르지 않고 저장한 JSON으로 문서의 결과 절만 다시 만든다.
+ * 이름 매칭 후보 평가(N04). 평가셋을 세 번 연속 돌려 세 번 모두 기준을 넘어야 통과다(#328). 실제 GMS를 부르므로 ./gradlew check에서는 건너뛴다.
+ * backend/.env를 불러온 셸에서 {@code EVAL_RUN=true ./gradlew test --tests '*CatalogEvalRun' --rerun}으로
+ * 돌린다(backend/eval/README.md). {@code EVAL_RUN=report}이면 부르지 않고 저장한 JSON으로 문서의 결과 절만 다시 만든다.
  *
  * <p>실시간 요청과 같은 경로(CatalogSuggestions → ModelCaller → ResponsesClient)로 부른다. 서버 사용자 요청이 아니므로 멤버 확인과
  * 계정당 분당 횟수 제한만 거치지 않는다(T07 미리 만들기와 같은 근거). DB는 실행마다 새 Testcontainers라 예전 저장 행에 적중하지 않는다.
@@ -57,23 +57,32 @@ class CatalogEvalRun {
   @Autowired JsonMapper json;
 
   @Test
-  void 평가셋_20건의_후보를_받아_채점한다() throws IOException, InterruptedException {
+  void 평가셋_20건을_세_번_돌려_채점한다() throws IOException, InterruptedException {
     List<Case> cases = CatalogEval.readCases(Files.readString(CASES));
-    Report report =
+    List<Report> runs =
         "report".equals(System.getenv("EVAL_RUN"))
-            ? CatalogEval.readReport(Files.readString(RESULTS))
-            : run(cases);
+            ? CatalogEval.readRuns(Files.readString(RESULTS))
+            : runs(cases);
 
     Files.createDirectories(RESULTS.getParent());
-    Files.writeString(RESULTS, CatalogEval.json(report));
+    Files.writeString(RESULTS, CatalogEval.json(runs));
     Files.writeString(
         DOC,
-        CatalogEval.replaceSection(
-            Files.readString(DOC), CatalogEval.resultSection(cases, report)));
+        CatalogEval.replaceSection(Files.readString(DOC), CatalogEval.resultSection(cases, runs)));
 
     // Gradle은 표준 출력을 보이지 않으니 실패 메시지로 요약을 보인다
-    CatalogEval.Score score = CatalogEval.score(cases, report.outcomes());
-    assertThat(score.passes()).as("기준 미달: " + score).isTrue();
+    List<CatalogEval.Score> scores =
+        runs.stream().map(r -> CatalogEval.score(cases, r.outcomes())).toList();
+    assertThat(CatalogEval.passes(cases, runs)).as("기준 미달: " + scores).isTrue();
+  }
+
+  /** 같은 입력도 실행마다 답이 바뀌어 {@link CatalogEval#RUNS}번 연속으로 돌린다. */
+  private List<Report> runs(List<Case> cases) throws InterruptedException {
+    List<Report> runs = new ArrayList<>();
+    for (int i = 0; i < CatalogEval.RUNS; i++) {
+      runs.add(run(cases));
+    }
+    return runs;
   }
 
   private Report run(List<Case> cases) throws InterruptedException {

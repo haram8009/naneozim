@@ -77,6 +77,9 @@ final class CatalogEval {
 
   private static final JsonMapper JSON = JsonMapper.builder().build();
 
+  /** 같은 입력도 실행마다 답이 바뀌어 연속으로 돌린 횟수. 모두 기준을 넘어야 통과다(log 12/22, #328). */
+  static final int RUNS = 3;
+
   private CatalogEval() {}
 
   static List<Case> readCases(String json) {
@@ -117,8 +120,12 @@ final class CatalogEval {
     return new Score(answered, answeredTotal, empty, emptyTotal);
   }
 
-  /** 머리 줄 하나 뒤에 한 줄에 한 건. 다시 돌렸을 때 바뀐 건만 diff에 보인다. */
-  static String json(Report report) {
+  /** 회차마다 머리 줄 하나 뒤에 한 줄에 한 건. 다시 돌렸을 때 바뀐 건만 diff에 보인다. */
+  static String json(List<Report> runs) {
+    return runs.stream().map(CatalogEval::json).collect(Collectors.joining(",\n", "[\n", "\n]\n"));
+  }
+
+  private static String json(Report report) {
     String head =
         "{\"model\":%s,\"ranOn\":\"%s\",\"catalogSize\":%d,\"promptVersion\":%d,\"outcomes\":["
             .formatted(
@@ -128,17 +135,23 @@ final class CatalogEval {
                 report.promptVersion());
     return report.outcomes().stream()
         .map(JSON::writeValueAsString)
-        .collect(Collectors.joining(",\n", head + "\n", "\n]}\n"));
+        .collect(Collectors.joining(",\n", head + "\n", "\n]}"));
   }
 
-  static Report readReport(String json) {
-    return JSON.readValue(json, Report.class);
+  static List<Report> readRuns(String json) {
+    return JSON.readValue(json, new TypeReference<List<Report>>() {});
   }
 
-  static String resultSection(List<Case> cases, Report report) {
-    Map<String, Outcome> byId = byId(report.outcomes());
-    Score score = score(cases, report.outcomes());
-    List<Outcome> called = report.outcomes().stream().filter(Outcome::called).toList();
+  /** {@link #RUNS}번을 다 돌렸고 회차마다 기준을 넘었다. */
+  static boolean passes(List<Case> cases, List<Report> runs) {
+    return runs.size() == RUNS && runs.stream().allMatch(r -> score(cases, r.outcomes()).passes());
+  }
+
+  static String resultSection(List<Case> cases, List<Report> runs) {
+    Report first = runs.getFirst();
+    List<Score> scores = runs.stream().map(r -> score(cases, r.outcomes())).toList();
+    List<Outcome> called =
+        runs.stream().flatMap(r -> r.outcomes().stream()).filter(Outcome::called).toList();
     List<Outcome> answered = called.stream().filter(o -> o.inputTokens() > 0).toList();
     double avgIn = answered.stream().mapToInt(Outcome::inputTokens).average().orElse(0);
     double avgOut = answered.stream().mapToInt(Outcome::outputTokens).average().orElse(0);
@@ -148,13 +161,24 @@ final class CatalogEval {
             + " 건별 원본은 [catalog-results.json](../../backend/eval/catalog-results.json)이고, 이 절은 그 JSON에서 만든다."
             + " 돌리는 법은 [backend/eval/README.md](../../backend/eval/README.md).\n\n");
     md.append("| 항목 | 값 |\n|---|---|\n");
-    md.append(row("모델", report.model()));
-    md.append(row("돌린 날", report.ranOn().toString()));
-    md.append(row("보낸 품목 수", String.valueOf(report.catalogSize())));
-    md.append(row("지시문 버전", String.valueOf(report.promptVersion())));
-    md.append(row("정답 있는 이름", score.answered() + " / " + score.answeredTotal()));
-    md.append(row("정답 없는 이름", score.empty() + " / " + score.emptyTotal()));
-    md.append(row("판정", score.passes() ? "통과" : "기준 미달"));
+    md.append(row("모델", first.model()));
+    md.append(row("돌린 날", first.ranOn().toString()));
+    md.append(row("보낸 품목 수", String.valueOf(first.catalogSize())));
+    md.append(row("지시문 버전", String.valueOf(first.promptVersion())));
+    md.append(row("돌린 횟수", "%d번 (%d번 모두 기준을 넘어야 통과)".formatted(runs.size(), RUNS)));
+    md.append(
+        row(
+            "정답 있는 이름",
+            scores.stream()
+                .map(x -> x.answered() + " / " + x.answeredTotal())
+                .collect(Collectors.joining(" · "))));
+    md.append(
+        row(
+            "정답 없는 이름",
+            scores.stream()
+                .map(x -> x.empty() + " / " + x.emptyTotal())
+                .collect(Collectors.joining(" · "))));
+    md.append(row("판정", passes(cases, runs) ? "통과" : "기준 미달"));
     md.append(row("모델 호출", called.size() + "번"));
     md.append(
         row("요청 토큰(응답 온 호출 평균)", "입력 %d, 출력 %d".formatted(Math.round(avgIn), Math.round(avgOut))));
@@ -165,29 +189,38 @@ final class CatalogEval {
                 .formatted(
                     Math.round(called.stream().mapToLong(Outcome::latencyMs).average().orElse(0)),
                     called.stream().mapToLong(Outcome::latencyMs).max().orElse(0))));
-    md.append(row("1회 비용", cost(report.model(), answered)));
-    md.append("\n| ID | 입력 | 상태 | 후보 | keepsDetail | 채점 | 토큰(입력 / 출력) | 지연(ms) |\n");
-    md.append("|---|---|---|---|---|---|---:|---:|\n");
+    md.append(row("1회 비용", cost(first.model(), answered)));
+    md.append("\n후보 칸은 응답 순서다. 틀린 칸은 앞에 ✗를 붙이고, READY·NONE이 아니면 상태를 적는다.\n");
+    StringBuilder head = new StringBuilder("\n| ID | 입력 |");
+    StringBuilder rule = new StringBuilder("|---|---|");
+    for (int i = 1; i <= runs.size(); i++) {
+      head.append(" ").append(i).append("회 |");
+      rule.append("---|");
+    }
+    md.append(head).append(" 맞은 횟수 |\n").append(rule).append("---:|\n");
+    List<Map<String, Outcome>> byRun = runs.stream().map(r -> byId(r.outcomes())).toList();
     for (Case c : cases) {
-      Outcome o = byId.get(c.id());
-      if (o == null) {
-        md.append("| %s | %s | 돌리지 않음 | | | 틀림 | | |\n".formatted(c.id(), c.input()));
-        continue;
+      md.append("| ").append(c.id()).append(" | ").append(c.input()).append(" |");
+      int right = 0;
+      for (Map<String, Outcome> byId : byRun) {
+        Outcome o = byId.get(c.id());
+        boolean ok = o != null && correct(c, o);
+        right += ok ? 1 : 0;
+        md.append(" ").append(ok ? "" : "✗ ").append(cell(o)).append(" |");
       }
-      md.append(
-          "| %s | %s | %s | %s | %s | %s | %d / %d | %d |\n"
-              .formatted(
-                  c.id(),
-                  c.input(),
-                  o.status(),
-                  o.candidates().isEmpty() ? "-" : String.join(", ", o.candidates()),
-                  o.keepsDetail(),
-                  correct(c, o) ? "맞음" : "틀림",
-                  o.inputTokens(),
-                  o.outputTokens(),
-                  o.latencyMs()));
+      md.append(" ").append(right).append(" / ").append(runs.size()).append(" |\n");
     }
     return md.toString();
+  }
+
+  private static String cell(Outcome o) {
+    if (o == null) {
+      return "돌리지 않음";
+    }
+    return switch (o.status()) {
+      case READY, NONE -> o.candidates().isEmpty() ? "-" : String.join(", ", o.candidates());
+      default -> o.status().name();
+    };
   }
 
   /** 문서의 '## 결과' 절부터 끝까지를 바꾼다. 결과 절은 문서의 마지막 절이다. 없으면 끝에 붙인다. */
