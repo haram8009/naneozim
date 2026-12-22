@@ -7,6 +7,7 @@
 
 ## 참여 · 방장
 
+- 여행방 만들기의 날짜 선택과 오류는 [날짜 선택 화면과 부분 상태](figma-map.md#날짜-선택-화면과-부분-상태)를 따른다.
 - [여행방 만들기 · 기본](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-5542) `[확정]` → (만들기) [여행방 홈 · 방장 혼자](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-6615) `[확정]` → (초대) 카카오톡 공유 `[시스템 화면]` (S1 · S2)
 
 ## 다시 들어오기

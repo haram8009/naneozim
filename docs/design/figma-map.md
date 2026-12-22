@@ -191,6 +191,23 @@ Figma UXUI 파일에서 어떤 화면이 어디에 있는지와 작업 규칙만
   - 기존 수정안 55:674, 55:709, 55:779, 125:1709, 123:1665는 `[미사용]`으로 바꿔 줄 오른쪽에 두었다. 날짜 오류 55:744는 v2에서 일어날 수 없다.
   - 시안 보드 426:2944(v2)와 449:5095(적용 사본)는 시안 보드 섹션(12/07부터 `보관` 페이지)에 두고 `[확정]`으로 표시했다. 414:2957, 402:2969는 `[미사용]`.
 
+### 날짜 선택 화면과 부분 상태
+
+기본 진입과 저장 경로는 [기존 화면 흐름](flows.md#참여--방장), 입력 검증은 [S1](../product/stories.md#story-1-여행방-만들기)을 따른다.
+
+| 화면 | 노드 | 표시와 동작 |
+|---|---|---|
+| [`[확정]` 여행방 만들기 · 출발일 선택 중](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-5601) | 1122:5601 | 출발일과 종료일이 비어 있고 출발일 달력이 펼쳐진다. |
+| [`[확정]` 여행방 만들기 · 당일치기 · 부분](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-5778) | 1122:5778 | 출발과 종료에 같은 날짜를 표시한다. |
+| [`[확정]` 여행방 만들기 · 지난 출발일 오류 · 부분](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-5800) | 1122:5800 | 지난 출발일을 입력하면 ‘출발일은 오늘이나 이후여야 해요’를 표시한다. |
+| [`[확정]` 여행방 만들기 · 선이 차오르는 중 · 부분](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-5824) | 1122:5824 | 출발일을 고른 직후 선택 표시가 이어지는 중이다. |
+| [`[확정]` 여행방 만들기 · 종료일 선택 중 · 부분](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-5947) | 1122:5947 | 출발일은 선택돼 있고 종료일 달력이 열려 있다. |
+| [`[확정]` 여행방 만들기 · 완료 · 부분](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-6069) | 1122:6069 | 서로 다른 출발·종료일이 선택됐고 달력이 열린 상태다. |
+| [`[확정]` 여행방 만들기 · 당일치기 완료 · 부분](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-6195) | 1122:6195 | 같은 출발·종료일이 선택됐고 달력이 열린 상태다. |
+| [`[이후]` 여행 정보 수정 · A 목록 유지](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=468-6362) | 468:6362 | 방 정보의 연필에서 열리는 여행 정보 수정 폼이다. |
+| [`[이후]` 여행 정보 수정 · A 다시 고치기 · 부분](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=471-9682) | 471:9682 | 저장된 출발·종료일로 달력을 다시 연 상태다. |
+| [`[이후]` 여행 정보 수정 · A 종료일 선택 중 · 부분](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=471-9809) | 471:9809 | 출발일을 고른 뒤 새 종료일을 선택하는 상태다. |
+
 **내 짐 흐름 다시 짜기 (2026-12-03)** — 방향은 [my-bag-flow](../archive/2026-12-03-my-bag-flow.md)(끝남, 보관)
 
 | 화면 | 노드 | 위치·내용 |
@@ -270,7 +287,9 @@ Figma UXUI 파일에서 어떤 화면이 어디에 있는지와 작업 규칙만
 | `[확정]` 내 짐 수정 · 필수 · 분류 고정 #282 | 1386:7218 | 내 짐 · 5240 | 1122:8282 복제. 분류 선택과 전환 안내를 빼고 이름 변경 안내와 삭제를 유지 |
 | `[미사용]` 내 짐 수정 · 필수 · 아래 안내 없음 | 1094:13984 | 보관 · 미사용 > 내 짐 · 4810 | 위 화면에서 아래 안내를 숨긴 것 |
 | `[확정]` 목록 확정 · 확인할 짐 시트 | 1127:5452 | 내 짐 · 3950 | 1055:12902 복제. '확인할 짐이 2개 있어요' 아래에 짐마다 한 줄(이름 label-medium ink, 이유 caption status/danger 오른쪽 정렬), 그 아래 '그대로 확정해도 나중에 고칠 수 있어요.' |
-| `[확정]` 개인 짐 삭제 확인 | 1122:8561 | 내 짐 · 5670 | 1122:8205 위에 필수 짐 삭제 확인 시트. '보조배터리 10000mAh를 지울까요?' / '내 짐에서 사라져요. 목록을 확정했다면 확정이 풀려요.' '지우기' 파랑 |
+| `[확정]` 개인 짐 삭제 확인 | 1122:8561 | 내 짐 · 5670 | 개인 짐 수정 화면 위의 개인 짐 삭제 확인 시트. '보조배터리 10000mAh를 지울까요?' / '내 짐에서 사라져요. 목록을 확정했다면 확정이 풀려요.' [취소]와 [지우기]. 배경의 분류 선택은 이전 화면이며 현재 수정 폼은 1386:7143이다 |
+| `[확정]` 내 짐 수정 · 개인 | 1122:8205 | 내 짐 | 개인·필수 전환 칩이 남아 있는 이전 프레임이다. 현재 개인 짐 수정은 1386:7143의 분류 고정 폼을 쓴다 |
+| `[확정]` 내 짐 수정 · 필수 | 1122:8282 | 내 짐 | 개인 전환 안내가 남아 있는 이전 프레임이다. 현재 필수 짐 수정은 1386:7218의 분류 고정 폼을 쓴다 |
 | `[미사용]` 개인 짐 삭제 · 바로 지우고 되돌리기 | 1094:17473 | 보관 · 미사용 > 내 짐 · 5670 | 1127:4922 복제에서 보조배터리 줄을 빼고 Toast '보조배터리 10000mAh를 지웠어요' + '되돌리기' |
 | `[확정]` 지출 상세 · 고치는 중 | 1122:9802 | 지출 상세 · 삭제 · 940 | 499:7652 복제. '결제한 사람' → '누가 냈나요?', '4명, 8,750원씩' → '4명, 1명당 8,750원'(구매 금액 입력과 같게) |
 
@@ -373,28 +392,54 @@ Figma UXUI 파일에서 어떤 화면이 어디에 있는지와 작업 규칙만
 
 ### 베타 첫 방문과 여행방 관리 (#336, 12/22)
 
-[시안](prototypes/beta-entry.html) A안을 배포한 화면대로 옮겼다. 원본 화면은 고치지 않았다. 초대 3개는 `초대 미리보기` 섹션의 원본 오른쪽에, 나머지는 새 섹션 `첫 방문`(1397:7982, 초대 미리보기 오른쪽)과 `여행방 관리 · 베타`(1397:8125, 여행방 관리 위)에 있다. 머리글은 새 컴포넌트 `Navigation/App bar · BETA`(1397:7898, '변하는 부분')이고 새 로고 `Brand/Logo · ㄴㄴ`와 BETA 태그를 쓴다.
+[시안](prototypes/beta-entry.html) A안을 배포한 화면대로 옮겼다. 초대 3개는 `초대 미리보기` 섹션의 원본 오른쪽에, 나머지는 새 섹션 `첫 방문`(1397:7982, 초대 미리보기 오른쪽)과 `여행방 관리 · 베타`(1397:8125, 여행방 관리 위)에 있다. 머리글은 새 컴포넌트 `Navigation/App bar · BETA`(1397:7898, '변하는 부분')이고 새 로고 `Brand/Logo · ㄴㄴ`와 BETA 태그를 쓴다.
 
 | 화면 | 노드 | 내용 |
 |---|---|---|
 | [`[확정]` 첫 방문 소개](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1407-7614) | 1407:7614 | '여행방 만들기', 아래 '시작하면 개인정보 처리방침에 동의하는 것으로 봐요.'(처리방침만 링크). 문구를 넣기 전 1397:7983은 `[미사용]`, 보관 · 미사용 > 첫 방문 |
 | [`[확정]` 접속 오류](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1397-8081) | 1397:8081 | 내 정보를 못 불러왔을 때. '다시 시도' |
-| [`[확정]` 개인정보 처리방침](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1409-7526) | 1409:7526 | 공개한 문안 전체. 프레임은 844px로 자르고 아래는 스크롤. 원본은 [처리 안내](../plan/privacy-beta.md). '준비 중' 1397:8105와 AI 업체를 적었던 1408:7526은 `[미사용]`, 보관 · 미사용 > 첫 방문 |
+| [`[확정]` 개인정보 처리방침](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1409-7526) | 1409:7526 | 공개 시점의 문안이다. 화면 높이 844px에서 아래로 스크롤한다. 의견 접수 예고(#342)는 [최신 처리 안내](../plan/privacy-beta.md)에 있다. '준비 중' 1397:8105와 AI 업체를 적었던 1408:7526은 `[미사용]`, 보관 · 미사용 > 첫 방문 |
 | [`[확정]` 초대 미리보기 · 베타](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1407-7662) | 1407:7662 | 1122:6316 복제. BETA 머리글, 버튼 아래 '카카오 로그인 후 이름을 정해요.'와 '참여하면 개인정보 처리방침에 동의하는 것으로 봐요.' 두 줄. 문구를 바꾸기 전 1397:7906은 `[미사용]`, 보관 · 미사용 > 초대 미리보기 |
 | [`[확정]` 초대 미리보기 · 인원 마감 · 베타](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1397-7935) | 1397:7935 | 1122:6368 복제. BETA 머리글과 처리방침 링크 |
+| [`[확정]` 초대 미리보기 · 인원 마감](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-6368) | 1122:6368 | 인원 마감 안내의 기존 프레임. 베타는 위의 1397:7935를 쓴다. |
 | [`[확정]` 초대 미리보기 · 열 수 없는 링크 · 베타](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1408-7590) | 1408:7590 | 1122:6420 복제. BETA 머리글과 '시작하면 개인정보 처리방침에 동의하는 것으로 봐요.' 문구를 바꾸기 전 1397:7959는 `[미사용]`, 보관 · 미사용 > 초대 미리보기 |
-| [`[확정]` 여행방 관리 · 방장 · 베타](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1397-8126) | 1397:8126 | 1304:5538 복제. 여행 정보 수정·내 여행·계정 설정을 빼고 서비스 안내(`icon/bag`, BETA)와 개인정보 처리방침(`icon/lock`) |
-| [`[확정]` 여행방 관리 · 멤버 · 베타](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1397-8198) | 1397:8198 | 1304:5622 복제. 바꾼 메뉴는 방장과 같다 |
-| [`[확정]` 서비스 안내](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1397-8261) | 1397:8261 | 소개와 같고 버튼만 '관리로 돌아가기' |
 
-### 여행방 관리 (S22·S4, 12/19)
+입장 뒤 이름 입력은 [처음](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-5444)과 [중복 오류](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-6435) 두 상태가 있다. 경로는 [동행자 참여](flows.md#참여--동행자)를 따른다.
 
-여행방 섹션 아래 `여행방 관리` 섹션(1304:5537). [log 12/19](../decisions/log.md#2026-12-19) B안이고 [시안](prototypes/members.html)을 옮겼다. 12/18 이후 구현할 화면이지만 정했으므로 `[확정]`이다. 예시 멤버는 시온(방장)·하람·민지·준호. 베타 앱의 메뉴는 [위 베타 화면](#베타-첫-방문과-여행방-관리-336-1222)을 따른다.
+### 메뉴와 하위 화면 (#417)
 
 | 화면 | 노드 | 내용 |
 |---|---|---|
-| [`[확정]` 여행방 관리 · 방장](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1304-5538) | 1304:5538 | 여행 정보 수정, 멤버 4/6(방장 배지), 방장 넘기기, 내 여행·계정 설정, 방 나가기 |
-| [`[확정]` 여행방 관리 · 멤버](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1304-5622) | 1304:5622 | 하람(나) 기준. 여행 정보 수정은 '방장만'으로 잠기고 방장 넘기기 묶음이 없다. 내 줄에만 › |
+| [`[확정]` 메뉴](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1399-7722) | 1399:7722 | 홈의 초대 옆 메뉴 → 내 계정, 내 여행, 방 설정, 멤버 관리, 서비스 안내 순 |
+| [`[확정]` 메뉴 · 멤버](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1399-7939) | 1399:7939 | 같은 다섯 항목. 방 정보와 멤버 관리는 멤버 화면으로 연결 |
+| [`[확정]` 내 계정](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1393-7169) | 1393:7169 | 프로필, 개인정보 처리방침, 아이콘이 있는 로그아웃, 회색 회원탈퇴. 프로필 화살표와 로그인 제공자 문구 없음 |
+| [`[확정]` 내 여행](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1394-7190) | 1394:7190 | 진행 중인 여행, 다가오는 여행, 지난 여행을 홈의 여행 요약 카드로 표시 |
+| [`[확정]` 방 정보 · 방장](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1399-7814) | 1399:7814 | 방 설정에서 진입. 여행명 우측 끝 연필 → 여행 정보 수정(468:6362). 제목 아래 대표 이미지, 국내·국제 구분, 일정 |
+| [`[확정]` 방 정보 · 멤버](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1399-7864) | 1399:7864 | 조회만 가능. 두 역할 모두 멤버 정보와 방장 전용 문구 없음 |
+| [`[확정]` 멤버 관리 · 방장](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1397-8126) | 1397:8126 | 멤버 목록, 방장 넘기기, 방 나가기 |
+| [`[확정]` 멤버 관리 · 멤버](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1397-8198) | 1397:8198 | 멤버 목록, 방 나가기 |
+| [`[확정]` 서비스 안내](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1397-8261) | 1397:8261 | BETA 소개, ‘메뉴로 돌아가기’ 버튼, 개인정보 처리방침 링크 |
+
+### 의견 보내기 (#342)
+
+[베타 화면 흐름](beta-flows.md#의견-보내기-확정--342)에 진입, 재시도와 공개 시점을 적었다.
+
+| 화면 | 노드 | 표시와 동작 |
+|---|---|---|
+| [`[확정]` 의견 보내기 · 쓰기 전](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1414-31421) | 1414:31421 | 종류 칩 네 개와 1000자 이내 내용 입력, 함께 보내는 정보 안내, [보내기]. |
+| [`[확정]` 의견 보내기 · 보내지 못함](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1414-31502) | 1414:31502 | 선택한 종류와 입력을 유지하고 실패 문구와 [다시 보내기]를 표시한다. |
+| [`[확정]` 의견 보내기 · 로그인하지 않음](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1414-31583) | 1414:31583 | 로그인해서 보낼 수 있다는 안내와 로그인할 수 없을 때 쓸 문의 이메일을 표시한다. |
+| [`[확정]` 메뉴 · 의견 보낸 뒤](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1414-31623) | 1414:31623 | 메뉴 맨 아래 ‘의견 보내기’가 있고, 복귀한 메뉴에 ‘의견을 보냈어요. 고마워요.’ 토스트가 뜬다. |
+| [`[확정]` 접속 오류 · 의견 보내기](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1418-7608) | 1418:7608 | 여행방 조회에 실패하면 [다시 시도] 아래에 [의견 보내기]를 둔다. 하단 개인정보 처리방침 링크는 그대로 표시한다. |
+
+### 여행방 관리 (S22·S4, 12/19)
+
+`여행방 관리` 섹션(1304:5537)에서는 멤버별 동작과 확인 시트를 참조한다. 홈 진입과 화면 구성은 [메뉴와 하위 화면](#메뉴와-하위-화면-417)을 따른다.
+
+| 화면 | 노드 | 내용 |
+|---|---|---|
+| [`[확정]` 여행방 관리 · 방장](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1304-5538) | 1304:5538 | 기존 한 화면 구성이다. #417 전 방장용 관리 화면으로 참조한다. |
+| [`[확정]` 여행방 관리 · 멤버](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1304-5622) | 1304:5622 | 기존 한 화면 구성이다. #417 전 일반 멤버용 관리 화면으로 참조한다. |
 | [`[확정]` 멤버 할 일 · 방장](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1304-5691) | 1304:5691 | 멤버 줄을 누르면 뜨는 시트. 이름 고치기, 내보내기(danger) |
 | [`[확정]` 이름 고치기](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1304-5777) | 1304:5777 | 확인 시트(1127:6864) 복제 + Input. '이 여행방에서만 바뀌어요.' |
 | [`[확정]` 이름 고치기 · 이미 쓰는 이름](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1304-5854) | 1304:5854 | Input error + '이미 쓰고 있는 이름이에요'(이름 입력 1122:6435와 같은 문구) |
@@ -404,13 +449,13 @@ Figma UXUI 파일에서 어떤 화면이 어디에 있는지와 작업 규칙만
 | [`[확정]` 방 나가기 확인 · 멤버](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1304-6063) | 1304:6063 | 여행방 관리 · 멤버 위. 공용 짐 미정, 기록 남음, 다시 들어오면 짐이 이어짐 |
 | [`[확정]` 방 나가기 확인 · 방장](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1304-6124) | 1304:6124 | 담당자 선택 시트(1127:6541) 복제. 멤버 + '아무에게나'(무작위)를 골라야 나간다 |
 | [`[확정]` 방 나가기 확인 · 마지막 멤버](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1304-6287) | 1304:6287 | '나가면 여행방이 닫혀요', danger '나가고 닫기' |
-| [`[확정]` 여행방 홈 · 관리 버튼 · 부분](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1304-6336) | 1304:6336 | `Navigation/App bar` variant `logo-manage` 인스턴스. '초대' 오른쪽 ⚙(`icon/settings`) |
+| [`[확정]` 여행방 홈 · 관리 버튼 · 부분](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1304-6336) | 1304:6336 | 홈(1127:6040)의 ‘초대’ 오른쪽에 ‘메뉴’ 텍스트 버튼 |
 | [`[확정]` 여행방 홈 · 새 방장 · 부분](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1304-6364) | 1304:6364 | 민지가 나가고 하람이 새 방장. 하람 카드 이름 옆 brand 채움 '새 방장' 태그(카드 인스턴스 분리) |
 | [`[확정]` 경비 · 나간 멤버 · 부분](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1304-6480) | 1304:6480 | 경비 · 정산 펼침(1114:15433) 복제. 송금 줄과 결제자 이름 옆 '나감' 태그(brand-soft) |
 
 ### AI 짐 추천·분배 (12/20 기획)
 
-작업 페이지 오른쪽(x 10570)의 `AI 짐 추천·분배 (12/20 기획)` 섹션(1314:5109). 흐름은 [여행지 맞춤 추천 기획](../product/ai-packing-proposal.md) 2장이다. 예시는 6월 오키나와(국제) 3박 4일, 멤버는 시온(나·방장)·하람·민지·준호. [초기 짐 고르기](../decisions/log.md#2026-12-21)와 [이름 확인 6장](../decisions/log.md#2026-12-22)은 `[확정]`이다. 용량 고르기, 반입 주의 안내와 자동 분배는 `[대기]`다.
+작업 페이지 오른쪽(x 10570)의 `AI 짐 추천·분배 (12/20 기획)` 섹션(1314:5109). 흐름은 [여행지 맞춤 추천 기획](../product/ai-packing-proposal.md) 2장이다. 예시는 6월 오키나와(국제) 3박 4일, 멤버는 시온(나·방장)·하람·민지·준호. [초기 짐 고르기](../decisions/log.md#2026-12-21)와 [이름 확인](../decisions/log.md#2026-12-22)은 `[확정]`이다. 이름 확인은 외부 처리 안내를 보관한 뒤 작업 페이지에 5장이 있다. 용량 고르기, 반입 주의와 자동 분배는 `[대기]`다.
 
 **초기 짐 고르기 · 방 만들기** (1314:5110) — '새 여행방' 다음 전체 화면. 공용·필수 칸마다 'N/M 선택'을 달고, 아래는 [기본 짐만 쓰기] [선택한 짐으로 설정].
 
@@ -448,8 +493,8 @@ Figma UXUI 파일에서 어떤 화면이 어디에 있는지와 작업 규칙만
 
 | 화면 | 노드 | 표시와 프로토타입 연결 |
 |---|---|---|
-| [`[확정]` 확인 필요](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1314-7638) | 1314:7638 | '배터리' 아래에 '이름만으로는 반입 규칙을 확인할 수 없어요.' [비슷한 품목 찾기] → 후보 고르기 |
-| [`[미사용]` 외부 처리 안내](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1314-7791) | 1314:7791 | 찾을 때 따로 묻지 않기로 해 쓰지 않는다. 보관 · 미사용 > 이름 확인. '확인 필요'의 프로토타입 연결은 아직 이 화면을 가리킨다 |
+| [`[확정]` 확인 필요](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1314-7638) | 1314:7638 | '배터리' 아래에 '이름만으로는 반입 규칙을 확인할 수 없어요.' [비슷한 품목 찾기]에서 후보를 바로 찾는 것이 확정 동작이다. 현재 프레임의 해당 버튼에는 프로토타입 목적지가 없다 |
+| [`[미사용]` 외부 처리 안내](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1314-7791) | 1314:7791 | 별도 동의를 묻던 이전 시안이다. 보관 · 미사용 > 이름 확인 |
 | [`[확정]` 후보 고르기](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1314-7845) | 1314:7845 | '어떤 배터리인가요?' 아래에 '보조배터리'와 '잘 모르겠어요'. 이름 변경 체크박스는 기본 해제. [이 품목으로 확인] → 고른 뒤 판정, [잘 모르겠어요] → 후보 없음 |
 | [`[확정]` 후보 없음](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1314-7715) | 1314:7715 | '비슷한 품목을 찾지 못했어요.' [비슷한 품목 찾기] → 후보 고르기, [그대로 두기] → 확인 필요 |
 | [`[확정]` 후보 고르기 · 용량 있는 이름](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1314-7980) | 1314:7980 | '샤오미 배터리 20000mAh'를 유지한다. '보조배터리'와 '잘 모르겠어요'만 보이고 이름 변경 체크박스는 없다. [이 품목으로 확인] → 고른 뒤 판정 |
@@ -461,7 +506,46 @@ Figma UXUI 파일에서 어떤 화면이 어디에 있는지와 작업 규칙만
 |---|---|---|
 | [`[대기]` 이름 확인 · 용량 고르기](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1347-16197) | 1347:16197 | 같은 섹션의 왼쪽 두 번째 프레임. '배터리 용량을 알려 주세요' 아래에 100Wh 이하 / 100~160Wh / 160Wh 초과 / 잘 모르겠어요, 항공사 링크와 [닫기]. N03의 이름 찾기 링크에서는 열리지 않는다 |
 
-반입 주의 안내(1314:8245) 4장과 자동 분배(1314:8781) 6장도 `[대기]`다. 정할 것은 [결정 대기](../decisions/open.md)의 'AI 짐 추천과 자동 분배'에 있다.
+아래 반입 주의와 자동 분배는 검토 시안이다. 예시 수치와 버튼 동작은 시안의 표시를 설명한다. 적용 규칙은 [결정 대기](../decisions/open.md#ai-짐-추천과-자동-분배-1218-이후-검토용-계획)에서 확인한다.
+
+#### 반입 주의 안내
+
+| 화면 | 노드 | 표시와 동작 |
+|---|---|---|
+| [`[대기]` 반입 주의 · 지금 위치 금지](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1314-8250) | 1314:8250 | 금지 위치 안내 시트. ‘기내로 옮기기’ 또는 ‘닫기’. |
+| [`[대기]` 반입 주의 · 수량 초과](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1314-8334) | 1314:8334 | 수량 초과 안내 시트. 예시 3개를 2개로 줄이거나 닫는다. |
+| [`[대기]` 반입 주의 · 확인 필요](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1314-8400) | 1314:8400 | 배터리의 용량 구간 또는 ‘잘 모르겠어요’를 고르는 시트. 항공사 확인 안내와 ‘닫기’, ‘용량 넣기’를 표시한다. |
+
+#### 반입 주의 · 확정 전 하나씩 정리
+
+| 화면 | 노드 | 표시와 동작 |
+|---|---|---|
+| [`[대기]` 0 · 확정 전 확인 시트](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1347-9805) | 1347:9805 | 목록 확정 전 확인할 짐 네 개를 표시한다. 항목을 직접 열거나 ‘하나씩 정리하기’로 시작한다. 예시에는 ‘부탄가스 빼고 확정’도 있다. |
+| [`[대기]` 1 / 4 · 부탄가스](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1347-9694) | 1347:9694 | 부탄가스를 목록에서 빼거나 현지에서 사기로 고른 뒤 무선 고데기로 이동한다. |
+| [`[대기]` 2 / 4 · 무선 고데기](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1347-10019) | 1347:10019 | 무선 고데기를 기내로 옮기거나 몸에 지니기로 고른 뒤 수량 단계로 이동한다. |
+| [`[대기]` 3 / 4 · 보조배터리 수량](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1347-9714) | 1347:9714 | 예시의 보조배터리 3개를 2개나 1개로 줄이거나 목록에서 빼고 용량 단계로 이동한다. |
+| [`[대기]` 4 / 4 · 배터리 용량](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1347-9741) | 1347:9741 | 배터리 용량 구간 또는 ‘잘 모르겠어요’를 고르면 정리 결과로 이동한다. |
+| [`[대기]` 5 · 정리 끝](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1347-9775) | 1347:9775 | 처리한 네 항목을 요약한다. 각 항목을 다시 열거나 ‘목록 확정’으로 확정 후 화면으로 간다. |
+
+#### 자동 분배
+
+| 화면 | 노드 | 표시와 동작 |
+|---|---|---|
+| [`[대기]` 자동 분배 · 미리보기 · 한도 안](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1314-8782) | 1314:8782 | 새로 정할 담당자와 분배 전후 무게, 남은 허용량을 표시한다. ‘취소’ 또는 ‘이대로 나누기’. |
+| [`[대기]` 자동 분배 · 미리보기 · 초과 남음](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1314-8838) | 1314:8838 | 분배 뒤에도 남는 초과량과 추가 요금은 항공사에 확인하라는 안내를 표시한다. |
+| [`[대기]` 자동 분배 · 계산 중](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1314-8894) | 1314:8894 | 무게 한도에 맞춰 계산 중임을 표시한다. 취소할 수 있다. |
+| [`[대기]` 자동 분배 · 아직 나눌 수 없음](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1314-8933) | 1314:8933 | 미확정 멤버와 무게가 없는 공용 짐을 표시하고 닫으면 홈으로 돌아간다. |
+| [`[대기]` 자동 분배 · 적용 충돌](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1314-9000) | 1314:9000 | 미리보기 뒤 담당이 바뀌었음을 알린다. ‘다시 계산’은 계산 중으로 돌아간다. |
+| [`[대기]` 자동 분배 · 계산 시간 초과](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1314-9064) | 1314:9064 | 시간 초과를 알린다. ‘직접 정하기’는 홈으로, ‘다시 계산’은 계산 중으로 간다. |
+
+### 여행방과 수하물 후속 시안
+
+| 화면 | 노드 | 표시와 동작 |
+|---|---|---|
+| [`[이후]` 여행방 홈 · 방장 수정 버튼 · 부분](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=471-9931) | 471:9931 | 방장이 홈 머리글의 ‘수정’에서 여행 정보 편집을 열던 안이다. 현재 진입은 #417의 방 정보에서 한다. |
+| [`[이후]` 자동 분배 미리보기](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=55-1022) | 55:1022 | 미정 공용 짐의 새 담당과 분배 전후 수하물 여유를 보여준다. 후속 대기 시안은 아래 자동 분배 표를 참조한다. |
+| [`[이후]` 수하물 허용량 · 항공사 선택](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=289-2203) | 289:2203 | 가는 편 항공사 선택, 기내·위탁 허용 무게, 기준일과 출처를 보여준다. |
+| [`[확정]` 수하물 허용량 · 직접 입력](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-7825) | 1122:7825 | 항공편 여부와 기내·위탁 허용 무게를 직접 입력한다. |
 
 ## 구현할 때
 
