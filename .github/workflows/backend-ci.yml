@@ -36,3 +36,4 @@ jobs:
           bash infra/tests/test-deploy.sh
           bash infra/tests/test-host.sh
           bash infra/tests/test-logging.sh
+          bash infra/tests/test-log-retention.sh

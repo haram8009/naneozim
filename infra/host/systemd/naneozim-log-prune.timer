@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily naneozim log pruning at 19:40 UTC (04:40 KST)
+
+[Timer]
+OnCalendar=*-*-* 19:40:00 UTC
+Persistent=true
+Unit=naneozim-log-prune.service
+
+[Install]
+WantedBy=timers.target
