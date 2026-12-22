@@ -14,6 +14,7 @@ import jakarta.persistence.SequenceGenerator;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 import java.time.Instant;
+import org.hibernate.annotations.Formula;
 
 /**
  * 짐(GLOSSARY Item). 분류와 관계없이 item 테이블 하나이고, 분류마다 클래스를 나눈다(ADR 0006). 여행방·멤버·품목은 ID로만 가리킨다(ADR
@@ -40,6 +41,13 @@ public abstract class Item {
   @Column(name = "catalog_item_id")
   private Long catalogItemId;
 
+  /**
+   * 품목의 표준명. 응답(ItemResponse.catalogItem)에만 쓰고 DB에는 catalog_item_id만 쓴다. 읽을 때 catalog_item에서 가져오고,
+   * 만들거나 품목을 바꾼 직후에는 아직 읽지 않았으므로 정한 쪽이 함께 넣는다.
+   */
+  @Formula("(select c.name from catalog_item c where c.id = catalog_item_id)")
+  private String catalogItemName;
+
   @Version private long version;
 
   @Column(name = "created_at", nullable = false)
@@ -60,10 +68,16 @@ public abstract class Item {
 
   public abstract ItemCategory getCategory();
 
-  /** 이름과 다시 찾은 품목. 무게는 분류마다 값을 가진 쪽이 바꾼다. */
-  public void rename(String name, Long catalogItemId) {
+  /** 이름과 다시 찾은 품목(번호·표준명). 무게는 분류마다 값을 가진 쪽이 바꾼다. */
+  public void rename(String name, Long catalogItemId, String catalogItemName) {
     this.name = name;
     this.catalogItemId = catalogItemId;
+    this.catalogItemName = catalogItemName;
+  }
+
+  /** 새로 만든 짐의 품목 표준명. 만든 쪽이 품목을 찾았으니 넣는다. */
+  public void knowCatalogItemName(String catalogItemName) {
+    this.catalogItemName = catalogItemName;
   }
 
   @PreUpdate
@@ -85,6 +99,10 @@ public abstract class Item {
 
   public Long getCatalogItemId() {
     return catalogItemId;
+  }
+
+  public String getCatalogItemName() {
+    return catalogItemName;
   }
 
   public long getVersion() {
