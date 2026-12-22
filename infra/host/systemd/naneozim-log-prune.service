@@ -1,0 +1,10 @@
+[Unit]
+Description=Delete naneozim container logs older than 30 days
+After=snap.docker.dockerd.service docker.service
+
+[Service]
+Type=oneshot
+# 컨테이너 로그는 root만 읽고 쓴다. 스크립트도 root 소유 폴더에 둔다
+Environment=PATH=/usr/sbin:/usr/bin:/sbin:/bin:/snap/bin
+ExecStart=/usr/bin/python3 /usr/local/lib/naneozim-logs/prune.py
+TimeoutStartSec=300
