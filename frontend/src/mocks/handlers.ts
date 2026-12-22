@@ -111,7 +111,7 @@ function myTrip(
   dDay: number,
   memberCount: number,
 ) {
-  return { trip: { id, destination, route, startDate, endDate, dDay }, memberCount }
+  return { trip: { id, destination, route, startDate, endDate, dDay }, memberCount, isHost: false }
 }
 
 /** 공용 짐 한 줄. 쓰지 않는 필드는 null(api.md 짐). */
@@ -303,10 +303,10 @@ export function mockExpenses() {
     ],
     tripAmountWon: 1284000,
     members: [
-      { memberId: 1, name: '시온', left: false },
-      { memberId: 2, name: '하람', left: false },
-      { memberId: 3, name: '민지', left: false },
-      { memberId: 4, name: '준호', left: false },
+      { memberId: 1, name: '시온', left: false, withdrawn: false },
+      { memberId: 2, name: '하람', left: false, withdrawn: false },
+      { memberId: 3, name: '민지', left: false, withdrawn: false },
+      { memberId: 4, name: '준호', left: false, withdrawn: false },
     ],
     settlement: {
       members: [

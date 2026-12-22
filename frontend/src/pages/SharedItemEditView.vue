@@ -274,6 +274,7 @@ async function submitPurchase(fields: ExpenseFields) {
           payerName: payer?.name ?? '',
           // 홈 멤버에는 나가지 않은 멤버만 있다
           payerLeft: false,
+          payerWithdrawn: false,
           amountWon: created.amountWon,
           canDelete: created.canEdit,
         },
