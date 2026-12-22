@@ -513,6 +513,7 @@ export const handlers = [
   http.get('*/api/trips/:tripId', ({ params }) =>
     HttpResponse.json(mockTripHome(String(params.tripId))),
   ),
+  http.put('*/api/trips/:tripId', () => new HttpResponse(null, { status: 204 })),
   // 초대 링크: 개발 서버의 미리보기 주소로 돌려준다.
   http.get('*/api/trips/:tripId/invite', () =>
     HttpResponse.json({

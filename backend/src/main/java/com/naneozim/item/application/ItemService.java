@@ -10,6 +10,7 @@ import com.naneozim.item.domain.PackingValues;
 import com.naneozim.item.domain.PersonalItem;
 import com.naneozim.item.domain.RequiredItem;
 import com.naneozim.item.domain.SharedItem;
+import com.naneozim.member.application.ConfirmationRelease;
 import com.naneozim.member.application.Membership;
 import com.naneozim.reference.application.Catalog;
 import com.naneozim.reference.application.CatalogMatch;
@@ -32,6 +33,7 @@ public class ItemService {
   private final RequiredStates requiredStates;
   private final JdbcClient jdbc;
   private final PackingDefaults defaults;
+  private final ConfirmationRelease confirmations;
   private final PurchaseExpenses purchases;
   private final CatalogChoices choices;
 
@@ -42,6 +44,7 @@ public class ItemService {
       RequiredStates requiredStates,
       JdbcClient jdbc,
       PackingDefaults defaults,
+      ConfirmationRelease confirmations,
       PurchaseExpenses purchases,
       CatalogChoices choices) {
     this.items = items;
@@ -50,6 +53,7 @@ public class ItemService {
     this.requiredStates = requiredStates;
     this.jdbc = jdbc;
     this.defaults = defaults;
+    this.confirmations = confirmations;
     this.purchases = purchases;
     this.choices = choices;
   }
@@ -95,7 +99,7 @@ public class ItemService {
                 .param("tripId", tripId)
                 .query(Long.class)
                 .single();
-            defaults.release(me);
+            defaults.releaseActive(me);
             yield items.save(new PersonalItem(tripId, me, name, catalogId, values, visible));
           }
           case REQUIRED -> createRequired(tripId, me, name, catalogId, values);
@@ -161,7 +165,7 @@ public class ItemService {
   private Item createRequired(
       long tripId, long me, String name, Long catalogId, PackingValues mine) {
     requiredStates.lockTrip(tripId);
-    defaults.releaseAll(tripId);
+    confirmations.releaseAll(tripId);
     Item item = items.saveAndFlush(new RequiredItem(tripId, name, catalogId));
     requiredStates.create(item.getId(), tripId, me, catalogId, mine);
     return item;

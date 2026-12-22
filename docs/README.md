@@ -28,6 +28,7 @@
 | 브랜치, 커밋, PR, API·코드 규칙 | [plan/conventions.md](plan/conventions.md) |
 | 에이전트로 이슈 작업하기 (하네스, 백엔드·프론트) | 설계 [plan/agent-harness.md](plan/agent-harness.md) · 쓰는 법 [backend/README.md](../backend/README.md), [frontend/README.md](../frontend/README.md) |
 | 베타 개인정보 처리 항목·보관 기준과 삭제 요청 절차 | [plan/privacy-beta.md](plan/privacy-beta.md) |
+| 회원 탈퇴 때 지우는 것과 구현 계획 (정책 확정, 구현 전) | [plan/withdrawal.md](plan/withdrawal.md) |
 | 테이블, 제약, ERD | [plan/data-model.md](plan/data-model.md) |
 | API 엔드포인트, 권한, 오류 코드 | [plan/api.md](plan/api.md) |
 | API 계약 (OpenAPI 명세) | [backend/openapi.yaml](../backend/openapi.yaml) |

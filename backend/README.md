@@ -32,6 +32,7 @@ docker run -d --name naneozim-pg -p 5432:5432 \
 | `KAKAO_CLIENT_ID` | REST API 키 | 없음 |
 | `KAKAO_CLIENT_SECRET` | 카카오 로그인 Client Secret. 콘솔에서 쓰지 않으면 비워 둔다 | 없음 |
 | `KAKAO_REDIRECT_URI` | 콘솔에 등록한 Redirect URI. `<사이트 주소>/api/auth/kakao/callback` | `http://localhost:5173/api/auth/kakao/callback` (Vite 프록시) |
+| `KAKAO_ADMIN_KEY` | 앱 어드민 키. 회원 탈퇴 때 연결을 끊는 데만 쓴다. 비우면 로그인은 그대로 되고 연결 해제만 실패한다. 실제 연결이 끊기므로 로컬에서는 비워 둔다 | 없음 |
 
 ### 로컬 환경 변수
 

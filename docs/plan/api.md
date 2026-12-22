@@ -7,7 +7,7 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 ## 공통
 
 - **경로:** 모두 `/api`로 시작한다. 아래 표에서는 `/api`를 생략하고, 여행방 ID는 `{t}`로 쓴다. 짐과 지출은 여행방 아래에 둔다(`/trips/{t}/items/{id}`, `/trips/{t}/expenses/{id}`).
-- **인증:** 카카오 로그인 후 세션 쿠키([ADR 0003](../decisions/adr/0003-session-cookie-over-jwt.md)). 로그인이 없으면 401 `UNAUTHENTICATED`. 바꾸는 요청(POST·PUT·PATCH·DELETE)은 `XSRF-TOKEN` 쿠키 값을 `X-XSRF-TOKEN` 헤더로 보낸다. 로그인한 요청에서 없거나 틀리면 403 `FORBIDDEN`. 로그인이 없으면 CSRF 검사보다 먼저 401 `UNAUTHENTICATED`.
+- **인증:** 카카오 로그인 후 세션 쿠키([ADR 0003](../decisions/adr/0003-session-cookie-over-jwt.md)). 로그인이 없으면 401 `UNAUTHENTICATED`. 바꾸는 요청(POST·PUT·PATCH·DELETE)은 `XSRF-TOKEN` 쿠키 값을 `X-XSRF-TOKEN` 헤더로 보낸다. 로그인한 요청에서 없거나 틀리면 403 `FORBIDDEN`. 로그인이 없으면 CSRF 검사보다 먼저 401 `UNAUTHENTICATED`. 세션은 남았는데 계정이 지워졌으면 `GET /me`, `POST /trips`, `POST /invites/{token}/join`, `POST /feedback`도 401 `UNAUTHENTICATED`다(#467). 이 확인은 서비스에서 하므로 요청 본문의 모양이 틀리면 400이 먼저다. 뒤의 셋은 `app_user` 행을 `trip`보다 먼저 `FOR SHARE`로 잠가, 지우는 중인 계정에 새 기록을 붙이지 않는다.
 - **운영 주소(명세 밖):** `GET /actuator/health`는 배포 뒤 확인용으로 로그인 없이 200 `{ "status": "UP" }`, 내려가 있으면 503 `{ "status": "DOWN" }`만 준다(이 주소만 `ErrorResponse`가 아니다). 그 밖의 `/actuator/**`는 로그인이 없으면 401, 있으면 403 `FORBIDDEN`. 프론트는 부르지 않는다.
 - **여행방 ID:** `{t}`와 응답의 여행방 ID는 DB 순번이 아니라 공개 ID(12자 문자열, `[A-Za-z0-9_-]{12}`)다([ADR 0009](../decisions/adr/0009-trip-public-id.md)). 짐·지출·멤버 ID는 숫자다.
 - **멤버 확인:** 경로의 `{t}`에서 확인한다. `/trips/{t}/**`는 컨트롤러보다 먼저 인터셉터가 공개 ID로 방을 찾아 한 번 더 보므로, 멤버가 아니면 본문이 틀려도 400보다 404가 먼저다(순서: 401 → CSRF 403 → 404 → 400). 모양이 틀리거나 없는 `{t}`(옛 숫자 주소 포함)도 404 `TRIP_NOT_FOUND`이고, 허용하지 않는 메서드는 멤버 확인 전에 405다. 짐·지출이 그 여행방 것인지도 확인한다.
@@ -45,6 +45,7 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 | 내 여행 (#417) | `GET /me/trips` |
 | 내 계정 (#417) | `POST /auth/logout` |
 | 메뉴 · 방 정보 (#417) | `GET /trips/{t}`. 메뉴는 접근 권한만 확인한다 |
+| 여행 정보 수정 (#432) | `GET /trips/{t}`로 채우고 `PUT /trips/{t}`로 저장 |
 | 공용 짐 추가 | `POST /trips/{t}/items` (`category: SHARED`), 예상 무게는 `GET /trips/{t}/me/carriage-preview` |
 | 담당자 선택 / 담당 비우기 확인 | `POST /trips/{t}/items/{id}/assignee` |
 | 홈의 체크 상자 | `POST /trips/{t}/items/{id}/check` |
@@ -114,7 +115,7 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 
 | 메서드·경로 | 누가 | 요청 → 응답 | 오류 | 동시성 | 근거 |
 |---|---|---|---|---|---|
-| `POST /trips/{t}/items` | 멤버 | `{ category, name, quantity?, weightG?, location?, visible?, needsPurchase?, assigneeMemberId?, catalogItemId? }` → 201 `Item`. 개인 짐은 부른 사람이 주인. `catalogItemId`(이름 확인에서 고른 품목)를 보내면 이름으로 찾지 않고 그 품목으로 정하고 이름은 그대로 둔다(사전에 없는 ID면 400). 필수 짐은 부른 사람의 값 행과 다른 멤버의 기본값 행을 만들고 모두의 확정을 푼다. 무게가 없으면 품목과 맞춰 예상 무게를 채운다 | 400 `INVALID_INPUT` | 멱등키 없음, 버튼 잠금 | S5, S19, NT15, NT25 |
+| `POST /trips/{t}/items` | 멤버 | `{ category, name, quantity?, weightG?, location?, visible?, needsPurchase?, assigneeMemberId?, catalogItemId? }` → 201 `Item`. 개인 짐은 부른 사람이 주인. `catalogItemId`(이름 확인에서 고른 품목)를 보내면 이름으로 찾지 않고 그 품목으로 정하고 이름은 그대로 둔다(사전에 없는 ID면 400). 필수 짐은 부른 사람의 값 행과 다른 멤버의 기본값 행을 만들고 모두의 확정을 푼다. 무게가 없으면 품목과 맞춰 예상 무게를 채운다 | 400 `INVALID_INPUT` | 멱등키 없음, 버튼 잠금. 개인·필수 짐은 잠금을 기다리는 동안 부른 사람이 나갔으면 만들지 않고 404(#467) | S5, S19, NT15, NT25 |
 | `PATCH /trips/{t}/items/{id}` | 공용·필수는 누구나, 개인은 주인만 | `{ version, name?, quantity?, weightG?, location?, visible?, needsPurchase?, category?, assigneeMemberId?, catalogItemId? }` → 200 `Item`. `catalogItemId`를 보내면 그 품목으로 정한다. 보내지 않으면 `name`을 바꿀 때만 이름으로 다시 찾는다. 필수 짐의 `name`은 모두에게, 나머지는 부른 사람의 값만 바뀐다. `assigneeMemberId`는 공용 짐만(다른 짐은 `null`이어도 400): 보내지 않으면 그대로, `null`은 미정, ID는 이 방의 활성 멤버(지금 담당자와 같으면 그대로). 담당자가 바뀌면 담당자 정하기처럼 `checked = false`, 위치는 새 담당자의 기본값(보낸 `location`보다 앞선다) | 404 `ITEM_NOT_FOUND`, 409 `ITEM_VERSION_CONFLICT`(+`latest`), 400 `INVALID_INPUT` | `item.version`. 필수 짐의 내 값은 `version`을 올리지 않는다 | S5, S6, S17, S19, NT15, NT16, NT19, NT23 |
 | `DELETE /trips/{t}/items/{id}` | 공용·필수는 누구나, 개인은 주인만 | → 204. 필수 짐은 모든 멤버의 값 행을 함께 지운다 | 404 | | S5, NT15, NT16 |
 | `POST /trips/{t}/items/{id}/check` | 개인은 주인, 필수는 각자 자기 값 | `{ checked }` → 200 `Item` | 400 `INVALID_INPUT`, 404 | 자기 것만 바꾼다. 개인 짐과 필수 짐의 내 값은 `version`을 올리지 않는다 | S8 |
@@ -124,7 +125,7 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 - **보는 사람에 따라 빠지는 것:** 다른 멤버의 짐에서 비공개 짐은 쿼리 단계에서 `SUM`만 가져온다(이름·수량·물품별 무게 없음). 합계가 int 범위를 넘으면 int 최댓값으로 자른다. 공개 짐과 필수 짐의 체크 여부는 담지 않는다. 공용 짐의 체크는 모두에게 공개한다.
 - **충돌:** 짐 행마다 `version` 하나. 바뀐 값이 없는 수정은 200이고 `version`이 그대로다. 409를 받으면 프론트는 "다른 멤버가 먼저 바꿨어요" 토스트를 띄우고 `latest`로 폼을 다시 채운다.
 - **분류:** 추가할 때만 정한다. 수정할 때 `category`는 생략하거나 기존 분류와 같은 값만 보낸다. 다르면 400 `INVALID_INPUT`이고 함께 보낸 다른 값도 반영하지 않는다.
-- **확정이 풀리는 경우 (S19):** 본인의 짐·수량·무게·위치 변경과 개인 짐 삭제는 그 사람만. 필수 짐 추가는 모두. 공용 짐 변경, 필수 짐 이름 변경·삭제는 풀지 않고 다시 계산한다. 체크와 공개 변경은 풀지 않는다.
+- **확정이 풀리는 경우 (S19):** 본인의 짐·수량·무게·위치 변경과 개인 짐 삭제는 그 사람만. 필수 짐 추가와 국내·국제 변경(`PUT /trips/{t}`)은 모두. 공용 짐 변경, 필수 짐 이름 변경·삭제는 풀지 않고 다시 계산한다. 체크와 공개 변경은 풀지 않는다.
 - **입력 규칙:** 이름은 앞뒤 공백을 지운 1~20자, 수량 1 이상, 무게 0 이상(g)이고 둘 다 상한은 없다. 품목은 정규화한 이름(NFC, 공백 없이, 영문 소문자)으로 `catalog_alias`에서 찾는다. 이름을 바꾸면 품목을 다시 찾고, 예상 무게는 새 품목의 예상 무게로 바꾼다(맞는 품목이 없으면 비운다). 직접 넣은 무게는 그대로 둔다. 위험 품목과 맞는 짐은 위치를 넣지 않으면 `null`로 둔다.
 
 ### 수하물·확정·반입 검사
@@ -165,7 +166,7 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 | 메서드·경로 | 누가 | 요청 → 응답 | 오류 | 동시성 | 근거 |
 |---|---|---|---|---|---|
 | `GET /trips/{t}/expenses` | 멤버 | → `items: [{ id, title, amountWon, payerMemberId, shareCount, itemId, registeredByMemberId }]`(최근 것부터), `tripAmountWon`, `settlement { members: [{ memberId, paidWon, owedWon, balanceWon }], transfers: [{ fromMemberId, toMemberId, amountWon }] } \| null` | 404 | | S11, S13 |
-| `POST /trips/{t}/expenses` | 멤버 | 헤더 `Idempotency-Key: <uuid>`, `{ title, amountWon, payerMemberId, shareMemberIds, itemId?, itemVersion? }` → 201 `Expense`. 같은 키면 입력을 다시 검사하지 않고 처음 만든 지출을 200으로(그 사이 결제자·나눌 사람이 나갔거나 짐이 바뀌어도) | 400 `INVALID_INPUT`, `itemId` 오류(담당·구매) | 멱등키 UNIQUE. 결제자·나눌 사람 중 나가지 않은 멤버 행을 짐 행보다 먼저 `FOR SHARE`로 잠근다(나가기는 지출이 커밋된 뒤에 나간다) | S11, S21, NT96, NT97 |
+| `POST /trips/{t}/expenses` | 멤버 | 헤더 `Idempotency-Key: <uuid>`, `{ title, amountWon, payerMemberId, shareMemberIds, itemId?, itemVersion? }` → 201 `Expense`. 같은 키면 입력을 다시 검사하지 않고 처음 만든 지출을 200으로(그 사이 결제자·나눌 사람이 나갔거나 짐이 바뀌어도) | 400 `INVALID_INPUT`, `itemId` 오류(담당·구매) | 멱등키 UNIQUE. `trip` 행을 `FOR KEY SHARE`로 먼저 잠가 필수 짐 추가와 교착하지 않는다. 이어서 결제자·나눌 사람 중 나가지 않은 멤버 행을 짐 행보다 먼저 `FOR SHARE`로 잠근다(나가기는 지출이 커밋된 뒤에 나간다) | S11, S21, NT96, NT97 |
 | `GET /trips/{t}/expenses/{id}` | 멤버 | → `Expense { id, title, amountWon, payerMemberId, shareMemberIds, itemId, itemName, registeredByMemberId, canEdit, version }` | 404 `EXPENSE_NOT_FOUND` | | S12 |
 | `PATCH /trips/{t}/expenses/{id}` | 등록자, 방장 | `{ version, title?, amountWon?, payerMemberId?, shareMemberIds? }` → 200 `Expense`. `itemId`는 바꾸지 않는다 | 400 `INVALID_INPUT`, 403 `FORBIDDEN`, 409 `EXPENSE_VERSION_CONFLICT`(+`latest`) | `expense.version`. 보낸 결제자·나눌 사람 중 나가지 않은 멤버 행을 지출 행보다 먼저 `FOR SHARE`로 잠근다 | S12, NT95 |
 | `DELETE /trips/{t}/expenses/{id}` | 등록자, 방장 | → 204. 구매 지출이면 짐은 '새로 사야 해요'로 남는다 | 403 `FORBIDDEN` | | S12, S21 |
@@ -181,7 +182,8 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 
 | 메서드·경로 | 누가 | 요청 → 응답 | 오류 | 동시성 | 근거 |
 |---|---|---|---|---|---|
-| `POST /trips/{t}/me/leave` | 멤버 | `{ nextHostMemberId \| null }` → 204. `left_at`을 적고 맡은 공용 짐을 미정으로. 방장이면 `nextHostMemberId`가 방장이 되고 null이면 남은 멤버 중 무작위. 방장이 아니면 무시. 마지막 멤버면 `closed_at`을 적는다 | 400 `INVALID_INPUT`(`nextHostMemberId`가 나가지 않은 다른 멤버가 아님), 404 | `trip` → `member` → `item` 순서로 잠근다. 담당자를 정하는 쪽은 짐 행 뒤에 새 담당 멤버 행을 `FOR SHARE`로 잠근다(담당자가 바뀔 때만). 지출 등록·수정은 넣을 멤버 행을 짐·지출 행보다 먼저 `FOR SHARE`로 잠근다 | S22 |
+| `POST /trips/{t}/me/leave` | 멤버 | `{ nextHostMemberId \| null }` → 204. `left_at`을 적고 맡은 공용 짐을 미정으로. 방장이면 `nextHostMemberId`가 방장이 되고 null이면 남은 멤버 중 무작위. 방장이 아니면 무시. 마지막 멤버면 `closed_at`을 적는다 | 400 `INVALID_INPUT`(`nextHostMemberId`가 나가지 않은 다른 멤버가 아님), 404 | `trip` → `member` → `item` 순서로 잠근다. 담당자를 정하는 쪽은 짐 행 뒤에 새 담당 멤버 행을 `FOR SHARE`로 잠근다(담당자가 바뀔 때만). 지출 등록·수정은 넣을 멤버 행을 짐·지출 행보다 먼저 `FOR SHARE`로 잠근다(등록은 그 앞에 `trip` 행을 `FOR KEY SHARE`로) | S22 |
+| `PUT /trips/{t}` | 방장 | `{ destination, route, startDate, endDate }` → 204. 짐 목록은 그대로. `route`가 바뀌면 모두의 확정을 푼다. 목적지·`route`·출발 월이 바뀌면 방에 남긴 여행지 추천을 지운다 | 400 `INVALID_INPUT`(만들 때와 같은 규칙. 이미 지난 출발일은 그대로 둘 때만 받는다), 403 `FORBIDDEN`, 404 | `trip` 행을 잠근 뒤 멤버 행 | S1, S19, NT55 |
 | `PUT /trips/{t}/host` | 방장 | `{ memberId }` → 204. 보낸 사람은 일반 멤버 | 400 `INVALID_INPUT`(자기 자신, 나가지 않은 멤버가 아님), 403 `FORBIDDEN`, 404 | `trip` 행을 잠근다 | S22 |
 | `PATCH /trips/{t}/members/{memberId}` | 본인, 방장 | `{ name }` → 200 `{ memberId, name }` | 400, 403 `FORBIDDEN`, 404 `NOT_FOUND`(그 방의 나가지 않은 멤버가 아님), 409 `MEMBER_NAME_DUPLICATE` | 이름 UNIQUE(`left_at IS NULL`) | S4 |
 | `DELETE /trips/{t}/members/{memberId}` | 방장 | → 204. 나가기와 같은 규칙으로 `left_at`, 공용 짐 미정. 초대 토큰을 새로 만든다 | 400 `INVALID_INPUT`(자기 자신), 403 `FORBIDDEN`, 404 `NOT_FOUND` | `trip` 행을 잠근다. 나가기와 같이 그 멤버를 넣는 지출 등록·수정이 진행 중이면 커밋을 기다린다 | S4, NT95·NT96 |
@@ -190,6 +192,17 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 
 - **나간 사람:** 나가거나 내보내진 사람의 다음 요청은 멤버가 아니므로 404 `TRIP_NOT_FOUND`다. 다시 참여하면 `UNIQUE (trip_id, user_id)` 행을 다시 쓴다(data-model).
 - **'새 방장' 배지:** API에 없다. 프론트가 방마다 마지막으로 본 방장을 브라우저에 기억해 바뀐 방장을 처음 볼 때 한 번 보인다(log 12/19).
+
+### 회원 탈퇴 (#417, 구현 전)
+
+아직 구현하지 않았고 `openapi.yaml`에도 없다. 명세는 구현하는 이슈에서 사람이 확인한 뒤 고친다. 지우는 범위와 잠금 순서는 [탈퇴 정책](withdrawal.md)을 따른다.
+
+| 메서드·경로 | 누가 | 요청 → 응답 | 오류 | 동시성 | 근거 |
+|---|---|---|---|---|---|
+| `DELETE /me` | 로그인 | 본문 없음 → 204. 카카오 연결을 끊은 뒤 한 트랜잭션에서 모든 방에 나가기 규칙을 적용하고 개인 기록, 계정, 모든 세션을 지운다 | 401, 403 `FORBIDDEN`(CSRF), 카카오나 DB 처리가 실패하면 500 `INTERNAL_ERROR`이고 바뀐 것이 없다 | `app_user` → `trip`(id 순서) → `member` → `item` 순서로 잠근다. 두 번 보내면 늦은 쪽도 204 | #470, NT111~NT120 |
+| `GET /me/trips` (덧붙임) | 로그인 | 여행마다 `isHost` | | | #469 |
+| 경비 `members`, `purchaseExpense` (덧붙임) | 멤버 | `withdrawn`, `payerWithdrawn`. '탈퇴한 멤버 1' 같은 이름은 서버가 만들어 보낸다 | | | #469, NT114 |
+| `POST /trips`, `POST /invites/{token}/join`, `POST /feedback`, `GET /me` (덧붙임) | 로그인 | 세션은 있는데 계정이 없으면 401 | 401 `UNAUTHENTICATED` | | #467 |
 
 ### 처음 짐 고르기 (AI·T, 12/18 이후)
 
@@ -295,7 +308,7 @@ PRD '반드시 지킬 기준'과 conventions 8장의 머지 전 필수 테스트
 | 다음 방장·넘길 멤버가 방에 없음 | 400 | 그 멤버는 이 방에 없어요. 다시 골라 주세요. |
 | 자기 자신에게 방장 넘기기 | 400 | 다른 멤버를 골라 주세요. |
 | 자기 자신 내보내기 | 400 | 나를 내보낼 수는 없어요. 방 나가기를 써 주세요. |
-| 방장이 아닌 사람의 방장 넘기기·내보내기 | 403 | 방장만 할 수 있어요. |
+| 방장이 아닌 사람의 여행 정보 수정·방장 넘기기·내보내기 | 403 | 방장만 할 수 있어요. |
 | 남의 이름 고치기(방장 아님) | 403 | 다른 멤버 이름은 방장만 고칠 수 있어요. |
 | CSRF 토큰이 없거나 틀림 (바꾸는 요청 모두) | 403 | 페이지를 새로 고친 뒤 다시 시도해 주세요. |
 
@@ -303,4 +316,4 @@ PRD '반드시 지킬 기준'과 conventions 8장의 머지 전 필수 테스트
 
 방장 넘기기·나가기, 이름 수정·내보내기는 위 '방과 멤버'로 옮겼다.
 
-여행 정보 수정, 초대 링크 재발급, 자동 분배 미리보기·적용, 항공사 목록, 가방 닫기 전 확인, 현황 공유, 정산 공유
+초대 링크 재발급, 자동 분배 미리보기·적용, 항공사 목록, 가방 닫기 전 확인, 현황 공유, 정산 공유

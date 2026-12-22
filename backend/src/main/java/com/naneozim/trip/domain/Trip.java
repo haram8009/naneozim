@@ -85,6 +85,14 @@ public class Trip {
     this.hostMemberId = memberId;
   }
 
+  /** 여행 정보 수정(S1). 검사는 부르는 쪽이 한다. */
+  public void edit(String destination, Route route, LocalDate startDate, LocalDate endDate) {
+    this.destination = destination;
+    this.route = route;
+    this.startDate = startDate;
+    this.endDate = endDate;
+  }
+
   /** 마지막 멤버가 나가면 닫는다. 닫힌 방에는 방장이 없다(S22). */
   public void close() {
     this.hostMemberId = null;

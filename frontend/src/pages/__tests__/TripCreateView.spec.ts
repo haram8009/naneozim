@@ -272,6 +272,29 @@ describe('여행방 만들기', () => {
     expect(bodies[0]).toMatchObject({ startDate: '2026-12-05', endDate: '2026-12-05' })
   })
 
+  it('날짜를 고친 뒤 종료일을 고르기 전에는 다음으로 갈 수 없고, 바깥을 눌러도 달력이 남는다', async () => {
+    const { w } = await open()
+    await fill(w)
+    const calendar = w.get('button[aria-expanded]')
+    await vi.waitFor(() => expect(calendar.attributes('aria-expanded')).toBe('false'))
+    await calendar.trigger('click')
+    await w.get('button[aria-label^="12월 20일"]').trigger('click')
+    await w.get('h1').trigger('pointerdown')
+    expect(calendar.attributes('aria-expanded')).toBe('true')
+    expect(submit(w).attributes('disabled')).toBeDefined()
+    await w.get('button[aria-label^="12월 22일"]').trigger('click')
+    expect(submit(w).attributes('disabled')).toBeUndefined()
+  })
+
+  it('아직 날짜가 없으면 바깥을 눌러 달력을 닫는다', async () => {
+    const { w } = await open()
+    const calendar = w.get('button[aria-expanded]')
+    await calendar.trigger('click')
+    await w.get('button[aria-label^="12월 20일"]').trigger('click')
+    await w.get('h1').trigger('pointerdown')
+    expect(calendar.attributes('aria-expanded')).toBe('false')
+  })
+
   it('NT54 고른 출발일이 그사이 어제가 되면 이유를 보이고 보내지 않는다', async () => {
     const suggestions = captureSuggestions(() => HttpResponse.json(mockPackingSuggestion))
     const { w } = await open()

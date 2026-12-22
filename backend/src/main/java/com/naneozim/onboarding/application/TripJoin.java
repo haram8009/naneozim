@@ -2,6 +2,7 @@ package com.naneozim.onboarding.application;
 
 import com.naneozim.common.error.ApiException;
 import com.naneozim.common.error.ErrorCode;
+import com.naneozim.common.security.LoginAccounts;
 import com.naneozim.invite.application.InvitePreviews;
 import com.naneozim.item.application.DefaultItemList;
 import com.naneozim.member.domain.Member;
@@ -21,16 +22,19 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class TripJoin {
 
+  private final LoginAccounts accounts;
   private final InvitePreviews invites;
   private final TripRepository trips;
   private final MemberRepository members;
   private final DefaultItemList defaults;
 
   TripJoin(
+      LoginAccounts accounts,
       InvitePreviews invites,
       TripRepository trips,
       MemberRepository members,
       DefaultItemList defaults) {
+    this.accounts = accounts;
     this.invites = invites;
     this.trips = trips;
     this.members = members;
@@ -43,6 +47,8 @@ public class TripJoin {
 
   @Transactional
   public Joined join(long userId, String token, String rawName) {
+    // 다시 참여는 member를 새로 넣지 않아 FK 검사가 없다. 늘 여행방보다 먼저 잠근다
+    accounts.lock(userId);
     long tripId = invites.usableTripId(token);
     // 동시 참여가 서로의 커밋 전 멤버를 못 봐 7명이 되거나 이름이 겹치지 않게 잠근다
     Trip trip = trips.findForUpdate(tripId).orElseThrow();

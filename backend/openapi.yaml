@@ -125,6 +125,22 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
 
+    put:
+      tags: [Member]
+      operationId: updateTrip
+      description: |
+        방장이 여행 정보를 고친다(S1). 짐 목록은 그대로 둔다. 날짜 규칙은 만들 때와 같고, 이미 지난 출발일은 그대로 둘 때만 받는다.
+        `route`가 바뀌면 모두의 확정을 푼다. 목적지·`route`·출발 월이 바뀌면 방에 남긴 여행지 추천을 지운다.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/UpdateTripRequest' } } }
+      responses:
+        '204': { description: 고침 }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
   /trips/{tripId}/visits:
     parameters: [ { $ref: '#/components/parameters/TripId' } ]
     post:
@@ -692,6 +708,14 @@ components:
         betaCohort:
           description: 베타 집계용 실제·모의 분류(W2). 없으면 REAL. 만들 때만 정하고 조회 응답에는 없다
           allOf: [ { $ref: '#/components/schemas/BetaCohort' } ]
+    UpdateTripRequest:
+      type: object
+      required: [destination, route, startDate, endDate]
+      properties:
+        destination: { type: string, minLength: 1, maxLength: 20 }
+        route: { $ref: '#/components/schemas/Route' }
+        startDate: { type: string, format: date }
+        endDate: { type: string, format: date }
     InitialTripItems:
       type: object
       required: [catalogItemIds]

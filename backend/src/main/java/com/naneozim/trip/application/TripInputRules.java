@@ -24,11 +24,24 @@ public final class TripInputRules {
 
   /** 종료일이 출발일보다 앞서거나 출발일이 지났으면 400. */
   public static void dates(LocalDate startDate, LocalDate endDate) {
-    if (endDate.isBefore(startDate)) {
-      throw ApiException.withMessage(ErrorCode.INVALID_INPUT, "종료일은 출발일과 같거나 뒤여야 해요.");
-    }
+    order(startDate, endDate);
     if (startDate.isBefore(LocalDate.now(SEOUL))) {
       throw ApiException.withMessage(ErrorCode.INVALID_INPUT, "지난 날짜는 출발일로 고를 수 없어요.");
+    }
+  }
+
+  /** 고칠 때의 날짜 규칙. 만들 때와 같지만, 이미 출발한 여행은 출발일을 그대로 두면 다른 것을 고칠 수 있다. */
+  public static void editedDates(LocalDate current, LocalDate startDate, LocalDate endDate) {
+    if (startDate.equals(current)) {
+      order(startDate, endDate);
+    } else {
+      dates(startDate, endDate);
+    }
+  }
+
+  private static void order(LocalDate startDate, LocalDate endDate) {
+    if (endDate.isBefore(startDate)) {
+      throw ApiException.withMessage(ErrorCode.INVALID_INPUT, "종료일은 출발일과 같거나 뒤여야 해요.");
     }
   }
 

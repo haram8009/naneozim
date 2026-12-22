@@ -1,5 +1,5 @@
 # 백엔드 이미지(tech-stack 배포). 빌드: docker build -t naneozim-backend backend
-# 설정은 모두 환경 변수로 받는다(infra/.env.example): DB_URL·DB_USERNAME·DB_PASSWORD, KAKAO_CLIENT_ID·KAKAO_CLIENT_SECRET·KAKAO_REDIRECT_URI
+# 설정은 모두 환경 변수로 받는다(infra/.env.example): DB_URL·DB_USERNAME·DB_PASSWORD, KAKAO_CLIENT_ID·KAKAO_CLIENT_SECRET·KAKAO_REDIRECT_URI·KAKAO_ADMIN_KEY
 
 # 1) 빌드: 테스트는 CI(backend-ci)가 이미 돌렸으므로 jar만 만든다
 FROM eclipse-temurin:21-jdk-noble AS build

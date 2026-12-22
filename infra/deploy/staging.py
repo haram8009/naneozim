@@ -11,7 +11,7 @@ from urllib.parse import urlsplit
 
 PROJECT = "naneozim-staging"
 ALLOWED = {"PUBLIC_ORIGIN", "KAKAO_CLIENT_ID", "KAKAO_CLIENT_SECRET",
-           "DB_PASSWORD", "BACKEND_IMAGE", "FRONTEND_IMAGE"}
+           "KAKAO_ADMIN_KEY", "DB_PASSWORD", "BACKEND_IMAGE", "FRONTEND_IMAGE"}
 
 
 def require(condition, field):
@@ -88,7 +88,10 @@ def validate(prod, stage, directory):
             and api["KAKAO_REDIRECT_URI"] != other["KAKAO_REDIRECT_URI"]
             and api["KAKAO_CLIENT_ID"] != other["KAKAO_CLIENT_ID"]
             and (not api["KAKAO_CLIENT_SECRET"]
-                 or api["KAKAO_CLIENT_SECRET"] != other["KAKAO_CLIENT_SECRET"]), "Kakao")
+                 or api["KAKAO_CLIENT_SECRET"] != other["KAKAO_CLIENT_SECRET"])
+            # 운영 Compose가 이 이름을 받기 전 버전일 수 있어 없으면 빈 값으로 본다
+            and (not api.get("KAKAO_ADMIN_KEY")
+                 or api["KAKAO_ADMIN_KEY"] != other.get("KAKAO_ADMIN_KEY")), "Kakao")
     require(not api["OPENAI_API_KEY"] and not api["PACKING_MODEL"], "AI")
     tags = set()
     for service in ("backend", "frontend"):
