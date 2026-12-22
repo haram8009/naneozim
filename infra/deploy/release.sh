@@ -2,6 +2,7 @@
 set -Eeuo pipefail
 umask 077
 
+withdrawals="$(cd "$(dirname "$0")" && pwd)/withdrawals.py"
 cd "$1"
 root=$PWD
 # 운영 자동 배포가 검증 폴더의 Compose 기본값을 사용하지 않게 한다.
@@ -27,6 +28,8 @@ snapshot_files=(docker-compose.yml "$override" nginx/default.conf
 candidate=
 last_good=
 applying=0
+# 탈퇴한 계정 번호를 옮기지 못해 backend를 바꾸지 않았으면 1
+held=0
 
 copy_snapshot() {
   local from=$1 to=$2 path
@@ -76,8 +79,31 @@ wait_public() {
   return 1
 }
 
+# 새 컨테이너는 예전 로그를 지운다. backend를 멈춰 더 적히지 않게 한 뒤 탈퇴한 계정 번호를 파일로 옮긴다(#483).
+# 옮기지 못하면 같은 컨테이너를 다시 켠다.
+hold_backend() {
+  local running
+  # 켜 둔 채 먼저 해 본다. 여기서 실패하면 서비스는 멈추지 않는다
+  python3 "$withdrawals" "$state" || return
+  running=$(docker ps -q --filter "label=com.docker.compose.project=${COMPOSE_PROJECT_NAME:-naneozim}" \
+    --filter label=com.docker.compose.service=backend) || return
+  [[ -n "$running" ]] || return 0
+  # shellcheck disable=SC2086 # 컨테이너 ID 목록
+  if docker stop $running >/dev/null && python3 "$withdrawals" "$state"; then return 0; fi
+  # shellcheck disable=SC2086
+  docker start $running >/dev/null || true
+  # 다시 켠 backend의 주소가 바뀌었을 수 있다
+  docker compose exec -T nginx nginx -s reload || true
+  return 1
+}
+
 apply_snapshot() {
   local snapshot=$1 app=$2
+  if [[ "$app" == backend ]] && ! hold_backend; then
+    echo 'Unable to keep withdrawal records. The backend container was not replaced (infra/README.md)' >&2
+    held=1
+    return 1
+  fi
   copy_snapshot "$snapshot" "$root" &&
   if [[ "$app" == backend ]]; then
     # Compose may also contain a change to the frontend service definition.
@@ -178,7 +204,14 @@ docker pull "$image"
 printf '%s\n' "$service" > "$state/pending.next"
 mv -f -- "$state/pending.next" "$state/pending"
 applying=1
-apply_snapshot "$candidate" "$service"
+if ! apply_snapshot "$candidate" "$service"; then
+  (( held )) || exit 1
+  # 직전 릴리스가 그대로 있으므로 되돌리지 않고 공개 주소만 확인한다
+  applying=0
+  rm -- "$state/pending"
+  if wait_public; then echo 'NANEOZIM_ROLLBACK=verified'; else echo 'NANEOZIM_ROLLBACK=failed'; fi
+  exit 1
+fi
 
 previous=$last_good
 printf '%s\n' "${candidate##*/}" > "$state/last-good.next"

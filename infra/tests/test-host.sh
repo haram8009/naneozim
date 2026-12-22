@@ -164,4 +164,20 @@ grep -qx 'OnCalendar=\*-\*-\* \*:07/10:00' "$host/systemd/naneozim-monitor-dispa
   grep -qx 'disable -q --now naneozim-monitor-dispatch.timer' "$work/systemctl"
 )
 
+# 12. 매일 로그를 정리할 때 탈퇴한 계정 번호도 배포 사용자로 옮긴다. 배포 폴더의 파일을 root가 쓰지 않는다
+(
+  user=deployer home=/srv/deployer
+  ensure_dir() { :; }
+  systemctl() { :; }
+  put() { [[ "$1" -ef "$work/$(basename "$2")" ]] || cp "$1" "$work/$(basename "$2")"; echo "$2 $3 $4" >> "$work/installed"; }
+  install_log_prune
+  grep -qx '/usr/local/lib/naneozim-logs/withdrawals.py 644 root' "$work/installed" || exit 1
+  cmp -s "$host/../deploy/withdrawals.py" "$work/withdrawals.py" || exit 1
+  grep -qx 'User=deployer' "$work/naneozim-withdrawals.service" || exit 1
+  grep -qx 'ExecStart=/usr/bin/python3 /usr/local/lib/naneozim-logs/withdrawals.py /srv/deployer/naneozim/.deploy' \
+    "$work/naneozim-withdrawals.service" || exit 1
+  grep -qx 'Wants=naneozim-withdrawals.service' "$work/naneozim-log-prune.service" || exit 1
+  if grep -q '@DEPLOY' "$work/naneozim-withdrawals.service"; then exit 1; fi
+) || exit 1
+
 echo 'Host iptables rendering and merge, .env parsing, backup upload, monitor dispatch settings passed.'

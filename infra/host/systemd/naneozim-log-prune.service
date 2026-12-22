@@ -1,6 +1,8 @@
 [Unit]
 Description=Delete naneozim container logs older than 30 days
-After=snap.docker.dockerd.service docker.service
+After=snap.docker.dockerd.service docker.service naneozim-withdrawals.service
+# 로그가 용량 상한으로 밀려나기 전에 탈퇴한 계정 번호를 옮긴다(#483). 실패해도 로그는 정리한다
+Wants=naneozim-withdrawals.service
 
 [Service]
 Type=oneshot
