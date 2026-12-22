@@ -212,12 +212,15 @@ sudo systemctl start naneozim-log-prune.service && journalctl -u naneozim-log-pr
 docker compose logs --tail 20 nginx                            # 초대 주소가 ***로 보이는지
 ```
 
-AI 지표(모델 호출 건수·지연·토큰, 이름 매칭 상태)는 서버 안에서만 본다. backend의 8081은 Docker가 밖에 열지 않고 Nginx도 넘기지 않는다. 미터 이름은 [ai-packing.md 6장](../docs/plan/ai-packing.md#6-비용과-검증).
+AI 지표(모델 호출 건수·지연·토큰, 이름 매칭 상태, 처음 짐 고르기의 추천 출처)는 서버 안에서만 본다. backend의 8081은 Docker가 밖에 열지 않고 Nginx도 넘기지 않는다. 미터 이름은 [ai-packing.md 6장](../docs/plan/ai-packing.md#6-비용과-검증).
 
 ```bash
 docker compose exec backend curl -s localhost:8081/api/actuator/metrics/naneozim.ai.model.calls
 docker compose exec backend curl -s 'localhost:8081/api/actuator/metrics/naneozim.ai.model.tokens?tag=type:input'
+docker compose exec backend curl -s 'localhost:8081/api/actuator/metrics/naneozim.ai.packing.suggestions?tag=source:REVIEWED'
 ```
+
+앱 오류 기록(`docker compose logs backend`)의 미처리 예외 줄은 `version=<커밋 SHA>`와 예외 종류·스택 위치만 담고 예외 메시지는 담지 않는다.
 
 ## 로컬에서 확인
 

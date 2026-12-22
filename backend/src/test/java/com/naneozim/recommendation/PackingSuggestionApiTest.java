@@ -11,6 +11,7 @@ import com.naneozim.recommendation.infra.ModelFailure;
 import com.naneozim.support.FakeResponsesClient;
 import com.naneozim.support.IntegrationTest;
 import com.naneozim.support.Sessions;
+import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.servlet.http.Cookie;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -43,6 +44,7 @@ class PackingSuggestionApiTest {
   @Autowired MockMvc mvc;
   @Autowired JdbcTemplate jdbc;
   @Autowired FakeResponsesClient fake;
+  @Autowired MeterRegistry meters;
 
   @BeforeEach
   void setUp() {
@@ -224,6 +226,53 @@ class PackingSuggestionApiTest {
         .andExpect(jsonPath("$.status").value(status))
         .andExpect(jsonPath("$.items[*].name").value(Matchers.contains(DEFAULT_ONLY.toArray())))
         .andExpect(jsonPath("$.items[?(@.recommended == true)]").isEmpty());
+  }
+
+  @Test
+  void 응답마다_추천_출처를_센다() throws Exception {
+    Cookie session = login();
+    Map<String, Double> before = sources();
+
+    // 미리 만든 여행지(검토함) → 모델이 새로 만든 것 → 그 저장 결과(검토 전)
+    suggest(session, body("오키나와", "INTERNATIONAL", JUNE, JUNE.plusDays(1), null))
+        .andExpect(jsonPath("$.status").value("READY"));
+    fake.respondWith("{\"known\":true,\"destinationTags\":[],\"monthTags\":[\"MOSQUITO\"]}");
+    suggest(session, body("가상섬", "INTERNATIONAL", JUNE, JUNE.plusDays(1), null))
+        .andExpect(jsonPath("$.status").value("READY"));
+    suggest(session, body("가상섬", "INTERNATIONAL", JUNE, JUNE.plusDays(1), null))
+        .andExpect(jsonPath("$.status").value("READY"));
+    fake.respondWith("{\"known\":false,\"destinationTags\":[],\"monthTags\":[]}");
+    suggest(session, body("ㅁㄴㅇㄹ", "INTERNATIONAL", JUNE, JUNE.plusDays(1), null))
+        .andExpect(jsonPath("$.status").value("NONE"));
+    fake.failWith(ModelFailure.TIMEOUT);
+    suggest(session, body("오키나와", "DOMESTIC", JUNE, JUNE.plusDays(1), null))
+        .andExpect(jsonPath("$.status").value("FAILED"));
+
+    Map<String, Double> after = sources();
+    assertThat(after.keySet()).containsExactlyInAnyOrder(SOURCES.toArray(String[]::new));
+    for (String source : SOURCES) {
+      double expected = source.equals("OFF") ? 0 : 1;
+      assertThat(after.get(source) - before.get(source)).as(source).isEqualTo(expected);
+    }
+    assertThat(meters.find("naneozim.ai.packing.suggestions").meters())
+        .as("태그에는 출처만 있고 목적지·사용자는 없다")
+        .allSatisfy(
+            m ->
+                assertThat(m.getId().getTags())
+                    .extracting(io.micrometer.core.instrument.Tag::getKey)
+                    .containsExactly("source"));
+  }
+
+  private static final List<String> SOURCES =
+      List.of("REVIEWED", "CACHED", "GENERATED", "NONE", "FAILED", "OFF");
+
+  private Map<String, Double> sources() {
+    Map<String, Double> counts = new java.util.HashMap<>();
+    for (String source : SOURCES) {
+      counts.put(
+          source, meters.counter("naneozim.ai.packing.suggestions", "source", source).count());
+    }
+    return counts;
   }
 
   private ResultActions suggest(Cookie session, String body) throws Exception {

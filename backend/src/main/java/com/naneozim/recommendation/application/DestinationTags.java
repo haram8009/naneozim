@@ -5,6 +5,7 @@ import com.naneozim.recommendation.application.ModelResult.Success;
 import com.naneozim.recommendation.application.TagLookup.Failed;
 import com.naneozim.recommendation.application.TagLookup.None;
 import com.naneozim.recommendation.application.TagLookup.Off;
+import com.naneozim.recommendation.application.TagLookup.Origin;
 import com.naneozim.recommendation.application.TagLookup.Ready;
 import com.naneozim.recommendation.domain.DestinationProfile;
 import com.naneozim.recommendation.domain.DestinationProfileRepository;
@@ -74,7 +75,7 @@ public class DestinationTags {
           failure.reason() == ModelFailure.OFF ? new Off() : new Failed(failure.reason());
       case Success<TagAnswer> success ->
           success.value().isComplete()
-              ? found(store.saveGenerated(key, success.value()))
+              ? found(store.saveGenerated(key, success.value()), Origin.GENERATED)
               : new Failed(ModelFailure.PARSE_ERROR);
     };
   }
@@ -94,7 +95,7 @@ public class DestinationTags {
     }
     return profiles
         .findById(new DestinationProfile.Key(key, route, startMonth, TagPrompt.TAG_VERSION))
-        .map(DestinationTags::found);
+        .map(profile -> found(profile, storedOrigin(profile)));
   }
 
   /** 모델 답과 같은 여행지의 다른 달 행을 합친 저장할 값. */
@@ -118,8 +119,16 @@ public class DestinationTags {
     return new Merged(known, List.copyOf(tags));
   }
 
-  private static TagLookup found(DestinationProfile profile) {
+  private static TagLookup found(DestinationProfile profile, Origin origin) {
     // known=false면 태그가 없다(V10 destination_profile_known_ck)
-    return profile.getTags().isEmpty() ? new None() : new Ready(profile.getTags());
+    return profile.getTags().isEmpty() ? new None() : new Ready(profile.getTags(), origin);
+  }
+
+  /** 저장된 행은 미리 만들었거나 검토했으면 REVIEWED, 모델이 만든 채 두었으면 CACHED. */
+  private static Origin storedOrigin(DestinationProfile profile) {
+    return profile.getSource() == DestinationProfile.Source.SEEDED
+            || profile.getReviewedAt() != null
+        ? Origin.REVIEWED
+        : Origin.CACHED;
   }
 }
