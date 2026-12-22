@@ -29,4 +29,9 @@ public class FakeKakaoClient implements KakaoClient {
       throw new KakaoLoginException("가짜 카카오 실패: " + code, e);
     }
   }
+
+  @Override
+  public void unlink(long kakaoUserId) {
+    // 끊을 실제 연결이 없다
+  }
 }
