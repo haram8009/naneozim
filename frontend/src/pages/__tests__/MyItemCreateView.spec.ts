@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia } from 'pinia'
 import { createMemoryHistory } from 'vue-router'
@@ -7,7 +7,6 @@ import App from '@/App.vue'
 import type { components } from '@/api/schema'
 import { createAppRouter } from '@/router'
 import { PREVIEW_DELAY_MS } from '@/composables/useCarriagePreview'
-import { CONSENT_KEY } from '@/composables/useCatalogSuggestion'
 import { mockCarriagePreview, mockCatalogSuggestion, mockMyItems } from '@/mocks/handlers'
 import { server } from '@/mocks/server'
 import { setStepper, stepperValue } from '@/__tests__/stepper'
@@ -439,28 +438,13 @@ async function press(w: VueWrapper, text: string) {
 const dialog = (w: VueWrapper) => w.find('[role="dialog"]')
 
 describe('내 짐 추가 · 이름 확인', () => {
-  beforeEach(() => localStorage.clear())
-
-  it('NT105 처음 찾을 때 외부 처리 안내를 열고 안 할래요는 요청하지 않는다', async () => {
-    const sent = captureSuggest()
-    const { wrapper } = await open()
-    await unmatched(wrapper, '배터리')
-    await press(wrapper, '비슷한 품목 찾기')
-    expect(dialog(wrapper).text()).toContain('비슷한 품목을 AI로 찾아볼까요?')
-    await press(wrapper, '안 할래요')
-    expect(dialog(wrapper).exists()).toBe(false)
-    expect(document.activeElement?.textContent?.trim()).toBe('비슷한 품목 찾기')
-    expect(sent).toHaveLength(0)
-  })
-
-  it('NT105 찾아보기로 동의하면 후보를 보이고, 고르면 그 품목으로 위탁 금지를 보이되 이름은 그대로 둔다', async () => {
+  it('NT105 찾기를 누르면 바로 후보를 보이고, 고르면 그 품목으로 위탁 금지를 보이되 이름은 그대로 둔다', async () => {
     const sent = captureSuggest()
     const queries = capturePreview()
     const bodies = capturePost()
     const { wrapper } = await open()
     await unmatched(wrapper, '배터리')
     await press(wrapper, '비슷한 품목 찾기')
-    await press(wrapper, '찾아보기')
     expect(sent).toEqual([{ name: '배터리', externalProcessing: true }])
     expect(dialog(wrapper).get('h2').text()).toBe('어떤 배터리인가요?')
     await press(wrapper, '이 품목으로 확인')
@@ -485,7 +469,6 @@ describe('내 짐 추가 · 이름 확인', () => {
     const { wrapper } = await open()
     await unmatched(wrapper, '배터리')
     await press(wrapper, '비슷한 품목 찾기')
-    await press(wrapper, '찾아보기')
     await press(wrapper, '이 품목으로 확인')
     await vi.waitFor(() => expect(wrapper.text()).toContain('보조배터리로 확인했어요'))
     await press(wrapper, '바꾸기')
@@ -500,8 +483,7 @@ describe('내 짐 추가 · 이름 확인', () => {
     expect(wrapper.text()).not.toContain('확인 필요')
   })
 
-  it('NT105 동의를 기억해 안내 없이 찾고, 숫자가 있는 이름은 이름 바꾸기를 묻지 않는다', async () => {
-    localStorage.setItem(CONSENT_KEY, '1')
+  it('NT105 숫자가 있는 이름은 이름 바꾸기를 묻지 않는다', async () => {
     const sent = captureSuggest()
     const { wrapper } = await open()
     await unmatched(wrapper, '샤오미 배터리 20000mAh')
@@ -517,7 +499,6 @@ describe('내 짐 추가 · 이름 확인', () => {
   it.each([['NONE'], ['FAILED']] as const)(
     'NT106 %s면 후보 없음을 보이고 그대로 두기로 확인 필요로 돌아간다',
     async (status) => {
-      localStorage.setItem(CONSENT_KEY, '1')
       captureSuggest({ status, candidates: [], keepsDetail: false })
       const bodies = capturePost()
       const { wrapper } = await open()
@@ -533,7 +514,6 @@ describe('내 짐 추가 · 이름 확인', () => {
   )
 
   it('고른 뒤 바꾸기에서 잘 모르겠어요로 확인하면 고른 품목을 잊고 후보 없음을 보인다', async () => {
-    localStorage.setItem(CONSENT_KEY, '1')
     captureSuggest()
     const { wrapper } = await open()
     await unmatched(wrapper, '배터리')
@@ -550,7 +530,6 @@ describe('내 짐 추가 · 이름 확인', () => {
   })
 
   it('잘 모르겠어요로 확인하면 후보 없음을 보인다', async () => {
-    localStorage.setItem(CONSENT_KEY, '1')
     captureSuggest()
     const { wrapper } = await open()
     await unmatched(wrapper, '배터리')
@@ -565,11 +544,6 @@ describe('내 짐 추가 · 이름 확인', () => {
     const { wrapper } = await open()
     await unmatched(wrapper, '배터리')
     await press(wrapper, '비슷한 품목 찾기')
-    expect(dialog(wrapper).text()).toContain('비슷한 품목을 AI로 찾아볼까요?')
-    expect(wrapper.get('main').find('[role="dialog"]').exists()).toBe(false)
-    expect(wrapper.get('main').attributes('inert')).toBeDefined()
-    expect(wrapper.get('header').attributes('inert')).toBeDefined()
-    await press(wrapper, '찾아보기')
     expect(dialog(wrapper).text()).toContain('이 품목으로 확인')
     expect(wrapper.get('main').find('[role="dialog"]').exists()).toBe(false)
     expect(wrapper.get('main').attributes('inert')).toBeDefined()
@@ -593,7 +567,6 @@ describe('내 짐 추가 · 이름 확인', () => {
   })
 
   it('바꾸기로 다시 연 후보 시트는 전에 고른 후보를 골라 둔다', async () => {
-    localStorage.setItem(CONSENT_KEY, '1')
     captureSuggest({
       status: 'READY',
       candidates: [
@@ -614,7 +587,6 @@ describe('내 짐 추가 · 이름 확인', () => {
   })
 
   it('기능이 꺼져 있으면 찾기 링크를 숨기고 확인 필요만 둔다', async () => {
-    localStorage.setItem(CONSENT_KEY, '1')
     captureSuggest({ status: 'OFF', candidates: [], keepsDetail: false })
     const { wrapper } = await open()
     await unmatched(wrapper, '배터리')
@@ -624,7 +596,6 @@ describe('내 짐 추가 · 이름 확인', () => {
   })
 
   it('기능이 꺼져 찾기 링크가 사라지면 포커스를 이름 확인 자리로 옮긴다', async () => {
-    localStorage.setItem(CONSENT_KEY, '1')
     captureSuggest({ status: 'OFF', candidates: [], keepsDetail: false })
     const { wrapper } = await open()
     await unmatched(wrapper, '배터리')
@@ -638,7 +609,6 @@ describe('내 짐 추가 · 이름 확인', () => {
   })
 
   it('찾는 동안 다른 칸으로 옮겼으면 기능이 꺼져도 포커스를 빼앗지 않는다', async () => {
-    localStorage.setItem(CONSENT_KEY, '1')
     let answer: () => void = () => {}
     server.use(
       http.post('*/api/trips/:tripId/catalog-suggestions', async () => {
@@ -663,7 +633,6 @@ describe('내 짐 추가 · 이름 확인', () => {
   })
 
   it('기능이 꺼진 뒤 이름을 고쳐도 찾기 링크를 다시 보이지 않는다', async () => {
-    localStorage.setItem(CONSENT_KEY, '1')
     const sent = captureSuggest({ status: 'OFF', candidates: [], keepsDetail: false })
     const { wrapper } = await open()
     await unmatched(wrapper, '배터리')
