@@ -30,7 +30,7 @@ flowchart TD
 | 담당 | 요청 | 입력 → 결과 |
 |---|---|---|
 | S23 | GET, PATCH /me/ai-preferences | PATCH는 channel(TEXT 또는 PHOTO), enabled, noticeVersion 정수 → textEnabled, photoAcknowledged, noticeVersion {text, photo}. 미선택은 null, 거절은 false, 허용은 true. 사진 전송에는 건별 확인도 필요하다 |
-| S24 | GET /catalog/items, POST T/item-analyses | 검색 q 또는 rows(name, clientRowId, location?, quantity) → row별 catalogItemId?, candidates, unitWeightG?, weightSource, conditions[], availability(쓸 수 없으면 OpenAPI `AiUnavailableReason`과 같은 값). 여행이 없는 관리 화면은 사전 검색만 수행한다. 사전 검색의 응답은 [api.md](../api.md#품목-사전-검색-s24) |
+| S24 | GET /catalog/items, POST T/item-analyses | 검색 q 또는 rows(clientRowId, name, quantity, excludeItemId?) → row별 status, catalogItem?, candidates, unitWeightG?, weightSource, availability, unavailableReason?(OpenAPI `AiUnavailableReason`). conditions[]는 S25에서 더한다. 여행이 없는 관리 화면은 사전 검색만 수행한다. 응답은 [사전 검색](../api.md#품목-사전-검색-s24)과 [자동 분석](../api.md#짐-자동-분석-s24) |
 | S25 | POST T/item-validations | 입력 행과 편집 대상 itemId? → findings[], allowedLocations, requiredFields, ruleVersion. 미리보기 결과는 저장 권한이 아니다 |
 | S25·26 | 기존 POST T/items, PATCH T/items/{itemId}, GET T/me/carriage-preview, POST T/me/confirmation 확장 | 이름·수량·위치·무게·조건·선택 품목·버전 → 저장 결과와 최신 판정. 확정에는 확인한 경고 및 버전을 보낸다 |
 | S27 | GET, POST T/me/item-recommendations | 후보 조회 또는 후보별 SAVE/LATER/EXCLUDE/DISMISS → 최신 처리 결과. 무시와 보류를 구분한다 |
@@ -63,7 +63,7 @@ flowchart TD
 ~~~
 
 - 200 일괄 결과는 CHECKED, ALREADY_CHECKED, CREATED, HELD, REJECTED, FAILED를 구분한다. 등록 성공과 조건 미해결은 서로 다른 축이다. 실패 행 재시도에서는 성공 행을 다시 보내지 않는다.
-- 요청 전체의 인증·권한·방 상태를 먼저 검사한다. 기존 오류 포맷으로 401/403/404, 단건 버전 충돌 409와 최신 값, 파일 크기 413·형식 415, 외부 호출 한도 429로 구분한다. AI OFF·거절·한도·시간 초과는 직접 입력 가능하다는 상태를 UI에 전달한다. 내부 판정 자체가 실패하면 허용으로 추정하지 않는다.
+- 요청 전체의 인증·권한·방 상태를 먼저 검사한다. 기존 오류 포맷으로 401/403/404, 단건 버전 충돌 409와 최신 값, 파일 크기 413·형식 415, 외부 호출 한도 429로 구분한다. S24 자동 분석은 429 대신 200과 줄마다 상태로 알린다. AI OFF·거절·한도·시간 초과는 직접 입력 가능하다는 상태를 UI에 전달한다. 내부 판정 자체가 실패하면 허용으로 추정하지 않는다.
 - 서버는 사용자·여행·동작·requestId·clientRowId를 고유하게 관리한다. 같은 키에 다른 본문은 충돌, 같은 본문은 이전 결과를 반환한다. 실패 재시도와 명시적인 새 등록을 구분한다. 사용자·여행에 묶인 짧은 수명의 분석 식별자만 사용하고 사진과 전체 모델 응답은 저장하지 않는다.
 - 일괄 반영은 방 접근과 변경을 직렬화한 뒤 행별 저장점으로 실패를 분리한다. 최신 권한 상실이면 전체 중단한다. 운반자별 잠금 순서를 고정하고 같은 요청에서 앞서 저장한 행도 합산한다. 확정 해제·이력 갱신은 성공 행과 같은 트랜잭션이다. 외부 AI 호출 중 DB 잠금을 유지하지 않는다. 동시 생성으로 후보가 달라지면 재대조 후 확인이 필요한 행을 보류한다.
 
@@ -73,7 +73,7 @@ flowchart TD
 |---|---|
 | item / required_item_state | 기존 quantity·weight_g·location·checked·version 유지. weight_source, registration_source, 조건 입력과 검증 시점·규칙 버전을 추가한다. 필수 짐은 멤버별 값을 격리한다. CABIN, CHECKED, ON_BODY와 null 유지. 별도 준비 수량 없음 |
 | catalog_item / catalog_alias / carriage_rule | 기존 #267의 검토 상태와 위치·노선·한도·출처를 재사용한다. 조건 정의와 유효 기간·검토일·버전을 확장한다. 한 규칙의 적용 기간 중복을 검사한다 |
-| 분석 캐시 | 기존 catalog_suggestion은 후보 ID만 저장한다. 일반 품목으로 검토된 키·모델·지시문·사전 버전별 추정치를 별도 관리한다. 개인 이름은 공통 캐시에서 제외한다. 판정은 캐시하지 않는다 |
+| 분석 캐시 | 기존 catalog_suggestion은 후보 ID만 저장한다. 일반 품목으로 검토된 키·모델·지시문·사전 버전별 추정치를 별도 관리한다. 개인 이름은 공통 캐시에서 제외한다. 검토한 키를 정하는 방법이 없는 동안 S24의 결과는 계정별로 서버 메모리에 1시간만 둔다. 판정은 캐시하지 않는다 |
 | 추천 집계 | 서버에 저장된 여행방 분류로 실제 방만 집계한다. 모의 방은 반복·종료 추천과 노출·완료 이력 생성에서 제외한다. userId, tripId, identityKey 유일. 표준 ID 우선, 없으면 사용자 범위의 정규화 이름. 등록 출처와 유효 행 존재를 분리해 마지막 삭제·이름 변경·재연결 시 이전 키와 새 키를 다시 계산한다. 같은 여행 중복 병합은 집계에만 적용한다 |
 | 저장 목록과 제외 | 계정·키 유일. 가장 늦은 등록 시각과 동률 시 큰 행 ID를 기본값으로 복사한다. 수량·위치·무게·추가 정보만 재사용하고 체크·판정은 버린다. 저장 삭제와 자동 제외를 원자 처리한다 |
 | 노출·종료 처리 | 계정·방·키별 즉시 노출/무시/보류, 계정·방별 종료 처리 유일. 경합 시 조건부 기록으로 한 번 표시한다. 종료 처리 실패는 재시도 가능하게 한다 |

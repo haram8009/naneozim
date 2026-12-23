@@ -235,6 +235,7 @@ Spring Session JDBC의 기본 테이블(`spring_session`, `spring_session_attrib
 | 항공사 선택 (S18) | `airline` 테이블, `member_baggage.airline_id` |
 | 액체 용량 판정 (S10) | 짐에 `volume_ml`, `carriage_rule`에 용량 한도 |
 | 숙소 유형별 목록 (S5) | `trip.lodging_type` 채우기 |
+| 반복 추천 (S27) | `item_recommendation`은 멤버·품목마다 한 번 노출하고 같은 요청을 batch로 묶는다. `favorite_item`과 `recommendation_exclusion`은 계정·품목마다 유일하다. 세 표 모두 계정 삭제 시 함께 지운다. |
 | 개인 짐 등록 경로 (S27) | `item.registration_source`는 직접 입력 DIRECT, 여행지 추천 SUGGESTED, 기본 짐 직접 선택 DEFAULT_DIRECT, 자동 선택 DEFAULT_AUTO, 사진 신규 PHOTO, 저장 목록 FAVORITE를 구분한다. 기존 행은 NULL이다. |
 | 여행지 맞춤 초기 짐 (AI·T) | `member.initial_items_chosen_at`(처음 개인 짐을 고른 시각, 기존 멤버는 참여 시각으로 채움), `trip_recommendation`·`destination_profile`·`tag_item`([AI 짐 추천 설계](ai-packing.md#7-여행지-맞춤-초기-짐-추천) 7장) |
 | 이름 매칭 (AI·N) | `catalog_suggestion`: 이름별 후보 저장. 키는 (`name_key` 민감정보를 지우고 정규화한 이름, `catalog_version` 보낸 품목 목록(번호·표준명)의 지문, `prompt_version`), 값은 `catalog_item_ids BIGINT[]`(1~3개. 예전에 저장된 빈 배열은 읽지 않는다)와 `created_at`. 후보가 있는 결과만 저장하고, 품목을 더하거나 빼거나 이름을 바꾸거나 지시문이 바뀌면 키가 달라져 예전 행은 읽지 않는다 |

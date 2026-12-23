@@ -9,6 +9,7 @@ import static org.springframework.test.web.client.match.MockRestRequestMatchers.
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
+import com.naneozim.recommendation.application.Attempt;
 import com.naneozim.recommendation.infra.ResponsesOutcome.Completed;
 import com.naneozim.recommendation.infra.ResponsesOutcome.Failed;
 import com.naneozim.recommendation.infra.ResponsesOutcome.Usage;
@@ -18,6 +19,8 @@ import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.http.HttpMethod;
@@ -189,6 +192,13 @@ class OpenAiResponsesClientTest {
 
     assertThat(failureOf(outcome)).isEqualTo(ModelFailure.TIMEOUT);
     assertThat(elapsedMs).isLessThan(1_500);
+  }
+
+  // 읽기 제한이 호출의 시간 제한보다 짧으면 일괄(15초)과 사진(20초)이 먼저 끊긴다
+  @ParameterizedTest
+  @EnumSource(Attempt.class)
+  void 연결의_읽기_제한은_호출의_시간_제한보다_짧지_않다(Attempt attempt) {
+    assertThat(OpenAiResponsesClient.MAX_WAIT).isGreaterThanOrEqualTo(attempt.timeout());
   }
 
   @Test
