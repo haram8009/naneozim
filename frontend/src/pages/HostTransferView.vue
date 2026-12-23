@@ -55,13 +55,6 @@ async function cancel() {
 }
 const sending = ref(false)
 
-// 다른 방의 넘기기로 바로 옮기면 이 화면이 다시 쓰인다. 앞 방에서 고른 멤버와 열린 시트를 남기지 않는다.
-watch(tripId, () => {
-  picked.value = null
-  confirming.value = false
-  sending.value = false
-})
-
 async function transfer() {
   const next = target.value
   if (!next) return
@@ -77,11 +70,10 @@ async function transfer() {
       }),
     )
   } catch (error) {
-    if (stayed()) {
-      sending.value = false
-      confirming.value = false
-    }
-    if (!(error instanceof ApiError) || !BACK_ON.has(error.code)) return handleError(error)
+    sending.value = false
+    confirming.value = false
+    if (!(error instanceof ApiError) || !BACK_ON.has(error.code))
+      return handleError(error, stayed())
     toast.show(error.message)
     if (stayed()) void router.replace(info.value)
     return
