@@ -12,7 +12,7 @@ import PageHeader from '@/components/molecules/page-header/PageHeader.vue'
 import MemberManageSection from '@/components/organisms/member-manage-section/MemberManageSection.vue'
 import { useReturnFocus } from '@/composables/useReturnFocus'
 import { useTripHome } from '@/composables/useTripHome'
-import { formatTripPeriod } from '@/utils/format'
+import { formatTripPeriod, tripTitle } from '@/utils/format'
 
 /**
  * 방 정보(Figma 방장 1399:7814, 멤버 1399:7864, #417). 홈의 방 카드로 연다(#626).
@@ -40,7 +40,7 @@ useReturnFocus(useTemplateRef<{ $el: HTMLElement }>('pencil'), edit.value)
       <section :inert="covered">
         <div class="flex items-center gap-2 pr-2.5 pl-5">
           <h2 class="min-w-0 flex-1 py-2.5 text-26 font-bold break-keep wrap-break-word text-ink">
-            {{ home.trip.destination }} 여행
+            {{ tripTitle(home.trip) }}
           </h2>
           <RouterLink
             v-if="home.me.isHost"
@@ -57,7 +57,12 @@ useReturnFocus(useTemplateRef<{ $el: HTMLElement }>('pencil'), edit.value)
           alt=""
           class="h-56 w-full object-cover"
         />
-        <MenuRow :icon="pinIcon">{{ home.trip.route === 'DOMESTIC' ? '국내' : '국제' }}</MenuRow>
+        <MenuRow :icon="pinIcon"
+          ><span class="wrap-anywhere"
+            >{{ home.trip.destination }} ·
+            {{ home.trip.route === 'DOMESTIC' ? '국내' : '국제' }}</span
+          ></MenuRow
+        >
         <MenuRow :icon="calendarIcon">
           {{ formatTripPeriod(home.trip.startDate, home.trip.endDate) }}
         </MenuRow>

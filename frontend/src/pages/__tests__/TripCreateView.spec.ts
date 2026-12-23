@@ -96,7 +96,8 @@ async function pickDates(w: VueWrapper, ...labels: string[]) {
 }
 
 async function fill(w: VueWrapper) {
-  await input(w, '어디로 가나요?').setValue('  도쿄 ')
+  await input(w, '여행명').setValue('  졸업 여행 ')
+  await input(w, '여행지').setValue('  도쿄 ')
   await radio(w, '국제').setValue(true)
   await pickDates(w, '12월 3일 목요일, 오늘', '12월 6일 일요일')
   await input(w, '여행방에서 쓸 내 이름').setValue(' 시온')
@@ -182,7 +183,7 @@ describe('여행방 만들기', () => {
     const { w } = await open()
     expect(w.get('h1').text()).toBe('새 여행방')
     expect(w.find('a[aria-label="뒤로"]').exists()).toBe(false)
-    expect(input(w, '어디로 가나요?').element.value).toBe('')
+    expect(input(w, '여행지').element.value).toBe('')
     expect(radio(w, '국내').element.checked || radio(w, '국제').element.checked).toBe(false)
     expect(w.text()).toContain('0/10')
     expect(submit(w).attributes('disabled')).toBeDefined()
@@ -233,6 +234,7 @@ describe('여행방 만들기', () => {
         route: 'INTERNATIONAL',
         startDate: '2026-12-03',
         endDate: '2026-12-06',
+        tripName: '졸업 여행',
         hostName: '시온',
         coverId: 1,
         initialItems: { catalogItemIds: DEFAULT_IDS },
@@ -241,7 +243,7 @@ describe('여행방 만들기', () => {
     await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/trips/newTrip_0007'))
   })
 
-  it.each(['어디로 가나요?', '여행방에서 쓸 내 이름'])(
+  it.each(['여행명', '여행지', '여행방에서 쓸 내 이름'])(
     'NT02 %s 칸이 비거나 공백뿐이면 다음으로 갈 수 없다',
     async (label) => {
       const { w } = await open()
@@ -253,7 +255,8 @@ describe('여행방 만들기', () => {
 
   it('NT02 국내·국제나 날짜를 고르지 않으면 다음으로 갈 수 없다', async () => {
     const { w } = await open()
-    await input(w, '어디로 가나요?').setValue('제주')
+    await input(w, '여행명').setValue('당일치기')
+    await input(w, '여행지').setValue('제주')
     await input(w, '여행방에서 쓸 내 이름').setValue('시온')
     expect(submit(w).attributes('disabled')).toBeDefined()
     await radio(w, '국내').setValue(true)
@@ -263,7 +266,8 @@ describe('여행방 만들기', () => {
   it('NT03 출발일과 종료일이 같은 당일치기도 만든다', async () => {
     const bodies = capturePost()
     const { w } = await open()
-    await input(w, '어디로 가나요?').setValue('제주')
+    await input(w, '여행명').setValue('당일치기')
+    await input(w, '여행지').setValue('제주')
     await radio(w, '국내').setValue(true)
     await pickDates(w, '12월 5일 토요일', '12월 5일 토요일')
     await input(w, '여행방에서 쓸 내 이름').setValue('시온')
@@ -341,7 +345,7 @@ describe('여행방 만들기', () => {
     await submit(w).trigger('click')
     await vi.waitFor(() => expect(w.get('[role="status"]').text()).toBe('입력을 확인해 주세요.'))
     expect(router.currentRoute.value.fullPath).toBe('/trips/new')
-    expect(input(w, '어디로 가나요?').element.value).toBe('  도쿄 ')
+    expect(input(w, '여행지').element.value).toBe('  도쿄 ')
   })
 
   it.each([
@@ -360,7 +364,7 @@ describe('여행방 만들기', () => {
 
       const { router, w } = await open(path)
       expect(router.currentRoute.value.fullPath).toBe('/trips/new')
-      expect(input(w, '어디로 가나요?').element.value).toBe('  도쿄 ')
+      expect(input(w, '여행지').element.value).toBe('  도쿄 ')
       expect(radio(w, '국제').element.checked).toBe(true)
       expect(input(w, '여행방에서 쓸 내 이름').element.value).toBe(' 시온')
       expect(w.get('button[aria-expanded]').text()).toContain('12/3')
@@ -388,12 +392,13 @@ describe('여행방 만들기', () => {
         route: 'INTERNATIONAL',
         startDate: '2026-12-03',
         endDate: '2026-12-06',
+        tripName: '졸업 여행',
         hostName: '시온',
         initialItems: { catalogItemIds: DEFAULT_IDS },
       },
     ])
     await router.push('/trips/new')
-    expect(input(w, '어디로 가나요?').element.value).toBe('')
+    expect(input(w, '여행지').element.value).toBe('')
     expect(submit(w).attributes('disabled')).toBeDefined()
     expect(window.sessionStorage.getItem(DRAFT_KEY)).toBeNull()
   })
@@ -416,7 +421,7 @@ describe('여행방 만들기', () => {
 
     const { w: reloaded } = await open()
     expect(input(reloaded, '여행방에서 쓸 내 이름').element.value).toBe('하람')
-    expect(input(reloaded, '어디로 가나요?').element.value).toBe('  도쿄 ')
+    expect(input(reloaded, '여행지').element.value).toBe('  도쿄 ')
   })
 
   it('NT80 로그인 중 자정이 지나면 날짜를 복원하고 출발일 수정을 기다린다', async () => {
@@ -443,6 +448,7 @@ describe('여행방 만들기', () => {
     await confirm(w).trigger('click')
     await vi.waitFor(() => expect(goToLogin).toHaveBeenCalledWith('/trips/new'))
     expect(JSON.parse(window.sessionStorage.getItem(DRAFT_KEY)!)).toMatchObject({
+      tripName: '  졸업 여행 ',
       destination: '  도쿄 ',
       hostName: ' 시온',
       coverId: 20,
@@ -635,7 +641,7 @@ describe('여행방 만들기 · 처음 짐 고르기', () => {
     await toPicker(w)
     await w.get('button[aria-label="뒤로"]').trigger('click')
     await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/trips/new'))
-    expect(input(w, '어디로 가나요?').element.value).toBe('  도쿄 ')
+    expect(input(w, '여행지').element.value).toBe('  도쿄 ')
     expect(submit(w).attributes('disabled')).toBeUndefined()
   })
   it.each([
@@ -819,7 +825,7 @@ describe('여행방 만들기 · 모의 시작 경로 (#339)', () => {
     server.use(http.get('*/api/me', loginRequired))
     const { router, w: back } = await open('/?loginError')
     await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('trip-create'))
-    expect(input(back, '어디로 가나요?').element.value).toBe('  도쿄 ')
+    expect(input(back, '여행지').element.value).toBe('  도쿄 ')
 
     captureSuggestions(() => HttpResponse.json(mockPackingSuggestion))
     const bodies = capturePost()

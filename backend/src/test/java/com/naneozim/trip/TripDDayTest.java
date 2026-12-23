@@ -14,6 +14,7 @@ class TripDDayTest {
 
   private final Trip trip =
       new Trip(
+          "졸업 여행",
           "오사카",
           Route.INTERNATIONAL,
           LocalDate.of(2026, 12, 20),
@@ -40,6 +41,7 @@ class TripDDayTest {
         .isThrownBy(
             () ->
                 new Trip(
+                    "졸업 여행",
                     "오사카",
                     Route.INTERNATIONAL,
                     LocalDate.of(2026, 12, 20),

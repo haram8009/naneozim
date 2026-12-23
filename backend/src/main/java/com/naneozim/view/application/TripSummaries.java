@@ -20,6 +20,7 @@ final class TripSummaries {
   static TripSummary of(Trip trip, LocalDate today) {
     return new TripSummary(
         trip.getPublicId(),
+        trip.getTripName(),
         trip.getDestination(),
         trip.getCoverId(),
         trip.getRoute(),

@@ -11,6 +11,17 @@ class UpdateTripRequestTest {
   private final JsonMapper mapper = JsonMapper.builder().build();
 
   @Test
+  void 여행명을_생략할_수_있지만_null로_지울_수는_없다() {
+    assertThat(mapper.readValue("{}", CreateTripRequest.class).tripName()).isNull();
+    assertThat(mapper.readValue("{}", UpdateTripRequest.class).tripName()).isNull();
+    String body = "{\"tripName\":null}";
+    assertThatThrownBy(() -> mapper.readValue(body, CreateTripRequest.class))
+        .isInstanceOf(MismatchedInputException.class);
+    assertThatThrownBy(() -> mapper.readValue(body, UpdateTripRequest.class))
+        .isInstanceOf(MismatchedInputException.class);
+  }
+
+  @Test
   void 이미지_단독_요청은_허용하고_나머지_여행_정보가_불완전하면_거절한다() {
     assertThat(
             mapper.readValue("{\"coverId\":null}", UpdateTripRequest.class).isCompleteOrCoverOnly())

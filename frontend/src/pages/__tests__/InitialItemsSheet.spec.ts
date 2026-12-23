@@ -6,7 +6,12 @@ import { delay, http, HttpResponse } from 'msw'
 import App from '@/App.vue'
 import type { components } from '@/api/schema'
 import { createAppRouter } from '@/router'
-import { mockInitialItems, mockMyItems, mockSavedCandidate as candidate } from '@/mocks/handlers'
+import {
+  mockTripHome,
+  mockInitialItems,
+  mockMyItems,
+  mockSavedCandidate as candidate,
+} from '@/mocks/handlers'
 import { server } from '@/mocks/server'
 import { goToLogin } from '@/router/goToLogin'
 import * as events from '@/utils/betaEvents'
@@ -544,9 +549,17 @@ describe('참여 직후 개인 짐 시트', () => {
   it('방을 만든 직후 홈에서 방장에게도 시트를 띄운다', async () => {
     serve()
     const { router, w } = await mountApp()
+    const home = mockTripHome('tokyoTrip_42')
+    const tripName = '졸업 여행'
+    server.use(
+      http.get('*/api/trips/:tripId', () =>
+        HttpResponse.json({ ...home, trip: { ...home.trip, tripName } }),
+      ),
+    )
     window.sessionStorage.setItem(
       'naneozim:trip-create-draft',
       JSON.stringify({
+        tripName,
         destination: '도쿄',
         route: 'INTERNATIONAL',
         startDate: '2099-06-10',
@@ -564,7 +577,8 @@ describe('참여 직후 개인 짐 시트', () => {
     await button(w, '선택한 짐으로 설정')!.trigger('click')
     await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/trips/tokyoTrip_42'))
     await vi.waitFor(() => expect(sheet(w).exists()).toBe(true))
-    expect(sheet(w).text()).toContain('내 짐은 무엇을 챙길까요?')
+    expect(w.text()).toContain('졸업 여행')
+    expect(sheet(w).text()).toContain('도쿄라서 챙기면 좋은 짐')
   })
   it('홈에서 한 번 물은 뒤에는 같은 기록으로 돌아오거나 새로 고쳐도 다시 묻지 않는다', async () => {
     const { calls, router, w } = await openSheetAtHome()
