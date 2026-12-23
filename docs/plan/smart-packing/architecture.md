@@ -30,7 +30,7 @@ flowchart TD
 | 담당 | 요청 | 입력 → 결과 |
 |---|---|---|
 | S23 | GET, PATCH /me/ai-preferences | PATCH는 channel(TEXT 또는 PHOTO), enabled, noticeVersion 정수 → textEnabled, photoAcknowledged, noticeVersion {text, photo}. 미선택은 null, 거절은 false, 허용은 true. 사진 전송에는 건별 확인도 필요하다 |
-| S24 | GET /catalog/items, POST T/item-analyses | 검색 q 또는 rows(name, clientRowId, location?, quantity) → row별 catalogItemId?, candidates, unitWeightG?, weightSource, conditions[], availability. 여행이 없는 관리 화면은 사전 검색만 수행한다 |
+| S24 | GET /catalog/items, POST T/item-analyses | 검색 q 또는 rows(name, clientRowId, location?, quantity) → row별 catalogItemId?, candidates, unitWeightG?, weightSource, conditions[], availability. 여행이 없는 관리 화면은 사전 검색만 수행한다. 사전 검색의 응답은 [api.md](../api.md#품목-사전-검색-s24) |
 | S25 | POST T/item-validations | 입력 행과 편집 대상 itemId? → findings[], allowedLocations, requiredFields, ruleVersion. 미리보기 결과는 저장 권한이 아니다 |
 | S25·26 | 기존 POST T/items, PATCH T/items/{itemId}, GET T/me/carriage-preview, POST T/me/confirmation 확장 | 이름·수량·위치·무게·조건·선택 품목·버전 → 저장 결과와 최신 판정. 확정에는 확인한 경고 및 버전을 보낸다 |
 | S27 | GET, POST T/me/item-recommendations | 후보 조회 또는 후보별 SAVE/LATER/EXCLUDE/DISMISS → 최신 처리 결과. 무시와 보류를 구분한다 |
@@ -88,7 +88,7 @@ flowchart TD
 [기존 출처 검토](../ai-carriage-sources.md)와 [인천공항 안내](https://www.airport.kr/ap_ko/906/subview.do)를 대조한다. 용량 선택 UI에서 100Wh는 첫 구간만, 다음은 100Wh 초과~160Wh 이하, 마지막은 160Wh 초과로 겹침을 없앤다. 구간만으로 허용을 확정하지 않는다. 출발지·시행일·조건이 불명확하거나 항공사별 승인에 의존하면 직접 확인 안내로 남긴다. 시안·과거 공지를 모든 노선의 현재 한도로 사용하지 않는다.
 
 - 소스 파일에 규칙 ID, 노선, 위치, 합산 키, 비교 연산자와 단위, 한도, 출처, 효력 기간과 검토자를 기록한다. 규칙별로 경계 미만·같음·초과, 공백과 기간 만료를 테스트한다. 필요한 입력 누락은 추가 정보 필요, 출처 불명은 직접 확인이다.
-- 전면 금지 → 위치·수량 오류 → 필수 조건 → 직접 확인 → 충족 순으로 우선 안내하되 모든 사유를 보존한다. 노선·담당자·위치 변경 시 재검사한다. 알 수 없는 모델 코드를 허용 근거로 쓰지 않는다.
+- 전면 금지 → 위치·조건·수량 오류 → 필수 조건 → 직접 확인 → 충족 순으로 우선 안내하되 모든 사유를 보존한다. 노선·담당자·위치 변경 시 재검사한다. 알 수 없는 모델 코드를 허용 근거로 쓰지 않는다.
 
 ## 운영 전환과 복구
 

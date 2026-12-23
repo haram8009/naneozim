@@ -12,5 +12,18 @@ services:
     environment:
       DB_URL: jdbc:postgresql://db:5432/naneozim_staging
       DB_USERNAME: naneozim_staging
+      # AI는 합성 데이터로만 시험한다. 키가 비면 꺼진다. 개발용 GMS도 쓸 수 있게 직접 호출 제한만 푼다(#333)
+      AI_DIRECTONLY: "false"
+      PACKING_MODEL: gpt-5.4-nano
+      AI_PRICEDMODEL: gpt-5.4-nano
+      # 백만 토큰당 USD와 모델 최대 입력. 모델을 바꾸면 함께 고친다. 환율은 넉넉히 잡은 상한이다
+      AI_INPUTUSD: "0.20"
+      AI_OUTPUTUSD: "1.25"
+      AI_KRWPERUSD: "1500"
+      AI_MAXINPUTTOKENS: "400000"
+      AI_TEXTENABLED: "true"
+      AI_DESTINATIONENABLED: "true"
+      # 사진 분석은 S30에서 만든 뒤 켠다
+      AI_PHOTOENABLED: "false"
   frontend:
     image: ${FRONTEND_IMAGE:?검증용 프론트 이미지 필요}

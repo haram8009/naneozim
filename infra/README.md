@@ -60,7 +60,7 @@ sudo infra/host/bootstrap.sh                 # 배포 사용자로 sudo. 다른 
 | [`host/backup/backup.sh`](host/backup/backup.sh), [`object_storage.py`](host/backup/object_storage.py) | `~/.local/lib/naneozim-backup/`. OCI SDK는 같은 폴더의 `venv`에 [`requirements.txt`](host/backup/requirements.txt)의 버전으로 설치한다 |
 | [`host/systemd/naneozim-postgres-backup.{service,timer}`](host/systemd/) | `/etc/systemd/system/`. 배포 사용자와 홈을 채워 두고 타이머를 켠다 |
 | [`host/monitor/dispatch.sh`](host/monitor/dispatch.sh), [`host/systemd/naneozim-monitor-dispatch.{service,timer}`](host/systemd/) | `~/.local/lib/naneozim-monitor/`과 `/etc/systemd/system/`. `MONITOR_DISPATCH_TOKEN`이 있을 때만 타이머를 켜고, 없으면 끈다. [운영 감시](#운영-감시와-discord-알림) |
-| [`host/log-retention/prune.py`](host/log-retention/prune.py), [`host/systemd/naneozim-log-prune.{service,timer}`](host/systemd/) | `/usr/local/lib/naneozim-logs/`와 `/etc/systemd/system/`. 30일 지난 컨테이너 로그를 매일 지운다. root로 돌아 배포 사용자가 고칠 수 없는 폴더에 둔다. [로그 보관 기간](#로그-보관-기간과-가리는-정보) |
+| [`host/log-retention/prune.py`](host/log-retention/prune.py), [`host/systemd/naneozim-log-prune.{service,timer}`](host/systemd/) | `/usr/local/lib/naneozim-logs/`와 `/etc/systemd/system/`. 30일 지난 컨테이너 로그와 3개월 지난 접속 기록을 매일 지운다. root로 돌아 배포 사용자가 고칠 수 없는 폴더에 둔다. [로그 보관 기간](#로그-보관-기간과-가리는-정보) |
 | [`deploy/withdrawals.py`](deploy/withdrawals.py), [`host/systemd/naneozim-withdrawals.service`](host/systemd/naneozim-withdrawals.service) | `/usr/local/lib/naneozim-logs/`와 `/etc/systemd/system/`. 로그 정리 타이머가 함께 부른다. 배포 사용자로 돈다. [탈퇴한 계정 번호 남기기](#탈퇴한-계정-번호-남기기) |
 
 - **다시 실행해도 된다.** 파일 내용·권한이 같고 패키지·서비스가 이미 켜져 있으면 아무것도 바꾸지 않고 '바뀐 것 없음'을 찍는다. 바꾼 것은 줄마다 '바꿈:'으로 찍는다.
@@ -225,6 +225,7 @@ docker compose logs --tail 20 db backend                       # 최근 로그�
 | 앞단 Nginx | 초대 토큰(`/invites/***`), 쿼리(카카오 `code`·`state`), Referer | 접속 로그의 상태, `upstream` 상태, 걸린 시간. 오류 로그는 요청 주소를 그대로 적어 `crit` 이상만 남긴다 |
 | frontend Nginx | 접속 로그 전체(앞단이 적는다) | 초대 미리보기 카드 실패(`r.warn`)도 남지 않는다. 볼 때만 `frontend/nginx.conf`의 `error_log`를 `warn`으로 바꾼다 |
 | Caddy(호스트 저널) | 요청 주소·헤더·IP | 오류 이유와 상태는 남는다 |
+| 접속 기록(`access-log` 볼륨) | 시각과 IP가 아닌 모든 것 | 장애 조사에 쓰지 않는다. 아래 [3개월 두는 접속 기록](#3개월-두는-접속-기록) |
 
 이 설정을 처음 적용하려면 서버에서 `git pull` 뒤 `sudo infra/host/bootstrap.sh`를 실행한다. 적용 전에 Caddy가 저널에 적은 줄은 그대로 남는다.
 
@@ -316,6 +317,20 @@ frontend가 떠 있지 않으면 `/`는 502다. `/api`는 그대로 동작한다
 
 같은 서버를 쓰는 다른 프로젝트의 포트(8080·18080)는 이 보안 목록에서 열지 않는다. 열어야 하면 그 프로젝트와 먼저 맞추고 같은 절차로 PR을 연다.
 
+### 3개월 두는 접속 기록
+
+통신비밀보호법 제15조의2와 시행령 제41조 제2항 제2호는 인터넷 로그·접속지 기록을 3개월 이상 보관하게 한다. 나너짐에 적용되는지 확실하지 않아 적용된다고 보고 맞춘다([결정 기록](../docs/decisions/log.md#2026-12-23)). 앞단 Nginx가 접속 시각과 IP만 `access-log` 볼륨의 `access.log`에 따로 적는다. 요청 주소, 브라우저, 계정 번호는 적지 않는다. 전달받은 IP에 다른 글자가 섞였으면 연결한 상대의 IP만 적는다.
+
+- **보관:** 컨테이너를 다시 만들어도 남는다. 로그 정리 타이머가 매일 `access-<UTC 시각>.log`로 나누고, 나눈 지 92일(가장 긴 석 달)이 지난 파일을 지운다. 운영 DB 백업에는 들어가지 않아 서버 디스크를 잃으면 함께 없어진다.
+- **볼 수 있는 사람:** 서버 관리자. 법에 따른 요청에 답할 때만 보고, 장애 조사에는 30일 로그를 쓴다.
+- **크기:** 용량 상한이 없다. 한 줄이 약 60바이트다. 요청이 몰리면 디스크 여유 감시가 알린다. `docker compose down -v`는 DB와 함께 이 기록도 지우므로 쓰지 않는다.
+- **적용:** 적는 것은 배포가 시작한다. 나누고 지우는 것은 서버에서 `git pull` 뒤 `sudo infra/host/bootstrap.sh`를 한 번 실행해야 시작한다.
+
+```bash
+sudo ls -lh "$(docker volume inspect -f '{{.Mountpoint}}' naneozim_access-log)"
+docker compose exec nginx tail -n 1 /var/log/naneozim/access.log   # 시각과 IP만 보이는지
+```
+
 ## PostgreSQL 외부 백업과 복원
 
 ### 운영 구성
@@ -325,7 +340,7 @@ frontend가 떠 있지 않으면 `/`는 502다. `/api`는 그대로 동작한다
 | 외부 저장소 | OCI Object Storage 도쿄(`ap-tokyo-1`)의 비공개 버킷. 네임스페이스와 버킷 이름은 서버 `.env`의 `BACKUP_OCI_NAMESPACE`, `BACKUP_OCI_BUCKET` |
 | 파일 | `naneozim/postgres/naneozim-<UTC 시각>.dump`, PostgreSQL 커스텀 덤프 |
 | 일정 | `naneozim-postgres-backup.timer`, 매일 03:15 UTC(12:15 KST), 중단으로 놓친 실행은 서버 복귀 후 실행 |
-| 보관 | `expire-postgres-after-7-days`가 백업 prefix의 객체를 7일 후 만료 |
+| 보관 | `expire-postgres-after-3-days`가 백업 prefix의 객체를 만료시킨다. OCI는 [만든 시각을 UTC 날짜로 올림해 세고 규칙을 하루에 한 번 돌린다](https://docs.oracle.com/en-us/iaas/Content/Object/Tasks/usinglifecyclepolicies.htm). 그래서 3일로 두면 규칙이 제때 돌 때 늦어도 5일 안에 지워진다(#501). 바꾼 값은 Resource Manager 스택에 적용해야 쓰인다 |
 | 업로드 권한 | 운영 인스턴스 한 대로 제한한 `naneozim-backup-instance` Dynamic Group과 `naneozim-postgres-backup` IAM 정책의 `OBJECT_CREATE` 권한 |
 | 실행 파일 | [`host/backup/`](host/backup/)과 [`host/systemd/`](host/systemd/). `bootstrap.sh`가 `~/.local/lib/naneozim-backup/`과 `/etc/systemd/system/`에 둔다 |
 
@@ -428,7 +443,9 @@ BACKEND_IMAGE=ghcr.io/haram8009/naneozim-backend:staging-0123456789abcdef0123456
 FRONTEND_IMAGE=ghcr.io/haram8009/naneozim-frontend:staging-0123456789abcdef0123456789abcdef01234567
 ```
 
-AI 호출, 분석, Sheets, Discord는 검증에서 꺼 둔다. 빌드에 운영 키가 포함된 이미지는 사용하지 않는다. 연동 시험 전 검증 전용 분석 프로젝트, 별도 시트와 채널을 준비하고 허용 목록과 대조 검사를 추가한다. 운영 웹후크와 Actions 비밀값을 재사용하지 않는다.
+AI는 `OPENAI_API_KEY`를 넣으면 여행지 추천과 이름 매칭이 켜지고, 비우면 꺼진다. 운영과 다른 키여야 한다. 주소는 비우면 SSAFY GMS이고, OpenAI 직접 키면 `OPENAI_BASE_URL=https://api.openai.com/v1`을 함께 쓴다. 모델·단가·기능 플래그는 [`docker-compose.staging.yml`](docker-compose.staging.yml)에 있고 사진 분석은 꺼 둔다. 월 3만 원 상한은 검증 DB에서 따로 센다. 합성 데이터만 넣는다. 운영은 처리방침 공지 전까지 끈 채로 둔다.
+
+분석, Sheets, Discord는 검증에서 꺼 둔다. 빌드에 운영 키가 포함된 이미지는 사용하지 않는다. 연동 시험 전 검증 전용 분석 프로젝트, 별도 시트와 채널을 준비하고 허용 목록과 대조 검사를 추가한다. 운영 웹후크와 Actions 비밀값을 재사용하지 않는다.
 
 ```sh
 python3 infra/deploy/staging.py check "$prod" "$stage"  # 실제 Compose 설정만 비교
@@ -444,5 +461,12 @@ python3 infra/deploy/staging.py down "$prod" "$stage"
 - 12/22 로컬에서 `bash infra/tests/test-staging.sh` 통과. 임시 설정을 실제 Compose로 해석했다. 같은 주소·볼륨·포트·인증 정보와 운영 배포 경로를 거부하고, 실행·종료 명령은 모의 Docker로 확인한다.
 - 12/22 별도 로컬 Docker 프로젝트에서 합성 API(BusyBox)와 실제 Nginx로 두 번 재생성한 뒤 각각 로컬 헬스 UP을 확인했다. 양쪽 환경 파일 없이 컨테이너와 네트워크를 정리했다.
 - 12/23 `naneozim-stage.duckdns.org`가 운영과 같은 서버로 조회된다. 검증 전용 카카오 앱의 로그인 리다이렉트 URI를 대조했고, 서버 `.env.staging`의 카카오 키·시크릿과 DB 비밀번호가 운영과 다른 것을 값 출력 없이 확인했다.
-- 현장 확인은 미실시다. 두 호스트의 HTTPS 홈과 `/api/actuator/health`가 200이고 상태가 UP인지 확인한다. 새 브라우저 프로필에서 한쪽만 로그인하고 다른 쪽 `/api/me`가 401인지 확인한다. SESSION과 XSRF-TOKEN은 Secure이고 Domain이 없어야 한다. 반대 순서는 새 프로필로 반복한다.
-- 담당자 승인 후 전용 시험 계정으로 양쪽에 서로 다른 임의 이름의 합성 여행방을 하나씩 만든다. 각자 자신의 목록에만 표시되고 상대 환경에는 해당 이름이 없는지 확인한다. 숫자 ID는 우연히 겹칠 수 있다. 시험 방을 정리하고 시각·환경·검사별 성공 여부만 남긴다. 쿠키·실제 방 정보·콘솔 출력은 첨부하지 않는다.
+- 12/23 10:30 KST 검증 서버를 띄웠다. 두 주소의 홈과 `/api/actuator/health`가 200이고 상태는 UP이다. SESSION과 XSRF-TOKEN은 양쪽 모두 Secure이고 Domain이 없다. Caddy는 `bootstrap.sh` 대신 Caddyfile만 바꿔 다시 읽게 했고, 이전 파일은 서버의 `/etc/caddy/Caddyfile.before-333`에 있다.
+- 12/23 10:35 KST 담당자가 같은 카카오 계정으로 양쪽에 로그인하고 분리를 확인했다. 양쪽 DB에 새로 생긴 여행방은 각자 자기 DB에만 있었다. 공개 방 ID, 세션 ID, 카카오 회원번호가 겹치는 것은 0개다. 카카오 회원번호는 앱마다 달라 같은 계정도 두 환경에서 이어지지 않는다.
+
+### 다시 확인할 때
+
+환경 설정을 바꾸면 아래를 다시 본다.
+
+- 두 주소의 HTTPS 홈과 `/api/actuator/health`가 200이고 상태가 UP인지 확인한다. 새 브라우저 프로필에서 한쪽만 로그인하고 다른 쪽 `/api/me`가 401인지 확인한다. SESSION과 XSRF-TOKEN은 Secure이고 Domain이 없어야 한다. 반대 순서는 새 프로필로 반복한다.
+- 양쪽에 만든 합성 여행방이 각자 자신의 목록에만 표시되는지 확인한다. 숫자 ID는 우연히 겹칠 수 있어 공개 ID로 비교한다. 시험 방을 정리하고 시각·환경·검사별 성공 여부만 남긴다. 쿠키·실제 방 정보·콘솔 출력은 첨부하지 않는다.

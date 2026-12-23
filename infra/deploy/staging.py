@@ -11,7 +11,9 @@ from urllib.parse import urlsplit
 
 PROJECT = "naneozim-staging"
 ALLOWED = {"PUBLIC_ORIGIN", "KAKAO_CLIENT_ID", "KAKAO_CLIENT_SECRET",
-           "KAKAO_ADMIN_KEY", "DB_PASSWORD", "BACKEND_IMAGE", "FRONTEND_IMAGE"}
+           "KAKAO_ADMIN_KEY", "DB_PASSWORD", "BACKEND_IMAGE", "FRONTEND_IMAGE",
+           "OPENAI_API_KEY", "OPENAI_BASE_URL"}
+AI_HOSTS = {"https://api.openai.com/v1", "https://gms.ssafy.io/gmsapi/api.openai.com/v1"}
 
 
 def require(condition, field):
@@ -42,7 +44,7 @@ def validate(prod, stage, directory):
     live = prod["services"]
     test = stage["services"]
     require(prod["name"] != stage["name"] == PROJECT, "project")
-    for kind, key in (("volumes", "db-data"), ("networks", "default")):
+    for kind, key in (("volumes", "db-data"), ("volumes", "access-log"), ("networks", "default")):
         resource = stage[kind][key]
         require(not resource.get("external") and not resource.get("driver_opts")
                 and resource["name"] == f"{PROJECT}_{key}"
@@ -56,7 +58,10 @@ def validate(prod, stage, directory):
             require(not service.get("ports"), "published port")
         if name not in ("db", "nginx"):
             require(not service.get("volumes"), "application mounts")
-    binds = test["nginx"]["volumes"]
+    records = [m for m in test["nginx"]["volumes"] if m["type"] == "volume"]
+    require(len(records) == 1 and records[0]["source"] == "access-log"
+            and records[0]["target"] == "/var/log/naneozim", "access log mount")
+    binds = [m for m in test["nginx"]["volumes"] if m["type"] != "volume"]
     expected = {str(directory / "docs"): "/usr/share/nginx/docs",
                 str(directory / "nginx/default.conf"): "/etc/nginx/conf.d/default.conf"}
     require(len(binds) == 2 and all(m["type"] == "bind" and m.get("read_only")
@@ -92,7 +97,8 @@ def validate(prod, stage, directory):
             # 운영 Compose가 이 이름을 받기 전 버전일 수 있어 없으면 빈 값으로 본다
             and (not api.get("KAKAO_ADMIN_KEY")
                  or api["KAKAO_ADMIN_KEY"] != other.get("KAKAO_ADMIN_KEY")), "Kakao")
-    require(not api["OPENAI_API_KEY"] and not api["PACKING_MODEL"], "AI")
+    require((not api["OPENAI_API_KEY"] or api["OPENAI_API_KEY"] != other.get("OPENAI_API_KEY"))
+            and api["OPENAI_BASE_URL"] in AI_HOSTS, "AI")
     tags = set()
     for service in ("backend", "frontend"):
         image = test[service]["image"]
@@ -165,7 +171,8 @@ def launch(action, prod, stage):
         compose(stage, True, "up", "-d", "--no-deps", "--force-recreate", "nginx")
         health = subprocess.check_output([
             "curl", "-q", "--noproxy", "*", "--fail", "--silent", "--retry", "5",
-            "--retry-connrefused", "--max-time", "5", "http://127.0.0.1:8001/api/actuator/health",
+            # nginx가 막 뜬 때는 거절이 아니라 연결이 끊긴다(curl 52·56)
+            "--retry-all-errors", "--max-time", "5", "http://127.0.0.1:8001/api/actuator/health",
         ], cwd=stage)
         require(json.loads(health)["status"] == "UP", "local nginx health")
 

@@ -7,12 +7,14 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
 import com.naneozim.support.Concurrent;
 import com.naneozim.support.IntegrationTest;
+import com.naneozim.support.OpenApiContract;
 import com.naneozim.support.Sessions;
 import com.naneozim.support.TripFixtures;
 import jakarta.servlet.http.Cookie;
@@ -32,6 +34,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -83,7 +86,13 @@ class ConfirmationApiTest {
         .andExpect(jsonPath("$.code").value("CONFIRMATION_BLOCKED"))
         .andExpect(jsonPath("$.message").value("확정하기 전에 고칠 짐이 있어요."))
         .andExpect(jsonPath("$.latest[0].type").value("BAGGAGE_MISSING"))
-        .andExpect(jsonPath("$.latest[0].itemId").isEmpty());
+        .andExpect(jsonPath("$.latest[0].itemId").isEmpty())
+        .andExpect(
+            content()
+                .json(
+                    OpenApiContract.example(
+                        "POST", "/trips/{tripId}/me/confirmation", 409, "baggageMissing"),
+                    JsonCompareMode.STRICT));
   }
 
   @Test
