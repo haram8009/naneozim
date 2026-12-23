@@ -13,7 +13,8 @@ public record FavoriteCopiesResponse(List<FavoriteCopyResult> rows) {
   public enum Outcome {
     CREATED,
     REJECTED,
-    FAILED
+    FAILED,
+    SKIPPED
   }
 
   /** openapi FavoriteCopyResult. */
@@ -34,12 +35,11 @@ public record FavoriteCopiesResponse(List<FavoriteCopyResult> rows) {
     Long itemId = result.copied().itemId();
     ErrorCode rejected = result.copied().rejected();
     if (itemId == null) {
-      return new FavoriteCopyResult(
-          result.clientRowId(),
-          rejected == null ? Outcome.FAILED : Outcome.REJECTED,
-          null,
-          rejected,
-          null);
+      Outcome outcome =
+          rejected != null
+              ? Outcome.REJECTED
+              : result.copied().replayed() ? Outcome.SKIPPED : Outcome.FAILED;
+      return new FavoriteCopyResult(result.clientRowId(), outcome, null, rejected, null);
     }
     return new FavoriteCopyResult(
         result.clientRowId(), Outcome.CREATED, itemId, null, findings.get(itemId));
