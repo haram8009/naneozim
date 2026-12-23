@@ -258,7 +258,7 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 
 | 메서드·경로 | 누가 | 요청 → 응답 | 오류 | 동시성 | 근거 |
 |---|---|---|---|---|---|
-| `POST /trips/{t}/item-analyses` | 멤버 | `{ rows: [{ clientRowId, name, quantity, excludeItemId? }] }`(1~20줄) → 200 `{ rows: [{ clientRowId, status, catalogItem, candidates, unitWeightG, weightSource, keepsDetail, availability }] }`. 보낸 순서대로다. 아무것도 저장하지 않는다 | 400 `INVALID_INPUT`(줄 수, 이름 1~20자 밖이나 NUL 문자, `clientRowId` 1~40자 밖이나 중복, 수량 1 미만), 401, 404 | 같은 계정이 같은 이름을 동시에 보내면 AI는 한 번만 부르고 결과를 나눈다 | S24 |
+| `POST /trips/{t}/item-analyses` | 멤버 | `{ rows: [{ clientRowId, name, quantity, excludeItemId? }] }`(1~20줄) → 200 `{ rows: [{ clientRowId, status, catalogItem, candidates, unitWeightG, weightSource, keepsDetail, availability }] }`. 보낸 순서대로다. 아무것도 저장하지 않는다 | 400 `INVALID_INPUT`(줄 수, 이름 1~20자 밖이나 NUL 문자, `clientRowId` 1~40자 밖이나 중복, 수량 1 미만), 401, 404 | 같은 계정이 분석 중인 이름을 다시 보내면 AI를 또 부르지 않고 결과를 함께 쓴다. 자기 제한 시간(6초·15초)을 넘으면 `FAILED`다 | S24 |
 
 | `status` | 뜻 | AI 호출 |
 |---|---|---|

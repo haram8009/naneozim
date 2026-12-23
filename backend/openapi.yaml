@@ -654,7 +654,7 @@ paths:
         이름마다 품목 사전과 별칭 → 최근 분석 결과 → 외부 AI 순서로 찾는다. 앞에서 찾으면 외부 AI를 부르지 않는다. 외부 AI에는 `PATCH /me/ai-preferences`에서 텍스트 전송을 허용한 때만 보낸다.
         AI는 후보와 예상 무게만 준다. 판정(`availability`)은 서버의 반입 규칙이 하고, AI 후보로는 판정하지 않는다. 고른 후보로 `previewCarriage`를 다시 부른다.
         AI를 쓰지 못해도 오류 대신 200과 줄마다 `status`를 준다. 모든 `status`에서 직접 입력해 저장할 수 있다. 한 줄이면 최대 6초, 여러 줄이면 최대 15초 기다린다.
-        같은 계정이 분석 중인 이름을 다시 보내면 외부 AI를 또 부르지 않고 그 결과를 함께 쓴다.
+        같은 계정이 분석 중인 이름을 다시 보내면 외부 AI를 또 부르지 않고 그 결과를 함께 쓴다. 다만 자기 제한 시간(6초·15초) 안에 그 결과가 나오지 않으면 `FAILED`다.
       requestBody:
         required: true
         content: { application/json: { schema: { $ref: '#/components/schemas/ItemAnalysesRequest' } } }
@@ -677,9 +677,9 @@ paths:
                         weightSource: CATALOG
                         keepsDetail: false
                         availability:
-                          CABIN: { result: NOT_REQUIRED, note: null, sourceUrl: null, effectiveDate: null }
-                          CHECKED: { result: NOT_REQUIRED, note: null, sourceUrl: null, effectiveDate: null }
-                          ON_BODY: { result: NOT_REQUIRED, note: null, sourceUrl: null, effectiveDate: null }
+                          CABIN: { result: NOT_REQUIRED, note: null, sourceUrl: null, effectiveDate: null, reasons: [] }
+                          CHECKED: { result: NOT_REQUIRED, note: null, sourceUrl: null, effectiveDate: null, reasons: [] }
+                          ON_BODY: { result: NOT_REQUIRED, note: null, sourceUrl: null, effectiveDate: null, reasons: [] }
                 ready:
                   summary: AI가 후보와 예상 무게를 줌. 고르기 전에는 확인 필요다
                   value:
@@ -693,9 +693,9 @@ paths:
                         weightSource: AI
                         keepsDetail: false
                         availability:
-                          CABIN: { result: NEEDS_REVIEW, note: null, sourceUrl: null, effectiveDate: null }
-                          CHECKED: { result: NEEDS_REVIEW, note: null, sourceUrl: null, effectiveDate: null }
-                          ON_BODY: { result: NEEDS_REVIEW, note: null, sourceUrl: null, effectiveDate: null }
+                          CABIN: { result: NEEDS_REVIEW, note: null, sourceUrl: null, effectiveDate: null, reasons: [ { code: UNMATCHED, note: null, sourceUrl: null, effectiveDate: null, totalQuantity: null, maxQuantity: null } ] }
+                          CHECKED: { result: NEEDS_REVIEW, note: null, sourceUrl: null, effectiveDate: null, reasons: [ { code: UNMATCHED, note: null, sourceUrl: null, effectiveDate: null, totalQuantity: null, maxQuantity: null } ] }
+                          ON_BODY: { result: NEEDS_REVIEW, note: null, sourceUrl: null, effectiveDate: null, reasons: [ { code: UNMATCHED, note: null, sourceUrl: null, effectiveDate: null, totalQuantity: null, maxQuantity: null } ] }
                 limited:
                   summary: 오늘 횟수를 다 써서 직접 입력. 항공편이 없어 판정하지 않는다
                   value:
