@@ -25,7 +25,7 @@ class AiPreferencesChannelTest {
   void 꺼_둔_항목의_허용만_거절한다() {
     long user = new TripFixtures(jdbc).user(528_001_234L);
     jdbc.update("delete from ai_preference where user_id=?", user);
-    var photoOnly = new AiPreferences(client, accounts, new On(false, true));
+    var photoOnly = new AiPreferences(client, accounts, new On(false, true), event -> {});
     assertThatThrownBy(() -> save(photoOnly, user, "TEXT")).isInstanceOf(ApiException.class);
     save(photoOnly, user, "PHOTO");
     assertThat(photoOnly.get(user).photoAcknowledged()).isTrue();

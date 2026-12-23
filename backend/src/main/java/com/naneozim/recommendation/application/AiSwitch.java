@@ -12,10 +12,7 @@ class AiSwitch implements AiAvailability {
   private final OpenAiProperties provider;
   private final ResponsesClient client;
 
-  AiSwitch(
-      AiBudget.Prices prices,
-      OpenAiProperties provider,
-      ResponsesClient client) {
+  AiSwitch(AiBudget.Prices prices, OpenAiProperties provider, ResponsesClient client) {
     this.prices = prices;
     this.provider = provider;
     this.client = client;
