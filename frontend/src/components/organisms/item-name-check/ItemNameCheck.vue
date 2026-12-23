@@ -3,6 +3,8 @@ import { computed, nextTick, onBeforeUnmount, ref, toRef, useTemplateRef, watch 
 import type { components } from '@/api/schema'
 import CatalogCandidateSheet from '@/components/organisms/catalog-candidate-sheet/CatalogCandidateSheet.vue'
 import NameCheckNotice from '@/components/organisms/name-check-notice/NameCheckNotice.vue'
+import NameSendNoticeSheet from '@/components/organisms/name-send-notice-sheet/NameSendNoticeSheet.vue'
+import { useAiPreferences } from '@/composables/useAiPreferences'
 import { useCatalogSuggestion } from '@/composables/useCatalogSuggestion'
 
 type CatalogCandidate = components['schemas']['CatalogCandidate']
@@ -13,6 +15,7 @@ type CatalogCandidate = components['schemas']['CatalogCandidate']
  * 기능이 꺼져 있으면(OFF) 찾기 링크를 숨긴다. 꺼짐은 `off`로 화면에 알려, 이름을 고쳐 이 표시가 다시 그려져도 링크를 숨겨 둔다. 고르면 `choose`로 후보와 이름 바꾸기 동의를 알리고,
  * '잘 모르겠어요'면 null로 알려 고른 품목을 잊게 한다. 화면이 'chosen'으로 돌려주면 '보조배터리로 확인했어요 · 바꾸기'를 보인다. [바꾸기]는 후보 시트를 다시 연다.
  * [바꾸기]로 연 후보 시트는 전에 고른 후보(`chosen`)를 골라 둔다. 짐 이름이 바뀌면 후보 없음과 열린 시트를 닫는다.
+ * 짐 이름 전송을 허용하지 않은 계정이면 찾기 전에 전송 안내를 연다. 거절한 사람도 직접 다시 누르면 안내한다(S23 #437).
  * 시트는 이름 칸이 아니라 `sheetTo`(화면이 `main` 밖에 둔 자리)에 그리고, 열린 동안 `open`을 켠다.
  * 화면은 `open`으로 머리글과 `main`을 inert로 막는다(다른 시트와 같다).
  */
@@ -35,37 +38,66 @@ const { searching, result, found, search } = useCatalogSuggestion(
   () => props.name,
   { off },
 )
+const { preferences, loading, saving, load, choose } = useAiPreferences()
 const notFound = ref(false)
 const sheet = ref(false)
+const notice = ref(false)
 watch(
   () => props.name.trim(),
   () => {
     notFound.value = false
     sheet.value = false
+    notice.value = false
   },
 )
 
 // 시트가 닫히거나 누른 버튼이 사라지면 지금 보이는 첫 버튼([바꾸기]나 [비슷한 품목 찾기])으로 포커스를 옮긴다.
 // 꺼짐(OFF)으로 버튼이 모두 사라졌으면 이름 확인 표시 자체로 옮긴다.
-const notice = useTemplateRef<{ $el: HTMLElement }>('notice')
+const status = useTemplateRef<{ $el: HTMLElement }>('status')
 function focusNotice() {
   void nextTick(() => {
-    const el = notice.value?.$el
+    const el = status.value?.$el
     ;(el?.querySelector('button') ?? el)?.focus()
   })
 }
-watch(sheet, (now, before) => {
-  if (before && !now) focusNotice()
+watch([sheet, notice], (now, before) => {
+  if (before.some(Boolean) && !now.some(Boolean)) focusNotice()
 })
 // 시트가 닫히는 그 차례에 inert도 풀려야 포커스를 뒤 화면으로 돌려줄 수 있다.
-watch(sheet, (value) => (open.value = value), { flush: 'sync' })
+watch(
+  () => sheet.value || notice.value,
+  (value) => (open.value = value),
+  { flush: 'sync' },
+)
 onBeforeUnmount(() => (open.value = false))
 
 const shown = computed(() =>
   props.state === 'chosen' ? 'chosen' : notFound.value ? 'notFound' : 'unmatched',
 )
 
+/** 짐 이름 전송을 허용했으면 바로 찾고, 아니면 안내를 연다. 기다리는 사이 이름이나 방이 바뀌면 그만둔다. */
 async function run() {
+  if (loading.value || saving.value) return
+  const { name, tripId } = props
+  const loaded = await load()
+  if (name !== props.name || tripId !== props.tripId) return
+  if (!loaded) notFound.value = true
+  else if (preferences.value?.textEnabled) await find()
+  else notice.value = true
+}
+
+async function allow() {
+  if (!(await choose('TEXT', true)) || !notice.value) return
+  notice.value = false
+  await find()
+}
+
+async function decline() {
+  if (preferences.value?.textEnabled === false || (await choose('TEXT', false)))
+    notice.value = false
+}
+
+async function find() {
   const next = await search()
   if (!next) {
     sheet.value = false
@@ -77,7 +109,7 @@ async function run() {
   const active = document.activeElement
   if (
     next.status === 'OFF' &&
-    (!active || active === document.body || notice.value?.$el.contains(active))
+    (!active || active === document.body || status.value?.$el.contains(active))
   )
     focusNotice()
 }
@@ -91,7 +123,7 @@ function change() {
 function confirm({ candidate, rename }: { candidate: CatalogCandidate | null; rename: boolean }) {
   sheet.value = false
   // 이름을 바꾸면 이름 확인이 사라지므로 포커스를 이름 칸으로 돌려준다. 이름 칸은 이 표시를 감싼 칸에 있다.
-  let field = notice.value?.$el.parentElement
+  let field = status.value?.$el.parentElement
   while (field && !field.querySelector('input')) field = field.parentElement
   const input = field?.querySelector('input')
   emit('choose', candidate, rename)
@@ -102,16 +134,23 @@ function confirm({ candidate, rename }: { candidate: CatalogCandidate | null; re
 
 <template>
   <NameCheckNotice
-    ref="notice"
+    ref="status"
     :state="shown"
     :chosen-name="chosen?.name"
     :searchable="!off"
-    :busy="searching"
+    :busy="searching || loading"
     @search="run"
     @keep="((notFound = false), focusNotice())"
     @change="change"
   />
   <Teleport :to="sheetTo" defer>
+    <NameSendNoticeSheet
+      v-if="notice"
+      :busy="saving"
+      @allow="allow"
+      @decline="decline"
+      @close="notice = false"
+    />
     <CatalogCandidateSheet
       v-if="sheet && result"
       :name="name"

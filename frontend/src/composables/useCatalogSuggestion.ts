@@ -7,7 +7,7 @@ export type CatalogSuggestion = components['schemas']['CatalogSuggestionResponse
 
 /**
  * 이름 확인(N03)의 '비슷한 품목 찾기'. 사용자가 누를 때만 후보를 요청한다(log 12/21 '이름 매칭 API').
- * 외부 처리 안내는 따로 묻지 않고 가입할 때 보는 처리방침에 둔다(log 12/22 '이름 매칭의 외부 처리 안내 위치').
+ * 짐 이름 전송을 허용했는지는 부르는 쪽(ItemNameCheck)이 먼저 확인한다(log 12/23 '짐 이름 전송 안내').
  * 서버는 실패해도 200과 status를 준다. 그 밖의 오류(400 INVALID_INPUT, 5xx, 연결 끊김)도 FAILED처럼
  * 후보 없음으로 두고 토스트를 띄우지 않는다. 이 기능은 저장·확정을 막지 않아 사용자가 실패를 알 필요가 없다.
  * 로그인 끊김과 멤버가 아닌 여행방만 여행방 화면 규칙대로 처리한다.
