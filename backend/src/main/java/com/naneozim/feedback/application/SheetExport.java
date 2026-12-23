@@ -1,13 +1,17 @@
 package com.naneozim.feedback.application;
 
+import java.util.Optional;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.support.TransactionTemplate;
 
 public record SheetExport(JdbcTemplate jdbc, TransactionTemplate tx, Sheet sheet) {
-  public interface Sheet {
-    boolean contains(long id);
+  public record Entry(long id, String summary) {}
 
-    void appendRaw(long id, String summary);
+  public interface Sheet {
+    // 완전히 빈 행만 empty다. 읽기 오류나 잘못된 값은 예외로 중단한다.
+    Optional<Entry> read(long row);
+
+    void writeRaw(long row, Entry entry);
   }
 
   /** 이번에 SENT로 바꾼 건수. 외부 요청이 실패하면 다음 실행에서 ID 대조부터 다시 한다. */
@@ -39,8 +43,14 @@ public record SheetExport(JdbcTemplate jdbc, TransactionTemplate tx, Sheet sheet
     if (summaries.isEmpty()) {
       return false;
     }
-    if (!sheet.contains(id)) {
-      sheet.appendRaw(id, summaries.getFirst());
+    // 첫 줄은 제목이다. 시간 초과된 쓰기가 뒤늦게 완료돼도 같은 칸에 같은 값이 남는다.
+    long row = Math.addExact(id, 1);
+    Entry entry = new Entry(id, summaries.getFirst());
+    var existing = sheet.read(row);
+    if (existing.isEmpty()) {
+      sheet.writeRaw(row, entry);
+    } else if (!existing.get().equals(entry)) {
+      throw new IllegalStateException("의견 시트의 ID 또는 요약이 다릅니다.");
     }
     jdbc.update("update feedback set sync_status = 'SENT' where id = ?", id);
     return true;

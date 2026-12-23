@@ -325,7 +325,7 @@ _Avoid_: 이체, 결제, 송금 요청
 ## 의견
 
 **의견**:
-베타 사용자가 앱에서 보내는 오류·불편·제안·긍정의 글. 보낸 화면과 앱 버전을 함께 저장하고, 운영자가 시트에서 본다.
+베타 사용자가 앱에서 보내는 오류·불편·제안·긍정의 글. 보낸 화면과 앱 버전을 함께 저장한다. 시트에는 운영자가 승인한 비식별 요약(`approved_summary`)과 의견 ID만 보낸다.
 _English_: `Feedback` (분류 `FeedbackCategory`: `BUG` / `INCONVENIENCE` / `SUGGESTION` / `PRAISE`)
 _Avoid_: 문의, 리뷰, 신고
 

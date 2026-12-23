@@ -4,10 +4,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.naneozim.feedback.application.SheetExport;
+import com.naneozim.feedback.application.SheetExport.Entry;
 import com.naneozim.support.IntegrationTest;
 import com.naneozim.support.TripFixtures;
-import java.util.ArrayList;
-import java.util.List;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -63,18 +65,16 @@ class SheetExportTest {
   }
 
   static class FakeSheet implements SheetExport.Sheet {
-    final List<Long> ids = new ArrayList<>();
-    final List<String> summaries = new ArrayList<>();
+    final Map<Long, Entry> rows = new HashMap<>();
 
     @Override
-    public boolean contains(long id) {
-      return ids.contains(id);
+    public Optional<Entry> read(long row) {
+      return Optional.ofNullable(rows.get(row));
     }
 
     @Override
-    public void appendRaw(long id, String summary) {
-      ids.add(id);
-      summaries.add(summary);
+    public void writeRaw(long row, Entry entry) {
+      rows.put(row, entry);
     }
   }
 
@@ -87,9 +87,20 @@ class SheetExportTest {
     approve(SUMMARY);
     assertThat(export.exportApproved()).isOne();
     assertThat(export.exportApproved()).isZero();
-    assertThat(sheet.ids).containsExactly(id);
-    assertThat(sheet.summaries).containsExactly(SUMMARY);
+    assertThat(sheet.rows).isEqualTo(Map.of(id + 1, new Entry(id, SUMMARY)));
     assertThat(status()).isEqualTo("SENT");
+  }
+
+  @Test
+  void 대상_행에_다른_의견이_있으면_덮어쓰지_않는다() {
+    approve(SUMMARY);
+    FakeSheet sheet = new FakeSheet();
+    Entry other = new Entry(id + 1, "다른 의견");
+    sheet.rows.put(id + 1, other);
+    SheetExport export = new SheetExport(jdbc, tx, sheet);
+    assertThatThrownBy(export::exportApproved).isInstanceOf(IllegalStateException.class);
+    assertThat(sheet.rows.get(id + 1)).isEqualTo(other);
+    assertThat(status()).isEqualTo("APPROVED");
   }
 
   @ParameterizedTest
@@ -100,13 +111,36 @@ class SheetExportTest {
   }
 
   @Test
+  void 시간_초과된_첫_쓰기가_재시도_뒤에_도착해도_한_행만_남는다() {
+    approve(SUMMARY);
+    var sheet =
+        new FakeSheet() {
+          Runnable delayed;
+
+          @Override
+          public void writeRaw(long row, Entry entry) {
+            if (delayed == null) {
+              delayed = () -> super.writeRaw(row, entry);
+              throw new IllegalStateException();
+            }
+            super.writeRaw(row, entry);
+          }
+        };
+    SheetExport export = new SheetExport(jdbc, tx, sheet);
+    assertThatThrownBy(export::exportApproved).isInstanceOf(IllegalStateException.class);
+    assertThat(export.exportApproved()).isOne();
+    sheet.delayed.run();
+    assertThat(sheet.rows).isEqualTo(Map.of(id + 1, new Entry(id, SUMMARY)));
+  }
+
+  @Test
   void 시트_저장_직후_끊겨도_재시도하면_한_행만_남는다() {
     approve(SUMMARY);
     FakeSheet sheet =
         new FakeSheet() {
           @Override
-          public void appendRaw(long id, String summary) {
-            super.appendRaw(id, summary);
+          public void writeRaw(long row, Entry entry) {
+            super.writeRaw(row, entry);
             throw new IllegalStateException();
           }
         };
@@ -114,7 +148,7 @@ class SheetExportTest {
     assertThatThrownBy(export::exportApproved).isInstanceOf(IllegalStateException.class);
     assertThat(status()).isEqualTo("APPROVED");
     assertThat(export.exportApproved()).isOne();
-    assertThat(sheet.ids).containsExactly(id);
+    assertThat(sheet.rows).isEqualTo(Map.of(id + 1, new Entry(id, SUMMARY)));
     assertThat(status()).isEqualTo("SENT");
   }
 
@@ -124,7 +158,7 @@ class SheetExportTest {
     FakeSheet sheet =
         new FakeSheet() {
           @Override
-          public boolean contains(long id) {
+          public Optional<Entry> read(long row) {
             throw new IllegalStateException();
           }
         };
@@ -132,7 +166,7 @@ class SheetExportTest {
     assertThatThrownBy(export::exportApproved).isInstanceOf(IllegalStateException.class);
     delete();
     assertThat(export.exportApproved()).isZero();
-    assertThat(sheet.ids).isEmpty();
+    assertThat(sheet.rows).isEmpty();
   }
 
   @Test
@@ -143,14 +177,14 @@ class SheetExportTest {
     FakeSheet sheet =
         new FakeSheet() {
           @Override
-          public boolean contains(long id) {
+          public Optional<Entry> read(long row) {
             entered.countDown();
             try {
               assertThat(release.await(10, TimeUnit.SECONDS)).isTrue();
             } catch (InterruptedException ex) {
               throw new AssertionError(ex);
             }
-            return false;
+            return Optional.empty();
           }
         };
     SheetExport export = new SheetExport(jdbc, tx, sheet);
@@ -163,7 +197,7 @@ class SheetExportTest {
         release.countDown();
       }
       assertThat(first.get(5, TimeUnit.SECONDS)).isOne();
-      assertThat(sheet.ids).containsExactly(id);
+      assertThat(sheet.rows).isEqualTo(Map.of(id + 1, new Entry(id, SUMMARY)));
     }
   }
 }
