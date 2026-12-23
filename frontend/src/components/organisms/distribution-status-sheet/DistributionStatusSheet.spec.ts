@@ -25,6 +25,22 @@ describe('자동 분배 상태 (#271, 확정 화면 31~36)', () => {
     expect(w.emitted('action')).toEqual([['recalculate']])
   })
 
+  it.each(['membersChanged', 'expired'] as const)(
+    '적용 중 %s 안내로 바뀌면 잠금을 풀고 사용자의 선택을 기다린다',
+    async (state) => {
+      const w = mount(DistributionStatusSheet, { props: { state: 'applying' } })
+      await w.setProps({ state })
+      expect(w.get('[role="dialog"]').attributes('aria-busy')).toBe('false')
+      expect(w.text()).not.toContain('적용 중')
+      expect(w.emitted('action')).toBeUndefined()
+      expect(w.emitted('close')).toBeUndefined()
+
+      await w.get('[role="dialog"]').trigger('keydown.esc')
+      expect(w.emitted('close')).toHaveLength(1)
+      expect(w.emitted('action')).toBeUndefined()
+    },
+  )
+
   it('만료 안내를 닫을 때 계산을 요청하지 않는다', async () => {
     const w = mount(DistributionStatusSheet, { props: { state: 'expired' } })
     await w.get('button').trigger('click')
