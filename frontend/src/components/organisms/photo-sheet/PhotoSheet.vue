@@ -8,6 +8,7 @@ import { Sheet, SheetTitle } from '@/components/molecules/sheet'
 import type { useAiPreferences } from '@/composables/useAiPreferences'
 import { useTripErrorHandler } from '@/composables/useTripErrorHandler'
 import { LOCATION_LABELS } from '@/utils/format'
+import AnalysisNoticeSheet from '../analysis-notice-sheet/AnalysisNoticeSheet.vue'
 import PhotoUnavailableSheet from '../photo-unavailable-sheet/PhotoUnavailableSheet.vue'
 import RecommendationSheet from '../recommendation-sheet/RecommendationSheet.vue'
 import { finding, labels, useScan } from './useScan'
@@ -27,6 +28,7 @@ const gallery = useTemplateRef('gallery')
 const handleError = useTripErrorHandler()
 const rows = ref<ReturnType<typeof draft>[] | null>(null)
 const results = computed(() => reviewRows(rows.value ?? [], props.items))
+/** 허용하기 전에는 사진 시트 대신 전송 안내를 보인다. 고른 사진은 남아 허용하면 이어서 보낸다. */
 const allowed = computed(() => props.ai.preferences.value?.photoAcknowledged === true)
 const { signal, preview, busy, error, clear, pick, select, getPhoto } = usePhotoInput(
   cancelPick,
@@ -51,7 +53,7 @@ const offer = ref(false)
 watch(suggestions, (items) => {
   if (!items.length) offer.value = false
 })
-watch([phase, offer], () => title.value?.$el.focus(), { flush: 'post' })
+watch([phase, offer, allowed], () => title.value?.$el.focus(), { flush: 'post' })
 const locations = { NONE: '미정', ...LOCATION_LABELS }
 function setAll(event: Event) {
   const value = (event.target as HTMLSelectElement).value as keyof typeof locations
@@ -63,8 +65,8 @@ function restart() {
   rows.value = null
   phase.value = 'review'
 }
-async function allow() {
-  if (await props.ai.choose('PHOTO', true)) error.value = ''
+async function decline() {
+  if (await props.ai.choose('PHOTO', false)) emit('close')
 }
 async function analyze() {
   const photo = getPhoto()
@@ -77,7 +79,8 @@ async function analyze() {
       unavailable.value = 'paused'
       return
     }
-    if (!loaded || !allowed.value || signal.aborted) {
+    if (!allowed.value || signal.aborted) return
+    if (!loaded) {
       error.value = 'AI 전송 설정을 확인해 주세요.'
       return
     }
@@ -99,9 +102,9 @@ async function analyze() {
     if (reason === 'DAILY_LIMIT') unavailable.value = 'limit'
     else if (reason === 'BUDGET' || reason === 'DISABLED') unavailable.value = 'paused'
     else if (reason === 'DECLINED') {
-      // 그사이 다른 기기에서 거절했다. 새 선택을 받아 [사진 보내기 허용]으로 다시 묻는다.
+      // 그사이 다른 기기에서 거절했다. 새 선택을 받으면 전송 안내로 다시 묻는다.
       await props.ai.load()
-      error.value = '사진 전송이 꺼져 있어요.'
+      if (allowed.value) error.value = 'AI 전송 설정을 확인해 주세요.'
     } else if (reason || (!result.analysisId && result.rows.length))
       error.value = '지금은 사진을 분석할 수 없어요. 잠시 후 다시 시도해 주세요.'
     else if (!result.rows.length)
@@ -131,6 +134,14 @@ async function analyze() {
     @decide="decide"
   />
   <PhotoUnavailableSheet v-else-if="unavailable" :reason="unavailable" @close="emit('close')" />
+  <AnalysisNoticeSheet
+    v-else-if="!allowed"
+    channel="PHOTO"
+    :busy="ai.saving.value"
+    @allow="ai.choose('PHOTO', true)"
+    @decline="decline"
+    @close="emit('close')"
+  />
   <Sheet v-else @close="phase !== 'pending' && emit('close')">
     <SheetTitle ref="title" tabindex="-1">{{
       phase === 'result'
@@ -348,11 +359,7 @@ async function analyze() {
             class="max-h-72 shrink-0 rounded-md object-contain"
           />
           <p>사진 한 장만 AI에 보내요. 분석 후 삭제해요. 얼굴과 개인정보는 가려 주세요.</p>
-          <p v-if="!allowed">허용하면 AI 전송 설정이 켜져요. 보낼 때마다 다시 확인해요.</p>
-          <Button v-if="!allowed" class="shrink-0" :disabled="ai.saving.value" @click="allow"
-            >사진 보내기 허용</Button
-          >
-          <Button v-else class="shrink-0" @click="analyze">{{
+          <Button class="shrink-0" @click="analyze">{{
             error ? '다시 시도' : '이 사진 분석하기'
           }}</Button>
         </template>
