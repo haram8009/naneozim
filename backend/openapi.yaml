@@ -1304,6 +1304,7 @@ components:
         `FORBIDDEN`의 사유
         - `PROHIBITED`: 수량·조건과 관계없이 세 위치 모두 금지
         - `INVALID_LOCATION`: 이 위치에서 금지. `PROHIBITED`가 아닐 때 쓰며, 두 위치가 함께 금지일 수 있다
+        - `CONDITION_NOT_MET`: 입력한 조건(용량·길이 등)이 이 위치의 기준을 벗어남. 조건을 입력하는 S25(#442)부터 쓴다
         - `QUANTITY_EXCEEDED`: 규칙의 합산 범위에 드는 내 짐의 수량 합계가 한도를 넘음. 지금 규칙은 위치와 관계없이 같은 품목을 합친다
 
         `NEEDS_REVIEW`의 사유. `FORBIDDEN`과 겹치면 함께 준다
@@ -1312,7 +1313,7 @@ components:
         - `UNREVIEWED`: 품목은 있지만 이 노선·위치를 검토하지 않음
         - `OUT_OF_SCOPE`: 출처가 이 여행에 적용되는지 알 수 없음(항공사 전용 기준 등)
         - `REVIEW_OVERDUE`: 규칙의 재검토 기한이 지남
-      enum: [PROHIBITED, INVALID_LOCATION, QUANTITY_EXCEEDED, CONDITION_REQUIRED, UNMATCHED, UNREVIEWED, OUT_OF_SCOPE, REVIEW_OVERDUE]
+      enum: [PROHIBITED, INVALID_LOCATION, CONDITION_NOT_MET, QUANTITY_EXCEEDED, CONDITION_REQUIRED, UNMATCHED, UNREVIEWED, OUT_OF_SCOPE, REVIEW_OVERDUE]
     CarriageReason:
       type: object
       description: 판정 사유 하나와 그 근거. 겹친 사유는 근거가 서로 다를 수 있다
