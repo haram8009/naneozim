@@ -15,6 +15,11 @@ class ExpiredRecords {
     this.jdbc = jdbc;
   }
 
+  @Transactional
+  public int deleteExpiredPreviews() {
+    return jdbc.sql("delete from distribution_preview where expires_at <= now()").update();
+  }
+
   /**
    * 남은 멤버 기록도 살아 있는 세션도 없는 계정. 로그인한 채 아직 방을 만들지 않은 사람은 세션이 있어 남는다. 만든 지 하루가 안 된 계정은 로그인 중일 수 있어(계정을
    * 먼저, 세션을 나중에 저장한다) 두고 다음에 본다. 세션의 principal_name은 LoginUser의 문자열이다.
