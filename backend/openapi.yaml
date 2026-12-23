@@ -406,6 +406,32 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
 
+  /trips/{tripId}/me/item-recommendations:
+    parameters: [ { $ref: '#/components/parameters/TripId' } ]
+    get:
+      tags: [Recommendation]
+      operationId: getItemRecommendations
+      description: 아직 알리지 않은 후보 조회. 노출 이력을 남기지 않는다
+      responses:
+        '200':
+          description: 내 여행의 자주 챙기는 짐 후보
+          content: { application/json: { schema: { $ref: '#/components/schemas/ItemRecommendationsResponse' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [Recommendation]
+      operationId: processItemRecommendations
+      description: 빈 rows로 한 번만 노출할 후보를 받는다. 선택을 보내면 일괄 반영하고 빈 목록을 받는다
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/ItemRecommendationRequest' } } }
+      responses:
+        '200':
+          description: 내 여행의 자주 챙기는 짐 후보
+          content: { application/json: { schema: { $ref: '#/components/schemas/ItemRecommendationsResponse' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '400': { $ref: '#/components/responses/BadRequest' }
   /trips/{tripId}/me/initial-items:
     parameters: [ { $ref: '#/components/parameters/TripId' } ]
     get:
@@ -1179,6 +1205,33 @@ components:
           maxItems: 50
           description: 선택한 품목 중 사용자가 직접 체크한 기본 짐. 여행지 추천은 자동으로 집계한다
           items: { type: integer, format: int64 }
+    ItemRecommendationsResponse:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/ItemRecommendation' } }
+    ItemRecommendation:
+      type: object
+      required: [itemId, name, quantity, weightG, location, tripCount]
+      properties:
+        itemId: { type: integer, format: int64 }
+        name: { type: string }
+        quantity: { type: integer }
+        weightG: { type: integer, nullable: true }
+        location: { nullable: true, allOf: [ { $ref: '#/components/schemas/ItemLocation' } ] }
+        tripCount: { type: integer }
+    ItemRecommendationRequest:
+      type: object
+      required: [rows]
+      properties:
+        rows:
+          type: array
+          items:
+            type: object
+            required: [itemId, action]
+            properties:
+              itemId: { type: integer, format: int64 }
+              action: { type: string, enum: [SAVE, LATER, EXCLUDE, DISMISS] }
     CreateTripResponse:
       type: object
       required: [tripId]
