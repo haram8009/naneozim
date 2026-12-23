@@ -712,12 +712,10 @@ describe('내 짐 수정 · 예상 무게와 반입 안내', () => {
       await button(wrapper, '비슷한 품목 찾기').trigger('click')
       await flushPromises()
       expect(requests).toEqual([{ name: '드론', externalProcessing: true }])
-      if (response.status === 'NONE') {
-        expect(wrapper.text()).toContain('비슷한 품목을 찾지 못했어요.')
-        await button(wrapper, '그대로 두기').trigger('click')
-      } else {
-        expect(wrapper.text()).not.toContain('비슷한 품목 찾기')
-      }
+      const noMatch = response.status === 'NONE'
+      expect(wrapper.text().includes('비슷한 품목을 찾지 못했어요.')).toBe(noMatch)
+      expect(wrapper.text().includes('비슷한 품목 찾기')).toBe(noMatch)
+      if (noMatch) await button(wrapper, '그대로 두기').trigger('click')
       expect(wrapper.text()).toContain('확인 필요')
       await button(wrapper, '저장').trigger('click')
       await flushPromises()
