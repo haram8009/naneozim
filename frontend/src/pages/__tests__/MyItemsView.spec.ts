@@ -1136,7 +1136,45 @@ it('사진을 확인한 뒤에만 보내고 검토에서 지워도 내 짐에는
   expect(row(w, '옷')).toBeDefined()
 })
 
-async function analyzePhoto(beforeSend?: () => void) {
+it('사진을 고르지 않고 취소하면 내 짐으로 돌아간다', async () => {
+  const { wrapper: w } = await open()
+  await w.get('[aria-label="사진으로 확인"]').trigger('click')
+  await w.get('input[capture]').trigger('cancel')
+  expect(w.find('[role="dialog"]').exists()).toBe(false)
+})
+
+it.each(['input[capture]', 'input[aria-label="갤러리"]'])(
+  '미리보기와 검토 중에 다시 고르다 취소해도 하던 내용을 남긴다 (%s)',
+  async (input) => {
+    const { wrapper: w } = await analyzePhoto(async (view) => {
+      await view.get(input).trigger('cancel')
+      expect(view.text()).toContain('사진 미리보기')
+    })
+    await vi.waitFor(() => expect(w.text()).toContain('인식 결과 검토'))
+    await w.get('[aria-label="인식 이름"]').setValue('손수건')
+    await w.get(input).trigger('cancel')
+    expect(w.get<HTMLInputElement>('[aria-label="인식 이름"]').element.value).toBe('손수건')
+  },
+)
+
+it('검토 중에 읽을 수 없는 사진을 골라도 고친 결과를 남기고 그대로 적용한다', async () => {
+  const { wrapper: w } = await analyzePhoto()
+  await vi.waitFor(() => expect(w.text()).toContain('인식 결과 검토'))
+  const lastName = () => w.findAll<HTMLInputElement>('[aria-label="인식 이름"]').slice(-1)[0]!
+  await lastName().setValue('손수건')
+  const gallery = w.get('input[aria-label="갤러리"]')
+  Object.defineProperty(gallery.element, 'files', {
+    value: [new File(['data'], 'test.gif', { type: 'image/gif' })],
+  })
+  await gallery.trigger('change')
+  await flushPromises()
+  expect(w.text()).toContain('사진을 읽지 못했어요.')
+  expect(lastName().element.value).toBe('손수건')
+  await button(w, '1건 적용').trigger('click')
+  await vi.waitFor(() => expect(w.text()).not.toContain('인식 결과 검토'))
+})
+
+async function analyzePhoto(beforeSend?: (w: VueWrapper) => void | Promise<void>) {
   // jsdom과 Node의 파일 구현이 달라 MSW 요청에 쓰는 Fetch와 같은 생성자를 사용한다.
   const formData = await new Response(new URLSearchParams()).formData()
   vi.stubGlobal('FormData', formData.constructor)
@@ -1164,10 +1202,10 @@ async function analyzePhoto(beforeSend?: () => void) {
   })
   await input.trigger('change')
   await flushPromises()
-  beforeSend?.()
+  await beforeSend?.(w)
   await button(w, '사진 보내기 허용').trigger('click')
   await flushPromises()
-  beforeSend?.()
+  await beforeSend?.(w)
   await button(w, '이 사진 분석하기').trigger('click')
   return { wrapper: w, router }
 }
