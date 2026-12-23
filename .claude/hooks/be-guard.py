@@ -12,6 +12,9 @@ import shlex
 import subprocess
 import sys
 
+sys.dont_write_bytecode = True
+from claim_issue import linked_issues  # noqa: E402
+
 SECRET_PATTERNS = [
     re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----"),
     re.compile(r"AKIA[0-9A-Z]{16}"),
@@ -41,6 +44,43 @@ def check_edit(path: str, cwd: str) -> None:
             rel = os.path.relpath(path, root)
             if git("cat-file", "-e", f"origin/main:{rel}", cwd=root).returncode == 0:
                 block(f"{rel}은 이미 main에 있는 마이그레이션이다. 고치지 말고 새 번호로 덧붙인다 (컨벤션 7장).")
+
+
+CODE = re.compile(r'^"?(frontend|backend)/')
+
+
+def check_issue(root: str, files: list[str]) -> None:
+    """이슈를 잡지 않은 브랜치에서 코드를 바꾸는지. 브랜치가 없는 상태(rebase 중 등)는 보지 않는다."""
+    code = next((f for f in files if CODE.match(f.replace("\\", "/"))), None)
+    if not code or not NANEOZIM_REMOTE.search(git("remote", "get-url", "origin", cwd=root).stdout.strip()):
+        return
+    branch = git("branch", "--show-current", cwd=root).stdout.strip()
+    if not branch or linked_issues(root, branch):
+        return
+    where = "main에서는 코드를 고치지 않는다. 작업 브랜치를 만든 뒤" if branch == "main" else f"{branch}에 연결된 이슈가 없다."
+    block(f"{code}: {where} {root}에서 `python3 .claude/hooks/claim_issue.py <이슈 번호> --branch`로 이슈를 잡는다. "
+          "이슈가 없으면 먼저 만든다. 번호를 모르면 사람에게 묻는다 (컨벤션 1장).")
+
+
+def check_edit_issue(path: str) -> None:
+    folder = os.path.dirname(path)
+    while not os.path.isdir(folder) and folder != os.path.dirname(folder):
+        folder = os.path.dirname(folder)
+    root = repo_root(folder)
+    if root:
+        real = os.path.join(os.path.realpath(folder), os.path.relpath(path, folder))
+        check_issue(root, [os.path.relpath(real, os.path.realpath(root))])
+
+
+def commit_files(target: str, added: list[str] | None, args: list[str]) -> list[str]:
+    """커밋에 들어갈 파일. 같은 명령의 앞선 git add와 commit -a는 아직 실행 전이라 작업 폴더에서 찾는다."""
+    files = git("diff", "--cached", "--name-only", cwd=target).stdout.splitlines()
+    if added is not None:
+        out = git("status", "--porcelain", "--untracked-files=all", "--", *added, cwd=target).stdout
+        files += [line[3:] for line in out.splitlines()]
+    if any(a == "--all" or re.match(r"^-[a-zA-Z]*a", a) for a in args):
+        files += git("diff", "--name-only", "HEAD", cwd=target).stdout.splitlines()
+    return files
 
 
 def is_env_file(name: str) -> bool:
@@ -112,6 +152,7 @@ def is_naneozim(target: str) -> bool:
 
 
 def check_bash(cmd: str, cwd: str) -> None:
+    added: dict[str, list[str]] = {}
     for target, sub, args in git_commands(cmd, cwd):
         # main에 직접 push (문서만 바꾼 경우는 사람이 직접 한다)
         if sub == "push" and is_naneozim(target) and push_targets_main(args, target):
@@ -121,8 +162,14 @@ def check_bash(cmd: str, cwd: str) -> None:
             for a in args:
                 if is_env_file(a):
                     block(f"{a}는 커밋하지 않는다. 필요한 이름만 .env.example에 적는다 (컨벤션 9장).")
+            paths = [a for a in args if not a.startswith("-")]
+            # 경로 없는 add(-A, -u)는 전체다
+            added.setdefault(target, []).extend(paths or [":/"])
         if sub == "commit":
             check_staged(target)
+            root = repo_root(target)
+            if root:
+                check_issue(root, commit_files(target, added.get(target), args))
 
 
 def check_staged(cwd: str) -> None:
@@ -150,7 +197,9 @@ def main() -> None:
     if tool in ("Edit", "Write", "MultiEdit", "NotebookEdit"):
         path = inp.get("file_path") or inp.get("notebook_path") or ""
         if path:
-            check_edit(os.path.abspath(os.path.join(cwd, path)), cwd)
+            full = os.path.abspath(os.path.join(cwd, path))
+            check_edit(full, cwd)
+            check_edit_issue(full)
     elif tool == "Bash":
         check_bash(inp.get("command", ""), cwd)
     sys.exit(0)
