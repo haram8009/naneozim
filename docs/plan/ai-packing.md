@@ -8,7 +8,7 @@
 
 ## 1. 모델 선택
 
-모델은 SSAFY GMS를 거쳐 부른다([ADR 0008](../decisions/adr/0008-ai-provider-gms.md)). 쓸 수 있는 모델은 GMS 목록이 정하므로 평가 대상 두 개는 그 목록에서 고른다([결정 대기](../decisions/open.md)). 목록에 있으면 첫 평가 대상은 [GPT-5.4 nano](https://developers.openai.com/api/docs/models/gpt-5.4-nano), 비교 대상은 [GPT-5.4 mini](https://developers.openai.com/api/docs/models/gpt-5.4-mini)다. 분류와 정보 추출에 맞고 구조화 출력을 지원한다. 없으면 GMS에 있는 작은 모델 두 개(예: gpt-5-mini, gpt-4o-mini)를 같은 한국어 평가셋으로 비교한다. 실시간으로 두 모델을 연속 호출하지 않는다.
+운영은 OpenAI를 직접 부르고 개발은 SSAFY GMS도 쓸 수 있다([ADR 0011](../decisions/adr/0011-openai-direct.md)). 모델은 GMS를 쓸 때 골랐다. 쓸 수 있는 모델은 GMS 목록이 정하므로 평가 대상 두 개는 그 목록에서 고른다([결정 대기](../decisions/open.md)). 목록에 있으면 첫 평가 대상은 [GPT-5.4 nano](https://developers.openai.com/api/docs/models/gpt-5.4-nano), 비교 대상은 [GPT-5.4 mini](https://developers.openai.com/api/docs/models/gpt-5.4-mini)다. 분류와 정보 추출에 맞고 구조화 출력을 지원한다. 없으면 GMS에 있는 작은 모델 두 개(예: gpt-5-mini, gpt-4o-mini)를 같은 한국어 평가셋으로 비교한다. 실시간으로 두 모델을 연속 호출하지 않는다.
 
 기획안에서 AI에 맡겼던 순위와 설명은 첫 버전에서 서버의 점수와 문구로 처리한다. 모델은 문장의 의미를 추출한다. 이렇게 하면 전체 보유 짐, 여행방 정보, 반입 규칙을 모델에 보내지 않아도 된다. 초기에는 별도 학습, 벡터 DB, 웹 검색을 사용하지 않는다.
 
@@ -57,8 +57,8 @@ Spring Boot의 기존 RestClient를 사용한다. 서버 환경 변수 세 개�
 
 | 환경 변수 | 값 |
 |---|---|
-| OPENAI_BASE_URL | `https://gms.ssafy.io/gmsapi/api.openai.com/v1` (OpenAI 직접 호출로 바꾸면 `https://api.openai.com/v1`) |
-| OPENAI_API_KEY | SSAFY GMS에서 발급한 키. 서버 secrets에만 두고 로그에 남기지 않는다 |
+| OPENAI_BASE_URL | 운영은 `https://api.openai.com/v1`. 비우면 `https://gms.ssafy.io/gmsapi/api.openai.com/v1`(SSAFY GMS) |
+| OPENAI_API_KEY | 주소에 맞는 키. 운영 키는 개발·검증과 나눈다. 서버 secrets에만 두고 로그에 남기지 않는다 |
 | PACKING_MODEL | GMS 목록에서 고른 모델. 날짜가 붙은 버전이 있으면 그것으로 고정한다 |
 
 POST {OPENAI_BASE_URL}/responses 에 Bearer 인증과 JSON 본문을 보낸다. 주소만 다르고 요청·응답 형식은 OpenAI와 같다. [Responses API](https://developers.openai.com/api/docs/quickstart)와 [구조화 출력](https://developers.openai.com/api/docs/guides/structured-outputs)을 따른다.
@@ -106,7 +106,7 @@ sequenceDiagram
     U->>F: 클릭
     F->>S: POST catalog-suggestions
     S->>S: 권한·동의·입력 검사, 별칭 재검색, 이름 정리, 저장 결과·횟수 확인
-    S->>M: SSAFY GMS를 거쳐 정리한 이름 + 번호·표준명 목록 (store=false, 6초)
+    S->>M: 정리한 이름 + 번호·표준명 목록 (store=false, 6초)
     M-->>S: {"ids":[2301]}
     S->>S: 목록 밖·중복 번호 버림, 번호 → 품목
     S-->>F: 보조배터리 1개 (keepsDetail=false)
@@ -172,7 +172,7 @@ input에는 정리한 이름과 사전의 `번호. 표준명` 목록만 넣는�
 
 ## 6. 비용과 검증
 
-GMS 키를 쓰는 동안 비용은 GMS 할당량으로 본다. 시범 운영 전에 키의 할당량과 호출 제한을 확인하고, 아래 1회 토큰 가정으로 하루에 몇 번 부를 수 있는지 계산한다. 아래 표는 OpenAI 직접 키로 바꿨을 때의 참고값이다. 공식 모델 페이지의 표준 단가 기준이고, 지시문과 스키마를 포함해 입력 1,000토큰, 출력 200토큰으로 가정했다. 별칭 후보 요청은 사전 길이에 따라 별도 측정한다.
+운영 비용은 OpenAI 토큰 단가로 본다. GMS 키를 쓰는 개발에서는 GMS 할당량으로 본다. 공식 모델 페이지의 표준 단가 기준이고, 지시문과 스키마를 포함해 입력 1,000토큰, 출력 200토큰으로 가정했다. 별칭 후보 요청은 사전 길이에 따라 별도 측정한다.
 
 | 모델 | 입력 / 출력 100만 토큰당 | 1회 | 1만 회 |
 |---|---|---|---|

@@ -173,15 +173,19 @@ describe('NT53 개인정보 처리방침', () => {
     expect(w.text()).toContain('요청받은 날부터 10일 안에 결과를 알려 드려요')
   })
 
-  it('AI 중계 업체와 처리 업체, 전송 항목과 거부 방법을 알린다', async () => {
+  it('AI 업체, 전송 항목, 보관 기간과 거부 방법을 알린다', async () => {
     loggedOut()
     const { w } = await open('/privacy')
     const outside = w.findAll('section').find((s) => s.find('h2').text().startsWith('4.'))!
-    expect(outside.findAll('h3').map((h) => h.text())).toEqual([
-      'Oracle Cloud',
-      'SSAFY GMS와 OpenAI',
-    ])
+    expect(outside.findAll('h3').map((h) => h.text())).toEqual(['Oracle Cloud', 'OpenAI'])
     expect(outside.text()).toContain('최대 30일')
+    expect(outside.text()).toContain('OpenAI OpCo, LLC')
+    expect(link(w, 'privacy@openai.com').attributes('href')).toBe('mailto:privacy@openai.com')
+    expect(outside.text()).toContain('‘다음’을 누르지 않으면 여행지를 보내지 않아요')
+    // 전에 GMS를 거쳐 보낸 기간은 숨기지 않는다
+    expect(outside.text()).toContain(
+      '2026년 12월 23일부터 24일에 이 문안으로 바꾸기 전까지는 SSAFY GMS를 거쳐',
+    )
     expect(w.text()).not.toContain('지금은 AI로 보내는 정보가 없어요')
     const ai = w.findAll('section').find((s) => s.find('h2').text().startsWith('5.'))!
     expect(ai.text()).toContain('여행지, 국내선·국제선 여부, 출발 월')
@@ -255,6 +259,7 @@ describe('NT53 개인정보 처리방침', () => {
     const { router, w } = await open('/privacy', createWebHistory())
     const changes = w.findAll('section').find((s) => s.find('h2').text().startsWith('10.'))!
     expect(changes.findAll('h3').map((h) => h.text())).toEqual([
+      '2026년 12월 24일에 다시 바뀐 내용',
       '2026년 12월 24일에 바뀐 내용',
       '2026년 12월 23일에 바뀐 내용',
       '이전 버전',
@@ -273,6 +278,14 @@ describe('NT53 개인정보 처리방침', () => {
       expect(router.currentRoute.value.path).toBe('/privacy')
       expect(document.activeElement?.textContent?.trim()).toBe('2026년 12월 23일 적용')
     })
+  })
+
+  it('GMS를 거치던 12월 24일 문안을 이전 버전으로 연다', async () => {
+    loggedOut()
+    const { w } = await open('/privacy/2026-12-24')
+    await vi.waitFor(() => expect(w.text()).toContain('시행일: 2026년 12월 24일'))
+    expect(w.text()).toContain('적용 기간은 2026년 12월 24일에 문안을 고치기 전까지예요')
+    expect(w.findAll('h3').map((h) => h.text())).toContain('SSAFY GMS와 OpenAI')
   })
 
   it('이전 버전은 로그인 없이 바로 열리고, 뒤로는 지금 처리방침으로 간다', async () => {
