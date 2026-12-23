@@ -55,6 +55,20 @@ class OpenAiResponsesClientTest {
         new OpenAiResponsesClient(new OpenAiProperties(BASE_URL, KEY, "gpt-test"), builder.build());
   }
 
+  @Test
+  void gpt_5_nano의_여행지_태그는_minimal로_요청한다() {
+    RestClient.Builder builder = RestClient.builder();
+    var mock = MockRestServiceServer.bindTo(builder).build();
+    var nano =
+        new OpenAiResponsesClient(
+            new OpenAiProperties(BASE_URL, KEY, "gpt-5-nano"), builder.build());
+    mock.expect(requestTo(BASE_URL + "/responses"))
+        .andExpect(jsonPath("$.reasoning.effort").value("minimal"))
+        .andRespond(withSuccess(completed("{}"), MediaType.APPLICATION_JSON));
+    nano.send(REQUEST, TIMEOUT);
+    mock.verify();
+  }
+
   static String completed(String outputText) {
     return """
         {"status":"completed",

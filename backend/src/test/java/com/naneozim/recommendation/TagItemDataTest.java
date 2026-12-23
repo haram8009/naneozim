@@ -20,14 +20,24 @@ class TagItemDataTest {
   @Autowired Catalog catalog;
 
   @Test
-  void 검토한_표의_41행이_모두_들어가고_검토일은_12월_21일이다() {
-    assertThat(jdbc.queryForObject("select count(*) from tag_item", Integer.class)).isEqualTo(41);
+  void 기존_품목과_지역별_개인_추천_품목을_모두_적재한다() {
+    assertThat(jdbc.queryForObject("select count(*) from tag_item", Integer.class)).isEqualTo(63);
     assertThat(jdbc.queryForList("select distinct reviewed_at from tag_item", LocalDate.class))
-        .containsExactly(LocalDate.of(2026, 12, 21));
+        .containsExactlyInAnyOrder(LocalDate.of(2026, 12, 21), LocalDate.of(2026, 12, 23));
+    for (String tag : List.of("URBAN_TRANSIT", "COASTAL", "ISLAND_HOPPING", "HIGHLAND", "DESERT")) {
+      assertThat(
+              jdbc.queryForObject(
+                  "select count(*) from tag_item where tag = ? and category = 'PERSONAL' and route is null and base_quantity = 1 and per_night_quantity = 0",
+                  Integer.class,
+                  tag))
+          .as(tag)
+          .isGreaterThanOrEqualTo(4);
+    }
+
     assertThat(
             jdbc.queryForObject("select count(distinct sort_order) from tag_item", Integer.class))
         .as("sort_order는 표의 읽는 순서로 겹치지 않는다")
-        .isEqualTo(41);
+        .isEqualTo(63);
   }
 
   @Test

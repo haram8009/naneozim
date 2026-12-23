@@ -62,13 +62,7 @@ public class DestinationTags {
     String trimmed = destination.strip();
     DestinationProfile.Key key =
         new DestinationProfile.Key(key(trimmed), route, startMonth, TagPrompt.TAG_VERSION);
-    ResponsesRequest request =
-        new ResponsesRequest(
-            TagPrompt.INSTRUCTIONS,
-            TagPrompt.input(trimmed, route, startMonth),
-            TagPrompt.SCHEMA_NAME,
-            TagPrompt.SCHEMA,
-            TagPrompt.MAX_OUTPUT_TOKENS);
+    ResponsesRequest request = TagPrompt.request(trimmed, route, startMonth);
     ModelResult<TagAnswer> result = modelCaller.call(userId, request, TagAnswer.class, attempt);
     return switch (result) {
       case Failure<TagAnswer> failure ->

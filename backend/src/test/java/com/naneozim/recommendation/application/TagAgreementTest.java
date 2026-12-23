@@ -7,6 +7,7 @@ import static com.naneozim.reference.domain.PackingTag.SHOPPING;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.naneozim.recommendation.infra.ModelFailure;
+import com.naneozim.reference.domain.PackingTag;
 import com.naneozim.trip.domain.Route;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -14,6 +15,14 @@ import org.junit.jupiter.api.Test;
 class TagAgreementTest {
 
   static final Route I = Route.INTERNATIONAL;
+
+  @Test
+  void 지역_태그_누락은_기존_태그끼리_비교할_때만_제외한다() {
+    var expected = List.of(SeedCell.found("가", I, 1, true, List.of(HOT, PackingTag.COASTAL)));
+    var actual = List.of(SeedCell.found("가", I, 1, true, List.of(HOT)));
+    assertThat(TagAgreement.compareV2Tags(expected, actual).exact()).isEqualTo(1);
+    assertThat(TagAgreement.compare(expected, actual).exact()).isZero();
+  }
 
   @Test
   void 칸마다_전체와_늘_붙는_태그와_달마다_태그의_일치를_따로_센다() {

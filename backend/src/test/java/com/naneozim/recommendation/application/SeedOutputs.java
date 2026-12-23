@@ -27,9 +27,9 @@ final class SeedOutputs {
 
   private static final JsonMapper JSON = JsonMapper.builder().build();
 
-  // 설계 7장 태그: 날씨 6, 환경 5, 활동 8. PackingTag는 이 순서로 정의되어 있다
+  // 설계 7장 태그: 날씨 6, 환경 10, 활동 8. PackingTag는 이 순서로 정의되어 있다
   private static final int WEATHER_END = PackingTag.DRY.ordinal();
-  private static final int ENVIRONMENT_END = PackingTag.DRESS_CODE.ordinal();
+  private static final int ENVIRONMENT_END = PackingTag.DESERT.ordinal();
 
   private SeedOutputs() {}
 
@@ -134,7 +134,7 @@ final class SeedOutputs {
                     DestinationSeedRun.SQL.getFileName(),
                     DestinationSeedRun.SQL.toString().replace('\\', '/')));
     md.append(
-            "실시간 추천과 같은 지시문으로 만들었다. 이 문서와 SQL은 `backend/seed/destination-tags.json`에서 만든다. 태그를 고칠 때는 JSON의 그 칸을 고치고 다시 만든다.")
+            "버전 2의 검토 결과에 지역 태그를 추가했다. 모델과 검토일은 기존 데이터 기준이며 지역 태그는 모델 호출 없이 분류했다. 이 문서와 SQL은 `backend/seed/destination-tags.json`에서 만든다. 태그를 고칠 때는 JSON의 그 칸을 고치고 다시 만든다.")
         .append(" 만드는 법은 [backend/seed/README.md](../../backend/seed/README.md).\n\n");
     md.append("| 항목 | 값 |\n|---|---|\n");
     md.append("| 모델 | ").append(summary.model()).append(" |\n");
