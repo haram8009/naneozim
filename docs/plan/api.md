@@ -7,7 +7,7 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 ## 공통
 
 - **경로:** 모두 `/api`로 시작한다. 아래 표에서는 `/api`를 생략하고, 여행방 ID는 `{t}`로 쓴다. 짐과 지출은 여행방 아래에 둔다(`/trips/{t}/items/{id}`, `/trips/{t}/expenses/{id}`).
-- **인증:** 카카오 로그인 후 세션 쿠키([ADR 0003](../decisions/adr/0003-session-cookie-over-jwt.md)). 로그인이 없으면 401 `UNAUTHENTICATED`. 바꾸는 요청(POST·PUT·PATCH·DELETE)은 `XSRF-TOKEN` 쿠키 값을 `X-XSRF-TOKEN` 헤더로 보낸다. 로그인한 요청에서 없거나 틀리면 403 `FORBIDDEN`. 로그인이 없으면 CSRF 검사보다 먼저 401 `UNAUTHENTICATED`. 세션은 남았는데 계정이 지워졌으면 `GET /me`, `POST /trips`, `POST /invites/{token}/join`, `POST /feedback`도 401 `UNAUTHENTICATED`다(#467). 이 확인은 서비스에서 하므로 요청 본문의 모양이 틀리면 400이 먼저다. 뒤의 셋은 `app_user` 행을 `trip`보다 먼저 `FOR SHARE`로 잠가, 지우는 중인 계정에 새 기록을 붙이지 않는다.
+- **인증:** 카카오 로그인 후 세션 쿠키([ADR 0003](../decisions/adr/0003-session-cookie-over-jwt.md)). 로그인이 없으면 401 `UNAUTHENTICATED`. 바꾸는 요청(POST·PUT·PATCH·DELETE)은 `XSRF-TOKEN` 쿠키 값을 `X-XSRF-TOKEN` 헤더로 보낸다. 로그인한 요청에서 없거나 틀리면 403 `FORBIDDEN`. 로그인이 없으면 CSRF 검사보다 먼저 401 `UNAUTHENTICATED`. 세션은 남았는데 계정이 지워졌으면 `GET /me`, `POST /trips`, `POST /invites/{token}/join`, `POST /feedback`, `/me/favorite-items`도 401 `UNAUTHENTICATED`다(#467). 이 확인은 서비스에서 하므로 요청 본문의 모양이 틀리면 400이 먼저다. `POST /trips`, 참여, `POST /feedback`은 `app_user` 행을 `trip`보다 먼저 `FOR SHARE`로 잠가, 지우는 중인 계정에 새 기록을 붙이지 않는다.
 - **운영 주소(명세 밖):** `GET /actuator/health`는 배포 뒤 확인용으로 로그인 없이 200 `{ "status": "UP" }`, 내려가 있으면 503 `{ "status": "DOWN" }`만 준다(이 주소만 `ErrorResponse`가 아니다). 그 밖의 `/actuator/**`는 로그인이 없으면 401, 있으면 403 `FORBIDDEN`. 프론트는 부르지 않는다.
 - **여행방 ID:** `{t}`와 응답의 여행방 ID는 DB 순번이 아니라 공개 ID(12자 문자열, `[A-Za-z0-9_-]{12}`)다([ADR 0009](../decisions/adr/0009-trip-public-id.md)). 짐·지출·멤버 ID는 숫자다.
 - **멤버 확인:** 경로의 `{t}`에서 확인한다. `/trips/{t}/**`는 컨트롤러보다 먼저 인터셉터가 공개 ID로 방을 찾아 한 번 더 보므로, 멤버가 아니면 본문이 틀려도 400보다 404가 먼저다(순서: 401 → CSRF 403 → 404 → 400). 모양이 틀리거나 없는 `{t}`(옛 숫자 주소 포함)도 404 `TRIP_NOT_FOUND`이고, 허용하지 않는 메서드는 멤버 확인 전에 405다. 짐·지출이 그 여행방 것인지도 확인한다.
@@ -45,6 +45,7 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 | 내 여행 (#417) | `GET /me/trips` |
 | 내 계정 (#417) | `POST /auth/logout` |
 | AI 전송 설정 (#437) | `GET /me/ai-preferences`로 채우고 바꾼 항목만 `PATCH /me/ai-preferences`. 안내 버전이 달라 400이면 다시 부른다 |
+| 자주 챙기는 짐 관리 (S28) | `GET`·`POST /me/favorite-items`, `PATCH`·`DELETE /me/favorite-items/{id}`. 이름 검색은 `GET /catalog/items` |
 | 내 정보 · 메뉴 · 방 정보 (#417·#496) | `GET /trips/{t}`. 내 정보는 접근 권한만 확인하고, 메뉴는 홈 위에 뜬다 |
 | 여행 정보 수정 (#432) | `GET /trips/{t}`로 채우고 `PUT /trips/{t}`로 저장 |
 | 공용 짐 추가 | `POST /trips/{t}/items` (`category: SHARED`), 예상 무게는 `GET /trips/{t}/me/carriage-preview` |
@@ -257,6 +258,22 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 - **`matchedAlias`:** 별칭이 표준명보다 앞선 단계로 맞을 때 그 별칭(여럿이면 가나다순 첫 번째), 아니면 `null`. `catalog_alias`에 저장된 모양(공백 없이, 영문 소문자)이다.
 - 외부 AI를 부르지 않고 `q`를 로그에 남기지 않는다. 고를 후보만 주며, 짐 이름을 품목과 맞추는 규칙과 반입 판정은 바꾸지 않는다.
 
+### 자주 챙기는 짐 (S28)
+
+화면은 #452다. 추천 제외 목록의 조회·해제와 여행에 넣기(처음 짐 고르기 확장, `items/batch`)는 뒤 PR에서 더한다.
+
+| 메서드·경로 | 누가 | 요청 → 응답 | 오류 | 동시성 | 근거 |
+|---|---|---|---|---|---|
+| `GET /me/favorite-items` | 로그인(여행 참여와 관계없음) | → `{ items: FavoriteItem[] }`. 최근에 저장한 것부터 | 401 | | S28, F-02-08 |
+| `POST /me/favorite-items` | 로그인 | `{ rows: [{ clientRowId, name, quantity?, weightG?, location?, catalogItemId? }] }`(1~50건) → 200 `{ rows: [{ clientRowId, result, item }] }`. 보낸 순서대로 `CREATED`나 `ALREADY_SAVED` | 400 `INVALID_INPUT`(한 행이라도 틀리면 모두 저장하지 않음, `clientRowId` 겹침), 401, 403 | 계정 행을 잠그고 `(user_id, identity_key)` UNIQUE. 두 기기에서 동시에 저장해도 한 행만 남고 늦은 쪽은 `ALREADY_SAVED` | AC-2-11, EX-2-02, EX-2-09 |
+| `PATCH /me/favorite-items/{id}` | 본인 | `{ version, name?, quantity?, weightG?, location?, catalogItemId? }` → 200 `FavoriteItem`. `location`은 `null`이면 비운다 | 404 `ITEM_NOT_FOUND`, 409 `ITEM_VERSION_CONFLICT`(+`latest`), 400 `INVALID_INPUT`, 401, 403 | `favorite_item.version`. 바뀐 값이 없으면 200이고 그대로다 | AC-2-11 |
+| `DELETE /me/favorite-items/{id}` | 본인 | → 204. 여행방의 짐은 그대로다 | 404 `ITEM_NOT_FOUND`, 401, 403 | | AC-2-11, AC-2-12 |
+
+- **`FavoriteItem`:** `{ id, name, quantity, weightG, weightEstimated, location, catalogItem, version }`. 체크와 반입 판정은 담지 않는다.
+- **같은 짐:** 품목이 같으면 이름이 달라도 같은 짐이다. 품목이 없으면 정규화한 이름으로 본다. 이미 있으면 저장된 값을 바꾸지 않으므로 같은 요청을 다시 보내도 된다.
+- **남의 목록:** 남의 ID는 다른 오류보다 먼저 없는 ID와 같은 404다.
+- **입력 규칙:** 이름·수량·무게는 짐과 같다. 위치를 보내지 않으면 정하지 않은 것(`null`)으로 둔다. 이름을 바꾸면 짐처럼 품목과 예상 무게를 다시 찾는다.
+
 ### 짐 자동 분석 (S24)
 
 | 메서드·경로 | 누가 | 요청 → 응답 | 오류 | 동시성 | 근거 |
@@ -328,7 +345,7 @@ PRD '반드시 지킬 기준'과 conventions 8장의 머지 전 필수 테스트
 | `EXPENSE_NOT_FOUND` | 404 | 지출을 찾을 수 없어요. |
 | `MEMBER_NAME_DUPLICATE` | 409 | 이미 쓰고 있는 이름이에요. |
 | `TRIP_FULL` | 409 | 인원이 가득 찼어요. |
-| `ITEM_VERSION_CONFLICT` | 409 | 다른 멤버가 먼저 바꿨어요. |
+| `ITEM_VERSION_CONFLICT` | 409 | 다른 멤버가 먼저 바꿨어요. / 다른 기기에서 먼저 바꿨어요. (자주 챙기는 짐) |
 | `SHARED_ITEM_ASSIGNEE_CONFLICT` | 409 | 담당자가 {이름}(으)로 먼저 정해졌어요. / 다른 멤버가 먼저 바꿨어요. |
 | `EXPENSE_VERSION_CONFLICT` | 409 | 다른 사람이 먼저 수정했어요. |
 | `PURCHASE_EXPENSE_EXISTS` | 409 | 이미 구매 지출이 있어요. 지출을 지우면 바꿀 수 있어요. |
@@ -349,6 +366,7 @@ PRD '반드시 지킬 기준'과 conventions 8장의 머지 전 필수 테스트
 | 공용 짐 분류 바꾸기 | 400 | 공용 짐은 분류를 바꿀 수 없어요. |
 | 공용 짐 비공개 | 400 | 공용 짐은 늘 공개돼요. |
 | 공용 짐이 아닌 짐에 담당·구매 | 400 | 공용 짐에서만 할 수 있어요. |
+| 바꾼 이름이나 품목이 이미 저장한 다른 짐과 같음 | 400 | 이미 자주 챙기는 짐에 있어요. |
 | 지출 금액 범위 | 400 | 금액은 1원부터 1억 원까지 넣을 수 있어요. |
 | 담당자가 아닌 사람의 공용 짐 체크 | 403 | 가져가는 사람만 체크할 수 있어요. |
 | 구매 지출이 있는 공용 짐 삭제 | 403 | 구매 지출을 등록한 사람과 방장만 지울 수 있어요. |

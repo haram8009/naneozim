@@ -96,4 +96,35 @@ class ItemRecommendationsTest {
     room("REAL");
     act("").andExpect(status().isOk()).andExpect(jsonPath("$.items").isEmpty());
   }
+
+  @Test
+  void 추천에서_저장한_짐은_목록에_보이고_직접_저장한_짐은_추천하지_않는다() throws Exception {
+    room("REAL");
+    room("REAL");
+    room("REAL");
+    long id = add(4);
+    act("").andExpect(jsonPath("$.items.length()").value(1));
+    act("{\"itemId\":" + id + ",\"action\":\"SAVE\"}").andExpect(status().isOk());
+    mvc.perform(get("/me/favorite-items").cookie(session))
+        .andExpect(jsonPath("$.items.length()").value(1))
+        .andExpect(jsonPath("$.items[0].quantity").value(4))
+        .andExpect(jsonPath("$.items[0].version").value(0));
+    favorite().andExpect(jsonPath("$.rows[0].result").value("ALREADY_SAVED"));
+
+    session = null;
+    room("REAL");
+    room("REAL");
+    room("REAL");
+    favorite().andExpect(jsonPath("$.rows[0].result").value("CREATED"));
+    act("").andExpect(status().isOk()).andExpect(jsonPath("$.items").isEmpty());
+  }
+
+  private ResultActions favorite() throws Exception {
+    return mvc.perform(
+        post("/me/favorite-items")
+            .cookie(session)
+            .with(csrf())
+            .contentType("application/json")
+            .content("{\"rows\":[{\"clientRowId\":\"a\",\"name\":\"내 소품\"}]}"));
+  }
 }
