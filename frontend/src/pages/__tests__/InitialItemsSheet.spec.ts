@@ -6,7 +6,7 @@ import { delay, http, HttpResponse } from 'msw'
 import App from '@/App.vue'
 import type { components } from '@/api/schema'
 import { createAppRouter } from '@/router'
-import { mockInitialItems } from '@/mocks/handlers'
+import { mockInitialItems, mockSavedCandidate as candidate } from '@/mocks/handlers'
 import { server } from '@/mocks/server'
 import { goToLogin } from '@/router/goToLogin'
 import * as events from '@/utils/betaEvents'
@@ -77,6 +77,70 @@ async function openSheetAtHome() {
   await vi.waitFor(() => expect(sheet(w).exists()).toBe(true))
   return { calls, router, w }
 }
+
+const initialPath = '*/api/trips/:tripId/me/initial-items'
+describe('S28 처음 짐 고르기', () => {
+  it('홈에서 중복이 제거된 후보 중 처음 여섯 개만 담고 전체보기에서 더 고른다', async () => {
+    const saved = Array.from({ length: 7 }, (_, i) => candidate(i + 1))
+    const calls = serve({
+      ...mockInitialItems,
+      candidates: [
+        ...saved,
+        {
+          ...candidate(8),
+          source: 'SUGGESTED',
+          favoriteId: null,
+          catalogItemId: 1,
+          selected: false,
+        },
+        { ...candidate(9), source: 'DEFAULT', favoriteId: null, name: '기본', catalogItemId: 2 },
+      ],
+    })
+    const { router, w } = await mountApp()
+    await arriveHome(router)
+    await vi.waitFor(() => expect(w.text()).toContain('저장 1'))
+    expect(sheet(w).text()).not.toContain('저장 7')
+    expect(sheet(w).text()).not.toContain(RECOMMENDED[0]!.name)
+    await button(w, '전체보기')!.trigger('click')
+    expect(box(w, '저장 7').element.checked).toBe(false)
+    expect(w.find('a[href$="/menu/favorites"]').exists()).toBe(true)
+    await box(w, '저장 7').setValue(true)
+    await button(w, '선택한 짐으로 설정')!.trigger('click')
+    await vi.waitFor(() => expect(calls.posts).toHaveLength(1))
+    expect(calls.posts[0]?.catalogItemIds).toEqual([2])
+    expect(calls.posts[0]?.favorites?.map((f) => f.favoriteId)).toEqual([1, 2, 3, 4, 5, 6, 7])
+  })
+  it('내 짐에서 다른 기기가 먼저 고른 경우 최신 등록 상태를 보고 직접 선택한 짐만 다시 추가한다', async () => {
+    const calls = serve({ pending: true, items: [], candidates: [candidate(1)] })
+    const { router, w } = await mountApp()
+    await router.push('/trips/tokyoTrip_42/my-items')
+    await vi.waitFor(() => expect(w.text()).toContain('저장 1'))
+    const batches: unknown[] = []
+    const result = { clientRowId: '1', itemId: null, code: null, findings: null }
+    server.use(
+      http.post(initialPath, () => HttpResponse.json({ rows: [{ ...result, result: 'SKIPPED' }] })),
+      http.get(initialPath, () =>
+        HttpResponse.json({
+          pending: false,
+          items: [],
+          candidates: [{ ...candidate(1), alreadyAdded: true, selected: false }],
+        }),
+      ),
+      http.post('*/api/trips/:tripId/items/batch', async ({ request }) => {
+        batches.push(await request.json())
+        return HttpResponse.json({ rows: [{ ...result, result: 'CREATED', itemId: 31 }] })
+      }),
+    )
+    await button(w, '선택한 짐으로 설정')!.trigger('click')
+    await vi.waitFor(() => expect(w.text()).toContain('이미 등록됨'))
+    expect(box(w, '저장 1').element.checked).toBe(false)
+    expect(batches).toHaveLength(0)
+    await box(w, '저장 1').setValue(true)
+    await button(w, '선택한 짐 추가')!.trigger('click')
+    await vi.waitFor(() => expect(batches).toHaveLength(1))
+    expect(calls.get).toBe(1)
+  })
+})
 
 describe('참여 직후 개인 짐 시트', () => {
   it('직접 다시 체크한 기본 짐만 구분하고 복수 추천 중 고르지 않은 짐은 보류한다', async () => {

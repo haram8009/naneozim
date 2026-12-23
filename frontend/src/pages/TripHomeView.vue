@@ -91,8 +91,8 @@ watch(packingOpen, (now) => {
 function closeInitial() {
   initial.close()
 }
-async function chooseInitial(catalogItemIds: number[], manual?: number[]) {
-  if (await initial.choose(catalogItemIds, manual)) void reload()
+async function chooseInitial(...args: Parameters<typeof initial.choose>) {
+  if (await initial.choose(...args)) void reload()
 }
 
 function invite() {
@@ -388,6 +388,7 @@ async function assign(memberId: number | null) {
   <InitialItemsSheet
     v-if="initial.open.value && initial.destination.value"
     :items="initial.items.value"
+    :picker="initial.picker.value"
     :destination="initial.destination.value"
     :busy="initial.sending.value"
     @choose="chooseInitial"
