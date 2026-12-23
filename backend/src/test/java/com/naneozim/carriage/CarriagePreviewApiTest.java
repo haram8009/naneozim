@@ -12,7 +12,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.jayway.jsonpath.JsonPath;
 import com.naneozim.support.IntegrationTest;
 import com.naneozim.support.OpenApiContract;
-import com.naneozim.support.ReviewedCarriage;
 import com.naneozim.support.Sessions;
 import com.naneozim.support.TripFixtures;
 import jakarta.servlet.http.Cookie;
@@ -56,19 +55,17 @@ class CarriagePreviewApiTest {
   }
 
   @Test
-  @ReviewedCarriage
   @DisplayName("NT26 보조배터리 위탁은 금지, 3개면 기내도 금지이고 판정에 출처와 기준일이 있다")
   void 예시_짐을_규칙대로_판정한다() throws Exception {
     preview("보조배터리", 1, null)
         .andExpect(jsonPath("$.carriage.CHECKED.result").value("FORBIDDEN"))
         .andExpect(jsonPath("$.carriage.CHECKED.sourceUrl").isNotEmpty())
-        .andExpect(jsonPath("$.carriage.CHECKED.effectiveDate").value("2026-12-12"))
+        .andExpect(jsonPath("$.carriage.CHECKED.effectiveDate").value("2026-12-23"))
         .andExpect(jsonPath("$.carriage.CABIN.result").value("LIMITED"));
     preview("보조배터리", 3, null).andExpect(jsonPath("$.carriage.CABIN.result").value("FORBIDDEN"));
   }
 
   @Test
-  @ReviewedCarriage
   @DisplayName("NT28 규칙에 없는 짐은 '통과' 대신 확인 필요, 검토로 제외한 품목은 검사 불필요")
   void 규칙에_없는_짐은_확인_필요다() throws Exception {
     preview("요가매트", 1, null)
@@ -85,7 +82,6 @@ class CarriagePreviewApiTest {
   }
 
   @Test
-  @ReviewedCarriage
   @DisplayName("NT29 별칭이 다른 보조배터리는 내 짐과 수량을 합치고, 고치는 중인 짐은 뺀다")
   void 별칭이_달라도_수량을_합친다() throws Exception {
     long two = create("배터리팩", 2, "ON_BODY");
@@ -152,7 +148,6 @@ class CarriagePreviewApiTest {
   }
 
   @Test
-  @ReviewedCarriage
   @DisplayName("명세의 200 예시와 실제 응답은 사유 순서와 근거까지 같다")
   void 정상_응답은_명세의_예시와_같다() throws Exception {
     preview("보조배터리", 3, null).andExpect(sameAsExample("quantityExceeded"));

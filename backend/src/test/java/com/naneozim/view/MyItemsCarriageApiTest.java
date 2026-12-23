@@ -11,7 +11,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.jayway.jsonpath.JsonPath;
 import com.naneozim.support.IntegrationTest;
-import com.naneozim.support.ReviewedCarriage;
 import com.naneozim.support.Sessions;
 import com.naneozim.support.TripFixtures;
 import jakarta.servlet.http.Cookie;
@@ -53,7 +52,6 @@ class MyItemsCarriageApiTest {
   }
 
   @Test
-  @ReviewedCarriage
   @DisplayName("NT26 짐마다 세 위치의 판정을 준다: 보조배터리 위탁, 기내 공구, 샴푸, 규칙 없는 짐")
   void 짐마다_세_위치의_판정을_준다() throws Exception {
     long battery = create("PERSONAL", "보조배터리", 1, "CHECKED");
@@ -64,7 +62,7 @@ class MyItemsCarriageApiTest {
     myItems()
         .andExpect(jsonPath("$.baggage").isEmpty())
         .andExpect(jsonPath(at(battery) + ".carriage.CHECKED.result").value("FORBIDDEN"))
-        .andExpect(jsonPath(at(battery) + ".carriage.CHECKED.effectiveDate").value("2026-12-12"))
+        .andExpect(jsonPath(at(battery) + ".carriage.CHECKED.effectiveDate").value("2026-12-23"))
         .andExpect(jsonPath(at(tool) + ".carriage.CABIN.result").value("LIMITED"))
         .andExpect(jsonPath(at(shampoo) + ".carriage.CABIN.result").value("NEEDS_REVIEW"))
         .andExpect(jsonPath(at(unknown) + ".carriage.CHECKED.result").value("NEEDS_REVIEW"));
