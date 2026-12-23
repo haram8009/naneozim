@@ -1,9 +1,16 @@
-import { hasInjectionContext, inject, onScopeDispose, type InjectionKey, type Ref } from 'vue'
+import {
+  hasInjectionContext,
+  inject,
+  onScopeDispose,
+  watch,
+  type InjectionKey,
+  type Ref,
+} from 'vue'
 
 /** 화면이 보이는 동안 다시 부르는 간격(ADR 0005). */
 export const POLL_INTERVAL_MS = 5000
 
-/** 참이면 화면이 연결 안내에 덮여 있다(#730). 그동안은 5초 차례와 탭 복귀 조회를 모두 건너뛴다. */
+/** 참이면 화면이 연결 안내에 덮여 있다(#730). 그동안은 부르지 않고, 걷히면 바로 한 번 부른다. */
 export const pollingPausedKey: InjectionKey<Ref<boolean>> = Symbol('pollingPaused')
 
 /**
@@ -51,6 +58,11 @@ export function usePolling(
     start()
   }
 
+  if (paused) {
+    watch(paused, (now) => {
+      if (!now && document.visibilityState !== 'hidden') run()
+    })
+  }
   document.addEventListener('visibilitychange', onVisibilityChange)
   if (document.visibilityState !== 'hidden') start()
   onScopeDispose(() => {

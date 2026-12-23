@@ -15,6 +15,9 @@ vi.mock('@/router/openPage', () => ({ openPage: vi.fn<(href: string) => void>() 
 vi.mock('@/pages/MyItemsView.vue', () => {
   throw new TypeError('Importing a module script failed.')
 })
+vi.mock('@/pages/EntryErrorView.vue', () => {
+  throw new TypeError('Importing a module script failed.')
+})
 vi.mock('@/pages/TripInfoView.vue', () => {
   throw new TypeError('Importing a module script failed.')
 })
@@ -116,7 +119,7 @@ describe('화면 파일을 받지 못한 이동', () => {
     await new Promise((done) => setTimeout(done, 50))
     expect(w.get('[role="status"]').text()).toBe('')
     await w.get('[aria-label="뒤로"]').trigger('click')
-    vi.advanceTimersByTime(POLL_INTERVAL_MS)
+    // 돌아오면 5초를 기다리지 않고 바로 부른다(ADR 0005)
     await vi.waitFor(() => expect(w.get('[role="status"]').text()).toBe(FAILED))
   })
 
@@ -148,6 +151,46 @@ describe('화면 파일을 받지 못한 이동', () => {
     expect(router.currentRoute.value.fullPath).toBe(`${HOME}/expenses`)
     expect(w.text()).not.toContain(OFFLINE)
     expect(openPage).not.toHaveBeenCalled()
+  })
+
+  it('기다리다 지금 탭을 다시 눌러 그만두면 늦게 온 실패로 화면을 바꾸지 않는다', async () => {
+    const { router, w } = await open(HOME)
+    let fail = () => {}
+    router.addRoute({
+      path: `${HOME}/slow`,
+      meta: { tabBar: true },
+      component: () => new Promise((_done, reject) => (fail = () => reject(new TypeError()))),
+    })
+    const slow = router.push(`${HOME}/slow`).catch(() => undefined)
+    await flushPromises()
+    await router.push(HOME)
+    fail()
+    await slow
+    await new Promise((done) => setTimeout(done, 50))
+    expect(w.text()).not.toContain(OFFLINE)
+  })
+
+  it('첫 화면부터 받지 못한 안내에서 뒤로 가도 갇히지 않고, 다시 연결되면 연다', async () => {
+    disconnectApi()
+    const { w } = await open(`${HOME}/my-items`)
+    await vi.waitFor(() => expect(w.text()).toContain(OFFLINE))
+    await w.get('[aria-label="뒤로"]').trigger('click')
+    await new Promise((done) => setTimeout(done, 100))
+    expect(w.text()).toContain(OFFLINE)
+    reconnect()
+    window.dispatchEvent(new Event('online'))
+    await vi.waitFor(() => expect(openPage).toHaveBeenCalledOnce())
+  })
+
+  it('Safari처럼 누른 탭에 포커스가 없었으면 뒤로 온 화면으로 포커스를 옮긴다', async () => {
+    const { router, w } = await open(HOME)
+    await vi.waitFor(() => expect(w.text()).toContain('도쿄 여행'))
+    await router.push(`${HOME}/my-items`).catch(() => undefined)
+    await vi.waitFor(() => expect(w.text()).toContain(OFFLINE))
+    await w.get('[aria-label="뒤로"]').trigger('click')
+    await flushPromises()
+    expect(document.activeElement).not.toBe(document.body)
+    expect(document.activeElement?.contains(tab(w).element)).toBe(true)
   })
 
   it('첫 화면부터 받지 못하면 연결돼 있어도 저절로 되풀이해 열지 않는다', async () => {

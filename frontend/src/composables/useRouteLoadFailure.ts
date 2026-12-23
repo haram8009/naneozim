@@ -1,5 +1,10 @@
 import { onScopeDispose, provide, ref } from 'vue'
-import { useRouter, type RouteLocationNormalized } from 'vue-router'
+import {
+  isNavigationFailure,
+  NavigationFailureType,
+  useRouter,
+  type RouteLocationNormalized,
+} from 'vue-router'
 import { openPage } from '@/router/openPage'
 import { useToastStore } from '@/stores/useToastStore'
 import { pollingPausedKey } from './usePolling'
@@ -66,14 +71,18 @@ export function useRouteLoadFailure() {
     const started = router.currentRoute.value.matched.length > 0
     if (started && (await reopen())) return
     if (failed !== to) return
-    if (to.meta.tabBar) offline.value = true
+    // 보던 화면이 없으면 남겨 둘 것도 없으니 어느 화면이든 안내한다.
+    if (to.meta.tabBar || !started) offline.value = true
     else {
       close()
       toast.show(RETRY_MESSAGE)
     }
   })
   const stopAfter = router.afterEach((_to, _from, failure) => {
-    if (!failure) close()
+    // 지금 화면을 다시 눌러 기다리던 이동을 그만두면 beforeEach 없이 여기로만 온다.
+    if (failure && !isNavigationFailure(failure, NavigationFailureType.duplicated)) return
+    latest = null
+    close()
   })
   const reopenIfOffline = () => {
     if (offline.value && document.visibilityState !== 'hidden') void reopen()
