@@ -1,7 +1,11 @@
 export type SentEvent = { event: string; properties: Record<string, unknown> }
 
-/** docs/plan/beta-analytics.md의 '동의 표본 집계식'. 분모가 0이면 미판정(null)이다. */
-export function betaMetrics(events: SentEvent[]) {
+/**
+ * docs/plan/beta-analytics.md의 '동의 표본 집계식'. 분모가 0이면 미판정(null)이다.
+ * 실제와 모의를 섞지 않게 한 분류의 사건만 쓴다. 분류가 없는 사건은 어느 쪽에도 넣지 않는다(#707).
+ */
+export function betaMetrics(all: SentEvent[], cohort: 'REAL' | 'DEMO') {
+  const events = all.filter((e) => e.properties.betaCohort === cohort)
   const count = (name: string) => events.filter((e) => e.event === name).length
   const per100 = (name: string, base: string) =>
     count(base) ? (100 * count(name)) / count(base) : null

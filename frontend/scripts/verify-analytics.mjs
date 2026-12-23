@@ -15,6 +15,7 @@ const COLLECTOR = Number(process.env.COLLECTOR_PORT ?? 18344)
 const KEY = 'phc_synthetic'
 const HOST = 'us.i.posthog.com'
 const ROOM = '/trips/tokyoTrip_42'
+const OUTSIDE = new Set(['invite_view', 'login_start', 'login_result', 'feedback_saved'])
 
 const dir = mkdtempSync(join(tmpdir(), 'naneozim-analytics-'))
 const pem = (name) => join(dir, name)
@@ -325,14 +326,16 @@ try {
     const all = decodeURIComponent(raw + JSON.stringify(headers))
     assert.doesNotMatch(all, /비밀|secret|tokyoTrip|autoTrip|시온|하람|옷|\/trips|\/invites/)
     const { api_key, event, properties, ...rest } = JSON.parse(raw)
-    const { durationSeconds, checkedCount, distinct_id, ...common } = properties
+    const { durationSeconds, checkedCount, distinct_id, betaCohort, ...common } = properties
     assert.deepEqual([api_key, rest], [KEY, {}])
-    assert.deepEqual(common, { $ip: null, $process_person_profile: false })
+    assert.deepEqual(common, { version: 'dev', $ip: null, $process_person_profile: false })
+    // 가짜 응답의 방은 모두 실제 방이다. 방과 관계없는 사건에는 분류가 없다(#707).
+    assert.equal(betaCohort, OUTSIDE.has(event) ? undefined : 'REAL', event)
     assert.match(distinct_id, /^[a-f0-9-]{36}$/)
     assert.equal(durationSeconds !== undefined, event === 'item_added')
     assert.equal(checkedCount !== undefined, event === 'photo_applied')
   }
-  const { averageSeconds, ...rates } = betaMetrics(sent)
+  const { averageSeconds, ...rates } = betaMetrics(sent, 'REAL')
   // 두 건 중 하나만 30초를 더 썼다. 화면을 다루는 실제 시간이 조금 더해진다.
   assert.ok(averageSeconds >= 15 && averageSeconds < 30, String(averageSeconds))
   assert.deepEqual(rates, {

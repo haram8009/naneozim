@@ -116,13 +116,13 @@ async function join() {
   const sent = trimmed.value
   sending.value = true
   try {
-    const { tripId } = await call(
+    const { tripId, betaCohort } = await call(
       api.POST('/invites/{token}/join', {
         params: { path: { token: token.value } },
         body: { name: sent },
       }),
     )
-    trackBeta({ name: 'join_saved' })
+    trackBeta({ name: 'join_saved', cohort: betaCohort })
     // 홈이 참여 직후 개인 짐 시트를 띄운다(AI·T, log 12/21)
     await router.replace({
       name: 'trip-home',

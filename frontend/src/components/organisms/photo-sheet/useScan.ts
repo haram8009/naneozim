@@ -90,6 +90,7 @@ export function useScan(
   const handleError = useTripErrorHandler()
   const recommendations = useRecommendations(toRef(trip), ref(false))
   let analysisId = ''
+  let tripId = ''
   let request: Request
   /**
    * 새로 체크한 짐 수를 사진마다 한 번 보낸다(#345). 실패한 짐을 다시 적용하면 수가 늘어,
@@ -98,13 +99,14 @@ export function useScan(
   function report() {
     if (!batch.value.some((t) => t.outcome)) return
     const checkedCount = batch.value.filter((t) => t.outcome?.result === 'CHECKED').length
-    trackPacking({ name: 'photo_applied', checkedCount }, analysisId)
+    trackPacking({ name: 'photo_applied', tripId, checkedCount }, analysisId)
   }
   onScopeDispose(report)
   function begin(id: string) {
     if (!plan.value.length || plan.value.length > 100) return
     report()
     analysisId = id
+    tripId = trip()
     batch.value = plan.value
     cleared.value = false
     if (additions.value.length) phase.value = 'locations'
@@ -120,7 +122,7 @@ export function useScan(
     try {
       const result = await call(
         api.POST('/trips/{tripId}/items/scan-confirm', {
-          params: { path: { tripId: trip() } },
+          params: { path: { tripId } },
           body: request,
           signal,
         }),

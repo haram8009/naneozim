@@ -270,6 +270,7 @@ describe('confirmWarningRows', () => {
       confirmedAt: null,
       confirmBlockers: [],
       confirmWarnings: warnings,
+      betaCohort: null,
     }
   }
 

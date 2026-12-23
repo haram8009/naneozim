@@ -234,7 +234,7 @@ export function useItemFormCarriage(
     candidate: (CatalogCandidate & { unitWeightG?: number }) | null,
     rename: boolean,
   ) {
-    if (candidate) trackBeta({ name: 'match_chosen' })
+    if (candidate) trackBeta({ name: 'match_chosen', tripId: tripId.value })
     saved = null
     picked.value = candidate
     if (candidate && rename) form.value.name = candidate.name

@@ -34,17 +34,18 @@ export function useRecommendations(tripId: Ref<string>, choosing: Ref<boolean>) 
   async function decide(rows: Rows) {
     if (busy.value) return
     const sent = room
+    const id = tripId.value
     const saving = rows.some((r) => r.action === 'SAVE')
     if (!rows.length) {
       operation = 'recommendation-' + ++sequence
-      trackPacking({ name: 'suggestion_requested' }, operation)
+      trackPacking({ name: 'suggestion_requested', tripId: id }, operation)
     }
-    if (saving) trackPacking({ name: 'suggestion_chosen' }, operation)
+    if (saving) trackPacking({ name: 'suggestion_chosen', tripId: id }, operation)
     busy.value = true
     try {
       const result = await call(
         api.POST('/trips/{tripId}/me/item-recommendations', {
-          params: { path: { tripId: tripId.value } },
+          params: { path: { tripId: id } },
           body: { rows },
         }),
       )
@@ -57,7 +58,7 @@ export function useRecommendations(tripId: Ref<string>, choosing: Ref<boolean>) 
         suggestions.value = [...candidates.values()]
       }
       if (saving) {
-        trackPacking({ name: 'suggestion_saved' }, operation)
+        trackPacking({ name: 'suggestion_saved', tripId: id }, operation)
         toast.show('자주 챙기는 짐에 저장했어요.')
       }
     } catch (error) {
@@ -69,6 +70,6 @@ export function useRecommendations(tripId: Ref<string>, choosing: Ref<boolean>) 
       if (sent === room) busy.value = false
     }
   }
-  const shown = () => trackPacking({ name: 'suggestion_shown' }, operation)
+  const shown = () => trackPacking({ name: 'suggestion_shown', tripId: tripId.value }, operation)
   return { suggestions, busy, pending, decide, shown }
 }

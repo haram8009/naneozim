@@ -1,5 +1,5 @@
 import { newIdempotencyKey } from '@/utils/expense'
-import { trackBeta } from '@/utils/betaEvents'
+import { rememberRoom, trackBeta } from '@/utils/betaEvents'
 import { onScopeDispose, ref, watch, type Ref } from 'vue'
 import { ApiError, api, call } from '@/api/client'
 import type { components } from '@/api/schema'
@@ -65,8 +65,12 @@ export function useInitialItems(tripId: Ref<string>, destination?: () => string 
         if (!stale()) open.value = false
         return
       }
-      const known =
-        destination?.() ?? (await call(api.GET('/trips/{tripId}', { params }))).trip.destination
+      let known = destination?.()
+      if (known === undefined) {
+        const { trip } = await call(api.GET('/trips/{tripId}', { params }))
+        rememberRoom(id, trip.betaCohort)
+        known = trip.destination
+      }
       if (stale()) return
       batchKey = ''
       picker.value = found.candidates ? { tripId: id, candidates: found.candidates } : undefined
@@ -77,7 +81,8 @@ export function useInitialItems(tripId: Ref<string>, destination?: () => string 
             ),
           )
         : found.items
-      if (items.value.some((i) => i.recommended)) trackBeta({ name: 'suggestion_shown' })
+      if (items.value.some((i) => i.recommended))
+        trackBeta({ name: 'suggestion_shown', tripId: id })
       tripDestination.value = known
       open.value = true
     } catch (error) {
@@ -190,7 +195,7 @@ export function useInitialItems(tripId: Ref<string>, destination?: () => string 
       if (
         items.value.some((item) => item.recommended && catalogItemIds.includes(item.catalogItemId))
       )
-        trackBeta({ name: 'suggestion_saved' })
+        trackBeta({ name: 'suggestion_saved', tripId: path.tripId })
       if (
         manuallySelectedCatalogItemIds.length ||
         items.value.some((i) => i.recommended && catalogItemIds.includes(i.catalogItemId))

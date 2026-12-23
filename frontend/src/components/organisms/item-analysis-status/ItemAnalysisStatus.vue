@@ -25,6 +25,7 @@ type CatalogCandidate = components['schemas']['CatalogCandidate']
  */
 const props = withDefaults(
   defineProps<{
+    tripId: string
     name: string
     phase: AnalysisPhase
     result: ItemAnalysis | null
@@ -174,7 +175,7 @@ function search() {
     interrupted = null // [바꾸기]는 이름 아래 표시로 포커스를 돌린다.
     return
   }
-  trackBeta({ name: 'match_requested' })
+  trackBeta({ name: 'match_requested', tripId: props.tripId })
   kept.value = false
   missed.value = false
   if (props.result?.candidates.length) show('candidates', true)

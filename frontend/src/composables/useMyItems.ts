@@ -1,6 +1,7 @@
 import { onScopeDispose, ref, watch, type Ref } from 'vue'
 import { api, call } from '@/api/client'
 import type { components } from '@/api/schema'
+import { rememberRoom } from '@/utils/betaEvents'
 import { usePolling } from './usePolling'
 import { useTripErrorHandler } from './useTripErrorHandler'
 import { useTripOffline } from './useTripOffline'
@@ -32,6 +33,7 @@ export function useMyItems(tripId: Ref<string>, { poll = false } = {}) {
       const response = await call(
         api.GET('/trips/{tripId}/me/items', { params: { path: { tripId: id } } }),
       )
+      rememberRoom(id, response.betaCohort)
       if (request === latest && id === tripId.value) myItems.value = response
     } catch (error) {
       if (request !== latest || id !== tripId.value) return

@@ -1,6 +1,7 @@
 import { onScopeDispose, ref, watch, type Ref } from 'vue'
 import { api, call } from '@/api/client'
 import type { components } from '@/api/schema'
+import { rememberRoom } from '@/utils/betaEvents'
 import { usePolling } from './usePolling'
 import { useTripErrorHandler } from './useTripErrorHandler'
 import { useTripOffline } from './useTripOffline'
@@ -44,6 +45,7 @@ export function useExpenses(tripId: Ref<string>) {
           me.value = null
         }
         const [response, home] = await Promise.all([getExpenses(trip), getHome(trip)])
+        rememberRoom(trip, home.trip.betaCohort)
         if (!current()) return
         expenses.value = response
         members.value = response.members

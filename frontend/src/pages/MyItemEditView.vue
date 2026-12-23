@@ -235,8 +235,8 @@ async function save() {
         body: { version: item.value.version, ...changes.value },
       }),
     )
-    trackBeta({ name: 'item_edited' })
-    if (catalogItemId.value !== undefined) trackBeta({ name: 'match_saved' })
+    trackBeta({ name: 'item_edited', tripId: target.tripId })
+    if (catalogItemId.value !== undefined) trackBeta({ name: 'match_saved', tripId: target.tripId })
     await backToList(
       hasNewFindings(findings)
         ? '저장하는 동안 반입 조건이 바뀌었어요. 내 짐에서 확인해 주세요.'
@@ -301,7 +301,7 @@ async function remove() {
         params: { path: target },
       }),
     )
-    trackBeta({ name: 'item_deleted' })
+    trackBeta({ name: 'item_deleted', tripId: target.tripId })
     await backToList()
   } catch (error) {
     confirmingDelete.value = false
@@ -348,6 +348,7 @@ const deleteBody = computed(() =>
         <div role="status">
           <ItemAnalysisStatus
             v-model:open="checkingName"
+            :trip-id="tripId"
             :name="form.name"
             :phase="phase"
             :result="analysis"

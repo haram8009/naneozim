@@ -53,7 +53,7 @@ export function useDistribution(home: Ref<TripHome | null>, reload: () => Promis
         ? home.value.trip.id
         : undefined,
     (id) => {
-      if (id) trackBeta({ name: 'distribution_ready' }, id)
+      if (id) trackBeta({ name: 'distribution_ready', tripId: id }, id)
     },
     { immediate: true },
   )
@@ -96,7 +96,7 @@ export function useDistribution(home: Ref<TripHome | null>, reload: () => Promis
             result.assignments.length &&
             !blockers.length
           )
-            trackBeta({ name: 'distribution_preview' }, result.previewId)
+            trackBeta({ name: 'distribution_preview', tripId: trip.id }, result.previewId)
           timer = window.setTimeout(() => reset('', 'expired'), remaining)
         }
       }

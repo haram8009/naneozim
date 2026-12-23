@@ -211,15 +211,16 @@ async function confirm() {
     return
   const warningVersion = response.confirmWarnings.length ? response.warningVersion : undefined
   confirming.value = true
+  const id = tripId.value
   let blocker: ConfirmIssue | undefined
   try {
     await call(
       api.POST('/trips/{tripId}/me/confirmation', {
         body: warningVersion ? { warningVersion } : undefined,
-        params: { path: { tripId: tripId.value } },
+        params: { path: { tripId: id } },
       }),
     )
-    trackBeta({ name: 'list_confirmed' })
+    trackBeta({ name: 'list_confirmed', tripId: id })
   } catch (error) {
     if (!(error instanceof ApiError && error.code === 'CONFIRMATION_BLOCKED')) {
       confirming.value = false
@@ -261,14 +262,15 @@ async function cancelConfirm() {
 async function move(item: Item, location: NonNullable<Item['location']>) {
   if (movingId.value !== null) return
   movingId.value = item.id
+  const id = tripId.value
   try {
     await call(
       api.PATCH('/trips/{tripId}/items/{itemId}', {
-        params: { path: { tripId: tripId.value, itemId: item.id } },
+        params: { path: { tripId: id, itemId: item.id } },
         body: { version: item.version, location },
       }),
     )
-    trackBeta({ name: 'item_edited' })
+    trackBeta({ name: 'item_edited', tripId: id })
   } catch (error) {
     const stale =
       error instanceof ApiError &&
