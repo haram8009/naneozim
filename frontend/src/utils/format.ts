@@ -38,12 +38,31 @@ export function formatItemWeight(item: {
   return item.weightEstimated ? `예상 ${formatKg(item.weightG)}` : formatKg(item.weightG)
 }
 
-/** 그램을 무게 칸에 넣을 kg 글자로. 모르면 빈칸. */
+const grams = new Intl.NumberFormat('ko-KR')
+
+/** 짐 하나의 항목 합계를 g로. 천 단위로 끊는다. 가방 합계와 허용량은 formatKg를 쓴다. */
+export function formatG(weightG: number): string {
+  return `${grams.format(weightG)} g`
+}
+
+/** 그램을 짐 무게 칸(g)에 넣을 글자로. 모르면 빈칸. */
+export function gInput(weightG: number | null): string {
+  return weightG === null ? '' : String(weightG)
+}
+
+/** 짐 무게 칸의 g 글자를 정수로. 빈칸은 null, 0 이상 정수가 아니면 NaN. */
+export function gramsFromInput(text: string): number | null {
+  const trimmed = text.trim()
+  if (trimmed === '') return null
+  return /^\d+$/.test(trimmed) ? Number(trimmed) : NaN
+}
+
+/** 그램을 허용량 칸에 넣을 kg 글자로. 모르면 빈칸. */
 export function kgInput(weightG: number | null): string {
   return weightG === null ? '' : String(weightG / 1000)
 }
 
-/** 무게 칸의 kg 글자를 그램 정수로. 빈칸은 null, 숫자가 아니거나 음수면 NaN. */
+/** 허용량 칸의 kg 글자를 그램 정수로. 빈칸은 null, 숫자가 아니거나 음수면 NaN. */
 export function gramsFromKgInput(text: string): number | null {
   const trimmed = text.trim()
   if (trimmed === '') return null
