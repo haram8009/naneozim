@@ -64,6 +64,12 @@ export function createAppRouter(history: RouterHistory) {
         component: () => import('@/pages/IntroView.vue'),
       },
       {
+        path: `${TRIP}/menu/guide/install`,
+        name: 'install-guide',
+        meta: { title: '홈 화면에 추가' },
+        component: () => import('@/pages/InstallGuideView.vue'),
+      },
+      {
         path: '/entry-error',
         name: 'entry-error',
         beforeEnter: onlyThroughEntry,

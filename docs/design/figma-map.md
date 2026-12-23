@@ -22,6 +22,17 @@ Figma UXUI 파일에서 어떤 화면이 어디에 있는지와 작업 규칙만
 | [#461](https://github.com/haram8009/naneozim/issues/461) | [28 사진 반영 가능 항목 없음](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-59340) · [29 사진 반영 권한 변경](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-59395) · [30 반영 도중 삭제·수정 충돌](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-59501) |
 | [#271](https://github.com/haram8009/naneozim/issues/271) | [31 참여자 변경으로 미리보기 무효](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-59556) · [32 미리보기 만료](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-59620) · [33 분배 적용 중 중복 요청 방지](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-59683) · [34 분배 후 확정 차단](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-59722) · [35 분배 후 주의 재확인](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-59761) · [36 분배 후 확정 유지](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-59800) |
 
+### 홈 화면 추가와 오프라인 (#348)
+
+| 화면 | 여는 때 | 표시와 동작 |
+| --- | --- | --- |
+| [`[확정]` 07 홈 화면 추가 안내](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58025) | 여행방을 만들거나 참여해 개인 짐 고르기를 마친 뒤 홈에서 한 번 | 시트. [나중에]는 닫고, [설치 방법 보기]는 08이나 09를 연다 |
+| [`[확정]` 08 iPhone 설치](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58108) · [`[확정]` 09 Android 설치](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58147) | 07, 서비스 안내의 '홈 화면에 추가' | 기기에 맞는 세 단계. 컴퓨터에서는 둘 다 보인다. [여행방으로]는 여행방 홈 |
+| [`[확정]` 10 카카오톡 외부 브라우저](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58186) | 카카오톡 안에서 07 대신, 서비스 안내의 '홈 화면에 추가' | 시트. [여행방 링크 복사]는 지금 여행방의 주소를 복사하고 닫는다 |
+| [`[확정]` 11 오프라인 복귀](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58269) | 여행방 홈·내 짐·경비를 처음 불러오다 연결이 끊겼을 때 | 아래 탭 없이 화면을 채운다. [다시 시도]는 같은 화면을 다시 연다 |
+
+홈 화면에서 연 첫 방문 소개에는 '여행방 만들기' 아래에 [로그인]이 있다. Figma에는 없는 버튼이다.
+
 ## 스마트 짐 관리 · [확정]
 
 [개별 프레임 74개와 동작](../product/smart-packing/figma-screens.md) · [제품 정책 대조](../product/smart-packing/figma-review.md)
