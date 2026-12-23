@@ -24,12 +24,13 @@ public record PackingValues(
         : new PackingValues(quantity, estimateG, estimateG != null, location, checked);
   }
 
-  /** null이 아닌 값만 바꾼다. 무게를 넣으면 예상 무게가 아니다. */
-  public PackingValues with(Integer quantity, Integer weightG, ItemLocation location) {
+  /** null이 아닌 값만 바꾼다. 무게를 넣으면 estimated일 때만 예상 무게다. */
+  public PackingValues with(
+      Integer quantity, Integer weightG, boolean estimated, ItemLocation location) {
     return new PackingValues(
         quantity != null ? quantity : this.quantity,
         weightG != null ? weightG : this.weightG,
-        weightG == null && weightEstimated,
+        weightG != null ? estimated : weightEstimated,
         location != null ? location : this.location,
         checked);
   }

@@ -184,7 +184,7 @@ _English_: `location` (`CABIN` / `CHECKED` / `ON_BODY`)
 _Avoid_: 수납 위치, 가방 종류
 
 **예상 무게**:
-**품목** 데이터로 채운 무게. 직접 고치기 전까지 '예상'으로 표시된다.
+**품목** 데이터나 짐 자동 분석으로 채운 무게. 직접 고치기 전까지 '예상'으로 표시된다.
 _English_: `weightEstimated` (품목 1개당 예상 무게 `unitWeightG`)
 _Avoid_: 기본 무게, 추정치
 
