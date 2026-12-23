@@ -492,6 +492,16 @@ export const handlers = [
   ),
   http.get('*/api/me', () => HttpResponse.json(mockMe)),
   http.delete('*/api/me', () => new HttpResponse(null, { status: 204 })),
+  http.post('*/api/trips/:tripId/items/recognize', () =>
+    HttpResponse.json({
+      analysisId: '12345678-1234-4234-8234-123456789abc',
+      unavailableReason: null,
+      rows: [
+        { name: '옷', quantity: 1, uncertain: false, candidates: [{ itemId: 202, version: 0 }] },
+        { name: '양말', quantity: null, uncertain: true, candidates: [] },
+      ],
+    } satisfies components['schemas']['PhotoAnalysisResponse']),
+  ),
   http.get('*/api/me/ai-preferences', () => HttpResponse.json(aiPreferences)),
   http.patch('*/api/me/ai-preferences', async ({ request }) => {
     const { channel, enabled } =

@@ -3,6 +3,9 @@ import { trackBeta } from '@/utils/betaEvents'
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import plus from '@/assets/icons/plus.svg'
+import cameraIcon from '@/assets/icons/camera.svg'
+import PhotoSheet from '@/components/organisms/photo-sheet/PhotoSheet.vue'
+import { useAiPreferences } from '@/composables/useAiPreferences'
 import AppIcon from '@/components/atoms/app-icon/AppIcon.vue'
 import { ApiError, api, call, confirmationBlockers } from '@/api/client'
 import type { components } from '@/api/schema'
@@ -58,6 +61,15 @@ const { myItems, reload } = useMyItems(tripId, { poll: true })
 const { shown, toggle } = useItemCheck(tripId, reload)
 const toast = useToastStore()
 const handleError = useTripErrorHandler()
+const photo = ref(false)
+const trigger = useTemplateRef('camera')
+const ai = useAiPreferences()
+void ai.load()
+watch(tripId, () => (photo.value = false))
+function closePhoto() {
+  photo.value = false
+  void nextTick(() => trigger.value?.focus())
+}
 
 /** 개인 짐을 아직 고르지 않았으면 들어올 때마다(다른 방으로 옮길 때도) 고르는 시트를 띄운다(log 12/21, NT102). */
 const initial = useInitialItems(tripId)
@@ -108,7 +120,9 @@ const reviewing = ref(false)
 const warningRows = computed(() => (myItems.value ? confirmWarningRows(myItems.value) : []))
 /** '목록 확정'과 '확정 취소'는 같은 버튼이라 바뀌어도 포커스가 남는다. */
 const confirmButton = useTemplateRef('confirm-button')
-useTabBarInert(() => reviewing.value || initial.open.value || suggestions.value.length > 0)
+useTabBarInert(
+  () => photo.value || reviewing.value || initial.open.value || suggestions.value.length > 0,
+)
 
 /** 시트를 취소하면 포커스를 목록 확정 버튼으로 돌려준다. */
 function closeReview() {
@@ -305,7 +319,7 @@ const sections = computed<
 <template>
   <main
     class="flex flex-col gap-6 px-5 pt-4 pb-6"
-    :inert="reviewing || initial.open.value || suggestions.length > 0"
+    :inert="photo || reviewing || initial.open.value || suggestions.length > 0"
   >
     <!-- 끄는 동안은 위쪽 대신 놓을 곳 세 칸. 목록을 내려 본 채로 들어도 보이게 위에 붙인다.
          든 사이 다시 불러 짐이 빠지면 칸이 없어지므로 위쪽도 targets 하나로 되돌린다. -->
@@ -317,6 +331,15 @@ const sections = computed<
       class="sticky top-0 z-10 -mx-5 -mt-4 flex h-14 shrink-0 items-center justify-between gap-3 bg-paper px-5"
     >
       <h1 ref="page-title" tabindex="-1" class="text-26 font-bold text-ink outline-none">내 짐</h1>
+      <button
+        v-if="myItems && ai.preferences.value?.available?.photo"
+        ref="camera"
+        class="ml-auto grid size-11 place-items-center text-ink"
+        aria-label="사진으로 확인"
+        @click="photo = true"
+      >
+        <AppIcon :src="cameraIcon" class="size-6" />
+      </button>
       <RouterLink
         :to="{ name: 'my-item-create', params: { tripId: route.params.tripId } }"
         aria-label="짐 추가"
@@ -393,6 +416,13 @@ const sections = computed<
       {{ myItems.confirmedAt ? '확정 취소' : '목록 확정' }}
     </Button>
   </main>
+  <PhotoSheet
+    v-if="photo"
+    :trip-id="tripId"
+    :items="items.filter((item) => item.category === 'PERSONAL')"
+    :ai="ai"
+    @close="closePhoto"
+  />
   <ConfirmIssuesSheet
     v-if="reviewing"
     :rows="warningRows"

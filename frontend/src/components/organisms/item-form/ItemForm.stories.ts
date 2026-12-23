@@ -19,7 +19,7 @@ type Story = StoryObj<typeof meta>
 const personal: ItemFormValue = {
   name: '보조배터리 10000mAh',
   quantity: 1,
-  weightKg: '0.2',
+  weightText: '200',
   category: 'PERSONAL',
   location: 'CABIN',
 }
@@ -35,7 +35,7 @@ export const Required: Story = {
     modelValue: {
       ...personal,
       name: '여권',
-      weightKg: '0.1',
+      weightText: '100',
       category: 'REQUIRED',
       location: 'ON_BODY',
     },
@@ -72,7 +72,7 @@ export const EstimatedWithNotice: Story = {
 /** 위치를 아직 고르지 않은 위험 품목, 무게 모름 */
 export const NoLocation: Story = {
   args: {
-    modelValue: { ...personal, weightKg: '', location: null },
+    modelValue: { ...personal, weightText: '', location: null },
     categories: ['PERSONAL', 'REQUIRED'],
   },
 }
@@ -83,7 +83,7 @@ export const Shared: Story = {
     modelValue: {
       ...personal,
       name: '전기포트',
-      weightKg: '0.9',
+      weightText: '900',
       category: 'SHARED',
       location: 'CHECKED',
     },
@@ -99,7 +99,7 @@ export const SharedOnBody: Story = {
     modelValue: {
       ...personal,
       name: '여권 지갑',
-      weightKg: '0.1',
+      weightText: '100',
       category: 'SHARED',
       location: 'ON_BODY',
     },
