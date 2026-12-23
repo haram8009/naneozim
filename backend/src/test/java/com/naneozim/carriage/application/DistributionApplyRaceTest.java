@@ -1,0 +1,353 @@
+package com.naneozim.carriage.application;
+
+import static com.naneozim.support.TripFixtures.publicId;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+
+import com.jayway.jsonpath.JsonPath;
+import com.naneozim.support.*;
+import jakarta.servlet.http.Cookie;
+import java.sql.Connection;
+import java.util.UUID;
+import java.util.concurrent.*;
+import javax.sql.DataSource;
+import org.junit.jupiter.api.*;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+
+@IntegrationTest
+class DistributionApplyRaceTest {
+  @Autowired MockMvc mvc;
+  @Autowired JdbcTemplate jdbc;
+  @Autowired DataSource dataSource;
+  long trip, member, first, second;
+  Cookie me;
+  String path, previewId;
+  final UUID key = UUID.randomUUID();
+
+  @BeforeEach
+  void setup() throws Exception {
+    var f = new TripFixtures(jdbc);
+    trip = f.trip();
+    path = "/trips/" + publicId(trip);
+    long kakao = 1320000000L + trip;
+    member = join(f, kakao, "나");
+    me = Sessions.login(mvc, kakao);
+    first = shared();
+    second = shared();
+  }
+
+  long join(TripFixtures f, long kakao, String name) {
+    long id = f.member(trip, f.user(kakao), name, null);
+    jdbc.update("update member set confirmed_at=now() where id=?", id);
+    jdbc.update(
+        """
+        insert into member_baggage(member_id,no_flight,cabin_allowance_g,checked_allowance_g,bag_weight_g,updated_at)
+        values (?,false,7000,0,500,now())
+        """,
+        id);
+    return id;
+  }
+
+  long shared() {
+    return jdbc.queryForObject(
+        """
+        insert into item(trip_id,category,name,quantity,weight_g,weight_estimated,location,
+          needs_purchase,checked,version,created_at,updated_at,catalog_item_id)
+        select ?,'SHARED',name,1,100,false,null,false,false,0,now(),now(),id
+        from catalog_item where name='상의' returning id
+        """,
+        Long.class,
+        trip);
+  }
+
+  MockHttpServletResponse send(MockHttpServletRequestBuilder request) throws Exception {
+    return mvc.perform(request.cookie(me).with(csrf()).contentType("application/json"))
+        .andReturn()
+        .getResponse();
+  }
+
+  void preview() throws Exception {
+    var response = send(post(path + "/distribution/preview"));
+    expect(response, 200);
+    var json = JsonPath.parse(response.getContentAsString());
+    assertThat(json.read("$.status", String.class)).isEqualTo("OPTIMAL");
+    assertThat(json.read("$.assignments.length()", Integer.class)).isEqualTo(2);
+    previewId = json.read("$.previewId");
+  }
+
+  MockHttpServletResponse apply() throws Exception {
+    return send(
+        post(path + "/distribution/apply")
+            .header("Idempotency-Key", key.toString())
+            .content("{\"previewId\":\"" + previewId + "\"}"));
+  }
+
+  void expect(MockHttpServletResponse response, int status) throws Exception {
+    assertThat(response.getStatus()).as(response.getContentAsString()).isEqualTo(status);
+  }
+
+  void conflict(MockHttpServletResponse response) throws Exception {
+    expect(response, 409);
+    assertThat((String) JsonPath.read(response.getContentAsString(), "$.code"))
+        .isEqualTo("DISTRIBUTION_CONFLICT");
+  }
+
+  void untouched(long id) {
+    assertThat(
+            jdbc.queryForObject(
+                """
+        select assignee_member_id is null and location is null and not checked and version=0
+        from item where id=?
+        """,
+                Boolean.class,
+                id))
+        .isTrue();
+  }
+
+  void assigned(long id, boolean checked) {
+    assertThat(
+            jdbc.queryForObject(
+                """
+        select assignee_member_id=? and location='CABIN' and checked=? and version=1
+        from item where id=?
+        """,
+                Boolean.class,
+                member,
+                checked,
+                id))
+        .isTrue();
+  }
+
+  record Race(MockHttpServletResponse distribution, MockHttpServletResponse other) {}
+
+  // 같은 행에 두 요청을 순서대로 세워 먼저 도착한 요청이 잠금을 얻도록 한다.
+  Race race(boolean applyFirst, String lock, Callable<MockHttpServletResponse> other)
+      throws Exception {
+    var pool = Executors.newFixedThreadPool(2);
+    try (Connection blocker = dataSource.getConnection()) {
+      blocker.setAutoCommit(false);
+      try {
+        LockWaits.run(blocker, lock);
+        Callable<MockHttpServletResponse> distribution = this::apply;
+        var a = pool.submit(applyFirst ? distribution : other);
+        awaitLock(a, 1);
+        var b = pool.submit(applyFirst ? other : distribution);
+        awaitLock(b, 2);
+        blocker.rollback();
+        var one = a.get(20, TimeUnit.SECONDS);
+        var two = b.get(20, TimeUnit.SECONDS);
+        return applyFirst ? new Race(one, two) : new Race(two, one);
+      } finally {
+        blocker.rollback();
+      }
+    } finally {
+      pool.shutdownNow();
+    }
+  }
+
+  void awaitLock(Future<MockHttpServletResponse> request, int count) throws Exception {
+    try {
+      LockWaits.await(jdbc, count);
+    } catch (AssertionError timeout) {
+      if (request.isDone()) {
+        var response = request.get();
+        throw new AssertionError(
+            "잠금 대기 전에 요청 종료: " + response.getStatus() + " " + response.getContentAsString(),
+            timeout);
+      }
+      throw timeout;
+    }
+  }
+
+  String memberLock() {
+    return "select id from member where id=" + member + " for update";
+  }
+
+  String tripLock() {
+    return "select id from trip where id=" + trip + " for update";
+  }
+
+  @Test
+  void 수동_담당을_먼저_정하면_나머지_짐도_자동_배정하지_않는다() throws Exception {
+    preview();
+    var result =
+        race(
+            false,
+            memberLock(),
+            () ->
+                send(
+                    post(path + "/items/" + first + "/assignee")
+                        .content("{\"version\":0,\"assigneeMemberId\":" + member + "}")));
+    expect(result.other(), 200);
+    conflict(result.distribution());
+    assigned(first, false);
+    untouched(second);
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void 미정_짐을_체크하면서_적용하면_먼저_저장한_쪽만_반영된다(boolean applyFirst) throws Exception {
+    preview();
+    var result =
+        race(
+            applyFirst,
+            memberLock(),
+            () ->
+                send(
+                    post(path + "/items/" + first + "/check")
+                        .content("{\"version\":0,\"checked\":true}")));
+    if (applyFirst) {
+      expect(result.distribution(), 200);
+      expect(result.other(), 409);
+      assigned(first, false);
+      assigned(second, false);
+    } else {
+      expect(result.other(), 200);
+      conflict(result.distribution());
+      assigned(first, true);
+      untouched(second);
+    }
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void 새_공용_짐이_먼저_저장되면_재계산하고_나중이면_새_짐만_미정이다(boolean applyFirst) throws Exception {
+    preview();
+    var result =
+        race(
+            applyFirst,
+            memberLock(),
+            () ->
+                send(
+                    post(path + "/items")
+                        .content("{\"category\":\"SHARED\",\"name\":\"새 공용 짐\",\"weightG\":100}")));
+    expect(result.other(), 201);
+    assertThat(
+            jdbc.queryForObject(
+                "select count(*) from item where trip_id=? and name='새 공용 짐' and assignee_member_id is null",
+                Integer.class,
+                trip))
+        .isOne();
+    if (applyFirst) {
+      expect(result.distribution(), 200);
+      assigned(first, false);
+      assigned(second, false);
+    } else {
+      conflict(result.distribution());
+      untouched(first);
+      untouched(second);
+    }
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void 동행이_탈퇴하면_탈퇴한_멤버에게_짐이_남지_않는다(boolean applyFirst) throws Exception {
+    long kakao = 1330000000L + trip;
+    long companion = join(new TripFixtures(jdbc), kakao, "동행");
+    var login = Sessions.login(mvc, kakao);
+    preview();
+    var result =
+        race(
+            applyFirst,
+            tripLock(),
+            () -> mvc.perform(delete("/me").cookie(login).with(csrf())).andReturn().getResponse());
+    expect(result.other(), 204);
+    assertThat(
+            jdbc.queryForObject(
+                "select withdrawn_at is not null from member where id=?", Boolean.class, companion))
+        .isTrue();
+    assertThat(
+            jdbc.queryForObject(
+                "select count(*) from item where assignee_member_id=?", Integer.class, companion))
+        .isZero();
+    if (applyFirst) {
+      expect(result.distribution(), 200);
+    } else {
+      conflict(result.distribution());
+      untouched(first);
+      untouched(second);
+    }
+  }
+
+  @Test
+  void 적용이_잠금을_기다리는_동안_반입_검토가_취소되면_두_행_모두_미정이다() throws Exception {
+    long catalog =
+        jdbc.queryForObject(
+            "insert into catalog_item(name,default_weight_g) values (?,100) returning id",
+            Long.class,
+            "검토품" + trip);
+    jdbc.update(
+        """
+        insert into carriage_review(catalog_item_id,route,status,reviewed_at,review_due_at,evidence)
+        values (?,'INTERNATIONAL','EXEMPT',current_date,current_date+30,'분배 테스트')
+        """,
+        catalog);
+    jdbc.update("update item set catalog_item_id=? where id=?", catalog, second);
+    preview();
+    var pool = Executors.newSingleThreadExecutor();
+    try (Connection blocker = dataSource.getConnection()) {
+      blocker.setAutoCommit(false);
+      try {
+        LockWaits.run(blocker, tripLock());
+        var applying = pool.submit(this::apply);
+        awaitLock(applying, 1);
+        LockWaits.run(
+            blocker,
+            "update carriage_review set status='UNREVIEWED', rule_version=rule_version+1"
+                + " where catalog_item_id="
+                + catalog);
+        blocker.commit();
+        conflict(applying.get(20, TimeUnit.SECONDS));
+      } finally {
+        blocker.rollback();
+      }
+    } finally {
+      pool.shutdownNow();
+    }
+    untouched(first);
+    untouched(second);
+  }
+
+  @Test
+  void 두번째_배정이_실패하면_첫_배정과_성공_영수증이_남지_않는다() throws Exception {
+    preview();
+    // 행 순서에 기대지 않고 이 방에서 앞선 배정이 보일 때만 실패시킨다.
+    jdbc.execute(
+        """
+        create function fail_second_%d() returns trigger language plpgsql as $$
+        begin
+          if exists(select 1 from item where trip_id=new.trip_id and id<>new.id
+                    and assignee_member_id is not null) then
+            raise exception 'second assignment failed';
+          end if;
+          return new;
+        end $$
+        """
+            .formatted(trip));
+    try {
+      jdbc.execute(
+          """
+          create trigger fail_second_%d before update of assignee_member_id on item
+          for each row when (new.trip_id=%d and new.assignee_member_id is not null)
+          execute function fail_second_%d()
+          """
+              .formatted(trip, trip, trip));
+      var failed = apply();
+      assertThat(failed.getStatus()).isIn(409, 500);
+      untouched(first);
+      untouched(second);
+    } finally {
+      jdbc.execute("drop function fail_second_" + trip + "() cascade");
+    }
+    expect(apply(), 200);
+    assigned(first, false);
+    assigned(second, false);
+  }
+}
