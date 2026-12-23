@@ -6,6 +6,10 @@ export function tripTitle(trip: TripTitle): string {
   return trip.tripName ?? `${trip.destination} 여행`
 }
 
+export function tripNameTooLong(name: string) {
+  return [...name.trim()].length > 30
+}
+
 const kg = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 1 })
 
 /** 짐 위치의 화면 이름(GLOSSARY). */

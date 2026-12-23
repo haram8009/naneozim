@@ -10,7 +10,7 @@ import TripInfoFields from '@/components/organisms/trip-info-fields/TripInfoFiel
 import { useTripErrorHandler } from '@/composables/useTripErrorHandler'
 import { useTripHome } from '@/composables/useTripHome'
 import { useToastStore } from '@/stores/useToastStore'
-import { tripTitle } from '@/utils/format'
+import { tripNameTooLong, tripTitle } from '@/utils/format'
 import { todayInSeoul } from '@/utils/calendar'
 
 /**
@@ -81,6 +81,7 @@ async function save() {
   if (
     sending.value ||
     !tripName ||
+    tripNameTooLong(tripName) ||
     !destination ||
     !tripRoute ||
     !startDate ||
@@ -159,6 +160,7 @@ async function save() {
           class="w-full"
           :disabled="
             form.tripName.trim() === '' ||
+            tripNameTooLong(form.tripName) ||
             form.destination.trim() === '' ||
             pastStart ||
             choosingDates ||

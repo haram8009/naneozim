@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useId } from 'vue'
+import { tripNameTooLong } from '@/utils/format'
 import type { components } from '@/api/schema'
 import DateRangeField from '@/components/molecules/date-range-field/DateRangeField.vue'
 import { Field, FieldHint, FieldInput, FieldLabel } from '@/components/molecules/field'
@@ -38,10 +39,14 @@ const routes: { value: Route; label: string }[] = [
     <FieldLabel>여행명</FieldLabel>
     <FieldInput
       v-model="tripName"
-      maxlength="30"
+      name="tripName"
+      :aria-invalid="tripNameTooLong(tripName)"
       autocomplete="off"
       placeholder="예: 우리들의 졸업 여행"
     />
+    <FieldHint v-if="tripNameTooLong(tripName)" error
+      >여행명은 30자까지 입력할 수 있어요.</FieldHint
+    >
   </Field>
 
   <Field>

@@ -142,7 +142,7 @@ async function withdraw() {
       <h2 class="text-26 font-bold text-ink">정말 탈퇴할까요?</h2>
       <ul class="mt-2">
         <li v-for="row in rows" :key="row.title" class="border-b border-line py-3 last:border-b-0">
-          <h3 class="text-16 font-bold text-ink">{{ row.title }}</h3>
+          <h3 class="text-16 font-bold wrap-anywhere text-ink">{{ row.title }}</h3>
           <p v-for="line in row.lines" :key="line" class="text-14 text-muted first-of-type:mt-0.5">
             {{ line }}
           </p>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tripNameTooLong } from '@/utils/format'
 import { tripCover } from '@/utils/tripCovers'
 import { useLoginHelp } from '@/composables/useLoginHelp'
 import LoginHelp from '@/components/organisms/login-help/LoginHelp.vue'
@@ -121,6 +122,7 @@ const pastStart = computed(() => form.startDate !== null && form.startDate < tod
 const valid = computed(
   () =>
     form.tripName.trim() !== '' &&
+    !tripNameTooLong(form.tripName) &&
     form.destination.trim() !== '' &&
     form.route !== null &&
     form.startDate !== null &&
