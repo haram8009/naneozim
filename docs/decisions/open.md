@@ -26,6 +26,9 @@
 
 - [ ] 공용 짐이 하나도 없는 홈의 공용 짐 칸을 어떻게 보일지. 지금은 '0/0 챙김'과 빈 막대만 있다 (S5, Figma에는 '방장 혼자' 2줄까지)
 - [ ] 내 짐이 하나도 없을 때(국내 여행에서 모두 지움) 내 짐 화면을 어떻게 보일지. 지금은 '짐 0개'만 있고 아래가 비어 있다 (S5, Figma에 빈 화면 없음)
+- [ ] 반입 안내의 구성과 문구 (R06, #268). 확정 화면 [위치 변경](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1453-8971)·[합산 수량 초과](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1453-9042)·[반입 금지](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1471-49601)·[반입 규정 상세](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1471-54605)는 문서에 이름만 있고 표시 내용과 여는 곳이 없다. Figma를 보고 [화면설계서](../design/figma-map.md)에 옮긴다
+- [ ] 내 짐 줄의 '기내로' 버튼을 언제 보일지 (R06, #268). 지금은 금지가 아니면 보인다(log 12/13). 작업표 R06은 허용과 무게 조건이 모두 확인될 때만 보이라고 한다. 조건부 허용(`LIMITED`)을 허용으로 볼지 정해야 한다
+- [ ] 반입 규정 상세에 '적용 범위'를 보일지 (R06, #268). [제품 정책 3-B](../product/smart-packing/README.md)는 보이라고 하지만 API의 `CarriageReason`에는 그 값이 없다
 - [ ] 여행 카드 썸네일을 목적지마다 다르게 할지, 그림 하나를 모든 목적지에 쓸지. 지금은 그림 하나다 (S1)
 
 ## AI 짐 추천과 자동 분배 (12/18 이후, 검토용 계획)
