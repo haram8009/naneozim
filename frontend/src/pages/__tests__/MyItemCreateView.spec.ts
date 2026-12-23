@@ -362,10 +362,10 @@ describe('내 짐 추가 · 예상 무게와 반입 안내', () => {
     await radio(wrapper, '위탁').setValue(true)
     const box = notice(wrapper)
     expect(box.text()).toContain('위탁 수하물에 넣을 수 없어요')
-    expect(box.text()).toContain('기준 2026-12-12 · 출처 (새 탭) · 최종 확인은 항공사에서')
+    expect(box.text()).toContain('기준 2026-12-23 · 출처 (새 탭) · 최종 확인은 항공사에서')
     const source = box.get('a')
     expect(source.text()).toBe('출처 (새 탭)')
-    expect(source.attributes('href')).toContain('jejuair.net')
+    expect(source.attributes('href')).toContain('korea.kr')
     expect(source.attributes('target')).toBe('_blank')
   })
 

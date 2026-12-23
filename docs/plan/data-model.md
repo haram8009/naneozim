@@ -216,13 +216,13 @@ SQL로 직접 고친다. 처음 데이터는 Flyway로 넣는다.
 
 | 테이블 | 컬럼 | 비고 |
 |---|---|---|
-| `catalog_item` | id, name, default_weight_g, restricted | 품목. `restricted`는 위험 품목(위치를 직접 골라야 확정)이고 규칙이 있는지와 따로 정한다. 위탁을 금지하는 규칙을 넣는 품목은 true로 둔다. R03은 검토 정보를 저장하고 기존 반입 판정은 유지한다 |
+| `catalog_item` | id, name, default_weight_g, restricted | 품목. `restricted`는 위험 품목(위치를 직접 골라야 확정)이고 규칙이 있는지와 따로 정한다. 위탁을 금지하는 규칙을 넣는 품목은 true로 둔다. 노선별 검토 상태는 `carriage_review`에서 조회한다 |
 | `catalog_alias` | alias(UNIQUE, 정규화한 이름), catalog_item_id | 짐 이름을 품목과 맞출 때 쓴다. 정규화는 NFC, 공백을 모두 지움, 영문 소문자. 품목 이름도 별칭으로 넣는다 |
 | `carriage_rule` | id, catalog_item_id, route(NULL = 둘 다), location, verdict(`ALLOWED` / `FORBIDDEN` / `LIMITED`), max_quantity, volume_dependent, note, source_url, effective_date, scope, manual_check_required | 적용 범위는 일반 `GENERAL`·특정 항공사 `CARRIER_ONLY`·미상 `UNKNOWN`. 기본값은 미상과 수동 확인 필요. 용량에 따라 달라지는 규칙은 '확인 필요'로 판정한다 |
-| `carriage_review` | catalog_item_id + route (PK), status, reviewed_at, review_due_at, evidence | 국내·국제별 미검토(`UNREVIEWED`), 검사 제외(`EXEMPT`), 규칙 적용(`RULED`). 검토를 마치면 검토일·재검토일·근거가 필요하다 |
+| `carriage_review` | catalog_item_id + route (PK), status, reviewed_at, review_due_at, evidence | 국내·국제별 미검토(`UNREVIEWED`), 검사 제외(`EXEMPT`), 규칙 적용(`RULED`). 검토를 마치면 검토일·재검토일·근거가 필요하다. 지금 품목 104개의 결과는 [반입 규칙 출처 검토](ai-carriage-sources.md#7-반영한-결과-r07) 7장 |
 | `packing_template` | id, route(NULL = 둘 다), lodging_type(NULL = 모두), category, catalog_item_id, base_quantity, per_night_quantity, sort_order | 12/18에는 노선으로만 고른다. 수량은 `base_quantity + per_night_quantity × 박 수`이고, 0이면 그 품목을 만들지 않는다(당일치기) |
 
-**반입 검사 판정**(계산): 짐이 품목과 맞지 않으면 '확인 필요'. 품목에 규칙이 없으면 '검사 불필요'. 규칙이 있으면 위치·노선으로 판정하고, 개수 제한은 같은 품목(별칭 포함)의 수량을 멤버 단위로 합쳐 본다. 항공편 없음인 멤버는 검사하지 않는다.
+**반입 검사 판정**(계산): 해당 노선에서 검토 기한이 유효한 검사 제외 품목만 '검사 불필요'다. 미등록·미검토·적용 범위 불명·수동 확인 대상·기한 경과는 '확인 필요'다. 위치별 규칙은 노선 전용을 공통보다 우선하고, 개수 제한은 같은 품목(별칭 포함)의 수량을 실제 운반자별로 합쳐 본다. 항공편 없음인 멤버는 검사하지 않는다.
 
 ## 세션
 
