@@ -380,7 +380,13 @@ async function assign(memberId: number | null) {
           @assign="openAssign"
           @check="toggle"
         />
-        <Button ref="distribute" variant="secondary" @click="calculate">자동 분배하기</Button>
+        <Button
+          v-if="sharedItems.length > 0"
+          ref="distribute"
+          variant="secondary"
+          @click="calculate"
+          >자동 분배하기</Button
+        >
       </div>
       <MemberCardsSection
         :members="home.members"

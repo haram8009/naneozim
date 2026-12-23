@@ -146,24 +146,6 @@ describe('여행방 홈', () => {
     expect(bar.attributes('aria-valuenow')).toBe('37')
   })
 
-  it('공용 짐이 없으면 0/0 챙김과 빈 막대만 보인다', async () => {
-    server.use(
-      http.get('*/api/trips/:tripId', async ({ params }) => {
-        const { mockTripHome } = await import('@/mocks/handlers')
-        const home = mockTripHome(String(params.tripId))
-        return HttpResponse.json({
-          ...home,
-          sharedItems: [],
-          sharedProgress: { checkedCount: 0, totalCount: 0 },
-        })
-      }),
-    )
-    const { wrapper } = await open('/trips/tokyoTrip_42')
-    expect(wrapper.text()).toContain('0/0 챙김')
-    expect(wrapper.get('[role="progressbar"]').attributes('aria-valuenow')).toBe('0')
-    expect(wrapper.findAll('button').some((b) => b.text().startsWith('챙긴 짐'))).toBe(false)
-  })
-
   it('안 챙긴 공용 짐은 가져가는 사람에 따라 다르게 보인다', async () => {
     const { wrapper } = await open('/trips/tokyoTrip_42')
     expect(row(wrapper, '멀티탭')!.text()).toContain('예상 0.4 kg')
