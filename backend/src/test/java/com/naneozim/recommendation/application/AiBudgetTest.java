@@ -6,6 +6,7 @@ import com.naneozim.member.application.AiPreferences;
 import com.naneozim.recommendation.infra.*;
 import com.naneozim.recommendation.infra.ResponsesOutcome.*;
 import com.naneozim.support.*;
+import com.naneozim.trip.domain.Route;
 import java.math.BigDecimal;
 import java.time.*;
 import java.util.*;
@@ -77,10 +78,10 @@ class AiBudgetTest {
 
   @Test
   void 여행지_추천도_월_예산을_공유한다() throws Exception {
-    jdbc.update("insert into ai_month values(?,29989)", today.withDayOfMonth(1));
+    jdbc.update("insert into ai_month values(?,29997)", today.withDayOfMonth(1));
     race(Attempt.FIRST);
     assertThat(jdbc.queryForObject("select won from ai_month", BigDecimal.class))
-        .isEqualByComparingTo("29989.12");
+        .isEqualByComparingTo("29997.12");
   }
 
   @Test
@@ -90,14 +91,45 @@ class AiBudgetTest {
     assertThat(prices.valid("other")).isFalse();
   }
 
+  private BigDecimal timeout(Attempt attempt, ResponsesRequest request) {
+    jdbc.update("delete from ai_month");
+    budget.send(user, attempt, request, () -> new Failed(ModelFailure.TIMEOUT));
+    return jdbc.queryForObject("select won from ai_month", BigDecimal.class);
+  }
+
+  // 토큰 하나는 1바이트 이상이라 보낸 글의 UTF-8 바이트 수가 입력 토큰의 상한이다(#693)
   @Test
-  void 타임아웃은_예약액을_남긴다() {
-    budget.send(
-        user,
-        Attempt.FIRST,
-        new ResponsesRequest("test", "same", "fixed", Map.of(), 500),
-        () -> new Failed(ModelFailure.TIMEOUT));
-    assertThat(jdbc.queryForObject("select won from ai_month", BigDecimal.class))
-        .isEqualByComparingTo("11");
+  void 글자만_보내는_호출의_타임아웃은_보낸_바이트만큼만_남긴다() {
+    preferences.update(user, "TEXT", true, 2);
+    var request = new ResponsesRequest("지시", "same", "fixed", Map.of(), 500);
+    // 입력 6 + 4 + 5 + 스키마 2 × 2 + 여유 1000 = 1019토큰 1.019원, 출력 500토큰 1원
+    for (var attempt : List.of(Attempt.FIRST, Attempt.RETRY, Attempt.TEXT, Attempt.NAME_MATCH))
+      assertThat(timeout(attempt, request)).as(attempt.name()).isEqualByComparingTo("2.019");
+  }
+
+  @Test
+  void 글이_아주_길어도_모델의_최대_입력까지만_예약한다() {
+    var request = new ResponsesRequest("가".repeat(5000), "same", "fixed", Map.of(), 500);
+    assertThat(timeout(Attempt.FIRST, request)).isEqualByComparingTo("11");
+  }
+
+  @Test
+  void 사진_타임아웃은_모델의_최대_입력으로_남긴다() {
+    preferences.update(user, "PHOTO", true, 1);
+    var request = new ResponsesRequest("test", "same", "photo_items", Map.of(), 500);
+    assertThat(timeout(Attempt.CONFIRMED_PHOTO, request)).isEqualByComparingTo("11");
+  }
+
+  // 12/23 검증 서버에서 여행지 추천의 실제 입력은 830토큰이었다(#260)
+  @Test
+  void 여행지_추천의_예약은_실제보다_크고_최대_입력보다_훨씬_작다() {
+    var request =
+        new ResponsesRequest(
+            TagPrompt.INSTRUCTIONS,
+            TagPrompt.input("포르투", Route.INTERNATIONAL, 6),
+            TagPrompt.SCHEMA_NAME,
+            TagPrompt.SCHEMA,
+            TagPrompt.MAX_OUTPUT_TOKENS);
+    assertThat(budget.inputLimit(Attempt.FIRST, request)).isBetween(830, 9_999);
   }
 }
