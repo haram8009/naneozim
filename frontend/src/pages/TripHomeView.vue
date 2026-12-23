@@ -9,6 +9,7 @@ import shareIcon from '@/assets/icons/share.svg'
 import AppIcon from '@/components/atoms/app-icon/AppIcon.vue'
 import AssigneeSheet from '@/components/organisms/assignee-sheet/AssigneeSheet.vue'
 import ConfirmSheet from '@/components/molecules/confirm-sheet/ConfirmSheet.vue'
+import RecommendationSheet from '@/components/organisms/recommendation-sheet/RecommendationSheet.vue'
 import InitialItemsSheet from '@/components/organisms/initial-items-sheet/InitialItemsSheet.vue'
 import MemberCardsSection from '@/components/organisms/member-cards-section/MemberCardsSection.vue'
 import SharedItemsSection from '@/components/organisms/shared-items-section/SharedItemsSection.vue'
@@ -53,16 +54,22 @@ if (router.options.history.state.pickInitialItems) {
   // 브라우저 기록은 state를 덮어쓰기만 하므로 키를 지우지 않고 false로 바꾼다.
   void router.replace({ path: route.fullPath, state: { pickInitialItems: false }, force: true })
 }
+const { suggestions, busy, decide } = initial.recommendations
 const pageTitle = useTemplateRef('page-title')
 /** 저절로 뜬 시트라 돌아갈 버튼이 없다. 닫히면(다른 방으로 옮겨 닫혀도) 화면 제목으로 포커스를 돌려준다. */
+watch(suggestions, (items) => {
+  if (items.length === 0) void nextTick(() => pageTitle.value?.focus())
+})
 watch(initial.open, (now) => {
   if (!now) void nextTick(() => pageTitle.value?.focus())
 })
 function closeInitial() {
   initial.close()
 }
-async function chooseInitial(catalogItemIds: number[]) {
-  if (await initial.choose(catalogItemIds)) void reload()
+async function chooseInitial(catalogItemIds: number[], manual?: number[]) {
+  if (await initial.choose(catalogItemIds, manual)) {
+    void reload()
+  }
 }
 
 function invite() {
@@ -91,7 +98,7 @@ const sharedProgress = computed(() => {
 /** 담당자를 고르는 짐. 'pick'은 담당자 선택 시트, 'clear'는 담당 비우기 확인 시트. */
 const assigning = ref<{ item: Item; step: 'pick' | 'clear' } | null>(null)
 const sending = ref(false)
-useTabBarInert(() => assigning.value !== null || initial.open.value)
+useTabBarInert(() => assigning.value !== null || initial.open.value || suggestions.value.length > 0)
 
 const options = computed(() => {
   if (!home.value || !assigning.value) return []
@@ -163,7 +170,7 @@ async function assign(memberId: number | null) {
 <template>
   <header
     class="sticky top-0 z-10 flex h-14 shrink-0 items-center bg-paper justify-between px-5"
-    :inert="assigning !== null || initial.open.value"
+    :inert="assigning !== null || initial.open.value || suggestions.length > 0"
   >
     <p class="flex items-center gap-2 text-20 font-bold text-ink">
       <img :src="brandMark" alt="" width="28" height="28" />
@@ -186,7 +193,10 @@ async function assign(memberId: number | null) {
       </RouterLink>
     </div>
   </header>
-  <main class="flex flex-col gap-7 px-5 pb-6" :inert="assigning !== null || initial.open.value">
+  <main
+    class="flex flex-col gap-7 px-5 pb-6"
+    :inert="assigning !== null || initial.open.value || suggestions.length > 0"
+  >
     <h1 ref="page-title" tabindex="-1" class="sr-only">여행방 홈</h1>
     <template v-if="home">
       <TripHero :trip="home.trip" :member-count="home.members.length" />
@@ -241,8 +251,14 @@ async function assign(memberId: number | null) {
     @confirm="assign(null)"
     @cancel="closeAssign()"
   />
+  <RecommendationSheet
+    v-if="suggestions.length"
+    :items="suggestions"
+    :busy="busy"
+    @decide="decide"
+  />
   <InitialItemsSheet
-    v-if="initial.open.value && initial.destination.value"
+    v-if="!suggestions.length && initial.open.value && initial.destination.value"
     :items="initial.items.value"
     :destination="initial.destination.value"
     :busy="initial.sending.value"

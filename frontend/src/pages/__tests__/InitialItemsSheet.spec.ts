@@ -77,6 +77,49 @@ async function openSheetAtHome() {
 }
 
 describe('참여 직후 개인 짐 시트', () => {
+  it('직접 다시 체크한 기본 짐만 구분하고 복수 추천 중 고르지 않은 짐은 보류한다', async () => {
+    const { w, calls } = await openSheetAtHome()
+    const requests: unknown[] = []
+    const item = {
+      itemId: 7,
+      name: '상의',
+      quantity: 2,
+      weightG: 300,
+      location: 'CABIN',
+      tripCount: 3,
+    } satisfies components['schemas']['ItemRecommendation']
+    server.use(
+      http.post('*/api/trips/:tripId/me/item-recommendations', async ({ request }) => {
+        requests.push(await request.json())
+        return HttpResponse.json({
+          items: requests.length === 1 ? [item, { ...item, itemId: 8, name: '샌들' }] : [],
+        })
+      }),
+    )
+    await box(w, '상의').setValue(false)
+    await box(w, '상의').setValue(true)
+    await box(w, '샌들').setValue(true)
+    await button(w, '선택한 짐으로 설정')!.trigger('click')
+    await vi.waitFor(() => expect(calls.posts).toHaveLength(1))
+    expect(calls.posts[0]?.manuallySelectedCatalogItemIds).toEqual([idOf('상의')])
+    await vi.waitFor(() => expect(w.text()).toContain('자주 챙기는 짐 2개'))
+    await button(w, '확인하기')!.trigger('click')
+    expect(sheet(w).text()).toContain('2개 · 0.3 kg · 기내')
+    await box(w, '상의').setValue(true)
+    await button(w, '선택한 짐 저장')!.trigger('click')
+    await vi.waitFor(() =>
+      expect(requests).toEqual([
+        { rows: [] },
+        {
+          rows: [
+            { itemId: 7, action: 'SAVE' },
+            { itemId: 8, action: 'LATER' },
+          ],
+        },
+      ]),
+    )
+  })
+
   it('내 짐에서 다른 방으로 옮기면 앞 방의 시트를 닫고 새 방의 고를 짐을 묻는다', async () => {
     const asked: string[] = []
     server.use(

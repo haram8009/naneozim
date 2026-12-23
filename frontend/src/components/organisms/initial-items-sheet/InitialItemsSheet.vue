@@ -17,12 +17,14 @@ type SuggestedItem = components['schemas']['SuggestedItem']
  * 추천이 없으면 뒤의 버튼만 둔다. 보내는 동안(busy)은 닫지 않는다. 뒤 화면 inert는 연 쪽이 한다.
  */
 const props = defineProps<{ items: SuggestedItem[]; destination: string; busy?: boolean }>()
-const emit = defineEmits<{ choose: [catalogItemIds: number[]]; close: [] }>()
+const emit = defineEmits<{ choose: [catalogItemIds: number[], manual?: number[]]; close: [] }>()
 
+const manual = new Set<number>()
 const checkedIds = ref(new Set<number>())
 watch(
   () => props.items,
   (items) => {
+    manual.clear()
     checkedIds.value = new Set(items.filter((i) => !i.recommended).map((i) => i.catalogItemId))
   },
   { immediate: true },
@@ -41,8 +43,10 @@ const sections = computed<InitialItemSection[]>(() => [
 
 function toggle(catalogItemId: number, checked: boolean) {
   const ids = new Set(checkedIds.value)
-  if (checked) ids.add(catalogItemId)
-  else ids.delete(catalogItemId)
+  if (checked) {
+    ids.add(catalogItemId)
+    manual.add(catalogItemId)
+  } else ids.delete(catalogItemId)
   checkedIds.value = ids
 }
 
@@ -89,6 +93,9 @@ function close() {
           emit(
             'choose',
             items.map((i) => i.catalogItemId).filter((id) => checkedIds.has(id)),
+            defaults
+              .map((i) => i.catalogItemId)
+              .filter((id) => manual.has(id) && checkedIds.has(id)),
           )
         "
       >

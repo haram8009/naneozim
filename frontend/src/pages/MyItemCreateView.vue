@@ -60,6 +60,8 @@ const valid = computed(() => isValidItemForm(form.value))
 // 멱등키가 없는 만들기라 보내는 동안 버튼을 잠근다(frontend/CLAUDE.md).
 async function create() {
   if (!valid.value || sending.value) return
+  const id = tripId.value
+  const suggestItems = personal.value
   sending.value = true
   try {
     await call(
@@ -68,7 +70,8 @@ async function create() {
         body: body.value,
       }),
     )
-    await router.replace({ name: 'my-items', params: { tripId: tripId.value } })
+    if (tripId.value === id && route.name === 'my-item-create')
+      await router.replace({ name: 'my-items', params: { tripId: id }, state: { suggestItems } })
   } catch (error) {
     handleError(error)
   } finally {

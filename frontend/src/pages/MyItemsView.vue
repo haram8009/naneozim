@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
-import { RouterLink, useRoute } from 'vue-router'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import plus from '@/assets/icons/plus.svg'
 import AppIcon from '@/components/atoms/app-icon/AppIcon.vue'
 import { ApiError, api, call, confirmationBlockers } from '@/api/client'
 import type { components } from '@/api/schema'
 import ConfirmIssuesSheet from '@/components/organisms/confirm-issues-sheet/ConfirmIssuesSheet.vue'
+import RecommendationSheet from '@/components/organisms/recommendation-sheet/RecommendationSheet.vue'
 import InitialItemsSheet from '@/components/organisms/initial-items-sheet/InitialItemsSheet.vue'
 import DropDock from '@/components/organisms/drop-dock/DropDock.vue'
 import MyBagCard from '@/components/organisms/my-bag-card/MyBagCard.vue'
@@ -60,16 +61,27 @@ const handleError = useTripErrorHandler()
 /** 개인 짐을 아직 고르지 않았으면 들어올 때마다(다른 방으로 옮길 때도) 고르는 시트를 띄운다(log 12/21, NT102). */
 const initial = useInitialItems(tripId)
 watch(tripId, () => void initial.check(), { immediate: true })
+const { suggestions, busy, claim, decide } = initial.recommendations
+const router = useRouter()
+if (router.options.history.state.suggestItems) {
+  void claim()
+  void router.replace({ path: route.fullPath, state: { suggestItems: false }, force: true })
+}
 const pageTitle = useTemplateRef('page-title')
 /** 저절로 뜬 시트라 돌아갈 버튼이 없다. 닫히면(다른 방으로 옮겨 닫혀도) 화면 제목으로 포커스를 돌려준다. */
+watch(suggestions, (items) => {
+  if (items.length === 0) void nextTick(() => pageTitle.value?.focus())
+})
 watch(initial.open, (now) => {
   if (!now) void nextTick(() => pageTitle.value?.focus())
 })
 function closeInitial() {
   initial.close()
 }
-async function chooseInitial(catalogItemIds: number[]) {
-  if (await initial.choose(catalogItemIds)) void reload()
+async function chooseInitial(catalogItemIds: number[], manual?: number[]) {
+  if (await initial.choose(catalogItemIds, manual)) {
+    void reload()
+  }
 }
 
 /** 누른 값을 반영한 내 짐. 진행률과 목록은 이 값으로 그린다. */
@@ -99,7 +111,7 @@ const reviewing = ref(false)
 const warningRows = computed(() => (myItems.value ? confirmWarningRows(myItems.value) : []))
 /** '목록 확정'과 '확정 취소'는 같은 버튼이라 바뀌어도 포커스가 남는다. */
 const confirmButton = useTemplateRef('confirm-button')
-useTabBarInert(() => reviewing.value || initial.open.value)
+useTabBarInert(() => reviewing.value || initial.open.value || suggestions.value.length > 0)
 
 /** 시트를 취소하면 포커스를 목록 확정 버튼으로 돌려준다. */
 function closeReview() {
@@ -292,7 +304,10 @@ const sections = computed<
 </script>
 
 <template>
-  <main class="flex flex-col gap-6 px-5 pt-4 pb-6" :inert="reviewing || initial.open.value">
+  <main
+    class="flex flex-col gap-6 px-5 pt-4 pb-6"
+    :inert="reviewing || initial.open.value || suggestions.length > 0"
+  >
     <!-- 끄는 동안은 위쪽 대신 놓을 곳 세 칸. 목록을 내려 본 채로 들어도 보이게 위에 붙인다.
          든 사이 다시 불러 짐이 빠지면 칸이 없어지므로 위쪽도 targets 하나로 되돌린다. -->
     <div v-if="targets" class="sticky top-0 z-20 -mx-5 -mt-1 bg-paper px-5 pt-1 pb-2">
@@ -386,8 +401,14 @@ const sections = computed<
     @confirm="confirm"
     @cancel="closeReview"
   />
+  <RecommendationSheet
+    v-if="suggestions.length"
+    :items="suggestions"
+    :busy="busy"
+    @decide="decide"
+  />
   <InitialItemsSheet
-    v-if="initial.open.value && initial.destination.value"
+    v-if="!suggestions.length && initial.open.value && initial.destination.value"
     :items="initial.items.value"
     :destination="initial.destination.value"
     :busy="initial.sending.value"
