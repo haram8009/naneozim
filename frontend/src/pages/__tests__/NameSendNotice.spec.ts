@@ -262,7 +262,7 @@ describe('짐 이름 전송 안내', () => {
     await button(w, '직접 입력하기')!.trigger('click')
     await vi.waitFor(() => expect(title(w).exists()).toBe(false))
     await vi.waitFor(() =>
-      expect(document.activeElement).toBe(w.get('input[inputmode="decimal"]').element),
+      expect(document.activeElement).toBe(w.get('input[inputmode="numeric"]').element),
     )
   })
 
