@@ -6,7 +6,7 @@ Figma UXUI 파일에서 어떤 화면이 어디에 있는지와 작업 규칙만
 
 [내 정보 · 베타 · 짐 관리 · 자동 분배](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-57707)에서 왼쪽부터 한 줄에 6개씩 본다. 01~36번 모두 `[확정]`이다. 아래 스마트 짐 관리 74개와 합쳐 두 묶음의 확정 화면은 총 110개다. [화면별 사용자 흐름](full-user-flows.md#열린-이슈-보완-흐름--확정)을 함께 본다. 처리방침 화면은 목차와 발췌 예시이며 게시용 전문은 별도로 확인한다.
 
-앱에서는 01에서 '자주 챙기는 짐'으로 저장 목록 조회·추가·수정을 열고(#452) '의견 보내기'를 맨 아래에 두며, 03에서 프로필과 이용 분석 설정을 뺀다. 04는 아직 소개 화면이다(log 12/23). 02의 뒤 화면은 예시이고 홈 앱 바는 그대로 '초대'와 '메뉴'다.
+앱에서는 01에서 '자주 챙기는 짐'으로 저장 목록 조회·추가·수정을 열고(#452) 03에서 프로필과 이용 분석 설정을 뺀다. 04는 [서비스 안내와 나너짐 소개](#서비스-안내와-나너짐-소개-496)를 본다(log 12/23). 02의 뒤 화면은 예시이고 홈 앱 바는 그대로 '초대'와 '메뉴'다.
 
 | 이슈 | 화면 |
 | --- | --- |
@@ -23,6 +23,13 @@ Figma UXUI 파일에서 어떤 화면이 어디에 있는지와 작업 규칙만
 | [#452](https://github.com/haram8009/naneozim/issues/452) | [27 같은 짐 별도 등록](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-59210) |
 | [#461](https://github.com/haram8009/naneozim/issues/461) | [28 사진 반영 가능 항목 없음](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-59340) · [29 사진 반영 권한 변경](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-59395) · [30 반영 도중 삭제·수정 충돌](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-59501) |
 | [#271](https://github.com/haram8009/naneozim/issues/271) | [31 참여자 변경으로 미리보기 무효](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-59556) · [32 미리보기 만료](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-59620) · [33 분배 적용 중 중복 요청 방지](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-59683) · [34 분배 후 확정 차단](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-59722) · [35 분배 후 주의 재확인](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-59761) · [36 분배 후 확정 유지](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-59800) |
+
+### 서비스 안내와 나너짐 소개 (#496)
+
+| 화면 | 여는 때 | 표시와 동작 |
+| --- | --- | --- |
+| [`[확정]` 04 서비스 안내](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1471-57900) | 내 정보의 '서비스 안내' | 나너짐 소개, 홈 화면에 추가, 의견 보내기, 개인정보 처리방침 순서의 네 줄. 뒤로 가면 내 정보로, 각 화면에서 돌아오면 누른 줄로 온다. 이미 홈 화면에서 열었으면 '홈 화면에 추가'가 없다. 의견을 보내고 돌아오면 '의견을 보냈어요. 고마워요.' 토스트가 뜬다 |
+| 나너짐 소개 (Figma에 화면 없음) | 04의 '나너짐 소개' | 앱 바는 뒤로와 가운데 제목 '나너짐 소개'. 본문은 [첫 방문 소개](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1407-7614)의 제목, 설명, 그림이고 버튼과 링크는 없다. 뒤로 가면 04로 온다 |
 
 ### 홈 화면 추가와 오프라인 (#348)
 
@@ -460,7 +467,7 @@ Screens · 작업 중 페이지의 F01 사진 체크 18개, F02 자주 챙기는
 | [`[확정]` 여행 정보 수정 · 국내국제 변경](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1436-7679) | 1436:7679 | 국내·국제가 저장된 값과 다르면 안내가 '저장하면 반입 기준이 달라져서 모두의 확정이 풀려요.'로 바뀐다 |
 | [`[확정]` 멤버 관리 · 방장](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1397-8126) | 1397:8126 | 방 정보의 '멤버 관리'에서 진입. 멤버 목록, 방장 넘기기, 방 나가기 |
 | [`[확정]` 멤버 관리 · 멤버](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1397-8198) | 1397:8198 | 방 정보의 '멤버 관리'에서 진입. 멤버 목록, 방 나가기 |
-| [`[확정]` 서비스 안내](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1397-8261) | 1397:8261 | BETA 소개, ‘메뉴로 돌아가기’ 버튼, 개인정보 처리방침 링크. 앱의 버튼은 가는 곳대로 '내 정보로 돌아가기'이고(#348), 그림 아래에 [홈 화면에 추가](#홈-화면-추가와-오프라인-348) 줄이 있다 |
+| [`[확정]` 서비스 안내](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1397-8261) | 1397:8261 | 이전 구성(BETA 소개, ‘메뉴로 돌아가기’ 버튼, 개인정보 처리방침 링크). 앱은 [04의 목록](#서비스-안내와-나너짐-소개-496)을 쓴다 |
 
 ### 회원 탈퇴 (#417, 12/22)
 
@@ -500,7 +507,7 @@ Screens · 작업 중 페이지의 F01 사진 체크 18개, F02 자주 챙기는
 | [`[확정]` 의견 보내기 · 쓰기 전](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1414-31421) | 1414:31421 | 종류 칩 네 개와 1000자 이내 내용 입력, 함께 보내는 정보 안내, [보내기]. |
 | [`[확정]` 의견 보내기 · 보내지 못함](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1414-31502) | 1414:31502 | 선택한 종류와 입력을 유지하고 실패 문구와 [다시 보내기]를 표시한다. |
 | [`[확정]` 의견 보내기 · 로그인하지 않음](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1414-31583) | 1414:31583 | 로그인해서 보낼 수 있다는 안내와 로그인할 수 없을 때 쓸 문의 이메일을 표시한다. |
-| [`[확정]` 메뉴 · 의견 보낸 뒤](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1414-31623) | 1414:31623 | 이전 메뉴 구성. 앱에서는 내 정보 맨 아래에 ‘의견 보내기’가 있고(#496), 복귀한 내 정보에 ‘의견을 보냈어요. 고마워요.’ 토스트가 뜬다. |
+| [`[확정]` 메뉴 · 의견 보낸 뒤](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1414-31623) | 1414:31623 | 이전 메뉴 구성. 앱에서는 [서비스 안내](#서비스-안내와-나너짐-소개-496)에 ‘의견 보내기’가 있고, 복귀한 서비스 안내에 ‘의견을 보냈어요. 고마워요.’ 토스트가 뜬다. |
 | [`[확정]` 접속 오류 · 의견 보내기](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1418-7608) | 1418:7608 | 여행방 조회에 실패하면 [다시 시도] 아래에 [의견 보내기]를 둔다. 하단 개인정보 처리방침 링크는 그대로 표시한다. |
 
 ### 여행방 관리 (S22·S4, 12/19)
