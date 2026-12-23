@@ -221,11 +221,16 @@ describe('방 정보의 멤버 관리', () => {
       const w = await open()
       await openMember(w, '하람')
       await dialogButton(w, '이름 고치기').trigger('click')
+      const live = dialog(w).get('[aria-live="polite"]')
+      expect(live.text()).toBe('')
       await typeName(w, '민지')
-      expect(dialog(w).text()).toContain('이미 쓰고 있는 이름이에요')
+      expect(live.text()).toBe('이미 쓰고 있는 이름이에요')
       expect(dialog(w).get('input').attributes('aria-invalid')).toBe('true')
       expect(dialogButton(w, '저장').attributes('disabled')).toBeDefined()
       expect(sent).toEqual([])
+
+      await typeName(w, '하람2')
+      expect(live.text()).toBe('')
     })
 
     it('비우거나 그대로면 저장을 누를 수 없다', async () => {
