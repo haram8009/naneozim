@@ -29,7 +29,11 @@ function mswWorker(): Plugin {
 export default defineConfig(({ mode }) => ({
   plugins: [
     vue(),
-    ...(mode === 'development' || mode === 'mock' ? [vueDevTools()] : []),
+    ...(mode === 'development' || mode === 'packing-scenarios'
+      ? 'false'
+      : mode === 'mock'
+        ? [vueDevTools()]
+        : []),
     tailwindcss(),
     mswWorker(),
   ],
@@ -45,7 +49,7 @@ export default defineConfig(({ mode }) => ({
   },
   server: {
     proxy: {
-      '/api': 'http://localhost:8080',
+      '/api': mode === 'packing-scenarios' ? 'http://127.0.0.1:18159' : 'http://localhost:8080',
     },
   },
 }))
