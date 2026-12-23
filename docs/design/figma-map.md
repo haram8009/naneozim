@@ -404,7 +404,7 @@ Screens · 작업 중 페이지의 F01 사진 체크 18개, F02 자주 챙기는
 |---|---|---|
 | [`[확정]` 첫 방문 소개](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1407-7614) | 1407:7614 | '여행방 만들기', 아래 '시작하면 개인정보 처리방침에 동의하는 것으로 봐요.'(처리방침만 링크). 문구를 넣기 전 1397:7983은 `[미사용]`, 보관 · 미사용 > 첫 방문 |
 | [`[확정]` 접속 오류](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1397-8081) | 1397:8081 | 내 정보를 못 불러왔을 때. '다시 시도' |
-| [`[확정]` 개인정보 처리방침](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1409-7526) | 1409:7526 | 공개 시점의 문안이다. 화면 높이 844px에서 아래로 스크롤한다. 의견 접수 예고(#342)와 회원 탈퇴 예고(#471)는 [최신 처리 안내](../plan/privacy-beta.md)에 있다. '준비 중' 1397:8105와 AI 업체를 적었던 1408:7526은 `[미사용]`, 보관 · 미사용 > 첫 방문 |
+| [`[확정]` 개인정보 처리방침](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1409-7526) | 1409:7526 | 공개 시점의 문안이다. 화면 높이 844px에서 아래로 스크롤한다. 지금 문안은 [최신 처리 안내](../plan/privacy-beta.md)를 따른다. 앱에는 10번 '바뀐 내용과 이전 버전'이 있고, 이전 버전은 같은 모양의 '이전 개인정보 처리방침'(`/privacy/<시행일>`)으로 연다(#502). 두 가지는 Figma에 따로 그리지 않았다. '준비 중' 1397:8105와 AI 업체를 적었던 1408:7526은 `[미사용]`, 보관 · 미사용 > 첫 방문 |
 | [`[확정]` 초대 미리보기 · 베타](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1407-7662) | 1407:7662 | 1122:6316 복제. BETA 머리글, 버튼 아래 '카카오 로그인 후 이름을 정해요.'와 '참여하면 개인정보 처리방침에 동의하는 것으로 봐요.' 두 줄. 문구를 바꾸기 전 1397:7906은 `[미사용]`, 보관 · 미사용 > 초대 미리보기 |
 | [`[확정]` 초대 미리보기 · 인원 마감 · 베타](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1397-7935) | 1397:7935 | 1122:6368 복제. BETA 머리글과 처리방침 링크 |
 | [`[확정]` 초대 미리보기 · 인원 마감](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-6368) | 1122:6368 | 인원 마감 안내의 기존 프레임. 베타는 위의 1397:7935를 쓴다. |
@@ -442,7 +442,8 @@ Screens · 작업 중 페이지의 F01 사진 체크 18개, F02 자주 챙기는
 | [`[확정]` 탈퇴 확인 · 처리 중 · 부분](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1441-8484) | 1441:8484 | 두 버튼이 잠기고 '탈퇴하는 중…' |
 | [`[확정]` 탈퇴 확인 · 실패 · 부분](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1441-8534) | 1441:8534 | 버튼 위에 '탈퇴하지 못했어요. 잠시 뒤 다시 시도해 주세요.', 체크는 그대로 두고 [다시 시도] |
 | [`[확정]` 탈퇴 확인 · 방장과 닫히는 방 · 360x640](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1447-9087) | 1447:9087 | 내용이 가장 긴 경우를 작은 화면에서 본 것. 아래 '작은 화면' 참고 |
-| [`[확정]` 탈퇴 완료](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1441-8662) | 1441:8662 | '탈퇴했어요', 지운 것과 다른 기기에 남을 수 있는 내용, [처음으로] → 첫 방문 소개 |
+| [`[확정]` 탈퇴 완료](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1441-8662) | 1441:8662 | '탈퇴했어요', 지운 것과 다른 기기에 남을 수 있는 내용, [처음으로] → 첫 방문 소개. 앱은 아래 '결과 안내'를 쓴다(#502) |
+| [`[대기]` 탈퇴 완료 · 결과 안내 (#502)](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1473-8111) | 1473:8111 | 1441:8662 복제. 처리한 때, '지운 것', '남은 것'(남는 기록과 보관 기간), 캡처 안내와 문의 메일. [처음으로]와 처리방침 링크는 같다 |
 | [`[확정]` 내 여행 · 여행 없음 · 머리글에 내 계정](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1441-8723) | 1441:8723 | `/trips`의 머리글 오른쪽에 '내 계정'. 제목은 왼쪽(경비 머리글과 같은 App bar). 여행이 있어도 같은 자리다 |
 | [`[확정]` 경비 · 탈퇴한 멤버 한 명 · 부분](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1441-8793) | 1441:8793 | 송금 줄과 결제자에 '탈퇴한 멤버'. '나감' 태그는 달지 않는다 |
 | [`[확정]` 경비 · 탈퇴한 멤버 두 명](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1441-8888) | 1441:8888 | 탈퇴한 순서로 1·2. 송금 줄, 결제자, 정산 자세히에서 같은 이름이다. 아바타 글자는 '탈', 색은 남은 멤버 다음 색을 참여한 순서로 쓴다(log 12/23. 그림의 색과 다를 수 있다) |

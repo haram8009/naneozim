@@ -269,6 +269,7 @@ describe('NT53 개인정보 처리방침', () => {
       '2026년 12월 23일에 바뀐 내용',
       '이전 버전',
     ])
+    expect(changes.text()).toContain('바뀌기 7일 전에 알림')
     const befores = changes.findAll('dt').filter((d) => d.text() === '전')
     const afters = changes.findAll('dt').filter((d) => d.text() === '후')
     expect(befores.length).toBeGreaterThan(0)

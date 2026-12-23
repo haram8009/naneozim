@@ -29,8 +29,8 @@ const changes = [
       },
       {
         what: '회원 탈퇴 뒤에 남는 기록',
-        before: '남는 기록만 적음',
-        after: '남기는 이유와 근거, 기간도 적음',
+        before: '다른 멤버의 계산이 달라지지 않게 남긴다고만 적음',
+        after: '법적 근거와 기간, 누구인지 짐작할 수 있다는 점도 적음',
       },
       { what: '도움받을 기관', before: '없음', after: '분쟁조정위원회와 침해 신고센터 안내' },
       {
@@ -52,6 +52,16 @@ const changes = [
         what: '회원 탈퇴',
         before: '메일로만 삭제 요청(12월 31일부터 앱에서 한다고 예고)',
         after: '앞당겨 시행. 앱에서 바로 탈퇴하고 카카오 연결도 끊음',
+      },
+      {
+        what: '바뀐 내용 안내',
+        before: '바뀌기 7일 전에 알림',
+        after: '시행일과 함께 알림. AI 기능은 그대로 켜기 7일 전에 알림',
+      },
+      {
+        what: '모의 테스트 여행방 삭제',
+        before: '운영자가 직접',
+        after: '매일 한 번 자동',
       },
     ],
   },
@@ -149,7 +159,7 @@ function back() {
       <p>
         아래 업체에 일을 맡겨요. Oracle Cloud는 해외에서 정보를 처리해요. 다른 회사나 사람에게
         팔거나 넘기지 않아요. 카카오에는 회원 탈퇴를 할 때 연결을 끊으려고, 카카오가 발급한 사용자
-        번호만 보내요.
+        번호를 보내요.
       </p>
       <h3 class="pt-1 font-bold text-ink">Oracle Cloud</h3>
       <ul class="flex list-disc flex-col gap-1.5 pl-5">
@@ -236,13 +246,13 @@ function back() {
         >
       </p>
       <p>운영자의 답으로 해결되지 않으면 아래 기관에서 상담하거나 도움을 받을 수 있어요.</p>
-      <ul class="flex list-disc flex-col gap-1.5 pl-5">
+      <ul>
         <li>
           <a
             href="https://www.kopico.go.kr"
             target="_blank"
             rel="noopener"
-            class="py-3 text-brand underline"
+            class="inline-flex min-h-11 items-center text-brand underline"
             >개인정보 분쟁조정위원회</a
           >: 국번 없이 1833-6972
         </li>
@@ -251,7 +261,7 @@ function back() {
             href="https://privacy.kisa.or.kr"
             target="_blank"
             rel="noopener"
-            class="py-3 text-brand underline"
+            class="inline-flex min-h-11 items-center text-brand underline"
             >개인정보침해 신고센터</a
           >: 국번 없이 118
         </li>

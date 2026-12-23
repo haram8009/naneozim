@@ -20,9 +20,7 @@ function back() {
 <template>
   <PageHeader title="이전 개인정보 처리방침" @back="back" />
   <main class="flex flex-col gap-7 px-5 pt-3.5 pb-safe-7 text-14 break-keep text-ink-2">
-    <p class="font-bold text-ink">
-      이전 처리방침이에요. {{ old.applied }}에만 적용했고 지금은 쓰지 않아요.
-    </p>
+    <p class="font-bold text-ink">이전 처리방침이에요. 적용 기간은 {{ old.applied }} 하루예요.</p>
     <component :is="old.body" />
   </main>
 </template>
