@@ -252,6 +252,13 @@ function release(event: MouseEvent, { id }: Exclusion) {
         <SegmentOption value="saved">저장한 짐</SegmentOption>
         <SegmentOption value="excluded">추천 제외</SegmentOption>
       </Segment>
+      <RouterLink
+        v-if="tab === 'saved' && items?.length"
+        :to="{ name: 'favorite-copy', params: { tripId: String(route.params.tripId) } }"
+        class="mt-4 flex min-h-12 items-center justify-center rounded-md border border-brand font-bold text-brand"
+      >
+        이번 여행에 추가
+      </RouterLink>
       <Button v-if="failed" variant="secondary" class="mt-6 w-full" @click="load"
         >다시 불러오기</Button
       >
