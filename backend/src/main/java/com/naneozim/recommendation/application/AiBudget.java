@@ -112,7 +112,8 @@ record AiBudget(
                   .query(Integer.class)
                   .optional()
                   .isEmpty();
-      if (!manual && !Boolean.TRUE.equals(allowed)) return new Reservation(null, ModelFailure.OFF);
+      if (!manual && !Boolean.TRUE.equals(allowed))
+        return new Reservation(null, ModelFailure.DECLINED);
     }
     LocalDate today = day(Instant.now());
     LocalDate month = today.withDayOfMonth(1);
@@ -124,7 +125,7 @@ record AiBudget(
             .single()
             .add(max);
     if (total.compareTo(BigDecimal.valueOf(30000)) > 0)
-      return new Reservation(null, ModelFailure.OFF);
+      return new Reservation(null, ModelFailure.BUDGET);
     if (!destination
         && jdbc.sql(
                     """
@@ -134,7 +135,7 @@ record AiBudget(
                    """)
                 .params(user, today, photo ? "PHOTO" : "TEXT", photo ? 10 : 30)
                 .update()
-            == 0) return new Reservation(null, ModelFailure.RATE_LIMITED);
+            == 0) return new Reservation(null, ModelFailure.DAILY_LIMIT);
     jdbc.sql("update ai_month set won=? where month_start=?").params(total, month).update();
     if (total.compareTo(BigDecimal.valueOf(24000)) >= 0
         && total.subtract(max).compareTo(BigDecimal.valueOf(24000)) < 0)

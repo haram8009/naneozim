@@ -951,6 +951,12 @@ components:
       description: |
         MATCHED 그사이 별칭이 생겨 모델 없이 찾음(후보 1개) · READY 후보 있음 · NONE 비슷한 품목 없음 · FAILED 시간 초과·외부 오류·횟수 제한 · OFF 기능을 꺼 둠(화면은 버튼을 숨긴다).
         READY·MATCHED가 아니면 `candidates`는 빈 배열이다
+    AiUnavailableReason:
+      type: string
+      enum: [DECLINED, DISABLED, DAILY_LIMIT, BUDGET, TIMEOUT, ERROR]
+      description: |
+        AI 결과를 주지 못한 이유(#515). DECLINED 전송을 허용하지 않음(거절했거나 바뀐 안내에 아직 답하지 않음) · DISABLED 기능을 꺼 둠 · DAILY_LIMIT 계정의 하루 횟수를 다 씀(KST 자정에 풀림) ·
+        BUDGET 서비스 월 한도에 닿음 · TIMEOUT 시간 초과 · ERROR 그 밖의 외부 오류와 분당 횟수 제한(잠시 뒤 다시 할 수 있음)
     CatalogCandidate:
       type: object
       required: [catalogItemId, name]
@@ -967,6 +973,9 @@ components:
           maxItems: 3
           items: { $ref: '#/components/schemas/CatalogCandidate' }
         keepsDetail: { type: boolean, description: 'true면 입력에 용량·수치가 있어 표준명으로 바꾸면 사라진다. 화면은 이름을 바꾸지 않고 원문을 둔다' }
+        unavailableReason:
+          description: 'OFF면 DECLINED·DISABLED·BUDGET, FAILED면 DAILY_LIMIT·TIMEOUT·ERROR 중 하나. 그 밖의 status에는 없다'
+          allOf: [{ $ref: '#/components/schemas/AiUnavailableReason' }]
     CatalogSearchItem:
       type: object
       required: [catalogItemId, name, unitWeightG, matchedAlias]
@@ -995,7 +1004,7 @@ components:
         category: { $ref: '#/components/schemas/ItemCategory' }
         quantity: { type: integer, format: int32, minimum: 1, description: 기본 수량 + 박당 수량 × 박 수 }
         recommended: { type: boolean, description: true면 여행지 추천(처음에 체크 안 함), false면 기본 짐(처음에 체크) }
-        carriageCaution: { type: boolean, description: 반입 규칙이 있는 품목. 줄 끝에 '반입 주의' }
+        carriageCaution: { type: boolean, description: 위험 품목. 줄 끝에 '반입 주의' }
     PackingSuggestionResponse:
       type: object
       required: [status, items]
@@ -1377,7 +1386,7 @@ components:
       properties:
         catalogMatched: { type: boolean }
         estimatedWeightG: { type: integer, format: int32, nullable: true }
-        restricted: { type: boolean, description: 위험 품목 }
+        restricted: { type: boolean, description: 위험 품목(위치를 골라야 확정할 수 있음). 반입 규칙이 있어도 아닐 수 있다 }
         carriage:
           nullable: true
           description: 항공편 없음이면 null

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { trackBeta } from '@/utils/betaEvents'
 import { computed, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { ApiError, api, call } from '@/api/client'
@@ -121,6 +122,7 @@ async function join() {
         body: { name: sent },
       }),
     )
+    trackBeta({ name: 'join_saved' })
     // 홈이 참여 직후 개인 짐 시트를 띄운다(AI·T, log 12/21)
     await router.replace({
       name: 'trip-home',
