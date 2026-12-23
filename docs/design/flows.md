@@ -64,3 +64,7 @@
 - [지출 상세](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-9880) `[확정]` → (지출 삭제) [지출 삭제 확인](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-9781) `[확정]` (S12)
 - [경비 · 지출 없음](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-9316) `[확정]` → (첫 지출 추가) [지출 추가 · 입력 전](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-9707) `[확정]` (S11 · S13)
 - 구매 지출의 [지출 상세](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-9880) `[확정]` → (지출 삭제) [지출 삭제 확인 · 구매 지출](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-10091) `[확정]` (S12 · S21)
+
+## S20 공용 짐 자동 분배 [확정]
+
+홈 → 자동 분배하기 → [진입 조건·계산·미리보기](figma-map.md#자동-분배) → 이대로 나누기 → [적용 중·본인 결과 31~36](figma-map.md#열린-이슈-보완-화면--확정). 새 차단과 주의는 내 짐에서 정리한다. 충돌·만료는 이전 안을 버리고 직접 다시 계산한다. 시간 초과와 참고용 대안은 직접 정하거나 다시 계산한다.

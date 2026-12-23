@@ -6,6 +6,7 @@ import com.naneozim.common.security.LoginAccounts;
 import com.naneozim.favorite.domain.FavoriteItem;
 import com.naneozim.favorite.domain.FavoriteKey;
 import com.naneozim.item.application.ItemService;
+import com.naneozim.item.domain.ConditionValues;
 import com.naneozim.item.domain.ItemLocation;
 import com.naneozim.reference.application.Catalog;
 import com.naneozim.reference.application.CatalogMatch;
@@ -22,6 +23,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * 자주 챙기는 짐 관리(S28 #451). 모든 쿼리에 user_id를 넣어 남의 것은 없는 것과 같다. 쓰기는 계정 행을 먼저 잠가 한 계정에서 하나씩 한다: 여러 건을
@@ -33,7 +35,7 @@ public class FavoriteItems {
   private static final String SELECT =
       """
       select f.id, f.name, f.catalog_item_id, c.name as catalog_item_name, f.quantity, f.weight_g,
-        f.weight_estimated, f.location, f.version
+        f.weight_estimated, f.location, f.conditions, f.version
       from favorite_item f
       left join catalog_item c on c.id = f.catalog_item_id
       where f.user_id = :user
@@ -42,11 +44,13 @@ public class FavoriteItems {
   private final JdbcClient jdbc;
   private final LoginAccounts accounts;
   private final Catalog catalog;
+  private final JsonMapper json;
 
-  FavoriteItems(JdbcClient jdbc, LoginAccounts accounts, Catalog catalog) {
+  FavoriteItems(JdbcClient jdbc, LoginAccounts accounts, Catalog catalog, JsonMapper json) {
     this.jdbc = jdbc;
     this.accounts = accounts;
     this.catalog = catalog;
+    this.json = json;
   }
 
   /** 저장 결과. created가 false면 이미 있던 짐이고 값은 바꾸지 않았다. */
@@ -84,8 +88,9 @@ public class FavoriteItems {
         jdbc.sql(
                 """
                 insert into favorite_item (user_id, name, catalog_item_id, identity_key, quantity,
-                  weight_g, weight_estimated, location)
-                values (:user, :name, :catalog, :key, :quantity, :weight, :estimated, :location)
+                  weight_g, weight_estimated, location, conditions)
+                values (:user, :name, :catalog, :key, :quantity, :weight, :estimated, :location,
+                  cast(:conditions as jsonb))
                 on conflict (user_id, identity_key) do nothing
                 """)
             .param("user", userId)
@@ -96,6 +101,10 @@ public class FavoriteItems {
             .param("weight", in.weightG() != null ? in.weightG() : estimate, Types.INTEGER)
             .param("estimated", in.weightG() == null && estimate != null)
             .param("location", text(in.location()), Types.VARCHAR)
+            .param(
+                "conditions",
+                text(in.conditions() == null ? null : in.conditions().orNull()),
+                Types.VARCHAR)
             .update();
     FavoriteItem item =
         jdbc.sql(SELECT + " and f.identity_key = :key")
@@ -130,6 +139,7 @@ public class FavoriteItems {
             update favorite_item
             set name = :name, catalog_item_id = :catalog, identity_key = :key, quantity = :quantity,
               weight_g = :weight, weight_estimated = :estimated, location = :location,
+              conditions = cast(:conditions as jsonb),
               version = version + 1, updated_at = now()
             where id = :id and user_id = :user
             """)
@@ -140,6 +150,7 @@ public class FavoriteItems {
         .param("weight", next.weightG(), Types.INTEGER)
         .param("estimated", next.weightEstimated())
         .param("location", text(next.location()), Types.VARCHAR)
+        .param("conditions", text(next.conditions()), Types.VARCHAR)
         .param("id", id)
         .param("user", userId)
         .update();
@@ -173,19 +184,25 @@ public class FavoriteItems {
     }
   }
 
-  /** 이름이나 고른 품목이 바뀌면 품목을 다시 정하고, 직접 넣지 않은 무게는 새 품목의 예상 무게로 바꾼다(짐 이름 바꾸기와 같다). */
+  /**
+   * 이름이나 고른 품목이 바뀌면 품목을 다시 정하고, 직접 넣지 않은 무게는 새 품목의 예상 무게로 바꾼다. 다른 품목이 되면 추가 조건을 비운다(짐 이름 바꾸기와 같다).
+   */
   private FavoriteItem change(FavoriteItem now, FavoriteChange in, Optional<CatalogMatch> chosen) {
     String name = in.name() == null ? now.name() : validName(in.name());
     Long catalogItemId = now.catalogItemId();
     String catalogItemName = now.catalogItemName();
     Integer weightG = now.weightG();
     boolean estimated = now.weightEstimated();
+    ConditionValues conditions = now.conditions();
     boolean sameCatalogItem =
         chosen.map(c -> Objects.equals(c.catalogItemId(), now.catalogItemId())).orElse(true);
     if (!name.equals(now.name()) || !sameCatalogItem) {
       Optional<CatalogMatch> match = chosen.isPresent() ? chosen : catalog.match(name);
       catalogItemId = match.map(CatalogMatch::catalogItemId).orElse(null);
       catalogItemName = match.map(CatalogMatch::name).orElse(null);
+      if (catalogItemId == null || !catalogItemId.equals(now.catalogItemId())) {
+        conditions = null;
+      }
       if (weightG == null || estimated) {
         weightG = match.map(CatalogMatch::defaultWeightG).orElse(null);
         estimated = weightG != null;
@@ -194,6 +211,9 @@ public class FavoriteItems {
     if (in.weightG() != null) {
       weightG = in.weightG();
       estimated = false;
+    }
+    if (in.conditions() != null) {
+      conditions = in.conditions().orNull();
     }
     return new FavoriteItem(
         now.id(),
@@ -204,6 +224,7 @@ public class FavoriteItems {
         weightG,
         estimated,
         in.changesLocation() ? in.location() : now.location(),
+        conditions,
         now.version());
   }
 
@@ -263,8 +284,13 @@ public class FavoriteItems {
     return location == null ? null : location.name();
   }
 
-  private static FavoriteItem item(ResultSet rs) throws SQLException {
+  private String text(ConditionValues conditions) {
+    return conditions == null ? null : json.writeValueAsString(conditions);
+  }
+
+  private FavoriteItem item(ResultSet rs) throws SQLException {
     String location = rs.getString("location");
+    String conditions = rs.getString("conditions");
     return new FavoriteItem(
         rs.getLong("id"),
         rs.getString("name"),
@@ -274,6 +300,7 @@ public class FavoriteItems {
         rs.getObject("weight_g", Integer.class),
         rs.getBoolean("weight_estimated"),
         location == null ? null : ItemLocation.valueOf(location),
+        conditions == null ? null : json.readValue(conditions, ConditionValues.class),
         rs.getLong("version"));
   }
 }

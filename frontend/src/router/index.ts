@@ -203,6 +203,12 @@ export function createAppRouter(history: RouterHistory) {
         component: () => import('@/pages/FavoriteItemsView.vue'),
       },
       {
+        path: `${TRIP}/menu/favorites/add`,
+        name: 'favorite-copy',
+        meta: { title: '이번 여행에 추가' },
+        component: () => import('@/pages/FavoriteCopyView.vue'),
+      },
+      {
         path: `${TRIP}/menu/info`,
         name: 'trip-info',
         meta: { title: '방 정보' },

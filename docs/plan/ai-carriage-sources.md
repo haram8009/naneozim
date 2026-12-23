@@ -92,7 +92,7 @@ AI·R 작업표 [R04](ai-packing-wbs.md) 산출물 · 앞 작업: [품목과 별
 | 전자담배, 라이터, 부탄가스, 가위, 칼 | V9와 같다 | 국제선과 같다 | A, B |
 | 공구 | 기내·몸은 총길이 10cm 이하, 드라이버는 날 6cm 이하 | 국제선과 같다 | A |
 | 샴푸, 세면도구, 치약, 린스, 바디워시, 클렌징폼, 스킨케어, 화장품 파우치, 렌즈 세척액, 립밤, 핸드크림, 마스크팩, 세탁 세제, 생수 | 기내·몸은 용기마다 100ml 이하(용량을 몰라 '확인 필요'), 위탁 허용 | 검사 제외 | B |
-| 선크림, 데오드란트 | 샴푸와 같다 | 허용. 스프레이면 세 위치 모두 용기마다 500ml, 1인 합계 2L 이하([V30](../../backend/src/main/resources/db/migration/V30__domestic_spray.sql), #657) | 국제선 B, 국내선 [A의 품목 검색](https://www.avsec365.or.kr/avsc/airsforbid/list.do?searchCnd=KR&searchWrd=%EB%8D%B0%EC%98%A4%EB%93%9C%EB%9E%80%ED%8A%B8) |
+| 선크림, 데오드란트 | 샴푸와 같다 | 허용. 스프레이면 세 위치 모두 용기마다 500ml, 1인 합계 2L 이하([V31](../../backend/src/main/resources/db/migration/V31__domestic_spray.sql), #657) | 국제선 B, 국내선 [A의 품목 검색](https://www.avsec365.or.kr/avsc/airsforbid/list.do?searchCnd=KR&searchWrd=%EB%8D%B0%EC%98%A4%EB%93%9C%EB%9E%80%ED%8A%B8) |
 | 컵라면 | 기내·몸은 액상 스프만 100ml 이하(제한), 위탁 허용 | 검사 제외 | A |
 | 손소독제 | 기내·몸은 용기마다 100ml, 합계 500ml 이하. 위탁은 용기마다 500ml 이하. 모두 '확인 필요' | 세 위치 모두 용기마다 500ml 이하. '확인 필요' | A |
 | 고데기 | 유선만 가능하고 배터리 일체형은 기내·위탁 모두 금지. '확인 필요' | 국제선과 같다 | A |
@@ -112,7 +112,7 @@ AI·R 작업표 [R04](ai-packing-wbs.md) 산출물 · 앞 작업: [품목과 별
 
 ## 8. 입력한 조건의 기준 (S25)
 
-[V27](../../backend/src/main/resources/db/migration/V27__item_condition.sql)이 7장에서 확인한 수치를 `carriage_rule_condition`에 넣었고, 국내선 스프레이는 V30에서 더했다. 새로 찾은 수치는 없다. 경계값은 허용이고 넘어야 벗어난다. 값을 모르면 `CONDITION_REQUIRED`다.
+[V27](../../backend/src/main/resources/db/migration/V27__item_condition.sql)이 7장에서 확인한 수치를 `carriage_rule_condition`에 넣었고, 국내선 스프레이는 V31에서 더했다. 새로 찾은 수치는 없다. 경계값은 허용이고 넘어야 벗어난다. 값을 모르면 `CONDITION_REQUIRED`다.
 
 | 품목 | 입력 | 기준 | 벗어나면 |
 |---|---|---|---|
@@ -130,11 +130,11 @@ AI·R 작업표 [R04](ai-packing-wbs.md) 산출물 · 앞 작업: [품목과 별
 
 2026-12-23 [#656](https://github.com/haram8009/naneozim/issues/656)의 검수 결과다. 실제 사용자 목록은 쓰지 않고 품목 사전 전체로 만든 합성 목록을 썼다. 검사는 [CarriageConsistencyTest](../../backend/src/test/java/com/naneozim/carriage/application/CarriageConsistencyTest.java)에 남겨 규칙이나 판정 코드를 바꿀 때마다 다시 돈다.
 
-**통과 기준을 채웠다.** R 단계 때문에 사라진 경고는 0건이고, 검수에서 찾은 잘못된 허용 1건(#657)은 V30으로 고쳤다. 나머지 문제는 이슈로 남겼다.
+**통과 기준을 채웠다.** R 단계 때문에 사라진 경고는 0건이고, 검수에서 찾은 잘못된 허용 1건(#657)은 V31으로 고쳤다. 나머지 문제는 이슈로 남겼다.
 
 | 찾은 문제 | 영향 | 이슈 |
 |---|---|---|
-| 국내선 스프레이의 500ml·2L 한도를 보지 않았다 | 잘못된 허용. V30으로 고쳤다 | [#657](https://github.com/haram8009/naneozim/issues/657) |
+| 국내선 스프레이의 500ml·2L 한도를 보지 않았다 | 잘못된 허용. V31으로 고쳤다 | [#657](https://github.com/haram8009/naneozim/issues/657) |
 | 확정한 사람이 챙기는 공용·필수 짐을 남이 고쳐 막혀도 저장된 확정이 남는다 | 본인의 내 짐은 막힘으로 보이지만 홈과 자동 분배는 확정한 사람으로 본다 | [#659](https://github.com/haram8009/naneozim/issues/659) |
 | 허용량을 정하지 않은 멤버의 전면 금지 짐을 사진 추가에서만 막는다 | 더 막는 쪽이다 | [#661](https://github.com/haram8009/naneozim/issues/661) |
 | 복구 절차의 버전 확인 명령이 실패한다 | 점검 시간의 복구 준비 | [#658](https://github.com/haram8009/naneozim/issues/658) |

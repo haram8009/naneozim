@@ -103,11 +103,13 @@ class ItemRecommendationsTest {
     room("REAL");
     room("REAL");
     long id = add(4);
+    jdbc.update("update item set conditions='{\"batteryWh\":37}' where id=?", id);
     act("").andExpect(jsonPath("$.items.length()").value(1));
     act("{\"itemId\":" + id + ",\"action\":\"SAVE\"}").andExpect(status().isOk());
     mvc.perform(get("/me/favorite-items").cookie(session))
         .andExpect(jsonPath("$.items.length()").value(1))
         .andExpect(jsonPath("$.items[0].quantity").value(4))
+        .andExpect(jsonPath("$.items[0].conditions.batteryWh").value(37))
         .andExpect(jsonPath("$.items[0].version").value(0));
     favorite().andExpect(jsonPath("$.rows[0].result").value("ALREADY_SAVED"));
 
