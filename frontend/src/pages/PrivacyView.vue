@@ -10,41 +10,15 @@ import { oldPrivacyVersions } from '@/pages/privacy-versions'
  */
 const router = useRouter()
 
-/** 시행일. 화면의 날짜는 여기만 고치면 된다. 문서와 테스트의 날짜도 함께 고친다. 이용 분석을 켜기 7일 전에는 공개한다(#745). */
-const effectiveDate = '2026년 12월 31일'
-
-/** 10번에서 전후로 견줄 내용. 최근 것이 먼저다. */
+/** 10번에서 전후로 견줄 내용. 최근 것이 먼저다. 같은 날 두 번 바꿨으면 나중 것에 `again`을 둔다. */
 const changes: {
-  title: string
+  date: string
+  again?: boolean
   items: { what: string; before: string; after: string }[]
 }[] = [
   {
-    title: `${effectiveDate}부터 적용하는 내용`,
-    items: [
-      {
-        what: '이용 분석(선택)',
-        before: '보내지 않음',
-        after: '동의한 탭에서만 쓰거나 본 기능의 기록을 가명 번호로 전송. 받은 날부터 6개월 보관',
-      },
-      {
-        what: '해외에서 처리하는 업체',
-        before: 'Oracle Cloud, OpenAI',
-        after: '이용 분석에 동의한 경우에만 PostHog(미국)를 더함',
-      },
-      {
-        what: '이용 분석 기록 삭제',
-        before: '없음',
-        after: '계정과 연결하지 않아 한 사람의 기록만 골라 지우기 어렵다는 점을 적음',
-      },
-      {
-        what: '브라우저 저장소',
-        before: '이용 분석에 쓰는 값 없음',
-        after: '동의하면 가명 번호와 로그아웃을 알리는 무작위 표시를 저장',
-      },
-    ],
-  },
-  {
-    title: '2026년 12월 24일에 다시 바뀐 내용',
+    date: '2026년 12월 24일',
+    again: true,
     items: [
       {
         what: 'AI 전송 경로',
@@ -59,7 +33,7 @@ const changes: {
     ],
   },
   {
-    title: '2026년 12월 24일에 바뀐 내용',
+    date: '2026년 12월 24일',
     items: [
       {
         what: '카카오계정 이메일',
@@ -102,22 +76,22 @@ const changes: {
     ],
   },
   {
-    title: '2026년 12월 23일에 바뀐 내용',
+    date: '2026년 12월 23일',
     items: [
       {
         what: '의견 보내기',
-        before: '저장하지 않음(12월 29일부터 저장한다고 예고)',
-        after: '앞당겨 시행. 보낸 의견과 화면 이름, 앱 버전, 시각을 첫 베타 평가 뒤 90일까지 저장',
+        before: '저장하지 않음',
+        after: '보낸 의견과 화면 이름, 앱 버전, 시각을 첫 베타 평가 뒤 90일까지 저장',
       },
       {
         what: '회원 탈퇴',
-        before: '메일로만 삭제 요청(12월 31일부터 앱에서 한다고 예고)',
-        after: '앞당겨 시행. 앱에서 바로 탈퇴하고 카카오 연결도 끊음',
+        before: '메일로만 삭제 요청',
+        after: '앱에서 바로 탈퇴하고 카카오 연결도 끊음',
       },
       {
         what: '바뀐 내용 안내',
         before: '바뀌기 7일 전에 알림',
-        after: '시행일과 함께 알림. AI 기능은 그대로 켜기 7일 전에 알림',
+        after: '시행일과 함께 알림',
       },
       {
         what: '자주 챙기는 짐',
@@ -145,12 +119,7 @@ function back() {
   <main class="flex flex-col gap-7 px-5 pt-3.5 pb-safe-7 text-14 break-keep text-ink-2">
     <div class="flex flex-col gap-1">
       <p>RAMON(이하 '운영자')은 나너짐 베타를 운영하면서 아래와 같이 개인정보를 처리해요.</p>
-      <p class="text-muted">시행일: {{ effectiveDate }}. 바뀐 내용은 10번에 있어요.</p>
-      <p>
-        이 날부터 이용 분석(선택)을 더해요. 시행일 전에는 이용 분석 기록을 보내지 않고, 10번에 있는
-        바로 앞 버전을 적용해요.
-      </p>
-      <p>2026년 12월 23일에 AI 기능을 켰어요. 약속한 7일 전 안내를 하지 못해 뒤늦게 알려드려요.</p>
+      <p class="text-muted">시행일: 2026년 12월 24일. 바뀐 내용은 10번에 있어요.</p>
     </div>
     <section class="flex flex-col gap-3">
       <h2 class="text-16 font-bold text-ink">1. 무엇을, 왜 저장하나요?</h2>
@@ -191,11 +160,6 @@ function back() {
         제15조 제1항 제4호). 접속·오류 기록과 의견은 서비스를 안정적으로 운영하고 개선하려고
         처리해요(같은 항 제6호).
       </p>
-      <p>
-        이용 분석(선택): 어떤 기능이 쓰이고 어디에서 막히는지 알아보고 서비스를 개선하는 데 써요. 내
-        계정에서 동의한 탭에서만 기록을 보내고, 동의를 근거로 처리해요(개인정보 보호법 제15조 제1항
-        제1호). 동의하지 않아도 모든 기능을 쓸 수 있어요. 보내는 정보는 4번의 PostHog에 있어요.
-      </p>
     </section>
     <section class="flex flex-col gap-3">
       <h2 class="text-16 font-bold text-ink">2. 누가 볼 수 있나요?</h2>
@@ -235,7 +199,6 @@ function back() {
           때만 봐요.
         </li>
         <li>의견: 첫 베타 평가를 마친 날부터 90일. 그 전에 계정 번호가 지워지면 함께 지워요.</li>
-        <li>이용 분석 기록: PostHog가 받은 날부터 6개월. 지우는 데 걸리는 시간은 아래에 있어요.</li>
         <li>삭제 요청 메일과 처리 기록: 처리를 마친 날부터 6개월</li>
       </ul>
       <p>
@@ -243,23 +206,18 @@ function back() {
         지워요. 의견과 메일은 운영자가 직접 지워요. 백업 파일에는 남아 있다가 백업을 만든 날부터 5일
         안에 지워져요.
       </p>
-      <p>
-        이용 분석 기록은 운영자가 매달 초에 그달 안에 6개월이 되는 것까지 PostHog에 삭제를 요청해요.
-        PostHog가 검토한 뒤 한 주 단위로 지워서 6개월보다 몇 주 늦어질 수 있어요. PostHog의 백업에는
-        지운 뒤에도 2주쯤 더 남아요.
-      </p>
     </section>
     <section class="flex flex-col gap-3">
       <h2 class="text-16 font-bold text-ink">4. 외부 업체와 해외 보관</h2>
       <p>
-        아래 업체에 일을 맡겨요. Oracle Cloud, OpenAI, PostHog는 해외에서 정보를 처리해요. 다른
-        회사나 사람에게 팔거나 넘기지 않아요. 카카오에는 회원 탈퇴를 할 때 연결을 끊으려고, 카카오가
-        발급한 사용자 번호를 보내요.
+        아래 업체에 일을 맡겨요. Oracle Cloud와 OpenAI는 해외에서 정보를 처리해요. 다른 회사나
+        사람에게 팔거나 넘기지 않아요. 카카오에는 회원 탈퇴를 할 때 연결을 끊으려고, 카카오가 발급한
+        사용자 번호를 보내요.
       </p>
       <h3 class="pt-1 font-bold text-ink">Oracle Cloud</h3>
       <ul class="flex list-disc flex-col gap-1.5 pl-5">
         <li>맡기는 일: 서버, 데이터베이스, 백업 보관</li>
-        <li>보내는 정보: 1번의 정보 중 이용 분석을 뺀 모든 정보</li>
+        <li>보내는 정보: 1번의 모든 정보</li>
         <li>
           국가, 시기, 방법: 일본(도쿄). 서비스를 쓸 때마다 암호화된 통신으로 보내요. 고객 지원, 장애
           대응, 복구에 필요하면 Oracle이 다른 나라에서 접근할 수 있어요.
@@ -318,54 +276,10 @@ function back() {
         </li>
       </ul>
       <p>
-        2026년 12월 23일부터 24일에 문안을 다시 고치기 전까지는 SSAFY GMS를 거쳐 OpenAI로 보냈어요.
+        2026년 12월 23일부터 24일에 이 문안으로 바꾸기 전까지는 SSAFY GMS를 거쳐 OpenAI로 보냈어요.
         SSAFY GMS의 처리 국가와 기록 보관 기간은 확인하지 못했어요. 이때 보낸 정보는 6번의
         운영자에게 문의해 주세요.
       </p>
-      <h3 class="pt-1 font-bold text-ink">PostHog</h3>
-      <ul class="flex list-disc flex-col gap-1.5 pl-5">
-        <li>맡기는 일: 이용 분석 기록의 저장과 집계</li>
-        <li>
-          보내는 정보: 동의할 때마다 새로 만드는 무작위 가명 번호, 쓰거나 본 기능의 이름(초대,
-          로그인, 여행방 만들기와 참여, 짐 추천과 품목 찾기, 짐 추가·수정·삭제·체크·확정, 담당과
-          자동 분배, 수하물, 지출과 정산, 의견 보내기, 사진으로 짐 확인), 짐을 작성한 시간(초),
-          사진으로 체크한 짐 수, 여행방이 실제 여행인지 모의 테스트인지, 앱 버전. PostHog가 받은
-          시각도 함께 남아요.
-        </li>
-        <li>
-          보내지 않는 정보: 이름, 이메일, 계정 번호, 여행방 번호와 초대 주소, 여행지와 날짜, 짐
-          이름, 금액, 의견 내용, 사진, 화면 녹화와 전체 클릭 기록
-        </li>
-        <li>
-          IP 주소와 브라우저 종류는 통신하는 과정에서 PostHog에 전달돼요. IP 주소는 기록에 저장하지
-          않도록 요청해요.
-        </li>
-        <li>
-          국가, 시기, 방법: 미국. 동의한 탭에서 위 기능을 쓸 때마다 암호화된 통신으로 보내요.
-          PostHog가 일을 맡긴 업체를 통해 독일, 프랑스 등 다른 나라에서도 처리될 수 있어요.
-          <a
-            href="https://posthog.com/subprocessors"
-            target="_blank"
-            rel="noopener"
-            class="py-3 text-brand underline"
-            >업체와 나라 목록</a
-          >
-        </li>
-        <li>보관 기간: 3번의 이용 분석 기록과 같아요.</li>
-        <li>
-          연락처: PostHog, Inc. ·
-          <a href="mailto:privacy@posthog.com" class="py-3 text-brand underline"
-            >privacy@posthog.com</a
-          >
-        </li>
-        <li>근거: 동의(개인정보 보호법 제28조의8 제1항 제1호)</li>
-        <li>
-          거부 방법: 내 계정의 이용 분석에서 동의하지 않으면 보내지 않아요. 동의한 뒤에 같은 곳에서
-          끄면 그 탭에서 바로 멈춰요. 다른 탭에서도 동의했거나 동의한 탭을 복제했다면 그 탭에서 따로
-          꺼 주세요. 로그아웃하거나 회원 탈퇴를 하면 같은 브라우저의 모든 탭에서 멈춰요. 거부해도
-          나너짐의 모든 기능을 쓸 수 있어요.
-        </li>
-      </ul>
     </section>
     <section class="flex flex-col gap-3">
       <h2 class="text-16 font-bold text-ink">5. AI에는 무엇을 보내나요?</h2>
@@ -420,11 +334,6 @@ function back() {
         때까지 보관해요(개인정보 보호법 제15조 제1항 제6호). 이름을 지워도 같은 방 멤버는 금액이나
         상황으로 누구인지 짐작할 수 있어요. 이 기록도 지우고 싶으면 메일로 알려 주세요.
       </p>
-      <p>
-        이용 분석 기록은 계정과 연결하지 않아요. 그래서 운영자가 가명 번호만으로는 누구의 기록인지
-        알 수 없고, 한 사람의 기록만 골라 지우기 어려워요. 동의를 끄거나 회원 탈퇴를 하면 더 보내지
-        않지만, 이미 보낸 기록은 바로 지워지지 않고 3번의 기간이 지나면 지워요.
-      </p>
     </section>
     <section class="flex flex-col gap-3">
       <h2 class="text-16 font-bold text-ink">7. 안전하게 지키는 방법</h2>
@@ -437,12 +346,6 @@ function back() {
         안내를 봤는지, 방장이 바뀌었는지는 쓰는 기기의 브라우저에만 저장해요. 브라우저 설정에서
         쿠키를 막거나 사이트 데이터를 지울 수 있어요. 쿠키를 막으면 로그인할 수 없어요. 광고나
         분석용 쿠키는 쓰지 않아요.
-      </p>
-      <p>
-        이용 분석에 동의하면 가명 번호를 그 탭의 저장소에, 로그아웃을 다른 탭에 알리는 데 쓰는
-        무작위 표시를 브라우저 저장소에 둬요. 가명 번호는 동의를 끄거나 로그아웃하거나 회원 탈퇴를
-        할 때 지우고, 무작위 표시는 로그아웃하거나 회원 탈퇴를 할 때 지워요. 이 표시는 PostHog로
-        보내지 않아요.
       </p>
     </section>
     <section class="flex flex-col gap-3">
@@ -478,8 +381,10 @@ function back() {
     <section class="flex flex-col gap-3">
       <h2 class="text-16 font-bold text-ink">10. 바뀐 내용과 이전 버전</h2>
       <p>내용이 바뀌면 시행일과 바뀐 내용을 이 화면에서 알려요.</p>
-      <template v-for="change in changes" :key="change.title">
-        <h3 class="pt-1 font-bold text-ink">{{ change.title }}</h3>
+      <template v-for="change in changes" :key="change.date">
+        <h3 class="pt-1 font-bold text-ink">
+          {{ change.date }}에 {{ change.again ? '다시 ' : '' }}바뀐 내용
+        </h3>
         <ul class="flex flex-col gap-3">
           <li v-for="item in change.items" :key="item.what">
             <p class="text-ink">{{ item.what }}</p>
