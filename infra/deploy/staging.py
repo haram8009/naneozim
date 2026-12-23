@@ -171,7 +171,8 @@ def launch(action, prod, stage):
         compose(stage, True, "up", "-d", "--no-deps", "--force-recreate", "nginx")
         health = subprocess.check_output([
             "curl", "-q", "--noproxy", "*", "--fail", "--silent", "--retry", "5",
-            "--retry-connrefused", "--max-time", "5", "http://127.0.0.1:8001/api/actuator/health",
+            # nginx가 막 뜬 때는 거절이 아니라 연결이 끊긴다(curl 52·56)
+            "--retry-all-errors", "--max-time", "5", "http://127.0.0.1:8001/api/actuator/health",
         ], cwd=stage)
         require(json.loads(health)["status"] == "UP", "local nginx health")
 
