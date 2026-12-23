@@ -215,7 +215,7 @@ class ConfirmationReleaseApiTest {
       takeAway(way, book);
 
       assertThat(confirmed(haramId)).as(way).isFalse();
-      assertThat(shownConfirmed(haram)).as(way).isFalse();
+      assertThat(shownConfirmed(haram, haramId)).as(way).isFalse();
       if (!way.equals("삭제")) {
         call(minji, delete("/trips/{t}/items/{id}", publicId(trip), book), null);
       }
@@ -233,7 +233,7 @@ class ConfirmationReleaseApiTest {
         takeAway(way, book);
 
         assertThat(confirmed(haramId)).as(way + " " + weight).isTrue();
-        assertThat(shownConfirmed(haram)).as(way + " " + weight).isTrue();
+        assertThat(shownConfirmed(haram, haramId)).as(way + " " + weight).isTrue();
         if (!way.equals("삭제")) {
           call(minji, delete("/trips/{t}/items/{id}", publicId(trip), book), null);
         }
@@ -255,9 +255,9 @@ class ConfirmationReleaseApiTest {
     call(minji, delete("/trips/{t}/items/{id}", publicId(trip), towel), null);
 
     assertThat(confirmed(haramId)).as("초과가 줄어든 멤버").isFalse();
-    assertThat(shownConfirmed(haram)).isFalse();
+    assertThat(shownConfirmed(haram, haramId)).isFalse();
     assertThat(confirmed(minjiId)).as("경고가 없는 멤버").isTrue();
-    assertThat(shownConfirmed(minji)).isTrue();
+    assertThat(shownConfirmed(minji, minjiId)).isTrue();
   }
 
   @Test
@@ -303,8 +303,8 @@ class ConfirmationReleaseApiTest {
       assertThat(statuses.subList(2, 5))
           .as("%d번째", round)
           .allMatch(s -> s == 200 || s == 404 || s == 409);
-      assertThat(confirmed(haramId)).as("%d번째 하람", round).isEqualTo(shownConfirmed(haram));
-      assertThat(confirmed(minjiId)).as("%d번째 민지", round).isEqualTo(shownConfirmed(minji));
+      assertThat(confirmed(haramId)).as("%d번째 하람", round).isEqualTo(shownConfirmed(haram, haramId));
+      assertThat(confirmed(minjiId)).as("%d번째 민지", round).isEqualTo(shownConfirmed(minji, minjiId));
     }
   }
 
@@ -423,15 +423,23 @@ class ConfirmationReleaseApiTest {
     }
   }
 
-  /** 본인의 내 짐에 보이는 확정 여부. */
-  private boolean shownConfirmed(Cookie session) throws Exception {
-    String body =
-        mvc.perform(get("/trips/{t}/me/items", publicId(trip)).cookie(session))
-            .andExpect(status().isOk())
-            .andReturn()
-            .getResponse()
-            .getContentAsString();
-    return JsonPath.read(body, "$.confirmedAt") != null;
+  /** 본인의 내 짐과 홈에 보이는 확정 여부. 둘이 다르면 실패한다. */
+  private boolean shownConfirmed(Cookie session, long memberId) throws Exception {
+    boolean mine = JsonPath.read(body(session, "/trips/{t}/me/items"), "$.confirmedAt") != null;
+    List<Boolean> home =
+        JsonPath.read(
+            body(session, "/trips/{t}"),
+            "$.members[?(@.memberId == %d)].confirmed".formatted(memberId));
+    assertThat(home).as("홈과 내 짐").containsExactly(mine);
+    return mine;
+  }
+
+  private String body(Cookie session, String path) throws Exception {
+    return mvc.perform(get(path, publicId(trip)).cookie(session))
+        .andExpect(status().isOk())
+        .andReturn()
+        .getResponse()
+        .getContentAsString();
   }
 
   private int send(Cookie session, MockHttpServletRequestBuilder request, String json)
