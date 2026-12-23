@@ -116,9 +116,10 @@ class AiPreferencesApiTest {
     mvc.perform(get(PATH).cookie(me))
         .andExpect(jsonPath("$.available.text").value(false))
         .andExpect(jsonPath("$.available.photo").value(false));
-    save("PHOTO", "true", 1)
-        .andExpect(status().isBadRequest())
-        .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+    for (String channel : List.of("TEXT", "PHOTO"))
+      save(channel, "true", 1)
+          .andExpect(status().isBadRequest())
+          .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
     save("TEXT", "false", 1)
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.textEnabled").value(false))

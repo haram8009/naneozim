@@ -1057,7 +1057,7 @@ components:
       type: string
       enum: [DECLINED, DISABLED, DAILY_LIMIT, BUDGET, TIMEOUT, ERROR]
       description: |
-        AI 결과를 주지 못한 이유(#515). DECLINED 전송을 허용하지 않음(거절했거나 바뀐 안내에 아직 답하지 않음) · DISABLED 기능을 꺼 둠 · DAILY_LIMIT 계정의 하루 횟수를 다 씀(KST 자정에 풀림) ·
+        AI 결과를 주지 못한 이유(#515). DECLINED 전송을 허용하지 않음(거절했거나 지금 안내에 아직 답하지 않음) · DISABLED 기능을 꺼 둠 · DAILY_LIMIT 계정의 하루 횟수를 다 씀(KST 자정에 풀림) ·
         BUDGET 서비스 월 한도에 닿음 · TIMEOUT 시간 초과 · ERROR 그 밖의 외부 오류와 분당 횟수 제한(잠시 뒤 다시 할 수 있음)
     CatalogCandidate:
       type: object
