@@ -300,6 +300,7 @@ describe('NT53 개인정보 처리방침', () => {
     expect(section('4.')).toContain('제28조의8 제1항 제1호')
     // utils/betaEvents.ts의 send가 보내는 값이다. 그쪽이 바뀌면 문안도 고친다.
     for (const sent of [
+      '초대, 로그인, 여행방 만들기와 참여, 짐 추천과 품목 찾기, 짐 추가·수정·삭제·체크·확정, 담당과 자동 분배, 수하물, 지출과 정산, 의견 보내기, 사진으로 짐 확인',
       '무작위 가명 번호',
       '짐을 작성한 시간(초)',
       '사진으로 체크한 짐 수',
@@ -307,6 +308,8 @@ describe('NT53 개인정보 처리방침', () => {
       '앱 버전',
     ])
       expect(section('4.')).toContain(sent)
+    expect(section('4.')).toContain('1번의 정보 중 이용 분석을 뺀 모든 정보')
+    expect(section('4.')).toContain('동의한 탭을 복제했다면')
     expect(section('6.')).toContain('한 사람의 기록만 골라 지우기 어려워요')
     expect(section('8.')).toContain('이용 분석에 동의하면')
   })
