@@ -69,7 +69,10 @@ class PhotoMatches {
   private final Membership membership;
   private final Catalog catalog;
 
-  PhotoMatches(JdbcClient jdbc, Membership membership, Catalog catalog) {
+  private final ScanSessions sessions;
+
+  PhotoMatches(JdbcClient jdbc, Membership membership, Catalog catalog, ScanSessions sessions) {
+    this.sessions = sessions;
     this.jdbc = jdbc;
     this.membership = membership;
     this.catalog = catalog;
@@ -124,18 +127,6 @@ class PhotoMatches {
               uncertain || candidates.size() > 1 || repeats > 1,
               candidates));
     }
-    UUID id = UUID.randomUUID();
-    analyses.put(id, new Scope(user, trip, java.time.Instant.now().plusSeconds(1800)));
-    return new PhotoAnalysisResponse(id, results, null);
-  }
-
-  record Scope(long user, long trip, java.time.Instant expires) {}
-
-  private final Map<UUID, Scope> analyses = new java.util.concurrent.ConcurrentHashMap<>();
-
-  @org.springframework.scheduling.annotation.Scheduled(fixedDelay = 600000)
-  void expire() {
-    var now = java.time.Instant.now();
-    analyses.values().removeIf(scope -> !scope.expires().isAfter(now));
+    return new PhotoAnalysisResponse(sessions.open(user, trip, member), results, null);
   }
 }
