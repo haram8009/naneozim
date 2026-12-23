@@ -10,7 +10,7 @@ import jakarta.persistence.Table;
 import java.time.Instant;
 
 /**
- * 카카오 계정으로 로그인한 사람(GLOSSARY 사용자). 카카오에서는 사용자 ID만 받는다. 행은 {@link UserRepository#insertIfAbsent}로만
+ * 카카오 계정으로 로그인한 사람(GLOSSARY 사용자). 계정에는 카카오 사용자 ID만 저장한다. 행은 {@link UserRepository#insertIfAbsent}로만
  * 만든다(persist하지 않는다).
  */
 @Entity

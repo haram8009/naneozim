@@ -211,6 +211,89 @@ async function distribute() {
 }
 const dialog = () => wrapper!.get('[role="dialog"]').text()
 
+it('새로 나눈 짐은 가방별로 묶고 전체 무게는 접어 둔다', async () => {
+  await distribute()
+  const sheet = wrapper!.get('[role="dialog"]')
+  const rows = sheet.findAll('li').map((row) => row.text())
+  expect(rows).toHaveLength(2)
+  expect(rows[0]).toMatch(/시온.*기내.*멀티탭.*\+0\.4 kg/)
+  expect(rows[1]).toMatch(/하람.*위탁.*구급상자.*\+0\.6 kg/)
+  expect(sheet.get('details').element.hasAttribute('open')).toBe(false)
+  expect(sheet.get('details').text()).toContain('민지')
+  expect(dialog()).not.toContain('9 kg → 9 kg')
+})
+
+it.each([true, false])(
+  '같은 가방에 추가된 두 짐의 차이는 한 번만 보인다 (항공편 %s)',
+  async (flight) => {
+    const bag = { cabinTotalG: 7200, checkedTotalG: 0, cabinOverG: 200, checkedOverG: 0 }
+    const location = flight ? ('CABIN' as const) : null
+    server.use(
+      http.post('*/api/trips/:tripId/distribution/preview', () =>
+        HttpResponse.json<components['schemas']['DistributionPreview']>({
+          status: 'FEASIBLE',
+          previewId: null,
+          expiresAt: null,
+          assignments: [1, 2].map((itemId) => ({ itemId, memberId: 1, location })),
+          totals: [
+            {
+              memberId: 1,
+              beforeG: 7200,
+              afterG: 7240,
+              bagBefore: flight ? bag : null,
+              bagAfter: flight ? { ...bag, cabinTotalG: 7240, cabinOverG: 240 } : null,
+            },
+          ],
+          overG: flight ? { before: 200, after: 240 } : null,
+          blockers: [],
+          excluded: [],
+          myWarnings: [],
+        }),
+      ),
+    )
+    await distribute()
+    const sheet = wrapper!.get('[role="dialog"]')
+    expect(sheet.findAll('li')).toHaveLength(1)
+    expect(sheet.get('li').text()).toContain('멀티탭, 구급상자')
+    expect(dialog().match(/\+0\.04 kg/g)).toHaveLength(1)
+    expect(dialog()).not.toContain('이대로 나누기')
+    const showsOver = sheet
+      .findAll('p')
+      .some((p) => !p.element.closest('details') && p.text().includes('기내 0.24 kg 초과'))
+    expect(showsOver).toBe(flight)
+    expect(sheet.get('details').text()).toContain(
+      flight ? '초과 0.2 kg → 0.24 kg' : '전체 7.2 kg → 7.24 kg',
+    )
+    expect(dialog().includes('기내')).toBe(flight)
+  },
+)
+
+it('바로 중복 적용을 막고 150ms 이후에만 대기 화면을 연다', async () => {
+  const pending = deferred()
+  let calls = 0
+  server.use(
+    http.post(path, async () => {
+      calls++
+      await pending.promise
+      return HttpResponse.json({ previewId: crypto.randomUUID(), appliedItemIds: [1] })
+    }),
+  )
+  await distribute()
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  await click('이대로 나누기')
+  await vi.advanceTimersByTimeAsync(149)
+  expect(dialog()).toContain('자동 분배 미리보기')
+  const sheet = wrapper!.get('[role="dialog"]')
+  expect(sheet.findAll('button').every((b) => b.element.disabled)).toBe(true)
+  await sheet.trigger('keydown.esc')
+  await vi.advanceTimersByTimeAsync(1)
+  expect(dialog()).toContain('공용 짐을 나누고 있어요')
+  expect(calls).toBe(1)
+  pending.resolve()
+  await flushPromises()
+  expect(dialog()).not.toContain('공용 짐을 나누고 있어요')
+})
+
 it('적용 중 화면을 떠나도 성공 응답은 한 번 센다', async () => {
   const events = collectEvents()
   const pending = deferred()

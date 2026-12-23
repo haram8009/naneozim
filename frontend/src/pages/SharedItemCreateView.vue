@@ -7,12 +7,12 @@ import AssigneeField from '@/components/organisms/assignee-field/AssigneeField.v
 import CarriageBlockSheet from '@/components/organisms/carriage-block-sheet/CarriageBlockSheet.vue'
 import ItemConditionField from '@/components/organisms/item-condition-field/ItemConditionField.vue'
 import ItemConditionSheet from '@/components/organisms/item-condition-sheet/ItemConditionSheet.vue'
-import ItemForm, { type ItemFormValue } from '@/components/organisms/item-form/ItemForm.vue'
+import ItemForm from '@/components/organisms/item-form/ItemForm.vue'
 import NeedsPurchaseField from '@/components/organisms/needs-purchase-field/NeedsPurchaseField.vue'
 import PageHeader from '@/components/molecules/page-header/PageHeader.vue'
 import { useCarriageBlock } from '@/composables/useCarriageBlock'
 import { useConditionSheet } from '@/composables/useConditionSheet'
-import { useCreateItem } from '@/composables/useCreateItem'
+import { useCreateItem, useNewItemForm } from '@/composables/useCreateItem'
 import { useItemFormCarriage } from '@/composables/useCarriagePreview'
 import { useTripHome } from '@/composables/useTripHome'
 import { useTripErrorHandler } from '@/composables/useTripErrorHandler'
@@ -25,7 +25,7 @@ type CreateItemRequest = components['schemas']['CreateItemRequest']
 
 /**
  * 공용 짐 추가(Figma 1114:14377). 수량은 보내지 않아 1이 된다(log 12/10 '공용 짐 수량').
- * 무게와 위치를 비우면 서버가 채운다. 이름을 넣으면 예상 무게를 채워 '예상'을 붙이고, 예상 무게는 보내지 않는다. 준비 방법은 '이미 있어요'로 열고, '새로 사야 해요'일 때만 표시를 보낸다(S21).
+ * 위치는 위탁으로 시작한다. 이름을 넣으면 예상 무게를 채워 '예상'을 붙이고, 예상 무게는 보내지 않는다. 준비 방법은 '이미 있어요'로 열고, '새로 사야 해요'일 때만 표시를 보낸다(S21).
  * 가져갈 사람은 '아직 미정'을 고른 채 열고, 그대로 추가하면 담당자 없이 만든다(log 12/11 '공용 짐 추가 · 처음 고른 담당자').
  */
 const recordAdded = startItemTimer()
@@ -37,13 +37,7 @@ const tripId = computed(() => String(route.params.tripId))
 // 넣기 전에 멤버인지 확인한다. 아니면 토스트와 내 여행으로(log 12/22 '없는 여행방').
 // 멤버와 맡은 공용 짐 수도 이 응답으로 센다.
 const { home } = useTripHome(tripId)
-const form = ref<ItemFormValue>({
-  name: '',
-  quantity: 1,
-  weightText: '',
-  category: 'SHARED',
-  location: null,
-})
+const { form, selected } = useNewItemForm('SHARED')
 // 공용 짐에는 반입 안내를 두지 않아(Figma 1114:14377) 예상 무게만 쓴다.
 const { estimated, conditions } = useItemFormCarriage(tripId, form)
 const { conditions: itemConditions, fields: conditionFields } = conditions
@@ -82,13 +76,13 @@ const options = computed(() => {
 })
 
 const body = computed<CreateItemRequest>(() => {
-  const { name, weightText, location } = form.value
+  const { name, weightText } = form.value
   const weightG = gramsFromInput(weightText)
   return {
     category: 'SHARED',
     name: name.trim(),
     ...(weightG !== null && !estimated.value && { weightG }),
-    ...(location !== null && { location }),
+    ...(selected.value && { location: selected.value }),
     ...(needsPurchase.value && { needsPurchase: true }),
     ...(assigneeId.value !== null && { assigneeMemberId: assigneeId.value }),
     ...conditions.body.value,

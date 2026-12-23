@@ -4,6 +4,7 @@ import type { components } from '@/api/schema'
 import chevronRight from '@/assets/icons/chevron-right.svg'
 import artwork from '@/assets/trip-artwork.svg'
 import thumbnail from '@/assets/trip-thumbnail.svg'
+import { tripCover } from '@/utils/tripCovers'
 import AppIcon from '@/components/atoms/app-icon/AppIcon.vue'
 import { todayInSeoul } from '@/utils/calendar'
 import { formatTripDates } from '@/utils/format'
@@ -16,7 +17,7 @@ type TripSummary = components['schemas']['TripSummary']
  * 남은 날은 받은 `dDay`를 그대로 쓴다. 자정을 넘겨도 다시 불러오기 전까지는 배지가 그대로다.
  * 내 여행은 `badgeText`로 배지 글을 직접 정한다('2일차'·'종료', 1394:7190).
  * 인원은 `memberCount`를 줄 때만 날짜 뒤에 붙인다(미리보기는 멤버를 보이지 않는다, S3).
- * `chevron`이면 여행명 옆에 ›를 단다(끝에 두면 360px에서 인원이 다음 줄로 넘어간다). 홈에서 카드를 누르면 방 정보로 간다(#626).
+ * `chevron`이면 여행명 옆에 ›를 단다. 홈에서 카드를 누르면 방 정보로 간다(#626).
  */
 const {
   trip,
@@ -24,17 +25,15 @@ const {
   badgeText,
   shape = 'compact',
 } = defineProps<{
-  trip: Pick<TripSummary, 'destination' | 'startDate' | 'endDate' | 'dDay'>
+  trip: Pick<TripSummary, 'coverId' | 'destination' | 'startDate' | 'endDate' | 'dDay'>
   memberCount?: number
   badgeText?: string
   shape?: 'compact' | 'square'
   chevron?: boolean
 }>()
 
-const meta = computed(() => {
-  const dates = formatTripDates(trip.startDate, trip.endDate)
-  return memberCount === undefined ? dates : `${dates} · ${memberCount}명`
-})
+const cover = computed(() => tripCover(trip.coverId))
+const dates = computed(() => formatTripDates(trip.startDate, trip.endDate))
 const badge = computed(() => {
   if (badgeText !== undefined) return badgeText
   const { dDay, endDate } = trip
@@ -49,21 +48,39 @@ const badge = computed(() => {
     v-if="shape === 'square'"
     class="relative aspect-square overflow-hidden rounded-lg bg-brand-ink text-paper"
   >
-    <img :src="artwork" alt="" class="absolute inset-0 size-full object-cover" />
+    <img :src="cover?.src ?? artwork" alt="" class="absolute inset-0 size-full object-cover" />
+    <div
+      v-if="cover"
+      class="absolute inset-0 bg-linear-to-b from-ink/70 via-transparent to-ink/90"
+    />
     <span v-if="badge" class="absolute top-3.5 right-4 text-20 font-bold">{{ badge }}</span>
     <div class="absolute right-4 bottom-4 left-4.5 flex flex-col gap-1">
       <p class="text-26 font-bold">{{ trip.destination }} 여행</p>
-      <p class="text-16 font-medium">{{ meta }}</p>
+      <p class="text-16 font-medium">
+        {{ dates
+        }}<span v-if="memberCount !== undefined" class="whitespace-nowrap">
+          · {{ memberCount }}명</span
+        >
+      </p>
     </div>
   </div>
-  <div v-else class="flex items-center gap-3 rounded-md bg-surface py-2 pr-4 pl-2">
-    <img :src="thumbnail" alt="" width="56" height="56" class="shrink-0 rounded-sm" />
+  <div
+    v-else
+    class="flex items-center gap-2 py-3.5"
+    :class="chevron && 'rounded-md bg-surface px-4'"
+  >
+    <img :src="cover?.src ?? thumbnail" alt="" width="56" height="56" class="shrink-0 rounded-sm" />
     <div class="flex min-w-0 flex-1 flex-col gap-0.5">
       <div class="flex items-center gap-0.5">
-        <p class="min-w-0 text-16 font-bold text-ink">{{ trip.destination }} 여행</p>
+        <p class="min-w-0 text-16 font-bold wrap-anywhere text-ink">{{ trip.destination }} 여행</p>
         <AppIcon v-if="chevron" :src="chevronRight" class="size-5 shrink-0 text-muted" />
       </div>
-      <p class="text-14 text-muted">{{ meta }}</p>
+      <p class="text-14 text-ink-2 tabular-nums">
+        <time :datetime="trip.startDate" class="font-medium">{{ dates }}</time
+        ><span v-if="memberCount !== undefined" class="whitespace-nowrap">
+          · {{ memberCount }}명</span
+        >
+      </p>
     </div>
     <span
       v-if="badge"

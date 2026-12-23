@@ -213,21 +213,27 @@ class ItemCatalogChoiceApiTest {
   }
 
   @Test
-  void 필수_짐에_null을_보내면_모든_멤버_값의_예상_무게를_비운다() throws Exception {
+  void 필수_짐에_null을_보내면_모든_멤버의_예상_무게와_조건을_비우고_직접_넣은_무게는_둔다() throws Exception {
     long id =
         createdId(
             kakaoMinji,
             "{\"category\":\"REQUIRED\",\"name\":\"배터리\",\"catalogItemId\":" + powerBank + "}");
 
-    update(kakaoMinji, id, "{\"version\":0,\"catalogItemId\":null}").andExpect(status().isOk());
+    update(kakaoHaram, id, "{\"version\":0,\"weightG\":90,\"conditions\":{\"batteryWh\":37}}")
+        .andExpect(status().isOk());
+    long version = jdbc.queryForObject("select version from item where id = ?", Long.class, id);
+
+    update(kakaoMinji, id, "{\"version\":" + version + ",\"catalogItemId\":null}")
+        .andExpect(status().isOk());
 
     assertThat(itemRow(id)).isEqualTo("배터리 null");
     assertThat(
-            jdbc.queryForObject(
-                "select count(*) from required_item_state where item_id = ? and weight_g is null",
-                Integer.class,
+            jdbc.queryForList(
+                "select concat_ws(' ', member_id, coalesce(weight_g::text, '-'), conditions is null)"
+                    + " from required_item_state where item_id = ? order by member_id",
+                String.class,
                 id))
-        .isEqualTo(2);
+        .containsExactly(haram + " 90 t", minji + " - t");
   }
 
   @Test
@@ -276,6 +282,13 @@ class ItemCatalogChoiceApiTest {
 
     assertThat(itemRow(id)).isEqualTo("배터리 null");
     assertThat(chosen("update")).isEqualTo(before);
+
+    update(kakaoHaram, id, "{\"version\":1,\"catalogItemId\":" + powerBank + "}")
+        .andExpect(status().isOk());
+    update(kakaoHaram, id, "{\"version\":1,\"catalogItemId\":null}")
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.latest.version").value(2));
+    assertThat(itemRow(id)).isEqualTo("배터리 " + powerBank);
   }
 
   @Test
@@ -283,7 +296,7 @@ class ItemCatalogChoiceApiTest {
   void 남의_개인_짐에_고른_품목을_보내면_404() throws Exception {
     long minjis = createdId(kakaoMinji, "{\"category\":\"PERSONAL\",\"name\":\"배터리\"}");
 
-    for (String catalogItemId : List.of(String.valueOf(powerBank), "987654321")) {
+    for (String catalogItemId : List.of(String.valueOf(powerBank), "987654321", "null")) {
       for (long id : List.of(minjis, 987_654_321L)) {
         update(kakaoHaram, id, "{\"version\":0,\"catalogItemId\":" + catalogItemId + "}")
             .andExpect(status().isNotFound())

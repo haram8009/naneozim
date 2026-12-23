@@ -79,8 +79,8 @@ describe('다른 멤버의 짐', () => {
     const { wrapper } = await open()
     expect(wrapper.get('header h1').text()).toBe('하람님의 짐')
     expect(document.title).toBe('하람님의 짐 · 나눠, 짐!')
-    expect(wrapper.text()).toContain('하람님이 공개한')
-    expect(wrapper.text()).toContain('안 챙긴 필수 짐 말고는 체크한 내용이 보이지 않아요.')
+    expect(wrapper.get('main').text()).not.toContain('하람님이 공개한')
+    expect(wrapper.text()).toContain('체크 여부는 안 챙긴 필수 짐에만 표시해요.')
   })
 
   it('NT17 공개한 짐은 이름과 무게를 보이고 비공개 짐은 무게 합계만 보인다', async () => {

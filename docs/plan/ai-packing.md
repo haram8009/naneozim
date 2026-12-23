@@ -214,6 +214,11 @@ GMS 키를 쓰는 동안 비용은 GMS 할당량으로 본다. 시범 운영 전
 | | TAP_WATER | 수돗물을 그대로 마시기 어렵다 |
 | | LONG_FLIGHT | 한국에서 비행 7시간 이상 |
 | | DRESS_CODE | 사원·성당 방문 때 노출 제한이 흔하다 |
+| | URBAN_TRANSIT | 여러 관광 지구를 지하철·버스로 오가는 자유여행이 대표적이다. 도시라는 이유만으로 고르지 않는다. |
+| | COASTAL | 해변·해안 산책로·해안 절경이 주요 볼거리다. 항구가 있다는 이유만으로 고르지 않는다. 물놀이 철 여부는 WATER로 따로 정한다. |
+| | ISLAND_HOPPING | 작은 배로 여러 섬이나 해변을 둘러보는 투어가 대표 일정이다. 섬에 머무르거나 입도할 때만 배를 타는 경우는 제외한다. |
+| | HIGHLAND | 주요 숙박지나 관광권이 고원·산악 지대여서 고도에 따른 보온이 필요하다. 근처에 산이 있다는 것만으로는 부족하다. |
+| | DESERT | 모래사막·사구를 직접 둘러보는 일정이 대표적이다. 건조한 도시라는 이유만으로 고르지 않는다. |
 | 활동 가능성 | WATER | 해변·물놀이가 대표적 |
 | | HIKING | 등산·트레킹이 대표적 |
 | | WALKING | 걸어서 돌아보는 여행이 대표적 |
@@ -231,7 +236,7 @@ GMS 키를 쓰는 동안 비용은 GMS 할당량으로 본다. 시범 운영 전
 
 ```sql
 CREATE TABLE tag_item (
-    tag                VARCHAR(20) NOT NULL,   -- 위 19개, CHECK 제약
+    tag                VARCHAR(20) NOT NULL,   -- 위 24개, CHECK 제약
     route              VARCHAR(20),            -- NULL이면 국내·국제 모두
     catalog_item_id    BIGINT      NOT NULL REFERENCES catalog_item (id),
     category           VARCHAR(20) NOT NULL,   -- SHARED / REQUIRED / PERSONAL
@@ -258,6 +263,11 @@ CREATE TABLE tag_item (
 | TAP_WATER | 손소독제 | |
 | LONG_FLIGHT | | 목베개 · 안대 (둘 다 국제) |
 | DRESS_CODE | | *스카프* |
+| URBAN_TRANSIT | | 보조 가방 · 운동화 · 텀블러 · 밴드 |
+| COASTAL | | 선글라스 · 모자 · 카메라 · 립밤 |
+| ISLAND_HOPPING | | 방수팩 · 수건 · 슬리퍼 · 보조 가방 |
+| HIGHLAND | | 겉옷 · 운동화 · 텀블러 · 립밤 · 선글라스 |
+| DESERT | | 스카프 · 모자 · 선글라스 · 립밤 · 텀블러 |
 | WATER | 돗자리 | 수영복 · 래시가드 · *아쿠아슈즈* · *방수팩* |
 | HIKING | | 운동화 · 보조 가방 |
 | WALKING | | 운동화 |

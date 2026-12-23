@@ -59,7 +59,7 @@ class InviteApiTest {
                     .content(
                         """
                         {"destination":"오사카","route":"INTERNATIONAL","startDate":"%s",
-                         "endDate":"%s","hostName":"하람"}
+                         "endDate":"%s","hostName":"하람","coverId":20}
                         """
                             .formatted(START, START.plusDays(3))))
             .andExpect(status().isCreated())
@@ -114,7 +114,7 @@ class InviteApiTest {
                 .json(
                     """
                     {"destination":"오사카","startDate":"%s","endDate":"%s",
-                     "full":false,"joinedTripId":null}
+                     "coverId":20,"full":false,"joinedTripId":null}
                     """
                         .formatted(START, START.plusDays(3)),
                     JsonCompareMode.STRICT));

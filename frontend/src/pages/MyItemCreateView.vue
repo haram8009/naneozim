@@ -9,7 +9,7 @@ import CarriageFixSheet from '@/components/organisms/carriage-fix-sheet/Carriage
 import CarriageNotice from '@/components/organisms/carriage-notice/CarriageNotice.vue'
 import ItemConditionField from '@/components/organisms/item-condition-field/ItemConditionField.vue'
 import ItemConditionSheet from '@/components/organisms/item-condition-sheet/ItemConditionSheet.vue'
-import ItemForm, { type ItemFormValue } from '@/components/organisms/item-form/ItemForm.vue'
+import ItemForm from '@/components/organisms/item-form/ItemForm.vue'
 import ItemAnalysisStatus from '@/components/organisms/item-analysis-status/ItemAnalysisStatus.vue'
 import PageHeader from '@/components/molecules/page-header/PageHeader.vue'
 import { Button } from '@/components/atoms/button'
@@ -19,18 +19,18 @@ import { useCarriageDetail } from '@/composables/useCarriageDetail'
 import { useCarriageFix } from '@/composables/useCarriageFix'
 import { useItemFormCarriage } from '@/composables/useCarriagePreview'
 import { useConditionSheet } from '@/composables/useConditionSheet'
-import { useCreateItem } from '@/composables/useCreateItem'
+import { useCreateItem, useNewItemForm } from '@/composables/useCreateItem'
 import { useItemAnalysis } from '@/composables/useItemAnalysis'
 import { useMyItems } from '@/composables/useMyItems'
 import { useTripErrorHandler } from '@/composables/useTripErrorHandler'
 import { useToastStore } from '@/stores/useToastStore'
-import { emptyItemForm, isValidItemForm } from '@/utils/itemForm'
+import { isValidItemForm } from '@/utils/itemForm'
 
 type CreateItemRequest = components['schemas']['CreateItemRequest']
 
 /**
  * 내 짐 추가 · 개인/필수(Figma 1122:9111 · 1122:9181).
- * 무게와 위치를 비우면 보내지 않는다. 서버가 품목의 예상 무게와 멤버의 기본 위치를 채운다(api.md 짐).
+ * 무게를 비우면 서버가 품목의 예상 무게를 채운다(api.md 짐).
  * 이름을 넣으면 예상 무게를 미리 채우고, 고른 위치의 반입 안내를 위치 칸 아래에 보인다(S19·S10).
  * 이름 입력을 마치면 자동으로 분석해 사전에 없는 이름의 예상 무게와 후보를 받는다(S24). 고른 품목은 `catalogItemId`로 보낸다(N05).
  * 분석하는 동안 추가는 기다리고, 취소하거나 실패하면 바로 추가할 수 있다.
@@ -46,7 +46,7 @@ const toast = useToastStore()
 const tripId = computed(() => String(route.params.tripId))
 // 넣기 전에 멤버인지 확인한다. 아니면 토스트와 내 여행으로(log 12/22 '없는 여행방').
 const { myItems } = useMyItems(tripId)
-const form = ref<ItemFormValue>(emptyItemForm())
+const { form, selected } = useNewItemForm('PERSONAL', myItems)
 const {
   phase,
   result: analysis,
@@ -71,10 +71,13 @@ const {
   verified,
   matched,
   blockedLocations,
+  caution,
+  dismissCaution,
   quantityHint,
   hasNewFindings,
   conditions,
 } = useItemFormCarriage(tripId, form, {
+  analysis: () => analysis.value,
   aiWeightG: () => (analysis.value?.weightSource === 'AI' ? analysis.value.unitWeightG : null),
 })
 const weightMissing = computed(() => form.value.weightText.trim() === '')
@@ -124,13 +127,13 @@ const personal = computed(() => form.value.category === 'PERSONAL')
 const sending = ref(false)
 
 const body = computed<CreateItemRequest>(() => {
-  const { name, quantity, category, location } = form.value
+  const { name, quantity, category } = form.value
   return {
     category,
     name: name.trim(),
     quantity,
     ...weightBody.value,
-    ...(location !== null && { location }),
+    ...(selected.value && { location: selected.value }),
     ...(personal.value && visible.value && { visible: true }),
     ...(typeof catalogItemId.value === 'number' && { catalogItemId: catalogItemId.value }),
     ...conditions.body.value,
@@ -149,7 +152,8 @@ async function create() {
   try {
     const { findings } = await createItem(body.value)
     recordAdded()
-    if (typeof catalogItemId.value === 'number') trackBeta({ name: 'match_saved' })
+    if (typeof catalogItemId.value === 'number' && !caution.value)
+      trackBeta({ name: 'match_saved' })
     if (tripId.value === id && route.name === 'my-item-create') {
       if (hasNewFindings(findings))
         toast.show('저장하는 동안 반입 조건이 바뀌었어요. 내 짐에서 확인해 주세요.')
@@ -193,6 +197,10 @@ const {
   changeQuantity,
   close: closeFix,
 } = useCarriageFix({ form, judged, myItems, ask, save: create, opener: saveButton })
+function keepLocation() {
+  selected.value = form.value.location
+  return later()
+}
 </script>
 
 <template>
@@ -223,6 +231,8 @@ const {
             :result="analysis"
             :name-check="nameCheck"
             :chosen="chosen"
+            :caution="caution"
+            @dismiss-caution="dismissCaution"
             :matched="matched"
             :consent="consent"
             :deciding="deciding"
@@ -285,7 +295,7 @@ const {
     :key="fix.kind"
     :fix="fix"
     :busy="sending || checking"
-    @later="later"
+    @later="keepLocation"
     @move="moveTo"
     @quantity="changeQuantity"
     @close="closeFix"

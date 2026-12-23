@@ -49,7 +49,9 @@ public class TripEdit {
       String destinationInput,
       Route route,
       LocalDate startDate,
-      LocalDate endDate) {
+      LocalDate endDate,
+      boolean coverProvided,
+      Integer coverId) {
     membership.requireMemberId(tripId, userId);
     Trip trip =
         trips.findForUpdate(tripId).orElseThrow(() -> ApiException.of(ErrorCode.TRIP_NOT_FOUND));
@@ -57,6 +59,11 @@ public class TripEdit {
     long me = membership.requireMemberId(tripId, userId);
     if (!Objects.equals(trip.getHostMemberId(), me)) {
       throw ApiException.withMessage(ErrorCode.FORBIDDEN, "방장만 할 수 있어요.");
+    }
+    if (coverProvided) {
+      trip.changeCover(coverId);
+      // 그림만 바꾸면 다른 탭에서 수정한 여행 정보와 확정을 그대로 둔다.
+      if (destinationInput == null) return;
     }
     String destination = TripInputRules.destination(destinationInput);
     TripInputRules.editedDates(trip.getStartDate(), startDate, endDate);

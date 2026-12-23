@@ -158,18 +158,13 @@ class ErasureScriptsTest {
   void 확인_번호로_만든_방의_방장과_같은_계정의_멤버를_찾는다() {
     Room room = room();
     long check = fixtures.trip();
-    long checkHost = fixtures.member(check, room.leaverUserId(), "확인", Instant.now());
-    jdbc.update(
-        "update trip set destination = '확인 482913', host_member_id = ? where id = ?",
-        checkHost,
-        check);
+    long checkHost = fixtures.member(check, room.leaverUserId(), "확인 482913", Instant.now());
+    jdbc.update("update trip set host_member_id = ? where id = ?", checkHost, check);
     long stranger = fixtures.trip();
     long strangerHost =
-        fixtures.member(stranger, fixtures.user(KAKAO_IDS.incrementAndGet()), "남", Instant.now());
-    jdbc.update(
-        "update trip set destination = '확인111111', host_member_id = ? where id = ?",
-        strangerHost,
-        stranger);
+        fixtures.member(
+            stranger, fixtures.user(KAKAO_IDS.incrementAndGet()), "확인111111", Instant.now());
+    jdbc.update("update trip set host_member_id = ? where id = ?", strangerHost, stranger);
     String target = TripFixtures.publicId(room.tripId());
 
     // 숫자만 대조한다. 요청자가 앞에 글자를 붙이거나 띄어 써도 같은 번호다
@@ -191,10 +186,34 @@ class ErasureScriptsTest {
   void 멤버가_둘인_확인_방은_인정하지_않는다() {
     Room room = room();
     long check = fixtures.trip();
-    long checkHost = fixtures.member(check, room.leaverUserId(), "확인", Instant.now());
+    long checkHost = fixtures.member(check, room.leaverUserId(), "482913", Instant.now());
     fixtures.member(check, fixtures.user(KAKAO_IDS.incrementAndGet()), "손님", Instant.now());
+    jdbc.update("update trip set host_member_id = ? where id = ?", checkHost, check);
+
+    assertThat(find("482913", TripFixtures.publicId(room.tripId()))).isEmpty();
+  }
+
+  // 방을 만든 사람의 행이 개인 삭제로 지워지면 이름이 번호로 바뀐 채 방장을 넘겨받은 멤버만 남는다(#692)
+  @Test
+  void 만든_사람이_지워지고_넘겨받은_방장만_남은_방은_인정하지_않는다() {
+    Room room = room();
+    long check = fixtures.trip();
     jdbc.update(
-        "update trip set destination = '482913', host_member_id = ? where id = ?",
+        "update trip set created_at = created_at - interval '1 minute' where id = ?", check);
+    long heir = fixtures.member(check, room.leaverUserId(), "확인 482913", Instant.now());
+    jdbc.update("update trip set host_member_id = ? where id = ?", heir, check);
+
+    assertThat(find("482913", TripFixtures.publicId(room.tripId()))).isEmpty();
+  }
+
+  // 여행지는 AI로 전송되므로 확인 번호를 받지 않는다(#692)
+  @Test
+  void 여행지에_적은_확인_번호는_인정하지_않는다() {
+    Room room = room();
+    long check = fixtures.trip();
+    long checkHost = fixtures.member(check, room.leaverUserId(), "확인", Instant.now());
+    jdbc.update(
+        "update trip set destination = '확인 482913', host_member_id = ? where id = ?",
         checkHost,
         check);
 

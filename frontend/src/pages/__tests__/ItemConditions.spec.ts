@@ -228,12 +228,14 @@ describe('짐 추가 · 추가 조건 (#443)', () => {
     wait.resolve()
   })
 
-  it('위치를 정하지 않아도 넣을 수 있는 모든 위치가 용량을 요구하면 묻는다', async () => {
+  it('기본 위탁이 금지된 짐은 기내로 변경한 뒤 용량을 묻는다', async () => {
     const bodies = captureCreate()
     const { w } = await open(NEW)
     await field(w, '무엇을 챙기나요?').setValue('보조배터리')
     await vi.waitFor(() => expect(button(w, '배터리 정보 입력')).toBeDefined())
     await press(w, '추가')
+    expect(dialog(w).text()).toContain('보조배터리는 위탁할 수 없어요')
+    await press(w, '기내로 변경')
     expect(dialog(w).text()).toContain('배터리 정보')
     expect(bodies).toEqual([])
   })

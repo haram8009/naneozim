@@ -113,6 +113,15 @@ class CreateTripApiTest {
         .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
   }
 
+  @Test
+  void 이미지_번호가_범위_밖이거나_소수면_거절한다() throws Exception {
+    String json = body("제주", "DOMESTIC", TODAY, TODAY, "민지");
+    for (String value : new String[] {"0", "21", "1.5"}) {
+      create(KAKAO_IDS.incrementAndGet(), json.replace("{", "{\"coverId\":" + value + ","))
+          .andExpect(status().isBadRequest());
+    }
+  }
+
   private long createdTripId(long kakao, String json) throws Exception {
     String response =
         create(kakao, json)

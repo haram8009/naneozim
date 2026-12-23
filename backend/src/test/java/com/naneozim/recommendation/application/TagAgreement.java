@@ -43,6 +43,23 @@ final class TagAgreement {
   private TagAgreement() {}
 
   static Result compare(List<SeedCell> expected, List<SeedCell> actual) {
+    return compare(expected, actual, TagPrompt.DESTINATION_TAGS);
+  }
+
+  static Result compareV2Tags(List<SeedCell> expected, List<SeedCell> actual) {
+    var fixed = EnumSet.copyOf(TagPrompt.DESTINATION_TAGS);
+    fixed.removeAll(
+        EnumSet.of(
+            PackingTag.URBAN_TRANSIT,
+            PackingTag.COASTAL,
+            PackingTag.ISLAND_HOPPING,
+            PackingTag.HIGHLAND,
+            PackingTag.DESERT));
+    return compare(expected, actual, fixed);
+  }
+
+  private static Result compare(
+      List<SeedCell> expected, List<SeedCell> actual, Set<PackingTag> fixed) {
     Map<Cell, SeedCell> answers =
         expected.stream()
             .filter(SeedCell::ok)
@@ -60,8 +77,7 @@ final class TagAgreement {
       if (!Objects.equals(want.known(), got.known())) {
         continue;
       }
-      boolean sameDestination =
-          part(want, TagPrompt.DESTINATION_TAGS).equals(part(got, TagPrompt.DESTINATION_TAGS));
+      boolean sameDestination = part(want, fixed).equals(part(got, fixed));
       boolean sameMonth = part(want, TagPrompt.MONTH_TAGS).equals(part(got, TagPrompt.MONTH_TAGS));
       exact += sameDestination && sameMonth ? 1 : 0;
       destination += sameDestination ? 1 : 0;
@@ -73,8 +89,7 @@ final class TagAgreement {
             .collect(
                 Collectors.groupingBy(
                     c -> c.name() + "/" + c.route(),
-                    Collectors.mapping(
-                        c -> part(c, TagPrompt.DESTINATION_TAGS), Collectors.toSet())));
+                    Collectors.mapping(c -> part(c, fixed), Collectors.toSet())));
     int consistent =
         (int) perDestination.values().stream().filter(sets -> sets.size() == 1).count();
     return new Result(cells, exact, destination, month, perDestination.size(), consistent);

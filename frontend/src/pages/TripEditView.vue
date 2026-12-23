@@ -5,6 +5,7 @@ import { ApiError, api, call } from '@/api/client'
 import type { components } from '@/api/schema'
 import { Button } from '@/components/atoms/button'
 import PageHeader from '@/components/molecules/page-header/PageHeader.vue'
+import TripCoverPicker from '@/components/organisms/trip-cover-picker/TripCoverPicker.vue'
 import TripInfoFields from '@/components/organisms/trip-info-fields/TripInfoFields.vue'
 import { useTripErrorHandler } from '@/composables/useTripErrorHandler'
 import { useTripHome } from '@/composables/useTripHome'
@@ -28,6 +29,7 @@ const info = computed(() => ({ name: 'trip-info', params: { tripId: tripId.value
 
 const form = reactive({
   destination: '',
+  coverId: undefined as number | undefined,
   route: null as Trip['route'] | null,
   startDate: null as string | null,
   endDate: null as string | null,
@@ -36,7 +38,13 @@ watch(home, (current) => {
   if (!current) return
   if (!current.me.isHost) return void router.replace(info.value)
   const { destination, route: tripRoute, startDate, endDate } = current.trip
-  Object.assign(form, { destination, route: tripRoute, startDate, endDate })
+  Object.assign(form, {
+    destination,
+    route: tripRoute,
+    startDate,
+    endDate,
+    coverId: current.trip.coverId ?? undefined,
+  })
 })
 
 const today = ref(todayInSeoul())
@@ -69,18 +77,27 @@ async function save() {
   if (sending.value || !destination || !tripRoute || !startDate || !endDate || pastStart.value)
     return
   const now = saved.value
-  const unchanged =
+  const coverChanged = form.coverId !== (now?.coverId ?? undefined)
+  const infoUnchanged =
     now?.destination === destination &&
     now.route === tripRoute &&
     now.startDate === startDate &&
     now.endDate === endDate
-  if (unchanged) return void router.replace(info.value)
+  if (infoUnchanged && !coverChanged) return void router.replace(info.value)
   sending.value = true
   try {
     await call(
       api.PUT('/trips/{tripId}', {
         params: { path: { tripId: tripId.value } },
-        body: { destination, route: tripRoute, startDate, endDate },
+        body: infoUnchanged
+          ? { coverId: form.coverId ?? null }
+          : {
+              destination,
+              route: tripRoute,
+              startDate,
+              endDate,
+              coverId: coverChanged ? (form.coverId ?? null) : undefined,
+            },
       }),
     )
   } catch (error) {
@@ -115,6 +132,7 @@ async function save() {
           :date-error="pastStart ? '출발일은 오늘이나 이후여야 해요' : undefined"
         />
         <p class="text-14 text-muted">이미 만든 짐 목록은 그대로 유지돼요.</p>
+        <TripCoverPicker v-model="form.coverId" :disabled="sending" />
       </main>
       <footer class="sticky bottom-0 bg-paper px-5 pt-3 pb-safe-7">
         <Button

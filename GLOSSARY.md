@@ -107,6 +107,10 @@ _Avoid_: 항목, 물품, 아이템
 _English_: `CatalogItem` (별칭 `CatalogAlias`, 검색에서 맞은 별칭 `matchedAlias`)
 _Avoid_: 물품, 카테고리
 
+**용도 태그**:
+**품목**을 어디에 쓰는지 나타내는 대표 용도 하나. 예를 들어 보조배터리와 멀티탭은 ‘충전·전원’으로 묶는다. 별칭도 같은 용도를 따르며, 추천 짐을 고를 때는 **여행지 태그**를 쓴다.
+_English_: `catalog_item.purpose_tag`
+
 **기본 목록**:
 여행방을 만들거나 멤버가 참여할 때 노선(국내/국제)과 박 수에 맞춰 만들어 주는 **짐**들. 틀은 기준 데이터로 둔다.
 _English_: `PackingTemplate` (틀 한 줄)
@@ -276,7 +280,7 @@ _English_: `CatalogSuggestion` (후보 `CatalogCandidate`, 이름별 결과 저�
 _Avoid_: 자동 매칭, AI 판정
 
 **짐 자동 분석**:
-적은 **짐** 이름을 **품목** 사전에서 먼저 찾고, 없으면 텍스트 전송을 허용한 계정에서만 AI가 후보와 예상 무게를 주는 것. 반입 판정은 AI가 하지 않는다([API 설계](docs/plan/api.md#짐-자동-분석-s24)).
+적은 **짐** 이름을 **품목** 사전에서 먼저 찾고, 없으면 텍스트 전송을 허용한 계정에서만 AI가 후보·예상 무게·주의 품목 번호(`cautionItemId`)를 제안하는 것. 서버는 일반 후보는 선택한 뒤에, 검증한 주의 품목(`cautionItem`)은 즉시 반입 규칙으로 판정한다([API 설계](docs/plan/api.md#짐-자동-분석-s24)).
 _English_: `ItemAnalysis` (이름 하나의 AI 결과 `ItemEstimate`, 무게의 출처 `WeightSource`)
 _Avoid_: AI 판정, 자동 등록
 

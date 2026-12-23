@@ -114,7 +114,29 @@ describe('내 계정', () => {
     await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('trips'))
   })
 
-  it('AI 전송 설정, 개인정보 처리방침, 로그아웃, 회원 탈퇴가 보인다', async () => {
+  it.each([PATH, '/account'])('%s에서 본인의 카카오계정 이메일을 표시한다', async (path) => {
+    const email = 'traveler@example.com'
+    server.use(http.get('*/api/me', () => HttpResponse.json({ lastTripId: null, email })))
+    const w = await open(path)
+    await vi.waitFor(() => expect(w.text()).toContain(email))
+    expect(w.text()).toContain('카카오계정')
+    expect(w.find('a[href="/privacy"]').exists()).toBe(false)
+  })
+
+  it('이메일이 없으면 미제공 안내를 보이고 계정 메뉴는 유지한다', async () => {
+    const w = await open('/account')
+    await vi.waitFor(() => expect(w.text()).toContain('카카오에서 이메일을 제공하지 않았어요.'))
+    expect(logoutRow(w)).toBeDefined()
+  })
+
+  it('계정 조회 실패를 미제공과 구분하고 로그아웃할 수 있다', async () => {
+    server.use(http.get('*/api/me', () => HttpResponse.error()))
+    const w = await open()
+    await vi.waitFor(() => expect(w.text()).toContain('이메일을 불러오지 못했어요.'))
+    expect(logoutRow(w).attributes('disabled')).toBeUndefined()
+  })
+
+  it('내 계정에는 AI 전송 설정, 로그아웃, 회원 탈퇴가 보인다', async () => {
     const w = await open()
     expect(w.get('h1').text()).toBe('내 계정')
     expect(
@@ -122,7 +144,7 @@ describe('내 계정', () => {
         .get('main')
         .findAll('a, button')
         .map((row) => row.text()),
-    ).toEqual(['AI 전송 설정', '개인정보 처리방침', '로그아웃', '회원 탈퇴'])
+    ).toEqual(['AI 전송 설정', '로그아웃', '회원 탈퇴'])
   })
 
   it.each([

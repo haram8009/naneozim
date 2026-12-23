@@ -178,7 +178,15 @@ class OpenAiResponsesClient implements ResponsesClient, AutoCloseable {
                     "content",
                     List.of(Map.of("type", "input_image", "image_url", request.input()))))
             : request.input());
-    body.put("reasoning", Map.of("effort", request.reasoningEffort()));
+    String effort = request.reasoningEffort();
+    // GPT-5 nano는 none을 지원하지 않는다. 다른 모델의 기존 설정은 유지한다.
+    if ("destination_tags".equals(request.schemaName())
+        && "none".equals(effort)
+        && ("gpt-5-nano".equals(properties.model())
+            || properties.model().startsWith("gpt-5-nano-"))) {
+      effort = "minimal";
+    }
+    body.put("reasoning", Map.of("effort", effort));
     body.put("text", Map.of("format", format));
     body.put("store", false);
     body.put("max_output_tokens", request.maxOutputTokens());

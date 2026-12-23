@@ -71,6 +71,46 @@ class EditTripApiTest {
     minjiId = join(minji, "민지");
   }
 
+  private ResultActions changeCover(Cookie user, String cover) throws Exception {
+    return send(put("/trips/{t}", publicId(tripId)), user, "{\"coverId\":" + cover + "}");
+  }
+
+  @Test
+  void 여행_정보와_이미지를_함께_고친다() throws Exception {
+    send(
+            put("/trips/{t}", publicId(tripId)),
+            haram,
+            """
+        {"destination":"부산","route":"DOMESTIC","startDate":"%s","endDate":"%s","coverId":5}
+        """
+                .formatted(START, END))
+        .andExpect(status().isNoContent());
+    mvc.perform(get("/trips/{t}", publicId(tripId)).cookie(minji))
+        .andExpect(jsonPath("$.trip.destination").value("부산"))
+        .andExpect(jsonPath("$.trip.coverId").value(5));
+  }
+
+  @Test
+  void 방장이_이미지를_바꾸거나_기본으로_되돌려도_확정은_유지된다() throws Exception {
+    confirmAll();
+    changeCover(haram, "20").andExpect(status().isNoContent());
+    changeCover(minji, "1").andExpect(status().isForbidden());
+    edit(haram, "제주", "DOMESTIC", START, END).andExpect(status().isNoContent());
+    mvc.perform(get("/trips/{t}", publicId(tripId)).cookie(minji))
+        .andExpect(jsonPath("$.trip.coverId").value(20));
+    changeCover(haram, "null").andExpect(status().isNoContent());
+    assertThat(jdbc.queryForObject("select cover_id from trip where id = ?", Integer.class, tripId))
+        .isNull();
+    assertThat(confirmed()).isEqualTo(2);
+  }
+
+  @Test
+  void 여행_이미지_범위와_정수_여부를_확인한다() throws Exception {
+    for (String value : List.of("0", "21", "1.5")) {
+      changeCover(haram, value).andExpect(status().isBadRequest());
+    }
+  }
+
   @Test
   @DisplayName("NT55 방장이 여행 정보를 고치면 홈에 보이고 짐 목록은 그대로다")
   void 여행_정보를_고친다() throws Exception {

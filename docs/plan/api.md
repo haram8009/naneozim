@@ -43,11 +43,11 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 |---|---|
 | 여행방 홈 / 챙긴 짐 펼침 / 방장 혼자 | `GET /trips/{t}` |
 | 내 여행 (#417) | `GET /me/trips` |
-| 내 계정 (#417) | `POST /auth/logout` |
+| 내 계정 (#417) | `GET /me`의 이메일, `POST /auth/logout` |
 | AI 전송 설정 (#437) | `GET /me/ai-preferences`로 채우고 바꾼 항목만 `PATCH /me/ai-preferences`. 안내 버전이 달라 400이면 다시 부른다 |
 | 자주 챙기는 짐 관리 (S28) | `GET`·`POST /me/favorite-items`, `PATCH`·`DELETE /me/favorite-items/{id}`. 이름 검색은 `GET /catalog/items`. 추천 제외는 `GET /me/recommendation-exclusions`, `DELETE /me/recommendation-exclusions/{id}`. 여행에 다시 추가하기는 전체보기를 `GET /trips/{t}/me/initial-items`의 `candidates`로 채우고 `POST /trips/{t}/items/batch` |
 | 내 정보 · 방 정보 (#417·#496·#626) | `GET /trips/{t}`. 내 정보는 접근 권한만 확인하고, 방 정보는 여행 정보와 멤버를 함께 보인다 |
-| 여행 정보 수정 (#432) | `GET /trips/{t}`로 채우고 `PUT /trips/{t}`로 저장 |
+| 여행 정보 수정 (#432, #720) | `GET /trips/{t}`로 채우고 `PUT /trips/{t}`로 저장. `coverId`는 1~20이면 변경, null이면 해제, 생략하면 유지 |
 | 공용 짐 추가 | `POST /trips/{t}/items` (`category: SHARED`), 예상 무게는 `GET /trips/{t}/me/carriage-preview` |
 | 담당자 선택 / 담당 비우기 확인 | `POST /trips/{t}/items/{id}/assignee` |
 | 홈의 체크 상자 | `POST /trips/{t}/items/{id}/check` |
@@ -87,7 +87,7 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 | `GET /auth/kakao/login?redirect=` | 누구나 | → 302 카카오. `redirect`는 같은 사이트의 경로만 받고, 아니면 `/` | | | SP1 |
 | `GET /auth/kakao/callback` | 카카오 | 세션을 만들고 302로 `redirect`. 로그인을 취소하면 로그인 없이 `redirect`(미리보기)로 | 실패 시 302 `/?loginError` | | S3, NT10 |
 | `POST /auth/logout` | 로그인 | → 204. 이 브라우저의 세션만 끝내고 CSRF 토큰을 새로 준다. 다른 기기와 카카오 로그인은 그대로다 | 401 | | #425 |
-| `GET /me` | 로그인 | → `{ lastTripId \| null }`. 나가지 않았고 닫히지 않은 방 중 `last_opened_at`이 가장 늦은 방. 연 적이 없는(`NULL`) 방은 뒤, 그끼리는 나중에 참여한 방 먼저 | 401 `UNAUTHENTICATED` | | S3, NT75 |
+| `GET /me` | 로그인 | → `{ lastTripId \| null, email \| null }`. 이메일은 현재 로그인에서 제공에 동의한 본인의 카카오계정 이메일이다. 마지막 방은 나가지 않았고 닫히지 않은 방 중 `last_opened_at`이 가장 늦은 방. 연 적이 없는(`NULL`) 방은 뒤, 그끼리는 나중에 참여한 방 먼저 | 401 `UNAUTHENTICATED` | | S3, NT75 |
 | `GET /me/ai-preferences` | 로그인 | → 현재 안내 기준 textEnabled, photoAcknowledged, noticeVersion {text, photo}, available {text, photo}. 선택 기록이 없거나 해당 안내가 바뀌면 그 선택만 null. available은 서버에서 그 항목의 AI를 켜 두었는지이고 한도는 보지 않는다 | 401 | | S23 |
 | `PATCH /me/ai-preferences` | 로그인 | channel(TEXT 또는 PHOTO), enabled(boolean), noticeVersion(해당 항목의 정수) → GET과 같음 | 400 INVALID_INPUT(안내 버전 불일치, 꺼 둔 항목의 허용 포함. 거절은 꺼 두어도 저장), 401, 403 | 계정 행 잠금 후 항목별 upsert | S23 |
 | `GET /me/trips` | 로그인 | → `{ trips: [{ trip: TripSummary, memberCount, isHost }] }`. `isHost`는 내가 그 방의 방장인지다. 나가지 않았고 닫히지 않은 방, 출발일이 빠른 순. 진행 중·다가오는·지난 여행은 화면이 날짜로 나눈다 | 401 | | S3, #425 |
@@ -121,7 +121,7 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 | 메서드·경로 | 누가 | 요청 → 응답 | 오류 | 동시성 | 근거 |
 |---|---|---|---|---|---|
 | `POST /trips/{t}/items` | 멤버 | `{ category, name, quantity?, weightG?, weightEstimated?, location?, visible?, needsPurchase?, assigneeMemberId?, catalogItemId?, conditions? }`, 선택 헤더 `Idempotency-Key`(UUID) → 201 `Item` + `findings`. 같은 키로 이미 만들었으면 200. 개인 짐은 부른 사람이 주인. `catalogItemId`(이름 확인에서 고른 품목)를 보내면 이름으로 찾지 않고 그 품목으로 정하고 이름은 그대로 둔다(사전에 없는 ID면 400). 필수 짐은 부른 사람의 값 행과 다른 멤버의 기본값 행을 만들고 모두의 확정을 푼다. 무게가 없으면 품목과 맞춰 예상 무게를 채운다 | 400 `INVALID_INPUT`, 409 `CARRIAGE_PROHIBITED`(+`latest`: 위치별 판정) · `IDEMPOTENCY_KEY_REUSED`, 404 `ITEM_NOT_FOUND`(그 키로 만든 짐을 지움) | 같은 멤버·같은 키는 한 번만 만든다. 동시에 오면 뒤의 요청이 기다렸다가 200을 받는다. 잠금을 기다리는 동안 부른 사람이 나갔으면 만들지 않고 404(#467, #484) | S5, S19, NT15, NT25 |
-| `PATCH /trips/{t}/items/{id}` | 공용·필수는 누구나, 개인은 주인만 | `{ version, name?, quantity?, weightG?, weightEstimated?, location?, visible?, needsPurchase?, category?, assigneeMemberId?, catalogItemId?, conditions? }` → 200 `Item` + `findings`. `catalogItemId`를 보내면 그 품목으로 정하고, `null`이면 고른 품목을 잊고 이름으로 다시 찾는다. 보내지 않으면 `name`을 바꿀 때만 이름으로 다시 찾는다. 필수 짐의 `name`은 모두에게, 나머지는 부른 사람의 값만 바뀐다. `assigneeMemberId`는 공용 짐만(다른 짐은 `null`이어도 400): 보내지 않으면 그대로, `null`은 미정, ID는 이 방의 활성 멤버(지금 담당자와 같으면 그대로). 담당자가 바뀌면 담당자 정하기처럼 `checked = false`, 위치는 새 담당자의 기본값(보낸 `location`보다 앞선다) | 404 `ITEM_NOT_FOUND`, 409 `ITEM_VERSION_CONFLICT`(+`latest`) · `CARRIAGE_PROHIBITED`(+`latest`: 위치별 판정), 400 `INVALID_INPUT` | `item.version`. 필수 짐의 내 값은 `version`을 올리지 않는다. 확정을 다시 검사할 멤버(공용 짐의 담당자, 필수 짐의 이름·품목 변경이면 모두)의 행을 ID 순서로 잠근다. 기다리는 동안 부른 사람이 나갔으면 404 `TRIP_NOT_FOUND`(#484) | S5, S6, S17, S19, NT15, NT16, NT19, NT23 |
+| `PATCH /trips/{t}/items/{id}` | 공용·필수는 누구나, 개인은 주인만 | `{ version, name?, quantity?, weightG?, weightEstimated?, location?, visible?, needsPurchase?, category?, assigneeMemberId?, catalogItemId?, conditions? }` → 200 `Item` + `findings`. `catalogItemId`를 보내면 그 품목으로 정하고, `null`이면 고른 품목을 잊고 이름으로 다시 찾는다. 보내지 않으면 `name`을 바꿀 때만 이름으로 다시 찾는다. 필수 짐의 `name`과 `catalogItemId`는 모두에게, 나머지는 부른 사람의 값만 바뀐다. `assigneeMemberId`는 공용 짐만(다른 짐은 `null`이어도 400): 보내지 않으면 그대로, `null`은 미정, ID는 이 방의 활성 멤버(지금 담당자와 같으면 그대로). 담당자가 바뀌면 담당자 정하기처럼 `checked = false`, 위치는 새 담당자의 기본값(보낸 `location`보다 앞선다) | 404 `ITEM_NOT_FOUND`, 409 `ITEM_VERSION_CONFLICT`(+`latest`) · `CARRIAGE_PROHIBITED`(+`latest`: 위치별 판정), 400 `INVALID_INPUT` | `item.version`. 필수 짐의 내 값은 `version`을 올리지 않는다. 확정을 다시 검사할 멤버(공용 짐의 담당자, 필수 짐의 이름·품목 변경이면 모두)의 행을 ID 순서로 잠근다. 기다리는 동안 부른 사람이 나갔으면 404 `TRIP_NOT_FOUND`(#484) | S5, S6, S17, S19, NT15, NT16, NT19, NT23 |
 | `DELETE /trips/{t}/items/{id}` | 공용·필수는 누구나, 개인은 주인만 | → 204. 필수 짐은 모든 멤버의 값 행을 함께 지운다 | 404 | `trip` 행을 먼저 잠근다. 기다리는 동안 부른 사람이 나갔으면 지우지 않고 404(#473). 확정을 다시 검사할 모든 멤버의 행을 ID 순서로 잠근다(공용 짐은 짐보다 먼저, 필수 짐은 짐 뒤에) | S5, NT15, NT16 |
 | `POST /trips/{t}/items/scan-confirm` | 분석한 멤버 | 분석 ID·요청 ID와 검토한 행 → 200 행별 결과·확정 여부 | 400(만료·같은 키의 다른 내용), 401, 404 | 본인의 개인 짐만 체크한다. 신규 PHOTO가 성공해야 확정을 해제한다. 실패 행은 새 요청으로 보낸다 | S31 |
 | `POST /trips/{t}/items/{id}/check` | 개인은 주인, 필수는 각자 자기 값 | `{ checked }` → 200 `Item` | 400 `INVALID_INPUT`, 404 | 자기 것만 바꾼다. 개인 짐과 필수 짐의 내 값은 `version`을 올리지 않는다. 기다리는 동안 부른 사람이 나갔으면 404 `TRIP_NOT_FOUND`(#484) | S8 |
@@ -200,7 +200,7 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 | 메서드·경로 | 누가 | 요청 → 응답 | 오류 | 동시성 | 근거 |
 |---|---|---|---|---|---|
 | `POST /trips/{t}/me/leave` | 멤버 | `{ nextHostMemberId \| null }` → 204. `left_at`을 적고 맡은 공용 짐을 미정으로. 방장이면 `nextHostMemberId`가 방장이 되고 null이면 남은 멤버 중 무작위. 방장이 아니면 무시. 마지막 멤버면 `closed_at`을 적는다 | 400 `INVALID_INPUT`(`nextHostMemberId`가 나가지 않은 다른 멤버가 아님), 404 | `trip` → `member` → `item` 순서로 잠근다. 공용 짐을 쓰는 쪽은 부른 사람과 새 담당 멤버 행을 짐 행보다 먼저 `FOR SHARE`로 잠근다(#484). 지출 등록·수정·삭제는 부른 사람과 넣을 멤버 행을 짐·지출 행보다 먼저 `FOR SHARE`로 잠근다(등록은 그 앞에 `trip` 행을 `FOR KEY SHARE`로) | S22 |
-| `PUT /trips/{t}` | 방장 | `{ destination, route, startDate, endDate }` → 204. 짐 목록은 그대로. `route`가 바뀌면 모두의 확정을 푼다. 목적지·`route`·출발 월이 바뀌면 방에 남긴 여행지 추천을 지운다 | 400 `INVALID_INPUT`(만들 때와 같은 규칙. 이미 지난 출발일은 그대로 둘 때만 받는다), 403 `FORBIDDEN`, 404 | `trip` 행을 잠근 뒤 멤버 행 | S1, S19, NT55 |
+| `PUT /trips/{t}` | 방장 | `{ destination, route, startDate, endDate, coverId? }` 또는 그림만 수정할 때 `{ coverId }` → 204. 짐 목록은 그대로. `route`가 바뀌면 모두의 확정을 푼다. 목적지·`route`·출발 월이 바뀌면 방에 남긴 여행지 추천을 지운다 | 400 `INVALID_INPUT`(만들 때와 같은 규칙. 이미 지난 출발일은 그대로 둘 때만 받는다), 403 `FORBIDDEN`, 404 | `trip` 행을 잠근 뒤 멤버 행 | S1, S19, NT55 |
 | `PUT /trips/{t}/host` | 방장 | `{ memberId }` → 204. 보낸 사람은 일반 멤버 | 400 `INVALID_INPUT`(자기 자신, 나가지 않은 멤버가 아님), 403 `FORBIDDEN`, 404 | `trip` 행을 잠근다 | S22 |
 | `PATCH /trips/{t}/members/{memberId}` | 본인, 방장 | `{ name }` → 200 `{ memberId, name }` | 400, 403 `FORBIDDEN`, 404 `NOT_FOUND`(그 방의 나가지 않은 멤버가 아님), 409 `MEMBER_NAME_DUPLICATE` | 이름 UNIQUE(`left_at IS NULL`) | S4 |
 | `DELETE /trips/{t}/members/{memberId}` | 방장 | → 204. 나가기와 같은 규칙으로 `left_at`, 공용 짐 미정. 초대 토큰을 새로 만든다 | 400 `INVALID_INPUT`(자기 자신), 403 `FORBIDDEN`, 404 `NOT_FOUND` | `trip` 행을 잠근다. 나가기와 같이 그 멤버를 넣는 지출 등록·수정이나 그 멤버가 부른 지출 등록·수정·삭제가 진행 중이면 커밋을 기다린다 | S4, NT95·NT96 |
@@ -295,13 +295,13 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 
 | 메서드·경로 | 누가 | 요청 → 응답 | 오류 | 동시성 | 근거 |
 |---|---|---|---|---|---|
-| `POST /trips/{t}/item-analyses` | 멤버 | `{ rows: [{ clientRowId, name, quantity, excludeItemId? }] }`(1~20줄) → 200 `{ rows: [{ clientRowId, status, catalogItem, candidates, unitWeightG, weightSource, keepsDetail, availability, unavailableReason? }] }`. 보낸 순서대로다. 아무것도 저장하지 않는다 | 400 `INVALID_INPUT`(줄 수, 이름 1~20자 밖이나 NUL 문자, `clientRowId` 1~40자 밖이나 중복, 수량 1 미만), 401, 404 | 같은 계정이 분석 중인 이름을 다시 보내면 AI를 또 부르지 않고 결과를 함께 쓴다. 자기 제한 시간(6초·15초)을 넘으면 `FAILED`다. 이렇게 기다리는 요청은 계정마다 동시에 5개까지이고, 넘으면 기다리지 않고 바로 `FAILED`다 | S24 |
+| `POST /trips/{t}/item-analyses` | 멤버 | `{ rows: [{ clientRowId, name, quantity, excludeItemId? }] }`(1~20줄) → 200 `{ rows: [{ clientRowId, status, catalogItem, cautionItem?, candidates, unitWeightG, weightSource, keepsDetail, availability, unavailableReason? }] }`. 보낸 순서대로다. 아무것도 저장하지 않는다 | 400 `INVALID_INPUT`(줄 수, 이름 1~20자 밖이나 NUL 문자, `clientRowId` 1~40자 밖이나 중복, 수량 1 미만), 401, 404 | 같은 계정이 분석 중인 이름을 다시 보내면 AI를 또 부르지 않고 결과를 함께 쓴다. 자기 제한 시간(6초·15초)을 넘으면 `FAILED`다. 이렇게 기다리는 요청은 계정마다 동시에 5개까지이고, 넘으면 기다리지 않고 바로 `FAILED`다 | S24 |
 
 | `status` | 뜻 | AI 호출 |
 |---|---|---|
 | `MATCHED` | 사전·별칭과 정확히 같다. `catalogItem`이 있고 무게는 품목의 기본 무게(`CATALOG`) | 없음 |
-| `READY` | 최근 결과나 AI가 후보(0~3개)나 예상 무게(`AI`)를 줬다 | 최근 결과가 없을 때만 |
-| `NONE` | 후보도 무게도 없다. 민감정보를 지운 뒤 빈 이름도 여기다 | 빈 이름은 없음 |
+| `READY` | 후보·주의 품목·예상 무게(`AI`) 중 하나 이상을 찾았다. AI가 빈 결과를 줘도 서버가 단독 배터리를 확인하면 여기에 해당한다 | 최근 결과가 없을 때만 |
+| `NONE` | AI에서 쓸 수 있는 결과가 없다. 민감정보를 지운 뒤 빈 이름도 여기다 | 빈 이름은 없음 |
 | `FAILED` | 시간 초과, 외부 오류, 틀린 답, 분당 5회 초과, 동시에 기다리는 요청 5개 초과. 잠시 뒤 다시 할 수 있다 | 횟수·대기 초과는 없음 |
 | `LIMITED` | 오늘(KST) 30회를 다 썼다 | 없음 |
 | `CONSENT_REQUIRED` | AI 전송 설정의 텍스트가 미선택이거나 거절이다. 분석하는 사이 거절해 보내지 않은 때도 같다 | 없음 |
@@ -314,7 +314,7 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 - **보내는 것:** 이메일과 4자리 이상 숫자열(전화·주민·카드 번호 등)을 지운 이름과 `번호. 표준명` 목록뿐이다. 단위가 붙은 수치는 남긴다. 0으로 시작하지 않는 붙여 쓴 4~5자리 뒤에(공백 허용) `mAh`·`Ah`·`Wh`·`W`·`ml`·`L`·`cc`·`mg`·`g`·`kg`·`mm`·`cm`가 올 때만이고, 앞의 숫자와 글자 없이 이어지면 지운다. `catalog-suggestions`는 지금처럼 4자리부터 모두 지운다. 이름과 답은 로그에 남기지 않는다.
 - **답 검증:** 목록 밖·중복 품목과 넷째부터는 버린다. 무게는 1~100,000g만 쓴다. 번호가 없거나 겹친 줄만 `FAILED`다.
 - **최근 결과:** 후보가 있는 결과만 계정별로 서버 메모리에 1시간 둔다. 품목 사전이 바뀌면 쓰지 않는다. DB에는 남기지 않는다. 만료된 것은 1분마다 지운다. 탈퇴하거나 텍스트 전송을 거절하면 바로 지우고, 그때 진행 중이던 분석도 저장하지 않는다. 거절한 뒤에는 최근 결과도 쓰지 않으며 다시 허용하면 새로 보낸다. 사진 선택을 바꿀 때는 지우지 않는다.
-- **반입 판정:** `availability`는 서버 규칙으로만 정한다. 후보는 고르기 전이라 세 위치 모두 `NEEDS_REVIEW`이고, 고르면 `carriage-preview`로 다시 본다. 개수는 내 짐과 요청의 다른 줄을 합치고 `excludeItemId`의 짐은 뺀다. 항공편 없음이면 `null`이다.
+- **반입 판정:** `availability`는 서버 규칙으로만 정한다. 정확히 매칭되지 않아도 서버가 위험 품목으로 확인한 `cautionItem`(품목 번호·표준명·기본 무게)이 있으면 그 품목으로 검사한다. 단독 ‘배터리’는 AI 응답과 관계없이 보조배터리로 검사한다. 항공편이 없으면 주의 품목을 생략한다. 일반 후보만 있으면 고르기 전까지 세 위치 모두 `NEEDS_REVIEW`다. 개수는 내 짐과 요청의 다른 줄을 합치고 `excludeItemId`의 짐은 뺀다. 항공편 없음이면 `null`이다.
 
 ### 의견 (베타 W4, 12/18 이후)
 

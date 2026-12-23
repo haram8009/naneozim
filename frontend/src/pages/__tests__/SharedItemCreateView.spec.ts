@@ -88,7 +88,7 @@ describe('공용 짐 추가', () => {
     expect(wrapper.get('h1').text()).toBe('공용 짐 추가')
     expect(field(wrapper, '무엇을 가져가나요?').element.value).toBe('')
     expect(field(wrapper, '무게 g').element.value).toBe('')
-    expect(['기내', '위탁'].some((l) => radio(wrapper, l).element.checked)).toBe(false)
+    expect(radio(wrapper, '위탁').element.checked).toBe(true)
   })
 
   it('수량·분류 칸과 몸에 지님은 없다', async () => {
@@ -103,7 +103,7 @@ describe('공용 짐 추가', () => {
     expect(findStepper(wrapper, '수량')).toBeUndefined()
   })
 
-  it('이름만 넣으면 공용 짐으로 보내고 수량·무게·위치는 서버에 맡긴 뒤 홈으로 돌아간다', async () => {
+  it('위치를 바꾸지 않으면 담당자 허용량과 위험 품목에 따라 서버가 기본값을 정한다', async () => {
     const bodies = capturePost()
     const { router, wrapper } = await open()
     await field(wrapper, '무엇을 가져가나요?').setValue('  전기포트 ')
@@ -132,11 +132,11 @@ describe('공용 짐 추가', () => {
     const { wrapper } = await open()
     await field(wrapper, '무엇을 가져가나요?').setValue('전기포트')
     await field(wrapper, '무게 g').setValue('900')
-    await radio(wrapper, '위탁').setValue(true)
+    await radio(wrapper, '기내').setValue(true)
     await button(wrapper, '공용 짐 추가').trigger('click')
     await flushPromises()
     expect(bodies).toEqual([
-      { category: 'SHARED', name: '전기포트', weightG: 900, location: 'CHECKED' },
+      { category: 'SHARED', name: '전기포트', weightG: 900, location: 'CABIN' },
     ])
   })
 
