@@ -54,19 +54,31 @@ record AiBudget(
     }
   }
 
+  private static boolean isDestination(Attempt attempt) {
+    return attempt == Attempt.FIRST || attempt == Attempt.RETRY;
+  }
+
+  private static boolean isPhoto(Attempt attempt) {
+    return attempt == Attempt.CONFIRMED_PHOTO;
+  }
+
+  @Override
+  public boolean isOpen(Attempt attempt) {
+    boolean enabled =
+        isDestination(attempt)
+            ? prices.destinationEnabled()
+            : isPhoto(attempt) ? prices.photoEnabled() : prices.textEnabled();
+    boolean allowedProvider =
+        !prices.directOnly() || "https://api.openai.com/v1".equals(provider.baseUrl());
+    return enabled && allowedProvider && prices.valid(provider.model());
+  }
+
   @Override
   public ResponsesOutcome send(
       long user, Attempt attempt, ResponsesRequest request, Supplier<ResponsesOutcome> call) {
-    boolean destination = attempt == Attempt.FIRST || attempt == Attempt.RETRY;
-    boolean photo = attempt == Attempt.CONFIRMED_PHOTO;
-    boolean enabled =
-        destination
-            ? prices.destinationEnabled()
-            : photo ? prices.photoEnabled() : prices.textEnabled();
-    if (prices.directOnly() && !"https://api.openai.com/v1".equals(provider.baseUrl()))
-      return new Failed(ModelFailure.OFF);
-    if (!enabled || !prices.valid(provider.model()) || request.maxOutputTokens() <= 0)
-      return new Failed(ModelFailure.OFF);
+    boolean destination = isDestination(attempt);
+    boolean photo = isPhoto(attempt);
+    if (!isOpen(attempt) || request.maxOutputTokens() <= 0) return new Failed(ModelFailure.OFF);
     BigDecimal max = prices.won(prices.maxInputTokens(), request.maxOutputTokens());
     Reservation r =
         tx.execute(
