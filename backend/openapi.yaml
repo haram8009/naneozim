@@ -1296,6 +1296,7 @@ components:
           description: |
             이 위치의 판정 사유 전부. 먼저 안내할 것부터(`CarriageReasonCode` 순서).
             아직 서버가 주지 않는다(#267 R05). 없으면 사유를 모르는 것이니 위의 `result`와 `note`로 보인다. 빈 배열은 걸린 사유가 없다는 뜻이고, `LIMITED`의 조건은 `note`에 있다.
+            위의 `note`·`sourceUrl`·`effectiveDate`는 첫 번째 사유의 근거다. 사유가 없으면 그 위치 규칙의 근거다.
           items: { $ref: '#/components/schemas/CarriageReason' }
     CarriageReasonCode:
       type: string

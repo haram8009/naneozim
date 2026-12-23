@@ -52,6 +52,26 @@ class OpenApiExamplesTest {
             });
   }
 
+  @ParameterizedTest
+  @ValueSource(strings = {"quantityExceeded", "conditionRequired", "unmatched"})
+  void 판정의_근거는_첫_번째_사유의_근거다(String name) {
+    Map<String, Map<String, Object>> carriage =
+        JsonPath.read(OpenApiContract.example("GET", PREVIEW, 200, name), "$.carriage");
+
+    assertThat(carriage.values())
+        .allSatisfy(
+            verdict -> {
+              List<Map<String, Object>> reasons =
+                  (List<Map<String, Object>>) verdict.get("reasons");
+              if (!reasons.isEmpty()) {
+                assertThat(reasons.getFirst())
+                    .containsEntry("note", verdict.get("note"))
+                    .containsEntry("sourceUrl", verdict.get("sourceUrl"))
+                    .containsEntry("effectiveDate", verdict.get("effectiveDate"));
+              }
+            });
+  }
+
   @Test
   @DisplayName("사유는 아직 서버가 주지 않으므로 없는 응답도 맞고, 필수로 두지 않는다")
   void 사유는_필수가_아니다() {

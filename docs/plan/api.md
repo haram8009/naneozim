@@ -147,6 +147,8 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
   - `FORBIDDEN`: `PROHIBITED`(수량·조건과 관계없이 세 위치 모두 금지), `INVALID_LOCATION`(이 위치에서 금지. 두 위치가 함께 금지일 수 있다), `QUANTITY_EXCEEDED`(수량 초과. 한도가 있는 규칙의 문구와 출처를 쓰고, `totalQuantity`·`maxQuantity`는 이 사유에만 있다. 합산 범위는 규칙이 정하고, 지금 규칙은 위치와 관계없이 같은 품목을 합친다. 금지된 위치도 그 범위에 들면 함께 적는다)
   - `NEEDS_REVIEW`: `CONDITION_REQUIRED`(필요한 정보 없음), `UNMATCHED`(사전에 없는 이름), `UNREVIEWED`(이 노선·위치를 검토하지 않음), `OUT_OF_SCOPE`(적용 범위 불명), `REVIEW_OVERDUE`(재검토 기한 지남). 금지와 겹치면 `result`는 `FORBIDDEN`이고 사유는 함께 준다
   - 걸린 사유가 없으면 빈 배열이다. `LIMITED`의 조건은 `note`에 있다
+  - 판정의 `note`·`sourceUrl`·`effectiveDate`는 첫 번째 사유의 근거다. 사유가 없으면 그 위치 규칙의 근거다
+  - `LIMITED`는 입력으로 확인할 수 없는 조건에만 쓴다. 입력으로 확인하는 조건은 S25부터 정보가 없으면 `CONDITION_REQUIRED`다
 - **막는 것:** `BAGGAGE_MISSING`, `WEIGHT_MISSING`(기내·위탁 짐), `LOCATION_REQUIRED`(위험 품목, 항공편 없음이면 제외).
 - **경고(확인할 짐 시트):** `CARRIAGE_FORBIDDEN`, `CARRIAGE_LIMITED`, `CARRIAGE_NEEDS_REVIEW`, `OVERWEIGHT`. `OVERWEIGHT`는 기내·위탁이 둘 다 넘어도 하나다.
 - **계산:** 기내 = 기내 짐 + (위탁 허용량이 0이면 가방 무게), 위탁 = 위탁 짐 + 가방 무게. 몸에 지닌 짐과 무게 없는 짐은 뺀다. 개수 제한은 분류와 관계없이 내 짐의 같은 품목(별칭 포함) 수량을 합친다. 가방 남은 정도는 S18 식대로, 계산할 수 없으면 `null`.
