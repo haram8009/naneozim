@@ -589,6 +589,7 @@ naneozim에서 정한 것을 날짜순으로 모은 곳이다. **제품·화면 
 | AI를 쓸 수 없는 이유 (S23, #515) | `suggestCatalogItems` 응답에 선택 필드 `unavailableReason`(`DECLINED`·`DISABLED`·`DAILY_LIMIT`·`BUDGET`·`TIMEOUT`·`ERROR`)을 더하고 `status`의 뜻은 그대로 둔다. 분당 횟수 제한은 잠시 뒤 풀려 `ERROR`에 넣는다. 이유: 화면이 하루 한도를 거절·장애와 나눠 알려야 한다 | [openapi.yaml](../../backend/openapi.yaml) `AiUnavailableReason`, [api.md](../plan/api.md#이름-매칭-ain-1218-이후), [기술 계약](../plan/smart-packing/architecture.md) |
 | 짐 이름 전송 안내 (S23, #437) | 짐 이름 전송을 고르지 않은 계정이 [비슷한 품목 찾기]를 누르면 보내기 전에 안내를 연다. [찾아보기]는 허용을, [안 할래요]는 거절을 계정에 저장하고, 고르지 않고 닫으면 저장하지 않는다. 허용한 뒤에는 묻지 않는다. 거절한 사람이 다시 누르면 다시 안내한다. 이유: S23이 첫 사용 안내와 거절을 요구하고, 직접 누른 사람에게만 다시 묻는다. 문구는 Figma P0 · 01과 대조가 남았다([결정 대기](open.md)) | [스토리](../product/stories.md) S10, [설계 5장](../plan/ai-packing.md#5-낯선-이름을-품목에-맞추는-흐름), [화면설계서](../design/figma-map.md) |
 | 작업 전 이슈 할당 강제 (#522) | 작업을 시작하기 전에 이슈에 나를 할당하고 브랜치를 연결한다. 다른 사람이나 내 다른 worktree가 잡고 있으면 멈춘다. 연결하지 않은 브랜치에서는 hook이 Claude의 `frontend/`·`backend/` 편집과 커밋을 막는다. PR 작성자가 할당자인지 보는 CI 검사는 넣지 않고, 새는 경우가 있으면 더한다. 이유: 열린 이슈 62개 중 60개에 할당자가 없어 같은 일을 두 번 하는 경우가 생겼다 | [컨벤션](../plan/conventions.md) 1장, [하네스](../plan/agent-harness.md), 루트 `CLAUDE.md`, `.claude/hooks/claim_issue.py` |
+| 베타 의견 전송 (#350) | 운영자가 SQL로 비식별 요약을 승인한다. Discord 일일 보고는 한국 시간 전날 접수 건수를 센다. 기존 인프라 장애 알림을 유지하고 운영자가 P0로 판정한 의견도 즉시 알린다 | [Sheets 운영](../plan/beta-analytics.md#sheets-운영), [의견](../plan/data-model.md#feedback) |
 
 ## 기술 결정 (ADR)
 

@@ -207,7 +207,8 @@ erDiagram
 | screen | varchar(100) | NOT NULL, 1~100자 |
 | version | varchar(40) | NOT NULL, 1~40자 |
 | idempotency_key | uuid | NOT NULL, `(user_id, idempotency_key)` UNIQUE |
-| sync_status | varchar(16) | NOT NULL, 기본 `PENDING`. 보낸 뒤의 값은 #350이 더한다 |
+| sync_status | varchar(16) | NOT NULL, 접수 `PENDING`(기본), 운영자 승인 `APPROVED`, 시트에서 ID 확인 또는 저장 성공 `SENT` |
+| approved_summary | varchar(1000) | `PENDING`이면 NULL, 승인 후에는 비식별 요약 필수. 공백뿐인 값, 수식 접두사, 원문 그대로는 거부 |
 | created_at | timestamptz | NOT NULL |
 
 ## 기준 데이터
