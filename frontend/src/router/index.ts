@@ -16,8 +16,8 @@ declare module 'vue-router' {
     tabBar?: boolean
     /** 아래에 고정 버튼이 있고 그 버튼을 토스트와 함께 쓰는 화면. 토스트를 버튼 위로 올린다(#430). */
     toastAboveAction?: boolean
-    /** 방이나 짐이 달라지면 편집 폼을 새로 연다(#149). */
-    itemEditor?: boolean
+    /** 폼 화면. 방이나 짐, 초대가 달라지면 앞의 입력과 저장 중 상태를 남기지 않게 새로 연다(#149, #797). */
+    form?: boolean
     /** 탭 제목의 화면 이름. 없으면 서비스 이름만 단다(log 12/15 '탭 제목'). */
     title?: string
   }
@@ -235,31 +235,31 @@ export function createAppRouter(history: RouterHistory) {
       {
         path: `${TRIP}/menu/info/edit`,
         name: 'trip-edit',
-        meta: { title: '여행 정보 수정', toastAboveAction: true },
+        meta: { title: '여행 정보 수정', toastAboveAction: true, form: true },
         component: () => import('@/pages/TripEditView.vue'),
       },
       {
         path: `${TRIP}/menu/members/host`,
         name: 'host-transfer',
-        meta: { title: '방장 넘기기' },
+        meta: { title: '방장 넘기기', form: true },
         component: () => import('@/pages/HostTransferView.vue'),
       },
       {
         path: `${TRIP}/my-items/new`,
         name: 'my-item-create',
-        meta: { title: '짐 추가' },
+        meta: { title: '짐 추가', form: true },
         component: () => import('@/pages/MyItemCreateView.vue'),
       },
       {
         path: `${TRIP}/my-items/baggage`,
         name: 'baggage',
-        meta: { title: '수하물 허용량' },
+        meta: { title: '수하물 허용량', form: true },
         component: () => import('@/pages/BaggageView.vue'),
       },
       {
         path: `${TRIP}/my-items/:itemId(\\d+)`,
         name: 'my-item-edit',
-        meta: { title: '짐 수정', itemEditor: true },
+        meta: { title: '짐 수정', form: true },
         component: () => import('@/pages/MyItemEditView.vue'),
       },
       {
@@ -270,13 +270,13 @@ export function createAppRouter(history: RouterHistory) {
       {
         path: `${TRIP}/shared-items/new`,
         name: 'shared-item-create',
-        meta: { title: '공용 짐 추가' },
+        meta: { title: '공용 짐 추가', form: true },
         component: () => import('@/pages/SharedItemCreateView.vue'),
       },
       {
         path: `${TRIP}/shared-items/:itemId(\\d+)`,
         name: 'shared-item-edit',
-        meta: { title: '공용 짐 수정', itemEditor: true },
+        meta: { title: '공용 짐 수정', form: true },
         component: () => import('@/pages/SharedItemEditView.vue'),
       },
       {
@@ -288,7 +288,7 @@ export function createAppRouter(history: RouterHistory) {
       {
         path: '/invites/:token/name',
         name: 'invite-name',
-        meta: { title: '이름 입력' },
+        meta: { title: '이름 입력', form: true },
         component: () => import('@/pages/InviteNameView.vue'),
       },
       {

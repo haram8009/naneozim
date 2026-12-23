@@ -18,9 +18,7 @@ watch(offline, (now) => {
   else void nextTick(() => (screen.value?.contains(pressed) ? pressed : screen.value)?.focus())
 })
 const viewKey = computed(() =>
-  route.meta.itemEditor
-    ? JSON.stringify([route.name, route.params.tripId, route.params.itemId])
-    : undefined,
+  route.meta.form ? JSON.stringify([route.name, route.params]) : undefined,
 )
 </script>
 
