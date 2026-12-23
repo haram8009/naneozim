@@ -62,9 +62,7 @@ public class FavoriteCopies {
   public List<Result> copy(long tripId, long userId, long me, String scope, List<Row> rows) {
     List<Result> results = new ArrayList<>();
     for (Row row : rows) {
-      UUID key =
-          UUID.nameUUIDFromBytes(
-              (scope + ":" + row.clientRowId()).getBytes(StandardCharsets.UTF_8));
+      UUID key = key(scope, row);
       results.add(
           new Result(
               row.clientRowId(),
@@ -74,6 +72,19 @@ public class FavoriteCopies {
       copies.releaseConfirmation(me);
     }
     return results;
+  }
+
+  /** 만들지 않고, 같은 scope에서 이미 만든 행의 결과만 다시 준다. */
+  @Transactional(propagation = Propagation.MANDATORY)
+  public List<Result> previous(long me, String scope, List<Row> rows) {
+    return rows.stream()
+        .map(row -> new Result(row.clientRowId(), copies.previous(me, key(scope, row), row.edit())))
+        .toList();
+  }
+
+  private static UUID key(String scope, Row row) {
+    return UUID.nameUUIDFromBytes(
+        (scope + ":" + row.clientRowId()).getBytes(StandardCharsets.UTF_8));
   }
 
   private Copy copyOf(long userId, Edit edit) {

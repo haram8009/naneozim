@@ -288,6 +288,40 @@ export function useItemFormCarriage(
     const carriage = conditions.carriage.value
     return conditions.fresh.value && carriage ? { name: checkedName.value, carriage } : null
   })
+  /** 이 짐을 뺀 내 짐의 같은 품목 수와 한도. 수량을 바꿔 다시 확인하는 동안에도 남겨 안내가 깜빡이지 않는다. */
+  const quota = ref<{ mine: number; max: number } | null>(null)
+  watch([judged, conditions.carriage], ([now, carriage]) => {
+    if (!carriage) quota.value = null
+    if (!now) return
+    const over = now.carriage.CABIN.reasons.find(({ code }) => code === 'QUANTITY_EXCEEDED')
+    const { totalQuantity: total = null, maxQuantity: max = null } = over ?? {}
+    // 용량 합계가 넘은 것이면 개수가 없다. 개수 한도는 세 위치에 똑같이 걸린다.
+    quota.value = total === null || max === null ? null : { mine: total - form.value.quantity, max }
+  })
+  /** 합친 수량이 한도를 넘었을 때 수량 칸 아래에 둘 줄(Figma 1471:58860). 안 넘었으면 undefined. */
+  const quantityHint = computed(() => {
+    if (!quota.value) return undefined
+    const { mine, max } = quota.value
+    const total = mine + form.value.quantity
+    if (total <= max) return undefined
+    return [
+      `${mine > 0 ? `기존 ${mine}개 포함 ` : ''}총 ${total}개 · 허용 ${max}개`,
+      mine >= max ? '이미 한도만큼 챙겼어요' : `수량을 ${total - max}개 줄여 주세요`,
+    ]
+  })
+  /**
+   * 저장 응답의 사유(`findings`)에 저장 전에 보지 못한 것이 있는지. 저장하는 사이 규칙이나 합산이 바뀐 것이다(EX-3-12).
+   * 저장 전 판정이 없었으면 비교할 수 없어 알리지 않는다. 내 짐 줄이 알린다.
+   */
+  function hasNewFindings(findings: components['schemas']['CarriageReasonCode'][] | null) {
+    const carriage = judged.value?.carriage
+    if (!findings || !carriage) return false
+    const { location } = form.value
+    const known = (location ? [location] : LOCATIONS).flatMap((value) =>
+      carriage[value].reasons.map(({ code }) => code),
+    )
+    return findings.some((code) => !known.includes(code))
+  }
   /** 고른 위치의 반입 안내. 위치를 고르지 않았거나 항공편 없음이면 null. */
   const notice = computed(() => {
     const { location } = form.value
@@ -323,6 +357,8 @@ export function useItemFormCarriage(
     )
   })
   return {
+    quantityHint,
+    hasNewFindings,
     conditions,
     blockedLocations,
     verified,

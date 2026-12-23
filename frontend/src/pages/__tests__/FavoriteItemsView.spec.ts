@@ -172,16 +172,20 @@ describe('자주 챙기는 짐 무게 (#610)', () => {
       const save = button(w, '저장하기')
       const unit = weight.attributes('aria-describedby')
       const message = 'g 단위 숫자만 넣어 주세요'
+      const live = dialog.get('[aria-live="polite"]:not(output)')
+      expect(live.text()).toBe('')
       expect(dialog.text()).not.toContain(message)
       expect(save.attributes('disabled')).toBeUndefined()
 
       await weight.setValue(bad)
+      expect(live.text()).toBe(message)
       expect(weight.attributes('aria-invalid')).toBe('true')
       const hint = dialog.findAll('p').find((p) => p.text() === message)!
       expect(weight.attributes('aria-describedby')?.split(' ')).toContain(hint.attributes('id'))
       expect(save.attributes('disabled')).toBeDefined()
 
       await weight.setValue(good)
+      expect(live.text()).toBe('')
       expect(dialog.text()).not.toContain(message)
       expect(weight.attributes('aria-invalid')).toBeUndefined()
       expect(weight.attributes('aria-describedby')).toBe(unit)

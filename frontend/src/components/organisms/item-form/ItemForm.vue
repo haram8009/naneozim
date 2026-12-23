@@ -33,6 +33,8 @@ const props = defineProps<{
   nameInvalid?: boolean
   /** 반입할 수 없는 위치. 고를 수는 있고 흐린 글자로 나눠 보인다(Figma 1453:8293) */
   blockedLocations?: NonNullable<Item['location']>[]
+  /** 합산 수량이 한도를 넘었을 때 수량 칸 아래에 두는 줄(Figma 1471:58860) */
+  quantityHint?: string[]
 }>()
 /** 이름 입력을 마쳤다(칸을 떠나거나 Enter). 한글을 조합하는 Enter는 세지 않는다. */
 const emit = defineEmits<{ nameDone: [] }>()
@@ -74,12 +76,16 @@ const locations = computed(() =>
 )
 
 const weightField = useTemplateRef<HTMLElement>('weight-field')
-defineExpose({ focusWeight: () => weightField.value?.querySelector('input')?.focus() })
+const nameField = useTemplateRef<InstanceType<typeof Field>>('name-field')
+defineExpose({
+  focusName: () => nameField.value?.$el.querySelector('input')?.focus(),
+  focusWeight: () => weightField.value?.querySelector('input')?.focus(),
+})
 </script>
 
 <template>
   <div class="flex flex-col gap-6">
-    <Field>
+    <Field ref="name-field">
       <FieldLabel>{{ props.shared ? '무엇을 가져가나요?' : '무엇을 챙기나요?' }}</FieldLabel>
       <FieldInput
         v-model="form.name"
@@ -141,6 +147,12 @@ defineExpose({ focusWeight: () => weightField.value?.querySelector('input')?.foc
         </FieldHint>
       </Field>
       <Stepper v-if="!props.shared" v-model="form.quantity" label="수량" />
+    </div>
+    <!-- 무게·수량 줄에 붙여 보인다. 알림 자리는 늘 두고, 비면 간격을 만들지 않는다. -->
+    <div v-if="!props.shared" aria-live="polite" class="contents">
+      <div v-if="props.quantityHint" class="-mt-4 text-14 break-keep text-warn-ink">
+        <p v-for="line in props.quantityHint" :key="line">{{ line }}</p>
+      </div>
     </div>
     <ChipGroup v-if="props.categories.length > 0" v-model="form.category" legend="어떤 짐인가요?">
       <Chip v-for="category in props.categories" :key="category" :value="category">

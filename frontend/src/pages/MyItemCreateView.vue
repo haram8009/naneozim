@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { startItemTimer, trackBeta } from '@/utils/betaEvents'
-import { computed, ref, useTemplateRef } from 'vue'
+import { computed, nextTick, ref, useTemplateRef } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { api, call } from '@/api/client'
 import type { components } from '@/api/schema'
+import CarriageBlockSheet from '@/components/organisms/carriage-block-sheet/CarriageBlockSheet.vue'
 import CarriageDetail from '@/components/organisms/carriage-detail/CarriageDetail.vue'
 import CarriageFixSheet from '@/components/organisms/carriage-fix-sheet/CarriageFixSheet.vue'
 import CarriageNotice from '@/components/organisms/carriage-notice/CarriageNotice.vue'
@@ -14,13 +14,16 @@ import ItemAnalysisStatus from '@/components/organisms/item-analysis-status/Item
 import PageHeader from '@/components/molecules/page-header/PageHeader.vue'
 import { Button } from '@/components/atoms/button'
 import VisibilitySwitch from '@/components/organisms/visibility-switch/VisibilitySwitch.vue'
+import { useCarriageBlock } from '@/composables/useCarriageBlock'
 import { useCarriageDetail } from '@/composables/useCarriageDetail'
 import { useCarriageFix } from '@/composables/useCarriageFix'
 import { useItemFormCarriage } from '@/composables/useCarriagePreview'
 import { useConditionSheet } from '@/composables/useConditionSheet'
+import { useCreateItem } from '@/composables/useCreateItem'
 import { useItemAnalysis } from '@/composables/useItemAnalysis'
 import { useMyItems } from '@/composables/useMyItems'
 import { useTripErrorHandler } from '@/composables/useTripErrorHandler'
+import { useToastStore } from '@/stores/useToastStore'
 import { emptyItemForm, isValidItemForm } from '@/utils/itemForm'
 
 type CreateItemRequest = components['schemas']['CreateItemRequest']
@@ -38,6 +41,7 @@ const recordAdded = startItemTimer()
 const route = useRoute()
 const router = useRouter()
 const handleError = useTripErrorHandler()
+const toast = useToastStore()
 
 const tripId = computed(() => String(route.params.tripId))
 // 넣기 전에 멤버인지 확인한다. 아니면 토스트와 내 여행으로(log 12/22 '없는 여행방').
@@ -67,6 +71,8 @@ const {
   verified,
   matched,
   blockedLocations,
+  quantityHint,
+  hasNewFindings,
   conditions,
 } = useItemFormCarriage(tripId, form, {
   aiWeightG: () => (analysis.value?.weightSource === 'AI' ? analysis.value.unitWeightG : null),
@@ -95,9 +101,24 @@ const visible = ref(false)
 /** 이름 확인 시트나 반입 규정 상세, 반입 시트가 열린 동안 머리글과 본문을 막는다(`covered`). */
 const checkingName = ref(false)
 const itemForm = useTemplateRef('item-form')
+const { block, showBlock, closeBlock } = useCarriageBlock({ saved: false })
+/** 막힌 까닭의 규정 상세에서 용량을 고친다. */
+function editConditionsBlocked() {
+  closeBlock()
+  void nextTick(() => editConditions())
+}
+/** [물품 수정]. 입력을 남기고 이름 칸으로 돌아간다. */
+function editBlocked() {
+  closeBlock()
+  void nextTick(() => itemForm.value?.focusName())
+}
 const covered = computed(
   () =>
-    checkingName.value || detailOpen.value || fix.value !== null || conditionSheet.value !== null,
+    checkingName.value ||
+    detailOpen.value ||
+    fix.value !== null ||
+    block.value !== null ||
+    conditionSheet.value !== null,
 )
 const personal = computed(() => form.value.category === 'PERSONAL')
 const sending = ref(false)
@@ -118,25 +139,24 @@ const body = computed<CreateItemRequest>(() => {
 
 const valid = computed(() => isValidItemForm(form.value))
 
-// 멱등키가 없는 만들기라 보내는 동안 버튼을 잠근다(frontend/CLAUDE.md).
+const createItem = useCreateItem(tripId)
+// 보내는 동안 버튼을 잠그고, 답을 받지 못해 다시 누르면 같은 멱등키로 보낸다.
 async function create() {
   if (!valid.value || analyzing.value || sending.value) return
   const id = tripId.value
   const suggestItems = personal.value
   sending.value = true
   try {
-    await call(
-      api.POST('/trips/{tripId}/items', {
-        params: { path: { tripId: tripId.value } },
-        body: body.value,
-      }),
-    )
+    const { findings } = await createItem(body.value)
     recordAdded()
     if (catalogItemId.value !== undefined) trackBeta({ name: 'match_saved' })
-    if (tripId.value === id && route.name === 'my-item-create')
+    if (tripId.value === id && route.name === 'my-item-create') {
+      if (hasNewFindings(findings))
+        toast.show('저장하는 동안 반입 조건이 바뀌었어요. 내 짐에서 확인해 주세요.')
       await router.replace({ name: 'my-items', params: { tripId: id }, state: { suggestItems } })
+    }
   } catch (error) {
-    handleError(error)
+    if (!showBlock(error, form.value)) handleError(error)
   } finally {
     sending.value = false
   }
@@ -158,6 +178,13 @@ const {
   editButton: useTemplateRef('condition-field'),
   saveButton,
 })
+/** 규정 상세의 입력 버튼. 상세가 닫히며 포커스를 돌려준 다음 시트를 연다. */
+async function editFromDetail() {
+  closeDetail()
+  await nextTick()
+  await nextTick()
+  editConditions()
+}
 const {
   fix,
   submit,
@@ -183,7 +210,8 @@ const {
       :analyzing="analyzing"
       :name-invalid="failed"
       :blocked-locations="blockedLocations"
-      @name-done="finishName"
+      :quantity-hint="quantityHint"
+      @name-done="!checkingName && catalogItemId === undefined && finishName()"
     >
       <template #name>
         <!-- 결과 문구가 처음 뜰 때도 낭독기가 읽도록 상태 자리는 늘 두고 안쪽만 바꾼다(CarriageNotice와 같다). -->
@@ -203,6 +231,7 @@ const {
             :off="off"
             :weight-missing="weightMissing"
             :verified="verified"
+            catalog-to="#catalog-entry"
             sheet-to="#name-check-sheet"
             @run="run"
             @cancel="cancel"
@@ -228,6 +257,7 @@ const {
         />
       </template>
     </ItemForm>
+    <div id="catalog-entry" class="empty:hidden" />
     <VisibilitySwitch v-if="personal" v-model="visible" />
     <div class="flex flex-col gap-3">
       <Button
@@ -260,10 +290,23 @@ const {
     @quantity="changeQuantity"
     @close="closeFix"
   />
+  <CarriageBlockSheet
+    v-if="block"
+    :trip-id="tripId"
+    :block="block"
+    :fields="conditionFields"
+    :conditions="itemConditions"
+    @conditions="editConditionsBlocked"
+    @edit="editBlocked"
+    @leave="router.replace({ name: 'my-items', params: { tripId } })"
+  />
   <CarriageDetail
     v-if="detailOpen && checked"
     v-bind="checked"
     :route="tripRoute"
+    :fields="conditionFields"
+    :conditions="itemConditions"
     @close="closeDetail"
+    @edit="editFromDetail"
   />
 </template>

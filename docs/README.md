@@ -38,12 +38,14 @@
 | 정한 것 (프론트 개발 환경·빌드·CI) | [decisions/fe_log.md](decisions/fe_log.md) |
 | **아직 정하지 않은 것** | [decisions/open.md](decisions/open.md) |
 | 되돌리기 어려운 기술 결정 | [decisions/adr/](decisions/adr/) |
+| 자동 분배 엔진 비교와 측정 결과 | [ADR 0010](decisions/adr/0010-distribution-engine.md) |
 | 화면별 Figma 프레임·상태·표시와 동작 | [화면 설계 목록](design/figma-map.md) |
 | 12/18 화면 흐름과 빈 단계 | [design/flows.md](design/flows.md) |
 | 12/18 이후를 포함한 전체 사용자 흐름과 Figma 작업 목록 | [design/full-user-flows.md](design/full-user-flows.md) |
 | 제품 전체 목표 흐름 발표용 SVG | [여행방과 참여](design/product-flows/room.svg) · [짐 목록과 수하물](design/product-flows/packing.svg) · [공용 짐 분배와 출발 준비](design/product-flows/departure.svg) · [구매 지출과 정산](design/product-flows/expenses.svg) |
 | 예외 분기를 표시한 발표용 SVG | [모아보기](design/product-flows/branches/) · [여행방과 참여](design/product-flows/branches/room-branches.svg) · [짐 목록과 수하물](design/product-flows/branches/packing-branches.svg) · [공용 짐 분배와 출발 준비](design/product-flows/branches/departure-branches.svg) · [구매 지출과 정산](design/product-flows/branches/expenses-branches.svg) |
 | 화면 점검 기록 | [design/critique/](design/critique/) |
+| S24 품목 사전 검색 · 확정 | [모바일 시안](design/prototypes/catalog-search.html) · [디자인 검토](design/critique/2026-12-23T07-03-07Z__docs-design-prototypes-catalog-search-html.md) |
 | 프로토타입 | [design/prototypes/](design/prototypes/) |
 | 로고·앱 아이콘·파비콘·링크 미리보기 이미지 파일 | [design/brand/](design/brand/) |
 | 지난 분석·백업 (읽기만) | [archive/](archive/) |

@@ -2,6 +2,14 @@
 
 Figma UXUI 파일에서 어떤 화면이 어디에 있는지와 작업 규칙만 담는다. **무엇을 정했는지는 [결정 기록](../decisions/log.md), 정하지 않은 것은 [결정 대기](../decisions/open.md)에 있다.** 화면 상태의 원본은 Figma 프레임 이름 앞의 접두어(`[확정]` 등)이고, 이 문서는 그것을 찾아가는 지도다. 2026-12-03 이전의 분석·작업 일지는 [archive](../archive/2026-11-30-uiux-revision-plan.md)에 있다.
 
+## 품목 사전 검색 · #625 [확정]
+
+[19 품목 선택 진입](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1471-58691) 다음 화면이다. 열린 이슈 섹션 오른쪽에 390×844 프레임 다섯 개를 배치했다. 검색창과 하단 버튼은 고정하고 결과 목록을 스크롤한다. [HTML 시안](prototypes/catalog-search.html)에서 상태를 전환해 볼 수 있다.
+
+- [입력](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1574-7199) · [검색 중](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1574-7244) — 이름 또는 별칭을 입력한다. 빈 검색어는 조회하지 않는다.
+- [결과](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1574-7145) — 표준명, 일치한 별칭이 있으면 그 별칭, 1개당 예상 무게를 표시한다. 후보 시트처럼 첫 항목을 선택해 두고 이름 변경은 기본으로 끈다. 원래 이름에 숫자가 있으면 이름 변경을 숨긴다.
+- [없음](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1574-7289) — '검색어 수정'을 누르면 기존 값을 유지하고 검색창으로 돌아간다. [실패](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1574-7337) — 다시 시도하면 같은 검색어로 조회한다. 결과가 있을 때만 확인할 수 있다.
+
 ## 열린 이슈 보완 화면 · [확정]
 
 [내 정보 · 베타 · 짐 관리 · 자동 분배](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-57707)에서 왼쪽부터 한 줄에 6개씩 본다. 01~36번 모두 `[확정]`이다. 아래 스마트 짐 관리 74개와 합쳐 두 묶음의 확정 화면은 총 110개다. [화면별 사용자 흐름](full-user-flows.md#열린-이슈-보완-흐름--확정)을 함께 본다. 처리방침 화면은 목차와 발췌 예시이며 게시용 전문은 별도로 확인한다.
@@ -17,7 +25,7 @@ Figma UXUI 파일에서 어떤 화면이 어디에 있는지와 작업 규칙만
 | [#502](https://github.com/haram8009/naneozim/issues/502) | [14 이전 처리방침 12월 22일 발췌](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58368) · [15 처리방침 12월 23일 발췌](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58409) · [16 처리방침 상세 목차](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58450) |
 | [#437](https://github.com/haram8009/naneozim/issues/437) | [17 전송 거절 후 직접 입력](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58517) · [18 AI 일시 중단](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58583) |
 | [#625](https://github.com/haram8009/naneozim/issues/625) | [19 품목 선택 진입](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58691) (#440에서 미룸. [품목 선택]을 누른 뒤의 화면은 없다) |
-| [#443](https://github.com/haram8009/naneozim/issues/443) | [20 와인 용기 확인 2단계](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58760)(만들지 않음, [추가 조건 입력](#추가-조건-입력-s25)) · [21 보관 위치와 수량 수정](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58860) |
+| [#443](https://github.com/haram8009/naneozim/issues/443) | [20 와인 용기 확인 2단계](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58760)(만들지 않음, [추가 조건 입력](#추가-조건-입력-s25)) · [21 보관 위치와 수량 수정](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58860)(화면을 따로 두지 않고 짐 수정에서 고친다, [반입 안내](#반입-안내-r06)) |
 | [#446](https://github.com/haram8009/naneozim/issues/446) | [22 주의 확인 후 확정](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58905) · [23 재검사 후 반입 불가](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58968) · [24 확정 후 주의 표시](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-59030) |
 | [#455](https://github.com/haram8009/naneozim/issues/455) | [25 지난 여행에서 직접 저장](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-59080) · [26 선택 유지와 저장 재시도](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-59145) |
 | [#452](https://github.com/haram8009/naneozim/issues/452) | [27 같은 짐 별도 등록](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-59210) |
@@ -436,6 +444,14 @@ Screens · 작업 중 페이지의 F01 사진 체크 18개, F02 자주 챙기는
 | 360 · 놓을 곳 칸 | `[확정]` 내 짐 · 가방별 · 끄는 중 · 360 · A 칸 여백 줄임 (log 12/14) | 1146:4852 | 1127:5648 | 놓을 곳 세 칸의 좌우 여백 12→8 |
 | 360 · 놓을 곳 칸 | `[미사용]` 내 짐 · 가방별 · 끄는 중 · 360 · B 두 줄 문구 (A로 정함, log 12/14) | 1146:5037 | 1127:5648 | '기내' 칸 문구를 '0.6kg에서 / 0.8kg로' |
 
+### 사이트 진입 대기 (#213)
+
+[`[확정]` 사이트 진입 대기 (#213)](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1564-7141) · [화면 미리보기](assets/entry-splash.svg) · [진입 흐름](flows.md) · [구현](../../frontend/src/components/organisms/entry-splash/EntrySplash.vue)
+
+Figma에서 `입장` 섹션 왼쪽, `여행방 만들기` 옆에 있다.
+
+사이트를 열면 첫 화면 코드와 `GET /me` 응답을 기다리는 동안 표시한다. 흰 바탕(paper) 중앙에 56×56px 브랜드 마크와 ‘나너짐’(ink, 20px Bold, 줄 높이 28px)을 세로로 놓는다. 마크와 글자 사이 간격은 12px이다. 버튼이나 로딩 애니메이션 없이 첫 화면으로 자동 전환한다.
+
 ### 베타 첫 방문과 여행방 관리 (#336, 12/22)
 
 [시안](prototypes/beta-entry.html) A안을 배포한 화면대로 옮겼다. 초대 3개는 `초대 미리보기` 섹션의 원본 오른쪽에, 나머지는 새 섹션 `첫 방문`(1397:7982, 초대 미리보기 오른쪽)과 `여행방 관리 · 베타`(1397:8125, 여행방 관리 위)에 있다. 머리글은 새 컴포넌트 `Navigation/App bar · BETA`(1397:7898, '변하는 부분')이고 새 로고 `Brand/Logo · ㄴㄴ`와 BETA 태그를 쓴다.
@@ -591,6 +607,7 @@ Screens · 작업 중 페이지의 F01 사진 체크 18개, F02 자주 챙기는
 | [`[확정]` 물품명 전송 안내](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1471-53678) | 1471:53678 | '물품명을 자동으로 분석할까요?'. 전송을 고르지 않았거나 옛 안내로만 허용한 계정이 사전에 없는 이름을 적으면 연다. 허용하기 전에는 분석을 부르지 않는다. [허용하기]는 저장하고 다시 분석, [허용 안 함]은 거절을 저장. 닫으면 그 화면에서는 저절로 다시 열지 않는다 |
 | [`[확정]` 물품 분석 한도](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1471-53931) | 1471:53931 | '오늘 분석 30회를 모두 사용했어요'. 그 화면에서 처음 한 번과 [다시 시도]를 누른 때만 연다. '한국 시간 자정부터 다시 쓸 수 있어요.' [닫기]는 시트만 닫고 [직접 입력하기]는 무게 칸으로 간다. 시트 뒤에는 '분석하지 못했어요'와 [다시 시도]가 남는다 |
 | [`[확정]` 사진 전송 안내](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1471-53777) | 1471:53777 | 사진 버튼을 누르면 사진을 고르기 전에 내 짐 위에 연다. '사진 속 짐을 찾아볼까요?', 보내는 정보 '선택한 사진 1장', 받는 곳 'OpenAI', '여행 정보와 짐 목록은 보내지 않아요.' [허용하기] → 사진 선택, [허용 안 함] → 내 짐. 이미 허용했으면 열지 않는다 |
+| [`[확정]` 카메라 권한 거부](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1453-10665) | 1453:10665 | 촬영 권한이 거부되거나 허용 여부를 알 수 없으면 시트에서 브라우저 설정을 안내한다. [갤러리에서 선택]으로 다른 사진을 고를 수 있고 이전 미리보기와 검토 내용은 남는다. |
 | [`[확정]` 사진 확인 한도](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1471-54024) | 1471:54024 | 내 짐 위의 시트. '오늘 사진 10장을 모두 확인했어요', '한국 시간 자정부터 다시 쓸 수 있어요.' [닫기]와 [직접 체크하기] 모두 내 짐 목록으로 돌아간다 |
 | [`[확정]` AI 일시 중단](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1471-58583) | 1471:58583 | 월 한도에 닿았거나 기능을 꺼 두었을 때 내 짐 위의 시트. '지금은 사진 확인을 쓸 수 없어요', '직접 체크하거나 나중에 다시 시도해 주세요.' [닫기]와 [직접 체크하기] 모두 내 짐 목록으로 돌아간다 |
 | [`[확정]` 자동 분석 꺼짐](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1471-58517) | 1471:58517 | 전송을 거절한 계정에 '자동 분석 꺼짐'. 짐 추가의 저장 버튼은 '직접 등록하기', 짐 수정은 '저장' 그대로다. 거절은 오류가 아니라서 이름 칸에 프레임의 빨간 테두리를 두지 않는다. 오른쪽 [설정]을 누르면 그 자리에서 물품명 전송 안내를 다시 연다. 적던 내용은 남고, 허용하면 지금 이름을 분석한다 |
@@ -619,8 +636,9 @@ Screens · 작업 중 페이지의 F01 사진 체크 18개, F02 자주 챙기는
 |---|---|---|
 | [`[확정]` 위치 변경](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1453-8971) | 1453:8971 | 내 짐 추가·수정에서 저장을 누르면 뜨는 시트. '보조배터리는 위탁할 수 없어요' 아래에서 기내·위탁(흐리게)·몸에 지님 중 고른다. [나중에 수정]은 그대로 저장, [기내로 변경]은 위치를 바꿔 저장한다 |
 | [`[확정]` 합산 수량 초과](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1453-9042) | 1453:9042 | 저장을 누르면 뜨는 시트. '수량을 1개 줄여 주세요', '기존 1개와 합치면 3개로, 허용 수량은 2개예요.' [나중에 수정]은 그대로 저장, [1개로 변경]은 수량을 바꿔 저장한다. 이미 가진 수량만으로 한도가 차면 '이미 2개를 챙겨서 더 넣을 수 없어요.'와 [나중에 수정]·[돌아가기]를 보인다(Figma 프레임에 아직 없다) |
-| [`[확정]` 반입 금지](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1471-49601) | 1471:49601 | '폭죽은 등록할 수 없어요', 금지 이유, [관련 규정 보기] → 반입 규정 상세. [물품 수정], [목록으로]. 저장을 막으므로 S25(#443)에서 만든다. 그전에는 '비행기에 실을 수 없어요' 안내와 [관련 규정 보기]만 보이고 저장된다 |
-| [`[확정]` 반입 규정 상세](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1471-54605) | 1471:54605 | 짐 추가·수정의 반입 안내 아래 [관련 규정 보기]로 연다. 품목 이름과 판정, 적용 조건(노선, 검사 범위 '내가 운반하는 짐', 필요 정보), 규정 출처([공식 규정 보기], 확인 기준일). 앱은 이름 아래에 판정 사유를, 출처 아래에 '국내선·국제선 공통 규정만 확인해요. 항공사·경유지·세관 기준은 포함하지 않아요.'를 더한다. 이 두 가지는 Figma 프레임에 아직 없다. 필요 정보와 [배터리 정보 입력]은 S25에서 넣는다 |
+| [`[확정]` 반입 금지](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1471-49601) | 1471:49601 | '폭죽은 등록할 수 없어요', 금지 이유, [관련 규정 보기] → 반입 규정 상세. [물품 수정], [목록으로]. 서버가 저장을 막았을 때(409 `CARRIAGE_PROHIBITED`) 내 짐·공용 짐의 추가와 수정에서 연다. 수정이면 제목이 '저장할 수 없어요'다. 용량이 기준을 넘은 보조배터리도 같은 시트를 쓰고, 고른 위치와 관계없이 '용량이나 길이가 기준에 맞지 않아요.'로 알린다. [물품 수정]은 입력을 남기고 이름 칸으로, [목록으로]는 저장하지 않고 연 목록으로 간다 |
+| [`[확정]` 보관 위치와 수량 수정](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1471-58860) | 1471:58860 | 확인할 짐의 '짐 수정하기'가 여는 짐 수정이 이 화면을 대신한다. 위치 칸은 반입 안내로, 수량 칸 아래는 '기존 1개 포함 총 3개 · 허용 2개'와 '수량을 1개 줄여 주세요'로 알린다. 이미 가진 것만으로 한도가 찼으면 둘째 줄이 '이미 한도만큼 챙겼어요'다. 짐 추가도 같다 |
+| [`[확정]` 반입 규정 상세](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1471-54605) | 1471:54605 | 짐 추가·수정의 반입 안내 아래 [관련 규정 보기]로 연다. 품목 이름과 판정, 적용 조건(노선, 검사 범위 '내가 운반하는 짐', 필요 정보), 규정 출처([공식 규정 보기], 확인 기준일). 앱은 이름 아래에 판정 사유를, 출처 아래에 '국내선·국제선 공통 규정만 확인해요. 항공사·경유지·세관 기준은 포함하지 않아요.'를 더한다. 이 두 가지는 Figma 프레임에 아직 없다. 서버가 묻는 조건이 있을 때만 필요 정보('정격 용량 · 수량')와 [배터리 정보 입력]을 둔다. 누르면 상세를 닫고 [추가 조건 입력](#추가-조건-입력-s25) 시트를 연다 |
 
 #### 용량 고르기 (R06)
 
