@@ -45,7 +45,7 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 | 내 여행 (#417) | `GET /me/trips` |
 | 내 계정 (#417) | `POST /auth/logout` |
 | AI 전송 설정 (#437) | `GET /me/ai-preferences`로 채우고 바꾼 항목만 `PATCH /me/ai-preferences`. 안내 버전이 달라 400이면 다시 부른다 |
-| 자주 챙기는 짐 관리 (S28) | `GET`·`POST /me/favorite-items`, `PATCH`·`DELETE /me/favorite-items/{id}`. 이름 검색은 `GET /catalog/items`. 추천 제외는 `GET /me/recommendation-exclusions`, `DELETE /me/recommendation-exclusions/{id}` |
+| 자주 챙기는 짐 관리 (S28) | `GET`·`POST /me/favorite-items`, `PATCH`·`DELETE /me/favorite-items/{id}`. 이름 검색은 `GET /catalog/items`. 추천 제외는 `GET /me/recommendation-exclusions`, `DELETE /me/recommendation-exclusions/{id}`. 여행에 다시 추가하기는 `POST /trips/{t}/items/batch` |
 | 내 정보 · 방 정보 (#417·#496·#626) | `GET /trips/{t}`. 내 정보는 접근 권한만 확인하고, 방 정보는 여행 정보와 멤버를 함께 보인다 |
 | 여행 정보 수정 (#432) | `GET /trips/{t}`로 채우고 `PUT /trips/{t}`로 저장 |
 | 공용 짐 추가 | `POST /trips/{t}/items` (`category: SHARED`), 예상 무게는 `GET /trips/{t}/me/carriage-preview` |
@@ -268,7 +268,7 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 
 ### 자주 챙기는 짐 (S28)
 
-화면은 #452다. 여행에 넣기(처음 짐 고르기 확장, `items/batch`)는 뒤 PR에서 더한다.
+화면은 #452다. 처음 짐 고르기 확장은 뒤 PR에서 더한다. 저장 목록에 추가 조건을 저장하는 것은 #617이다.
 
 | 메서드·경로 | 누가 | 요청 → 응답 | 오류 | 동시성 | 근거 |
 |---|---|---|---|---|---|
@@ -278,7 +278,9 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 | `DELETE /me/favorite-items/{id}` | 본인 | → 204. 추천 제외 목록에 넣는다. 여행방의 짐은 그대로다 | 404 `ITEM_NOT_FOUND`, 401, 403 | 계정 행을 잠그고 지우기와 제외를 함께 한다 | AC-2-11, AC-2-12, F-02-08 |
 | `GET /me/recommendation-exclusions` | 로그인 | → `{ items: [{ id, name }] }`. 최근에 뺀 것부터. `name`은 뺄 때의 이름 | 401 | | AC-2-13 |
 | `DELETE /me/recommendation-exclusions/{id}` | 본인 | → 204. `id`는 추천 제외의 ID다(짐이나 품목의 ID가 아니다) | 404 `ITEM_NOT_FOUND`, 401, 403 | 계정 행을 잠근다. 이미 푼 것은 404 | AC-2-13 |
+| `POST /trips/{t}/items/batch` | 멤버 | 필수 헤더 `Idempotency-Key`(UUID) + `{ rows: [{ clientRowId, favoriteId, quantity?, location?, conditions? }] }`(1~50건) → 200 `{ rows: [{ clientRowId, result, itemId, code, findings }] }`. 저장한 값에 고친 값을 얹어 내 개인 짐(비공개·체크 안 됨)으로 만든다 | 400 `INVALID_INPUT`(`clientRowId` 겹침, 키 없음), 401, 403, 404 `TRIP_NOT_FOUND`, 409 `IDEMPOTENCY_KEY_REUSED`(만든 행을 다른 내용으로 다시 보냄, 아무것도 만들지 않음) | 계정 → 여행방 → 멤버 순서로 잠근다. 같은 키·같은 행은 한 번만 만든다. 기다리는 동안 나갔으면 404 | F-02-07, AC-2-09·10·12, EX-2-06·07·08 |
 
+- **여행에 다시 추가:** `result`는 `CREATED`, `REJECTED`(`code`가 `ITEM_NOT_FOUND`면 저장 목록에 없음, `CARRIAGE_PROHIBITED`면 어디에도 실을 수 없음), `FAILED`(저장하지 못함)다. 위치가 맞지 않거나 수량을 넘거나 조건을 모르는 짐은 짐 추가처럼 만들고 `findings`로 알린다. 하나라도 만들면 내 확정을 푼다. 이미 등록한 짐이어도 따로 만들며 수량 제한은 모두 합쳐 본다. 만들지 못한 행은 같은 키로 고쳐 다시 보낼 수 있다. 등록 경로는 `FAVORITE`라 반복 추천의 여행 수에 넣지 않는다.
 - **`FavoriteItem`:** `{ id, name, quantity, weightG, weightEstimated, location, catalogItem, version }`. 체크와 반입 판정은 담지 않는다.
 - **같은 짐:** 품목이 같으면 이름이 달라도 같은 짐이다. 품목이 없으면 정규화한 이름으로 본다. 이미 있으면 저장된 값을 바꾸지 않으므로 같은 요청을 다시 보내도 된다.
 - **남의 목록:** 남의 ID는 다른 오류보다 먼저 없는 ID와 같은 404다.
@@ -349,6 +351,7 @@ PRD '반드시 지킬 기준'과 conventions 8장의 머지 전 필수 테스트
 | | 다른 키로 같은 짐의 '샀어요'를 동시에 보내면 한 건 201, 나머지 409 `PURCHASE_EXPENSE_EXISTS` | NT49 |
 | | '새로 사야 해요' 해제와 '샀어요'를 동시에 보내면 하나만 성공 | NT64 |
 | 짐 재전송은 한 번만 | 같은 `Idempotency-Key`로 동시에 추가하면 짐 하나, 모두 같은 ID | S25 |
+| | 자주 챙기는 짐 여러 줄(`items/batch`)을 같은 키로 동시에 보내면 한 벌만 만들고 모두 같은 결과 | S28 |
 
 ## 오류 코드
 
