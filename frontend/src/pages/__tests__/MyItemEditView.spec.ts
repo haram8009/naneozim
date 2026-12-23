@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia } from 'pinia'
 import { createMemoryHistory } from 'vue-router'
@@ -18,6 +18,18 @@ type UpdateItemRequest = components['schemas']['UpdateItemRequest']
 vi.mock('@/router/goToLogin', () => ({ goToLogin: vi.fn<(path: string) => void>() }))
 
 let wrapper: VueWrapper | undefined
+// 짐 이름 전송은 허용해 둔다. 안내는 NameSendNotice.spec.ts에서 본다.
+beforeEach(() =>
+  server.use(
+    http.get('*/api/me/ai-preferences', () =>
+      HttpResponse.json({
+        textEnabled: true,
+        photoAcknowledged: null,
+        noticeVersion: { text: 1, photo: 1 },
+      } satisfies components['schemas']['AiPreferencesResponse']),
+    ),
+  ),
+)
 afterEach(() => {
   wrapper?.unmount()
   vi.mocked(goToLogin).mockClear()
