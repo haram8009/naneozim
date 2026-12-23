@@ -9,6 +9,7 @@ import { betaMetrics, type SentEvent } from '@/__tests__/betaMetrics'
 import { collectEvents } from '@/__tests__/collectEvents'
 import { server } from '@/mocks/server'
 import { createAppRouter } from '@/router'
+import { APP_VERSION } from '@/utils/feedback'
 import { betaConsent, configureBeta, initBeta, setBetaConsent, trackBeta } from '@/utils/betaEvents'
 
 type S = components['schemas']
@@ -407,13 +408,15 @@ it('오류가 섞인 여행에서도 정한 칸만 보내고 집계식이 기대
     expect(typeof durationSeconds).toBe(event === 'item_added' ? 'number' : 'undefined')
     expect(common).toEqual({
       distinct_id: expect.stringMatching(/^[a-f0-9-]{36}$/),
+      version: APP_VERSION,
+      ...(event !== 'invite_view' && { betaCohort: 'REAL' }),
       $ip: null,
       $process_person_profile: false,
     })
   }
   expect(JSON.stringify(sent)).not.toMatch(/비밀|secret|tokyoTrip|\/|시온/)
   expect(new Set(outside)).toEqual(new Set(['https://us.i.posthog.com/i/v0/e/']))
-  expect(betaMetrics(sent)).toEqual({
+  expect(betaMetrics(sent, 'REAL')).toEqual({
     averageSeconds: 15,
     candidateSaveRate: null,
     checkedPerPhoto: null,
@@ -423,20 +426,26 @@ it('오류가 섞인 여행에서도 정한 칸만 보내고 집계식이 기대
 })
 
 it('집계식은 0을 평균에 넣고 숫자가 없는 사건은 빼며 분모가 0이면 미판정이다', () => {
-  const event = (name: string, properties = {}): SentEvent => ({ event: name, properties })
-  expect(new Set(Object.values(betaMetrics([])))).toEqual(new Set([null]))
+  const event = (name: string, properties = {}): SentEvent => ({
+    event: name,
+    properties: { betaCohort: 'REAL', ...properties },
+  })
+  expect(new Set(Object.values(betaMetrics([], 'REAL')))).toEqual(new Set([null]))
   expect(
-    betaMetrics([
-      event('item_added', { durationSeconds: 0 }),
-      event('item_added', { durationSeconds: 30 }),
-      event('item_added'),
-      event('match_chosen'),
-      event('match_chosen'),
-      event('match_saved'),
-      event('photo_applied', { checkedCount: 0 }),
-      event('photo_applied', { checkedCount: 3 }),
-      ...Array.from({ length: 6 }, () => event('item_edited')),
-    ]),
+    betaMetrics(
+      [
+        event('item_added', { durationSeconds: 0 }),
+        event('item_added', { durationSeconds: 30 }),
+        event('item_added'),
+        event('match_chosen'),
+        event('match_chosen'),
+        event('match_saved'),
+        event('photo_applied', { checkedCount: 0 }),
+        event('photo_applied', { checkedCount: 3 }),
+        ...Array.from({ length: 6 }, () => event('item_edited')),
+      ],
+      'REAL',
+    ),
   ).toEqual({
     averageSeconds: 15,
     candidateSaveRate: 50,
@@ -444,4 +453,14 @@ it('집계식은 0을 평균에 넣고 숫자가 없는 사건은 빼며 분모�
     editedPer100: 200,
     deletedPer100: 0,
   })
+})
+
+it('집계식은 실제와 모의를 따로 세고 분류가 없는 사건은 어느 쪽에도 넣지 않는다', () => {
+  const added = (betaCohort: string | undefined, durationSeconds: number): SentEvent => ({
+    event: 'item_added',
+    properties: { durationSeconds, ...(betaCohort && { betaCohort }) },
+  })
+  const events = [added('REAL', 10), added('DEMO', 40), added(undefined, 100), added('REAL', 20)]
+  expect(betaMetrics(events, 'REAL').averageSeconds).toBe(15)
+  expect(betaMetrics(events, 'DEMO').averageSeconds).toBe(40)
 })

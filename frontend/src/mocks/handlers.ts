@@ -166,7 +166,11 @@ function myTrip(
   dDay: number,
   memberCount: number,
 ) {
-  return { trip: { id, destination, route, startDate, endDate, dDay }, memberCount, isHost: false }
+  return {
+    trip: { id, destination, route, startDate, endDate, dDay, betaCohort: 'REAL' as const },
+    memberCount,
+    isHost: false,
+  }
 }
 
 /** 공용 짐 한 줄. 쓰지 않는 필드는 null(api.md 짐). */
@@ -229,6 +233,7 @@ export function mockTripHome(tripId: string) {
       startDate: '2026-12-13',
       endDate: '2026-12-16',
       dDay: 3,
+      betaCohort: 'REAL',
     },
     me: { memberId: 1, isHost: true },
     members: [
@@ -313,6 +318,7 @@ export function mockMyItems() {
     confirmedAt: null,
     confirmBlockers: [],
     confirmWarnings: [],
+    betaCohort: 'REAL',
   } satisfies components['schemas']['MyItemsResponse']
 }
 
@@ -667,7 +673,11 @@ export const handlers = [
   http.post('*/api/invites/:token/join', () => {
     initialItemsPending = true
     return HttpResponse.json(
-      { tripId: 'tokyoTrip_42', memberId: 5 } satisfies components['schemas']['JoinTripResponse'],
+      {
+        tripId: 'tokyoTrip_42',
+        memberId: 5,
+        betaCohort: 'REAL',
+      } satisfies components['schemas']['JoinTripResponse'],
       { status: 201 },
     )
   }),

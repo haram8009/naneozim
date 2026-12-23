@@ -25,6 +25,7 @@ final class TripSummaries {
         trip.getRoute(),
         trip.getStartDate(),
         trip.getEndDate(),
-        trip.dDay(today));
+        trip.dDay(today),
+        trip.getBetaCohort());
   }
 }

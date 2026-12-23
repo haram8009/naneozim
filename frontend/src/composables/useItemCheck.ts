@@ -36,14 +36,15 @@ export function useItemCheck(tripId: Ref<string>, reload: () => Promise<void>) {
   async function toggle(item: Item, checked: boolean) {
     if (pressed.has(item.id)) return
     pressed.set(item.id, checked)
+    const id = tripId.value
     try {
       await call(
         api.POST('/trips/{tripId}/items/{itemId}/check', {
-          params: { path: { tripId: tripId.value, itemId: item.id } },
+          params: { path: { tripId: id, itemId: item.id } },
           body: item.category === 'SHARED' ? { checked, version: item.version } : { checked },
         }),
       )
-      trackBeta({ name: 'item_checked' })
+      trackBeta({ name: 'item_checked', tripId: id })
     } catch (error) {
       if (!(error instanceof ApiError) || !RELOAD_ON.has(error.code)) {
         pressed.delete(item.id)

@@ -95,10 +95,11 @@ const createItem = useCreateItem(tripId)
 // 보내는 동안 버튼을 잠그고, 답을 받지 못해 다시 누르면 같은 멱등키로 보낸다.
 async function create() {
   if (!valid.value || sending.value) return
+  const id = tripId.value
   sending.value = true
   try {
     await createItem(body.value)
-    recordAdded()
+    recordAdded(id)
     await router.replace({ name: 'trip-home', params: { tripId: tripId.value } })
   } catch (error) {
     if (!showBlock(error, form.value)) handleError(error)

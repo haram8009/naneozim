@@ -273,7 +273,7 @@ export function useItemFormCarriage(
     rename: boolean,
   ) {
     dismissed.value = true
-    if (candidate) trackBeta({ name: 'match_chosen' })
+    if (candidate) trackBeta({ name: 'match_chosen', tripId: tripId.value })
     saved = null
     if (savedPick.value) {
       savedPick.value.forgotten = true
