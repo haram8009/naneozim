@@ -4,11 +4,13 @@ import {
   configureBeta,
   initBeta,
   recordApplication,
+  rememberRoom,
   onReassignment,
   setBetaConsent,
   trackBeta,
   trackPacking,
 } from './betaEvents'
+import { APP_VERSION } from './feedback'
 
 it('같은 적용과 재배정은 한 번만 세고 다른 짐·여행·출발 이후·철회 전 이력은 제외한다', () => {
   const send = vi.fn<typeof fetch>().mockResolvedValue(new Response())
@@ -76,7 +78,12 @@ it('거부와 철회 뒤에는 보내지 않고 동의한 행동만 한 번 보�
   expect(JSON.parse(String(options.body))).toEqual({
     api_key: 'phc_fixture',
     event: 'feedback_saved',
-    properties: { distinct_id: expect.any(String), $ip: null, $process_person_profile: false },
+    properties: {
+      distinct_id: expect.any(String),
+      version: APP_VERSION,
+      $ip: null,
+      $process_person_profile: false,
+    },
   })
   expect(options.body).not.toContain('private-key')
   setBetaConsent(false)
@@ -90,20 +97,59 @@ it('같은 작업을 재전송하면 단계별 한 번만 세고 사진 체크 �
   vi.stubGlobal('fetch', send)
   configureBeta('phc_fixture')
   setBetaConsent(true)
+  const tripId = 'private-room'
   for (let i = 0; i < 2; i++) {
-    trackPacking({ name: 'distribution_ready' }, 'private')
-    trackPacking({ name: 'distribution_preview' }, 'private')
-    trackPacking({ name: 'distribution_applied' }, 'private')
-    trackPacking({ name: 'reassigned' }, 'private')
-    trackPacking({ name: 'photo_applied', checkedCount: 3 }, 'private')
-    trackPacking({ name: 'item_added', durationSeconds: 45 }, 'private')
+    trackPacking({ name: 'distribution_ready', tripId }, 'private')
+    trackPacking({ name: 'distribution_preview', tripId }, 'private')
+    trackPacking({ name: 'distribution_applied', tripId }, 'private')
+    trackPacking({ name: 'reassigned', tripId }, 'private')
+    trackPacking({ name: 'photo_applied', tripId, checkedCount: 3 }, 'private')
+    trackPacking({ name: 'item_added', tripId, durationSeconds: 45 }, 'private')
   }
-  trackPacking({ name: 'photo_applied', checkedCount: -1 }, 'bad')
+  trackPacking({ name: 'photo_applied', tripId, checkedCount: -1 }, 'bad')
   expect(send).toHaveBeenCalledTimes(6)
   const payloads = send.mock.calls.map(([, init]) => JSON.parse(String(init?.body)))
   expect(payloads[4].properties).toMatchObject({ checkedCount: 3 })
   expect(payloads[5].properties).toMatchObject({ durationSeconds: 45 })
   expect(JSON.stringify(payloads)).not.toContain('private')
+})
+
+describe('방 분류', () => {
+  const send = vi.fn<typeof fetch>()
+  const cohorts = () =>
+    send.mock.calls.map(([, init]) => JSON.parse(String(init?.body)).properties.betaCohort)
+  beforeEach(() => {
+    send.mockReset()
+    send.mockResolvedValue(new Response())
+    vi.stubGlobal('fetch', send)
+    configureBeta('phc_fixture')
+    setBetaConsent(true)
+  })
+
+  it('방을 오가도 이벤트마다 그 방의 분류를 보내고 미분류 방과 방 밖에는 넣지 않는다', () => {
+    rememberRoom('real', 'REAL')
+    rememberRoom('demo', 'DEMO')
+    rememberRoom('old', null)
+    for (const tripId of ['real', 'demo', 'old', 'real'])
+      trackBeta({ name: 'item_checked', tripId })
+    trackBeta({ name: 'feedback_saved' })
+    expect(cohorts()).toEqual(['REAL', 'DEMO', undefined, 'REAL', undefined])
+    const bodies = send.mock.calls.map(([, init]) => JSON.parse(String(init?.body)))
+    expect(bodies.map((b) => b.properties.version)).toEqual(Array(5).fill(APP_VERSION))
+    expect(Object.keys(bodies[2].properties)).not.toContain('betaCohort')
+    expect(JSON.stringify(bodies)).not.toMatch(/tripId|"real"|"demo"|"old"/)
+  })
+
+  it('분류를 받기 전이거나 옛 서버가 주지 않았거나 모르는 값이면 넣지 않는다', () => {
+    trackBeta({ name: 'item_checked', tripId: 'waiting' })
+    rememberRoom('waiting', undefined)
+    trackBeta({ name: 'item_checked', tripId: 'waiting' })
+    rememberRoom('waiting', 'OTHER' as 'REAL')
+    trackBeta({ name: 'item_checked', tripId: 'waiting' })
+    rememberRoom('waiting', 'DEMO')
+    trackBeta({ name: 'item_checked', tripId: 'waiting' })
+    expect(cohorts()).toEqual([undefined, undefined, undefined, 'DEMO'])
+  })
 })
 
 describe('여러 탭', () => {

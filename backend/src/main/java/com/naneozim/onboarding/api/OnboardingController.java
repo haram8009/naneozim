@@ -40,6 +40,6 @@ class OnboardingController {
       @Valid @RequestBody JoinTripRequest body) {
     TripJoin.Joined joined = joining.join(user.userId(), token, body.name());
     return ResponseEntity.status(joined.created() ? HttpStatus.CREATED : HttpStatus.OK)
-        .body(new JoinTripResponse(joined.tripId(), joined.memberId()));
+        .body(new JoinTripResponse(joined.tripId(), joined.memberId(), joined.betaCohort()));
   }
 }

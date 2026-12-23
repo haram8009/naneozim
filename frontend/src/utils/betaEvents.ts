@@ -1,5 +1,7 @@
 import { ref } from 'vue'
+import type { components } from '@/api/schema'
 import { todayInSeoul } from './calendar'
+import { APP_VERSION } from './feedback'
 
 const events = [
   'suggestion_requested',
@@ -31,7 +33,13 @@ const events = [
   'feedback_saved',
   'photo_applied',
 ] as const
-export type BetaEvent = { name: (typeof events)[number] }
+type EventName = (typeof events)[number]
+type BetaCohort = components['schemas']['BetaCohort']
+/** 방과 관계없거나 아직 멤버가 아닌 사람의 사건. 분류를 보내지 않는다. */
+type OutsideName = 'invite_view' | 'login_start' | 'login_result' | 'feedback_saved'
+/** 사건이 생긴 방. 만드는 중이라 ID가 없거나 응답에서 막 받았으면 분류를 바로 준다. 방 ID는 보내지 않는다. */
+type Room = { tripId: string } | { cohort: BetaCohort | null | undefined }
+export type BetaEvent = { name: OutsideName } | ({ name: Exclude<EventName, OutsideName> } & Room)
 const keyName = 'beta-session'
 const loginKey = 'beta-login'
 /** 모든 탭이 함께 보는 무작위 표시. 가명과 무관하고 보내지 않는다. 로그아웃하면 지워 지난 동의를 모두 무효로 한다(#686). */
@@ -43,8 +51,15 @@ let channel: BroadcastChannel | undefined
 let controller = new AbortController()
 const sent = new Set<string>()
 const distributed = new Set<string>()
+/** 방마다 서버가 알려 준 분류(#707). 분류는 바뀌지 않는다. 방 ID로 찾으므로 다른 방의 분류가 붙지 않는다. */
+const cohorts = new Map<string, BetaCohort>()
 export const betaAvailable = ref(false)
 export const betaConsent = ref(false)
+
+/** 방 조회 응답의 분류를 기억한다. 미분류 방(null)과 분류를 모르는 옛 서버(undefined)는 비워 두고 추측하지 않는다. */
+export function rememberRoom(tripId: string, cohort: BetaCohort | null | undefined) {
+  if (cohort === 'REAL' || cohort === 'DEMO') cohorts.set(tripId, cohort)
+}
 
 export function configureBeta(key: string) {
   project = /^phc_[A-Za-z0-9]+$/.test(key) ? key : ''
@@ -156,8 +171,8 @@ export async function initBeta() {
 }
 
 // SDK 자동 수집·녹화·재시도 없이 명시한 사건만 보낸다. 중복 검사 키는 메모리에만 둔다.
-export function trackBeta({ name }: BetaEvent, once?: string) {
-  send(name, once)
+export function trackBeta(event: BetaEvent, once?: string) {
+  send(event, once)
 }
 
 // 요청 중 철회했다가 다시 동의해도 이전 요청은 기록하지 않는다.
@@ -168,7 +183,7 @@ export function distributionSession() {
 
 export function recordApplication(tripId: string, previewId: string, appliedItemIds: number[]) {
   if (!actor || !appliedItemIds.length) return
-  trackBeta({ name: 'distribution_applied' }, previewId)
+  trackBeta({ name: 'distribution_applied', tripId }, previewId)
   for (const id of appliedItemIds) distributed.add(tripId + ':' + id)
 }
 
@@ -185,7 +200,7 @@ export function onReassignment(
     if (!current()) return
     if (next === null) distributed.delete(key)
     else if (assigneeMemberId !== null && trip.startDate > todayInSeoul())
-      trackBeta({ name: 'reassigned' }, key + ':' + version)
+      trackBeta({ name: 'reassigned', tripId: trip.id }, key + ':' + version)
   }
 }
 
@@ -194,15 +209,15 @@ export function startItemTimer() {
   const session = actor
   const start = performance.now()
   const operation = actor ? crypto.randomUUID() : ''
-  return () => {
+  return (tripId: string) => {
     if (session && session === actor) {
       const durationSeconds = Math.floor((performance.now() - start) / 1000)
-      trackPacking({ name: 'item_added', durationSeconds }, operation)
-    } else trackBeta({ name: 'item_added' })
+      trackPacking({ name: 'item_added', tripId, durationSeconds }, operation)
+    } else trackBeta({ name: 'item_added', tripId })
   }
 }
 
-type PackingEvent =
+type PackingEvent = { tripId: string } & (
   | {
       name:
         | 'distribution_ready'
@@ -218,6 +233,7 @@ type PackingEvent =
     }
   | { name: 'photo_applied'; checkedCount: number }
   | { name: 'item_added'; durationSeconds: number }
+)
 
 // 작업 ID는 호출자가 재시도에도 유지한다. 숫자도 원본 객체를 전개하지 않고 새로 만든다.
 export function trackPacking(event: PackingEvent, operation: string) {
@@ -225,15 +241,16 @@ export function trackPacking(event: PackingEvent, operation: string) {
   if (event.name === 'photo_applied') {
     const { checkedCount } = event
     if (Number.isSafeInteger(checkedCount) && checkedCount >= 0)
-      send(event.name, operation, { checkedCount })
+      send(event, operation, { checkedCount })
   } else if (event.name === 'item_added') {
     const { durationSeconds } = event
     if (Number.isSafeInteger(durationSeconds) && durationSeconds >= 0)
-      send(event.name, operation, { durationSeconds })
-  } else send(event.name, operation)
+      send(event, operation, { durationSeconds })
+  } else send(event, operation)
 }
 
-function send(name: BetaEvent['name'], once?: string, metrics?: Record<string, number>) {
+function send(event: BetaEvent, once?: string, metrics?: Record<string, number>) {
+  const { name } = event
   stopIfLoggedOut()
   if (!actor || !project || !events.includes(name)) return
   if (name === 'login_start') {
@@ -248,6 +265,8 @@ function send(name: BetaEvent['name'], once?: string, metrics?: Record<string, n
     if (sent.has(id)) return
     sent.add(id)
   }
+  const cohort =
+    'tripId' in event ? cohorts.get(event.tripId) : 'cohort' in event ? event.cohort : undefined
   void fetch('https://us.i.posthog.com/i/v0/e/', {
     method: 'POST',
     credentials: 'omit',
@@ -258,7 +277,14 @@ function send(name: BetaEvent['name'], once?: string, metrics?: Record<string, n
     body: JSON.stringify({
       api_key: project,
       event: name,
-      properties: { ...metrics, distinct_id: actor, $ip: null, $process_person_profile: false },
+      properties: {
+        ...metrics,
+        ...((cohort === 'REAL' || cohort === 'DEMO') && { betaCohort: cohort }),
+        version: APP_VERSION,
+        distinct_id: actor,
+        $ip: null,
+        $process_person_profile: false,
+      },
     }),
   }).catch(() => undefined)
 }

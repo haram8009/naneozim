@@ -91,13 +91,13 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 | `GET /me/ai-preferences` | 로그인 | → 현재 안내 기준 textEnabled, photoAcknowledged, noticeVersion {text, photo}, available {text, photo}. 선택 기록이 없거나 해당 안내가 바뀌면 그 선택만 null. available은 서버에서 그 항목의 AI를 켜 두었는지이고 한도는 보지 않는다 | 401 | | S23 |
 | `PATCH /me/ai-preferences` | 로그인 | channel(TEXT 또는 PHOTO), enabled(boolean), noticeVersion(해당 항목의 정수) → GET과 같음 | 400 INVALID_INPUT(안내 버전 불일치, 꺼 둔 항목의 허용 포함. 거절은 꺼 두어도 저장), 401, 403 | 계정 행 잠금 후 항목별 upsert | S23 |
 | `GET /me/trips` | 로그인 | → `{ trips: [{ trip: TripSummary, memberCount, isHost }] }`. `isHost`는 내가 그 방의 방장인지다. 나가지 않았고 닫히지 않은 방, 출발일이 빠른 순. 진행 중·다가오는·지난 여행은 화면이 날짜로 나눈다 | 401 | | S3, #425 |
-| `POST /trips` | 로그인 | `{ destination, route, startDate, endDate, hostName, betaCohort? }` → 201 `{ tripId }`. 한 트랜잭션에서 trip(방장 NULL) → 방장 member → `host_member_id`, 초대, 기본 목록(노선 기준: 공용 짐, 필수 짐과 방장의 값, 방장의 개인 짐), `last_opened_at` | 400 `INVALID_INPUT` | 멱등키 없음. 프론트가 요청 중 버튼을 잠근다 | S1, S5, NT01~03, NT14, NT54. `betaCohort`(`REAL`·`DEMO`, 없으면 `REAL`)는 베타 집계용이고 조회 응답에는 없다(#338) |
+| `POST /trips` | 로그인 | `{ destination, route, startDate, endDate, hostName, betaCohort? }` → 201 `{ tripId }`. 한 트랜잭션에서 trip(방장 NULL) → 방장 member → `host_member_id`, 초대, 기본 목록(노선 기준: 공용 짐, 필수 짐과 방장의 값, 방장의 개인 짐), `last_opened_at` | 400 `INVALID_INPUT` | 멱등키 없음. 프론트가 요청 중 버튼을 잠근다 | S1, S5, NT01~03, NT14, NT54. `betaCohort`(`REAL`·`DEMO`, 없으면 `REAL`)는 베타 집계용이다(#338) |
 | `POST /trips/{t}/visits` | 멤버 | → 204. `last_opened_at = now` | 404 `TRIP_NOT_FOUND` | | S3, NT75 |
-| `GET /trips/{t}` (홈) | 멤버 | → `trip { id, destination, route, startDate, endDate, dDay }`, `me { memberId, isHost }`, `members [{ memberId, name, isHost, … }]`. `dDay`는 Asia/Seoul 기준으로 서버가 계산. 진행률·가방·공용 짐·여행 금액은 뒤 묶음 | 401, 404 | | S1, S3, NT08, NT09 |
+| `GET /trips/{t}` (홈) | 멤버 | → `trip { id, destination, route, startDate, endDate, dDay, betaCohort \| null }`, `me { memberId, isHost }`, `members [{ memberId, name, isHost, … }]`. `dDay`는 Asia/Seoul 기준으로 서버가 계산. `betaCohort`는 이용 분석에 붙이는 방의 분류로 `GET /me/trips`·내 짐·참여 응답에도 있고 방 멤버만 받는다. 분류가 생기기 전에 만든 방은 null이다(#707). 진행률·가방·공용 짐·여행 금액은 뒤 묶음 | 401, 404 | | S1, S3, NT08, NT09 |
 | `GET /trips/{t}/invite` | 멤버 | → `{ inviteUrl }`. 도메인 환경변수로 만든다. 공유 문구는 프론트가 만든다 | 404 | | S2, NT04~06 |
 | `GET /invites/{token}` | 누구나 | → `{ destination, startDate, endDate, full, joinedTripId \| null }`. `joinedTripId`는 로그인한 사람이 이미 멤버일 때만 | 404 `INVITE_NOT_FOUND` | | S3, NT06, NT07, NT12 |
 | `GET /invites/{token}/members` | 로그인 | → `{ memberNames, full, joinedTripId \| null }` | 401, 404 | | S3 |
-| `POST /invites/{token}/join` | 로그인 | `{ name }` → 201 `{ tripId, memberId }`. 이미 멤버면 200과 같은 응답(이름 검사 안 함). 필수 짐 값 행과 `last_opened_at`을 함께 만든다. 개인 짐은 아래 '처음 짐 고르기'에서 고른다 | 400 `INVALID_INPUT`, 409 `MEMBER_NAME_DUPLICATE` · `TRIP_FULL`, 404, 401 | `trip` 행을 잠그고 인원과 이름을 센다 | S3, S5, NT09, NT11~13 |
+| `POST /invites/{token}/join` | 로그인 | `{ name }` → 201 `{ tripId, memberId, betaCohort \| null }`. 이미 멤버면 200과 같은 응답(이름 검사 안 함). 필수 짐 값 행과 `last_opened_at`을 함께 만든다. 개인 짐은 아래 '처음 짐 고르기'에서 고른다 | 400 `INVALID_INPUT`, 409 `MEMBER_NAME_DUPLICATE` · `TRIP_FULL`, 404, 401 | `trip` 행을 잠그고 인원과 이름을 센다 | S3, S5, NT09, NT11~13 |
 
 - **보는 사람에 따라 빠지는 것:** 미리보기는 멤버 이름·인원·금액·짐을 담지 않는다(`full`만). 이름 입력 조회는 이름만 담는다.
 - **입력 규칙:** 목적지는 앞뒤 공백을 지운 1~20자, 이름은 1~10자(코드 포인트로 센다)이고 나가지 않은 멤버끼리 겹치지 않는다.
@@ -142,7 +142,7 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 | 메서드·경로 | 누가 | 요청 → 응답 | 오류 | 동시성 | 근거 |
 |---|---|---|---|---|---|
 | `PUT /trips/{t}/me/baggage` | 본인 | `{ noFlight, cabinAllowanceG?, checkedAllowanceG?, bagWeightG? }` → 200 `Baggage`. `noFlight`이면 허용량 `null`, 아니면 둘 다 필수(0~100,000g). 가방 무게는 없으면 0(0~100,000g). 값이 실제로 바뀌면 내 확정을 푼다 | 400 `INVALID_INPUT` | 자기 것만 | S18, S19, NT23, NT56, NT57 |
-| `GET /trips/{t}/me/items` (덧붙임) | 본인 | `baggage \| null`, `bag { cabinTotalG, checkedTotalG, cabinOverG, checkedOverG }`, `confirmedAt`, 짐마다 `carriage { CABIN, CHECKED, ON_BODY }`(판정·기준일·출처), `warningVersion`, `confirmBlockers`, `confirmWarnings` | | | S10, S19, NT20~22, NT24, NT26~29 |
+| `GET /trips/{t}/me/items` (덧붙임) | 본인 | `baggage \| null`, `bag { cabinTotalG, checkedTotalG, cabinOverG, checkedOverG }`, `confirmedAt`, 짐마다 `carriage { CABIN, CHECKED, ON_BODY }`(판정·기준일·출처), `warningVersion`, `confirmBlockers`, `confirmWarnings`, `betaCohort \| null` | | | S10, S19, NT20~22, NT24, NT26~29 |
 | `POST /trips/{t}/me/confirmation` | 본인 | → 200 `{ confirmedAt }`. 경고가 있으면 `{ warningVersion }`을 보낸다. 차단과 경고를 다시 검사하고 유효한 확정은 시각을 유지한다 | 409 `CONFIRMATION_BLOCKED`(+`latest`: 막는 것 또는 재확인할 경고 `ConfirmIssue[]`) | | S19, NT21, NT27, NT57 |
 | `DELETE /trips/{t}/me/confirmation` | 본인 | → 204 | | | S19 |
 | `GET /trips/{t}/me/carriage-preview?name=&quantity=&excludeItemId=` | 멤버 | → `{ catalogMatched, estimatedWeightG, restricted, carriage { CABIN, CHECKED, ON_BODY } }`. 개수 제한은 내 다른 짐과 합친다. 고치는 중인 짐은 `excludeItemId`로 뺀다 | 400 `INVALID_INPUT`(이름이 없거나 짐 이름 규칙에 맞지 않을 때, 수량이 숫자가 아닐 때) | | S10, S19 |

@@ -12,6 +12,7 @@ import { deferred } from '@/__tests__/deferred'
 import { collectEvents } from '@/__tests__/collectEvents'
 import { configureBeta, setBetaConsent } from '@/utils/betaEvents'
 import { goToLogin } from '@/router/goToLogin'
+import { APP_VERSION } from '@/utils/feedback'
 
 vi.mock('@/router/goToLogin', () => ({ goToLogin: vi.fn<(path: string) => void>() }))
 
@@ -373,6 +374,8 @@ it('폴링과 자동 배정을 제외하고 적용한 짐의 직접 재배정만
           distinct_id: expect.stringMatching(/^[a-f0-9-]{36}$/),
           $ip: null,
           $process_person_profile: false,
+          version: APP_VERSION,
+          betaCohort: 'REAL',
         },
       })),
     )

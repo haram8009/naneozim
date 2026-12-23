@@ -67,7 +67,7 @@ describe('내 계정', () => {
     expect(toggle.attributes('aria-checked')).toBe('false')
     trackBeta({ name: 'invite_view' })
     await toggle.trigger('click')
-    trackBeta({ name: 'match_chosen' })
+    trackBeta({ name: 'match_chosen', tripId: 'tokyoTrip_42' })
     await vi.waitFor(() => expect(requests).toHaveLength(1))
     await toggle.trigger('click')
     trackBeta({ name: 'feedback_saved' })

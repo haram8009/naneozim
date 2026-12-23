@@ -50,7 +50,7 @@ const settlement = computed(() => expenses.value?.settlement ?? null)
 watch(
   settlement,
   (value) => {
-    if (value) trackBeta({ name: 'settlement_view' }, tripId.value)
+    if (value) trackBeta({ name: 'settlement_view', tripId: tripId.value }, tripId.value)
   },
   { immediate: true },
 )
@@ -120,15 +120,16 @@ async function closeAdd() {
 async function add(fields: ExpenseFields) {
   const key = adding.value
   if (key === null || saving.value) return
+  const trip = tripId.value
   saving.value = true
   try {
     await call(
       api.POST('/trips/{tripId}/expenses', {
-        params: { path: { tripId: tripId.value }, header: { 'Idempotency-Key': key } },
+        params: { path: { tripId: trip }, header: { 'Idempotency-Key': key } },
         body: fields,
       }),
     )
-    trackBeta({ name: 'expense_saved' }, key)
+    trackBeta({ name: 'expense_saved', tripId: trip }, key)
     await reload()
     await closeAdd()
   } catch (error) {

@@ -151,9 +151,9 @@ async function create() {
   sending.value = true
   try {
     const { findings } = await createItem(body.value)
-    recordAdded()
+    recordAdded(id)
     if (typeof catalogItemId.value === 'number' && !caution.value)
-      trackBeta({ name: 'match_saved' })
+      trackBeta({ name: 'match_saved', tripId: id })
     if (tripId.value === id && route.name === 'my-item-create') {
       if (hasNewFindings(findings))
         toast.show('저장하는 동안 반입 조건이 바뀌었어요. 내 짐에서 확인해 주세요.')
@@ -226,6 +226,7 @@ function keepLocation() {
         <div role="status">
           <ItemAnalysisStatus
             v-model:open="checkingName"
+            :trip-id="tripId"
             :name="form.name"
             :phase="phase"
             :result="analysis"

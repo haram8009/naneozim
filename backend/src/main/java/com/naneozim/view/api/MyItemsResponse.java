@@ -5,6 +5,8 @@ import com.naneozim.carriage.api.CarriageByLocation;
 import com.naneozim.carriage.api.ConfirmIssue;
 import com.naneozim.carriage.application.MyBagCheck.Result;
 import com.naneozim.item.api.ItemResponse;
+import com.naneozim.trip.domain.BetaCohort;
+import com.naneozim.view.application.MyItemsAssembler.MyItemsView;
 import java.time.OffsetDateTime;
 import java.util.List;
 
@@ -16,7 +18,8 @@ public record MyItemsResponse(
     OffsetDateTime confirmedAt,
     String warningVersion,
     List<ConfirmIssue> confirmBlockers,
-    List<ConfirmIssue> confirmWarnings) {
+    List<ConfirmIssue> confirmWarnings,
+    BetaCohort betaCohort) {
 
   /** openapi MyItem. carriage는 항공편 없음이면 null. */
   public record MyItem(ItemResponse item, CarriageByLocation carriage) {}
@@ -24,7 +27,8 @@ public record MyItemsResponse(
   /** openapi BagSummary. */
   public record BagSummary(int cabinTotalG, int checkedTotalG, int cabinOverG, int checkedOverG) {}
 
-  static MyItemsResponse of(Result view) {
+  static MyItemsResponse of(MyItemsView mine) {
+    Result view = mine.bag();
     return new MyItemsResponse(
         view.items().stream()
             .map(
@@ -44,6 +48,7 @@ public record MyItemsResponse(
         ConfirmIssue.time(view.confirmedAt()),
         view.warningVersion(),
         ConfirmIssue.of(view.blockers()),
-        ConfirmIssue.of(view.warnings()));
+        ConfirmIssue.of(view.warnings()),
+        mine.betaCohort());
   }
 }
