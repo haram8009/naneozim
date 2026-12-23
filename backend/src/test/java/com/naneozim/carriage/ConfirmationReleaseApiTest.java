@@ -194,6 +194,13 @@ class ConfirmationReleaseApiTest {
 
     assertThat(confirmed(haramId)).as("비행기를 타는 멤버").isFalse();
     assertThat(confirmed(minjiId)).as("항공편 없는 멤버").isTrue();
+
+    // 이름은 두고 품목만 바꿔도 같다
+    patchItem(undecided, towel, "\"name\":\"수건\"");
+    confirm(haram);
+    long gas = jdbc.queryForObject("select id from catalog_item where name = '부탄가스'", Long.class);
+    patchItem(undecided, towel, "\"catalogItemId\":" + gas);
+    assertThat(confirmed(haramId)).as("품목").isFalse();
   }
 
   @Test
@@ -207,12 +214,16 @@ class ConfirmationReleaseApiTest {
     long towel =
         create(minji, "{\"category\":\"REQUIRED\",\"name\":\"수건\",\"location\":\"CHECKED\"}");
     patchItem(minji, battery, "\"weightG\":200,\"conditions\":{\"batteryWh\":37}");
-    for (int round = 0; round < 10; round++) {
+    for (int round = 0; round < 20; round++) {
       boolean shared = round % 2 == 0;
       patchItem(minji, battery, "\"location\":\"CABIN\"");
       patchItem(haram, towel, "\"name\":\"수건\"");
       confirm(haram);
       String warning = warningVersion(haram);
+      if (round % 4 >= 2) {
+        // 아직 확정하지 않았으면 겹친 확정이 옛 값으로 검사하고 새로 확정을 쓰는 순서도 나온다
+        call(haram, delete("/trips/{t}/me/confirmation", publicId(trip)), null);
+      }
       long target = shared ? battery : towel;
       String change =
           "{\"version\":%d,%s}"

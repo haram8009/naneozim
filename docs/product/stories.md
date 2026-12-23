@@ -247,7 +247,7 @@ Acceptance Criteria:
 - [ ] 위험 물품 경고나 무게 초과가 있어도 확인한 뒤 확정할 수 있다
 - [ ] 확정 여부는 모두에게 보이고, 위험 물품 검사 결과는 본인에게만 보인다
 - [ ] 확정 뒤 본인이 항목, 수량, 무게, 위치, 허용량을 바꾸거나 '항공편 없음'으로 바꾸거나 취소하면 확정이 풀린다. 체크와 공개 여부 변경으로는 풀리지 않는다
-- [ ] 공용 짐 배정이나 반입 규칙 변경으로 새 차단이 생기면 확정을 풀고, 새 경고가 생기면 재확인한다. 영향이 없으면 확정을 유지한다
+- [ ] 공용 짐 배정, 다른 멤버가 고친 공용 짐이나 필수 항목 이름, 반입 규칙 변경으로 새 차단이 생기면 확정을 풀고, 새 경고가 생기면 재확인한다. 영향이 없으면 확정을 유지한다
 - [ ] 다른 멤버가 필수 항목을 추가하거나 방장이 국내·국제를 바꾸면 모두의 확정이 풀린다. 삭제하면 확정은 유지하고 무게와 위험 물품을 다시 계산한다
 
 **화면**: [내 짐 · 종류별('내 가방' 칸·목록 확정)](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1127-4922) · [목록 확정 · 확인할 짐 시트](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1127-5452) · [내 짐 · 확정 후](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1127-5276) · [끄는 중 · 가방별](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1127-5648) · [종류별](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1127-5845) · [수하물 허용량 · 바꾸면 확정 풀림](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-7804)
