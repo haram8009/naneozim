@@ -6,4 +6,5 @@ import java.util.List;
 
 /** openapi ChooseInitialItemsRequest. 같은 품목이 두 번 있는지와 고를 짐에 있는지는 서비스가 본다. */
 public record ChooseInitialItemsRequest(
-    @NotNull @Size(max = 50) List<@NotNull Long> catalogItemIds) {}
+    @NotNull @Size(max = 50) List<@NotNull Long> catalogItemIds,
+    @Size(max = 50) List<@NotNull Long> manuallySelectedCatalogItemIds) {}

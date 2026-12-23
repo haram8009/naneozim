@@ -2,8 +2,8 @@ import { trackBeta } from '@/utils/betaEvents'
 import { ref, toValue, watch, type MaybeRefOrGetter } from 'vue'
 import { api, call } from '@/api/client'
 import type { components } from '@/api/schema'
+import { useCopyLink } from '@/composables/useCopyLink'
 import { useTripErrorHandler } from '@/composables/useTripErrorHandler'
-import { useToastStore } from '@/stores/useToastStore'
 import { formatTripDates } from '@/utils/format'
 
 type Trip = Pick<components['schemas']['TripSummary'], 'destination' | 'startDate' | 'endDate'>
@@ -14,7 +14,7 @@ type Trip = Pick<components['schemas']['TripSummary'], 'destination' | 'startDat
  * 미리 받지 못했으면 누를 때 다시 부른다.
  */
 export function useInviteShare(tripId: MaybeRefOrGetter<string>) {
-  const toast = useToastStore()
+  const copyLink = useCopyLink()
   const handleError = useTripErrorHandler()
   const inviteUrl = ref<string | null>(null)
   /** 링크를 받고 공유 창을 열거나 복사하는 동안. 공유 창은 다시 열면 InvalidStateError를 던지므로 다시 누른 것은 무시한다. */
@@ -71,12 +71,7 @@ export function useInviteShare(tripId: MaybeRefOrGetter<string>) {
         if (error instanceof DOMException && error.name === 'AbortError') return
       }
     }
-    try {
-      await navigator.clipboard.writeText(url)
-      toast.show('링크를 복사했어요')
-    } catch {
-      toast.show('링크를 복사하지 못했어요. 다시 시도해 주세요.')
-    }
+    await copyLink(url)
   }
 
   return { share }

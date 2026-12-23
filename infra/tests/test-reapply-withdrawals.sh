@@ -10,7 +10,7 @@ docker run -d --name "$name" -e POSTGRES_PASSWORD=synthetic postgres:17-alpine >
 sql() { docker exec -i "$name" psql -qAt -h 127.0.0.1 -U postgres -v ON_ERROR_STOP=1 "$@"; }
 # 초기화 중인 임시 서버는 TCP를 열지 않는다
 for _ in $(seq 60); do sql -c 'select 1' >/dev/null 2>&1 && break; sleep 1; done
-for file in $(find backend/src/main/resources/db/migration -name 'V*.sql' | sed 's/.*V\([0-9]*\)__.*/\1 &/' | sort -n | cut -d' ' -f2); do
+for file in $(find backend/src/main/resources/db/migration -name 'V*.sql' | sed -E 's/.*V([0-9_]+)__.*/\1 &/' | sort -k1,1V | cut -d' ' -f2); do
   sql < "$file" >/dev/null
 done
 join() { sql -c "insert into app_user (kakao_user_id, created_at) values ($1, now()) returning id"; }

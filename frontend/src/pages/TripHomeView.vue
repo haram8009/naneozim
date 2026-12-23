@@ -12,12 +12,14 @@ import AssigneeSheet from '@/components/organisms/assignee-sheet/AssigneeSheet.v
 import ConfirmSheet from '@/components/molecules/confirm-sheet/ConfirmSheet.vue'
 import RecommendationSheet from '@/components/organisms/recommendation-sheet/RecommendationSheet.vue'
 import InitialItemsSheet from '@/components/organisms/initial-items-sheet/InitialItemsSheet.vue'
+import InstallSheet from '@/components/organisms/install-sheet/InstallSheet.vue'
 import MemberCardsSection from '@/components/organisms/member-cards-section/MemberCardsSection.vue'
 import SharedItemsSection from '@/components/organisms/shared-items-section/SharedItemsSection.vue'
 import TripMenuSheet from '@/components/organisms/trip-menu-sheet/TripMenuSheet.vue'
 import TripHero from '@/components/organisms/trip-hero/TripHero.vue'
 import { Button } from '@/components/atoms/button'
 import { useInitialItems } from '@/composables/useInitialItems'
+import { useInstallGuide } from '@/composables/useInstallGuide'
 import { useInviteShare } from '@/composables/useInviteShare'
 import { useItemCheck } from '@/composables/useItemCheck'
 import { useNewHost } from '@/composables/useNewHost'
@@ -51,17 +53,38 @@ const { share } = useInviteShare(tripId)
 /** 참여하거나 방을 만든 직후에만 개인 짐을 묻는다(log 12/21). 그 뒤로는 내 짐에 들어올 때 묻는다. */
 const initial = useInitialItems(tripId, () => home.value?.trip.destination)
 const router = useRouter()
+/** 개인 짐까지 고른 뒤 한 번 띄우는 설치 안내(#348). `arrived`는 막 만들거나 참여했고 물을 짐을 확인한 방이다. */
+const install = useInstallGuide()
+const arrived = ref<string | null>(null)
 if (router.options.history.state.pickInitialItems) {
-  void initial.check()
-  // 한 번만 묻는다. 같은 기록으로 돌아오거나 새로 고쳐도 다시 묻지 않게 표시를 끈다.
+  const id = tripId.value
+  void initial.check().then(() => (arrived.value = id))
+  // 한 번만 묻는다. 같은 기록으로 돌아오거나 새로 고쳐도 다시 묻지 않게 표시를 끈다. 연결이 끊겨 홈을 못 열었으면
+  // 다시 연 홈이 이어서 묻도록 홈이 보인 뒤에 끈다.
   // 브라우저 기록은 state를 덮어쓰기만 하므로 키를 지우지 않고 false로 바꾼다.
-  void router.replace({ path: route.fullPath, state: { pickInitialItems: false }, force: true })
+  watch(
+    home,
+    () =>
+      void router.replace({
+        path: route.fullPath,
+        state: { pickInitialItems: false },
+        force: true,
+      }),
+    { once: true },
+  )
 }
-const { suggestions, busy, decide } = initial.recommendations
+const { suggestions, busy, decide, pending } = initial.recommendations
+const packingOpen = computed(() => initial.open.value || suggestions.value.length > 0)
 const pageTitle = useTemplateRef('page-title')
+/** 다른 시트가 이어서 뜨면 그 시트가 포커스를 갖는다. */
+function focusTitle() {
+  void nextTick(() => {
+    if (!install.open.value) pageTitle.value?.focus()
+  })
+}
 /** 저절로 뜬 시트라 돌아갈 버튼이 없다. 닫히면(다른 방으로 옮겨 닫혀도) 화면 제목으로 포커스를 돌려준다. */
-watch([initial.open, suggestions], ([open, items]) => {
-  if (!open && !items.length) void nextTick(() => pageTitle.value?.focus())
+watch(packingOpen, (now) => {
+  if (!now) focusTitle()
 })
 function closeInitial() {
   initial.close()
@@ -100,9 +123,12 @@ const sending = ref(false)
 const homeRoute = computed(() => ({ name: 'trip-home', params: { tripId: tripId.value } }))
 const menuLink = useTemplateRef<{ $el: HTMLElement }>('menu-link')
 /** 시트는 한 번에 하나만 띄운다. */
-const packingOpen = computed(() => initial.open.value || suggestions.value.length > 0)
 const menuOpen = computed(
-  () => route.name === 'trip-menu' && assigning.value === null && !packingOpen.value,
+  () =>
+    route.name === 'trip-menu' &&
+    assigning.value === null &&
+    !packingOpen.value &&
+    !install.open.value,
 )
 // 방 정보는 메뉴 자리를 바꿔 열어서, 거기서 뒤로 와도 기록에 남은 앞 주소는 메뉴다.
 useReturnFocus(menuLink, { name: 'trip-menu', params: { tripId: tripId.value } })
@@ -127,8 +153,25 @@ function closeMenu() {
 }
 
 /** 시트가 열려 뒤의 홈과 아래 탭을 막는다. */
-const covered = computed(() => assigning.value !== null || packingOpen.value || menuOpen.value)
+const covered = computed(
+  () => assigning.value !== null || packingOpen.value || menuOpen.value || install.open.value,
+)
 useTabBarInert(() => covered.value)
+
+/** 홈이 보이고 다른 시트가 없을 때 띄운다. 로그인으로 가거나 연결이 끊겨 홈이 없으면 띄우지 않는다. */
+const canOffer = computed(() => !covered.value && !busy.value && !pending.value)
+watch(
+  () => arrived.value === tripId.value && home.value !== null && canOffer.value,
+  (ready) => {
+    if (!ready) return
+    arrived.value = null
+    install.offer()
+  },
+)
+function closeInstall() {
+  install.open.value = false
+  focusTitle()
+}
 
 const options = computed(() => {
   if (!home.value || !assigning.value) return []
@@ -281,7 +324,7 @@ async function assign(memberId: number | null) {
     @cancel="closeAssign()"
   />
   <RecommendationSheet
-    v-if="suggestions.length && !assigning"
+    v-if="suggestions.length && !assigning && !install.open.value && !initial.open.value"
     @vue:mounted="initial.recommendations.shown"
     :items="suggestions"
     :busy="busy"
@@ -289,11 +332,17 @@ async function assign(memberId: number | null) {
   />
   <TripMenuSheet v-if="menuOpen" :trip-id="tripId" @close="closeMenu" />
   <InitialItemsSheet
-    v-if="!suggestions.length && initial.open.value && initial.destination.value"
+    v-if="initial.open.value && initial.destination.value"
     :items="initial.items.value"
     :destination="initial.destination.value"
     :busy="initial.sending.value"
     @choose="chooseInitial"
     @close="closeInitial"
+  />
+  <InstallSheet
+    v-if="install.open.value"
+    :trip-id="tripId"
+    :kakaotalk="install.kakaotalk"
+    @close="closeInstall"
   />
 </template>

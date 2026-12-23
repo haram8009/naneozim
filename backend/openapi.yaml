@@ -1033,6 +1033,12 @@ components:
           maxItems: 50
           description: '`GET /trips/{tripId}/me/initial-items`의 `items` 안에서만. 비어 있어도 된다'
           items: { type: integer, format: int64 }
+        manuallySelectedCatalogItemIds:
+          type: array
+          nullable: true
+          maxItems: 50
+          description: 선택한 품목 중 사용자가 직접 체크한 기본 짐. 여행지 추천은 자동으로 집계한다
+          items: { type: integer, format: int64 }
     CreateTripResponse:
       type: object
       required: [tripId]
