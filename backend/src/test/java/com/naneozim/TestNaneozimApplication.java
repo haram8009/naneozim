@@ -35,6 +35,7 @@ public class TestNaneozimApplication {
               "--ai.input-usd=1",
               "--ai.output-usd=2",
               "--ai.max-input-tokens=10000",
+              "--ai.text-enabled=true",
               "--ai.photo-enabled=true");
       return;
     }
