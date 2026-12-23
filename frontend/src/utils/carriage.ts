@@ -80,7 +80,7 @@ export function verdictText(verdict: Schemas['CarriageVerdict'], location: Locat
 export function itemIssue(
   entry: Schemas['MyItem'],
   blockers: ConfirmIssue[],
-  bags: Bags,
+  bags: Bags & Pick<Schemas['MyItemsResponse'], 'confirmWarnings'>,
 ): ItemIssue | null {
   const { item, carriage } = entry
   const blocked = (type: ConfirmIssue['type']) =>
@@ -99,7 +99,12 @@ export function itemIssue(
       return fixTo ? { text, tone: 'danger', fixTo } : { text, tone: 'danger' }
     }
     case 'LIMITED':
-      return { text: '조건이 있어요', tone: 'warn' }
+      // 입력 조건을 충족한 짐도 상세 안내용 판정은 LIMITED로 남는다.
+      return bags.confirmWarnings.some(
+        (warning) => warning.itemId === item.id && warning.type === 'CARRIAGE_LIMITED',
+      )
+        ? { text: '조건이 있어요', tone: 'warn' }
+        : null
     case 'NEEDS_REVIEW':
       return { text: verdictText(verdict, item.location), tone: 'warn' }
     default:

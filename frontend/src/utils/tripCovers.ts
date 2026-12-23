@@ -25,3 +25,8 @@ export const tripCovers = [
 export function tripCover(id?: number | null) {
   return tripCovers.find((cover) => cover.id === id)
 }
+
+/** 기본 야경, 캠핑, 오로라, 관람차, 천문대는 하늘이 어두워 흰 글자를 쓴다. */
+export function isDarkTripCover(id?: number | null) {
+  return [0, 4, 8, 13, 20].includes(tripCover(id)?.id ?? 0)
+}

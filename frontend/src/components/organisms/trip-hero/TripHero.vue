@@ -4,7 +4,7 @@ import type { components } from '@/api/schema'
 import chevronRight from '@/assets/icons/chevron-right.svg'
 import artwork from '@/assets/trip-artwork.svg'
 import thumbnail from '@/assets/trip-thumbnail.svg'
-import { tripCover } from '@/utils/tripCovers'
+import { isDarkTripCover, tripCover } from '@/utils/tripCovers'
 import AppIcon from '@/components/atoms/app-icon/AppIcon.vue'
 import { todayInSeoul } from '@/utils/calendar'
 import { formatTripDates } from '@/utils/format'
@@ -12,7 +12,7 @@ import { formatTripDates } from '@/utils/format'
 type TripSummary = components['schemas']['TripSummary']
 
 /**
- * Figma TripHero. compact는 여행방 홈, square는 초대 미리보기(1122:6316)에 쓴다.
+ * compact는 내 여행, banner는 여행방 홈, square는 초대 미리보기(1122:6316)에 쓴다.
  * 배지는 출발 전 'D-n', 당일 'D-DAY', 종료일까지 '여행 중', 그 뒤에는 숨긴다(log 12/11 '여행 카드 D-day 배지').
  * 남은 날은 받은 `dDay`를 그대로 쓴다. 자정을 넘겨도 다시 불러오기 전까지는 배지가 그대로다.
  * 내 여행은 `badgeText`로 배지 글을 직접 정한다('2일차'·'종료', 1394:7190).
@@ -28,11 +28,12 @@ const {
   trip: Pick<TripSummary, 'coverId' | 'destination' | 'startDate' | 'endDate' | 'dDay'>
   memberCount?: number
   badgeText?: string
-  shape?: 'compact' | 'square'
+  shape?: 'compact' | 'square' | 'banner'
   chevron?: boolean
 }>()
 
 const cover = computed(() => tripCover(trip.coverId))
+const dark = computed(() => isDarkTripCover(trip.coverId))
 const dates = computed(() => formatTripDates(trip.startDate, trip.endDate))
 const badge = computed(() => {
   if (badgeText !== undefined) return badgeText
@@ -63,6 +64,45 @@ const badge = computed(() => {
         >
       </p>
     </div>
+  </div>
+  <div
+    v-else-if="shape === 'banner'"
+    class="relative isolate flex min-h-[clamp(12.5rem,47vw,14rem)] flex-col justify-end gap-1 overflow-hidden px-5 pt-16 pb-10"
+    :class="dark ? 'bg-brand-ink text-paper' : 'bg-brand-soft text-ink'"
+  >
+    <div class="absolute inset-0 -z-20">
+      <img
+        :src="`/trip-covers/wide/${cover?.id ?? 'default'}.webp`"
+        alt=""
+        class="size-full object-cover object-right-top"
+      />
+    </div>
+    <div
+      class="absolute inset-0 -z-10 bg-linear-to-tr"
+      :class="
+        dark ? 'from-ink/95 via-ink/40 to-transparent' : 'from-paper via-paper/50 to-transparent'
+      "
+    />
+    <div
+      class="absolute inset-x-0 top-0 -z-10 h-16 bg-linear-to-b to-transparent"
+      :class="dark ? 'from-ink/75' : 'from-paper/70'"
+    />
+    <div class="flex items-center gap-2">
+      <p class="min-w-0 text-26 font-bold wrap-anywhere">{{ trip.destination }} 여행</p>
+      <span
+        v-if="badge"
+        class="shrink-0 rounded-pill bg-brand-soft px-2.5 py-1 text-14 font-bold text-brand-ink"
+      >
+        {{ badge }}
+      </span>
+      <AppIcon v-if="chevron" :src="chevronRight" class="ml-auto size-5" />
+    </div>
+    <p class="text-14 tabular-nums">
+      <time :datetime="trip.startDate" class="font-medium">{{ dates }}</time
+      ><span v-if="memberCount !== undefined" class="whitespace-nowrap">
+        · {{ memberCount }}명</span
+      >
+    </p>
   </div>
   <div
     v-else

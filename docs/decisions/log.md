@@ -726,6 +726,7 @@ naneozim에서 정한 것을 날짜순으로 모은 곳이다. **제품·화면 
 |---|---|---|
 | 저장된 품목 비우기 (N05, #712) | 짐 수정 요청의 `catalogItemId`에 `null`을 받는다. `null`이면 고른 품목을 잊고 이름으로 다시 찾고, 보내지 않으면 지금 품목을 둔다. 화면은 저장된 품목을 [바꾸기] → '잘 모르겠어요'로 잊었을 때만 `null`을 보낸다. 직접 넣은 무게는 남기고 옛 품목의 예상 무게와 추가 조건은 비운다. 이유: 화면은 '확인 필요'인데 서버에는 옛 품목이 남아 잘못 고른 품목으로 계속 판정했다 | `backend/openapi.yaml` `UpdateItemRequest`, [api.md](../plan/api.md), [설계 5장](../plan/ai-packing.md#5-낯선-이름을-품목에-맞추는-흐름) |
 | 이름 매칭 끄기 (#733) | `CATALOG_SUGGESTIONS_ENABLED`를 없애고 `AI_TEXT_ENABLED=false` 하나로 끈다. 화면의 이름 분석(`item-analyses`)과 옛 API(`catalog-suggestions`)가 모델을 부르지 않고, 여행지 추천·직접 추가·확정은 그대로다. 이유: 옛 스위치는 화면이 더는 부르지 않는 옛 API만 껐다. 여행지 추천은 `AI_DESTINATION_ENABLED`로 이미 나뉘어 있다 | `CatalogSuggestions`, [backend/README.md](../../backend/README.md), [infra/README.md](../../infra/README.md), `infra/.env.example`, `infra/docker-compose.yml` |
+| 입력 조건을 충족한 짐의 목록 표시 (S19·S25) | 현재 위치에서 조건을 충족해 확인할 짐에서 빠지면 내 짐 줄의 '조건이 있어요'도 숨긴다. 상세 규정과 다른 경고는 유지한다. | [S19](../product/stories.md), [NT22a](../product/test-scenarios.md) |
 
 ## 기술 결정 (ADR)
 
