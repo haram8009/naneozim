@@ -9,7 +9,7 @@ import { server } from '@/mocks/server'
 import { createAppRouter } from '@/router'
 import { goToLogin } from '@/router/goToLogin'
 
-vi.mock('@/router/goToLogin', () => ({ goToLogin: vi.fn() }))
+vi.mock('@/router/goToLogin', () => ({ goToLogin: vi.fn<typeof goToLogin>() }))
 
 const get = '*/api/trips/:tripId/me/favorite-candidates'
 const post = '*/api/trips/:tripId/me/favorite-review'
@@ -27,7 +27,7 @@ const items = [item, { ...item, itemId: 2, name: '손수건', tripCount: 2, chec
 let w: VueWrapper
 afterEach(() => w?.unmount())
 async function open(pending = true, rows = items, manualAvailable = true) {
-  const loaded = vi.fn()
+  const loaded = vi.fn<() => void>()
   server.use(
     http.get(get, ({ request }) => {
       loaded()
@@ -204,7 +204,7 @@ it('저장 중 로그인이 풀리면 여행방 주소를 들고 로그인으로
 })
 
 it('모의 방이나 종료 전 여행은 추천과 직접 저장을 숨기고 완료 요청을 보내지 않는다', async () => {
-  const submitted = vi.fn()
+  const submitted = vi.fn<() => void>()
   server.use(
     http.post(post, () => {
       submitted()
