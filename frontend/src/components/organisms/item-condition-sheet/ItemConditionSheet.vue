@@ -5,6 +5,7 @@ import { Field, FieldHint, FieldInput, FieldLabel } from '@/components/molecules
 import { Segment, SegmentOption } from '@/components/molecules/segment'
 import { Sheet, SheetFooter, SheetTitle } from '@/components/molecules/sheet'
 import {
+  CONDITION_TITLES,
   conditionSteps,
   countFromInput,
   decimalFromInput,
@@ -30,12 +31,6 @@ const emit = defineEmits<{
   cancel: []
 }>()
 
-const TITLES = {
-  battery: '배터리 정보',
-  liquid: '액체류 정보',
-  tool: '공구 정보',
-  blade: '날붙이 정보',
-}
 const DECIMAL_ERROR = '0.01부터 999,999.99까지 소수 둘째 자리 이내로 적어 주세요.'
 const COUNT_ERROR = '1부터 2,147,483,647까지 정수로 적어 주세요.'
 const ML_ERROR = '1부터 100,000까지 정수로 적어 주세요.'
@@ -61,7 +56,7 @@ const index = ref(0)
 const step = computed(() => steps[index.value])
 const heading = computed(() => {
   if (!step.value) return ''
-  const title = TITLES[step.value]
+  const title = CONDITION_TITLES[step.value]
   return steps.length > 1 ? `${title} ${index.value + 1} / ${steps.length}` : title
 })
 const last = computed(() => index.value === steps.length - 1)
