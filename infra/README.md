@@ -439,16 +439,28 @@ DB_PASSWORD=
 KAKAO_CLIENT_ID=
 KAKAO_CLIENT_SECRET=
 KAKAO_ADMIN_KEY=
+SHEETS_ID=
+FEEDBACK_DISCORD_ENABLED=false
+FEEDBACK_DISCORD_WEBHOOK_URL=
 BACKEND_IMAGE=ghcr.io/haram8009/naneozim-backend:staging-0123456789abcdef0123456789abcdef01234567
 FRONTEND_IMAGE=ghcr.io/haram8009/naneozim-frontend:staging-0123456789abcdef0123456789abcdef01234567
 ```
 
 AI는 `OPENAI_API_KEY`를 넣으면 여행지 추천과 이름 매칭이 켜지고, 비우면 꺼진다. 운영과 다른 키여야 한다. 주소는 비우면 SSAFY GMS이고, OpenAI 직접 키면 `OPENAI_BASE_URL=https://api.openai.com/v1`을 함께 쓴다. 모델·단가·기능 플래그는 [`docker-compose.staging.yml`](docker-compose.staging.yml)에 있고 사진 분석은 꺼 둔다. 월 3만 원 상한은 검증 DB에서 따로 센다. 합성 데이터만 넣는다. 운영은 처리방침 공지 전까지 끈 채로 둔다.
 
-분석, Sheets, Discord는 검증에서 꺼 둔다. 빌드에 운영 키가 포함된 이미지는 사용하지 않는다. 연동 시험 전 검증 전용 분석 프로젝트, 별도 시트와 채널을 준비하고 허용 목록과 대조 검사를 추가한다. 운영 웹후크와 Actions 비밀값을 재사용하지 않는다.
+분석은 검증 전용 프로젝트의 `POSTHOG_KEY`만 쓴다. 빌드에 운영 키가 포함된 이미지는 사용하지 않는다.
+
+### 베타 의견 전송 대상 (#350)
+
+운영은 `$prod/.env`, 검증은 `$stage/.env.staging`에서 설정한다. 먼저 양쪽의 기본 Compose 파일을 갱신한다. 새 이름이 검증 설정에 있는데 Compose가 백엔드에 전달하지 않으면 검사를 중단한다.
+
+- `SHEETS_ID`에는 검증용 스프레드시트의 ID만 넣는다. 운영 파일의 다른 탭도 같은 ID이므로 거부한다. 이 값만으로 토큰이 발급되거나 전송이 시작되지는 않는다.
+- Discord는 별도 검증 채널에서 의견 전용 웹후크를 만든다. 배포 알림용 웹후크나 Actions 비밀값은 재사용하지 않는다. 주소는 `https://discord.com/api/webhooks/<번호>/<토큰>` 형식이다. 처음에는 주소만 넣고 `FEEDBACK_DISCORD_ENABLED=false`로 검사한다. 검증용 합성 DB와 알림 기능이 포함된 이미지를 확인한 뒤에만 `true`로 바꾼다.
+- `check`와 `up`은 검증 웹후크가 있으면 [Discord의 웹후크 조회 API](https://docs.discord.com/developers/resources/webhook#get-webhook-with-token)로 채널 ID를 확인한다. 운영 의견 웹후크가 설정돼 있으면 함께 조회한다. 알림을 꺼도 같은 웹후크·채널은 거부한다. 조회가 실패하면 실행하지 않는다. 주소에 토큰이 있으므로 원본 URL과 Compose 출력은 공유하지 않는다.
+- 채널을 옮기거나 운영 전송 대상을 바꿀 때는 검증 서버를 먼저 내리고 두 환경의 설정을 갱신한 뒤 다시 검사한다. 검사는 실행 시점의 설정을 비교한다. 실데이터는 처리방침 고지와 삭제 검증 전까지 전송하지 않는다.
 
 ```sh
-python3 infra/deploy/staging.py check "$prod" "$stage"  # 실제 Compose 설정만 비교
+python3 infra/deploy/staging.py check "$prod" "$stage"  # Compose 대조와 웹후크 조회만 수행
 python3 infra/deploy/staging.py up "$prod" "$stage"     # 재검사 후 검증 프로젝트만 실행
 # 아래 현장 확인이 끝나면 검증 컨테이너와 네트워크만 내린다. DB 볼륨은 유지한다.
 python3 infra/deploy/staging.py down "$prod" "$stage"
