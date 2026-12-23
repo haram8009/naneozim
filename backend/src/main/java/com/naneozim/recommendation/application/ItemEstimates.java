@@ -3,10 +3,12 @@ package com.naneozim.recommendation.application;
 import com.naneozim.common.error.ApiException;
 import com.naneozim.common.security.LoginAccounts;
 import com.naneozim.member.application.AiPreferences;
+import com.naneozim.member.application.TextSharingDeclined;
 import com.naneozim.recommendation.application.ItemEstimateAnswer.Row;
 import com.naneozim.recommendation.application.ModelResult.Failure;
 import com.naneozim.recommendation.application.ModelResult.Success;
 import com.naneozim.recommendation.application.RecentEstimates.Key;
+import com.naneozim.recommendation.infra.ModelFailure;
 import com.naneozim.reference.application.Catalog;
 import com.naneozim.reference.application.CatalogEntry;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -24,6 +26,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.event.TransactionalEventListener;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
@@ -40,6 +43,12 @@ class ItemEstimates {
   /** 이보다 무거운 답은 틀린 것으로 본다. 수하물 허용량의 상한(api.md)과 같다. */
   static final int MAX_WEIGHT_G = 100_000;
 
+  /**
+   * 한 계정이 다른 요청의 결과를 동시에 기다릴 수 있는 요청 수. 기다리는 요청은 서버 스레드를 최대 15초 잡는데 분당 횟수에 들지 않아 따로 막는다. AI를 부르는
+   * 요청의 분당 상한(5)과 맞췄다.
+   */
+  static final int MAX_WAITING = 5;
+
   private final Catalog catalog;
   private final AiPreferences preferences;
   private final RecentEstimates recent;
@@ -49,6 +58,7 @@ class ItemEstimates {
   private final MeterRegistry meters;
   private final ConcurrentMap<Key, CompletableFuture<ItemEstimate>> running =
       new ConcurrentHashMap<>();
+  private final ConcurrentMap<Long, Integer> waiting = new ConcurrentHashMap<>();
 
   ItemEstimates(
       Catalog catalog,
@@ -79,11 +89,13 @@ class ItemEstimates {
     long deadline = System.nanoTime() + attempt.timeout().toNanos();
     List<CatalogEntry> entries = catalog.entries();
     int version = CatalogPrompt.catalogVersion(entries);
+    boolean allowed = allows(userId);
     Map<Key, String> missing = new LinkedHashMap<>();
     names.forEach(
         (nameKey, name) -> {
           Key key = new Key(userId, nameKey, version);
-          if (!reuse(key, found)) {
+          // 거절한 뒤에는 이미 받은 결과도 쓰지 않는다
+          if (!allowed || !reuse(key, found)) {
             missing.put(key, name);
           }
         });
@@ -92,10 +104,10 @@ class ItemEstimates {
     }
     // 꺼져 있으면 동의를 물어도 소용없으므로 먼저 본다
     if (!model.isEnabled(attempt)) {
-      return fill(found, missing.keySet(), ItemAnalysisStatus.OFF);
+      return fill(found, missing.keySet(), ModelFailure.OFF);
     }
-    if (!Boolean.TRUE.equals(preferences.get(userId).textEnabled())) {
-      return fill(found, missing.keySet(), ItemAnalysisStatus.CONSENT_REQUIRED);
+    if (!allowed) {
+      return fill(found, missing.keySet(), ModelFailure.DECLINED);
     }
 
     Map<Key, CompletableFuture<ItemEstimate>> mine = new LinkedHashMap<>();
@@ -121,11 +133,54 @@ class ItemEstimates {
           (key, own) -> {
             running.remove(key, own);
             own.complete(
-                found.getOrDefault(key.nameKey(), ItemEstimate.empty(ItemAnalysisStatus.FAILED)));
+                found.getOrDefault(key.nameKey(), ItemEstimate.unavailable(ModelFailure.OTHER)));
           });
     }
-    others.forEach((key, other) -> found.put(key.nameKey(), await(other, deadline)));
+    if (!others.isEmpty()) {
+      join(userId, others, found, deadline);
+    }
     return found;
+  }
+
+  private boolean allows(long userId) {
+    return Boolean.TRUE.equals(preferences.get(userId).textEnabled());
+  }
+
+  /** 다른 요청의 결과를 받는다. 계정의 기다리는 자리가 없으면 이미 끝난 결과만 받고 나머지는 바로 FAILED다. */
+  private void join(
+      long userId,
+      Map<Key, CompletableFuture<ItemEstimate>> others,
+      Map<String, ItemEstimate> found,
+      long deadline) {
+    if (!enter(userId)) {
+      others.forEach(
+          (key, other) ->
+              found.put(
+                  key.nameKey(),
+                  other.getNow(ItemEstimate.unavailable(ModelFailure.RATE_LIMITED))));
+      return;
+    }
+    try {
+      others.forEach((key, other) -> found.put(key.nameKey(), await(other, deadline)));
+    } finally {
+      leave(userId);
+    }
+  }
+
+  private boolean enter(long userId) {
+    boolean[] entered = {false};
+    waiting.compute(
+        userId,
+        (id, count) -> {
+          int now = count == null ? 0 : count;
+          entered[0] = now < MAX_WAITING;
+          return entered[0] ? Integer.valueOf(now + 1) : count;
+        });
+    return entered[0];
+  }
+
+  private void leave(long userId) {
+    waiting.computeIfPresent(userId, (id, count) -> count == 1 ? null : count - 1);
   }
 
   private boolean reuse(Key key, Map<String, ItemEstimate> found) {
@@ -151,14 +206,7 @@ class ItemEstimates {
             ItemEstimateAnswer.class,
             attempt);
     if (answer instanceof Failure<ItemEstimateAnswer> failure) {
-      ItemAnalysisStatus status =
-          switch (failure.reason()) {
-            case OFF, BUDGET -> ItemAnalysisStatus.OFF;
-            case DECLINED -> ItemAnalysisStatus.CONSENT_REQUIRED;
-            case DAILY_LIMIT -> ItemAnalysisStatus.LIMITED;
-            default -> ItemAnalysisStatus.FAILED;
-          };
-      return fill(new HashMap<>(), keys, status);
+      return fill(new HashMap<>(), keys, failure.reason());
     }
     List<Row> rows = ((Success<ItemEstimateAnswer>) answer).value().rows();
     Set<Long> known = entries.stream().map(CatalogEntry::id).collect(Collectors.toSet());
@@ -178,8 +226,8 @@ class ItemEstimates {
   }
 
   /**
-   * 답을 기다리는 사이 탈퇴했으면 저장하지 않는다. 계정을 잠근 채 저장하므로 탈퇴가 먼저면 계정이 없고, 저장이 먼저면 탈퇴가 커밋한 뒤 {@link #forget}이
-   * 지운다.
+   * 답을 기다리는 사이 탈퇴했거나 전송을 거절했으면 저장하지 않는다. 계정을 잠근 채 다시 보고 저장하므로, 탈퇴나 거절이 먼저면 여기서 걸리고 저장이 먼저면 그쪽이 커밋한
+   * 뒤 {@link #forget}이 지운다.
    */
   private void save(long userId, Map<Key, ItemEstimate> estimates) {
     if (estimates.isEmpty()) {
@@ -189,11 +237,19 @@ class ItemEstimates {
       tx.executeWithoutResult(
           status -> {
             accounts.lock(userId);
-            estimates.forEach(recent::save);
+            if (allows(userId)) {
+              estimates.forEach(recent::save);
+            }
           });
     } catch (ApiException e) {
       // 계정이 없다. 이 요청은 뒤의 멤버 확인에서 404가 된다
     }
+  }
+
+  /** 텍스트 전송을 거절하면 커밋한 뒤에 지운다. */
+  @TransactionalEventListener
+  void onDeclined(TextSharingDeclined event) {
+    forget(event.userId());
   }
 
   /** 탈퇴를 커밋한 뒤 부른다. */
@@ -208,7 +264,7 @@ class ItemEstimates {
             ? List.of()
             : rows.stream().filter(Objects::nonNull).filter(row -> eq(row.no(), no)).toList();
     if (answers.size() != 1 || answers.getFirst().ids() == null) {
-      return ItemEstimate.empty(ItemAnalysisStatus.FAILED);
+      return ItemEstimate.unavailable(ModelFailure.PARSE_ERROR);
     }
     Row answer = answers.getFirst();
     List<Long> ids =
@@ -233,15 +289,17 @@ class ItemEstimates {
       return other.get(Math.max(0, deadline - System.nanoTime()), TimeUnit.NANOSECONDS);
     } catch (InterruptedException e) {
       Thread.currentThread().interrupt();
-    } catch (ExecutionException | TimeoutException e) {
+    } catch (TimeoutException e) {
+      return ItemEstimate.unavailable(ModelFailure.TIMEOUT);
+    } catch (ExecutionException e) {
       // 아래에서 FAILED로 준다
     }
-    return ItemEstimate.empty(ItemAnalysisStatus.FAILED);
+    return ItemEstimate.unavailable(ModelFailure.OTHER);
   }
 
   private static Map<String, ItemEstimate> fill(
-      Map<String, ItemEstimate> found, Iterable<Key> keys, ItemAnalysisStatus status) {
-    keys.forEach(key -> found.put(key.nameKey(), ItemEstimate.empty(status)));
+      Map<String, ItemEstimate> found, Iterable<Key> keys, ModelFailure failure) {
+    keys.forEach(key -> found.put(key.nameKey(), ItemEstimate.unavailable(failure)));
     return found;
   }
 }

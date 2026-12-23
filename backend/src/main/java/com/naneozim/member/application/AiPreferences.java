@@ -5,6 +5,7 @@ import com.naneozim.common.error.ErrorCode;
 import com.naneozim.common.security.LoginAccounts;
 import com.naneozim.member.api.AiPreferencesResponse;
 import com.naneozim.member.api.AiPreferencesResponse.NoticeVersion;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -14,8 +15,10 @@ public class AiPreferences {
   private static final NoticeVersion CURRENT = new NoticeVersion(1, 1);
   private final JdbcClient jdbc;
   private final LoginAccounts accounts;
+  private final ApplicationEventPublisher events;
 
-  AiPreferences(JdbcClient jdbc, LoginAccounts accounts) {
+  AiPreferences(JdbcClient jdbc, LoginAccounts accounts, ApplicationEventPublisher events) {
+    this.events = events;
     this.jdbc = jdbc;
     this.accounts = accounts;
   }
@@ -46,6 +49,9 @@ public class AiPreferences {
             .params(userId, channel, enabled, version)
             .update();
     if (changed == 0) throw ApiException.of(ErrorCode.INVALID_INPUT);
+    if ("TEXT".equals(channel) && !enabled) {
+      events.publishEvent(new TextSharingDeclined(userId));
+    }
     return read(userId);
   }
 

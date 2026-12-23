@@ -1,6 +1,8 @@
 package com.naneozim.recommendation.api;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.naneozim.carriage.api.CarriageByLocation;
+import com.naneozim.recommendation.application.AiUnavailableReason;
 import com.naneozim.recommendation.application.ItemAnalyses;
 import com.naneozim.recommendation.application.ItemAnalysisStatus;
 import com.naneozim.recommendation.application.WeightSource;
@@ -16,7 +18,8 @@ record ItemAnalysis(
     Integer unitWeightG,
     WeightSource weightSource,
     boolean keepsDetail,
-    CarriageByLocation availability) {
+    CarriageByLocation availability,
+    @JsonInclude(JsonInclude.Include.NON_NULL) AiUnavailableReason unavailableReason) {
 
   static ItemAnalysis from(ItemAnalyses.Result result) {
     CatalogMatch match = result.match();
@@ -28,6 +31,7 @@ record ItemAnalysis(
         result.unitWeightG(),
         result.weightSource(),
         result.keepsDetail(),
-        CarriageByLocation.of(result.availability()));
+        CarriageByLocation.of(result.availability()),
+        result.unavailableReason());
   }
 }

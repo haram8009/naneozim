@@ -25,6 +25,8 @@ import jakarta.servlet.http.Cookie;
 import java.sql.Connection;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
@@ -269,7 +271,10 @@ class ItemAnalysisApiTest {
 
     analyze(haram, row("a", "보조배터리", 1), row("b", "가상짐", 1))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.rows[*].status", contains("MATCHED", "FAILED")));
+        .andExpect(jsonPath("$.rows[*].status", contains("MATCHED", "FAILED")))
+        .andExpect(
+            jsonPath("$.rows[1].unavailableReason")
+                .value(failure == ModelFailure.TIMEOUT ? "TIMEOUT" : "ERROR"));
     assertThat(fake.calls()).as("자동으로 다시 시도하지 않는다").hasSize(1);
   }
 
@@ -319,17 +324,37 @@ class ItemAnalysisApiTest {
   }
 
   @Test
+  void 거절하면_최근_결과도_쓰지_않고_다시_허용하면_새로_보낸다() throws Exception {
+    respond(answer(1, "180", powerBank));
+    analyze(haram, row("a", "배터리", 1)).andExpect(jsonPath("$.rows[0].status").value("READY"));
+
+    consent(haram, false);
+    analyze(haram, row("a", "배터리", 1), row("b", "상의", 1))
+        .andExpect(jsonPath("$.rows[*].status", contains("CONSENT_REQUIRED", "MATCHED")))
+        .andExpect(jsonPath("$.rows[0].unavailableReason").value("DECLINED"))
+        .andExpect(jsonPath("$.rows[1].unavailableReason").doesNotExist());
+    assertThat(fake.calls()).hasSize(1);
+
+    consent(haram, true);
+    analyze(haram, row("a", "배터리", 1)).andExpect(jsonPath("$.rows[0].status").value("READY"));
+    assertThat(fake.calls()).hasSize(2);
+  }
+
+  @Test
   void AI를_꺼_뒀거나_월_한도에_닿으면_보내지_않고_OFF다() throws Exception {
     fake.setEnabled(false);
     consent(haram, false);
-    analyze(haram, row("a", "가상짐", 1)).andExpect(jsonPath("$.rows[0].status").value("OFF"));
+    analyze(haram, row("a", "가상짐", 1))
+        .andExpect(jsonPath("$.rows[0].status").value("OFF"))
+        .andExpect(jsonPath("$.rows[0].unavailableReason").value("DISABLED"));
 
     fake.setEnabled(true);
     consent(haram, true);
     jdbc.update(
         "insert into ai_month values(date_trunc('month', now() at time zone 'Asia/Seoul'), 30000)");
     analyze(haram, row("a", "가상짐", 1), row("b", "상의", 1))
-        .andExpect(jsonPath("$.rows[*].status", contains("OFF", "MATCHED")));
+        .andExpect(jsonPath("$.rows[*].status", contains("OFF", "MATCHED")))
+        .andExpect(jsonPath("$.rows[0].unavailableReason").value("BUDGET"));
     assertThat(fake.calls()).isEmpty();
     create(haram, "가상짐").andExpect(status().isCreated());
   }
@@ -342,7 +367,9 @@ class ItemAnalysisApiTest {
 
     analyze(haram, row("a", "가상짐", 1), row("b", "배터리", 1), row("c", "상의", 1))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.rows[*].status", contains("LIMITED", "READY", "MATCHED")));
+        .andExpect(jsonPath("$.rows[*].status", contains("LIMITED", "READY", "MATCHED")))
+        .andExpect(jsonPath("$.rows[0].unavailableReason").value("DAILY_LIMIT"))
+        .andExpect(jsonPath("$.rows[1].unavailableReason").doesNotExist());
 
     assertThat(fake.calls()).hasSize(1);
     assertThat(dailyCalls()).isEqualTo(30);
@@ -374,6 +401,32 @@ class ItemAnalysisApiTest {
         .doesNotContain("010")
         .doesNotContain("5678");
     assertThat(output.getAll()).doesNotContain("비밀팩").doesNotContain("4321");
+  }
+
+  @Test
+  void 용량만_다른_이름은_수치까지_보내_따로_분석한다() throws Exception {
+    respond(answer(1, "180", powerBank), answer(2, "360", powerBank));
+
+    analyze(haram, row("a", "배터리 10000mAh", 1), row("b", "배터리 20000mAh", 1))
+        .andExpect(jsonPath("$.rows[*].status", contains("READY", "READY")))
+        .andExpect(jsonPath("$.rows[*].unitWeightG", contains(180, 360)));
+    analyze(haram, row("a", "배터리 20000 mAh", 1))
+        .andExpect(jsonPath("$.rows[0].unitWeightG").value(360));
+
+    assertThat(fake.calls()).hasSize(1);
+    assertThat(fake.calls().getFirst().request().input())
+        .contains("1) 배터리 10000mAh")
+        .contains("2) 배터리 20000mAh");
+  }
+
+  @Test
+  void 용량과_전화번호가_함께_있으면_전화번호만_지운다() throws Exception {
+    respond(answer(1, "180", powerBank));
+
+    analyze(haram, row("a", "10000mAh 01012345678", 1))
+        .andExpect(jsonPath("$.rows[0].status").value("READY"));
+
+    assertThat(fake.calls().getFirst().request().input().lines()).contains("1) 10000mAh");
   }
 
   @Test
@@ -452,6 +505,70 @@ class ItemAnalysisApiTest {
             json ->
                 assertThat(JsonPath.<List<String>>read(json, "$.rows[*].status"))
                     .containsExactly("FAILED", "MATCHED"));
+  }
+
+  private record Timed(String status, Duration took) {}
+
+  private Callable<Timed> timed(Cookie session, String name) {
+    return () -> {
+      long start = System.nanoTime();
+      String json = body(analyze(session, row("a", name, 1)));
+      return new Timed(
+          JsonPath.read(json, "$.rows[0].status"), Duration.ofNanos(System.nanoTime() - start));
+    };
+  }
+
+  @Test
+  void 한_계정이_같은_이름을_많이_보내면_다섯까지만_기다리고_나머지는_바로_FAILED다() throws Exception {
+    respond(answer(1, "300", powerBank));
+    long kakao = KAKAO.incrementAndGet();
+    fixtures.member(trip, fixtures.user(kakao), "민지", Instant.now());
+    Cookie minji = Sessions.login(mvc, kakao);
+    consent(minji, true);
+    fake.holdUntilCalls(3); // 계정마다 한 번씩만 불러 둘 다 5초 뒤에 답한다
+    List<Callable<Timed>> requests = new ArrayList<>();
+    requests.addAll(Collections.nCopies(8, timed(haram, "가상짐")));
+    requests.addAll(Collections.nCopies(5, timed(minji, "가상짐")));
+
+    List<Timed> results = Concurrent.atOnce(requests);
+
+    List<Timed> mine = results.subList(0, 8);
+    assertThat(mine).filteredOn(r -> r.status().equals("READY")).as("부른 하나와 기다린 다섯").hasSize(6);
+    assertThat(mine)
+        .filteredOn(r -> r.status().equals("FAILED"))
+        .hasSize(2)
+        .allSatisfy(r -> assertThat(r.took()).isLessThan(Duration.ofSeconds(3)));
+    assertThat(results.subList(8, 13)).as("다른 계정").allMatch(r -> r.status().equals("READY"));
+    assertThat(fake.calls()).hasSize(2);
+  }
+
+  /** 앞의 분석이 실패하거나 기다리던 요청이 제한 시간을 넘겨도 자리가 돌아와야 한다. */
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void 기다리던_요청이_실패로_끝나도_다음에_다시_기다릴_수_있다(boolean waitersTimeOut) throws Exception {
+    fake.failWith(ModelFailure.TIMEOUT);
+    fake.holdUntilCalls(2);
+    if (waitersTimeOut) {
+      fake.respondBy(
+          request -> {
+            try {
+              Thread.sleep(2_500); // 앞의 5초와 더해 한 줄의 6초를 넘긴다
+            } catch (InterruptedException e) {
+              Thread.currentThread().interrupt();
+            }
+            return "모양이 틀린 답";
+          });
+    }
+    assertThat(Concurrent.atOnce(Collections.nCopies(6, timed(haram, "가상짐"))))
+        .allMatch(r -> r.status().equals("FAILED"));
+    assertThat(fake.calls()).hasSize(1);
+
+    fake.reset();
+    respond(answer(1, "300", powerBank));
+    fake.holdUntilCalls(2);
+    assertThat(Concurrent.atOnce(Collections.nCopies(6, timed(haram, "가상짐"))))
+        .allMatch(r -> r.status().equals("READY"));
+    assertThat(fake.calls()).hasSize(1);
   }
 
   // 반입 판정

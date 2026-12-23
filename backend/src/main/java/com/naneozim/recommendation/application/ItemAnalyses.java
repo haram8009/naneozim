@@ -31,7 +31,10 @@ public class ItemAnalyses {
   /** 화면이 적은 한 줄. excludeItemId는 고치는 중인 짐이 없으면 null. */
   public record Line(String clientRowId, String name, int quantity, Long excludeItemId) {}
 
-  /** 한 줄의 결과. match는 MATCHED일 때만, availability는 항공편 없음이면 null. */
+  /**
+   * 한 줄의 결과. match는 MATCHED일 때만, availability는 항공편 없음이면 null, unavailableReason은 AI 결과를 주지 못했을 때만
+   * 있다.
+   */
   public record Result(
       String clientRowId,
       ItemAnalysisStatus status,
@@ -40,7 +43,8 @@ public class ItemAnalyses {
       Integer unitWeightG,
       WeightSource weightSource,
       boolean keepsDetail,
-      Map<ItemLocation, Verdict> availability) {}
+      Map<ItemLocation, Verdict> availability,
+      AiUnavailableReason unavailableReason) {}
 
   /** 한 줄의 이름. key는 사전과 맞출 정규화한 이름, scrubbed는 민감정보를 지운 이름, scrubbedKey는 그것을 정규화한 것. */
   private record Name(String text, String key, String scrubbed, String scrubbedKey) {
@@ -51,7 +55,7 @@ public class ItemAnalyses {
       if (text.indexOf('\0') >= 0) {
         throw ApiException.of(ErrorCode.INVALID_INPUT);
       }
-      String scrubbed = NameScrubber.scrub(text);
+      String scrubbed = NameScrubber.scrubKeepingMeasures(text);
       return new Name(
           text, CatalogNames.normalize(text), scrubbed, CatalogNames.normalize(scrubbed));
     }
@@ -115,8 +119,7 @@ public class ItemAnalyses {
               lines.get(i).clientRowId(),
               name,
               matches.get(name.key()),
-              estimated.getOrDefault(
-                  name.scrubbedKey(), ItemEstimate.empty(ItemAnalysisStatus.NONE)),
+              estimated.getOrDefault(name.scrubbedKey(), ItemEstimate.of(List.of(), null)),
               candidates,
               verdicts == null ? null : verdicts.get(i));
       meters.counter(ANALYSES, "status", result.status().name()).increment();
@@ -147,7 +150,8 @@ public class ItemAnalyses {
           match.defaultWeightG(),
           WeightSource.CATALOG,
           keepsDetail,
-          availability);
+          availability,
+          null);
     }
     return new Result(
         clientRowId,
@@ -157,6 +161,7 @@ public class ItemAnalyses {
         estimate.unitWeightG(),
         estimate.unitWeightG() == null ? WeightSource.UNKNOWN : WeightSource.AI,
         keepsDetail,
-        availability);
+        availability,
+        estimate.unavailableReason());
   }
 }
