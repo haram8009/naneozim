@@ -2,6 +2,7 @@ package com.naneozim.carriage.application;
 
 import com.naneozim.baggage.application.BaggageService;
 import com.naneozim.baggage.domain.BaggageValues;
+import com.naneozim.carriage.application.CarriageCheck.BagVerdicts;
 import com.naneozim.carriage.application.PackedWeights.BagTotals;
 import com.naneozim.item.application.MyItems;
 import com.naneozim.item.application.OwnItem;
@@ -81,8 +82,7 @@ public class MyBagCheck {
     long me = membership.requireMemberId(tripId, userId);
     BaggageValues values = baggage.find(me).orElse(null);
     boolean noFlight = values != null && values.noFlight();
-    Map<Long, Map<ItemLocation, Verdict>> verdicts =
-        noFlight ? null : carriage.judge(tripId, items);
+    BagVerdicts verdicts = noFlight ? null : carriage.judge(tripId, items);
     Bag bag = bag(values, weights.byMember(tripId).getOrDefault(me, new BagTotals(0, 0)));
     List<Issue> blockers = blockers(items, values);
     List<Issue> warnings = new ArrayList<>();
@@ -98,7 +98,15 @@ public class MyBagCheck {
                         : null)
             .list()
             .getFirst();
-    return new Result(items, values, verdicts, bag, blockers, warnings, version, confirmedAt);
+    return new Result(
+        items,
+        values,
+        verdicts == null ? null : verdicts.byItem(),
+        bag,
+        blockers,
+        warnings,
+        version,
+        confirmedAt);
   }
 
   /** 위탁 허용량이 0이면 가방 무게를 기내에, 아니면 위탁에 더한다(S18). 짐 합계는 PackedWeights, 넘치면 int 최댓값에서 자른다. */
@@ -146,7 +154,7 @@ public class MyBagCheck {
       long me,
       String route,
       List<OwnItem> items,
-      Map<Long, Map<ItemLocation, Verdict>> verdicts,
+      BagVerdicts verdicts,
       Bag bag,
       List<Issue> blockers,
       List<Issue> warnings) {
@@ -157,7 +165,7 @@ public class MyBagCheck {
         continue;
       }
       long id = o.item().getId();
-      Verdict verdict = verdicts.get(id).get(location);
+      Verdict verdict = verdicts.byItem().get(id).get(location);
       if (verdict.result() == CarriageResult.FORBIDDEN) {
         blockers.add(new Issue(IssueType.CARRIAGE_FORBIDDEN, id));
       } else if (verdict.reasons().stream()
@@ -168,8 +176,8 @@ public class MyBagCheck {
                     default -> false;
                   })) {
         blockers.add(new Issue(IssueType.CARRIAGE_LIMITED, id));
-      } else if (verdict.result() == CarriageResult.LIMITED
-          || verdict.result() == CarriageResult.NEEDS_REVIEW) {
+      } else if (verdict.result() == CarriageResult.NEEDS_REVIEW
+          || (verdict.result() == CarriageResult.LIMITED && !verdicts.satisfied().contains(id))) {
         warnings.add(
             new Issue(
                 verdict.result() == CarriageResult.LIMITED

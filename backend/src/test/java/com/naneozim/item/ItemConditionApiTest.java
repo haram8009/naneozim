@@ -134,31 +134,27 @@ class ItemConditionApiTest {
   }
 
   @Test
+  @DisplayName("NT22a 용량을 비운 기내 보조배터리에 50Wh를 입력하면 경고 확인 없이 확정한다")
   void 용량을_모르는_보조배터리는_확정을_막고_입력하면_확정된다() throws Exception {
     fly(haram);
     long id = created(item("PERSONAL", "보조배터리", ",\"weightG\":200,\"location\":\"CABIN\""));
-    confirm("")
+    confirm()
         .andExpect(status().isConflict())
         .andExpect(jsonPath("$.latest[0].itemId").value(id));
 
-    edit(id, 0, "\"conditions\":{\"batteryWh\":37}").andExpect(jsonPath("$.findings").isEmpty());
-    String version =
-        JsonPath.read(
-            mvc.perform(get("/trips/{t}/me/items", publicId(trip)).cookie(haram))
-                .andReturn()
-                .getResponse()
-                .getContentAsString(),
-            "$.warningVersion");
-    confirm(version).andExpect(status().isOk());
+    edit(id, 0, "\"conditions\":{\"batteryWh\":50}").andExpect(jsonPath("$.findings").isEmpty());
+    mvc.perform(get("/trips/{t}/me/items", publicId(trip)).cookie(haram))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.items[0].carriage.CABIN.result").value("LIMITED"))
+        .andExpect(jsonPath("$.items[0].carriage.CABIN.note").isNotEmpty())
+        .andExpect(jsonPath("$.confirmBlockers").isEmpty())
+        .andExpect(jsonPath("$.confirmWarnings").isEmpty());
+    confirm().andExpect(status().isOk());
   }
 
-  private ResultActions confirm(String warningVersion) throws Exception {
+  private ResultActions confirm() throws Exception {
     return mvc.perform(
-        post("/trips/{t}/me/confirmation", publicId(trip))
-            .cookie(haram)
-            .with(csrf())
-            .contentType(MediaType.APPLICATION_JSON)
-            .content("{\"warningVersion\":\"" + warningVersion + "\"}"));
+        post("/trips/{t}/me/confirmation", publicId(trip)).cookie(haram).with(csrf()));
   }
 
   @ParameterizedTest

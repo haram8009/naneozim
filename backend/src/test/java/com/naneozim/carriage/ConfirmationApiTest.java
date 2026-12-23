@@ -69,14 +69,14 @@ class ConfirmationApiTest {
   @org.springframework.transaction.annotation.Transactional
   void 규칙이_달라지면_공유_화면의_확정도_풀린다() throws Exception {
     baggage("{\"noFlight\":false,\"cabinAllowanceG\":7000,\"checkedAllowanceG\":15000}");
-    long battery = item("보조배터리", 1, 200, "CABIN");
+    long cigarette = item("전자담배", 1, 200, "CABIN");
     approve().andExpect(status().isOk());
     refresh.refresh();
     String sql = "select confirmed_at is not null from member where id=?";
     assertThat(jdbc.queryForObject(sql, Boolean.class, me)).isTrue();
     jdbc.update(
         "update carriage_rule set note='변경된 안내' where location='CABIN' and catalog_item_id=(select catalog_item_id from item where id=?)",
-        battery);
+        cigarette);
     refresh.refresh();
     assertThat(jdbc.queryForObject(sql, Boolean.class, me)).isFalse();
   }

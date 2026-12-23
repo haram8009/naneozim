@@ -244,6 +244,7 @@ class CarriageConsistencyTest {
         }
         assertThat(verdicts).hasSizeGreaterThan(100);
 
+        Set<Long> withInputs = new LinkedHashSet<>();
         for (int i = 0; i < rows.size(); i++) {
           // 한 줄씩 보낸다. 고치는 중인 짐을 빼고 다시 더하므로 저장한 목록과 합계가 같다
           JsonNode checked =
@@ -251,6 +252,9 @@ class CarriageConsistencyTest {
                   .get("rows")
                   .get(0);
           long id = checked.get("clientRowId").asLong();
+          if (!checked.get("conditionFields").isEmpty()) {
+            withInputs.add(id);
+          }
           assertThat(checked.get("carriage"))
               .as(items.get(id).get("name") + " " + location + " " + conditions)
               .isEqualTo(verdicts.get(id));
@@ -266,6 +270,8 @@ class CarriageConsistencyTest {
               String result = here.get("result").asString();
               if (codes(here).stream().anyMatch(BLOCKING::contains)) {
                 blocked.add(id);
+              } else if (result.equals("LIMITED") && withInputs.contains(id)) {
+                assertThat(codes(here)).isEmpty();
               } else if (result.equals("LIMITED") || result.equals("NEEDS_REVIEW")) {
                 warned.add(id);
               } else {
@@ -333,6 +339,12 @@ class CarriageConsistencyTest {
         "칼 | 1 | CHECKED | | 201 | 200 | 200 | ",
         "상의 | 1 | CHECKED | | 201 | 200 | 200 | ",
         "전자담배 | 1 | CABIN | | 201 | 409 | 200 | CARRIAGE_LIMITED",
+        "보조배터리 | 1 | CABIN | {\"batteryWh\":50} | 201 | 200 | 200 | ",
+        "보조배터리 | 2 | ON_BODY | {\"batteryWh\":100} | 201 | 200 | 200 | ",
+        "보조배터리 | 3 | CABIN | {\"batteryWh\":50} | 201 | 409 | 409 | CARRIAGE_FORBIDDEN",
+        "보조배터리 | 1 | CABIN | {\"batteryWh\":120} | 201 | 409 | 200 | CARRIAGE_NEEDS_REVIEW",
+        "가위 | 1 | CABIN | {\"bladeLengthCm\":6} | 201 | 200 | 200 | ",
+        "샴푸 | 1 | CABIN | {\"containerMl\":100} | 201 | 200 | 200 | ",
         "할머니 부적 | 1 | CHECKED | | 201 | 409 | 200 | CARRIAGE_NEEDS_REVIEW",
         "랜턴 | 1 | CHECKED | | 201 | 409 | 200 | CARRIAGE_NEEDS_REVIEW",
         "샴푸 | 1 | CABIN | | 201 | 409 | 409 | CARRIAGE_LIMITED",
