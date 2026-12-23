@@ -31,7 +31,13 @@ export function useItemConditions(
   tripId: Ref<string>,
   preview: Readonly<Ref<Schemas['CarriagePreviewResponse'] | null>>,
   previewFresh: Readonly<Ref<boolean>>,
-  query: () => { name: string; catalogItemId?: number; quantity: number; excludeItemId?: number },
+  query: () => {
+    name: string
+    catalogItemId?: number
+    quantity: number
+    excludeItemId?: number
+    caution?: boolean
+  },
 ) {
   const handleError = useTripErrorHandler()
   /** 짐 수정이 불러온 짐 */
@@ -60,7 +66,11 @@ export function useItemConditions(
   const needed = computed(() => {
     const carriage = preview.value?.carriage
     if (!carriage) return false
-    return conditions.value !== null || LOCATIONS.some((location) => needsInfo(carriage[location]))
+    return (
+      !!query().caution ||
+      conditions.value !== null ||
+      LOCATIONS.some((location) => needsInfo(carriage[location]))
+    )
   })
   const row = computed<Schemas['ItemValidationRow']>(() => {
     const { catalogItemId, quantity, excludeItemId } = query()

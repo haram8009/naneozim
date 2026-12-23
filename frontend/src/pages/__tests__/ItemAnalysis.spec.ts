@@ -138,6 +138,61 @@ function capturePatch() {
 }
 
 describe('짐 추가 · 이름 자동 분석', () => {
+  it('후보 없이 배터리를 입력해도 위탁 금지와 용량을 묻고 원문과 품목을 함께 저장한다', async () => {
+    always({
+      candidates: [],
+      cautionItem: { catalogItemId: 2301, name: '보조배터리', unitWeightG: 200 },
+      availability: mockCarriagePreview('보조배터리', 1, {}).carriage,
+    })
+    const bodies = capturePost()
+    const w = await open()
+    await weight(w).setValue('215')
+    await enterName(w, '배터리')
+    await shown(w, '위탁에는 넣을 수 없어요')
+    await shown(w, '배터리 정보 입력')
+    expect(nameField(w).element.value).toBe('배터리')
+    expect(weight(w).element.value).toBe('215')
+    await press(w, '추가')
+    expect(bodies).toHaveLength(0)
+    await press(w, '기내로 변경')
+    expect(dialog(w).text()).toContain('배터리 정보')
+    await w
+      .findAll('label')
+      .find((l) => l.text() === 'Wh')!
+      .get<HTMLInputElement>('input')
+      .setValue(true)
+    await field(w, '정격 용량').setValue('50')
+    await dialog(w).trigger('submit')
+    await vi.waitFor(() => expect(bodies).toHaveLength(1))
+    expect(bodies[0]).toMatchObject({
+      name: '배터리',
+      catalogItemId: 2301,
+      location: 'CABIN',
+      conditions: { batteryWh: 50 },
+      weightG: 215,
+    })
+  })
+
+  it('수정 중 이름이 바뀌면 주의 품목과 용량 입력을 지운다', async () => {
+    const w = await open('/trips/tokyoTrip_42/my-items/201')
+    await enterName(w, '배터리')
+    await shown(w, '보조배터리 기준으로')
+    await nameField(w).setValue('기념품')
+    expect(w.text()).not.toContain('보조배터리 기준으로')
+    expect(w.text()).not.toContain('배터리 정보 입력')
+  })
+
+  it('주의 품목을 해제하면 앞 판정과 품목 번호가 남지 않는다', async () => {
+    const bodies = capturePost()
+    const w = await open()
+    await enterName(w, '배터리')
+    await shown(w, '위탁에는 넣을 수 없어요')
+    await press(w, '다른 물건이에요')
+    expect(w.text()).not.toContain('위탁에는 넣을 수 없어요')
+    await press(w, '추가')
+    expect(bodies[0]).not.toHaveProperty('catalogItemId')
+  })
+
   it('AC-3-01 이름 칸을 떠나면 분석하고, 그동안 추가는 기다리고 다른 칸은 고칠 수 있다', async () => {
     const { names, answers } = hold()
     const w = await open()

@@ -295,13 +295,13 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 
 | 메서드·경로 | 누가 | 요청 → 응답 | 오류 | 동시성 | 근거 |
 |---|---|---|---|---|---|
-| `POST /trips/{t}/item-analyses` | 멤버 | `{ rows: [{ clientRowId, name, quantity, excludeItemId? }] }`(1~20줄) → 200 `{ rows: [{ clientRowId, status, catalogItem, candidates, unitWeightG, weightSource, keepsDetail, availability, unavailableReason? }] }`. 보낸 순서대로다. 아무것도 저장하지 않는다 | 400 `INVALID_INPUT`(줄 수, 이름 1~20자 밖이나 NUL 문자, `clientRowId` 1~40자 밖이나 중복, 수량 1 미만), 401, 404 | 같은 계정이 분석 중인 이름을 다시 보내면 AI를 또 부르지 않고 결과를 함께 쓴다. 자기 제한 시간(6초·15초)을 넘으면 `FAILED`다. 이렇게 기다리는 요청은 계정마다 동시에 5개까지이고, 넘으면 기다리지 않고 바로 `FAILED`다 | S24 |
+| `POST /trips/{t}/item-analyses` | 멤버 | `{ rows: [{ clientRowId, name, quantity, excludeItemId? }] }`(1~20줄) → 200 `{ rows: [{ clientRowId, status, catalogItem, cautionItem?, candidates, unitWeightG, weightSource, keepsDetail, availability, unavailableReason? }] }`. 보낸 순서대로다. 아무것도 저장하지 않는다 | 400 `INVALID_INPUT`(줄 수, 이름 1~20자 밖이나 NUL 문자, `clientRowId` 1~40자 밖이나 중복, 수량 1 미만), 401, 404 | 같은 계정이 분석 중인 이름을 다시 보내면 AI를 또 부르지 않고 결과를 함께 쓴다. 자기 제한 시간(6초·15초)을 넘으면 `FAILED`다. 이렇게 기다리는 요청은 계정마다 동시에 5개까지이고, 넘으면 기다리지 않고 바로 `FAILED`다 | S24 |
 
 | `status` | 뜻 | AI 호출 |
 |---|---|---|
 | `MATCHED` | 사전·별칭과 정확히 같다. `catalogItem`이 있고 무게는 품목의 기본 무게(`CATALOG`) | 없음 |
-| `READY` | 최근 결과나 AI가 후보(0~3개)나 예상 무게(`AI`)를 줬다 | 최근 결과가 없을 때만 |
-| `NONE` | 후보도 무게도 없다. 민감정보를 지운 뒤 빈 이름도 여기다 | 빈 이름은 없음 |
+| `READY` | 최근 결과나 AI가 후보·주의 품목·예상 무게(`AI`) 중 하나 이상을 줬다 | 최근 결과가 없을 때만 |
+| `NONE` | AI에서 쓸 수 있는 결과가 없다. 민감정보를 지운 뒤 빈 이름도 여기다 | 빈 이름은 없음 |
 | `FAILED` | 시간 초과, 외부 오류, 틀린 답, 분당 5회 초과, 동시에 기다리는 요청 5개 초과. 잠시 뒤 다시 할 수 있다 | 횟수·대기 초과는 없음 |
 | `LIMITED` | 오늘(KST) 30회를 다 썼다 | 없음 |
 | `CONSENT_REQUIRED` | AI 전송 설정의 텍스트가 미선택이거나 거절이다. 분석하는 사이 거절해 보내지 않은 때도 같다 | 없음 |
@@ -314,7 +314,7 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 - **보내는 것:** 이메일과 4자리 이상 숫자열(전화·주민·카드 번호 등)을 지운 이름과 `번호. 표준명` 목록뿐이다. 단위가 붙은 수치는 남긴다. 0으로 시작하지 않는 붙여 쓴 4~5자리 뒤에(공백 허용) `mAh`·`Ah`·`Wh`·`W`·`ml`·`L`·`cc`·`mg`·`g`·`kg`·`mm`·`cm`가 올 때만이고, 앞의 숫자와 글자 없이 이어지면 지운다. `catalog-suggestions`는 지금처럼 4자리부터 모두 지운다. 이름과 답은 로그에 남기지 않는다.
 - **답 검증:** 목록 밖·중복 품목과 넷째부터는 버린다. 무게는 1~100,000g만 쓴다. 번호가 없거나 겹친 줄만 `FAILED`다.
 - **최근 결과:** 후보가 있는 결과만 계정별로 서버 메모리에 1시간 둔다. 품목 사전이 바뀌면 쓰지 않는다. DB에는 남기지 않는다. 만료된 것은 1분마다 지운다. 탈퇴하거나 텍스트 전송을 거절하면 바로 지우고, 그때 진행 중이던 분석도 저장하지 않는다. 거절한 뒤에는 최근 결과도 쓰지 않으며 다시 허용하면 새로 보낸다. 사진 선택을 바꿀 때는 지우지 않는다.
-- **반입 판정:** `availability`는 서버 규칙으로만 정한다. 후보는 고르기 전이라 세 위치 모두 `NEEDS_REVIEW`이고, 고르면 `carriage-preview`로 다시 본다. 개수는 내 짐과 요청의 다른 줄을 합치고 `excludeItemId`의 짐은 뺀다. 항공편 없음이면 `null`이다.
+- **반입 판정:** `availability`는 서버 규칙으로만 정한다. 정확히 매칭되지 않아도 서버가 위험 품목으로 확인한 `cautionItem`(품목 번호·표준명·기본 무게)이 있으면 그 품목으로 검사한다. 단독 ‘배터리’는 AI 응답과 관계없이 보조배터리로 검사한다. 항공편이 없으면 주의 품목을 생략한다. 일반 후보만 있으면 고르기 전까지 세 위치 모두 `NEEDS_REVIEW`다. 개수는 내 짐과 요청의 다른 줄을 합치고 `excludeItemId`의 짐은 뺀다. 항공편 없음이면 `null`이다.
 
 ### 의견 (베타 W4, 12/18 이후)
 

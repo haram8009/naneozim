@@ -91,12 +91,15 @@ const {
   verified,
   matched,
   blockedLocations,
+  caution,
+  dismissCaution,
   quantityHint,
   hasNewFindings,
   conditions,
 } = useItemFormCarriage(tripId, form, {
   excludeItemId: () => item.value?.id,
   fillEmpty: () => item.value?.weightG === null || item.value?.weightEstimated === true,
+  analysis: () => analysis.value,
   aiWeightG: () => (analysis.value?.weightSource === 'AI' ? analysis.value.unitWeightG : null),
 })
 /** 저장하면 무게가 비는지. 직접 넣은 무게가 있던 짐은 칸을 비워도 서버가 그 무게를 둔다. */
@@ -236,7 +239,7 @@ async function save() {
       }),
     )
     trackBeta({ name: 'item_edited' })
-    if (catalogItemId.value !== undefined) trackBeta({ name: 'match_saved' })
+    if (catalogItemId.value !== undefined && !caution.value) trackBeta({ name: 'match_saved' })
     await backToList(
       hasNewFindings(findings)
         ? '저장하는 동안 반입 조건이 바뀌었어요. 내 짐에서 확인해 주세요.'
@@ -353,6 +356,8 @@ const deleteBody = computed(() =>
             :result="analysis"
             :name-check="nameCheck"
             :chosen="chosen"
+            :caution="caution"
+            @dismiss-caution="dismissCaution"
             :matched="matched"
             :consent="consent"
             :deciding="deciding"
