@@ -40,7 +40,7 @@ type ErrorCode = components['schemas']['ErrorCode']
 /**
  * 여행방 만들기 · 처음 진입 / 기본(Figma 1122:5481 · 1122:5542). 여행 유형은 12/18에 받지 않는다(log 12/07).
  * '뒤로'는 내 여행에서 열었을 때만 그린다(log 12/22). 다른 곳에서 열면 돌아갈 화면이 없다. 빈 칸이 있으면 버튼을 잠근다.
- * 멱등키가 없는 만들기라 보내는 동안 버튼을 잠근다(log '여행방 만들기 중복 요청').
+ * 멱등키가 없는 만들기라 보내는 동안 버튼을 잠그고, 만든 뒤에는 다시 보내지 않는다(log '여행방 만들기 중복 요청').
  */
 const guest = useLoginHelp()
 const route = useRoute()
@@ -190,6 +190,7 @@ const subtitle = computed(() => {
 })
 
 async function next() {
+  if (created.value) return goHome(created.value)
   today.value = todayInSeoul()
   if (!valid.value || sending.value) return
   submitted = {
@@ -300,8 +301,17 @@ const chosenIds = () =>
 const defaultIds = () =>
   (shown.value?.items ?? []).filter((i) => !i.recommended).map((i) => i.catalogItemId)
 
+/** 이미 만든 방. 여행방 홈을 열지 못하면(끊김·새 배포) 이 화면에 남으므로, 다시 눌러도 만들지 않고 그 방으로 간다(#744). */
+const created = ref<string | null>(null)
+/** 방장도 방을 만든 직후 홈에서 개인 짐을 고른다(log 12/21). 열지 못한 것은 App이 알린다(#730). */
+const goHome = (tripId: string) =>
+  router
+    .replace({ name: 'trip-home', params: { tripId }, state: { pickInitialItems: true } })
+    .catch(() => undefined)
+
 /** 고른 짐으로 만든다. null이면 `initialItems` 없이 기본 목록 전부다(제안을 하나도 받지 못한 경우). */
 async function create(catalogItemIds: number[] | null) {
+  if (created.value) return goHome(created.value)
   if (!submitted || sending.value) return
   const cohort = newCohort()
   sending.value = true
@@ -319,6 +329,7 @@ async function create(catalogItemIds: number[] | null) {
         },
       }),
     )
+    created.value = tripId
     trackBeta({ name: 'trip_saved', cohort })
     if (
       shown.value?.items.some(
@@ -328,12 +339,7 @@ async function create(catalogItemIds: number[] | null) {
       trackBeta({ name: 'suggestion_saved', cohort })
     storeDraft(null)
     endDemo()
-    // 방장도 방을 만든 직후 홈에서 개인 짐을 고른다(log 12/21)
-    await router.replace({
-      name: 'trip-home',
-      params: { tripId },
-      state: { pickInitialItems: true },
-    })
+    await goHome(tripId)
   } catch (error) {
     // 고른 짐을 거절하면(저장된 제안이 바뀜) 폼에서 '다음'으로 제안을 다시 부르게 한다(NT104).
     if (error instanceof ApiError && BACK_TO_FORM.has(error.code)) await backToForm(error)
@@ -435,7 +441,11 @@ async function create(catalogItemIds: number[] | null) {
       <TripCoverPicker v-model="form.coverId" />
     </main>
     <footer class="sticky bottom-0 bg-paper px-5 pt-3 pb-safe-7">
-      <Button class="w-full" :disabled="!valid || choosingDates || sending" @click="next">
+      <Button
+        class="w-full"
+        :disabled="!created && (!valid || choosingDates || sending)"
+        @click="next"
+      >
         다음
       </Button>
       <LoginHelp v-if="guest" />
