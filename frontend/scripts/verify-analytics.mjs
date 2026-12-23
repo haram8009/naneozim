@@ -153,6 +153,7 @@ try {
       await chooseBattery()
       await p.clock.runFor(30000)
       await button('추가').click()
+      await button('기내로 변경').click()
       await button('잘 모르겠어요').click()
       await p.waitForURL('**/my-items')
     },
