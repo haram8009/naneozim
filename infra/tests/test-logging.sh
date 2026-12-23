@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 운영·검증 Compose의 모든 컨테이너가 로그 회전 상한을 갖는지 본다 (#206).
+# 운영·검증 Compose의 모든 컨테이너가 로그 회전 상한을 갖고(#206), DB가 행의 값을 로그에 남기지 않는지 본다(#774).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 work=$(mktemp -d)
@@ -24,6 +24,8 @@ for name, svc in sorted(services.items()):
         bad.append(f"{name}: {log or 'no logging'}")
 if bad:
     sys.exit("log rotation missing:\n  " + "\n  ".join(bad))
+if "log_error_verbosity=terse" not in (services["db"].get("command") or []):
+    sys.exit("db must run with log_error_verbosity=terse")
 print(f"log rotation ok: {', '.join(sorted(services))}")
 PY
 }

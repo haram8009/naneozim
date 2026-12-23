@@ -14,6 +14,8 @@ x-logging: &logging
 services:
   db:
     image: postgres:17-alpine
+    # 제약 위반의 DETAIL에 행의 값(멤버 이름 등)이 실린다. 오류와 SQL 틀만 남긴다(#774)
+    command: ["postgres", "-c", "log_error_verbosity=terse"]
     logging: *logging
     restart: unless-stopped
     environment:
