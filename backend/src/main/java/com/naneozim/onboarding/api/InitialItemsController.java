@@ -34,6 +34,7 @@ class InitialItemsController {
       @AuthenticationPrincipal LoginUser user,
       @PathVariable long tripId,
       @Valid @RequestBody ChooseInitialItemsRequest body) {
-    choice.choose(tripId, user.userId(), body.catalogItemIds());
+    choice.choose(
+        tripId, user.userId(), body.catalogItemIds(), body.manuallySelectedCatalogItemIds());
   }
 }

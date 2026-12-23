@@ -56,10 +56,12 @@ class RetentionCleanupTest {
   @Autowired List<ScheduledTaskHolder> schedules;
 
   TripFixtures fixtures;
+  List<String> roomTables;
 
   @BeforeEach
   void setUp() {
     fixtures = new TripFixtures(jdbc);
+    roomTables = RecommendationFixture.tables(jdbc, ROOM_TABLES);
   }
 
   @Test
@@ -74,8 +76,8 @@ class RetentionCleanupTest {
     cleanup.run();
 
     assertThat(rowsOf(expired)).isZero();
-    assertThat(rowsOf(recent)).isEqualTo(ROOM_TABLES.size());
-    assertThat(rowsOf(open)).isEqualTo(ROOM_TABLES.size());
+    assertThat(rowsOf(recent)).isEqualTo(roomTables.size());
+    assertThat(rowsOf(open)).isEqualTo(roomTables.size());
     assertThat(exists("app_user", userId)).isTrue();
   }
 
@@ -87,7 +89,7 @@ class RetentionCleanupTest {
     cleanup.run();
 
     assertThat(rowsOf(expired)).isZero();
-    assertThat(rowsOf(recent)).isEqualTo(ROOM_TABLES.size());
+    assertThat(rowsOf(recent)).isEqualTo(roomTables.size());
   }
 
   // 모의 방은 그 방의 모의 테스트가 끝난 날(마지막으로 쓴 날)부터 14일 보관한다(privacy-beta.md 보관 기준)
@@ -101,8 +103,8 @@ class RetentionCleanupTest {
     cleanup.run();
 
     assertThat(rowsOf(expired)).isZero();
-    assertThat(rowsOf(recent)).isEqualTo(ROOM_TABLES.size());
-    assertThat(rowsOf(real)).isEqualTo(ROOM_TABLES.size());
+    assertThat(rowsOf(recent)).isEqualTo(roomTables.size());
+    assertThat(rowsOf(real)).isEqualTo(roomTables.size());
   }
 
   @Test
@@ -122,7 +124,7 @@ class RetentionCleanupTest {
 
     cleanup.run();
 
-    assertThat(rowsOf(tripId)).isEqualTo(ROOM_TABLES.size());
+    assertThat(rowsOf(tripId)).isEqualTo(roomTables.size());
   }
 
   // 모의 방도 실제 방과 같은 방법으로 쓴 날을 센다
@@ -146,7 +148,7 @@ class RetentionCleanupTest {
 
     cleanup.run();
 
-    assertThat(rowsOf(tripId)).isEqualTo(ROOM_TABLES.size());
+    assertThat(rowsOf(tripId)).isEqualTo(roomTables.size());
   }
 
   // 방문은 홈을 열 때만 기록된다. 다른 화면에서 고친 방도 쓰고 있는 방이다
@@ -170,7 +172,7 @@ class RetentionCleanupTest {
 
     cleanup.run();
 
-    assertThat(rowsOf(tripId)).isEqualTo(ROOM_TABLES.size());
+    assertThat(rowsOf(tripId)).isEqualTo(roomTables.size());
   }
 
   // 커밋 전의 수정은 정리에 보이지 않는다. 기다리면 다른 요청과 교착하므로 쓰는 중인 방은 건너뛰어야 한다
@@ -198,7 +200,7 @@ class RetentionCleanupTest {
             });
 
     assertThat(exists("trip", tripId)).isTrue();
-    assertThat(rowsOf(tripId)).isGreaterThanOrEqualTo(ROOM_TABLES.size());
+    assertThat(rowsOf(tripId)).isGreaterThanOrEqualTo(roomTables.size());
   }
 
   @Test
@@ -219,7 +221,7 @@ class RetentionCleanupTest {
       jdbc.execute("drop function block_delete()");
     }
 
-    assertThat(rowsOf(blocked)).isEqualTo(ROOM_TABLES.size());
+    assertThat(rowsOf(blocked)).isEqualTo(roomTables.size());
     assertThat(rowsOf(next)).isZero();
   }
 
@@ -319,7 +321,7 @@ class RetentionCleanupTest {
                                     'expense'::regclass)
                 """,
                 String.class))
-        .containsExactlyInAnyOrderElementsOf(ROOM_TABLES);
+        .containsExactlyInAnyOrderElementsOf(roomTables);
   }
 
   /** 모든 표에 한 행씩 있는 방. 기록의 시각은 모두 age만큼 옛날이다. */
@@ -327,6 +329,7 @@ class RetentionCleanupTest {
     OffsetDateTime at = ago(age);
     long tripId = fixtures.trip();
     long memberId = fixtures.member(tripId, userId, "하람", at.toInstant());
+    RecommendationFixture.insert(jdbc, memberId);
     jdbc.update("update member set joined_at = ? where id = ?", at, memberId);
     jdbc.update(
         "update trip set created_at = ?, host_member_id = ? where id = ?", at, memberId, tripId);
@@ -394,11 +397,12 @@ class RetentionCleanupTest {
 
   private int rowsOf(long tripId) {
     int rows = 0;
-    for (String table : ROOM_TABLES) {
+    for (String table : roomTables) {
       String where =
           switch (table) {
             case "trip" -> "id = ?";
-            case "member_baggage" -> "member_id in (select id from member where trip_id = ?)";
+            case "member_baggage", "item_recommendation" ->
+                "member_id in (select id from member where trip_id = ?)";
             default -> "trip_id = ?";
           };
       rows +=

@@ -86,6 +86,12 @@ class InitialItemsApiTest {
       }
     }
     choose(minji, tripId, chosen).andExpect(status().isNoContent());
+    assertThat(
+            jdbc.queryForList(
+                "select distinct registration_source from item where owner_member_id=?",
+                String.class,
+                minjiId))
+        .containsExactlyInAnyOrder("SUGGESTED", "DEFAULT_AUTO");
 
     List<Map<String, Object>> items =
         jdbc.queryForList(
@@ -404,6 +410,27 @@ class InitialItemsApiTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.pending").value(true)));
     return JsonPath.read(response, "$.items");
+  }
+
+  @Test
+  void 처음_직접_체크한_기본_짐은_선택한_품목에_있어야_한다() throws Exception {
+    Cookie session = login();
+    long trip = recommendedTrip(session);
+    long id = catalogId("상의");
+    send(session, trip, "{\"catalogItemIds\":[],\"manuallySelectedCatalogItemIds\":[" + id + "]}")
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+    send(
+            session,
+            trip,
+            "{\"catalogItemIds\":[" + id + "],\"manuallySelectedCatalogItemIds\":[" + id + "]}")
+        .andExpect(status().isNoContent());
+    assertThat(
+            jdbc.queryForObject(
+                "select registration_source from item where trip_id=? and category='PERSONAL'",
+                String.class,
+                trip))
+        .isEqualTo("DEFAULT_DIRECT");
   }
 
   private ResultActions choose(Cookie session, long tripId, List<Long> catalogItemIds)
