@@ -556,6 +556,7 @@ naneozim에서 정한 것을 날짜순으로 모은 곳이다. **제품·화면 
 
 | 항목 | 결정 | 반영한 곳 |
 |---|---|---|
+| 자동 분배 계산 엔진 (#270 D03) | D07은 Java 직접 탐색으로 구현한다 | [ADR 0010](adr/0010-distribution-engine.md), [검증 입력](../plan/ai-distribution-scenarios.md) |
 | 품목 사전 검색 (S24, #625) | 19번의 [품목 선택]에서 AI 전송 없이 이름·별칭을 검색하는 하단 시트를 연다. 첫 결과를 기본 선택하고 [이 품목으로 확인]을 눌러야 적용한다. 이름 변경은 기본 해제하고 숫자가 든 이름은 유지한다. 결과가 없으면 검색어를 유지해 수정하고 실패하면 같은 검색어로 다시 시도한다 | [화면설계서](../design/figma-map.md#품목-사전-검색--625-확정), [전체 흐름](../design/full-user-flows.md#19-이후-품목-사전-검색--625-확정) |
 | 자동 분배 계약 (S20, #270) | 미리보기와 적용을 분리한다. 최적안만 15분 동안 적용할 수 있다. 조건이 바뀌면 409, 만료되면 410으로 다시 계산을 안내한다. 같은 요청의 성공 영수증은 24시간 재사용한다 | [OpenAPI](../../backend/openapi.yaml), [D01](../plan/ai-integrated-wbs.md#d01-버튼-자동-분배-계약) |
 | 목록 확정 (#445) | 내 짐에서 확인한 경고 버전을 확정 요청에 보낸다. 재검사에서 새 차단·경고가 생기면 이전 확정은 유효하지 않다 | [API](../plan/api.md), [NT24](../product/test-scenarios.md), [데이터 모델](../plan/data-model.md) |
@@ -700,3 +701,4 @@ naneozim에서 정한 것을 날짜순으로 모은 곳이다. **제품·화면 
 | [0007](adr/0007-package-dependency-direction.md) | 백엔드 패키지는 한 방향으로만 의존, 흐름은 `onboarding`, 조립기는 `view` |
 | [0008](adr/0008-ai-provider-gms.md) | AI 모델은 SSAFY GMS를 거친 OpenAI Responses API, 주소·키·모델은 환경 변수 |
 | [0009](adr/0009-trip-public-id.md) | 여행방 주소와 API에는 DB 순번 대신 무작위 공개 ID(12자 base64url) |
+| [0010](adr/0010-distribution-engine.md) | 공용 짐 자동 분배는 Java로 직접 탐색 |
