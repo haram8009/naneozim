@@ -106,7 +106,8 @@ Claude Code에서 `[FE]` 이슈 번호 하나로 계획부터 PR 초안까지 �
 
 - **멈추는 곳:** ①에서 정할 것이 있을 때, ⑤ PR 초안. PR은 사람이 읽고 올립니다.
 - **단계만 따로:** 직접 짠 코드에 `/fe-review`나 `/fe-verify`만 돌려도 됩니다.
-- **자동으로 막는 것:** 생성 타입·MSW 워커·잠금 파일 직접 수정, npm·yarn, 화면 코드의 색·간격 직접 값([fe-guard.mjs](../.claude/hooks/fe-guard.mjs)).
+- **이슈 잡기:** 시작할 때 이슈에 나를 할당합니다. 다른 사람이 하고 있으면 멈춥니다. 직접 시작할 때는 [컨벤션 1장](../docs/plan/conventions.md#1-브랜치)의 명령을 씁니다.
+- **자동으로 막는 것:** 이슈를 잡지 않은 브랜치의 코드 수정([be-guard.py](../.claude/hooks/be-guard.py)), 생성 타입·MSW 워커·잠금 파일 직접 수정, npm·yarn, 화면 코드의 색·간격 직접 값([fe-guard.mjs](../.claude/hooks/fe-guard.mjs)).
 - **각자 설치할 것:** Claude Code 플러그인 `superpowers`(TDD·디버깅·확인), `figma`(화면 읽기),
   브라우저 도구(`playwright`나 `chrome-devtools-mcp`), Vue 스킬(`vuejs-ai/skills`).
 

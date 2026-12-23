@@ -14,6 +14,10 @@
 - 끝난 작업 기록과 백업은 고치지 않고 `docs/archive/`로 옮긴다.
 - 새 문서는 docs/의 기존 폴더에 두고 [docs/README.md](docs/README.md) 표에 추가한다.
 
+## 작업을 시작할 때
+
+코드든 문서든 고치기 전에 이슈를 잡는다([컨벤션](docs/plan/conventions.md) 1장). 브랜치를 만들고 `python3 .claude/hooks/claim_issue.py <번호> --branch`를 실행한다. 실패하면 누가 하고 있는지 사람에게 알리고 멈춘다. `--take`는 사람이 넘겨받으라고 했을 때만 쓴다.
+
 ## 스킬
 
 상황이 아래에 해당하면 묻지 않고 그 스킬을 먼저 부른다. 이슈 번호로 일하면 묶음 스킬이 단계마다 필요한 스킬을 부르므로([하네스](docs/plan/agent-harness.md)) 이 표는 그 밖의 일에 쓴다.
