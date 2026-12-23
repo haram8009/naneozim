@@ -1440,12 +1440,49 @@ describe('사진 전송 안내', () => {
   })
 })
 
-it('사진을 고르지 않고 취소하면 내 짐으로 돌아간다', async () => {
+function cameraPermission(state: PermissionState | undefined) {
+  const permissions = state && { query: async () => ({ state }) }
+  const original = Object.getOwnPropertyDescriptor(navigator, 'permissions')
+  Object.defineProperty(navigator, 'permissions', { configurable: true, value: permissions })
+  onTestFinished(() => {
+    if (original) Object.defineProperty(navigator, 'permissions', original)
+    else Reflect.deleteProperty(navigator, 'permissions')
+  })
+}
+
+it.each([
+  ['denied', 'cancel'],
+  ['denied', 'change'],
+  ['prompt', 'cancel'],
+  [undefined, 'cancel'],
+] as const)(
+  'EX-1-01 촬영 권한이 불확실하거나 거부되면 갤러리를 열 수 있다 (%s, %s)',
+  async (state, event) => {
+    cameraPermission(state)
+    const { wrapper: w } = await open()
+    await w.get('[aria-label="사진으로 확인"]').trigger('click')
+    await button(w, '허용하기').trigger('click')
+    await vi.waitFor(() => expect(w.find('input[capture]').exists()).toBe(true))
+    await w.get('input[capture]').trigger(event)
+    await flushPromises()
+    expect(w.get('[role="alert"]').text()).toContain('브라우저 설정')
+    const gallery = w.get<HTMLInputElement>('input[aria-label="갤러리"]')
+    const click = vi.spyOn(gallery.element, 'click')
+    await button(w, '갤러리에서 선택').trigger('click')
+    expect(click).toHaveBeenCalledOnce()
+    await gallery.trigger('cancel')
+    expect(w.find('[role="dialog"]').exists()).toBe(false)
+  },
+)
+
+it('촬영 권한이 있을 때 사진을 고르지 않고 취소하면 내 짐으로 돌아간다', async () => {
+  cameraPermission('granted')
   const { wrapper: w } = await open()
   await w.get('[aria-label="사진으로 확인"]').trigger('click')
   await button(w, '허용하기').trigger('click')
   await vi.waitFor(() => expect(w.find('input[capture]').exists()).toBe(true))
   await w.get('input[capture]').trigger('cancel')
+  await flushPromises()
   expect(w.find('[role="dialog"]').exists()).toBe(false)
 })
 
