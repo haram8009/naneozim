@@ -98,7 +98,7 @@ describe('이번 여행에 추가', () => {
         } satisfies Schemas['FavoriteCopiesResponse'])
       }),
     )
-    const w = await selectFavorites(['운 동화', '우산'])
+    const w = await selectFavorites(['세면파우치', '우산'])
     expect(w.text()).toContain('이미 등록됨')
     await button(w, '전체 해제').trigger('click')
     expect(button(w, '0개 추가하기').attributes('disabled')).toBeDefined()
@@ -108,11 +108,8 @@ describe('이번 여행에 추가', () => {
     await w.get('input[type="checkbox"]').setValue(true)
     await w.get('[aria-label="하나 늘리기"]').trigger('click')
     await w.get('select').setValue('CHECKED')
-    server.use(
-      http.get(FAVORITES, () =>
-        HttpResponse.json({ items: [{ ...favorite(1, '운 동화'), version: 1 }] }),
-      ),
-    )
+    const changed = { ...favorite(1, '세면파우치'), version: 1, conditions: { containerMl: 90 } }
+    server.use(http.get(FAVORITES, () => HttpResponse.json({ items: [changed] })))
     document.dispatchEvent(new Event('visibilitychange'))
     await vi.waitFor(() => expect(w.text()).toContain('저장한 짐이 바뀌었어요'))
     await button(w, '1개 추가하기').trigger('click')

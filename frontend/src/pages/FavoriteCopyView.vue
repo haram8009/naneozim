@@ -15,7 +15,7 @@ import { LOCATION_LABELS } from '@/utils/format'
 
 type S = components['schemas']
 type Row = S['FavoriteItemResponse'] & {
-  conditions?: S['ItemConditions']
+  confirmed?: S['ItemConditions']
   registered: boolean
   selected: boolean
   result?: S['FavoriteCopyResult']
@@ -40,7 +40,7 @@ const identity = ({ name, catalogItem }: Pick<Row, 'name' | 'catalogItem'>) =>
 function closeSheet(conditions?: S['ItemConditions'], quantity?: number) {
   const current = sheet.value
   if (!current) return
-  if (conditions) current.row.conditions = conditions
+  if (conditions) current.row.confirmed = conditions
   if (quantity) current.row.quantity = quantity
   sheet.value = undefined
   void nextTick(() => current.opener.focus())
@@ -51,14 +51,14 @@ async function checkConditions(row: Row, event: Event) {
   const current = ++generation
   sending.value = true
   try {
-    const { name, quantity, catalogItem, location, conditions } = row
+    const { name, quantity, catalogItem, location, confirmed } = row
     const input = {
       clientRowId: String(row.id),
       name,
       quantity,
       catalogItemId: catalogItem?.catalogItemId,
       location: location ?? undefined,
-      conditions,
+      conditions: confirmed,
     }
     const { rows } = await call(
       api.POST('/trips/{tripId}/item-validations', {
@@ -127,8 +127,8 @@ async function submit() {
   sending.value = true
   const current = ++generation
   key ||= newIdempotencyKey()
-  const rows = pending.value.map(({ id, quantity, location, conditions }) => ({
-    conditions,
+  const rows = pending.value.map(({ id, quantity, location, confirmed }) => ({
+    conditions: confirmed,
     clientRowId: String(id),
     favoriteId: id,
     quantity,
@@ -247,7 +247,7 @@ function message(r?: S['FavoriteCopyResult']) {
                 class="min-h-11 text-14 font-bold text-brand"
                 @click="checkConditions(row, $event)"
               >
-                {{ row.conditions ? '추가 조건 수정' : '추가 조건 확인' }}
+                {{ row.confirmed ? '추가 조건 수정' : '추가 조건 확인' }}
               </button>
             </div>
           </fieldset>
@@ -268,7 +268,7 @@ function message(r?: S['FavoriteCopyResult']) {
   <ItemConditionSheet
     v-if="sheet"
     :fields="sheet.fields"
-    :initial="sheet.row.conditions"
+    :initial="sheet.row.confirmed ?? sheet.row.conditions"
     :quantity="sheet.row.quantity"
     @confirm="closeSheet"
     @cancel="closeSheet()"
