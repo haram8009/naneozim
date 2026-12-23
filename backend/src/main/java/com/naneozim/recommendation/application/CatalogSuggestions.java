@@ -16,15 +16,14 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Collectors;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 /**
  * 낯선 짐 이름을 품목 사전 안의 후보로 좁힌다(AI·N, ai-packing.md 5장). 판정은 하지 않는다. 실패해도 던지지 않고 상태로 돌려준다(log 12/21 이름
  * 매칭 API). 모델은 트랜잭션 밖에서 부른다.
  *
- * <p>응답 상태별 건수와 저장된 결과 재사용을 Micrometer에 센다. 환경 변수 CATALOG_SUGGESTIONS_ENABLED=false면 이 기능만 OFF다(log
- * 12/21 이름 매칭 지표와 끄기). 여행지 추천은 영향받지 않는다.
+ * <p>응답 상태별 건수와 저장된 결과 재사용을 Micrometer에 센다. 화면이 쓰는 {@link ItemAnalyses}처럼 AI_TEXTENABLED=false면
+ * OFF다. 여행지 추천은 영향받지 않는다.
  */
 @Service
 public class CatalogSuggestions {
@@ -46,21 +45,18 @@ public class CatalogSuggestions {
 
   private final ModelCaller model;
   private final MeterRegistry meters;
-  private final boolean enabled;
 
   CatalogSuggestions(
       Membership membership,
       Catalog catalog,
       CatalogSuggestionStore store,
       ModelCaller model,
-      MeterRegistry meters,
-      @Value("${naneozim.ai.catalog-suggestions.enabled:true}") boolean enabled) {
+      MeterRegistry meters) {
     this.membership = membership;
     this.catalog = catalog;
     this.store = store;
     this.model = model;
     this.meters = meters;
-    this.enabled = enabled;
   }
 
   public Result suggest(long tripId, long userId, String rawName, boolean externalProcessing) {
@@ -90,7 +86,7 @@ public class CatalogSuggestions {
 
   private Result lookup(long userId, String name, boolean mayCall) {
     boolean keepsDetail = NameScrubber.hasDetail(name);
-    if (!enabled || !model.isEnabled()) {
+    if (!model.isEnabled(Attempt.NAME_MATCH)) {
       return unavailable(ModelFailure.OFF, keepsDetail);
     }
     List<CatalogEntry> entries = catalog.entries();
