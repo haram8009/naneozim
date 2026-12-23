@@ -17,7 +17,7 @@ Figma UXUI 파일에서 어떤 화면이 어디에 있는지와 작업 규칙만
 | [#502](https://github.com/haram8009/naneozim/issues/502) | [14 이전 처리방침 12월 22일 발췌](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58368) · [15 처리방침 12월 23일 발췌](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58409) · [16 처리방침 상세 목차](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58450) |
 | [#437](https://github.com/haram8009/naneozim/issues/437) | [17 전송 거절 후 직접 입력](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58517) · [18 AI 일시 중단](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58583) |
 | [#440](https://github.com/haram8009/naneozim/issues/440) | [19 품목 선택 진입](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58691) |
-| [#443](https://github.com/haram8009/naneozim/issues/443) | [20 와인 용기 확인 2단계](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58760) · [21 보관 위치와 수량 수정](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58860) |
+| [#443](https://github.com/haram8009/naneozim/issues/443) | [20 와인 용기 확인 2단계](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58760)(만들지 않음, [추가 조건 입력](#추가-조건-입력-s25)) · [21 보관 위치와 수량 수정](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58860) |
 | [#446](https://github.com/haram8009/naneozim/issues/446) | [22 주의 확인 후 확정](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58905) · [23 재검사 후 반입 불가](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58968) · [24 확정 후 주의 표시](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-59030) |
 | [#455](https://github.com/haram8009/naneozim/issues/455) | [25 지난 여행에서 직접 저장](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-59080) · [26 선택 유지와 저장 재시도](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-59145) |
 | [#452](https://github.com/haram8009/naneozim/issues/452) | [27 같은 짐 별도 등록](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-59210) |
@@ -584,6 +584,18 @@ Screens · 작업 중 페이지의 F01 사진 체크 18개, F02 자주 챙기는
 | [`[확정]` 물품명 전송 안내](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1471-53678) | 1471:53678 | '물품명을 자동으로 분석할까요?'. 전송을 고르지 않았거나 옛 안내로만 허용한 계정이 사전에 없는 이름을 적으면 연다. 허용하기 전에는 분석을 부르지 않는다. [허용하기]는 저장하고 다시 분석, [허용 안 함]은 거절을 저장. 닫으면 그 화면에서는 저절로 다시 열지 않는다 |
 | [`[확정]` 물품 분석 한도](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1471-53931) | 1471:53931 | '오늘 분석 30회를 모두 사용했어요'. 그 화면에서 처음 한 번과 [다시 시도]를 누른 때만 연다. '한국 시간 자정부터 다시 쓸 수 있어요.' [닫기]는 시트만 닫고 [직접 입력하기]는 무게 칸으로 간다. 시트 뒤에는 '분석하지 못했어요'와 [다시 시도]가 남는다. 사진 확인도 같은 시트를 '오늘 사진 확인 10회를 모두 사용했어요'로 쓴다(사진용 프레임 없음). 이때 [닫기]는 내 짐으로, [직접 입력하기]는 짐 추가로 간다 |
 | [`[확정]` 자동 분석 꺼짐](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1471-58517) | 1471:58517 | 전송을 거절한 계정에 '자동 분석 꺼짐'. 짐 추가의 저장 버튼은 '직접 등록하기', 짐 수정은 '저장' 그대로다. 거절은 오류가 아니라서 이름 칸에 프레임의 빨간 테두리를 두지 않는다. 프레임의 [설정]은 아직 앱에 없다([결정 대기](../decisions/open.md)) |
+
+#### 추가 조건 입력 (S25)
+
+서버가 묻는 조건만 한 시트에서 차례로 받는다. 짐 추가·수정과의 연결은 #442가 머지된 뒤에 한다. 프레임에 없는 [잘 모르겠어요]를 버튼 줄 위에 두고, 누르면 그 단계의 숫자를 비우고 넘어간다.
+
+| 화면 | 노드 | 앱의 표시와 동작 |
+|---|---|---|
+| [`[확정]` 배터리 정보](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1453-8204) | 1453:8204 | 'mAh와 전압'(환산 용량을 보인다)과 'Wh'. 프레임의 배터리 종류, 구간 선택, 분리 여부는 두지 않는다 |
+| [`[확정]` 액체류](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1453-8386) | 1453:8386 | 용기 표시 용량, 수량, 총 용량. 수량은 짐의 수량으로 이어지고, 수량이 없는 공용 짐에는 수량과 총 용량을 두지 않는다. 스프레이일 수 있는 품목이면 '스프레이인가요?'를 먼저 묻고 [스프레이](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1453-8459) 시트를 따로 두지 않는다 |
+| [`[확정]` 날붙이](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1453-25795) | 1453:25795 | 날 길이(손잡이 제외). 물품 종류는 묻지 않는다. 공구는 같은 모양의 '공구 정보'에서 드라이버면 날 길이, 그 밖이면 총길이를 받는다 |
+| [`[확정]` 복수 조건](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1453-8755) | 1453:8755 | 제목에 '1 / 2', 버튼은 [다음 조건 확인], 마지막 단계는 [반입 조건 확인]. 둘째 단계부터 [취소] 자리에 [이전]을 둔다. 주류 입력은 만들지 않는다 |
+| `[확정]` [인화성 물품](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1453-8609) · [의약품](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1453-8682) | 1453:8609 · 1453:8682 | 만들지 않는다. 짐에는 '확인 필요'로 남는다 |
 
 #### 반입 안내 (R06)
 
