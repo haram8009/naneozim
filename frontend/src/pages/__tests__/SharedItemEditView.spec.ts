@@ -861,6 +861,116 @@ describe('공용 짐 수정 · 누가 가져갈까요?', () => {
     await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/trips/tokyoTrip_42'))
   })
 
+  // 짐 1은 미정, 3은 나(시온), 4는 하람이 가져간다.
+  it.each([
+    { from: '미정', id: 1, to: '시온', sent: ['self_assigned', 'item_edited'] },
+    { from: '다른 멤버', id: 4, to: '시온', sent: ['self_assigned', 'item_edited'] },
+    { from: '미정', id: 1, to: '민지', sent: ['item_edited'] },
+    { from: '나', id: 3, to: '민지', sent: ['item_edited'] },
+    { from: '나', id: 3, to: '아직 미정', sent: ['item_edited'] },
+  ])('담당자를 $from에서 $to(으)로 바꾸면 $sent를 센다', async ({ id, to, sent }) => {
+    const events = collectEvents()
+    capturePatch()
+    const { wrapper } = await open(`/trips/tokyoTrip_42/shared-items/${id}`)
+    await assignee(wrapper, to).setValue(true)
+    await button(wrapper, '저장하기')!.trigger('click')
+    await vi.waitFor(() => expect(events).toContain('item_edited'))
+    expect(events).toEqual(sent)
+  })
+
+  it('이미 내가 맡은 짐의 다른 칸만 고치면 직접 맡기로 세지 않는다', async () => {
+    const events = collectEvents()
+    capturePatch()
+    const { wrapper } = await open('/trips/tokyoTrip_42/shared-items/3')
+    await field(wrapper, '무엇을 가져가나요?').setValue('돼지코')
+    await button(wrapper, '저장하기')!.trigger('click')
+    await vi.waitFor(() => expect(events).toContain('item_edited'))
+    expect(events).toEqual(['item_edited'])
+  })
+
+  it('저장에 실패하면 직접 맡기를 세지 않고, 다시 저장해 성공하면 한 번 센다', async () => {
+    const events = collectEvents()
+    capturePatch()
+    server.use(
+      http.patch(
+        '*/api/trips/:tripId/items/:itemId',
+        () => HttpResponse.json({ code: 'INTERNAL_ERROR', message: '오류' }, { status: 500 }),
+        { once: true },
+      ),
+    )
+    const { wrapper } = await open()
+    await assignee(wrapper, '시온').setValue(true)
+    await button(wrapper, '저장하기')!.trigger('click')
+    await vi.waitFor(() => expect(wrapper.get('[role="status"]').text()).not.toBe(''))
+    expect(events).toEqual([])
+    await button(wrapper, '저장하기')!.trigger('click')
+    await vi.waitFor(() => expect(events).toContain('item_edited'))
+    expect(events).toEqual(['self_assigned', 'item_edited'])
+  })
+
+  it.each([
+    { now: '민지', assigneeMemberId: 3, sent: ['self_assigned', 'item_edited'] },
+    { now: '나', assigneeMemberId: 1, sent: ['item_edited'] },
+  ])(
+    '충돌하면 세지 않고, 다시 저장하면 최신 담당자($now)와 견준다',
+    async ({ assigneeMemberId, sent }) => {
+      const events = collectEvents()
+      const bodies = capturePatch()
+      const latest: Item = {
+        ...mockTripHome('tokyoTrip_42').sharedItems[3]!,
+        assigneeMemberId,
+        version: 3,
+      }
+      server.use(
+        http.patch(
+          '*/api/trips/:tripId/items/:itemId',
+          () =>
+            HttpResponse.json(
+              { code: 'ITEM_VERSION_CONFLICT', message: '다른 멤버가 먼저 바꿨어요.', latest },
+              { status: 409 },
+            ),
+          { once: true },
+        ),
+      )
+      const { wrapper } = await open()
+      await assignee(wrapper, '시온').setValue(true)
+      await button(wrapper, '저장하기')!.trigger('click')
+      await vi.waitFor(() =>
+        expect(wrapper.get('[role="status"]').text()).toBe('다른 멤버가 먼저 바꿨어요.'),
+      )
+      expect(events).toEqual([])
+      await assignee(wrapper, '시온').setValue(true)
+      await field(wrapper, '무엇을 가져가나요?').setValue('드라이기')
+      await button(wrapper, '저장하기')!.trigger('click')
+      await vi.waitFor(() => expect(events).toContain('item_edited'))
+      expect(bodies[0]!.version).toBe(3)
+      expect(events).toEqual(sent)
+    },
+  )
+
+  it('저장하는 동안 다른 여행방으로 옮겨도 보낸 담당자로 한 번 센다', async () => {
+    const events = collectEvents()
+    const respond = deferred()
+    server.use(
+      http.patch('*/api/trips/:tripId/items/:itemId', async () => {
+        await respond.promise
+        return HttpResponse.json(mockTripHome('tokyoTrip_42').sharedItems[3]!)
+      }),
+    )
+    const { router, wrapper } = await open()
+    await assignee(wrapper, '시온').setValue(true)
+    await button(wrapper, '저장하기')!.trigger('click')
+    // 요청이 떠난 뒤 고른 값은 보낸 값이 아니다.
+    await assignee(wrapper, '민지').setValue(true)
+    await router.push('/trips/otherTrip_42')
+    await flushPromises()
+    expect(events).toEqual([])
+    respond.resolve()
+    await vi.waitFor(() => expect(events).toContain('item_edited'))
+    expect(events).toEqual(['self_assigned', 'item_edited'])
+    expect(router.currentRoute.value.fullPath).toBe('/trips/otherTrip_42')
+  })
+
   it('아직 미정을 고르고 저장하면 묻지 않고 담당을 비운다', async () => {
     const bodies = capturePatch()
     const { router, wrapper } = await open()

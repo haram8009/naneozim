@@ -370,6 +370,8 @@ async function save() {
   if (!isCurrent() || !item.value || !valid.value || saving.value) return
   if (Object.keys(changes.value).length === 0) return backToList()
   const reassigned = onReassignment(home.value?.trip, item.value, changes.value.assigneeMemberId)
+  // 담당자가 바뀔 때만 changes에 담긴다. 응답을 기다리는 동안 칸이 바뀔 수 있어 보내기 전에 정한다.
+  const selfAssigned = changes.value.assigneeMemberId === home.value?.me.memberId
   saving.value = true
   try {
     await call(
@@ -379,6 +381,7 @@ async function save() {
       }),
     )
     reassigned?.()
+    if (selfAssigned) trackBeta({ name: 'self_assigned', tripId: target.tripId })
     trackBeta({ name: 'item_edited', tripId: target.tripId })
     await backToList()
   } catch (error) {
