@@ -14,7 +14,7 @@ Vue 3 · Vite · TypeScript · Pinia · Tailwind 4 · pnpm. 루트 `CLAUDE.md`�
 - 분기는 `code`로만 한다. `message`는 해요체 문장이라 그대로 보여 준다. 목록은 [api.md 오류 코드](../docs/plan/api.md#오류-코드).
 - 401 `UNAUTHENTICATED`는 로그인으로. 404는 stories·flows가 정한 화면으로.
 - 409 `…_VERSION_CONFLICT`·`SHARED_ITEM_ASSIGNEE_CONFLICT`: 토스트 한 줄, `latest`로 폼·목록을 다시 채운다. 수정 요청에는 받아 둔 `version`을 싣는다.
-- 만들기·참여처럼 멱등키가 없는 요청은 요청 중 버튼을 잠근다. 지출 등록은 `Idempotency-Key`를 한 번 만들어 재시도에도 같은 값을 쓴다.
+- 만들기·참여처럼 멱등키가 없는 요청은 요청 중 버튼을 잠근다. 지출 등록과 짐 추가는 `Idempotency-Key`를 한 번 만들어 재시도에도 같은 값을 쓴다.
 - 보이는 화면이 자기 GET을 5초마다, 화면으로 돌아오면 바로 부른다. 화면을 떠나거나 탭이 숨으면 멈추고, 편집 중인 폼은 덮어쓰지 않는다([ADR 0005](../docs/decisions/adr/0005-polling-before-realtime.md)).
 
 ## 화면

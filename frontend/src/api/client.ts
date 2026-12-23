@@ -81,6 +81,14 @@ export function itemConflictLatest(error: unknown): ItemConflictLatest | null {
   return (error.latest as ItemConflictLatest | undefined) ?? null
 }
 
+/** 어디에도 실을 수 없어 저장이 막혔을 때(409 `CARRIAGE_PROHIBITED`)의 위치별 판정. 아니면 null. */
+export function carriageProhibitedLatest(
+  error: unknown,
+): components['schemas']['CarriageByLocation'] | null {
+  if (!(error instanceof ApiError) || error.code !== 'CARRIAGE_PROHIBITED') return null
+  return (error.latest as components['schemas']['CarriageByLocation'] | undefined) ?? null
+}
+
 /**
  * 확정이 막혔을 때(409 `CONFIRMATION_BLOCKED`) 막은 짐들. 아니면 빈 목록.
  * 이 code는 명세의 `ConfirmationBlockedResponse`(내 짐 확정)에만 오고 그때 `latest`는 ConfirmIssue 목록이다.

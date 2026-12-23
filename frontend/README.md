@@ -88,7 +88,8 @@ MSW 버전을 올린 뒤에는 `pnpm exec msw init msw --save`로 워커도 갱�
 `pnpm build-storybook`은 `storybook-static/`에 정적 결과를 만듭니다.
 
 GitHub Actions는 프론트엔드나 API 명세가 바뀐 PR과 main 푸시에서
-잠금 파일 기반 설치, `pnpm check`, 앱 빌드, Storybook 빌드를 실행합니다.
+잠금 파일 기반 설치, `pnpm check`의 검사, 앱 빌드, Storybook 빌드를 실행합니다.
+정적 검사·빌드와 테스트 두 묶음을 나눠 동시에 돌립니다.
 배포는 수행하지 않습니다. E2E는 기술 전제에 따라 후속 작업으로 남깁니다.
 
 ## 에이전트로 이슈 작업하기

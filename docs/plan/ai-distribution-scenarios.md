@@ -2,7 +2,7 @@
 
 AI·D 작업표 [D02](ai-packing-wbs.md) 산출물 · 계산 규칙: [분배 설계 검토](ai-integrated-wbs.md) 2장 · 예시: [분배 제안](../product/ai-distribution-proposal.md) · 데이터: [distribution.ts](../../frontend/src/mocks/distribution.ts) · 검사: [distribution.spec.ts](../../frontend/src/mocks/__tests__/distribution.spec.ts)
 
-자동 분배의 입력과 기대 결과 10건이다. 분배 API 계약(D01)이 아직 명세에 없어 입력과 답을 API 모양과 떼어 두었다. D01이 정해지면 이 데이터로 MSW 미리보기 응답을 만들고(D04·D06), 백엔드 정답 비교(D09)의 대표 사례로도 쓴다.
+자동 분배의 입력과 기대 결과 10건이다. [분배 API 계약(D01)](ai-integrated-wbs.md#d01-버튼-자동-분배-계약)과 백엔드 정답 비교(D09)에 쓴다.
 
 기준 답안은 손으로 계산해 적었고, 테스트가 같은 규칙으로 모든 배정을 따져 본 결과와 대조한다. 규칙을 바꾸면 테스트의 계산과 답을 함께 고친다.
 
@@ -32,3 +32,15 @@ AI·D 작업표 [D02](ai-packing-wbs.md) 산출물 · 계산 규칙: [분배 설
 - **위탁 한도 0**인 멤버에게는 위탁을 후보로 두지 않는다.
 - **반입 규칙 미확인** 짐은 빼고 나머지만 나눈다. **맡을 사람이 아무도 없는** 짐이 있으면 전체를 보류한다(분배 제안 3장 2).
 - **항공편 없음**은 모두 항공편이 없을 때만 전체 무게 차이로 나눈다. 일부만 없는 팀(집중 배정 표시, 설계 검토 P1)은 이 10건에 넣지 않았다.
+
+## D03 기준 답안 실행
+
+Java 21에서 [계산 입력과 전수 계산](../../backend/spikes/distribution-engine/src)을 확인한다. C03~C05는 계산 전 차단 사례라 제외한다. C07은 미확인 짐을 뺀 뒤의 입력이다. C01과 C02는 기내에 각자 5kg을 이미 실었다고 본다.
+
+```sh
+cd backend/spikes/distribution-engine
+javac -encoding UTF-8 -d build/reference src/Engine.java src/Problem.java src/Exhaustive.java src/Cases.java src/ReferenceCheck.java
+java -cp build/reference ReferenceCheck
+```
+
+전수 계산은 최대 3명·8행까지만 한다. 같은 품목의 행은 각각 배정하고 멤버별 수량만 더한다. 항공편이 없는 멤버의 짝수 자리 번호는 계산용이며 API 위치는 `null`이다.

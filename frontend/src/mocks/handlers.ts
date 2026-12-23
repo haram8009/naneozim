@@ -135,6 +135,8 @@ let aiPreferences = mockAiPreferences
 
 /** 테스트마다 가짜 서버의 상태를 처음으로 돌린다(테스트 설정이 부른다). */
 export function resetMockState() {
+  const { me, sharedItems } = mockTripHome(demo.trip.id)
+  Object.assign(demo, { me, sharedItems })
   initialItemsPending = false
   aiPreferences = mockAiPreferences
 }
@@ -188,6 +190,7 @@ function sharedItem(
     assigneeMemberId,
     purchaseExpense: null,
     catalogItem: null,
+    conditions: null,
   }
 }
 
@@ -279,6 +282,7 @@ function myItem(
       assigneeMemberId: category === 'SHARED' ? 1 : null,
       purchaseExpense: null,
       catalogItem: mockCatalogItem(name),
+      conditions: null,
     },
     carriage: allowedEverywhere,
   }
@@ -441,6 +445,20 @@ function mockWh({
   return batteryMah && batteryVoltage ? (batteryMah * batteryVoltage) / 1000 : null
 }
 
+/** 어디에도 실을 수 없는 짐이면 409(S25). 폭죽과 160Wh를 넘는 보조배터리다. */
+function mockProhibited(name: string, conditions?: components['schemas']['ItemConditions'] | null) {
+  const over = name.includes('보조배터리') && (mockWh(conditions ?? {}) ?? 0) > 160
+  if (!over && !name.includes('폭죽')) return null
+  return HttpResponse.json(
+    {
+      code: 'CARRIAGE_PROHIBITED',
+      message: '비행기에 실을 수 없는 짐이에요.',
+      latest: mockCarriagePreview(name, 1, conditions ?? {}).carriage,
+    } satisfies components['schemas']['CarriageProhibitedResponse'],
+    { status: 409 },
+  )
+}
+
 /** 저장 전 확인 한 줄(S25). 보조배터리만 용량을 묻는다. */
 export function mockItemValidation(row: components['schemas']['ItemValidationRow']) {
   const { clientRowId, name, quantity, conditions = {}, excludeItemId, catalogItemId } = row
@@ -487,9 +505,9 @@ export function mockCarriagePreview(
         ]
       : []
   const note = '1인 2개, 160Wh 이하. 100Wh 초과는 항공사 승인 필요. 기내에서 충전·사용 금지'
-  const because = (code: components['schemas']['CarriageReasonCode']) => ({
+  const because = (code: components['schemas']['CarriageReasonCode'], text = note) => ({
     code,
-    note,
+    note: text,
     ...source,
     totalQuantity: null,
     maxQuantity: null,
@@ -537,6 +555,21 @@ export function mockCarriagePreview(
       },
     } satisfies components['schemas']['CarriagePreviewResponse']
   }
+  if (name.includes('폭죽')) {
+    const note = '폭발물이라 실을 수 없어요'
+    const verdict: components['schemas']['CarriageVerdict'] = {
+      result: 'FORBIDDEN',
+      note,
+      ...source,
+      reasons: [because('PROHIBITED', note)],
+    }
+    return {
+      catalogMatched: true,
+      estimatedWeightG: 200,
+      restricted: true,
+      carriage: { CABIN: verdict, CHECKED: verdict, ON_BODY: verdict },
+    } satisfies components['schemas']['CarriagePreviewResponse']
+  }
   // 홈 예시에서 예상 무게인 공용 짐(멀티탭·구급상자)은 같은 예상 무게를 준다. 서버도 같은 품목이면 같은 값이다.
   const homeEstimated: Record<string, number> = { 멀티탭: 400, 구급상자: 600 }
   const known =
@@ -568,6 +601,8 @@ export function mockCarriagePreview(
   } satisfies components['schemas']['CarriagePreviewResponse']
 }
 
+export const demo: components['schemas']['TripHomeResponse'] = mockTripHome('autoTrip_271')
+demo.members.forEach((m) => (m.confirmed = true))
 export const handlers = [
   http.get('*/api/trips/:tripId/me/favorite-candidates', () =>
     HttpResponse.json({
@@ -683,6 +718,50 @@ export const handlers = [
     initialItemsPending = false
     return new HttpResponse(null, { status: 204 })
   }),
+  http.post('*/api/trips/:tripId/distribution/preview', () => {
+    const name = demo.me.memberId === 1 ? '멀티탭을' : '구급상자를'
+    const bag = { cabinTotalG: 5000, checkedTotalG: 9000, cabinOverG: 0, checkedOverG: 0 }
+    return HttpResponse.json({
+      status: 'OPTIMAL',
+      previewId: crypto.randomUUID(),
+      expiresAt: new Date(Date.now() + 900000).toISOString(),
+      assignments: [
+        { itemId: 1, memberId: 1, location: 'CABIN' },
+        { itemId: 2, memberId: 2, location: 'CHECKED' },
+      ],
+      totals: [1, 2, 3, 4].map((memberId) => {
+        const cabin = memberId === 1 ? 400 : 0
+        const checked = memberId === 2 ? 600 : 0
+        return {
+          memberId,
+          beforeG: 14000,
+          afterG: 14000 + cabin + checked,
+          bagBefore: bag,
+          bagAfter: { ...bag, cabinTotalG: 5000 + cabin, checkedTotalG: 9000 + checked },
+        }
+      }),
+      overG: { before: 0, after: 0 },
+      blockers: [],
+      excluded: [],
+      myWarnings: [name + ' 확인해 주세요.'],
+    } satisfies components['schemas']['DistributionPreview'])
+  }),
+  http.post('*/api/trips/:tripId/distribution/apply', async ({ request, params }) => {
+    const { previewId } =
+      (await request.json()) as components['schemas']['ApplyDistributionRequest']
+    const error = { code: 'INVALID_INPUT', message: '요청을 확인해 주세요.' }
+    if (!previewId || !request.headers.get('Idempotency-Key'))
+      return HttpResponse.json(error, { status: 400 })
+    if (params.tripId === demo.trip.id) {
+      demo.sharedItems[0]!.assigneeMemberId = 1
+      Object.assign(demo.sharedItems[1]!, { assigneeMemberId: 2, location: 'CHECKED' })
+    }
+    return HttpResponse.json({
+      previewId,
+      appliedItemIds: [1, 2],
+    } satisfies components['schemas']['ApplyDistributionResponse'])
+  }),
+  http.get('*/api/trips/autoTrip_271', () => HttpResponse.json(demo)),
   http.get('*/api/trips/:tripId', ({ params }) =>
     HttpResponse.json(mockTripHome(String(params.tripId))),
   ),
@@ -694,6 +773,12 @@ export const handlers = [
     } satisfies components['schemas']['InviteResponse']),
   ),
   http.post('*/api/trips/:tripId/visits', () => new HttpResponse(null, { status: 204 })),
+  http.get('*/api/trips/autoTrip_271/me/items', () => {
+    const me = mockMyItems()
+    if (demo.sharedItems[0]!.assigneeMemberId)
+      me.items.push(myItem(1, 'SHARED', '멀티탭', 400, 'CABIN', false, false))
+    return HttpResponse.json({ ...me, confirmedAt: '2026-12-23T00:00:00Z' })
+  }),
   http.get('*/api/trips/:tripId/me/items', () => HttpResponse.json(mockMyItems())),
   http.get('*/api/trips/:tripId/expenses', () => HttpResponse.json(mockExpenses())),
   // 지출 등록: 보낸 값으로 만든 지출을 돌려준다. 목록은 그대로다.
@@ -818,6 +903,8 @@ export const handlers = [
     async ({ request }) => {
       const body = await request.json()
       const base = mockMyItems().items.find(({ item }) => item.category === body.category)!.item
+      const blocked = mockProhibited(body.name, body.conditions)
+      if (blocked) return blocked
       return HttpResponse.json(
         {
           ...base,
@@ -835,7 +922,9 @@ export const handlers = [
           checked: false,
           version: 0,
           catalogItem: mockCatalogItem(body.name, body.catalogItemId),
-        } satisfies Item,
+          conditions: body.conditions ?? null,
+          findings: [],
+        } satisfies components['schemas']['SavedItemResponse'],
         { status: 201 },
       )
     },
@@ -868,6 +957,11 @@ export const handlers = [
       const reassigned =
         changes.assigneeMemberId !== undefined &&
         changes.assigneeMemberId !== found.assigneeMemberId
+      const blocked = mockProhibited(
+        changes.name ?? found.name,
+        changes.conditions ?? found.conditions,
+      )
+      if (blocked) return blocked
       return HttpResponse.json({
         ...found,
         ...changes,
@@ -877,8 +971,10 @@ export const handlers = [
           catalogItemId !== undefined || changes.name !== undefined
             ? mockCatalogItem(changes.name ?? found.name, catalogItemId)
             : found.catalogItem,
+        conditions: changes.conditions ?? found.conditions,
+        findings: [],
         version: ownValuesOnly ? version : version + 1,
-      } satisfies Item)
+      } satisfies components['schemas']['SavedItemResponse'])
     },
   ),
   // 담당자 정하기: 담당자를 바꾸고 체크를 풀고 위치를 새 담당자의 기본값(지금은 위탁)으로 두고
