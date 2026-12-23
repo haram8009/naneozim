@@ -1003,9 +1003,10 @@ describe('공용 짐 · 이름 자동 분석 없음', () => {
     },
   )
 
-  it('NT29 공용 짐을 고칠 때 미리보기와 조건 확인에서 그 짐의 수량을 뺀다', async () => {
+  it('NT29 내가 맡은 공용 짐을 고치면 미리보기와 조건 확인에 그 짐을 빼 달라고 보낸다', async () => {
     const home = mockTripHome('tokyoTrip_42')
-    home.sharedItems.find(({ id }) => id === 4)!.name = '보조배터리'
+    const mine = home.sharedItems.find((i) => i.assigneeMemberId === home.me.memberId)!
+    mine.name = '보조배터리'
     const previews: (string | null)[] = []
     const validated: Schemas['ItemValidationRow'][] = []
     server.use(
@@ -1021,10 +1022,10 @@ describe('공용 짐 · 이름 자동 분석 없음', () => {
         return HttpResponse.json({ rows: rows.map(mockItemValidation) })
       }),
     )
-    await open('/trips/tokyoTrip_42/shared-items/4')
+    await open(`/trips/tokyoTrip_42/shared-items/${mine.id}`)
     await vi.waitFor(() => expect(validated).toHaveLength(1))
-    expect(previews.at(-1)).toBe('4')
-    expect(validated).toMatchObject([{ name: '보조배터리', excludeItemId: 4 }])
+    expect(previews).toEqual([String(mine.id)])
+    expect(validated).toMatchObject([{ name: '보조배터리', excludeItemId: mine.id }])
   })
 })
 
