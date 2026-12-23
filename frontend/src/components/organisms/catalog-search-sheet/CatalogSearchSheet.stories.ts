@@ -10,4 +10,4 @@ const meta = {
 export default meta
 type Story = StoryObj<typeof meta>
 export const Default: Story = {}
-export const KeepsDetail: Story = { args: { name: '배터리 10000mAh', chosenId: 2301 } }
+export const KeepsDetail: Story = { args: { name: '배터리 10000mAh' } }

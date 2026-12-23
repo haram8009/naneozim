@@ -965,6 +965,9 @@ describe('S24 품목 사전 검색', () => {
     await press(w, '이 품목으로 확인')
     await shown(w, '위탁 (넣을 수 없음)')
     expect(weight(w).element.value).toBe('200')
+    await press(w, '바꾸기')
+    expect(query(w).element.value).toBe('보조배터리')
+    await press(w, '취소')
     await press(w, '추가')
     await shown(w, '배터리 정보')
     await press(w, '잘 모르겠어요')
@@ -980,6 +983,11 @@ describe('S24 품목 사전 검색', () => {
       http.get('*/api/catalog/items', ({ request }) => {
         requests.push(new URL(request.url).searchParams.get('q')!)
         if (requests.length === 2) return HttpResponse.error()
+        if (requests.length === 3)
+          return HttpResponse.json(
+            { code: 'INTERNAL_ERROR', message: '잠시 후 다시 시도해 주세요.' },
+            { status: 500 },
+          )
         return HttpResponse.json({
           items: requests.length === 1 ? [] : [{ ...battery, matchedAlias: null }],
         })
@@ -996,12 +1004,17 @@ describe('S24 품목 사전 검색', () => {
     expect(query(w).element.value).toBe('없는 품목')
     await query(w).setValue('보조')
     await shown(w, '품목을 불러오지 못했어요.')
-    await dialog(w)
-      .findAll('button')
-      .find((b) => b.text() === '다시 시도')!
-      .trigger('click')
+    const retry = () =>
+      dialog(w)
+        .findAll('button')
+        .find((b) => b.text() === '다시 시도')!
+    retry().element.focus()
+    await retry().trigger('click')
+    await shown(w, '잠시 후 다시 시도해 주세요.')
+    expect(document.activeElement).toBe(query(w).element)
+    await retry().trigger('click')
     await shown(w, '보조배터리')
-    expect(requests).toEqual(['없는 품목', '보조', '보조'])
+    expect(requests).toEqual(['없는 품목', '보조', '보조', '보조'])
     expect(dialog(w).text()).not.toContain('별칭 ·')
     await press(w, '취소')
     expect(nameField(w).element.value).toBe('드론')

@@ -4,6 +4,8 @@ import { useRoute } from 'vue-router'
 import { ApiError, api, call } from '@/api/client'
 import type { components } from '@/api/schema'
 import { goToLogin } from '@/router/goToLogin'
+import AppIcon from '@/components/atoms/app-icon/AppIcon.vue'
+import closeIcon from '@/assets/icons/x.svg'
 import { Button } from '@/components/atoms/button'
 import Checkbox from '@/components/atoms/checkbox/Checkbox.vue'
 import Radio from '@/components/atoms/radio/Radio.vue'
@@ -11,7 +13,10 @@ import { Sheet, SheetFooter, SheetTitle } from '@/components/molecules/sheet'
 import { withDirection } from '@/utils/josa'
 
 type Item = components['schemas']['CatalogSearchItem']
-const props = defineProps<{ name: string; chosenId?: number }>()
+const props = defineProps<{
+  name: string
+  chosen?: components['schemas']['CatalogCandidate'] | null
+}>()
 const emit = defineEmits<{ confirm: [value: { candidate: Item; rename: boolean }]; close: [] }>()
 const route = useRoute()
 const id = useId()
@@ -29,7 +34,10 @@ const renameLabel = computed(() => {
 watch(selected, () => (rename.value = false))
 const state = ref<'idle' | 'loading' | 'results' | 'empty' | 'failed'>('idle')
 const message = ref('')
-onMounted(() => input.value?.focus())
+onMounted(() => {
+  query.value = props.chosen?.name ?? ''
+  input.value?.focus()
+})
 
 // 검색어 변경·재시도·닫기 때 이전 응답이 새 선택을 덮지 않게 한다.
 watch([() => query.value.trim(), retry], ([q], _, cleanup) => {
@@ -48,14 +56,15 @@ watch([() => query.value.trim(), retry], ([q], _, cleanup) => {
       if (signal.aborted) return
       items.value = data.items
       selected.value =
-        data.items.find((item) => item.catalogItemId === props.chosenId) ?? data.items[0]
+        data.items.find((item) => item.catalogItemId === props.chosen?.catalogItemId) ??
+        data.items[0]
       state.value = selected.value ? 'results' : 'empty'
     } catch (error) {
       if (signal.aborted) return
       if (error instanceof ApiError && error.code === 'UNAUTHENTICATED')
         return goToLogin(route.fullPath)
       message.value =
-        error instanceof ApiError && error.code !== 'INTERNAL_ERROR'
+        error instanceof ApiError && error.status !== 0
           ? error.message
           : '연결을 확인하고 다시 시도해 주세요.'
       state.value = 'failed'
@@ -66,6 +75,10 @@ watch([() => query.value.trim(), retry], ([q], _, cleanup) => {
     controller.abort()
   })
 })
+function retrySearch() {
+  input.value?.focus()
+  retry.value++
+}
 function clear() {
   query.value = ''
   input.value?.focus()
@@ -108,17 +121,7 @@ function clear() {
         class="-mr-3 flex size-11 items-center justify-center"
         @click="clear"
       >
-        <svg
-          aria-hidden="true"
-          width="20"
-          height="20"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.5"
-        >
-          <circle cx="10" cy="10" r="9" />
-          <path d="m7 7 6 6m0-6-6 6" />
-        </svg>
+        <AppIcon :src="closeIcon" class="size-5 rounded-pill border border-current" />
       </button>
     </div>
     <div
@@ -174,7 +177,7 @@ function clear() {
     </div>
     <SheetFooter class="mt-6 shrink-0">
       <Button variant="secondary" class="flex-1" @click="emit('close')">취소</Button>
-      <Button v-if="state === 'failed'" class="flex-1" @click="retry++">다시 시도</Button>
+      <Button v-if="state === 'failed'" class="flex-1" @click="retrySearch">다시 시도</Button>
       <Button v-else-if="state === 'empty'" class="flex-1" @click="input?.focus()"
         >검색어 수정</Button
       >

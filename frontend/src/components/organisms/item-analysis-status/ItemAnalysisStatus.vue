@@ -166,7 +166,9 @@ function run() {
   asked = true
   emit('run')
 }
+const manual = ref<CatalogCandidate | null>(null)
 function search() {
+  if (props.chosen && props.chosen === manual.value) return show('catalog', true)
   trackBeta({ name: 'match_requested' })
   kept.value = false
   missed.value = false
@@ -196,6 +198,7 @@ function direct() {
 }
 
 function confirm({ candidate, rename }: { candidate: CatalogCandidate | null; rename: boolean }) {
+  manual.value = sheet.value === 'catalog' ? candidate : null
   focusElsewhere = !!candidate && rename
   sheet.value = null
   missed.value = !candidate
@@ -315,7 +318,7 @@ function keep() {
     <CatalogSearchSheet
       v-if="sheet === 'catalog'"
       :name="name"
-      :chosen-id="chosen?.catalogItemId"
+      :chosen="chosen"
       @confirm="confirm"
       @close="sheet = null"
     />
