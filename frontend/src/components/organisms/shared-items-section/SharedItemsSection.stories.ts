@@ -24,6 +24,17 @@ export const Default: Story = {
   },
 }
 
+/** 공용 짐 없음 1639:9395. */
+export const Empty: Story = {
+  args: {
+    items: [],
+    progress: { checkedCount: 0, totalCount: 0 },
+    members: home.members.slice(0, 1),
+    myMemberId: home.me.memberId,
+    tripId: home.trip.id,
+  },
+}
+
 /** 아직 챙긴 짐이 없으면 '챙긴 짐' 줄이 없다. */
 export const NothingChecked: Story = {
   args: {
