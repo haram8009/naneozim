@@ -678,10 +678,50 @@ describe('내 짐 수정 · 예상 무게와 반입 안내', () => {
     expect(field(wrapper, '무엇을 챙기나요?').element.value).toBe('배터리')
     // 이미 저장된 품목이라 바꾼 칸만 보낸다.
     await setStepper(wrapper, 2)
+    await vi.waitFor(() =>
+      expect(queries[queries.length - 1]).toEqual({
+        name: '보조배터리',
+        quantity: '2',
+        excludeItemId: '201',
+      }),
+    )
     await button(wrapper, '저장').trigger('click')
     await flushPromises()
     expect(bodies).toEqual([{ version: 0, quantity: 2 }])
   })
+
+  it.each([
+    { status: 'NONE', candidates: [], keepsDetail: false },
+    { status: 'OFF', unavailableReason: 'DECLINED', candidates: [], keepsDetail: false },
+  ] satisfies components['schemas']['CatalogSuggestionResponse'][])(
+    'NT106 저장된 짐의 이름을 바꾼 뒤 $status 응답을 받으면 이전 품목 없이 새 이름을 저장한다',
+    async (response) => {
+      savedWithPick()
+      const bodies = capturePatch()
+      const requests: unknown[] = []
+      server.use(
+        http.post('*/api/trips/:tripId/catalog-suggestions', async ({ request }) => {
+          requests.push(await request.json())
+          return HttpResponse.json(response)
+        }),
+      )
+      const { wrapper } = await open()
+      await vi.waitFor(() => expect(wrapper.text()).toContain('보조배터리로 확인했어요'))
+      await field(wrapper, '무엇을 챙기나요?').setValue('드론')
+      await vi.waitFor(() => expect(wrapper.text()).toContain('확인 필요'))
+      await button(wrapper, '비슷한 품목 찾기').trigger('click')
+      await flushPromises()
+      expect(requests).toEqual([{ name: '드론', externalProcessing: true }])
+      const noMatch = response.status === 'NONE'
+      expect(wrapper.text().includes('비슷한 품목을 찾지 못했어요.')).toBe(noMatch)
+      expect(wrapper.text().includes('비슷한 품목 찾기')).toBe(noMatch)
+      if (noMatch) await button(wrapper, '그대로 두기').trigger('click')
+      expect(wrapper.text()).toContain('확인 필요')
+      await button(wrapper, '저장').trigger('click')
+      await flushPromises()
+      expect(bodies).toEqual([{ version: 0, name: '드론' }])
+    },
+  )
 
   it('NT105 이름만으로 품목을 찾는 짐은 표준명이 달라도 고른 상태로 열지 않는다', async () => {
     const queries = capturePreview()
