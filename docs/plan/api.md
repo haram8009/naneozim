@@ -143,6 +143,12 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 | 다른 멤버의 짐 (덧붙임) | 멤버 | `progress`, `confirmed`, `baggage { noFlight, cabinAllowanceG, checkedAllowanceG }` | | | PRD 7-3, S18 |
 
 - **판정:** `ALLOWED` / `LIMITED` / `FORBIDDEN`(규칙), `NEEDS_REVIEW`(확인 필요), `NOT_REQUIRED`(검사 불필요). 항공편 없음이면 `carriage`는 `null`. 개수 제한이 있는 규칙은 같은 품목 수량 합계가 그 개수를 넘으면 `FORBIDDEN`, 넘지 않으면 `LIMITED`.
+- **위치별 사유 (AI·R, 명세만 있음):** 위치별 판정에 선택 필드 `reasons[]`를 더한다. 사유마다 `{ code, note, sourceUrl, effectiveDate, totalQuantity, maxQuantity }`이고 겹친 사유를 모두 준다. 서버는 #267 R05부터 보내고 그때 필수로 바꾼다. 그 전에는 `result`와 `note`로 보인다. `result`의 값과 뜻은 그대로다.
+  - `FORBIDDEN`: `PROHIBITED`(수량·조건과 관계없이 세 위치 모두 금지), `INVALID_LOCATION`(이 위치에서 금지. 두 위치가 함께 금지일 수 있다), `CONDITION_NOT_MET`(입력한 조건이 이 위치의 기준을 벗어남. S25부터), `QUANTITY_EXCEEDED`(수량 초과. 한도가 있는 규칙의 문구와 출처를 쓰고, `totalQuantity`·`maxQuantity`는 이 사유에만 있다. 합산 범위는 규칙이 정하고, 지금 규칙은 위치와 관계없이 같은 품목을 합친다. 금지된 위치도 그 범위에 들면 함께 적는다)
+  - `NEEDS_REVIEW`: `CONDITION_REQUIRED`(필요한 정보 없음), `UNMATCHED`(사전에 없는 이름), `UNREVIEWED`(이 노선·위치를 검토하지 않음), `OUT_OF_SCOPE`(적용 범위 불명), `REVIEW_OVERDUE`(재검토 기한 지남). 금지와 겹치면 `result`는 `FORBIDDEN`이고 사유는 함께 준다
+  - 걸린 사유가 없으면 빈 배열이다. `LIMITED`의 조건은 `note`에 있다
+  - 판정의 `note`·`sourceUrl`·`effectiveDate`는 첫 번째 사유의 근거다. 사유가 없으면 그 위치 규칙의 근거다
+  - `LIMITED`는 입력으로 확인할 수 없는 조건에만 쓴다. 입력으로 확인하는 조건은 S25부터 정보가 없으면 `CONDITION_REQUIRED`다
 - **막는 것:** `BAGGAGE_MISSING`, `WEIGHT_MISSING`(기내·위탁 짐), `LOCATION_REQUIRED`(위험 품목, 항공편 없음이면 제외).
 - **경고(확인할 짐 시트):** `CARRIAGE_FORBIDDEN`, `CARRIAGE_LIMITED`, `CARRIAGE_NEEDS_REVIEW`, `OVERWEIGHT`. `OVERWEIGHT`는 기내·위탁이 둘 다 넘어도 하나다.
 - **계산:** 기내 = 기내 짐 + (위탁 허용량이 0이면 가방 무게), 위탁 = 위탁 짐 + 가방 무게. 몸에 지닌 짐과 무게 없는 짐은 뺀다. 개수 제한은 분류와 관계없이 내 짐의 같은 품목(별칭 포함) 수량을 합친다. 가방 남은 정도는 S18 식대로, 계산할 수 없으면 `null`.
@@ -235,6 +241,16 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 - **실패를 드러내지 않는다:** 화면은 `READY`·`MATCHED`가 아니면 모두 '비슷한 품목을 찾지 못했어요'와 '확인 필요' 유지로 보인다. `OFF`면 버튼을 숨긴다. 저장·확정은 막지 않는다.
 - **다시 쓰기와 횟수:** `READY`만 `catalog_suggestion`에 저장한다. `NONE`은 저장하지 않아 다시 찾으면 모델을 다시 부르고 횟수에 넣는다. 저장된 결과로 답하면 모델을 부르지 않고 횟수에도 넣지 않는다. 횟수는 계정당 분당 5회이고 `POST /packing-suggestions`와 따로 센다.
 - **로그:** 이름·응답 본문·키는 남기지 않고 상태, 지연, 토큰 수만 남긴다.
+
+### 품목 사전 검색 (S24)
+
+| 메서드·경로 | 누가 | 요청 → 응답 | 오류 | 동시성 | 근거 |
+|---|---|---|---|---|---|
+| `GET /catalog/items?q=` | 로그인(여행 참여와 관계없음) | → `{ items: [{ catalogItemId, name, unitWeightG, matchedAlias }] }`. 정규화한 표준명·별칭에 `q`가 들어 있는 품목을 최대 10개. 없으면 빈 배열 | 400 `INVALID_INPUT`(`q`가 없거나 앞뒤 공백을 지운 1~20자 밖이거나 NUL 문자가 있음), 401 | | S24 |
+
+- **순서:** 정확히 같음 → 앞부분이 같음 → 들어 있음. 같은 단계는 표준명 가나다순이고, 품목의 단계는 표준명과 별칭 중 가장 앞선 것이다.
+- **`matchedAlias`:** 별칭이 표준명보다 앞선 단계로 맞을 때 그 별칭(여럿이면 가나다순 첫 번째), 아니면 `null`. `catalog_alias`에 저장된 모양(공백 없이, 영문 소문자)이다.
+- 외부 AI를 부르지 않고 `q`를 로그에 남기지 않는다. 고를 후보만 주며, 짐 이름을 품목과 맞추는 규칙과 반입 판정은 바꾸지 않는다.
 
 ### 의견 (베타 W4, 12/18 이후)
 

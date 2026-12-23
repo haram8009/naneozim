@@ -49,7 +49,7 @@
 
 - **배포 환경:** OCI 서버(Ampere A1, arm64) 한 대에 Docker Compose로 Nginx, Spring, PostgreSQL을 올린다. 프론트와 API는 같은 도메인을 쓴다. 구성과 서버 준비는 [infra/README.md](../../infra/README.md).
 - **도메인과 HTTPS:** 운영은 DuckDNS 고정 주소를 사용한다. OCI 호스트의 Caddy가 HTTPS를 처리하고 Compose Nginx로 연결한다. 앱의 운영 주소는 `PUBLIC_ORIGIN`으로 관리한다. [운영 구성](../../infra/README.md#https와-도메인)
-- **백업:** 운영 PostgreSQL 덤프를 매일 OCI Object Storage 비공개 버킷에 올리고, 7일 후 만료시킨다. 버킷에서 받은 실제 파일을 별도 PostgreSQL 17에 복원했다. [백업과 복원](../../infra/README.md#postgresql-외부-백업과-복원)
+- **백업:** 운영 PostgreSQL 덤프를 매일 OCI Object Storage 비공개 버킷에 올리고, 3일 만료 규칙으로 늦어도 5일 안에 지운다. 버킷에서 받은 실제 파일을 별도 PostgreSQL 17에 복원했다. [백업과 복원](../../infra/README.md#postgresql-외부-백업과-복원)
 - **모니터링:** Actuator health, JSON 로그(`docker logs`), 5xx와 정산 차액 오류는 Sentry 무료 플랜으로 알린다.
 
 ## 분담

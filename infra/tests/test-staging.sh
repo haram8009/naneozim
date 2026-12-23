@@ -31,7 +31,7 @@ reject() {
 check
 for bad in PUBLIC_ORIGIN=https://live.example.test PUBLIC_ORIGIN=https://LIVE.example.test PUBLIC_ORIGIN=http://stage.example.test \
   DB_PASSWORD=production-fixture KAKAO_CLIENT_ID=live-client BACKEND_IMAGE=backend:latest \
-  COMPOSE_PROJECT_NAME=naneozim OPENAI_API_KEY=disabled DISCORD_WEBHOOK_URL=disabled \
+  COMPOSE_PROJECT_NAME=naneozim OPENAI_BASE_URL=https://ai.example.test/v1 PACKING_MODEL=disabled DISCORD_WEBHOOK_URL=disabled \
   SHEETS_ID=disabled ANALYTICS_KEY=disabled; do
   { grep -v "^${bad%%=*}=" "$work/valid"; echo "$bad"; } > "$stage/.env.staging"
   reject "${bad%%=*}"
@@ -49,6 +49,17 @@ check
 cp docker-compose.yml "$prod/"
 sed '/KAKAO_ADMIN_KEY/d' "$prod/.env" > "$work/clean"
 mv "$work/clean" "$prod/.env"
+# AI 키는 비어도 되고, 넣으면 운영과 달라야 한다. 직접 호출 제한은 검증에서만 풀린다
+echo 'OPENAI_API_KEY=live-client-ai' >> "$prod/.env"
+{ cat "$work/valid"; echo 'OPENAI_API_KEY=live-client-ai'; } > "$stage/.env.staging"
+reject OPENAI_API_KEY
+for url in https://api.openai.com/v1 https://gms.ssafy.io/gmsapi/api.openai.com/v1; do
+  { cat "$work/valid"; echo 'OPENAI_API_KEY=stage-client-ai'; echo "OPENAI_BASE_URL=$url"; } > "$stage/.env.staging"
+  check
+done
+grep -q 'AI_DIRECTONLY: "true"' docker-compose.yml
+sed '/OPENAI_API_KEY/d' "$prod/.env" > "$work/clean"
+mv "$work/clean" "$prod/.env"
 cp "$work/valid" "$stage/.env.staging"
 cat > "$prod/docker-compose.override.yml" <<'YAML'
 volumes:
@@ -56,6 +67,12 @@ volumes:
     name: naneozim-staging_db-data
 YAML
 reject volume
+cat > "$prod/docker-compose.override.yml" <<'YAML'
+volumes:
+  access-log:
+    name: naneozim-staging_access-log
+YAML
+reject 'access log volume'
 cat > "$prod/docker-compose.override.yml" <<'YAML'
 services:
   backend:
