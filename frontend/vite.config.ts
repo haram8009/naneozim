@@ -29,17 +29,17 @@ function mswWorker(): Plugin {
 export default defineConfig(({ mode }) => ({
   plugins: [
     vue(),
-    ...(mode === 'development' || mode === 'packing-scenarios'
-      ? 'false'
-      : mode === 'mock'
-        ? [vueDevTools()]
-        : []),
+    ...(mode === 'development' || mode === 'mock' ? [vueDevTools()] : []),
     tailwindcss(),
     mswWorker(),
   ],
   define: {
     'import.meta.env.VITE_API_MOCKING': JSON.stringify(
-      mode === 'mock' ? 'true' : (loadEnv(mode, process.cwd()).VITE_API_MOCKING ?? 'false'),
+      mode === 'packing-scenarios'
+        ? 'false'
+        : mode === 'mock'
+          ? 'true'
+          : (loadEnv(mode, process.cwd()).VITE_API_MOCKING ?? 'false'),
     ),
   },
   resolve: {
