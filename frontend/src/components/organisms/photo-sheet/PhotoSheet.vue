@@ -6,7 +6,7 @@ import { Button } from '@/components/atoms/button'
 import { Sheet, SheetTitle } from '@/components/molecules/sheet'
 import type { useAiPreferences } from '@/composables/useAiPreferences'
 import { useTripErrorHandler } from '@/composables/useTripErrorHandler'
-import { draft, match, targetKey } from './photo'
+import { draft, reviewRows, targetKey } from './photo'
 import { usePhotoInput } from './usePhotoInput'
 
 const props = defineProps<{
@@ -21,7 +21,7 @@ const camera = useTemplateRef('camera')
 const gallery = useTemplateRef('gallery')
 const handleError = useTripErrorHandler()
 const rows = ref<ReturnType<typeof draft>[] | null>(null)
-const results = computed(() => rows.value?.map((row) => match(row, props.items)) ?? [])
+const results = computed(() => reviewRows(rows.value ?? [], props.items))
 const allowed = computed(() => props.ai.preferences.value?.photoAcknowledged === true)
 const { signal, preview, busy, error, clear, pick, select, getPhoto } = usePhotoInput(
   () => emit('close'),
@@ -108,7 +108,7 @@ async function analyze() {
             아직 반영되지 않아요.
           </p>
           <div
-            v-for="({ row, status, candidates, selected }, i) in results"
+            v-for="({ row, status, candidates, selected, mismatch }, i) in results"
             :key="row.key"
             class="flex flex-col gap-2 rounded-md bg-surface p-3"
           >
@@ -140,6 +140,17 @@ async function analyze() {
             <p v-if="!row.quantity || row.quantity < 1 || !Number.isInteger(row.quantity)">
               수량을 입력해 주세요.
             </p>
+            <template v-if="mismatch">
+              <p>{{ mismatch.name }} · 등록 {{ mismatch.quantity }}개, 인식 {{ row.quantity }}개</p>
+              <div class="flex gap-2">
+                <Button size="md" class="flex-1" @click="row.targets = [targetKey(mismatch)]"
+                  >{{ mismatch.quantity }}개 모두 체크</Button
+                >
+                <Button size="md" variant="ghost" class="flex-1" @click="row.targets = ['skip']"
+                  >건너뛰기</Button
+                >
+              </div>
+            </template>
             <p v-for="item in selected" :key="item.id">
               {{ item.name }} · {{ item.quantity }}개 {{ item.checked ? '· 이미 체크' : '' }}
             </p>

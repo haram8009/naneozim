@@ -1043,6 +1043,63 @@ describe('내 짐 · 꾹 눌러 끌어 옮기기', () => {
   })
 })
 
+it('사진 설정 조회가 실패해도 내 짐에서 다시 불러올 수 있다', async () => {
+  server.use(http.get('*/api/me/ai-preferences', () => HttpResponse.error(), { once: true }))
+  const { wrapper: w } = await open()
+  expect(w.text()).toContain('사진 설정을 불러오지 못했어요.')
+  await button(w, '다시 불러오기').trigger('click')
+  await flushPromises()
+  expect(w.find('[aria-label="사진으로 확인"]').exists()).toBe(true)
+})
+
+it.each([
+  ['ERROR', '지금은 사진을 분석할 수 없어요.'],
+  [null, '짐을 찾지 못했어요.'],
+] as const)('사진 분석 결과가 없으면 재시도를 제공한다 (%s)', async (reason, message) => {
+  server.use(
+    http.post(
+      '*/api/trips/:tripId/items/recognize',
+      () =>
+        HttpResponse.json({
+          analysisId: null,
+          rows: [],
+          unavailableReason: reason,
+        } satisfies components['schemas']['PhotoAnalysisResponse']),
+      { once: true },
+    ),
+  )
+  const { wrapper: w } = await analyzePhoto()
+  await vi.waitFor(() => expect(w.text()).toContain(message))
+  await button(w, '다시 시도').trigger('click')
+  await vi.waitFor(() => expect(w.text()).toContain('인식 결과 검토'))
+})
+
+function photoFails(status: number, code: ErrorCode) {
+  server.use(
+    http.post('*/api/trips/:tripId/items/recognize', () =>
+      HttpResponse.json(
+        {
+          code,
+          message: '접근할 수 없어요.',
+        } satisfies ErrorResponse,
+        { status },
+      ),
+    ),
+  )
+}
+
+it('사진 분석 중 로그인이 끊기면 로그인으로 보낸다', async () => {
+  photoFails(401, 'UNAUTHENTICATED')
+  await analyzePhoto()
+  await vi.waitFor(() => expect(goToLogin).toHaveBeenCalledWith('/trips/tokyoTrip_42/my-items'))
+})
+
+it('사진 분석 중 여행방 접근을 잃으면 내 여행으로 보낸다', async () => {
+  photoFails(404, 'TRIP_NOT_FOUND')
+  const { router } = await analyzePhoto()
+  await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('trips'))
+})
+
 it('사진을 확인한 뒤에만 보내고 검토에서 지워도 내 짐에는 남긴다', async () => {
   const sent = vi.fn<(body: FormData) => void>()
   server.use(
@@ -1057,6 +1114,29 @@ it('사진을 확인한 뒤에만 보내고 검토에서 지워도 내 짐에는
       } satisfies components['schemas']['PhotoAnalysisResponse'])
     }),
   )
+  const { wrapper: w } = await analyzePhoto(() => expect(sent).not.toHaveBeenCalled())
+  await vi.waitFor(() => expect(w.text()).toContain('확인 필요 1건'))
+  expect(sent).toHaveBeenCalledOnce()
+  const form = sent.mock.calls[0]![0]
+  expect([...form.keys()].sort()).toEqual(['confirmed', 'image'])
+  expect(form.get('confirmed')).toBe('true')
+  expect((form.get('image') as File).name).toBe('photo.jpg')
+  await button(w, '건너뛰기').trigger('click')
+  expect(w.text()).toContain('건너뜀')
+  await button(w, '1개 모두 체크').trigger('click')
+  expect(w.text()).toContain('체크 예정')
+  await w.get('input[type=number]').setValue('1')
+  expect(w.text()).toContain('체크 예정')
+  await w.get('[aria-label="인식 이름"]').setValue('손수건')
+  expect(w.text()).toContain('확인 필요 1건')
+  await w.get('[aria-label="매칭 대상"]').setValue(['new'])
+  expect(w.text()).toContain('확인 필요 0건')
+  await button(w, '삭제').trigger('click')
+  expect(w.find('[aria-label="인식 이름"]').exists()).toBe(false)
+  expect(row(w, '옷')).toBeDefined()
+})
+
+async function analyzePhoto(beforeSend?: () => void) {
   // jsdom과 Node의 파일 구현이 달라 MSW 요청에 쓰는 Fetch와 같은 생성자를 사용한다.
   const formData = await new Response(new URLSearchParams()).formData()
   vi.stubGlobal('FormData', formData.constructor)
@@ -1076,7 +1156,7 @@ it('사진을 확인한 뒤에만 보내고 검토에서 지워도 내 짐에는
     vi.restoreAllMocks()
     vi.unstubAllGlobals()
   })
-  const { wrapper: w } = await open()
+  const { wrapper: w, router } = await open()
   await w.get('[aria-label="사진으로 확인"]').trigger('click')
   const input = w.get('input[capture]')
   Object.defineProperty(input.element, 'files', {
@@ -1084,22 +1164,10 @@ it('사진을 확인한 뒤에만 보내고 검토에서 지워도 내 짐에는
   })
   await input.trigger('change')
   await flushPromises()
-  expect(sent).not.toHaveBeenCalled()
+  beforeSend?.()
   await button(w, '사진 보내기 허용').trigger('click')
   await flushPromises()
-  expect(sent).not.toHaveBeenCalled()
+  beforeSend?.()
   await button(w, '이 사진 분석하기').trigger('click')
-  await vi.waitFor(() => expect(w.text()).toContain('확인 필요 1건'))
-  expect(sent).toHaveBeenCalledOnce()
-  const form = sent.mock.calls[0]![0]
-  expect([...form.keys()].sort()).toEqual(['confirmed', 'image'])
-  expect(form.get('confirmed')).toBe('true')
-  expect((form.get('image') as File).name).toBe('photo.jpg')
-  await w.get('input[type=number]').setValue('1')
-  expect(w.text()).toContain('체크 예정')
-  await w.get('[aria-label="인식 이름"]').setValue('손수건')
-  expect(w.text()).toContain('신규')
-  await button(w, '삭제').trigger('click')
-  expect(w.find('[aria-label="인식 이름"]').exists()).toBe(false)
-  expect(row(w, '옷')).toBeDefined()
-})
+  return { wrapper: w, router }
+}
