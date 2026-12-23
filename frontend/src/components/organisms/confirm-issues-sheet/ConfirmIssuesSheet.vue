@@ -3,8 +3,10 @@ import { onMounted, computed, ref, useTemplateRef, watch } from 'vue'
 import type { components } from '@/api/schema'
 import { Button } from '@/components/atoms/button'
 import { Sheet, SheetFooter, SheetTitle } from '@/components/molecules/sheet'
-import CarriageNotice from '@/components/organisms/carriage-notice/CarriageNotice.vue'
-import { carriageNotice, type ConfirmWarningRow } from '@/utils/carriage'
+import alertTriangle from '@/assets/icons/alert-triangle.svg'
+import AppIcon from '@/components/atoms/app-icon/AppIcon.vue'
+import type { ConfirmWarningRow } from '@/utils/carriage'
+import { carriageSources } from '@/utils/carriageDetail'
 
 const props = defineProps<{
   rows: ConfirmWarningRow[]
@@ -54,7 +56,7 @@ function cancel() {
     <div class="mt-4 flex min-h-0 flex-col gap-3 overflow-y-auto">
       <template v-if="current">
         <p class="text-14 text-danger">{{ current.reason }}</p>
-        <template v-if="verdict?.reasons.length">
+        <template v-if="verdict">
           <div v-for="reason in verdict.reasons" :key="reason.code">
             <p
               v-if="
@@ -67,18 +69,33 @@ function cancel() {
               {{ reason.totalQuantity - reason.maxQuantity }}개 초과
             </p>
             <p v-if="reason.code === 'CONDITION_REQUIRED'">추가 정보가 필요해요.</p>
-            <CarriageNotice
-              v-if="reason.note || reason.sourceUrl"
-              :notice="{
-                kind: 'rule',
-                note: reason.note ?? current.reason,
-                effectiveDate: reason.effectiveDate,
-                sourceUrl: reason.sourceUrl,
-              }"
-            />
+            <p
+              v-if="reason.note"
+              class="flex gap-2 rounded-md bg-warn-bg px-3.5 py-3 text-14 break-keep text-warn-ink"
+            >
+              <AppIcon :src="alertTriangle" class="mt-0.5 size-4 text-warn" />
+              {{ reason.note }}
+            </p>
           </div>
+          <p v-if="!verdict.reasons.length && verdict.note" class="text-14 text-muted">
+            {{ verdict.note }}
+          </p>
+          <p
+            v-for="source in carriageSources(verdict)"
+            :key="source.sourceUrl"
+            class="text-12 text-muted"
+          >
+            <template v-if="source.effectiveDate">기준 {{ source.effectiveDate }} · </template>
+            <a
+              :href="source.sourceUrl"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="-my-3.5 inline-block py-3.5 underline"
+              >출처<span class="sr-only"> (새 탭)</span></a
+            >
+            · 최종 확인은 항공사에서
+          </p>
         </template>
-        <CarriageNotice v-else-if="verdict" :notice="carriageNotice(verdict)" />
         <template v-if="entry">
           <p class="text-14 text-muted">
             {{
