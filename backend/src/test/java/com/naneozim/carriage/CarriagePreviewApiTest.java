@@ -41,6 +41,7 @@ class CarriagePreviewApiTest {
   @Autowired JdbcTemplate jdbc;
 
   long trip;
+  long memberId;
   Cookie haram;
   Cookie minjiSession;
 
@@ -50,7 +51,7 @@ class CarriagePreviewApiTest {
     trip = fixtures.trip();
     long kakaoHaram = KAKAO.incrementAndGet();
     long kakaoMinji = KAKAO.incrementAndGet();
-    fixtures.member(trip, fixtures.user(kakaoHaram), "하람", null);
+    memberId = fixtures.member(trip, fixtures.user(kakaoHaram), "하람", null);
     fixtures.member(trip, fixtures.user(kakaoMinji), "민지", null);
     haram = Sessions.login(mvc, kakaoHaram);
     minjiSession = Sessions.login(mvc, kakaoMinji);
@@ -94,6 +95,22 @@ class CarriagePreviewApiTest {
         .andExpect(jsonPath("$.restricted").value(true))
         .andExpect(jsonPath("$.carriage.CABIN.result").value("FORBIDDEN"));
     preview("보조배터리", 1, two).andExpect(jsonPath("$.carriage.CABIN.result").value("NEEDS_REVIEW"));
+  }
+
+  @Test
+  @DisplayName("NT29 내가 맡은 공용 짐도 수량에 합치고, 그 짐을 고칠 때는 뺀다")
+  void 고치는_중인_공용_짐은_수량에서_뺀다() throws Exception {
+    create("배터리팩", 1, "ON_BODY");
+    long shared =
+        create(
+            "{\"category\":\"SHARED\",\"name\":\"보조배터리\",\"assigneeMemberId\":%d}"
+                .formatted(memberId));
+
+    preview("보조배터리", 1, null)
+        .andExpect(jsonPath("$.carriage.CABIN.result").value("FORBIDDEN"))
+        .andExpect(jsonPath("$.carriage.CABIN.reasons[0].totalQuantity").value(3));
+    preview("보조배터리", 1, shared)
+        .andExpect(jsonPath("$.carriage.CABIN.result").value("NEEDS_REVIEW"));
   }
 
   @Test
@@ -215,15 +232,19 @@ class CarriagePreviewApiTest {
   }
 
   private long create(String name, int quantity, String location) throws Exception {
+    return create(
+        "{\"category\":\"PERSONAL\",\"name\":\"%s\",\"quantity\":%d,\"location\":\"%s\"}"
+            .formatted(name, quantity, location));
+  }
+
+  private long create(String item) throws Exception {
     String body =
         mvc.perform(
                 post("/trips/{t}/items", publicId(trip))
                     .cookie(haram)
                     .with(csrf())
                     .contentType(MediaType.APPLICATION_JSON)
-                    .content(
-                        "{\"category\":\"PERSONAL\",\"name\":\"%s\",\"quantity\":%d,\"location\":\"%s\"}"
-                            .formatted(name, quantity, location)))
+                    .content(item))
             .andExpect(status().isCreated())
             .andReturn()
             .getResponse()
