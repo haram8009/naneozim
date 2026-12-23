@@ -89,12 +89,13 @@ const NOTHING = {
   weightSource: 'UNKNOWN',
 } satisfies Partial<Row>
 
-function preferences(textEnabled: boolean | null) {
+function preferences(textEnabled: boolean | null, ai = { on: true }) {
   const choices: Schemas['UpdateAiPreferencesRequest'][] = []
-  const saved = () => ({
+  const saved = (): Schemas['AiPreferencesResponse'] => ({
     textEnabled,
     photoAcknowledged: null,
     noticeVersion: { text: 4, photo: 1 },
+    available: { text: ai.on, photo: false },
   })
   server.use(
     http.get('*/api/me/ai-preferences', () => HttpResponse.json(saved())),
@@ -587,6 +588,44 @@ describe('짐 추가 · 자동 분석의 전송 안내', () => {
     expect(names).toEqual([])
   })
 
+  it.each([null, true])(
+    '서버가 꺼 두었으면(선택 %s) 안내도 분석도 하지 않고 찾기를 숨긴다',
+    async (textEnabled) => {
+      const choices = preferences(textEnabled, { on: false })
+      const names = always({})
+      const w = await open()
+      await enterName(w, '배터리')
+      await shown(w, '이름만으로는 반입 규칙을 확인할 수 없어요.')
+      await vi.waitFor(() => expect(button(w, '비슷한 품목 찾기')).toBeUndefined())
+      expect(dialog(w).exists()).toBe(false)
+      expect(disabled(w, '추가')).toBeUndefined()
+      expect(choices).toEqual([])
+      expect(names).toEqual([])
+    },
+  )
+
+  it('안내를 보는 사이 서버가 꺼져 허용이 거절되면 안내를 닫고 찾기를 숨긴다', async () => {
+    const ai = { on: true }
+    preferences(null, ai)
+    const names = always({})
+    const w = await open()
+    await enterName(w, '배터리')
+    await noticeShown(w)
+    ai.on = false
+    server.use(
+      http.patch('*/api/me/ai-preferences', () =>
+        HttpResponse.json(
+          { code: 'INVALID_INPUT', message: '입력을 확인해 주세요.' },
+          { status: 400 },
+        ),
+      ),
+    )
+    await press(w, '허용하기')
+    await vi.waitFor(() => expect(dialog(w).exists()).toBe(false))
+    expect(button(w, '비슷한 품목 찾기')).toBeUndefined()
+    expect(names).toEqual([])
+  })
+
   it('선택을 불러오는 사이 이름을 고치면 안내하지 않는다', async () => {
     let answer: (() => void) | undefined
     server.use(
@@ -596,7 +635,8 @@ describe('짐 추가 · 자동 분석의 전송 안내', () => {
           textEnabled: null,
           photoAcknowledged: null,
           noticeVersion: { text: 4, photo: 1 },
-        })
+          available: { text: true, photo: true },
+        } satisfies Schemas['AiPreferencesResponse'])
       }),
     )
     always({})
@@ -618,7 +658,8 @@ describe('짐 추가 · 자동 분석의 전송 안내', () => {
           textEnabled: null,
           photoAcknowledged: null,
           noticeVersion: { text: 4, photo: 1 },
-        })
+          available: { text: true, photo: true },
+        } satisfies Schemas['AiPreferencesResponse'])
       }),
     )
     const w = await open()

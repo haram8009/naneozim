@@ -42,11 +42,8 @@ export function useItemAnalysis(
     loading ??= load().finally(() => (loading = null))
     return loading
   }
-  /** 서버가 짐 이름 전송을 꺼 두었는지. `available`은 #545가 더하는 필드라, 없으면 분석 응답의 `OFF`로만 안다. */
-  function sendingOff() {
-    const { available } = preferences.value as { available?: { text: boolean } }
-    return available?.text === false
-  }
+  // 서버가 먼저 배포되지 않아 값이 없을 때도 꺼짐으로 본다. 모르면서 동의를 받지 않는다(#528).
+  const sendingOff = () => preferences.value?.available?.text !== true
   let version = 0
 
   function reset(next: AnalysisPhase) {
@@ -138,9 +135,17 @@ export function useItemAnalysis(
     if (phase.value === 'ANALYZING') reset('CANCELLED')
   }
 
-  /** 전송을 허용하거나 거절해 계정에 저장한다. 저장했는지를 돌려준다. 이미 그 선택이면 보내지 않는다. */
+  /**
+   * 전송을 허용하거나 거절해 계정에 저장한다. 저장했는지를 돌려준다. 이미 그 선택이면 보내지 않는다.
+   * 안내를 보는 사이 서버가 전송을 껐으면 `OFF`로 두고 거짓을 돌려준다.
+   */
   async function decide(enabled: boolean) {
-    return consent.value === enabled || (await choose('TEXT', enabled))
+    if (consent.value === enabled) return true
+    const saved = await choose('TEXT', enabled)
+    if (!preferences.value || !sendingOff()) return saved
+    off.value = true
+    if (phase.value === 'CONSENT_REQUIRED') phase.value = 'OFF'
+    return false
   }
 
   return { phase, result, off, consent, deciding: saving, decide, run, finishName, cancel }

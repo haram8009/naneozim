@@ -113,6 +113,8 @@ watch(
     if (phase === 'ANALYZING') return
     const byUser = asked
     asked = false
+    // 안내를 보는 사이 서버가 전송을 껐다. 허용할 것이 없으니 안내를 닫는다.
+    if (phase === 'OFF' && sheet.value === 'notice') sheet.value = null
     if (byUser && props.result?.candidates.length) show('candidates', true)
     else if (byUser && (phase === 'NONE' || phase === 'READY')) missed.value = true
     else if (byUser && phase === 'CONSENT_REQUIRED' && (props.chosen || !props.matched))

@@ -700,19 +700,24 @@ describe('내 짐 수정 · 예상 무게와 반입 안내', () => {
     expect(bodies).toEqual([{ version: 0, quantity: 2 }])
   })
 
-  it.each([
-    { status: 'NONE', candidates: [], keepsDetail: false },
-    { status: 'OFF', unavailableReason: 'DECLINED', candidates: [], keepsDetail: false },
-  ] satisfies components['schemas']['CatalogSuggestionResponse'][])(
-    'NT106 저장된 짐의 이름을 바꾼 뒤 $status 응답을 받으면 이전 품목 없이 새 이름을 저장한다',
-    async (response) => {
+  it.each(['NONE', 'OFF'] as const)(
+    'NT106 저장된 짐의 이름을 바꾼 뒤 %s 응답을 받으면 이전 품목 없이 새 이름을 저장한다',
+    async (status) => {
       savedWithPick()
       const bodies = capturePatch()
       const requests: unknown[] = []
       server.use(
-        http.post('*/api/trips/:tripId/catalog-suggestions', async ({ request }) => {
+        http.post('*/api/trips/:tripId/item-analyses', async ({ request }) => {
           requests.push(await request.json())
-          return HttpResponse.json(response)
+          const row = {
+            ...mockItemAnalysis('드론'),
+            status,
+            catalogItem: null,
+            candidates: [],
+            unitWeightG: null,
+            weightSource: 'UNKNOWN',
+          } satisfies components['schemas']['ItemAnalysis']
+          return HttpResponse.json({ rows: [row] })
         }),
       )
       const { wrapper } = await open()
@@ -721,8 +726,11 @@ describe('내 짐 수정 · 예상 무게와 반입 안내', () => {
       await vi.waitFor(() => expect(wrapper.text()).toContain('확인 필요'))
       await button(wrapper, '비슷한 품목 찾기').trigger('click')
       await flushPromises()
-      expect(requests).toEqual([{ name: '드론', externalProcessing: true }])
-      const noMatch = response.status === 'NONE'
+      await vi.waitFor(() => expect(wrapper.text()).not.toContain('반입 조건 확인 중'))
+      expect(requests).toEqual([
+        { rows: [{ clientRowId: 'item', name: '드론', quantity: 1, excludeItemId: 201 }] },
+      ])
+      const noMatch = status === 'NONE'
       expect(wrapper.text().includes('비슷한 품목을 찾지 못했어요.')).toBe(noMatch)
       expect(wrapper.text().includes('비슷한 품목 찾기')).toBe(noMatch)
       if (noMatch) await button(wrapper, '그대로 두기').trigger('click')

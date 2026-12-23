@@ -21,6 +21,7 @@ function preferences(textEnabled: boolean | null, extra: object = {}) {
         textEnabled,
         photoAcknowledged: null,
         noticeVersion: { text: 2, photo: 1 },
+        available: { text: true, photo: true },
         ...extra,
       })
     }),
@@ -360,7 +361,7 @@ describe('useItemAnalysis', () => {
     expect(sent).toHaveLength(1)
   })
 
-  it('서버가 전송을 꺼 두었으면(#545) 동의를 묻지 않고 꺼짐으로 둔다', async () => {
+  it('서버가 전송을 꺼 두었으면 동의를 묻지 않고 꺼짐으로 둔다', async () => {
     preferences(null, { available: { text: false, photo: false } })
     const { sent } = hold()
     const a = start('배터리')
@@ -368,6 +369,13 @@ describe('useItemAnalysis', () => {
     await vi.waitFor(() => expect(a.phase.value).toBe('OFF'))
     expect(a.off.value).toBe(true)
     expect(sent).toEqual([])
+  })
+
+  it('전송을 켜 두었는지 모르면 꺼짐으로 보고 동의를 묻지 않는다', async () => {
+    preferences(null, { available: undefined })
+    const a = start('배터리')
+    a.finishName()
+    await vi.waitFor(() => expect(a.phase.value).toBe('OFF'))
   })
 
   it('화면을 떠나면 늦은 응답과 오류를 버린다', async () => {
