@@ -320,7 +320,7 @@ describe('내 짐 추가 · 예상 무게와 반입 안내', () => {
     expect(wrapper.text()).toContain('합계 0.6 kg')
   })
 
-  it('NT26 금지된 위치를 고르면 서버 문구 상자와 기준일·출처 줄을 보인다', async () => {
+  it('NT26 금지된 위치를 고르면 서버 문구 상자와 기준일·관련 규정 보기를 보인다', async () => {
     const { wrapper } = await open()
     await field(wrapper, '무엇을 챙기나요?').setValue('보조배터리')
     await vi.waitFor(() => expect(field(wrapper, '무게 (1개) kg').element.value).toBe('0.2'))
@@ -328,11 +328,9 @@ describe('내 짐 추가 · 예상 무게와 반입 안내', () => {
     await radio(wrapper, '위탁').setValue(true)
     const box = notice(wrapper)
     expect(box.text()).toContain('위탁 수하물에 넣을 수 없어요')
-    expect(box.text()).toContain('기준 2026-12-12 · 출처 (새 탭) · 최종 확인은 항공사에서')
-    const source = box.get('a')
-    expect(source.text()).toBe('출처 (새 탭)')
-    expect(source.attributes('href')).toContain('jejuair.net')
-    expect(source.attributes('target')).toBe('_blank')
+    expect(box.text().replace(/\s+/g, ' ')).toContain(
+      '기준 2026-12-12 · 관련 규정 보기 · 최종 확인은 항공사에서',
+    )
   })
 
   it('NT28 규칙에 없는 이름은 회색 한 줄 대신 이름 칸 아래에 확인 필요를 보인다', async () => {

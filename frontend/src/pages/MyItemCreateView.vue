@@ -1,14 +1,16 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, useTemplateRef } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api, call } from '@/api/client'
 import type { components } from '@/api/schema'
+import CarriageDetail from '@/components/organisms/carriage-detail/CarriageDetail.vue'
 import CarriageNotice from '@/components/organisms/carriage-notice/CarriageNotice.vue'
 import ItemForm, { type ItemFormValue } from '@/components/organisms/item-form/ItemForm.vue'
 import ItemNameCheck from '@/components/organisms/item-name-check/ItemNameCheck.vue'
 import PageHeader from '@/components/molecules/page-header/PageHeader.vue'
 import { Button } from '@/components/atoms/button'
 import VisibilitySwitch from '@/components/organisms/visibility-switch/VisibilitySwitch.vue'
+import { useCarriageDetail } from '@/composables/useCarriageDetail'
 import { useItemFormCarriage } from '@/composables/useCarriagePreview'
 import { useMyItems } from '@/composables/useMyItems'
 import { useTripErrorHandler } from '@/composables/useTripErrorHandler'
@@ -33,11 +35,19 @@ const tripId = computed(() => String(route.params.tripId))
 // 넣기 전에 멤버인지 확인한다. 아니면 토스트와 내 여행으로(log 12/22 '없는 여행방').
 useMyItems(tripId)
 const form = ref<ItemFormValue>(emptyItemForm())
-const { estimated, notice, chosen, nameCheck, choose, catalogItemId, catalogOff } =
+const { estimated, notice, checked, chosen, nameCheck, choose, catalogItemId, catalogOff } =
   useItemFormCarriage(tripId, form)
+const noticeRef = useTemplateRef('carriage-notice')
+const {
+  open: detailOpen,
+  route: tripRoute,
+  show: showDetail,
+  close: closeDetail,
+} = useCarriageDetail(tripId, () => notice.value !== null, noticeRef)
 const visible = ref(false)
-/** 이름 확인 시트가 열린 동안 머리글과 본문을 막는다. */
+/** 이름 확인 시트나 반입 규정 상세가 열린 동안 머리글과 본문을 막는다(`covered`). */
 const checkingName = ref(false)
+const covered = computed(() => checkingName.value || detailOpen.value)
 const personal = computed(() => form.value.category === 'PERSONAL')
 const sending = ref(false)
 
@@ -81,9 +91,9 @@ async function create() {
   <PageHeader
     title="짐 추가"
     :back="{ name: 'my-items', params: { tripId } }"
-    :inert="checkingName || undefined"
+    :inert="covered || undefined"
   />
-  <main class="flex flex-col gap-6 px-5 pt-4 pb-safe-6" :inert="checkingName || undefined">
+  <main class="flex flex-col gap-6 px-5 pt-4 pb-safe-6" :inert="covered || undefined">
     <ItemForm v-model="form" :categories="['PERSONAL', 'REQUIRED']" :weight-estimated="estimated">
       <template #name>
         <!-- 결과 문구가 처음 뜰 때도 낭독기가 읽도록 상태 자리는 늘 두고 안쪽만 바꾼다(CarriageNotice와 같다). -->
@@ -102,7 +112,12 @@ async function create() {
         </div>
       </template>
       <template #location>
-        <CarriageNotice :notice="notice" class="not-empty:mt-3" />
+        <CarriageNotice
+          ref="carriage-notice"
+          :notice="notice"
+          class="not-empty:mt-3"
+          @detail="showDetail"
+        />
       </template>
     </ItemForm>
     <VisibilitySwitch v-if="personal" v-model="visible" />
@@ -114,4 +129,10 @@ async function create() {
     </div>
   </main>
   <div id="name-check-sheet" />
+  <CarriageDetail
+    v-if="detailOpen && checked"
+    v-bind="checked"
+    :route="tripRoute"
+    @close="closeDetail"
+  />
 </template>

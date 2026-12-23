@@ -60,7 +60,6 @@ export const EstimatedWithNotice: Story = {
         kind: 'rule',
         note: '위탁 수하물에 넣을 수 없어요',
         effectiveDate: '2026-12-12',
-        sourceUrl: 'https://www.jejuair.net/',
       } as const,
     }),
     template: `<div class="p-5"><ItemForm v-bind="args" v-model="form">
