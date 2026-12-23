@@ -6,7 +6,7 @@
 
 | 알고 싶은 것 | 문서 |
 |---|---|
-| 스마트 짐 관리 v1.1 (개발 전) | [PRD](product/smart-packing/README.md) · [스토리·일정](plan/smart-packing/README.md) · [GitHub 추적](plan/smart-packing/issues.md) |
+| 스마트 짐 관리 v1.1 (개발 전) | [PRD](product/smart-packing/README.md) · [스토리·일정](plan/smart-packing/README.md) · [GitHub 추적](plan/smart-packing/issues.md) · [기존 이슈 영향 분석](plan/smart-packing/legacy-issues.md) |
 | 무엇을 왜 만드나, 누가 쓰나 | [PRODUCT.md](../PRODUCT.md) |
 | 용어 (공용 짐, 구매 지출, 반입 검사 …) | [GLOSSARY.md](../GLOSSARY.md) |
 | 완성본 베타 기획·실행 순서 | [기획](product/beta-plan.md) · [일정과 공개 체크리스트](plan/beta-roadmap.md) · [실행 작업표](plan/beta-wbs.md) · [개발 진행판](https://github.com/haram8009/naneozim/issues/359) |
