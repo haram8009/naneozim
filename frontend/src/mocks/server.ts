@@ -8,4 +8,9 @@ export const server = setupServer(
   http.get('*/api/me/favorite-items', () =>
     HttpResponse.json({ items: [] } satisfies components['schemas']['FavoriteItemsResponse']),
   ),
+  http.get('*/api/me/recommendation-exclusions', () =>
+    HttpResponse.json({
+      items: [],
+    } satisfies components['schemas']['RecommendationExclusionsResponse']),
+  ),
 )

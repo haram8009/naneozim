@@ -47,6 +47,9 @@ services:
       KAKAO_REDIRECT_URI: ${PUBLIC_ORIGIN:?PUBLIC_ORIGIN을 .env에 넣는다}/api/auth/kakao/callback
       # 초대 링크(GET /trips/{t}/invite)의 사이트 주소
       PUBLIC_ORIGIN: ${PUBLIC_ORIGIN}
+      SHEETS_ID: ${SHEETS_ID:-}
+      FEEDBACK_DISCORD_ENABLED: ${FEEDBACK_DISCORD_ENABLED:-false}
+      FEEDBACK_DISCORD_WEBHOOK_URL: ${FEEDBACK_DISCORD_WEBHOOK_URL:-}
       # AI 추천(ADR 0008). 키나 모델이 비어도 서버는 뜨고 추천만 꺼진다
       OPENAI_BASE_URL: ${OPENAI_BASE_URL:-https://gms.ssafy.io/gmsapi/api.openai.com/v1}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
