@@ -21,7 +21,8 @@ case "$*" in
   *"config --environment")
     [[ "$*" != *" -f "* || "$*" == *" --env-file $ROOT/.env "* ]] || exit 3
     printf 'PUBLIC_ORIGIN=https://example.test\n' ;;
-  *"run --rm --network"*) [[ ! ${INVALID_CONFIG:-} ]] ;;
+  # 접속 기록 폴더가 없으면 nginx -t가 새 설정을 거부한다(#501)
+  *"run --rm --network"*) [[ ! ${INVALID_CONFIG:-} && "$*" == *" --tmpfs /var/log/naneozim "* ]] ;;
   "compose ps -q"*) echo "${*: -1}" ;;
   inspect*) printf 'sha256:%064d\n' 1 ;;
   "ps "*) # backend 컨테이너. -a가 없으면 켜진 것만

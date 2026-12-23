@@ -42,7 +42,7 @@ def validate(prod, stage, directory):
     live = prod["services"]
     test = stage["services"]
     require(prod["name"] != stage["name"] == PROJECT, "project")
-    for kind, key in (("volumes", "db-data"), ("networks", "default")):
+    for kind, key in (("volumes", "db-data"), ("volumes", "access-log"), ("networks", "default")):
         resource = stage[kind][key]
         require(not resource.get("external") and not resource.get("driver_opts")
                 and resource["name"] == f"{PROJECT}_{key}"
@@ -56,7 +56,10 @@ def validate(prod, stage, directory):
             require(not service.get("ports"), "published port")
         if name not in ("db", "nginx"):
             require(not service.get("volumes"), "application mounts")
-    binds = test["nginx"]["volumes"]
+    records = [m for m in test["nginx"]["volumes"] if m["type"] == "volume"]
+    require(len(records) == 1 and records[0]["source"] == "access-log"
+            and records[0]["target"] == "/var/log/naneozim", "access log mount")
+    binds = [m for m in test["nginx"]["volumes"] if m["type"] != "volume"]
     expected = {str(directory / "docs"): "/usr/share/nginx/docs",
                 str(directory / "nginx/default.conf"): "/etc/nginx/conf.d/default.conf"}
     require(len(binds) == 2 and all(m["type"] == "bind" and m.get("read_only")
