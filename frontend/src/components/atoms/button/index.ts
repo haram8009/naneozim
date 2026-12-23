@@ -15,7 +15,7 @@ export const buttonVariants = cva('rounded-md font-bold disabled:opacity-50', {
       secondary: 'bg-surface text-ink-2',
       /** 바탕 없는 글자. '짐 삭제'처럼 주 버튼 아래의 덜 쓰는 동작 */
       ghost: 'text-muted',
-      /** status/danger 채움. 돈이 함께 사라지는 삭제의 확인('짐과 지출 지우기', log 12/06). 글자는 흰색 */
+      /** status/danger 채움. 돈이 함께 사라지는 삭제의 확인('짐과 지출 지우기', log 12/06), 자주 챙기는 짐 삭제. 글자는 흰색 */
       danger: 'bg-danger text-on-brand',
     },
     size: {

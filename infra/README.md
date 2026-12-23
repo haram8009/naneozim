@@ -24,6 +24,31 @@ OCI 서버(Ampere A1, arm64, Ubuntu) 한 대에 Docker Compose로 Nginx · Sprin
 
 운영 `.env`의 `PUBLIC_ORIGIN`은 `https://naneozim.duckdns.org`이고, 카카오 앱의 REST API 키에 `https://naneozim.duckdns.org/api/auth/kakao/callback`을 등록한다. 주소를 바꿀 때는 DNS와 인증서, 두 설정을 함께 확인한다. 빠른 터널은 테스트용으로 쓸 수 있다. 운영 전환에서 홈과 API HTTP 200, Actuator `UP`, 카카오 로그인 후 기존 여행방 복귀를 확인했다. [도메인 작업 #58](https://github.com/haram8009/naneozim/issues/58)
 
+### 전용 도메인으로 옮길 때 (#347)
+
+도메인 소유권과 비용을 확인하고 구매 승인을 받은 뒤 진행한다. 아래는 전환 절차이며 아직 새 운영 주소로 전환하지 않았다.
+
+1. **검증 환경에서 예행한다.** [베타 검증 서버](#베타-검증-서버-격리-333)의 전용 DB와 카카오 앱에서 합성 계정으로 방 A와 B를 만든다. A의 초대 링크를 보관하고 B를 마지막으로 연다. 주소를 바꿀 때는 같은 환경의 DB와 카카오 앱을 유지한다. 검증과 운영 사이에 초대·계정·세션을 옮기지 않는다.
+2. **이전 주소를 유지한다.** 기존 DNS, Caddy 설정, `PUBLIC_ORIGIN`, 카카오 사이트 도메인과 콜백 등록 상태를 복구용으로 기록한다. 새 DNS와 HTTPS 인증서를 확인하고 같은 카카오 앱에 새 사이트 도메인과 `<새 주소>/api/auth/kakao/callback`을 등록한다. 이전 주소와 인증서, 콜백은 복귀 확인까지 유지한다.
+3. **새 주소를 적용한다.** 해당 환경의 `PUBLIC_ORIGIN`을 새 HTTPS 주소로 바꾸고 해당 환경의 배포 절차로 반영한다. [Compose](docker-compose.yml)는 이 값으로 `KAKAO_REDIRECT_URI`도 만든다. 이전 호스트의 `/invites/{token}`은 목적지를 새 호스트로 고정해 같은 경로로만 보낸다. 로그인 콜백이나 쿠키를 전달하지 않는다.
+4. **초대 복귀를 확인한다.** 새 브라우저 프로필에서 새 주소의 `/api/me`가 401인지 확인한다. 이전 A 초대를 열고 새 주소에서 재인증한다. 마지막으로 연 B 대신 A로 돌아오고 새로 공유한 링크는 호스트만 바뀌었는지 확인한다. 비멤버에게는 참여 전 방 ID가 보이지 않아야 한다. 카카오톡·일반 브라우저·독립 실행별로 시각, 환경, 성공 여부만 남긴다.
+5. **실패하면 복구한다.** HTTPS, 헬스, 로그인, 초대 복귀 중 하나라도 실패하면 전환을 중단한다. 이전 호스트에서 새 주소로 보내는 규칙을 해제하고 기존 DNS·Caddy·카카오 등록과 `PUBLIC_ORIGIN`을 복원해 다시 배포한다. 이전 주소에서 홈 200, `/api/actuator/health`의 UP, 재인증과 A 복귀를 재확인한다. 이미지 복구만으로 DNS와 카카오 콘솔 설정은 돌아오지 않는다.
+
+**이전 주소의 초대만 전달하기** — [Caddy 조각](host/caddy/invite-redirect.caddy)은 현재 운영 설정에서 불러오지 않는다. 전환할 때만 이전 주소의 사이트 블록 안에서 아래처럼 사용한다. 파일을 기존 Caddyfile과 같은 디렉터리에 두고 예시 주소를 승인된 새 HTTPS 원점으로 바꾼다. 새 호스트에는 이 규칙을 넣지 않는다.
+
+```caddyfile
+old.example.test {
+    import invite-redirect.caddy https://new.example.test
+    handle {
+        respond 404
+    }
+}
+```
+
+저장소 루트에서 `sh infra/tests/test-invite-redirect.sh`로 검사한다. 격리된 Caddy에서 기존 발급 형식인 43자 토큰의 GET·HEAD만 임시 이동하고 쿼리는 버린다. 로그인 콜백·하위 경로·POST는 전달하지 않는다. 실제 전환 전에는 전체 설정에 대해 `caddy validate --config /etc/caddy/Caddyfile`을 실행한다.
+
+**12/23 로컬 검증 기록** — 합성 주소 두 개로 `docker compose config`를 실행해 공개 주소별 카카오 콜백을 대조했다. [InviteDomainChangeTest](../backend/src/test/java/com/naneozim/auth/infra/InviteDomainChangeTest.java)에서 이전 초대 경로가 새 호스트에 도착한 시점부터 가짜 카카오로 재인증해 A의 공개 ID를 확인했다. 비멤버에게는 ID가 보이지 않았고 이전 호스트의 절대 URL을 복귀지로 주면 `/`로 돌아왔다. 실제 이전 호스트의 경로 전달, HTTPS와 카카오 콘솔, 기기별 복귀는 전환 때 확인해야 한다.
+
 ## 서버 처음 준비 (사람이 할 일)
 
 1. **폴더와 `.env`:** 배포 사용자의 홈에 `naneozim/`을 만들고, [`.env.example`](.env.example)을 `naneozim/.env`로 복사해 값을 채운다. 비밀번호는 새로 만든다. 호스트 설정(`BACKUP_OCI_*`, 선택 `SSH_*`)도 같은 파일에 넣는다. 호스트 설정과 백업이 이 경로를 쓰므로 Compose 폴더도 `naneozim`으로 둔다(GitHub 변수 `DEPLOY_DIR`를 바꾸지 않는다).
@@ -439,16 +464,28 @@ DB_PASSWORD=
 KAKAO_CLIENT_ID=
 KAKAO_CLIENT_SECRET=
 KAKAO_ADMIN_KEY=
+SHEETS_ID=
+FEEDBACK_DISCORD_ENABLED=false
+FEEDBACK_DISCORD_WEBHOOK_URL=
 BACKEND_IMAGE=ghcr.io/haram8009/naneozim-backend:staging-0123456789abcdef0123456789abcdef01234567
 FRONTEND_IMAGE=ghcr.io/haram8009/naneozim-frontend:staging-0123456789abcdef0123456789abcdef01234567
 ```
 
 AI는 `OPENAI_API_KEY`를 넣으면 여행지 추천과 이름 매칭이 켜지고, 비우면 꺼진다. 운영과 다른 키여야 한다. 주소는 비우면 SSAFY GMS이고, OpenAI 직접 키면 `OPENAI_BASE_URL=https://api.openai.com/v1`을 함께 쓴다. 모델·단가·기능 플래그는 [`docker-compose.staging.yml`](docker-compose.staging.yml)에 있고 사진 분석은 꺼 둔다. 월 3만 원 상한은 검증 DB에서 따로 센다. 합성 데이터만 넣는다. 운영은 처리방침 공지 전까지 끈 채로 둔다.
 
-분석, Sheets, Discord는 검증에서 꺼 둔다. 빌드에 운영 키가 포함된 이미지는 사용하지 않는다. 연동 시험 전 검증 전용 분석 프로젝트, 별도 시트와 채널을 준비하고 허용 목록과 대조 검사를 추가한다. 운영 웹후크와 Actions 비밀값을 재사용하지 않는다.
+분석은 검증 전용 프로젝트의 `POSTHOG_KEY`만 쓴다. 빌드에 운영 키가 포함된 이미지는 사용하지 않는다.
+
+### 베타 의견 전송 대상 (#350)
+
+운영은 `$prod/.env`, 검증은 `$stage/.env.staging`에서 설정한다. 먼저 양쪽의 기본 Compose 파일을 갱신한다. 새 이름이 검증 설정에 있는데 Compose가 백엔드에 전달하지 않으면 검사를 중단한다.
+
+- `SHEETS_ID`에는 검증용 스프레드시트의 ID만 넣는다. 운영 파일의 다른 탭도 같은 ID이므로 거부한다. 이 값만으로 토큰이 발급되거나 전송이 시작되지는 않는다.
+- Discord는 별도 검증 채널에서 의견 전용 웹후크를 만든다. 배포 알림용 웹후크나 Actions 비밀값은 재사용하지 않는다. 주소는 `https://discord.com/api/webhooks/<번호>/<토큰>` 형식이다. 처음에는 주소만 넣고 `FEEDBACK_DISCORD_ENABLED=false`로 검사한다. 검증용 합성 DB와 알림 기능이 포함된 이미지를 확인한 뒤에만 `true`로 바꾼다.
+- `check`와 `up`은 검증 웹후크가 있으면 [Discord의 웹후크 조회 API](https://docs.discord.com/developers/resources/webhook#get-webhook-with-token)로 채널 ID를 확인한다. 운영 의견 웹후크가 설정돼 있으면 함께 조회한다. 알림을 꺼도 같은 웹후크·채널은 거부한다. 조회가 실패하면 실행하지 않는다. 주소에 토큰이 있으므로 원본 URL과 Compose 출력은 공유하지 않는다.
+- 채널을 옮기거나 운영 전송 대상을 바꿀 때는 검증 서버를 먼저 내리고 두 환경의 설정을 갱신한 뒤 다시 검사한다. 검사는 실행 시점의 설정을 비교한다. 실데이터는 처리방침 고지와 삭제 검증 전까지 전송하지 않는다.
 
 ```sh
-python3 infra/deploy/staging.py check "$prod" "$stage"  # 실제 Compose 설정만 비교
+python3 infra/deploy/staging.py check "$prod" "$stage"  # Compose 대조와 웹후크 조회만 수행
 python3 infra/deploy/staging.py up "$prod" "$stage"     # 재검사 후 검증 프로젝트만 실행
 # 아래 현장 확인이 끝나면 검증 컨테이너와 네트워크만 내린다. DB 볼륨은 유지한다.
 python3 infra/deploy/staging.py down "$prod" "$stage"

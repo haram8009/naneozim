@@ -6,7 +6,7 @@ Figma UXUI 파일에서 어떤 화면이 어디에 있는지와 작업 규칙만
 
 [내 정보 · 베타 · 짐 관리 · 자동 분배](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-57707)에서 왼쪽부터 한 줄에 6개씩 본다. 01~36번 모두 `[확정]`이다. 아래 스마트 짐 관리 74개와 합쳐 두 묶음의 확정 화면은 총 110개다. [화면별 사용자 흐름](full-user-flows.md#열린-이슈-보완-흐름--확정)을 함께 본다. 처리방침 화면은 목차와 발췌 예시이며 게시용 전문은 별도로 확인한다.
 
-앱에서는 01에서 '자주 챙기는 짐'으로 저장 목록 조회·추가·수정을 열고(#452) '의견 보내기'를 맨 아래에 두며, 03에서 프로필과 이용 분석 설정을 뺀다. 04는 아직 소개 화면이다(log 12/23). 02의 뒤 화면은 예시이고 홈 앱 바는 그대로 '초대'와 '메뉴'다.
+앱에서는 01에서 '자주 챙기는 짐'으로 저장 목록 조회·추가·수정·삭제와 추천 제외 해제를 열고(#452, F02의 '여행 N회'와 '추가 정보'는 API에 값이 없어 보이지 않는다) '의견 보내기'를 맨 아래에 두며, 03에서 프로필과 이용 분석 설정을 뺀다. 04는 아직 소개 화면이다(log 12/23). 02의 뒤 화면은 예시이고 홈 앱 바는 그대로 '초대'와 '메뉴'다.
 
 | 이슈 | 화면 |
 | --- | --- |
@@ -17,7 +17,7 @@ Figma UXUI 파일에서 어떤 화면이 어디에 있는지와 작업 규칙만
 | [#502](https://github.com/haram8009/naneozim/issues/502) | [14 이전 처리방침 12월 22일 발췌](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58368) · [15 처리방침 12월 23일 발췌](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58409) · [16 처리방침 상세 목차](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58450) |
 | [#437](https://github.com/haram8009/naneozim/issues/437) | [17 전송 거절 후 직접 입력](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58517) · [18 AI 일시 중단](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58583) |
 | [#440](https://github.com/haram8009/naneozim/issues/440) | [19 품목 선택 진입](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58691) |
-| [#443](https://github.com/haram8009/naneozim/issues/443) | [20 와인 용기 확인 2단계](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58760) · [21 보관 위치와 수량 수정](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58860) |
+| [#443](https://github.com/haram8009/naneozim/issues/443) | [20 와인 용기 확인 2단계](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58760)(만들지 않음, [추가 조건 입력](#추가-조건-입력-s25)) · [21 보관 위치와 수량 수정](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58860) |
 | [#446](https://github.com/haram8009/naneozim/issues/446) | [22 주의 확인 후 확정](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58905) · [23 재검사 후 반입 불가](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58968) · [24 확정 후 주의 표시](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-59030) |
 | [#455](https://github.com/haram8009/naneozim/issues/455) | [25 지난 여행에서 직접 저장](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-59080) · [26 선택 유지와 저장 재시도](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-59145) |
 | [#452](https://github.com/haram8009/naneozim/issues/452) | [27 같은 짐 별도 등록](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-59210) |
@@ -437,7 +437,7 @@ Screens · 작업 중 페이지의 F01 사진 체크 18개, F02 자주 챙기는
 |---|---|---|
 | [`[확정]` 첫 방문 소개](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1407-7614) | 1407:7614 | '여행방 만들기', 아래 '시작하면 개인정보 처리방침에 동의하는 것으로 봐요.'(처리방침만 링크). 문구를 넣기 전 1397:7983은 `[미사용]`, 보관 · 미사용 > 첫 방문 |
 | [`[확정]` 접속 오류](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1397-8081) | 1397:8081 | 내 정보를 못 불러왔을 때. '다시 시도' |
-| [`[확정]` 개인정보 처리방침](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1409-7526) | 1409:7526 | 공개 시점의 문안이다. 화면 높이 844px에서 아래로 스크롤한다. 의견 접수 예고(#342)와 회원 탈퇴 예고(#471)는 [최신 처리 안내](../plan/privacy-beta.md)에 있다. '준비 중' 1397:8105와 AI 업체를 적었던 1408:7526은 `[미사용]`, 보관 · 미사용 > 첫 방문 |
+| [`[확정]` 개인정보 처리방침](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1409-7526) | 1409:7526 | 공개 시점의 문안이다. 화면 높이 844px에서 아래로 스크롤한다. 지금 문안은 [최신 처리 안내](../plan/privacy-beta.md)를 따른다. 앱에는 10번 '바뀐 내용과 이전 버전'이 있고, 이전 버전은 같은 모양의 '이전 개인정보 처리방침'(`/privacy/<시행일>`)으로 연다(#502). 두 가지는 Figma에 따로 그리지 않았다. '준비 중' 1397:8105와 AI 업체를 적었던 1408:7526은 `[미사용]`, 보관 · 미사용 > 첫 방문 |
 | [`[확정]` 초대 미리보기 · 베타](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1407-7662) | 1407:7662 | 1122:6316 복제. BETA 머리글, 버튼 아래 '카카오 로그인 후 이름을 정해요.'와 '참여하면 개인정보 처리방침에 동의하는 것으로 봐요.' 두 줄. 문구를 바꾸기 전 1397:7906은 `[미사용]`, 보관 · 미사용 > 초대 미리보기 |
 | [`[확정]` 초대 미리보기 · 인원 마감 · 베타](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1397-7935) | 1397:7935 | 1122:6368 복제. BETA 머리글과 처리방침 링크 |
 | [`[확정]` 초대 미리보기 · 인원 마감](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-6368) | 1122:6368 | 인원 마감 안내의 기존 프레임. 베타는 위의 1397:7935를 쓴다. |
@@ -476,7 +476,8 @@ Screens · 작업 중 페이지의 F01 사진 체크 18개, F02 자주 챙기는
 | [`[확정]` 탈퇴 확인 · 처리 중 · 부분](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1441-8484) | 1441:8484 | 두 버튼이 잠기고 '탈퇴하는 중…' |
 | [`[확정]` 탈퇴 확인 · 실패 · 부분](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1441-8534) | 1441:8534 | 버튼 위에 '탈퇴하지 못했어요. 잠시 뒤 다시 시도해 주세요.', 체크는 그대로 두고 [다시 시도] |
 | [`[확정]` 탈퇴 확인 · 방장과 닫히는 방 · 360x640](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1447-9087) | 1447:9087 | 내용이 가장 긴 경우를 작은 화면에서 본 것. 아래 '작은 화면' 참고 |
-| [`[확정]` 탈퇴 완료](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1441-8662) | 1441:8662 | '탈퇴했어요', 지운 것과 다른 기기에 남을 수 있는 내용, [처음으로] → 첫 방문 소개 |
+| [`[확정]` 탈퇴 완료](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1441-8662) | 1441:8662 | '탈퇴했어요', 지운 것과 다른 기기에 남을 수 있는 내용, [처음으로] → 첫 방문 소개. 앱은 아래 '결과 안내'를 쓴다(#502) |
+| [`[대기]` 탈퇴 완료 · 결과 안내 (#502)](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1473-8111) | 1473:8111 | 1441:8662 복제. 처리한 때, '지운 것', '남은 것'(남는 기록과 보관 기간), 캡처 안내와 문의 메일. [처음으로]와 처리방침 링크는 같다 |
 | [`[확정]` 내 여행 · 여행 없음 · 머리글에 내 계정](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1441-8723) | 1441:8723 | `/trips`의 머리글 오른쪽에 '내 계정'. 제목은 왼쪽(경비 머리글과 같은 App bar). 여행이 있어도 같은 자리다 |
 | [`[확정]` 경비 · 탈퇴한 멤버 한 명 · 부분](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1441-8793) | 1441:8793 | 송금 줄과 결제자에 '탈퇴한 멤버'. '나감' 태그는 달지 않는다 |
 | [`[확정]` 경비 · 탈퇴한 멤버 두 명](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1441-8888) | 1441:8888 | 탈퇴한 순서로 1·2. 송금 줄, 결제자, 정산 자세히에서 같은 이름이다. 아바타 글자는 '탈', 색은 남은 멤버 다음 색을 참여한 순서로 쓴다(log 12/23. 그림의 색과 다를 수 있다) |
@@ -586,6 +587,18 @@ Screens · 작업 중 페이지의 F01 사진 체크 18개, F02 자주 챙기는
 | [`[확정]` 사진 확인 한도](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1471-54024) | 1471:54024 | 내 짐 위의 시트. '오늘 사진 10장을 모두 확인했어요', '한국 시간 자정부터 다시 쓸 수 있어요.' [닫기]와 [직접 체크하기] 모두 내 짐 목록으로 돌아간다 |
 | [`[확정]` AI 일시 중단](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1471-58583) | 1471:58583 | 월 한도에 닿았거나 기능을 꺼 두었을 때 내 짐 위의 시트. '지금은 사진 확인을 쓸 수 없어요', '직접 체크하거나 나중에 다시 시도해 주세요.' [닫기]와 [직접 체크하기] 모두 내 짐 목록으로 돌아간다 |
 | [`[확정]` 자동 분석 꺼짐](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1471-58517) | 1471:58517 | 전송을 거절한 계정에 '자동 분석 꺼짐'. 짐 추가의 저장 버튼은 '직접 등록하기', 짐 수정은 '저장' 그대로다. 거절은 오류가 아니라서 이름 칸에 프레임의 빨간 테두리를 두지 않는다. 프레임의 [설정]은 아직 앱에 없다([결정 대기](../decisions/open.md)) |
+
+#### 추가 조건 입력 (S25)
+
+서버가 묻는 조건만 한 시트에서 차례로 받는다. 짐 추가·수정과의 연결은 #442가 머지된 뒤에 한다. 프레임에 없는 [잘 모르겠어요]를 버튼 줄 위에 두고, 누르면 그 단계의 숫자를 비우고 넘어간다.
+
+| 화면 | 노드 | 앱의 표시와 동작 |
+|---|---|---|
+| [`[확정]` 배터리 정보](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1453-8204) | 1453:8204 | 'mAh와 전압'(환산 용량을 보인다)과 'Wh'. 프레임의 배터리 종류, 구간 선택, 분리 여부는 두지 않는다 |
+| [`[확정]` 액체류](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1453-8386) | 1453:8386 | 용기 표시 용량, 수량, 총 용량. 수량은 짐의 수량으로 이어지고, 수량이 없는 공용 짐에는 수량과 총 용량을 두지 않는다. 스프레이일 수 있는 품목이면 '스프레이인가요?'를 먼저 묻고 [스프레이](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1453-8459) 시트를 따로 두지 않는다 |
+| [`[확정]` 날붙이](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1453-25795) | 1453:25795 | 날 길이(손잡이 제외). 물품 종류는 묻지 않는다. 공구는 같은 모양의 '공구 정보'에서 드라이버면 날 길이, 그 밖이면 총길이를 받는다 |
+| [`[확정]` 복수 조건](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1453-8755) | 1453:8755 | 제목에 '1 / 2', 버튼은 [다음 조건 확인], 마지막 단계는 [반입 조건 확인]. 둘째 단계부터 [취소] 자리에 [이전]을 둔다. 주류 입력은 만들지 않는다 |
+| `[확정]` [인화성 물품](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1453-8609) · [의약품](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1453-8682) | 1453:8609 · 1453:8682 | 만들지 않는다. 짐에는 '확인 필요'로 남는다 |
 
 #### 반입 안내 (R06)
 
