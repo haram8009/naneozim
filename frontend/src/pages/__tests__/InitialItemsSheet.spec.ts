@@ -80,6 +80,67 @@ async function openSheetAtHome() {
 
 const initialPath = '*/api/trips/:tripId/me/initial-items'
 describe('S28 처음 짐 고르기', () => {
+  it('저장한 짐의 수량·위치와 직접 입력한 용량을 이번 여행에만 적용한다', async () => {
+    const battery = { ...candidate(1), name: '보조배터리', carriageCaution: true }
+    const calls = serve({ pending: true, items: [], candidates: [battery] })
+    const { router, w } = await mountApp()
+    await arriveHome(router)
+    await vi.waitFor(() => expect(button(w, '수정')).toBeDefined())
+    await w.get('[aria-label="보조배터리 수정"]').trigger('click')
+    await w.get('[aria-label="하나 늘리기"]').trigger('click')
+    await w.get('select').setValue('ON_BODY')
+    await button(w, '추가 조건 확인')!.trigger('click')
+    await vi.waitFor(() => expect(w.find('input[value="wh"]').exists()).toBe(true))
+    await w.get('input[value="wh"]').trigger('change')
+    await w.get('input[inputmode="decimal"]').setValue('75')
+    await button(w, '반입 조건 확인')!.trigger('click')
+    await button(w, '선택한 짐으로 설정')!.trigger('click')
+    await vi.waitFor(() =>
+      expect(calls.posts[0]?.favorites).toMatchObject([
+        { favoriteId: 1, quantity: 2, location: 'ON_BODY', conditions: { batteryWh: 75 } },
+      ]),
+    )
+  })
+  it('실패한 짐만 다시 고르고 응답이 끊기면 같은 키와 내용으로 재시도한다', async () => {
+    const candidates = [candidate(1), candidate(2)]
+    serve({ pending: true, items: [], candidates })
+    const { router, w } = await mountApp()
+    await arriveHome(router)
+    await vi.waitFor(() => expect(w.text()).toContain('저장 1'))
+    const result = { code: null, findings: null }
+    const sent: unknown[] = []
+    const keys: (string | null)[] = []
+    server.use(
+      http.post(initialPath, () =>
+        HttpResponse.json({
+          rows: [
+            { ...result, clientRowId: '1', result: 'CREATED', itemId: 31 },
+            { ...result, clientRowId: '2', result: 'FAILED', itemId: null },
+          ],
+        } satisfies components['schemas']['FavoriteCopiesResponse']),
+      ),
+      http.post('*/api/trips/:tripId/items/batch', async ({ request }) => {
+        sent.push(await request.json())
+        keys.push(request.headers.get('Idempotency-Key'))
+        if (sent.length === 1) return HttpResponse.error()
+        return HttpResponse.json({
+          rows: [{ ...result, clientRowId: '2', result: 'CREATED', itemId: 32 }],
+        })
+      }),
+    )
+    await button(w, '선택한 짐으로 설정')!.trigger('click')
+    await vi.waitFor(() => expect(button(w, '선택한 짐 추가')).toBeDefined())
+    expect(sheet(w).text()).not.toContain('저장 1')
+    await box(w, '저장 2').setValue(true)
+    await button(w, '선택한 짐 추가')!.trigger('click')
+    await vi.waitFor(() => expect(button(w, '다시 시도')).toBeDefined())
+    await button(w, '다시 시도')!.trigger('click')
+    await vi.waitFor(() => expect(sent).toHaveLength(2))
+    expect(sent[0]).toMatchObject({ rows: [{ favoriteId: 2 }] })
+    expect(sent[0]).toEqual(sent[1])
+    expect(keys[0]).toBeTruthy()
+    expect(keys[0]).toBe(keys[1])
+  })
   it('홈에서 중복이 제거된 후보 중 처음 여섯 개만 담고 전체보기에서 더 고른다', async () => {
     const saved = Array.from({ length: 7 }, (_, i) => candidate(i + 1))
     const other = { ...candidate(8), favoriteId: null, catalogItemId: 1 }

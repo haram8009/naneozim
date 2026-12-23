@@ -1,5 +1,9 @@
 <script setup lang="ts">
-import { computed, ref, watch, useTemplateRef, nextTick } from 'vue'
+import { computed, ref, watch, useTemplateRef, nextTick, onScopeDispose } from 'vue'
+import { api, call } from '@/api/client'
+import { useTripErrorHandler } from '@/composables/useTripErrorHandler'
+import { useToastStore } from '@/stores/useToastStore'
+import ItemConditionSheet from '@/components/organisms/item-condition-sheet/ItemConditionSheet.vue'
 import type { components } from '@/api/schema'
 import type { Picker } from '@/composables/useInitialItems'
 import { Button } from '@/components/atoms/button'
@@ -9,7 +13,7 @@ import { Stepper } from '@/components/molecules/stepper'
 import { LOCATION_LABELS } from '@/utils/format'
 
 type S = components['schemas']
-type Row = S['InitialCandidate'] & { manual?: boolean }
+type Row = S['InitialCandidate'] & { manual?: boolean; conditions?: S['ItemConditions'] | null }
 const props = defineProps<{ picker: Picker; destination: string; busy?: boolean }>()
 const emit = defineEmits<{
   choose: [ids: number[], manual: number[], favorites: S['FavoriteCopyRow'][]]
@@ -18,10 +22,62 @@ const emit = defineEmits<{
 const rows = ref<Row[]>([])
 const all = ref(false)
 const editing = ref<Row>()
+const checking = ref(false)
+const conditionSheet = ref<{ row: Row; fields: S['ConditionField'][]; opener: HTMLElement }>()
+const handleError = useTripErrorHandler()
+const toast = useToastStore()
+let request = 0
+onScopeDispose(() => request++)
+
+async function checkConditions(row: Row, event: Event) {
+  if (checking.value || props.busy) return
+  const opener = event.currentTarget as HTMLElement
+  const current = ++request
+  checking.value = true
+  const { quantity, location, name, conditions, catalogItemId } = row
+  const input = {
+    clientRowId: String(row.favoriteId),
+    name,
+    quantity,
+    conditions: conditions ?? undefined,
+    catalogItemId: catalogItemId ?? undefined,
+    location: location ?? undefined,
+  }
+  try {
+    const result = await call(
+      api.POST('/trips/{tripId}/item-validations', {
+        params: { path: { tripId: props.picker.tripId } },
+        body: { rows: [input] },
+      }),
+    )
+    if (request !== current) return
+    const fields = result.rows[0]?.conditionFields
+    if (fields?.length) conditionSheet.value = { row, fields, opener }
+    else toast.show('입력할 추가 조건이 없어요.')
+  } catch (error) {
+    if (request === current) handleError(error)
+  } finally {
+    if (request === current) {
+      checking.value = false
+      if (!conditionSheet.value) void nextTick(() => opener.focus())
+    }
+  }
+}
+function closeConditions(conditions?: S['ItemConditions'], quantity?: number) {
+  const sheet = conditionSheet.value
+  if (!sheet) return
+  if (conditions) sheet.row.conditions = conditions
+  if (quantity) sheet.row.quantity = quantity
+  conditionSheet.value = undefined
+  void nextTick(() => sheet.opener.focus())
+}
 const title = useTemplateRef<InstanceType<typeof SheetTitle>>('title')
 watch(
   () => props.picker,
   async (picker) => {
+    request++
+    checking.value = false
+    conditionSheet.value = undefined
     rows.value = picker.candidates.map((c, index) => ({
       ...c,
       selected: c.selected && !c.alreadyAdded && (c.source !== 'FAVORITE' || index < 6),
@@ -60,10 +116,10 @@ function toggle(row: Row, checked: boolean) {
 }
 const chosen = computed(() => rows.value.filter((r) => r.selected))
 const favorites = computed(() =>
-  chosen.value.flatMap(({ favoriteId, quantity, location }) =>
+  chosen.value.flatMap(({ favoriteId, quantity, location, conditions }) =>
     favoriteId === null
       ? []
-      : [{ favoriteId, clientRowId: String(favoriteId), quantity, location }],
+      : [{ favoriteId, clientRowId: String(favoriteId), quantity, location, conditions }],
   ),
 )
 function submit() {
@@ -78,11 +134,11 @@ function submit() {
 </script>
 
 <template>
-  <Sheet peek @close="emit('close')">
+  <Sheet peek :inert="!!conditionSheet" @close="emit('close')">
     <SheetTitle ref="title" tabindex="-1" class="pb-3 outline-none">{{
       picker.notices ? '추가 결과' : '내 짐은 무엇을 챙길까요?'
     }}</SheetTitle>
-    <div class="min-h-0 overflow-y-auto" :inert="busy">
+    <div class="min-h-0 overflow-y-auto" :inert="busy || checking || picker.locked">
       <p v-for="note in picker.notices" :key="note" class="py-2 text-14 text-ink-2">{{ note }}</p>
       <details
         v-for="g in sections"
@@ -148,6 +204,12 @@ function submit() {
                   </option>
                 </select></label
               >
+              <button
+                class="min-h-11 text-14 font-bold text-brand"
+                @click="checkConditions(r, $event)"
+              >
+                {{ r.conditions ? '추가 조건 수정' : '추가 조건 확인' }}
+              </button>
             </div>
           </li>
         </ul>
@@ -165,10 +227,22 @@ function submit() {
       <Button
         v-else-if="!picker.notices || rows.length"
         class="flex-1"
-        :disabled="busy || favorites.length > 50 || (!!picker.notices && !favorites.length)"
+        :disabled="
+          busy || checking || favorites.length > 50 || (!!picker.notices && !favorites.length)
+        "
         @click="submit"
-        >{{ picker.notices ? '선택한 짐 추가' : '선택한 짐으로 설정' }}</Button
+        >{{
+          picker.locked ? '다시 시도' : picker.notices ? '선택한 짐 추가' : '선택한 짐으로 설정'
+        }}</Button
       >
     </SheetFooter>
   </Sheet>
+  <ItemConditionSheet
+    v-if="conditionSheet"
+    :fields="conditionSheet.fields"
+    :quantity="conditionSheet.row.quantity"
+    :initial="conditionSheet.row.conditions"
+    @confirm="closeConditions"
+    @cancel="closeConditions()"
+  />
 </template>

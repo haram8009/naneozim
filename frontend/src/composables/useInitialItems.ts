@@ -10,7 +10,8 @@ import { useTripErrorHandler } from './useTripErrorHandler'
 type S = components['schemas']
 export type Picker = {
   tripId: string
-  candidates: S['InitialCandidate'][]
+  candidates: (S['InitialCandidate'] & { conditions?: S['ItemConditions'] | null })[]
+  locked?: boolean
   notices?: string[]
   refresh?: () => void
 }
@@ -178,6 +179,10 @@ export function useInitialItems(tripId: Ref<string>, destination?: () => string 
     } catch (error) {
       // 보내는 사이 다른 방으로 옮겼으면 앞 방의 결과는 버린다.
       if (moved()) return false
+      if (picker.value && error instanceof ApiError) {
+        picker.value.locked = error.status === 0 || error.status >= 500
+        if (error.code === 'IDEMPOTENCY_KEY_REUSED') batchKey = newIdempotencyKey()
+      }
       if (!picker.value?.notices && error instanceof ApiError && error.code === 'INVALID_INPUT') {
         toast.show(error.message)
         // 다시 물은 뒤에 닫혔는지 알 수 있게 기다린다(그사이 다른 기기에서 골랐으면 닫힌다).
