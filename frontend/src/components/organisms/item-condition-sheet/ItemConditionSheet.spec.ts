@@ -143,13 +143,13 @@ describe('추가 조건 입력 (#443)', () => {
 
   it('열 때와 단계를 옮길 때 제목으로 포커스를 옮긴다', async () => {
     const w = mount(ItemConditionSheet, {
-      props: { fields: ['BATTERY_WH', 'CONTAINER_ML'] },
+      props: { fields: ['BATTERY_WH', 'BLADE_LENGTH_CM'] },
       attachTo: document.body,
     })
     expect(document.activeElement?.textContent).toBe('배터리 정보 1 / 2')
     await press(w, '잘 모르겠어요')
     await nextTick()
-    expect(document.activeElement?.textContent).toBe('액체류 정보 2 / 2')
+    expect(document.activeElement?.textContent).toBe('날붙이 정보 2 / 2')
     w.unmount()
   })
 
@@ -166,26 +166,59 @@ describe('추가 조건 입력 (#443)', () => {
     expect(w.emitted('confirm')).toEqual([[{ containerMl: 90 }, 1]])
   })
 
+  it('공구는 종류에 따라 날 길이나 총길이 하나만 묻고 앞 값은 지운다', async () => {
+    const w = open(['TOOL_TYPE', 'BLADE_LENGTH_CM'], { toolType: 'DRIVER', bladeLengthCm: 5 })
+    expect(field(w, '날 길이 (손잡이 제외)').element.value).toBe('5')
+    await choose(w, '그 밖의 공구')
+    expect(w.text()).not.toContain('날 길이')
+    await field(w, '총길이').setValue('9.55')
+    await submit(w)
+    expect(w.emitted('confirm')).toEqual([[{ toolType: 'OTHER', toolLengthCm: 9.55 }, 1]])
+  })
+
   it('여러 조건은 한 시트에서 차례로 받고 이전으로 돌아가도 값이 남는다', async () => {
-    const w = open(['BATTERY_WH', 'CONTAINER_ML'])
+    const w = open(['BATTERY_WH', 'BLADE_LENGTH_CM'])
     expect(w.text()).toContain('배터리 정보 1 / 2')
     await choose(w, 'Wh')
     await field(w, '정격 용량').setValue('37')
     await submit(w)
     expect(w.emitted('confirm')).toBeUndefined()
-    expect(w.text()).toContain('액체류 정보 2 / 2')
+    expect(w.text()).toContain('날붙이 정보 2 / 2')
     await press(w, '이전')
     expect(field(w, '정격 용량').element.value).toBe('37')
     await submit(w)
-    await field(w, '용기 표시 용량').setValue('50')
+    await field(w, '날 길이 (손잡이 제외)').setValue('4')
     await submit(w)
-    expect(w.emitted('confirm')).toEqual([[{ batteryWh: 37, containerMl: 50 }, 1]])
+    expect(w.emitted('confirm')).toEqual([[{ batteryWh: 37, bladeLengthCm: 4 }, 1]])
   })
 
-  it('잘 모르겠어요는 그 단계의 값만 비우고 묻지 않은 조건은 그대로 보낸다', async () => {
-    const w = open(['CONTAINER_ML'], { bladeLengthCm: 4, containerMl: 50 })
+  it('이전으로 돌아가 스프레이가 아니라고 바꾸면 앞서 적은 용량과 수량을 버린다', async () => {
+    const w = open(['AEROSOL', 'BLADE_LENGTH_CM'])
+    await choose(w, '예')
+    await field(w, '용기 표시 용량').setValue('200')
+    await field(w, '수량').setValue('3')
+    await submit(w)
+    await press(w, '이전')
+    await choose(w, '아니요')
+    await submit(w)
+    await field(w, '날 길이 (손잡이 제외)').setValue('4')
+    await submit(w)
+    expect(w.emitted('confirm')).toEqual([[{ aerosol: false, bladeLengthCm: 4 }, 1]])
+  })
+
+  it('잘 모르겠어요는 그 단계의 숫자만 비우고 다음으로 넘어간다', async () => {
+    const w = open(['BATTERY_WH', 'TOOL_TYPE'], { batteryWh: 37, toolType: 'DRIVER' })
     await press(w, '잘 모르겠어요')
-    expect(w.emitted('confirm')).toEqual([[{ bladeLengthCm: 4 }, 1]])
+    expect(w.text()).toContain('공구 정보 2 / 2')
+    await press(w, '잘 모르겠어요')
+    expect(w.emitted('confirm')).toEqual([[{ toolType: 'DRIVER' }, 1]])
+  })
+
+  it('묻지 않은 조건의 저장된 값은 그대로 보낸다', async () => {
+    const w = open(['BLADE_LENGTH_CM'], { containerMl: 50 })
+    await field(w, '날 길이 (손잡이 제외)').setValue('6')
+    await submit(w)
+    expect(w.emitted('confirm')).toEqual([[{ containerMl: 50, bladeLengthCm: 6 }, 1]])
   })
 
   it('취소하면 고친 값을 알리지 않고 저장된 값도 바꾸지 않는다', async () => {

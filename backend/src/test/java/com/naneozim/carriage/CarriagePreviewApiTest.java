@@ -63,7 +63,7 @@ class CarriagePreviewApiTest {
         .andExpect(jsonPath("$.carriage.CHECKED.result").value("FORBIDDEN"))
         .andExpect(jsonPath("$.carriage.CHECKED.sourceUrl").isNotEmpty())
         .andExpect(jsonPath("$.carriage.CHECKED.effectiveDate").isNotEmpty())
-        .andExpect(jsonPath("$.carriage.CABIN.result").value("LIMITED"));
+        .andExpect(jsonPath("$.carriage.CABIN.result").value("NEEDS_REVIEW"));
     preview("보조배터리", 3, null).andExpect(jsonPath("$.carriage.CABIN.result").value("FORBIDDEN"));
   }
 
@@ -93,7 +93,7 @@ class CarriagePreviewApiTest {
         .andExpect(jsonPath("$.estimatedWeightG").value(200))
         .andExpect(jsonPath("$.restricted").value(true))
         .andExpect(jsonPath("$.carriage.CABIN.result").value("FORBIDDEN"));
-    preview("보조배터리", 1, two).andExpect(jsonPath("$.carriage.CABIN.result").value("LIMITED"));
+    preview("보조배터리", 1, two).andExpect(jsonPath("$.carriage.CABIN.result").value("NEEDS_REVIEW"));
   }
 
   @Test

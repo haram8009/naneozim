@@ -589,7 +589,7 @@ class ItemAnalysisApiTest {
     jdbc.update("update item set quantity = 2 where id = ?", hers);
 
     assertThat(JsonPath.<String>read(before, "$.rows[0].availability.CABIN.result"))
-        .isEqualTo("LIMITED");
+        .isEqualTo("NEEDS_REVIEW");
     assertThat(body(analyze(haram, row("a", "보조배터리", 1)))).isEqualTo(before);
     String excluding =
         "{\"clientRowId\":\"a\",\"name\":\"보조배터리\",\"quantity\":1,\"excludeItemId\":%d}";
@@ -603,7 +603,7 @@ class ItemAnalysisApiTest {
     long mine = ((Number) JsonPath.read(body(create(haram, "보조배터리")), "$.id")).longValue();
 
     analyze(haram, row("a", "보조배터리", 1))
-        .andExpect(jsonPath("$.rows[0].availability.CABIN.result").value("LIMITED"))
+        .andExpect(jsonPath("$.rows[0].availability.CABIN.result").value("NEEDS_REVIEW"))
         .andExpect(jsonPath("$.rows[0].availability.CHECKED.result").value("FORBIDDEN"))
         .andExpect(jsonPath("$.rows[0].availability.CHECKED.sourceUrl").isNotEmpty());
     analyze(haram, row("a", "보조배터리", 1), row("b", "배터리 팩", 1))
@@ -613,7 +613,7 @@ class ItemAnalysisApiTest {
             haram,
             "{\"clientRowId\":\"a\",\"name\":\"보조배터리\",\"quantity\":2,\"excludeItemId\":%d}"
                 .formatted(mine))
-        .andExpect(jsonPath("$.rows[0].availability.CABIN.result").value("LIMITED"));
+        .andExpect(jsonPath("$.rows[0].availability.CABIN.result").value("NEEDS_REVIEW"));
   }
 
   @Test

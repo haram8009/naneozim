@@ -3,6 +3,7 @@ package com.naneozim.item.api;
 import com.naneozim.item.application.NewItem;
 import com.naneozim.item.domain.ItemCategory;
 import com.naneozim.item.domain.ItemLocation;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 
@@ -17,7 +18,8 @@ public record CreateItemRequest(
     Boolean visible,
     Boolean needsPurchase,
     Long assigneeMemberId,
-    Long catalogItemId) {
+    Long catalogItemId,
+    @Valid ItemConditions conditions) {
 
   NewItem toNewItem() {
     return new NewItem(
@@ -30,6 +32,7 @@ public record CreateItemRequest(
         visible,
         needsPurchase,
         assigneeMemberId,
-        catalogItemId);
+        catalogItemId,
+        ItemConditions.values(conditions));
   }
 }

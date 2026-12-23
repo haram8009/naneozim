@@ -40,11 +40,11 @@ public class DefaultItemList {
     jdbc.sql(
             """
             insert into item (trip_id, category, name, catalog_item_id, quantity, weight_g,
-                              weight_estimated, location, needs_purchase, checked, version,
+                              weight_estimated, weight_source, location, needs_purchase, checked, version,
                               created_at, updated_at)
             select :tripId, 'SHARED', c.name, c.id,
                    t.base_quantity + t.per_night_quantity * (tr.end_date - tr.start_date),
-                   c.default_weight_g, true,
+                   c.default_weight_g, true, 'CATALOG',
             """
                 + PackingDefaults.locationSql("c.id", "null")
                 + ", false, false, 0, now(), now()\n"
@@ -86,9 +86,9 @@ public class DefaultItemList {
         jdbc.sql(
                 """
                 insert into item (trip_id, category, name, catalog_item_id, quantity, weight_g,
-                                  weight_estimated, location, needs_purchase, checked, version,
+                                  weight_estimated, weight_source, location, needs_purchase, checked, version,
                                   created_at, updated_at)
-                select :tripId, 'SHARED', c.name, c.id, :quantity, c.default_weight_g, true,
+                select :tripId, 'SHARED', c.name, c.id, :quantity, c.default_weight_g, true, 'CATALOG',
                 """
                     + PackingDefaults.locationSql("c.id", "null")
                     + """
@@ -126,11 +126,11 @@ public class DefaultItemList {
     jdbc.sql(
             """
             insert into item (trip_id, category, name, catalog_item_id, owner_member_id, quantity,
-                              weight_g, weight_estimated, location, visible, checked, version,
+                              weight_g, weight_estimated, weight_source, location, visible, checked, version,
                               created_at, updated_at)
             select :tripId, 'PERSONAL', c.name, c.id, :memberId,
                    t.base_quantity + t.per_night_quantity * (tr.end_date - tr.start_date),
-                   c.default_weight_g, true,
+                   c.default_weight_g, true, 'CATALOG',
             """
                 + PackingDefaults.locationSql("c.id", ":memberId")
                 + ", false, false, 0, now(), now()\n"
@@ -155,9 +155,9 @@ public class DefaultItemList {
       jdbc.sql(
               """
               insert into item (trip_id, category, name, catalog_item_id, owner_member_id, quantity,
-                                weight_g, weight_estimated, location, visible, checked, version,
+                                weight_g, weight_estimated, weight_source, location, visible, checked, version,
                                 created_at, updated_at, registration_source)
-              select :tripId, 'PERSONAL', c.name, c.id, :memberId, :quantity, c.default_weight_g, true,
+              select :tripId, 'PERSONAL', c.name, c.id, :memberId, :quantity, c.default_weight_g, true, 'CATALOG',
               """
                   + PackingDefaults.locationSql("c.id", ":memberId")
                   + """
@@ -187,8 +187,9 @@ public class DefaultItemList {
     jdbc.sql(
             """
             insert into required_item_state (item_id, member_id, trip_id, quantity, weight_g,
-                                             weight_estimated, location, checked, updated_at)
+                                             weight_estimated, weight_source, location, checked, updated_at)
             select i.id, :memberId, i.trip_id, 1, c.default_weight_g, c.id is not null,
+                   case when c.id is not null then 'CATALOG' end,
             """
                 + PackingDefaults.locationSql("c.id", ":memberId")
                 + """

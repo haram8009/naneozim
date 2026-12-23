@@ -50,19 +50,11 @@ public class SharedItem extends Item {
   /** 담당자를 바꾸고 체크를 풀고 위치를 새 담당자의 기본값으로(위험 품목이면 null). */
   public void assign(Long memberId, ItemLocation location) {
     assigneeMemberId = memberId;
-    values =
-        new PackingValues(
-            values.quantity(), values.weightG(), values.weightEstimated(), location, false);
+    values = values.withLocation(location).withChecked(false);
   }
 
   public void check(boolean checked) {
-    values =
-        new PackingValues(
-            values.quantity(),
-            values.weightG(),
-            values.weightEstimated(),
-            values.location(),
-            checked);
+    values = values.withChecked(checked);
   }
 
   public Long getAssigneeMemberId() {
