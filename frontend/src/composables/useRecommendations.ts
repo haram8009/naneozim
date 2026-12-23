@@ -49,14 +49,21 @@ export function useRecommendations(tripId: Ref<string>, choosing: Ref<boolean>) 
         }),
       )
       if (sent !== room) return
-      suggestions.value = result.items
+      if (rows.length) suggestions.value = result.items
+      else {
+        // 즉시 추천은 한 번만 내려온다. 사진 재시도 전 아직 답하지 않은 후보도 유지한다.
+        const candidates = new Map(suggestions.value.map((item) => [item.itemId, item]))
+        for (const item of result.items) candidates.set(item.itemId, item)
+        suggestions.value = [...candidates.values()]
+      }
       if (saving) {
         trackPacking({ name: 'suggestion_saved' }, operation)
         toast.show('자주 챙기는 짐에 저장했어요.')
       }
     } catch (error) {
       if (sent !== room) return
-      if (error instanceof ApiError && error.code === 'INVALID_INPUT') suggestions.value = []
+      if (rows.length && error instanceof ApiError && error.code === 'INVALID_INPUT')
+        suggestions.value = []
       handleError(error)
     } finally {
       if (sent === room) busy.value = false

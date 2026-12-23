@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, watch, onMounted, ref, useTemplateRef } from 'vue'
+import { RouterLink } from 'vue-router'
 import { api, call } from '@/api/client'
 import type { components } from '@/api/schema'
 import { Button } from '@/components/atoms/button'
@@ -187,12 +188,27 @@ async function analyze() {
           {{ name }} · {{ outcome && labels[outcome.result] }}
           <p v-if="outcome?.result === 'HELD'">내 짐이 바뀌었어요. 목록에서 다시 확인해 주세요.</p>
           <p v-if="outcome?.result === 'REJECTED'">이름·수량과 반입 규정을 확인해 주세요.</p>
-          <details v-if="outcome?.findings.length">
+          <details
+            v-if="
+              outcome &&
+              (outcome.findings.length || (outcome.result === 'CREATED' && outcome.itemId !== null))
+            "
+          >
             <summary class="min-h-11">추가 정보</summary>
             {{ outcome.findings.map(finding).join(' · ') }}
+            <RouterLink
+              v-if="outcome.result === 'CREATED' && outcome.itemId !== null"
+              class="flex min-h-11 items-center font-bold underline"
+              :to="{ name: 'my-item-edit', params: { tripId, itemId: outcome.itemId } }"
+              >{{ name }} 정보 수정</RouterLink
+            >
           </details>
         </div>
-        <Button v-if="suggestions.length" class="shrink-0" @click="offer = true"
+        <Button
+          v-if="suggestions.length"
+          class="shrink-0"
+          :disabled="suggesting"
+          @click="offer = true"
           >자주 챙기는 짐 {{ suggestions.length }}개 확인하기</Button
         >
         <Button v-if="failed.length" class="shrink-0" :disabled="suggesting" @click="submit"
@@ -298,7 +314,7 @@ async function analyze() {
           >
           <Button
             class="shrink-0"
-            :disabled="!plan.length || plan.length > 100"
+            :disabled="suggesting || !plan.length || plan.length > 100"
             @click="begin(analysisId)"
             >{{
               plan.some((t) => t.input.action === 'CREATE')
