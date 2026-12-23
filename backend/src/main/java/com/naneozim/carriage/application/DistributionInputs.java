@@ -50,7 +50,19 @@ public class DistributionInputs {
       List<Long> missing,
       boolean nothingToAssign,
       List<Person> people,
-      List<Row> rows) {}
+      List<Row> rows,
+      String revisions,
+      Map<Long, RuleSet> rules) {
+    Snapshot(
+        Route route,
+        List<Long> unconfirmed,
+        List<Long> missing,
+        boolean nothingToAssign,
+        List<Person> people,
+        List<Row> rows) {
+      this(route, unconfirmed, missing, nothingToAssign, people, rows, "", Map.of());
+    }
+  }
 
   record Person(long id, BaggageValues allowance, long cabinG, long checkedG, long totalG) {}
 
@@ -108,7 +120,31 @@ public class DistributionInputs {
     var used = usage(tripId, route);
     var rows =
         pending.stream().map(i -> row(i, people, sets.get(i.getCatalogItemId()), used)).toList();
-    return new Snapshot(route, List.of(), List.of(), false, List.copyOf(people), rows);
+    return new Snapshot(
+        route,
+        List.of(),
+        List.of(),
+        false,
+        List.copyOf(people),
+        rows,
+        revisions(tripId),
+        new java.util.TreeMap<>(sets));
+  }
+
+  // 무게 합이 그대로인 체크·담당 변경과 재확정도 비교한다. 이름이나 개인 짐 내용은 읽지 않는다.
+  private String revisions(long trip) {
+    return jdbc.sql(
+            """
+      select jsonb_build_array(
+        (select jsonb_agg(array[id,version] order by id) from item where trip_id=:trip),
+        (select jsonb_agg(jsonb_build_array(member_id,item_id,updated_at) order by member_id,item_id)
+           from required_item_state where trip_id=:trip),
+        (select jsonb_agg(jsonb_build_array(id,confirmed_at) order by id)
+           from member where trip_id=:trip and left_at is null))::text
+      """)
+        .param("trip", trip)
+        .query(String.class)
+        .single();
   }
 
   private Row row(SharedItem item, List<Person> people, RuleSet set, Usage used) {
