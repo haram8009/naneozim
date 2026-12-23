@@ -406,26 +406,6 @@ export const mockInvitePreview = {
 } satisfies components['schemas']['InvitePreviewResponse']
 
 /**
- * 이름 매칭(N03). '배터리'가 들어간 이름은 사전 품목 '보조배터리' 하나를, 그 밖에는 후보 없음(NONE)을 준다.
- * keepsDetail은 서버처럼 이름에 숫자가 있으면 true다. 고른 '보조배터리'는 미리보기에서 위탁 금지다.
- */
-export function mockCatalogSuggestion(name: string) {
-  const keepsDetail = /\d/.test(name)
-  if (name.includes('배터리')) {
-    return {
-      status: 'READY',
-      candidates: [{ catalogItemId: 2301, name: '보조배터리' }],
-      keepsDetail,
-    } satisfies components['schemas']['CatalogSuggestionResponse']
-  }
-  return {
-    status: 'NONE',
-    candidates: [],
-    keepsDetail,
-  } satisfies components['schemas']['CatalogSuggestionResponse']
-}
-
-/**
  * 저장 전 반입 판정. 보조배터리는 SP3 규칙(위탁 금지, 기내·몸 조건부), 기본 목록에 있을 법한 이름은 검사 불필요,
  * 그 밖의 이름은 규칙에 없는 짐(확인 필요, 예상 무게 없음)으로 돌려준다.
  */
@@ -439,8 +419,45 @@ function mockCatalogItem(name: string, catalogItemId?: number) {
   return name.trim().startsWith('보조배터리') ? battery : null
 }
 
-/** `total`은 지금 입력한 수량까지 더한 내 짐의 같은 품목 수. 보조배터리는 2개를 넘으면 수량 초과다. */
-export function mockCarriagePreview(name: string, total = 1) {
+/** 배터리 용량(Wh). 모르면 null. */
+function mockWh({
+  batteryWh,
+  batteryMah,
+  batteryVoltage,
+}: components['schemas']['ItemConditions']) {
+  if (batteryWh) return batteryWh
+  return batteryMah && batteryVoltage ? (batteryMah * batteryVoltage) / 1000 : null
+}
+
+/** 저장 전 확인 한 줄(S25). 보조배터리만 용량을 묻는다. */
+export function mockItemValidation(row: components['schemas']['ItemValidationRow']) {
+  const { clientRowId, name, quantity, conditions = {}, excludeItemId, catalogItemId } = row
+  const battery = catalogItemId === 2301 || name.includes('보조배터리')
+  const total = quantity + (excludeItemId === 201 ? 0 : 1)
+  const { carriage } = mockCarriagePreview(battery ? '보조배터리' : name, total, conditions)
+  const wh = mockWh(conditions)
+  return {
+    clientRowId,
+    savable: !battery || wh === null || wh <= 160,
+    carriage,
+    findings: [],
+    allowedLocations: [],
+    conditionFields: battery ? ['BATTERY_WH'] : [],
+    requiredFields: battery && wh === null ? ['BATTERY_WH'] : [],
+    ruleVersion: battery ? 1 : null,
+  } satisfies components['schemas']['ItemValidation']
+}
+
+/**
+ * `total`은 지금 입력한 수량까지 더한 내 짐의 같은 품목 수. 보조배터리는 2개를 넘으면 수량 초과다.
+ * `conditions`를 넘기면 서버처럼 용량으로 판정한다: 모르면 추가 정보 필요, 100Wh까지 조건부 허용, 160Wh까지 확인 필요,
+ * 넘으면 금지. 넘기지 않으면 용량을 확인한 짐으로 본다.
+ */
+export function mockCarriagePreview(
+  name: string,
+  total = 1,
+  conditions?: components['schemas']['ItemConditions'],
+) {
   const source = {
     sourceUrl: 'https://www.korea.kr/news/policyNewsView.do?newsId=148962298',
     effectiveDate: '2026-12-23',
@@ -457,12 +474,31 @@ export function mockCarriagePreview(name: string, total = 1) {
           },
         ]
       : []
-  const limited: components['schemas']['CarriageVerdict'] = {
-    reasons: over,
-    result: over.length ? 'FORBIDDEN' : 'LIMITED',
-    note: '1인 2개, 160Wh 이하. 100Wh 초과는 항공사 승인 필요. 기내에서 충전·사용 금지',
+  const note = '1인 2개, 160Wh 이하. 100Wh 초과는 항공사 승인 필요. 기내에서 충전·사용 금지'
+  const because = (code: components['schemas']['CarriageReasonCode']) => ({
+    code,
+    note,
     ...source,
-  } as const
+    totalQuantity: null,
+    maxQuantity: null,
+  })
+  const wh = conditions ? mockWh(conditions) : 0
+  const limited: components['schemas']['CarriageVerdict'] = {
+    reasons: [
+      ...(wh !== null && wh > 160 ? [because('CONDITION_NOT_MET')] : []),
+      ...over,
+      ...(wh === null ? [because('CONDITION_REQUIRED')] : []),
+      ...(wh !== null && wh > 100 && wh <= 160 ? [because('OUT_OF_SCOPE')] : []),
+    ],
+    result:
+      over.length || (wh !== null && wh > 160)
+        ? 'FORBIDDEN'
+        : wh === null || wh > 100
+          ? 'NEEDS_REVIEW'
+          : 'LIMITED',
+    note,
+    ...source,
+  }
   if (name.includes('보조배터리')) {
     return {
       catalogMatched: true,
@@ -670,10 +706,6 @@ export const handlers = [
       )
     },
   ),
-  http.post<{ tripId: string }, components['schemas']['CatalogSuggestionRequest']>(
-    '*/api/trips/:tripId/catalog-suggestions',
-    async ({ request }) => HttpResponse.json(mockCatalogSuggestion((await request.json()).name)),
-  ),
   http.post<{ tripId: string }, components['schemas']['ItemAnalysesRequest']>(
     '*/api/trips/:tripId/item-analyses',
     async ({ request }) => {
@@ -692,8 +724,14 @@ export const handlers = [
     const query = new URL(request.url).searchParams
     const mine = query.get('excludeItemId') === '201' ? 0 : 1
     return HttpResponse.json(
-      mockCarriagePreview(query.get('name') ?? '', mine + Number(query.get('quantity') ?? 1)),
+      mockCarriagePreview(query.get('name') ?? '', mine + Number(query.get('quantity') ?? 1), {}),
     )
+  }),
+  http.post('*/api/trips/:tripId/item-validations', async ({ request }) => {
+    const { rows } = (await request.json()) as components['schemas']['ItemValidationsRequest']
+    return HttpResponse.json({
+      rows: rows.map(mockItemValidation),
+    } satisfies components['schemas']['ItemValidationsResponse'])
   }),
   // 지출 상세·수정·삭제: 목록의 지출만 있다. 고치면 보낸 값을 더하고 version을 올린다. 목록은 그대로다.
   http.get('*/api/trips/:tripId/expenses/:expenseId', ({ params }) => {

@@ -111,6 +111,14 @@ describe('itemIssue', () => {
     })
   })
 
+  it('정보가 없어 모르면 주황으로 추가 정보 필요라고 한다', () => {
+    const unknown = everywhere({ ...because('CONDITION_REQUIRED'), result: 'NEEDS_REVIEW' })
+    expect(itemIssue({ item: item(), carriage: unknown }, [], bags)).toEqual({
+      text: '추가 정보 필요',
+      tone: 'warn',
+    })
+  })
+
   it('허용이나 검사 불필요면 아무것도 보이지 않는다', () => {
     const fine = carriage('ALLOWED', 'NOT_REQUIRED', 'ALLOWED')
     expect(itemIssue({ item: item({ location: 'CABIN' }), carriage: fine }, [], bags)).toBeNull()

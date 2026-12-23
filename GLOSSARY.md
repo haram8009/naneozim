@@ -355,6 +355,9 @@ _Avoid_: 이체, 결제, 송금 요청
 _English_: `Feedback` (분류 `FeedbackCategory`: `BUG` / `INCONVENIENCE` / `SUGGESTION` / `PRAISE`)
 _Avoid_: 문의, 리뷰, 신고
 
+**삭제한 의견의 중복 방지 기록**은 같은 계정이 같은 키로 다시 보낸 글을 저장하지 않고 처음 접수한 ID만 돌려주기 위해 남긴다.
+_English_: `erased_feedback_key`의 계정별 멱등키 해시 `key_hash`, 처음 접수한 의견 ID `feedback_id`
+
 **의견 알림**: 운영자가 P0로 판정한 의견은 긴급 건수로 알리고 전날 접수한 의견은 일일 건수로 보고한다.
 _English_: 긴급 알림 상태 `feedback.p0_alert`, 일일 보고 기록 `feedback_daily_report` (접수일 `day_kst`)
 

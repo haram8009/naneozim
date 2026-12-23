@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import alertCircle from '@/assets/icons/alert-circle.svg'
-import refresh from '@/assets/icons/refresh.svg'
 import AppIcon from '@/components/atoms/app-icon/AppIcon.vue'
 import { withDirection } from '@/utils/josa'
 
@@ -8,7 +7,6 @@ import { withDirection } from '@/utils/josa'
  * 짐 이름 칸 아래의 이름 확인(log 12/22, Figma 이름 확인 섹션 1314:7637).
  * - `unmatched`: 사전에서 찾지 못한 이름(확인 필요 1314:7638). [비슷한 품목 찾기]
  * - `notFound`: 찾아봤지만 후보가 없음(후보 없음 1314:7715). [비슷한 품목 찾기] [그대로 두기]
- * - `failed`: 시간 초과, 외부 오류, 하루 한도(물품 분석 한도 P0 · 04 1471:53931의 시트 뒤, S23 #437). 한 줄과 [다시 시도]
  * - `chosen`: 후보를 골라 그 품목으로 미리 본 뒤(고른 뒤 판정 1314:8051). '보조배터리로 확인했어요 · 바꾸기'
  * 서버가 기능을 꺼 두었으면(`searchable` false) 링크 없이 '확인 필요'만 남기고, 고른 뒤면 [바꾸기]를 숨긴다. 누른 링크가 사라질 때 포커스를
  * 받을 수 있게 그때만 바깥 상자에 tabindex="-1"을 준다(탭으로는 들르지 않고, 포커스 테두리는 그대로 보인다).
@@ -19,7 +17,7 @@ import { withDirection } from '@/utils/josa'
  */
 withDefaults(
   defineProps<{
-    state: 'unmatched' | 'notFound' | 'failed' | 'chosen'
+    state: 'unmatched' | 'notFound' | 'chosen'
     chosenName?: string
     searchable?: boolean
     busy?: boolean
@@ -50,19 +48,6 @@ const MESSAGES = {
         </button>
       </template>
     </p>
-    <div v-else-if="state === 'failed'" class="flex items-center justify-between gap-3 text-12">
-      <p class="text-danger">분석하지 못했어요</p>
-      <button
-        v-if="searchable"
-        type="button"
-        class="-my-3.5 flex items-center gap-1 py-3.5 font-bold text-brand aria-disabled:opacity-50"
-        :aria-disabled="busy"
-        @click="busy || emit('search')"
-      >
-        <AppIcon :src="refresh" class="size-4" />
-        {{ busy ? '찾는 중이에요' : '다시 시도' }}
-      </button>
-    </div>
     <div v-else class="flex flex-col gap-1">
       <p class="flex items-center gap-1.5 text-14 font-bold text-ink">
         <AppIcon :src="alertCircle" class="size-4 text-warn" />

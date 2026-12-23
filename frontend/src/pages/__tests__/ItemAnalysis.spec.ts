@@ -273,6 +273,10 @@ describe('짐 추가 · 이름 자동 분석', () => {
     expect(bodies).toEqual([])
     expect(dialog(w).text()).toContain('보조배터리는 위탁할 수 없어요')
     await press(w, '기내로 변경')
+    // 기내에서는 용량을 알아야 판정한다(S25). 모르면 그대로 저장한다.
+    expect(dialog(w).text()).toContain('배터리 정보')
+    await press(w, '잘 모르겠어요')
+    await vi.waitFor(() => expect(bodies).toHaveLength(1))
     expect(bodies).toEqual([expect.objectContaining({ name: '배터리', location: 'CABIN' })])
   })
 
@@ -358,7 +362,7 @@ describe('짐 추가 · 이름 자동 분석', () => {
     expect(nameField(w).element.value).toBe('샤오미 배터리 20000mAh')
   })
 
-  it('EX-3-03 실패하면 칸에 표시하고 다시 시도하거나 미확인으로 저장할 수 있다', async () => {
+  it('NT106 EX-3-03 실패하면 칸에 표시하고 다시 시도하거나 미확인으로 저장할 수 있다', async () => {
     const names = always({ ...NOTHING, status: 'FAILED' })
     const bodies = capturePost()
     const w = await open()

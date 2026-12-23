@@ -11,6 +11,7 @@ const router = createRouter({
     { path: '/', name: 'entry', component: empty },
     { path: '/trips/:tripId', name: 'trip-home', component: empty },
     { path: '/trips/:tripId/menu/guide/install', name: 'install-guide', component: empty },
+    { path: '/trips/:tripId/menu/members/host', name: 'host-transfer', component: empty },
     { path: '/trips/:tripId/my-items', name: 'my-items', component: empty },
     { path: '/trips/:tripId/my-items/baggage', name: 'baggage', component: empty },
     { path: '/trips/:tripId/my-items/:itemId', name: 'my-item-edit', component: empty },

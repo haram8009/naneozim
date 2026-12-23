@@ -7,6 +7,8 @@ import type { components } from '@/api/schema'
 import CarriageDetail from '@/components/organisms/carriage-detail/CarriageDetail.vue'
 import CarriageFixSheet from '@/components/organisms/carriage-fix-sheet/CarriageFixSheet.vue'
 import CarriageNotice from '@/components/organisms/carriage-notice/CarriageNotice.vue'
+import ItemConditionField from '@/components/organisms/item-condition-field/ItemConditionField.vue'
+import ItemConditionSheet from '@/components/organisms/item-condition-sheet/ItemConditionSheet.vue'
 import ItemForm, { type ItemFormValue } from '@/components/organisms/item-form/ItemForm.vue'
 import ItemAnalysisStatus from '@/components/organisms/item-analysis-status/ItemAnalysisStatus.vue'
 import PageHeader from '@/components/molecules/page-header/PageHeader.vue'
@@ -15,6 +17,7 @@ import VisibilitySwitch from '@/components/organisms/visibility-switch/Visibilit
 import { useCarriageDetail } from '@/composables/useCarriageDetail'
 import { useCarriageFix } from '@/composables/useCarriageFix'
 import { useItemFormCarriage } from '@/composables/useCarriagePreview'
+import { useConditionSheet } from '@/composables/useConditionSheet'
 import { useItemAnalysis } from '@/composables/useItemAnalysis'
 import { useMyItems } from '@/composables/useMyItems'
 import { useTripErrorHandler } from '@/composables/useTripErrorHandler'
@@ -64,6 +67,7 @@ const {
   verified,
   matched,
   blockedLocations,
+  conditions,
 } = useItemFormCarriage(tripId, form, {
   aiWeightG: () => (analysis.value?.weightSource === 'AI' ? analysis.value.unitWeightG : null),
 })
@@ -91,7 +95,10 @@ const visible = ref(false)
 /** 이름 확인 시트나 반입 규정 상세, 반입 시트가 열린 동안 머리글과 본문을 막는다(`covered`). */
 const checkingName = ref(false)
 const itemForm = useTemplateRef('item-form')
-const covered = computed(() => checkingName.value || detailOpen.value || fix.value !== null)
+const covered = computed(
+  () =>
+    checkingName.value || detailOpen.value || fix.value !== null || conditionSheet.value !== null,
+)
 const personal = computed(() => form.value.category === 'PERSONAL')
 const sending = ref(false)
 
@@ -105,6 +112,7 @@ const body = computed<CreateItemRequest>(() => {
     ...(location !== null && { location }),
     ...(personal.value && visible.value && { visible: true }),
     ...(catalogItemId.value !== undefined && { catalogItemId: catalogItemId.value }),
+    ...conditions.body.value,
   }
 })
 
@@ -133,6 +141,23 @@ async function create() {
     sending.value = false
   }
 }
+const saveButton = useTemplateRef('save-button')
+const { conditions: itemConditions, fields: conditionFields } = conditions
+const conditionStatus = computed(() => conditions.status(form.value.location))
+const {
+  sheet: conditionSheet,
+  checking,
+  ask,
+  edit: editConditions,
+  confirm: confirmConditions,
+  cancel: cancelConditions,
+} = useConditionSheet({
+  form,
+  conditions,
+  resume: () => submit(),
+  editButton: useTemplateRef('condition-field'),
+  saveButton,
+})
 const {
   fix,
   submit,
@@ -140,7 +165,7 @@ const {
   moveTo,
   changeQuantity,
   close: closeFix,
-} = useCarriageFix({ form, judged, myItems, save: create, opener: useTemplateRef('save-button') })
+} = useCarriageFix({ form, judged, myItems, ask, save: create, opener: saveButton })
 </script>
 
 <template>
@@ -193,24 +218,43 @@ const {
           class="not-empty:mt-3"
           @detail="showDetail"
         />
+        <ItemConditionField
+          ref="condition-field"
+          :fields="conditionFields"
+          :conditions="itemConditions"
+          :status="conditionStatus"
+          @edit="editConditions"
+          @retry="conditions.check"
+        />
       </template>
     </ItemForm>
     <VisibilitySwitch v-if="personal" v-model="visible" />
     <div class="flex flex-col gap-3">
-      <Button ref="save-button" :disabled="!valid || analyzing || sending" @click="submit">{{
-        submitLabel
-      }}</Button>
+      <Button
+        ref="save-button"
+        :disabled="!valid || analyzing || sending || checking"
+        @click="submit"
+        >{{ submitLabel }}</Button
+      >
       <p v-if="form.category === 'REQUIRED'" class="text-center text-12 text-muted">
         필수 짐은 모두의 목록에 생기고, 모두의 확정이 풀려요
       </p>
     </div>
   </main>
   <div id="name-check-sheet" />
+  <ItemConditionSheet
+    v-if="conditionSheet"
+    :fields="conditionSheet.fields"
+    :quantity="form.quantity"
+    :initial="itemConditions"
+    @confirm="confirmConditions"
+    @cancel="cancelConditions"
+  />
   <CarriageFixSheet
     v-if="fix"
     :key="fix.kind"
     :fix="fix"
-    :busy="sending"
+    :busy="sending || checking"
     @later="later"
     @move="moveTo"
     @quantity="changeQuantity"

@@ -48,6 +48,9 @@ export function canMoveTo(
 function forbiddenText({ reasons: [reason] }: Schemas['CarriageVerdict'], location: Location) {
   if (reason?.code === 'PROHIBITED') return '비행기에 실을 수 없어요'
   if (reason?.code === 'QUANTITY_EXCEEDED') {
+    // 개수가 아니라 용량 합계가 넘은 때다(S25).
+    if (reason.totalMl !== undefined && reason.maxMl !== undefined)
+      return `용량 합계를 ${(reason.totalMl - reason.maxMl).toLocaleString('ko-KR')} mL 줄여 주세요`
     const over = (reason.totalQuantity ?? 0) - (reason.maxQuantity ?? 0)
     return `수량을 ${over}개 줄여 주세요`
   }
@@ -98,7 +101,7 @@ export function itemIssue(
     case 'LIMITED':
       return { text: '조건이 있어요', tone: 'warn' }
     case 'NEEDS_REVIEW':
-      return { text: '확인 필요', tone: 'warn' }
+      return { text: verdictText(verdict, item.location), tone: 'warn' }
     default:
       return null
   }
