@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onScopeDispose, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { api, call } from '@/api/client'
+import { api, ApiError, call } from '@/api/client'
 import type { components } from '@/api/schema'
 import { Button } from '@/components/atoms/button'
 import PageHeader from '@/components/molecules/page-header/PageHeader.vue'
@@ -37,10 +37,11 @@ const toast = useToastStore()
 const sheet = ref<{ row: Row; fields: S['ConditionField'][]; opener: HTMLElement }>()
 const identity = ({ name, catalogItem }: Pick<Row, 'name' | 'catalogItem'>) =>
   catalogItem?.catalogItemId ?? name.normalize().replace(/\s+/g, '').toLowerCase()
-function closeSheet(conditions?: S['ItemConditions']) {
+function closeSheet(conditions?: S['ItemConditions'], quantity?: number) {
   const current = sheet.value
   if (!current) return
   if (conditions) current.row.conditions = conditions
+  if (quantity) current.row.quantity = quantity
   sheet.value = undefined
   void nextTick(() => current.opener.focus())
 }
@@ -50,21 +51,19 @@ async function checkConditions(row: Row, event: Event) {
   const current = ++generation
   sending.value = true
   try {
+    const { name, quantity, catalogItem, location, conditions } = row
+    const input = {
+      clientRowId: String(row.id),
+      name,
+      quantity,
+      catalogItemId: catalogItem?.catalogItemId,
+      location: location ?? undefined,
+      conditions,
+    }
     const { rows } = await call(
       api.POST('/trips/{tripId}/item-validations', {
         params: { path: { tripId: tripId.value } },
-        body: {
-          rows: [
-            {
-              clientRowId: String(row.id),
-              name: row.name,
-              quantity: row.quantity,
-              catalogItemId: row.catalogItem?.catalogItemId,
-              location: row.location ?? undefined,
-              conditions: row.conditions,
-            },
-          ],
-        },
+        body: { rows: [input] },
       }),
     )
     if (current !== generation) return
@@ -92,11 +91,13 @@ async function load() {
     const registeredKeys = new Set(mine.items.map(({ item }) => identity(item)))
     rows.value = saved.items.map((f) => {
       const registered = registeredKeys.has(identity(f))
-      const old = rows.value?.find((row) => row.id === f.id && row.version === f.version)
+      const old = rows.value?.find((row) => row.id === f.id)
       if (!old) return { ...f, registered, selected: !registered }
       if (registered && !old.registered) old.selected = false
-      old.registered = registered
-      return old
+      if (old.version !== f.version)
+        toast.show('저장한 짐이 바뀌었어요. 추가할 내용을 확인해 주세요.')
+      if (identity(old) !== identity(f)) return { ...f, registered, selected: false }
+      return { ...old, ...f, registered, quantity: old.quantity, location: old.location }
     })
     failed.value = false
   } catch (error) {
@@ -105,17 +106,14 @@ async function load() {
     handleError(error)
   }
 }
-watch(
-  tripId,
-  () => {
-    rows.value = undefined
-    key = ''
-    sheet.value = undefined
-    failed.value = sending.value = retry.value = finished.value = false
-    void load()
-  },
-  { immediate: true },
-)
+function reset() {
+  rows.value = undefined
+  key = ''
+  sheet.value = undefined
+  failed.value = sending.value = retry.value = finished.value = false
+  void load()
+}
+watch(tripId, reset, { immediate: true })
 onScopeDispose(() => generation++)
 usePolling(load)
 
@@ -150,7 +148,8 @@ async function submit() {
     retry.value = false
   } catch (error) {
     if (current !== generation) return
-    retry.value = true
+    retry.value = !(error instanceof ApiError && (error.status === 400 || error.status === 409))
+    if (!retry.value) key = ''
     handleError(error)
   } finally {
     if (current === generation) sending.value = false
@@ -270,6 +269,7 @@ function message(r?: S['FavoriteCopyResult']) {
     v-if="sheet"
     :fields="sheet.fields"
     :initial="sheet.row.conditions"
+    :quantity="sheet.row.quantity"
     @confirm="closeSheet"
     @cancel="closeSheet()"
   />

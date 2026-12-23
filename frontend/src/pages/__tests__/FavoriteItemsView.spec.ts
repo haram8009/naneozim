@@ -70,9 +70,10 @@ describe('이번 여행에 추가', () => {
     server.use(
       http.post(batch, async ({ request }) => {
         sent = await request.json()
-        return HttpResponse.json({
-          rows: [{ clientRowId: '1', result: 'CREATED', itemId: 301, findings: [], code: null }],
-        } satisfies Schemas['FavoriteCopiesResponse'])
+        return HttpResponse.json(
+          { code: 'INVALID_INPUT', message: '입력을 확인해 주세요.' },
+          { status: 400 },
+        )
       }),
     )
     const w = await selectFavorites(['보조배터리'])
@@ -82,25 +83,18 @@ describe('이번 여행에 추가', () => {
     await w.get('input[inputmode="decimal"]').setValue('80')
     await button(w, '반입 조건 확인').trigger('click')
     await button(w, '1개 추가하기').trigger('click')
-    await vi.waitFor(() =>
-      expect(sent).toMatchObject({ rows: [{ favoriteId: 1, conditions: { batteryWh: 80 } }] }),
-    )
+    await vi.waitFor(() => expect(w.text()).toContain('입력을 확인해 주세요.'))
+    expect(w.get('fieldset').attributes('disabled')).toBeUndefined()
+    expect(sent).toMatchObject({ rows: [{ favoriteId: 1, conditions: { batteryWh: 80 } }] })
   })
   it('이미 등록한 짐은 직접 선택하고 이번 여행에만 수량과 위치를 바꾼다', async () => {
     const requests: unknown[] = []
     server.use(
       http.post(batch, async ({ request }) => {
         requests.push(await request.json())
+        const findings: Schemas['CarriageReasonCode'][] = ['INVALID_LOCATION']
         return HttpResponse.json({
-          rows: [
-            {
-              clientRowId: '1',
-              result: 'CREATED',
-              itemId: 303,
-              code: null,
-              findings: ['INVALID_LOCATION'],
-            },
-          ],
+          rows: [{ clientRowId: '1', result: 'CREATED', itemId: 303, code: null, findings }],
         } satisfies Schemas['FavoriteCopiesResponse'])
       }),
     )
@@ -114,7 +108,13 @@ describe('이번 여행에 추가', () => {
     await w.get('input[type="checkbox"]').setValue(true)
     await w.get('[aria-label="하나 늘리기"]').trigger('click')
     await w.get('select').setValue('CHECKED')
+    server.use(
+      http.get(FAVORITES, () =>
+        HttpResponse.json({ items: [{ ...favorite(1, '운 동화'), version: 1 }] }),
+      ),
+    )
     document.dispatchEvent(new Event('visibilitychange'))
+    await vi.waitFor(() => expect(w.text()).toContain('저장한 짐이 바뀌었어요'))
     await button(w, '1개 추가하기').trigger('click')
     await vi.waitFor(() => expect(w.text()).toContain('위치를 바꿔 주세요'))
     expect(requests).toEqual([
