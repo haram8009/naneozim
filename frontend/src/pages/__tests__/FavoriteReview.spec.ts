@@ -132,3 +132,19 @@ it('방에서 나갔거나 방이 닫혔으면 추천을 닫고 내 여행으로
   await button('선택한 짐 저장').trigger('click')
   await vi.waitFor(() => expect(w.get('h1').text()).toBe('내 여행'))
 })
+
+it('변경된 짐을 다시 조회해 후보가 사라져도 서버 안내를 남긴다', async () => {
+  const rows = [item]
+  const message = '다른 기기에서 짐을 변경했어요.'
+  await open(true, rows)
+  await shown()
+  rows.pop()
+  server.use(
+    http.post(post, () => HttpResponse.json({ code: 'INVALID_INPUT', message }, { status: 400 }), {
+      once: true,
+    }),
+  )
+  await button('선택한 짐 저장').trigger('click')
+  await vi.waitFor(() => expect(dialog().exists()).toBe(false))
+  expect(w.text()).toContain(message)
+})

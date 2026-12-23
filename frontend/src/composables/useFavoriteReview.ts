@@ -75,8 +75,9 @@ export function useFavoriteReview(trip: () => string | undefined) {
           .map((item) => item.itemId),
       )
       if (!open.value) {
-        if (direct) toast.show('저장할 짐이 없어요.')
-        else if (data.pending) {
+        if (keep) toast.show(failure.value)
+        else if (direct) toast.show('저장할 짐이 없어요.')
+        if (!direct && data.pending) {
           busy.value = false
           await submit(true)
         }
