@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { trackBeta } from '@/utils/betaEvents'
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import plus from '@/assets/icons/plus.svg'
@@ -158,6 +159,7 @@ async function confirm() {
     await call(
       api.POST('/trips/{tripId}/me/confirmation', { params: { path: { tripId: tripId.value } } }),
     )
+    trackBeta({ name: 'list_confirmed' })
   } catch (error) {
     if (!(error instanceof ApiError && error.code === 'CONFIRMATION_BLOCKED')) {
       confirming.value = false
@@ -205,6 +207,7 @@ async function move(item: Item, location: NonNullable<Item['location']>) {
         body: { version: item.version, location },
       }),
     )
+    trackBeta({ name: 'item_edited' })
   } catch (error) {
     const stale =
       error instanceof ApiError &&

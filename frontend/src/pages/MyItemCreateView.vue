@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { startItemTimer, trackBeta } from '@/utils/betaEvents'
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api, call } from '@/api/client'
@@ -25,6 +26,7 @@ type CreateItemRequest = components['schemas']['CreateItemRequest']
  * 미리 채운 예상 무게는 보내지 않아 서버가 '예상'으로 남긴다.
  * 개인 짐은 '동행자에게 공개'를 고르고 처음은 비공개다. 켰을 때만 `visible`을 보낸다(S17).
  */
+const recordAdded = startItemTimer()
 const route = useRoute()
 const router = useRouter()
 const handleError = useTripErrorHandler()
@@ -70,6 +72,8 @@ async function create() {
         body: body.value,
       }),
     )
+    recordAdded()
+    if (catalogItemId.value !== undefined) trackBeta({ name: 'match_saved' })
     if (tripId.value === id && route.name === 'my-item-create')
       await router.replace({ name: 'my-items', params: { tripId: id }, state: { suggestItems } })
   } catch (error) {

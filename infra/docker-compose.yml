@@ -75,6 +75,8 @@ services:
 
   # 프론트 정적 파일(frontend/Dockerfile). frontend-deploy가 이미지를 올리고 이 서비스만 다시 띄운다
   frontend:
+    environment:
+      POSTHOG_KEY: ${POSTHOG_KEY:-}
     image: ${FRONTEND_IMAGE:-ghcr.io/haram8009/naneozim-frontend:latest}
     logging: *logging
     restart: unless-stopped

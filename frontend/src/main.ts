@@ -1,6 +1,7 @@
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
 
+import { initBeta } from './utils/betaEvents'
 import App from './App.vue'
 import router from './router'
 import './assets/main.css'
@@ -23,6 +24,7 @@ async function bootstrap() {
     })
   }
   // 라우터는 붙이는 순간 첫 이동을 시작하고, 사이트 진입이 GET /me를 부른다. 가짜 응답이 먼저 떠 있어야 한다.
+  void initBeta()
   app.use(router)
   app.mount('#app')
 }

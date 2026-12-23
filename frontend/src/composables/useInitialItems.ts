@@ -1,3 +1,4 @@
+import { trackBeta } from '@/utils/betaEvents'
 import { onScopeDispose, ref, watch, type Ref } from 'vue'
 import { ApiError, api, call } from '@/api/client'
 import type { components } from '@/api/schema'
@@ -54,6 +55,7 @@ export function useInitialItems(tripId: Ref<string>, destination?: () => string 
       const known =
         destination?.() ?? (await call(api.GET('/trips/{tripId}', { params }))).trip.destination
       if (stale()) return
+      if (found.items.some((item) => item.recommended)) trackBeta({ name: 'suggestion_shown' })
       items.value = found.items
       tripDestination.value = known
       open.value = true
@@ -90,6 +92,10 @@ export function useInitialItems(tripId: Ref<string>, destination?: () => string 
         }),
       )
       if (moved()) return false
+      if (
+        items.value.some((item) => item.recommended && catalogItemIds.includes(item.catalogItemId))
+      )
+        trackBeta({ name: 'suggestion_saved' })
       open.value = false
       if (
         manuallySelectedCatalogItemIds.length ||
