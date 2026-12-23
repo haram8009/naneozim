@@ -99,25 +99,27 @@ describe('짐 이름 전송 안내', () => {
     const w = await search()
     await noticeShown(w)
     expect(w.get('main').attributes('inert')).toBeDefined()
+    const sent = w.findAll('[role="dialog"] dl > div').map((row) => row.text())
+    expect(sent).toEqual(['보내는 정보입력한 물품명', '받는 곳OpenAI'])
     expect(names).toEqual([])
     expect(choices).toEqual([])
   })
 
-  it('[찾아보기]를 누르면 허용을 저장하고 바로 후보를 보인다', async () => {
+  it('[허용하기]를 누르면 허용을 저장하고 바로 후보를 보인다', async () => {
     const { choices, names } = serve(null)
     const w = await search()
     await noticeShown(w)
-    await button(w, '찾아보기')!.trigger('click')
+    await button(w, '허용하기')!.trigger('click')
     await vi.waitFor(() => expect(title(w).text()).toBe('어떤 배터리인가요?'))
     expect(choices).toEqual([{ channel: 'TEXT', enabled: true, noticeVersion: 4 }])
     expect(names).toEqual(['배터리'])
   })
 
-  it('[안 할래요]를 누르면 거절을 저장하고 이름을 보내지 않는다. 그대로 저장할 수 있다', async () => {
+  it('[허용 안 함]를 누르면 거절을 저장하고 이름을 보내지 않는다. 그대로 저장할 수 있다', async () => {
     const { choices, names } = serve(null)
     const w = await search()
     await noticeShown(w)
-    await button(w, '안 할래요')!.trigger('click')
+    await button(w, '허용 안 함')!.trigger('click')
     await vi.waitFor(() => expect(title(w).exists()).toBe(false))
     expect(choices).toEqual([{ channel: 'TEXT', enabled: false, noticeVersion: 4 }])
     expect(names).toEqual([])
@@ -148,7 +150,7 @@ describe('짐 이름 전송 안내', () => {
     const { choices, names } = serve(false)
     const w = await search()
     await noticeShown(w)
-    await button(w, '안 할래요')!.trigger('click')
+    await button(w, '허용 안 함')!.trigger('click')
     await vi.waitFor(() => expect(title(w).exists()).toBe(false))
     expect(choices).toEqual([])
     expect(names).toEqual([])
@@ -159,7 +161,7 @@ describe('짐 이름 전송 안내', () => {
     server.use(http.patch('*/api/me/ai-preferences', () => HttpResponse.error()))
     const w = await search()
     await noticeShown(w)
-    await button(w, '찾아보기')!.trigger('click')
+    await button(w, '허용하기')!.trigger('click')
     await vi.waitFor(() => expect(w.text()).toContain('잠시 후 다시 시도해 주세요.'))
     expect(title(w).text()).toBe(NOTICE)
     expect(names).toEqual([])
@@ -205,7 +207,7 @@ describe('짐 이름 전송 안내', () => {
         ),
       ),
     )
-    await button(w, '찾아보기')!.trigger('click')
+    await button(w, '허용하기')!.trigger('click')
     await vi.waitFor(() => expect(title(w).exists()).toBe(false))
     expect(button(w, FIND)).toBeUndefined()
     expect(names).toEqual([])
