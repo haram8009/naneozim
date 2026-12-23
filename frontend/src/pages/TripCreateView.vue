@@ -183,7 +183,7 @@ const subtitle = computed(() => {
 })
 
 async function next() {
-  if (created) return goHome(created)
+  if (created.value) return goHome(created.value)
   today.value = todayInSeoul()
   if (!valid.value || sending.value) return
   submitted = {
@@ -294,7 +294,7 @@ const defaultIds = () =>
   (shown.value?.items ?? []).filter((i) => !i.recommended).map((i) => i.catalogItemId)
 
 /** 이미 만든 방. 여행방 홈을 열지 못하면(끊김·새 배포) 이 화면에 남으므로, 다시 눌러도 만들지 않고 그 방으로 간다(#744). */
-let created: string | null = null
+const created = ref<string | null>(null)
 /** 방장도 방을 만든 직후 홈에서 개인 짐을 고른다(log 12/21). 열지 못한 것은 App이 알린다(#730). */
 const goHome = (tripId: string) =>
   router
@@ -303,7 +303,7 @@ const goHome = (tripId: string) =>
 
 /** 고른 짐으로 만든다. null이면 `initialItems` 없이 기본 목록 전부다(제안을 하나도 받지 못한 경우). */
 async function create(catalogItemIds: number[] | null) {
-  if (created) return goHome(created)
+  if (created.value) return goHome(created.value)
   if (!submitted || sending.value) return
   const cohort = newCohort()
   sending.value = true
@@ -320,7 +320,7 @@ async function create(catalogItemIds: number[] | null) {
         },
       }),
     )
-    created = tripId
+    created.value = tripId
     trackBeta({ name: 'trip_saved', cohort })
     if (
       shown.value?.items.some(
@@ -430,7 +430,11 @@ async function create(catalogItemIds: number[] | null) {
       <TripCoverPicker v-model="form.coverId" />
     </main>
     <footer class="sticky bottom-0 bg-paper px-5 pt-3 pb-safe-7">
-      <Button class="w-full" :disabled="!valid || choosingDates || sending" @click="next">
+      <Button
+        class="w-full"
+        :disabled="!created && (!valid || choosingDates || sending)"
+        @click="next"
+      >
         다음
       </Button>
       <LoginHelp v-if="guest" />

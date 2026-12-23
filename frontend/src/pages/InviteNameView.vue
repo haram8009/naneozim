@@ -48,7 +48,7 @@ const canJoin = computed(
 )
 
 /** 이미 참여한 방. 여행방 홈을 열지 못해 이 화면에 남으면, 다시 눌렀을 때 바로 그 방으로 간다(#744). */
-let joined: string | null = null
+const joined = ref<string | null>(null)
 /** 홈이 참여 직후 개인 짐 시트를 띄운다(AI·T, log 12/21). 열지 못한 것은 App이 알린다(#730). */
 const goHome = (tripId: string) =>
   router
@@ -98,7 +98,7 @@ async function load(
   let stale = false
   onCleanup(() => (stale = true))
   destination.value = null
-  joined = null
+  joined.value = null
   try {
     const preview = await call(
       api.GET('/invites/{token}', { params: { path: { token: current } } }),
@@ -121,7 +121,7 @@ function submitOnEnter(event: KeyboardEvent) {
 }
 
 async function join() {
-  if (joined) return goHome(joined)
+  if (joined.value) return goHome(joined.value)
   if (!canJoin.value) return
   const sent = trimmed.value
   sending.value = true
@@ -132,7 +132,7 @@ async function join() {
         body: { name: sent },
       }),
     )
-    joined = tripId
+    joined.value = tripId
     trackBeta({ name: 'join_saved', cohort: betaCohort })
     await goHome(tripId)
   } catch (error) {
@@ -195,7 +195,7 @@ async function join() {
         </section>
       </main>
       <footer class="sticky bottom-0 bg-paper px-5 pt-3 pb-safe-7">
-        <Button class="w-full" :disabled="!canJoin" @click="join">참여 완료</Button>
+        <Button class="w-full" :disabled="!joined && !canJoin" @click="join">참여 완료</Button>
       </footer>
     </template>
   </div>

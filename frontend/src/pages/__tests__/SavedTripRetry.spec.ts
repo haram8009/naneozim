@@ -77,6 +77,7 @@ describe('방을 만든 뒤 여행방 홈을 열지 못했을 때', () => {
     )
   })
 
+  /** 짐까지 골라 방을 만든다. 홈 파일을 받지 못해 이 화면에 남는다. */
   async function create() {
     const { router, w } = await open('/trips/new')
     await field(w, '어디로 가나요?').setValue('도쿄')
@@ -92,12 +93,12 @@ describe('방을 만든 뒤 여행방 홈을 열지 못했을 때', () => {
     await button(w, '다음').trigger('click')
     await enabled(w, '선택한 짐으로 설정')
     await button(w, '선택한 짐으로 설정').trigger('click')
-    await leaveNotice(w)
     return { router, w }
   }
 
   it('다시 눌러도 방을 또 만들지 않고, 연결되면 만든 방을 연다', async () => {
     const { w } = await create()
+    await leaveNotice(w)
     await enabled(w, '선택한 짐으로 설정')
     await button(w, '선택한 짐으로 설정').trigger('click')
     await leaveNotice(w)
@@ -107,11 +108,24 @@ describe('방을 만든 뒤 여행방 홈을 열지 못했을 때', () => {
     expect(posts).toBe(1)
   })
 
-  it('폼으로 돌아가 다음을 눌러도 새로 만들지 않고 만든 방으로 간다', async () => {
+  it('연결돼 있는데 홈 파일만 없으면(새 배포) 새로 여는 사이 다시 눌러도 또 만들지 않는다', async () => {
+    reconnect()
+    const { w } = await create()
+    await vi.waitFor(() => expect(openPage).toHaveBeenCalledWith(NEW_TRIP))
+    await enabled(w, '선택한 짐으로 설정')
+    await button(w, '선택한 짐으로 설정').trigger('click')
+    await vi.waitFor(() => expect(openPage).toHaveBeenCalledTimes(2))
+    expect(posts).toBe(1)
+  })
+
+  it('폼으로 돌아가 칸을 비우고 다음을 눌러도 새로 만들지 않고 만든 방으로 간다', async () => {
     const { router, w } = await create()
+    await leaveNotice(w)
     router.back()
     await vi.waitFor(() => expect(button(w, '다음')).toBeDefined())
+    await field(w, '어디로 가나요?').setValue('')
     reconnect()
+    await enabled(w, '다음')
     await button(w, '다음').trigger('click')
     await vi.waitFor(() => expect(openPage).toHaveBeenCalledWith(NEW_TRIP))
     expect(posts).toBe(1)
@@ -134,6 +148,7 @@ it('참여한 뒤 여행방 홈을 열지 못했으면, 다시 눌러 참여를 
   await button(w, '참여 완료').trigger('click')
   await leaveNotice(w)
   reconnect()
+  await w.get('input').setValue('')
   await enabled(w, '참여 완료')
   await button(w, '참여 완료').trigger('click')
   await vi.waitFor(() => expect(openPage).toHaveBeenCalledWith(NEW_TRIP))
