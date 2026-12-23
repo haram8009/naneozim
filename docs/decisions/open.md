@@ -29,6 +29,7 @@
 - [ ] 여행 카드 썸네일을 목적지마다 다르게 할지, 그림 하나를 모든 목적지에 쓸지. 지금은 그림 하나다 (S1)
 - [ ] AI 전송 설정 화면의 문구와 배치를 Figma [P0 · 03](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1471-53897)과 맞추기. 고르지 않은 항목의 모습, 처음 켤 때의 안내, 내 계정에서 줄의 자리를 본다. Figma MCP 한도로 읽지 못하고 만들었다 (S23, #437)
 - [ ] 짐 이름 전송 안내의 문구와 배치, 여는 때를 Figma [P0 · 01](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1471-53678)과 맞추기. Figma MCP 한도로 읽지 못하고 만들었다 (S23, #437)
+- [ ] 하루 횟수를 다 썼을 때와 실패했을 때의 문구와 모습을 Figma [P0 · 04](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1471-53931)와 맞추기. Figma MCP 한도로 읽지 못하고 만들었다 (S23, #437)
 
 ## AI 짐 추천과 자동 분배 (12/18 이후, 검토용 계획)
 

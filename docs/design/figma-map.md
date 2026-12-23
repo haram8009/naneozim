@@ -553,7 +553,7 @@ Screens · 작업 중 페이지의 F01 사진 체크 18개, F02 자주 챙기는
 | [`[확정]` 확인 필요](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1314-7638) | 1314:7638 | '배터리' 아래에 '이름만으로는 반입 규칙을 확인할 수 없어요.' [비슷한 품목 찾기]는 짐 이름 전송을 허용한 계정이면 후보를 바로 찾고, 아니면 [전송 안내](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1471-53678)(1471:53678, 앱의 문구는 아직 대조하지 않음)를 먼저 연다. 현재 프레임의 해당 버튼에는 프로토타입 목적지가 없다 |
 | [`[미사용]` 외부 처리 안내](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1314-7791) | 1314:7791 | 별도 동의를 묻던 이전 시안이다. 보관 · 미사용 > 이름 확인 |
 | [`[확정]` 후보 고르기](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1314-7845) | 1314:7845 | '어떤 배터리인가요?' 아래에 '보조배터리'와 '잘 모르겠어요'. 이름 변경 체크박스는 기본 해제. [이 품목으로 확인] → 고른 뒤 판정, [잘 모르겠어요] → 후보 없음 |
-| [`[확정]` 후보 없음](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1314-7715) | 1314:7715 | '비슷한 품목을 찾지 못했어요.' [비슷한 품목 찾기] → 후보 고르기, [그대로 두기] → 확인 필요 |
+| [`[확정]` 후보 없음](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1314-7715) | 1314:7715 | '비슷한 품목을 찾지 못했어요.' [비슷한 품목 찾기] → 후보 고르기, [그대로 두기] → 확인 필요. 하루 횟수를 다 썼을 때는 [물품 분석 한도](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1471-53931)(1471:53931, 앱의 문구는 아직 대조하지 않음) |
 | [`[확정]` 후보 고르기 · 용량 있는 이름](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1314-7980) | 1314:7980 | '샤오미 배터리 20000mAh'를 유지한다. '보조배터리'와 '잘 모르겠어요'만 보이고 이름 변경 체크박스는 없다. [이 품목으로 확인] → 고른 뒤 판정 |
 | [`[확정]` 고른 뒤 판정](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1314-8051) | 1314:8051 | 두 후보 시트가 공유하는 '배터리' 예시다. '보조배터리로 확인했어요 · 바꾸기'를 누르면 직전 시트로 돌아간다. 위탁을 선택한 위치 아래에 '위탁에는 넣을 수 없어요'가 보인다 |
 

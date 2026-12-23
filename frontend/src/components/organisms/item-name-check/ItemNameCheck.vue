@@ -5,13 +5,14 @@ import CatalogCandidateSheet from '@/components/organisms/catalog-candidate-shee
 import NameCheckNotice from '@/components/organisms/name-check-notice/NameCheckNotice.vue'
 import NameSendNoticeSheet from '@/components/organisms/name-send-notice-sheet/NameSendNoticeSheet.vue'
 import { useAiPreferences } from '@/composables/useAiPreferences'
-import { useCatalogSuggestion } from '@/composables/useCatalogSuggestion'
+import { useCatalogSuggestion, type CatalogSuggestion } from '@/composables/useCatalogSuggestion'
 
 type CatalogCandidate = components['schemas']['CatalogCandidate']
 
 /**
  * 짐 추가·수정의 이름 칸 아래 이름 확인 흐름(N03, Figma 이름 확인 섹션 1314:7637, log 12/22).
- * [비슷한 품목 찾기] → 후보 고르기, 후보가 없거나 실패하거나 '잘 모르겠어요'면 후보 없음.
+ * [비슷한 품목 찾기] → 후보 고르기, 후보가 없거나 '잘 모르겠어요'면 후보 없음.
+ * 하루 횟수를 다 썼거나 실패했으면 후보 없음과 다른 문구로 알린다(#515의 `unavailableReason`).
  * 기능이 꺼져 있으면(OFF) 찾기 링크를 숨긴다. 꺼짐은 `off`로 화면에 알려, 이름을 고쳐 이 표시가 다시 그려져도 링크를 숨겨 둔다. 고르면 `choose`로 후보와 이름 바꾸기 동의를 알리고,
  * '잘 모르겠어요'면 null로 알려 고른 품목을 잊게 한다. 화면이 'chosen'으로 돌려주면 '보조배터리로 확인했어요 · 바꾸기'를 보인다. [바꾸기]는 후보 시트를 다시 연다.
  * [바꾸기]로 연 후보 시트는 전에 고른 후보(`chosen`)를 골라 둔다. 짐 이름이 바뀌면 후보 없음과 열린 시트를 닫는다.
@@ -39,13 +40,14 @@ const { searching, result, found, search } = useCatalogSuggestion(
   { off },
 )
 const { preferences, loading, saving, load, choose } = useAiPreferences()
-const notFound = ref(false)
+/** 찾은 결과를 알릴 문구. 찾기 전이거나 [그대로 두기]를 눌렀으면 null이다. */
+const outcome = ref<'notFound' | 'limit' | 'failed' | null>(null)
 const sheet = ref(false)
 const notice = ref(false)
 watch(
   () => props.name.trim(),
   () => {
-    notFound.value = false
+    outcome.value = null
     sheet.value = false
     notice.value = false
   },
@@ -71,9 +73,7 @@ watch(
 )
 onBeforeUnmount(() => (open.value = false))
 
-const shown = computed(() =>
-  props.state === 'chosen' ? 'chosen' : notFound.value ? 'notFound' : 'unmatched',
-)
+const shown = computed(() => (props.state === 'chosen' ? 'chosen' : (outcome.value ?? 'unmatched')))
 
 /** 짐 이름 전송을 허용했으면 바로 찾고, 아니면 안내를 연다. 기다리는 사이 이름이나 방이 바뀌면 그만둔다. */
 async function run() {
@@ -81,7 +81,7 @@ async function run() {
   const { name, tripId } = props
   const loaded = await load()
   if (name !== props.name || tripId !== props.tripId) return
-  if (!loaded) notFound.value = true
+  if (!loaded) outcome.value = 'failed'
   else if (preferences.value?.textEnabled) await find()
   else notice.value = true
 }
@@ -97,18 +97,28 @@ async function decline() {
     notice.value = false
 }
 
+function outcomeOf({ status, unavailableReason }: CatalogSuggestion) {
+  if (unavailableReason === 'DAILY_LIMIT') return 'limit'
+  return status === 'FAILED' ? 'failed' : 'notFound'
+}
+
 async function find() {
   const next = await search()
   if (!next) {
     sheet.value = false
     return
   }
-  notFound.value = !found.value && next.status !== 'OFF'
   sheet.value = found.value
+  // 그사이 다른 기기에서 거절했다. 찾기를 숨기지 않고 다시 묻는다.
+  if (next.unavailableReason === 'DECLINED') {
+    notice.value = true
+    return
+  }
+  outcome.value = found.value || next.status === 'OFF' ? null : outcomeOf(next)
   // 누른 버튼이 사라져 포커스가 빠졌을 때만 옮긴다. 기다리는 동안 다른 칸으로 옮겼으면 그대로 둔다.
   const active = document.activeElement
   if (
-    next.status === 'OFF' &&
+    (next.status === 'OFF' || outcome.value === 'limit') &&
     (!active || active === document.body || status.value?.$el.contains(active))
   )
     focusNotice()
@@ -127,7 +137,7 @@ function confirm({ candidate, rename }: { candidate: CatalogCandidate | null; re
   while (field && !field.querySelector('input')) field = field.parentElement
   const input = field?.querySelector('input')
   emit('choose', candidate, rename)
-  notFound.value = !candidate
+  outcome.value = candidate ? null : 'notFound'
   if (candidate && rename) void nextTick(() => input?.focus())
 }
 </script>
@@ -140,7 +150,7 @@ function confirm({ candidate, rename }: { candidate: CatalogCandidate | null; re
     :searchable="!off"
     :busy="searching || loading"
     @search="run"
-    @keep="((notFound = false), focusNotice())"
+    @keep="((outcome = null), focusNotice())"
     @change="change"
   />
   <Teleport :to="sheetTo" defer>

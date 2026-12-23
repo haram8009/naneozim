@@ -40,6 +40,23 @@ function serve(textEnabled: boolean | null) {
   return { choices, names }
 }
 
+/** 이름 찾기가 이 이유로 결과를 주지 않는다. */
+function unavailable(
+  status: components['schemas']['CatalogSuggestionStatus'],
+  unavailableReason: components['schemas']['AiUnavailableReason'],
+) {
+  server.use(
+    http.post('*/api/trips/:tripId/catalog-suggestions', () =>
+      HttpResponse.json({
+        status,
+        candidates: [],
+        keepsDetail: false,
+        unavailableReason,
+      } satisfies components['schemas']['CatalogSuggestionResponse']),
+    ),
+  )
+}
+
 /** 짐 추가에 사전에 없는 이름을 적고 [비슷한 품목 찾기]를 누른다. */
 async function search() {
   const router = createAppRouter(createMemoryHistory())
@@ -139,13 +156,55 @@ describe('짐 이름 전송 안내', () => {
     expect(names).toEqual([])
   })
 
-  it('선택을 불러오지 못하면 이름을 보내지 않고 후보 없음으로 둔다', async () => {
+  it('선택을 불러오지 못하면 이름을 보내지 않고 지금은 찾을 수 없다고 알린다', async () => {
     const { names } = serve(true)
     server.use(http.get('*/api/me/ai-preferences', () => HttpResponse.error()))
     const w = await search()
-    await vi.waitFor(() => expect(w.text()).toContain('비슷한 품목을 찾지 못했어요.'))
+    await vi.waitFor(() => expect(w.text()).toContain('지금은 품목을 찾을 수 없어요.'))
     expect(names).toEqual([])
   })
+
+  it('다른 기기에서 거절했으면(DECLINED) 찾기를 숨기지 않고 다시 안내한다', async () => {
+    serve(true)
+    unavailable('OFF', 'DECLINED')
+    const w = await search()
+    await noticeShown(w)
+    await w.get('[role="dialog"]').trigger('keydown', { key: 'Escape' })
+    await vi.waitFor(() => expect(title(w).exists()).toBe(false))
+    expect(button(w, FIND)).toBeDefined()
+  })
+
+  it.each(['DISABLED', 'BUDGET'] as const)('%s면 찾기 링크만 숨긴다', async (reason) => {
+    serve(true)
+    unavailable('OFF', reason)
+    const w = await search()
+    await vi.waitFor(() => expect(w.text()).not.toMatch(/찾는 중이에요|비슷한 품목 찾기/))
+    expect(w.text()).toContain('확인 필요')
+    expect(button(w, '추가')!.attributes('disabled')).toBeUndefined()
+  })
+
+  it('하루 횟수를 다 썼으면 알리고 그대로 추가할 수 있다. 이름을 고치면 다시 찾을 수 있다', async () => {
+    serve(true)
+    unavailable('FAILED', 'DAILY_LIMIT')
+    const w = await search()
+    await vi.waitFor(() => expect(w.text()).toContain('오늘 찾을 수 있는 횟수를 모두 썼어요.'))
+    expect(button(w, FIND)).toBeUndefined()
+    expect(document.activeElement?.textContent).toContain('오늘 찾을 수 있는 횟수')
+    expect(button(w, '추가')!.attributes('disabled')).toBeUndefined()
+    await nameField(w).setValue('배터리팩')
+    await vi.waitFor(() => expect(button(w, FIND)).toBeDefined())
+  })
+
+  it.each(['TIMEOUT', 'ERROR'] as const)(
+    '%s면 지금은 찾을 수 없다고 알리고 다시 찾게 한다',
+    async (reason) => {
+      serve(true)
+      unavailable('FAILED', reason)
+      const w = await search()
+      await vi.waitFor(() => expect(w.text()).toContain('지금은 품목을 찾을 수 없어요.'))
+      expect(button(w, FIND)).toBeDefined()
+    },
+  )
 
   it('선택을 불러오는 사이 이름을 고치면 안내도 요청도 하지 않는다', async () => {
     const { names } = serve(true)
