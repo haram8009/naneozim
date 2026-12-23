@@ -16,7 +16,7 @@ Figma UXUI 파일에서 어떤 화면이 어디에 있는지와 작업 규칙만
 | [#345](https://github.com/haram8009/naneozim/issues/345) | [12 이용 분석 선택 동의](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58284) · [13 이용 분석 철회](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58328) |
 | [#502](https://github.com/haram8009/naneozim/issues/502) | [14 이전 처리방침 12월 22일 발췌](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58368) · [15 처리방침 12월 23일 발췌](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58409) · [16 처리방침 상세 목차](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58450) |
 | [#437](https://github.com/haram8009/naneozim/issues/437) | [17 전송 거절 후 직접 입력](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58517) · [18 AI 일시 중단](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58583) |
-| [#440](https://github.com/haram8009/naneozim/issues/440) | [19 품목 선택 진입](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58691) |
+| [#625](https://github.com/haram8009/naneozim/issues/625) | [19 품목 선택 진입](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58691) (#440에서 미룸. [품목 선택]을 누른 뒤의 화면은 없다) |
 | [#443](https://github.com/haram8009/naneozim/issues/443) | [20 와인 용기 확인 2단계](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58760)(만들지 않음, [추가 조건 입력](#추가-조건-입력-s25)) · [21 보관 위치와 수량 수정](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58860) |
 | [#446](https://github.com/haram8009/naneozim/issues/446) | [22 주의 확인 후 확정](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58905) · [23 재검사 후 반입 불가](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58968) · [24 확정 후 주의 표시](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-59030) |
 | [#455](https://github.com/haram8009/naneozim/issues/455) | [25 지난 여행에서 직접 저장](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-59080) · [26 선택 유지와 저장 재시도](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-59145) |
@@ -580,7 +580,7 @@ Screens · 작업 중 페이지의 F01 사진 체크 18개, F02 자주 챙기는
 
 #### 이름 자동 분석 (S24)
 
-내 짐 추가·수정에서 이름 칸을 떠나거나 Enter를 누르면 분석한다. 이름 칸 아래에 상태를 보인다. 아래 프레임에는 프로토타입 연결이 없다. 앱은 지금 짐 추가 화면(1122:9111)의 칸 순서와 제목을 유지하고, F03의 상태 문구와 버튼을 그 안에 둔다. 무게 칸에 g 정수가 아닌 값을 적으면 칸을 빨간 테두리로 바꾸고 아래에 'g 단위 숫자만 넣어 주세요'를 보인다(공용 짐도 같다. 이 상태의 프레임은 없다).
+내 짐 추가·수정에서 이름 칸을 떠나거나 Enter를 누르면 분석한다. 이름 칸 아래에 상태를 보인다. 아래 프레임에는 프로토타입 연결이 없다. 앱은 지금 짐 추가 화면(1122:9111)의 칸 순서와 제목을 유지하고, F03의 상태 문구와 버튼을 그 안에 둔다. 무게 칸에 g 정수가 아닌 값을 적으면 칸을 빨간 테두리로 바꾸고 아래에 'g 단위 숫자만 넣어 주세요'를 보인다. 이름 칸에 공백만 적으면 같은 모양으로 '이름을 1~20자로 적어 주세요'를 보인다. 빈 이름 칸에는 보이지 않는다. 두 안내는 공용 짐에도 쓰고 프레임은 없다.
 
 | 화면 | 노드 | 앱의 표시와 동작 |
 |---|---|---|

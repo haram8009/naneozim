@@ -94,6 +94,14 @@ export const NameInvalid: Story = {
   },
 }
 
+/** 공백만 적은 이름: 빨간 테두리와 이유 */
+export const NameUnusable: Story = {
+  args: {
+    modelValue: { ...personal, name: '   ', weightText: '' },
+    categories: ['PERSONAL', 'REQUIRED'],
+  },
+}
+
 /** g 정수가 아닌 무게: 빨간 테두리와 이유. 합계는 보이지 않는다 */
 export const WeightInvalid: Story = {
   args: {
