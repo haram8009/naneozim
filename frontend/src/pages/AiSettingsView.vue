@@ -26,9 +26,9 @@ void load()
 const on = computed(() => preferences.value?.available ?? { text: false, photo: false })
 const textDescription = computed(() => {
   const chosen = preferences.value?.textEnabled
-  if (chosen) return '짐 이름을 AI에 보내 비슷한 품목을 찾아요.'
+  if (chosen) return '짐 이름을 적으면 자동으로 AI에 보내 예상 무게와 비슷한 품목을 찾아요.'
   if (chosen === false) return '짐 이름을 AI에 보내지 않아요.'
-  return "아직 선택하지 않았어요. '비슷한 품목 찾기'를 처음 누를 때 물어봐요."
+  return '아직 선택하지 않았어요. 저장된 정보가 없는 짐 이름을 처음 적을 때 물어봐요.'
 })
 const photoDescription = computed(() => {
   const chosen = preferences.value?.photoAcknowledged

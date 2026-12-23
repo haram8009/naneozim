@@ -9,19 +9,20 @@ import CarriageFixSheet from '@/components/organisms/carriage-fix-sheet/Carriage
 import CarriageNotice from '@/components/organisms/carriage-notice/CarriageNotice.vue'
 import ConfirmSheet from '@/components/molecules/confirm-sheet/ConfirmSheet.vue'
 import ItemForm, { type ItemFormValue } from '@/components/organisms/item-form/ItemForm.vue'
-import ItemNameCheck from '@/components/organisms/item-name-check/ItemNameCheck.vue'
+import ItemAnalysisStatus from '@/components/organisms/item-analysis-status/ItemAnalysisStatus.vue'
 import PageHeader from '@/components/molecules/page-header/PageHeader.vue'
 import { Button } from '@/components/atoms/button'
 import VisibilitySwitch from '@/components/organisms/visibility-switch/VisibilitySwitch.vue'
 import { useCarriageDetail } from '@/composables/useCarriageDetail'
 import { useCarriageFix } from '@/composables/useCarriageFix'
 import { useItemFormCarriage } from '@/composables/useCarriagePreview'
+import { useItemAnalysis } from '@/composables/useItemAnalysis'
 import { useItemEditTarget } from '@/composables/useItemEditTarget'
 import { useMyItems } from '@/composables/useMyItems'
 import { useTripErrorHandler } from '@/composables/useTripErrorHandler'
 import { useToastStore } from '@/stores/useToastStore'
 import { emptyItemForm, isValidItemForm } from '@/utils/itemForm'
-import { gramsFromInput, gInput } from '@/utils/format'
+import { gInput } from '@/utils/format'
 import { withObjectParticle } from '@/utils/josa'
 
 type Item = components['schemas']['ItemResponse']
@@ -31,6 +32,7 @@ type UpdateItemRequest = components['schemas']['UpdateItemRequest']
  * 내 짐 수정 · 개인/필수(Figma 1386:7143 · 1386:7218)와 삭제 확인(1122:8561 · 1122:9019).
  * 짐 하나를 주는 API가 없어 내 짐 응답에서 찾는다. 공용 짐은 공용 짐 수정에서 고친다.
  * 미리보기로 예상 무게와 고른 위치의 반입 안내를 보인다. 개수 제한 합계에서는 이 짐을 뺀다(S19·S10).
+ * 이름을 고치면 짐 추가와 같은 규칙으로 자동 분석한다(S24). 저장된 이름 그대로면 저절로 분석하지 않는다.
  * 개인 짐만 '동행자에게 공개'를 고친다(S17).
  */
 const router = useRouter()
@@ -51,7 +53,27 @@ const checkingName = ref(false)
 const itemForm = useTemplateRef('item-form')
 const deleteButton = useTemplateRef('delete-button')
 const {
-  estimatedG,
+  phase,
+  result: analysis,
+  off,
+  consent,
+  deciding,
+  decide,
+  run,
+  finishName,
+  cancel,
+} = useItemAnalysis(
+  tripId,
+  () => ({
+    name: form.value.name,
+    quantity: form.value.quantity,
+    excludeItemId: item.value?.id,
+  }),
+  { savedName: () => item.value?.name },
+)
+const {
+  loadWeight,
+  weightBody,
   estimated,
   notice,
   checked,
@@ -61,11 +83,28 @@ const {
   choose,
   restore,
   catalogItemId,
-  catalogOff,
+  verified,
+  matched,
+  blockedLocations,
 } = useItemFormCarriage(tripId, form, {
   excludeItemId: () => item.value?.id,
-  fillEmpty: () => item.value?.weightEstimated === true,
+  fillEmpty: () => item.value?.weightG === null || item.value?.weightEstimated === true,
+  aiWeightG: () => (analysis.value?.weightSource === 'AI' ? analysis.value.unitWeightG : null),
 })
+/** 저장하면 무게가 비는지. 직접 넣은 무게가 있던 짐은 칸을 비워도 서버가 그 무게를 둔다. */
+const weightMissing = computed(
+  () =>
+    form.value.weightText.trim() === '' &&
+    (item.value?.weightG == null || item.value.weightEstimated),
+)
+const analyzing = computed(() => phase.value === 'ANALYZING')
+/** 사전에 있거나 고른 품목이 있으면 분석이 실패해도 미확인이 아니다. */
+const failed = computed(
+  () => (phase.value === 'FAILED' || phase.value === 'LIMITED') && !matched.value,
+)
+const declined = computed(
+  () => phase.value === 'CONSENT_REQUIRED' && consent.value === false && !matched.value,
+)
 
 const noticeRef = useTemplateRef('carriage-notice')
 const {
@@ -87,7 +126,7 @@ function fill(next: Item) {
   item.value = next
   // 충돌로 최신 값을 다시 채우면 고른 품목도 잊는다. 이름이 같으면 이름 칸 감시가 잊지 않는다(log 12/22 N05).
   choose(null, false)
-  estimatedG.value = next.weightEstimated ? next.weightG : null
+  loadWeight(next)
   form.value = {
     name: next.name,
     quantity: next.quantity,
@@ -127,12 +166,14 @@ watch(myItems, (response) => {
 const changes = computed<Omit<UpdateItemRequest, 'version'>>(() => {
   const before = item.value
   if (!before) return {}
-  const { name, quantity, weightText, location } = form.value
-  const weightG = gramsFromInput(weightText)
+  const { name, quantity, location } = form.value
+  // 이름이나 품목을 바꾸면 서버가 예상 무게를 새로 정하거나 비운다. 숫자가 같아도 지금 무게를 함께 보낸다.
+  const replaced =
+    before.weightEstimated && (name.trim() !== before.name || catalogItemId.value !== undefined)
   return {
     ...(name.trim() !== before.name && { name: name.trim() }),
     ...(quantity !== before.quantity && { quantity }),
-    ...(weightG !== null && weightG !== before.weightG && !estimated.value && { weightG }),
+    ...((weightBody.value.weightG !== before.weightG || replaced) && weightBody.value),
     ...(location !== before.location && location !== null && { location }),
     ...(before.category === 'PERSONAL' &&
       visible.value !== (before.visible ?? false) && { visible: visible.value }),
@@ -157,7 +198,7 @@ function handleItemError(error: unknown) {
 }
 
 async function save() {
-  if (!isCurrent() || !item.value || !valid.value || saving.value) return
+  if (!isCurrent() || !item.value || !valid.value || analyzing.value || saving.value) return
   if (Object.keys(changes.value).length === 0) return backToList()
   saving.value = true
   try {
@@ -235,6 +276,10 @@ const deleteBody = computed(() =>
       v-model="form"
       :categories="[]"
       :weight-estimated="estimated"
+      :analyzing="analyzing"
+      :name-invalid="failed"
+      :blocked-locations="blockedLocations"
+      @name-done="finishName"
       :name-hint="
         required
           ? ['이름을 바꾸면 모두의 목록에서 바뀌어요.', '수량과 무게는 내 것만 바뀌어요.']
@@ -243,18 +288,27 @@ const deleteBody = computed(() =>
     >
       <template #name>
         <!-- 결과 문구가 처음 뜰 때도 낭독기가 읽도록 상태 자리는 늘 두고 안쪽만 바꾼다(CarriageNotice와 같다). -->
-        <div role="status" class="not-empty:mt-3">
-          <ItemNameCheck
-            v-if="nameCheck"
+        <div role="status">
+          <ItemAnalysisStatus
             v-model:open="checkingName"
-            v-model:off="catalogOff"
-            :trip-id="tripId"
             :name="form.name"
-            :state="nameCheck"
+            :phase="phase"
+            :result="analysis"
+            :name-check="nameCheck"
             :chosen="chosen"
+            :matched="matched"
+            :consent="consent"
+            :deciding="deciding"
+            :decide="decide"
+            :declined="declined"
+            :off="off"
+            :weight-missing="weightMissing"
+            :verified="verified"
             sheet-to="#name-check-sheet"
+            @run="run"
+            @cancel="cancel"
             @choose="choose"
-            @manual="itemForm?.focusWeight()"
+            @direct="itemForm?.focusWeight()"
           />
         </div>
       </template>
@@ -269,7 +323,9 @@ const deleteBody = computed(() =>
     </ItemForm>
     <VisibilitySwitch v-if="personal" v-model="visible" />
     <div class="flex flex-col gap-3">
-      <Button ref="save-button" :disabled="!valid || saving" @click="trySave">저장</Button>
+      <Button ref="save-button" :disabled="!valid || analyzing || saving" @click="trySave">{{
+        failed ? '미확인으로 저장' : '저장'
+      }}</Button>
       <Button
         ref="delete-button"
         variant="ghost"

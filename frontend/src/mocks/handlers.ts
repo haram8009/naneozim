@@ -88,9 +88,37 @@ let initialItemsPending = false
 const mockAiPreferences: components['schemas']['AiPreferencesResponse'] = {
   textEnabled: null,
   photoAcknowledged: null,
-  noticeVersion: { text: 1, photo: 1 },
+  noticeVersion: { text: 2, photo: 1 },
   available: { text: true, photo: true },
 }
+/**
+ * 짐 자동 분석(S24). 사전에 있는 이름은 `MATCHED`, '배터리'는 후보와 AI 무게, 그 밖은 `NONE`이다.
+ * 전송을 허용하지 않았으면 사전에 없는 이름은 `CONSENT_REQUIRED`다.
+ */
+export function mockItemAnalysis(name: string, allowed = true) {
+  const { catalogMatched, estimatedWeightG, carriage } = mockCarriagePreview(name)
+  const base = { clientRowId: 'item', keepsDetail: /\d/.test(name), availability: carriage }
+  if (catalogMatched) {
+    return {
+      ...base,
+      status: 'MATCHED',
+      catalogItem: { catalogItemId: 1, name },
+      candidates: [],
+      unitWeightG: estimatedWeightG,
+      weightSource: 'CATALOG',
+    } satisfies components['schemas']['ItemAnalysis']
+  }
+  const found = allowed && name.includes('배터리')
+  return {
+    ...base,
+    status: !allowed ? 'CONSENT_REQUIRED' : found ? 'READY' : 'NONE',
+    catalogItem: null,
+    candidates: found ? [{ catalogItemId: 2301, name: '보조배터리', unitWeightG: 200 }] : [],
+    unitWeightG: found ? 180 : null,
+    weightSource: found ? 'AI' : 'UNKNOWN',
+  } satisfies components['schemas']['ItemAnalysis']
+}
+
 let aiPreferences = mockAiPreferences
 
 /** 테스트마다 가짜 서버의 상태를 처음으로 돌린다(테스트 설정이 부른다). */
@@ -645,6 +673,19 @@ export const handlers = [
   http.post<{ tripId: string }, components['schemas']['CatalogSuggestionRequest']>(
     '*/api/trips/:tripId/catalog-suggestions',
     async ({ request }) => HttpResponse.json(mockCatalogSuggestion((await request.json()).name)),
+  ),
+  http.post<{ tripId: string }, components['schemas']['ItemAnalysesRequest']>(
+    '*/api/trips/:tripId/item-analyses',
+    async ({ request }) => {
+      const { rows } = await request.json()
+      await delay()
+      return HttpResponse.json({
+        rows: rows.map(({ clientRowId, name }) => ({
+          ...mockItemAnalysis(name, aiPreferences.textEnabled === true),
+          clientRowId,
+        })),
+      } satisfies components['schemas']['ItemAnalysesResponse'])
+    },
   ),
   // 내 짐 예시에 보조배터리(201)가 하나 있다. 그 짐을 고칠 때는 뺀다.
   http.get('*/api/trips/:tripId/me/carriage-preview', ({ request }) => {

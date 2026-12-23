@@ -8,7 +8,7 @@ import { Sheet, SheetTitle } from '@/components/molecules/sheet'
 import type { useAiPreferences } from '@/composables/useAiPreferences'
 import { useTripErrorHandler } from '@/composables/useTripErrorHandler'
 import { LOCATION_LABELS } from '@/utils/format'
-import DailyLimitSheet from '../daily-limit-sheet/DailyLimitSheet.vue'
+import AnalysisLimitSheet from '../analysis-limit-sheet/AnalysisLimitSheet.vue'
 import RecommendationSheet from '../recommendation-sheet/RecommendationSheet.vue'
 import { finding, labels, useScan } from './useScan'
 import { draft, reviewRows, targetKey } from './photo'
@@ -19,7 +19,7 @@ const props = defineProps<{
   items: components['schemas']['ItemResponse'][]
   ai: ReturnType<typeof useAiPreferences>
 }>()
-const emit = defineEmits<{ close: []; applied: []; manual: [] }>()
+const emit = defineEmits<{ close: []; applied: []; direct: [] }>()
 const title = useTemplateRef<InstanceType<typeof SheetTitle>>('title')
 onMounted(() => title.value?.$el.focus())
 const camera = useTemplateRef('camera')
@@ -134,11 +134,11 @@ async function analyze() {
     @vue:mounted="shown"
     @decide="decide"
   />
-  <DailyLimitSheet
+  <AnalysisLimitSheet
     v-else-if="limit"
     channel="PHOTO"
     @close="emit('close')"
-    @manual="emit('manual')"
+    @direct="emit('direct')"
   />
   <Sheet v-else @close="phase !== 'pending' && emit('close')">
     <SheetTitle ref="title" tabindex="-1">{{

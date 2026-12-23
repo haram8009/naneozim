@@ -70,7 +70,7 @@ class CatalogSuggestionApiTest {
     long user = fixtures.user(kakao);
     fixtures.member(tripId, user, name, Instant.now());
     jdbc.update(
-        "insert into ai_preference(user_id, channel, enabled, notice_version) values (?, 'TEXT', true, 1)",
+        "insert into ai_preference(user_id, channel, enabled, notice_version) values (?, 'TEXT', true, 2)",
         user);
     return Sessions.login(mvc, kakao);
   }
@@ -400,7 +400,7 @@ class CatalogSuggestionApiTest {
                 .cookie(haram)
                 .with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"channel\":\"TEXT\",\"enabled\":false,\"noticeVersion\":1}"))
+                .content("{\"channel\":\"TEXT\",\"enabled\":false,\"noticeVersion\":2}"))
         .andExpect(status().isOk());
 
     suggest(haram, "가상짐", true).andExpect(jsonPath("$.status").value("OFF"));

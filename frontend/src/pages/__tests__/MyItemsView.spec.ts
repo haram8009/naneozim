@@ -1224,7 +1224,7 @@ describe('사진 확인 하루 한도', () => {
     expect(w.findAll('[role="dialog"]')).toHaveLength(1)
     expect(w.text()).toContain('한국 시간 자정부터 다시 쓸 수 있어요.')
     expect(w.text()).not.toContain('잠시 후 다시 시도')
-    expect(document.activeElement?.textContent?.trim()).toBe('닫기')
+    expect(document.activeElement?.textContent?.trim()).toBe('직접 입력하기')
     await button(w, '닫기').trigger('click')
     await flushPromises()
     expect(w.find('[role="dialog"]').exists()).toBe(false)

@@ -2,6 +2,7 @@ package com.naneozim.item;
 
 import static com.naneozim.support.TripFixtures.publicId;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -15,6 +16,7 @@ import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
@@ -23,6 +25,7 @@ import org.springframework.test.web.servlet.ResultActions;
 class FavoriteReviewTest {
   @Autowired MockMvc mvc;
   @Autowired JdbcTemplate db;
+  @MockitoBean InstantSource clock;
   Cookie session;
   long trip, member, user;
   String url;
@@ -30,6 +33,7 @@ class FavoriteReviewTest {
 
   @BeforeEach
   void setup() throws Exception {
+    when(clock.instant()).thenReturn(today.atStartOfDay(ZoneOffset.ofHours(9)).toInstant());
     TripFixtures f = new TripFixtures(db);
     trip = f.trip();
     user = f.user(980000000L + trip);
@@ -71,6 +75,28 @@ class FavoriteReviewTest {
   }
 
   @Test
+  void 한국_시간으로_종료일이_지나는_순간부터_추천을_조회하고_저장한다() throws Exception {
+    end("REAL", today);
+    long id = add("목베개");
+    String row = "{\"itemId\":" + id + ",\"version\":0}";
+    Instant midnight = today.plusDays(1).atStartOfDay(ZoneOffset.ofHours(9)).toInstant();
+    when(clock.instant()).thenReturn(midnight.minusSeconds(1));
+    list()
+        .andExpect(jsonPath("$.pending").value(false))
+        .andExpect(jsonPath("$.manualAvailable").value(false))
+        .andExpect(jsonPath("$.items").isEmpty());
+    submit("SAVE", row).andExpect(status().isBadRequest());
+
+    when(clock.instant()).thenReturn(midnight);
+    list()
+        .andExpect(jsonPath("$.pending").value(true))
+        .andExpect(jsonPath("$.manualAvailable").value(true))
+        .andExpect(jsonPath("$.items[0].itemId").value(id));
+    submit("SAVE", row).andExpect(status().isNoContent());
+    list().andExpect(jsonPath("$.pending").value(false));
+  }
+
+  @Test
   void 로그인하지_않으면_조회와_완료를_거절한다() throws Exception {
     mvc.perform(get(url + "candidates")).andExpect(status().isUnauthorized());
     mvc.perform(post(url + "review").with(csrf())).andExpect(status().isUnauthorized());
@@ -104,6 +130,22 @@ class FavoriteReviewTest {
     db.update("update trip set closed_at=now() where id=?", trip);
     mvc.perform(get(url + "candidates").cookie(session)).andExpect(status().isNotFound());
     submit("SKIP", "").andExpect(status().isNotFound());
+  }
+
+  @Test
+  void 저장과_제외_여부는_특수_공백을_빼고_판단한다() throws Exception {
+    add("내\u00a0소품");
+    add("여행용\u00a0베개");
+    db.update(
+        "insert into favorite_item(user_id,identity_key,name,quantity,weight_estimated) values(?,'n:내소품','내 소품',1,false)",
+        user);
+    db.update(
+        "insert into recommendation_exclusion(user_id,identity_key,name) values(?,'n:여행용베개','여행용 베개')",
+        user);
+    list().andExpect(jsonPath("$.items").isEmpty());
+    mvc.perform(get(url + "candidates?manual=true").cookie(session))
+        .andExpect(jsonPath("$.items.length()").value(1))
+        .andExpect(jsonPath("$.items[0].name").value("여행용\u00a0베개"));
   }
 
   @Test

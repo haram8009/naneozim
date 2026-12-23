@@ -35,6 +35,7 @@ class AiPreferencesChannelTest {
   }
 
   private void save(AiPreferences preferences, long user, String channel) {
-    tx.executeWithoutResult(status -> preferences.update(user, channel, true, 1));
+    int version = channel.equals("TEXT") ? 2 : 1;
+    tx.executeWithoutResult(status -> preferences.update(user, channel, true, version));
   }
 }
