@@ -18,6 +18,7 @@ public record TripHomeResponse(
   /** betaCohort는 분류가 생기기 전에 만든 방이면 null(#707). */
   public record TripSummary(
       String id,
+      String tripName,
       String destination,
       Integer coverId,
       Route route,

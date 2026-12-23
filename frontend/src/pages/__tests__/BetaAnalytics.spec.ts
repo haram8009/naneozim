@@ -316,7 +316,8 @@ it('직접 맡기·확정·허용량·초대·방 만들기도 실패하면 세�
     const found = wrapper!.findAll('label').find((l) => l.text().startsWith(label))!
     return wrapper!.get(`[id="${found.attributes('for')}"]`)
   }
-  await input('어디로 가나요?').setValue('비밀도시')
+  await input('여행명').setValue('비밀여행')
+  await input('여행지').setValue('비밀도시')
   await wrapper!
     .findAll('label')
     .find((l) => l.text() === '국내')!

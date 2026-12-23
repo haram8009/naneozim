@@ -91,7 +91,7 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 | `GET /me/ai-preferences` | 로그인 | → 현재 안내 기준 textEnabled, photoAcknowledged, noticeVersion {text, photo}, available {text, photo}. 선택 기록이 없거나 해당 안내가 바뀌면 그 선택만 null. available은 서버에서 그 항목의 AI를 켜 두었는지이고 한도는 보지 않는다 | 401 | | S23 |
 | `PATCH /me/ai-preferences` | 로그인 | channel(TEXT 또는 PHOTO), enabled(boolean), noticeVersion(해당 항목의 정수) → GET과 같음 | 400 INVALID_INPUT(안내 버전 불일치, 꺼 둔 항목의 허용 포함. 거절은 꺼 두어도 저장), 401, 403 | 계정 행 잠금 후 항목별 upsert | S23 |
 | `GET /me/trips` | 로그인 | → `{ trips: [{ trip: TripSummary, memberCount, isHost }] }`. `isHost`는 내가 그 방의 방장인지다. 나가지 않았고 닫히지 않은 방, 출발일이 빠른 순. 진행 중·다가오는·지난 여행은 화면이 날짜로 나눈다 | 401 | | S3, #425 |
-| `POST /trips` | 로그인 | `{ destination, route, startDate, endDate, hostName, betaCohort? }` → 201 `{ tripId }`. 한 트랜잭션에서 trip(방장 NULL) → 방장 member → `host_member_id`, 초대, 기본 목록(노선 기준: 공용 짐, 필수 짐과 방장의 값, 방장의 개인 짐), `last_opened_at` | 400 `INVALID_INPUT` | 멱등키 없음. 프론트가 요청 중 버튼을 잠근다 | S1, S5, NT01~03, NT14, NT54. `betaCohort`(`REAL`·`DEMO`, 없으면 `REAL`)는 베타 집계용이다(#338) |
+| `POST /trips` | 로그인 | `{ tripName?, destination, route, startDate, endDate, hostName, coverId?, betaCohort? }` → 201 `{ tripId }`. 한 트랜잭션에서 trip(방장 NULL) → 방장 member → `host_member_id`, 초대, 기본 목록(노선 기준: 공용 짐, 필수 짐과 방장의 값, 방장의 개인 짐), `last_opened_at` | 400 `INVALID_INPUT` | 멱등키 없음. 프론트가 요청 중 버튼을 잠근다 | S1, S5, NT01~03, NT14, NT54. `betaCohort`(`REAL`·`DEMO`, 없으면 `REAL`)는 베타 집계용이다(#338) |
 | `POST /trips/{t}/visits` | 멤버 | → 204. `last_opened_at = now` | 404 `TRIP_NOT_FOUND` | | S3, NT75 |
 | `GET /trips/{t}` (홈) | 멤버 | → `trip { id, destination, route, startDate, endDate, dDay, betaCohort \| null }`, `me { memberId, isHost }`, `members [{ memberId, name, isHost, … }]`. `dDay`는 Asia/Seoul 기준으로 서버가 계산. `betaCohort`는 이용 분석에 붙이는 방의 분류로 `GET /me/trips`·내 짐·참여 응답에도 있고 방 멤버만 받는다. 분류가 생기기 전에 만든 방은 null이다(#707). 진행률·가방·공용 짐·여행 금액은 뒤 묶음 | 401, 404 | | S1, S3, NT08, NT09 |
 | `GET /trips/{t}/invite` | 멤버 | → `{ inviteUrl }`. 도메인 환경변수로 만든다. 공유 문구는 프론트가 만든다 | 404 | | S2, NT04~06 |
@@ -100,7 +100,7 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 | `POST /invites/{token}/join` | 로그인 | `{ name }` → 201 `{ tripId, memberId, betaCohort \| null }`. 이미 멤버면 200과 같은 응답(이름 검사 안 함). 필수 짐 값 행과 `last_opened_at`을 함께 만든다. 개인 짐은 아래 '처음 짐 고르기'에서 고른다 | 400 `INVALID_INPUT`, 409 `MEMBER_NAME_DUPLICATE` · `TRIP_FULL`, 404, 401 | `trip` 행을 잠그고 인원과 이름을 센다 | S3, S5, NT09, NT11~13 |
 
 - **보는 사람에 따라 빠지는 것:** 미리보기는 멤버 이름·인원·금액·짐을 담지 않는다(`full`만). 이름 입력 조회는 이름만 담는다.
-- **입력 규칙:** 목적지는 앞뒤 공백을 지운 1~20자, 이름은 1~10자(코드 포인트로 센다)이고 나가지 않은 멤버끼리 겹치지 않는다.
+- **입력 규칙:** 여행명은 앞뒤 공백을 지운 1~30자, 여행지는 1~20자, 이름은 1~10자(코드 포인트로 센다)이고 나가지 않은 멤버끼리 겹치지 않는다.
 
 ### 짐
 
@@ -200,7 +200,7 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 | 메서드·경로 | 누가 | 요청 → 응답 | 오류 | 동시성 | 근거 |
 |---|---|---|---|---|---|
 | `POST /trips/{t}/me/leave` | 멤버 | `{ nextHostMemberId \| null }` → 204. `left_at`을 적고 맡은 공용 짐을 미정으로. 방장이면 `nextHostMemberId`가 방장이 되고 null이면 남은 멤버 중 무작위. 방장이 아니면 무시. 마지막 멤버면 `closed_at`을 적는다 | 400 `INVALID_INPUT`(`nextHostMemberId`가 나가지 않은 다른 멤버가 아님), 404 | `trip` → `member` → `item` 순서로 잠근다. 공용 짐을 쓰는 쪽은 부른 사람과 새 담당 멤버 행을 짐 행보다 먼저 `FOR SHARE`로 잠근다(#484). 지출 등록·수정·삭제는 부른 사람과 넣을 멤버 행을 짐·지출 행보다 먼저 `FOR SHARE`로 잠근다(등록은 그 앞에 `trip` 행을 `FOR KEY SHARE`로) | S22 |
-| `PUT /trips/{t}` | 방장 | `{ destination, route, startDate, endDate, coverId? }` 또는 그림만 수정할 때 `{ coverId }` → 204. 짐 목록은 그대로. `route`가 바뀌면 모두의 확정을 푼다. 목적지·`route`·출발 월이 바뀌면 방에 남긴 여행지 추천을 지운다 | 400 `INVALID_INPUT`(만들 때와 같은 규칙. 이미 지난 출발일은 그대로 둘 때만 받는다), 403 `FORBIDDEN`, 404 | `trip` 행을 잠근 뒤 멤버 행 | S1, S19, NT55 |
+| `PUT /trips/{t}` | 방장 | `{ tripName?, destination, route, startDate, endDate, coverId? }` 또는 그림만 수정할 때 `{ coverId }` → 204. 여행명 생략 시 유지한다. 짐 목록은 그대로. `route`가 바뀌면 모두의 확정을 푼다. 목적지·`route`·출발 월이 바뀌면 방에 남긴 여행지 추천을 지운다 | 400 `INVALID_INPUT`(만들 때와 같은 규칙. 이미 지난 출발일은 그대로 둘 때만 받는다), 403 `FORBIDDEN`, 404 | `trip` 행을 잠근 뒤 멤버 행 | S1, S19, NT55 |
 | `PUT /trips/{t}/host` | 방장 | `{ memberId }` → 204. 보낸 사람은 일반 멤버 | 400 `INVALID_INPUT`(자기 자신, 나가지 않은 멤버가 아님), 403 `FORBIDDEN`, 404 | `trip` 행을 잠근다 | S22 |
 | `PATCH /trips/{t}/members/{memberId}` | 본인, 방장 | `{ name }` → 200 `{ memberId, name }` | 400, 403 `FORBIDDEN`, 404 `NOT_FOUND`(그 방의 나가지 않은 멤버가 아님), 409 `MEMBER_NAME_DUPLICATE` | 이름 UNIQUE(`left_at IS NULL`) | S4 |
 | `DELETE /trips/{t}/members/{memberId}` | 방장 | → 204. 나가기와 같은 규칙으로 `left_at`, 공용 짐 미정. 초대 토큰을 새로 만든다 | 400 `INVALID_INPUT`(자기 자신), 403 `FORBIDDEN`, 404 `NOT_FOUND` | `trip` 행을 잠근다. 나가기와 같이 그 멤버를 넣는 지출 등록·수정이나 그 멤버가 부른 지출 등록·수정·삭제가 진행 중이면 커밋을 기다린다 | S4, NT95·NT96 |

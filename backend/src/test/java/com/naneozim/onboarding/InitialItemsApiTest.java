@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -334,6 +335,48 @@ class InitialItemsApiTest {
     return Sessions.login(mvc, KAKAO_IDS.incrementAndGet());
   }
 
+  @Test
+  void 여행명만_바꾸면_추천이_남고_여행지를_바꿨다_되돌려도_다시_추천하지_않는다() throws Exception {
+    Cookie host = login();
+    long tripId = recommendedTrip(host);
+    mvc.perform(get("/trips/{t}", publicId(tripId)).cookie(host))
+        .andExpect(jsonPath("$.trip.tripName").value("여름 휴가"))
+        .andExpect(jsonPath("$.trip.destination").value(DESTINATION));
+    rename(host, tripId, DESTINATION);
+    mvc.perform(get("/trips/{t}", publicId(tripId)).cookie(host))
+        .andExpect(jsonPath("$.trip.tripName").value("친구들"));
+    assertThat(names(pendingItems(host, tripId), true)).contains("수영복");
+    choose(host, tripId, List.of(catalogId("수영복"))).andExpect(status().isNoContent());
+
+    rename(host, tripId, "도쿄");
+    rename(host, tripId, DESTINATION);
+    initialItems(host, tripId).andExpect(jsonPath("$.pending").value(false));
+    assertThat(
+            jdbc.queryForList(
+                "select name from item where trip_id=? and category='PERSONAL'",
+                String.class,
+                tripId))
+        .containsExactly("수영복");
+    Cookie member = login();
+    join(member, tripId, "민지");
+    assertThat(names(pendingItems(member, tripId), true)).isEmpty();
+    assertThat(fake.calls()).hasSize(1);
+  }
+
+  private void rename(Cookie host, long tripId, String destination) throws Exception {
+    mvc.perform(
+            put("/trips/{t}", publicId(tripId))
+                .cookie(host)
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    """
+                    {"tripName":"친구들","destination":"%s","route":"INTERNATIONAL","startDate":"%s","endDate":"%s"}
+                    """
+                        .formatted(destination, JUNE, JUNE.plusDays(3))))
+        .andExpect(status().isNoContent());
+  }
+
   /** 하람이 참여섬에서 추천(READY)을 받아 공용·필수 기본 짐을 골라 만든 방. */
   private long recommendedTrip(Cookie haram) throws Exception {
     fake.respondWith(HOT_BEACH);
@@ -380,7 +423,7 @@ class InitialItemsApiTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(
                             """
-                            {"destination":"%s","route":"INTERNATIONAL","startDate":"%s","endDate":"%s","hostName":"하람"%s}
+                            {"tripName":" 여름 휴가 ","destination":"%s","route":"INTERNATIONAL","startDate":"%s","endDate":"%s","hostName":"하람"%s}
                             """
                                 .formatted(DESTINATION, JUNE, JUNE.plusDays(3), initial)))
                 .andExpect(status().isCreated()));

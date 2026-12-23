@@ -10,6 +10,7 @@ import TripInfoFields from '@/components/organisms/trip-info-fields/TripInfoFiel
 import { useTripErrorHandler } from '@/composables/useTripErrorHandler'
 import { useTripHome } from '@/composables/useTripHome'
 import { useToastStore } from '@/stores/useToastStore'
+import { tripTitle } from '@/utils/format'
 import { todayInSeoul } from '@/utils/calendar'
 
 /**
@@ -28,6 +29,7 @@ const { home } = useTripHome(tripId)
 const info = computed(() => ({ name: 'trip-info', params: { tripId: tripId.value } }))
 
 const form = reactive({
+  tripName: '',
   destination: '',
   coverId: undefined as number | undefined,
   route: null as Trip['route'] | null,
@@ -39,6 +41,7 @@ watch(home, (current) => {
   if (!current.me.isHost) return void router.replace(info.value)
   const { destination, route: tripRoute, startDate, endDate } = current.trip
   Object.assign(form, {
+    tripName: tripTitle(current.trip),
     destination,
     route: tripRoute,
     startDate,
@@ -73,13 +76,23 @@ onBeforeUnmount(() => (left = true))
 async function save() {
   today.value = todayInSeoul()
   const { route: tripRoute, startDate, endDate } = form
+  const tripName = form.tripName.trim()
   const destination = form.destination.trim()
-  if (sending.value || !destination || !tripRoute || !startDate || !endDate || pastStart.value)
+  if (
+    sending.value ||
+    !tripName ||
+    !destination ||
+    !tripRoute ||
+    !startDate ||
+    !endDate ||
+    pastStart.value
+  )
     return
   const now = saved.value
   const coverChanged = form.coverId !== (now?.coverId ?? undefined)
   const infoUnchanged =
     now?.destination === destination &&
+    tripTitle(now) === tripName &&
     now.route === tripRoute &&
     now.startDate === startDate &&
     now.endDate === endDate
@@ -92,6 +105,7 @@ async function save() {
         body: infoUnchanged
           ? { coverId: form.coverId ?? null }
           : {
+              tripName,
               destination,
               route: tripRoute,
               startDate,
@@ -121,6 +135,7 @@ async function save() {
     <template v-if="home?.me.isHost">
       <main class="flex flex-1 flex-col gap-6 px-5 pt-2">
         <TripInfoFields
+          v-model:trip-name="form.tripName"
           v-model:destination="form.destination"
           v-model:route="form.route"
           v-model:start-date="form.startDate"
@@ -131,13 +146,24 @@ async function save() {
           :route-hint="routeHint"
           :date-error="pastStart ? '출발일은 오늘이나 이후여야 해요' : undefined"
         />
-        <p class="text-14 text-muted">이미 만든 짐 목록은 그대로 유지돼요.</p>
+        <p class="text-14 text-muted">
+          이미 만든 짐 목록은 그대로 유지돼요.
+          <span v-if="form.destination.trim() !== saved?.destination"
+            >여행지를 바꿔도 개인 짐을 다시 추천하지 않아요.</span
+          >
+        </p>
         <TripCoverPicker v-model="form.coverId" :disabled="sending" />
       </main>
       <footer class="sticky bottom-0 bg-paper px-5 pt-3 pb-safe-7">
         <Button
           class="w-full"
-          :disabled="form.destination.trim() === '' || pastStart || choosingDates || sending"
+          :disabled="
+            form.tripName.trim() === '' ||
+            form.destination.trim() === '' ||
+            pastStart ||
+            choosingDates ||
+            sending
+          "
           @click="save"
         >
           저장

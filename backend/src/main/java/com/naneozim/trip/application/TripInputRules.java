@@ -13,6 +13,16 @@ public final class TripInputRules {
 
   private TripInputRules() {}
 
+  /** 구버전 앱에서 생략한 여행명은 허용한다. */
+  public static String tripName(String name) {
+    if (name == null) return null;
+    String stripped = name.strip();
+    if (!lengthBetween(stripped, 1, 30)) {
+      throw ApiException.of(ErrorCode.INVALID_INPUT);
+    }
+    return stripped;
+  }
+
   /** 앞뒤 공백을 지운 목적지. 1~20자가 아니면 400. */
   public static String destination(String destination) {
     String stripped = destination.strip();

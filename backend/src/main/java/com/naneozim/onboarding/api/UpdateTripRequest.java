@@ -7,6 +7,7 @@ import java.time.LocalDate;
 
 /** openapi UpdateTripRequest. 길이와 날짜 규칙은 서비스가 본다. */
 record UpdateTripRequest(
+    String tripName,
     String destination,
     Route route,
     LocalDate startDate,
@@ -15,7 +16,7 @@ record UpdateTripRequest(
   @AssertTrue
   public boolean isCompleteOrCoverOnly() {
     if (destination == null && route == null && startDate == null && endDate == null) {
-      return coverId != null;
+      return tripName == null && coverId != null;
     }
     return destination != null && route != null && startDate != null && endDate != null;
   }

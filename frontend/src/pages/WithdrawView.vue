@@ -29,7 +29,8 @@ const { trips } = useMyTrips({ paused: () => sent.value })
 
 const rows = computed(() => {
   if (!trips.value) return []
-  const names = (list: typeof trips.value) => list.map(({ trip }) => trip.destination).join(', ')
+  const names = (list: typeof trips.value) =>
+    list.map(({ trip }) => trip.tripName ?? trip.destination).join(', ')
   const handedOver = trips.value.filter((t) => t.isHost && t.memberCount > 1)
   const closed = trips.value.filter((t) => t.memberCount === 1)
   const inTrips = trips.value.length > 0
