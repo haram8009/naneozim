@@ -1,7 +1,6 @@
 import { computed, ref, type Ref } from 'vue'
 import { defaultLocation, emptyItemForm, type ItemFormValue } from '@/utils/itemForm'
 import type { MyItems } from './useMyItems'
-import { useRoute } from 'vue-router'
 import { ApiError, api, call, isAnswerLost } from '@/api/client'
 import type { components } from '@/api/schema'
 import { useToastStore } from '@/stores/useToastStore'
@@ -53,22 +52,15 @@ export function useCreateItem(tripId: Ref<string>) {
 }
 
 /**
- * 짐 추가의 응답 전에 떠났는지 보고, 떠난 뒤의 실패를 알린다(#784).
+ * 짐 추가의 응답 전에 떠난 뒤의 실패를 알린다(#784).
  * 떠난 화면은 옮기지 않고 어느 짐인지 이름을 넣어 토스트만 띄운다. 로그인이 끊긴 401은 로그인으로 보낸다.
  */
-export function useLeftItemCreate(
-  tripId: Ref<string>,
-  screen: 'shared-item-create' | 'my-item-create',
-) {
-  const route = useRoute()
+export function useLeftItemCreate() {
   const toast = useToastStore()
   const handleError = useTripErrorHandler()
 
-  /** 아직 `id` 방의 추가 화면을 보고 있다. */
-  const isStill = (id: string) => tripId.value === id && route.name === screen
-
   /** `name`은 요청을 보낼 때의 이름이다. */
-  function notifyFailure(error: unknown, name: string) {
+  return function notifyFailure(error: unknown, name: string) {
     if (!(error instanceof ApiError) || error.code === 'UNAUTHENTICATED') return handleError(error)
     // 이미 추가됐을 수 있으면 실패라고 하지 않는다. 다시 추가하면 둘이 된다.
     toast.show(
@@ -77,5 +69,4 @@ export function useLeftItemCreate(
         : `${withQuotedObject(name)} 추가하지 못했어요. 다시 추가해 주세요.`,
     )
   }
-  return { isStill, notifyFailure }
 }

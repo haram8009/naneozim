@@ -316,8 +316,8 @@ describe('이름 입력 (S3, Figma 1122:5444)', () => {
     expect(w.text()).toContain('이미 쓰고 있는 이름이에요')
   })
 
-  /** 참여 응답을 붙잡아 두고 그 사이 떠난 뒤 응답을 보낸다. */
-  async function leaveWhileJoining(to: string, response: () => Response) {
+  /** 참여 응답을 붙잡아 두고 그 사이 떠난 뒤 응답을 보낸다. `returning`이면 돌아와 새 이름을 적는다. */
+  async function leaveWhileJoining(to: string, response: () => Response, returning = false) {
     const requested = deferred()
     const respond = deferred()
     server.use(
@@ -333,6 +333,11 @@ describe('이름 입력 (S3, Figma 1122:5444)', () => {
     await requested.promise
     await router.push(to)
     await flushPromises()
+    if (returning) {
+      await router.push('/invites/abc/name')
+      await flushPromises()
+      await nameInput(w).setValue('준서')
+    }
     respond.resolve()
     return { router, w }
   }
@@ -349,6 +354,17 @@ describe('이름 입력 (S3, Figma 1122:5444)', () => {
         await vi.waitFor(() => expect(w.get('[role="status"]').text()).toBe(message))
         await new Promise((resolve) => setTimeout(resolve, 50))
         expect(router.currentRoute.value.fullPath).toBe(to)
+      },
+    )
+
+    it.each(['/invites/abc', '/invites/def/name'])(
+      '%s에 갔다 돌아왔으면 적던 화면에 머무르고 토스트로 알린다',
+      async (via) => {
+        const { router, w } = await leaveWhileJoining(via, () => fail(status, code, message), true)
+        await vi.waitFor(() => expect(w.get('[role="status"]').text()).toBe(message))
+        await new Promise((resolve) => setTimeout(resolve, 50))
+        expect(router.currentRoute.value.fullPath).toBe('/invites/abc/name')
+        expect(nameInput(w).element.value).toBe('준서')
       },
     )
   })
@@ -376,16 +392,19 @@ describe('이름 입력 (S3, Figma 1122:5444)', () => {
     expect(router.currentRoute.value.fullPath).toBe('/trips')
   })
 
-  it('참여하는 동안 떠나도 참여에 성공하면 참여한 방으로 간다', async () => {
-    const { router } = await leaveWhileJoining('/trips', () =>
-      HttpResponse.json(
-        {
-          tripId: 'tokyoTrip_42',
-          memberId: 5,
-          betaCohort: 'REAL',
-        } satisfies components['schemas']['JoinTripResponse'],
-        { status: 201 },
-      ),
+  it.each([
+    { how: '떠나도', to: '/trips', returning: false },
+    { how: '떠났다 돌아와도', to: '/invites/abc', returning: true },
+  ])('참여하는 동안 $how 참여에 성공하면 참여한 방으로 간다', async ({ to, returning }) => {
+    const joined = {
+      tripId: 'tokyoTrip_42',
+      memberId: 5,
+      betaCohort: 'REAL',
+    } satisfies components['schemas']['JoinTripResponse']
+    const { router } = await leaveWhileJoining(
+      to,
+      () => HttpResponse.json(joined, { status: 201 }),
+      returning,
     )
     await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/trips/tokyoTrip_42'))
   })
