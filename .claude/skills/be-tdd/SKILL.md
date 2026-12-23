@@ -14,9 +14,10 @@ description: naneozim 백엔드 계획(be-plan 결과)을 테스트 먼저 방�
 ```bash
 git fetch origin
 git switch -c <계획의 브랜치> origin/main
+python3 .claude/hooks/claim_issue.py <번호> --branch   # 이슈를 잡고 브랜치에 연결
 ```
 
-이미 그 브랜치에 있으면 그대로 이어서 한다. PR을 나눴으면 지금 PR 범위만 구현한다.
+연결하지 않으면 hook이 코드 수정과 커밋을 막는다. 실패하면 이유를 사람에게 알리고 멈춘다(`be-issue`의 '이슈 잡기'). 이미 그 브랜치에 있으면 그대로 이어서 한다. PR을 나눴으면 지금 PR 범위만 구현한다.
 
 ## 순서 (operation 하나씩)
 

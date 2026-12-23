@@ -9,6 +9,18 @@ description: naneozim [FE] 이슈 하나를 계획부터 PR 초안까지 순서�
 
 번호가 `[BE]` 이슈면 `/be-issue`로 안내하고 멈춘다.
 
+## 먼저: 이슈 잡기
+
+계획을 세우기 전에 실행한다. GitHub 이슈에 나를 할당하고, 이미 누가 하고 있으면 실패한다.
+
+```bash
+python3 .claude/hooks/claim_issue.py <번호>
+```
+
+- 실패하면 ①로 가지 않고, 출력된 이유(누가, 어느 worktree에서)를 사람에게 알리고 멈춘다. `--take`는 사람이 넘겨받으라고 한 경우에만 쓴다.
+- `gh`를 쓸 수 없는 환경이면 다른 GitHub 도구로 할당자를 확인해 비어 있을 때 등록하고, 같은 명령에 `--offline`을 붙인다.
+- 끝내지 않고 그만두면 `--release`로 놓는다.
+
 ## 순서
 
 | 단계 | 스킬 | 다음으로 가기 전에 확인 |
@@ -37,4 +49,5 @@ description: naneozim [FE] 이슈 하나를 계획부터 PR 초안까지 순서�
 
 - 멈추는 곳 1·3에서는 `orchestration` 스킬의 `ask`로 지휘 세션에 묻고 턴을 끝낸다. 답이 오면 이어서 한다.
 - ⑤에서는 push하지 않는다. 초안 본문, 캡처 경로, 브랜치·커밋 목록을 `worker_done`으로 보고하고 끝낸다. 올리는 것은 지휘 세션이 사람에게 확인받은 뒤 한다.
+- 이슈는 워커가 자기 worktree에서 잡는다. 지휘 세션이 먼저 잡으면 워커가 겹친 것으로 보고 멈춘다.
 - worktree는 Orca가 만든 것을 쓴다. `fe-tdd`의 브랜치 만들기는 그 worktree 안에서 한다. worktree마다 `pnpm install --frozen-lockfile`을 먼저 한다.
