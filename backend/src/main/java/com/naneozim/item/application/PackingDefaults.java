@@ -4,6 +4,7 @@ import com.naneozim.common.error.ApiException;
 import com.naneozim.common.error.ErrorCode;
 import com.naneozim.item.domain.ItemLocation;
 import java.sql.Types;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
@@ -16,8 +17,17 @@ class PackingDefaults {
 
   private final JdbcClient jdbc;
 
-  PackingDefaults(JdbcClient jdbc) {
+  private final ApplicationEventPublisher events;
+
+  PackingDefaults(JdbcClient jdbc, ApplicationEventPublisher events) {
+    this.events = events;
     this.jdbc = jdbc;
+  }
+
+  void assigned(long tripId, Long memberId) {
+    if (memberId != null) {
+      events.publishEvent(new SharedItemAssigned(tripId, memberId));
+    }
   }
 
   /** 기본 위치 SQL 식. catalog는 품목 ID 열, member는 챙기는 멤버 ID 열(미정인 공용 짐은 "null"). */

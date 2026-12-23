@@ -76,7 +76,7 @@ class ConfirmationApiTest {
         .andExpect(jsonPath("$.latest[0].type").value("WEIGHT_MISSING"))
         .andExpect(jsonPath("$.latest[0].itemId").value(mat));
     jdbc.update("update item set location = 'ON_BODY' where id = ?", mat);
-    confirm().andExpect(status().isOk());
+    approve().andExpect(status().isOk());
   }
 
   @Test
@@ -114,9 +114,52 @@ class ConfirmationApiTest {
   @DisplayName("NT22 반입 경고가 있어도 확인 뒤 확정된다")
   void 경고가_있어도_확정된다() throws Exception {
     baggage("{\"noFlight\":false,\"cabinAllowanceG\":7000,\"checkedAllowanceG\":15000}");
-    item("보조배터리", 1, 200, "CHECKED");
+    item("확인할물건", 1, 200, "CHECKED");
+    confirm()
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.latest[0].type").value("CARRIAGE_NEEDS_REVIEW"));
+    String old = JsonPath.read(body(myItems()), "$.warningVersion");
+    item("다른물건", 1, 200, "CHECKED");
+    approve(old).andExpect(status().isConflict());
+    approve().andExpect(status().isOk());
+    myItems()
+        .andExpect(jsonPath("$.confirmWarnings.length()").value(2))
+        .andExpect(jsonPath("$.confirmedAt").isNotEmpty());
+  }
 
-    confirm().andExpect(status().isOk());
+  @Test
+  void 버전이_빠진_확인_객체는_거절한다() throws Exception {
+    mvc.perform(
+            post("/trips/{t}/me/confirmation", publicId(trip))
+                .cookie(haram)
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{}"))
+        .andExpect(status().isBadRequest());
+  }
+
+  @Test
+  void 금지와_조건_누락은_확인해도_막는다() throws Exception {
+    baggage("{\"noFlight\":false,\"cabinAllowanceG\":7000,\"checkedAllowanceG\":15000}");
+    item("보조배터리", 1, 200, "CHECKED");
+    item("샴푸", 1, 300, "CABIN");
+    approve()
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.latest[0].type").value("CARRIAGE_FORBIDDEN"))
+        .andExpect(jsonPath("$.latest[1].type").value("CARRIAGE_LIMITED"));
+  }
+
+  private ResultActions approve() throws Exception {
+    return approve(JsonPath.read(body(myItems()), "$.warningVersion"));
+  }
+
+  private ResultActions approve(String version) throws Exception {
+    return mvc.perform(
+        post("/trips/{t}/me/confirmation", publicId(trip))
+            .cookie(haram)
+            .with(csrf())
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"warningVersion\":\"%s\"}".formatted(version)));
   }
 
   @Test

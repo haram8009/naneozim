@@ -665,14 +665,20 @@ paths:
     post:
       tags: [Carriage]
       operationId: confirmMyItems
+      requestBody:
+        description: 내 짐에서 확인한 경고가 있으면 그 버전을 보낸다
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ConfirmationRequest' }
       responses:
+        '400': { $ref: '#/components/responses/BadRequest' }
         '200':
           description: 확정함. 이미 확정이면 그대로
           content: { application/json: { schema: { $ref: '#/components/schemas/ConfirmationResponse' } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
-          description: '`CONFIRMATION_BLOCKED`. `latest`에 막는 것'
+          description: '`CONFIRMATION_BLOCKED`. `latest`에 막는 것 또는 재확인이 필요한 경고'
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ConfirmationBlockedResponse' }
@@ -1795,6 +1801,7 @@ components:
         bag: { $ref: '#/components/schemas/BagSummary' }
         confirmedAt: { type: string, format: date-time, nullable: true }
         confirmBlockers: { type: array, items: { $ref: '#/components/schemas/ConfirmIssue' } }
+        warningVersion: { type: string, description: 현재 경고와 근거를 식별하는 값 }
         confirmWarnings: { type: array, items: { $ref: '#/components/schemas/ConfirmIssue' } }
     MyItem:
       type: object
@@ -1860,6 +1867,11 @@ components:
         checkedTotalG: { type: integer, format: int32 }
         cabinOverG: { type: integer, format: int32 }
         checkedOverG: { type: integer, format: int32 }
+    ConfirmationRequest:
+      type: object
+      required: [warningVersion]
+      properties:
+        warningVersion: { type: string }
     ConfirmationResponse:
       type: object
       required: [confirmedAt]

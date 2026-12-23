@@ -6,7 +6,7 @@
 
 ## 원칙
 
-- **저장하지 않고 계산한다:** 정산, 진행률, 필수 미체크, 가방 남은 정도, 반입 검사 결과. 볼 때마다 짐·지출·규칙에서 계산한다. 확정에서 저장하는 것은 시각(`member.confirmed_at`)뿐이다.
+- **저장하지 않고 계산한다:** 정산, 진행률, 필수 미체크, 가방 남은 정도, 반입 검사 결과. 볼 때마다 짐·지출·규칙에서 계산한다. 확정 시각과 확인한 경고의 버전을 저장한다.
 - **짐은 테이블 하나:** `item` 한 테이블에 분류를 두고, JPA 단일 테이블 상속으로 `SharedItem` · `RequiredItem` · `PersonalItem`을 나눈다. 필수 짐의 멤버별 값은 `required_item_state`에 둔다([ADR 0001](../decisions/adr/0001-required-item-shared-name-per-member-state.md), [ADR 0006](../decisions/adr/0006-single-item-table.md)).
 - **지우기:** 짐과 지출은 행을 지운다. 멤버는 지우지 않고 `left_at`만 적는다(지출과 정산에 남아야 하므로). 보관 기간이 지난 방은 멤버까지 통째로 지운다([보관 기준](privacy-beta.md#보관-기준과-회신-기한)).
 - **단위:** 무게는 g 정수, 금액은 원 정수(`bigint`), 날짜는 `date`, 시각은 `timestamptz`.
@@ -85,6 +85,7 @@ erDiagram
 | joined_at | timestamptz | NOT NULL |
 | left_at | timestamptz | NULL이 아니면 나간 멤버 |
 | withdrawn_at | timestamptz | NULL이 아니면 탈퇴한 멤버. 회원 탈퇴를 한 때 (#469) |
+| confirmation_warning | varchar(64) | 확정 때 확인한 경고의 버전. 미확정이면 무시 |
 | confirmed_at | timestamptz | NULL이 아니면 목록 확정 |
 | last_opened_at | timestamptz | NULL. 이 멤버가 여행방을 마지막으로 연 때. 사이트를 열면 가장 최근 방으로 보낸다 (S3, 2026-12-07) |
 

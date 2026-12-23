@@ -97,8 +97,8 @@ class ConfirmationReleaseApiTest {
   }
 
   @Test
-  @DisplayName("NT24 확정 뒤 위험 품목인 공용 짐을 배정받으면 확정은 유지되고 위치를 비워 막는 것에 보인다")
-  void 공용_짐_배정은_확정을_풀지_않는다() throws Exception {
+  @DisplayName("NT24 확정 뒤 위험 품목인 공용 짐을 배정받으면 확정이 풀리고 위치를 비워 막는 것에 보인다")
+  void 공용_짐_배정으로_차단되면_확정이_풀린다() throws Exception {
     confirm(haram);
     long battery =
         create(
@@ -106,11 +106,29 @@ class ConfirmationReleaseApiTest {
             "{\"category\":\"SHARED\",\"name\":\"보조배터리\",\"assigneeMemberId\":%d}"
                 .formatted(haramId));
 
-    assertThat(confirmed(haramId)).isTrue();
+    assertThat(confirmed(haramId)).isFalse();
     mvc.perform(get("/trips/{t}/me/items", publicId(trip)).cookie(haram))
         .andExpect(jsonPath("$.items[0].item.location").isEmpty())
         .andExpect(jsonPath("$.confirmBlockers[0].type").value("LOCATION_REQUIRED"))
         .andExpect(jsonPath("$.confirmBlockers[0].itemId").value(battery));
+  }
+
+  @Test
+  @DisplayName("NT24 영향 없는 배정은 확정을 유지하고 새 경고는 재확인한다")
+  void 공용_짐의_영향에_따라_재확인한다() throws Exception {
+    confirm(haram);
+    String shared = "{\"category\":\"SHARED\",\"name\":\"%s\",\"weightG\":100}";
+    long book = create(minji, shared.formatted("책"));
+    long other = create(minji, shared.formatted("검토할짐"));
+    for (long id : new long[] {book, other}) {
+      call(
+          minji,
+          post("/trips/{t}/items/{id}/assignee", publicId(trip), id),
+          "{\"version\":%d,\"assigneeMemberId\":%d}".formatted(version(id), haramId));
+      assertThat(confirmed(haramId)).isEqualTo(id == book);
+    }
+    confirm(haram);
+    assertThat(confirmed(haramId)).isTrue();
   }
 
   @Test
@@ -150,7 +168,18 @@ class ConfirmationReleaseApiTest {
   }
 
   private void confirm(Cookie session) throws Exception {
-    mvc.perform(post("/trips/{t}/me/confirmation", publicId(trip)).cookie(session).with(csrf()))
+    String body =
+        mvc.perform(get("/trips/{t}/me/items", publicId(trip)).cookie(session))
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    String version = JsonPath.read(body, "$.warningVersion");
+    mvc.perform(
+            post("/trips/{t}/me/confirmation", publicId(trip))
+                .cookie(session)
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"warningVersion\":\"%s\"}".formatted(version)))
         .andExpect(status().isOk());
   }
 
