@@ -109,6 +109,20 @@ class ItemConditionApiTest {
   }
 
   @Test
+  void 필수_짐의_이름과_함께_지금과_같은_값을_보내도_저장된다() throws Exception {
+    long shampoo =
+        created(item("REQUIRED", "샴푸", ",\"weightG\":300,\"conditions\":{\"containerMl\":90}"));
+    edit(shampoo, 0, "\"name\":\"선크림\",\"conditions\":{\"containerMl\":90}")
+        .andExpect(jsonPath("$.conditions.containerMl").value(90));
+    assertThat(conditions(shampoo, haramId)).contains("90");
+
+    long unknown = created(item("REQUIRED", "가상짐", ",\"weightG\":7,\"weightEstimated\":true"));
+    edit(unknown, 0, "\"name\":\"가상짐둘\",\"weightG\":7,\"weightEstimated\":true")
+        .andExpect(jsonPath("$.weightG").value(7));
+    assertThat(source(unknown)).isEqualTo("AI");
+  }
+
+  @Test
   void 조건을_바꾸면_확정이_풀리고_같은_값이면_풀리지_않는다() throws Exception {
     long id = created(item("PERSONAL", "샴푸", ",\"conditions\":{\"containerMl\":90}"));
     jdbc.update("update member set confirmed_at = now() where id = ?", haramId);

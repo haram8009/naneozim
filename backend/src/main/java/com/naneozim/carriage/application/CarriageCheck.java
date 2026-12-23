@@ -181,9 +181,27 @@ public class CarriageCheck {
       result.add(
           judged == null
               ? new Validation(true, null, List.of(), LOCATIONS, List.of(), List.of(), null)
-              : validation(rows.get(i), judged.get(i), checked));
+              : validation(
+                  rows.get(i), judged.get(i), checked, prohibitedNow(tripId, userId, rows.get(i))));
     }
     return result;
+  }
+
+  /** 고치는 중인 내 짐이 이미 전면 금지인지. 그런 짐의 수정은 막지 않는다({@link #newlyProhibited}). */
+  private boolean prohibitedNow(long tripId, long userId, Planned row) {
+    if (row.excludeItemId() == null) {
+      return false;
+    }
+    return myItems.list(tripId, userId).stream()
+        .filter(o -> o.item().getId().equals(row.excludeItemId()))
+        .filter(o -> o.item().getCatalogItemId() != null)
+        .anyMatch(
+            o -> {
+              Long id = o.item().getCatalogItemId();
+              return CarriageRules.prohibited(
+                  rules.forCatalogItems(List.of(id), route(tripId)).get(id),
+                  o.values().conditions());
+            });
   }
 
   private Long catalogId(Draft draft) {
@@ -197,7 +215,8 @@ public class CarriageCheck {
     return catalog.match(name).map(CatalogMatch::catalogItemId).orElse(null);
   }
 
-  private static Validation validation(Planned row, Judged judged, boolean checked) {
+  private static Validation validation(
+      Planned row, Judged judged, boolean checked, boolean already) {
     ItemLocation chosen = row.location();
     Map<ItemLocation, Rule> found = judged.set() == null ? Map.of() : judged.set().rules();
     // 위치를 정했으면 그 위치가 묻는 것만, 아니면 실을 수 있는 위치들이 묻는 것을 모은다
@@ -207,7 +226,7 @@ public class CarriageCheck {
             .flatMap(r -> r.conditions().stream())
             .toList();
     return new Validation(
-        !checked || !CarriageRules.prohibited(judged.set(), row.conditions()),
+        !checked || already || !CarriageRules.prohibited(judged.set(), row.conditions()),
         judged.carriage(),
         findings(judged.carriage(), chosen),
         LOCATIONS.stream()

@@ -224,23 +224,25 @@ public class ItemUpdater {
               update required_item_state
               set weight_g = :weightG, weight_estimated = :estimated, weight_source = :source,
                   updated_at = now()
-              where item_id = :id and (weight_g is null or weight_estimated)
+              where item_id = :id and member_id <> :me and (weight_g is null or weight_estimated)
               """)
           .param("weightG", estimate, Types.INTEGER)
           .param("estimated", estimate != null)
           .param("source", estimate == null ? null : WeightOrigin.CATALOG.name(), Types.VARCHAR)
           .param("id", item.getId())
+          .param("me", me)
           .update();
       if (!sameCatalog) {
         jdbc.sql(
                 """
                 update required_item_state set conditions = null, updated_at = now()
-                where item_id = :id and conditions is not null
+                where item_id = :id and member_id <> :me and conditions is not null
                 """)
             .param("id", item.getId())
+            .param("me", me)
             .update();
       }
-      // 이미 읽은 내 값에도 SQL과 같은 변경을 한다. 하지 않으면 옛 값으로 덮어쓴다
+      // 내 값은 엔티티로만 바꾼다. SQL로도 바꾸면 요청이 옛 값과 같은 값을 보낼 때 저장되지 않는다
       RequiredItemState mine = myState(item, me);
       mine.changeValues(renamed(mine.getValues(), estimate, sameCatalog));
     }

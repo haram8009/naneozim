@@ -2137,14 +2137,14 @@ components:
       required: [clientRowId, savable, carriage, findings, allowedLocations, conditionFields, requiredFields, ruleVersion]
       properties:
         clientRowId: { type: string }
-        savable: { type: boolean, description: 'false면 저장할 때 `CARRIAGE_PROHIBITED`다. 허용량을 정하지 않았거나 항공편 없음이면 늘 true' }
+        savable: { type: boolean, description: 'false면 저장할 때 `CARRIAGE_PROHIBITED`다. 허용량을 정하지 않았거나 항공편 없음이거나, 고치는 중인 짐이 이미 저장할 수 없는 짐이면 true' }
         carriage:
           nullable: true
           description: 세 위치의 판정. 항공편 없음이면 null
           allOf: [ { $ref: '#/components/schemas/CarriageByLocation' } ]
-        findings: { type: array, description: 보낸 위치의 사유 코드. 위치를 보내지 않으면 어느 위치를 골라도 남는 사유만, items: { $ref: '#/components/schemas/CarriageReasonCode' } }
-        allowedLocations: { type: array, description: '실을 수 있다고 확인된 위치(`ALLOWED`·`LIMITED`·`NOT_REQUIRED`). 확인 필요는 넣지 않는다', items: { $ref: '#/components/schemas/ItemLocation' } }
-        conditionFields: { type: array, description: 보낸 위치(없으면 모든 위치)의 규칙이 묻는 조건 전부. 공구는 종류를 고르면 그 종류의 길이가 더해진다, items: { $ref: '#/components/schemas/ConditionField' } }
+        findings: { type: array, description: 보낸 위치의 사유 코드. 위치를 보내지 않으면 어느 위치를 골라도 남는 사유만. 항공편 없음이면 빈 배열, items: { $ref: '#/components/schemas/CarriageReasonCode' } }
+        allowedLocations: { type: array, description: '실을 수 있다고 확인된 위치(`ALLOWED`·`LIMITED`·`NOT_REQUIRED`). 확인 필요는 넣지 않는다. 항공편 없음이면 세 위치 모두', items: { $ref: '#/components/schemas/ItemLocation' } }
+        conditionFields: { type: array, description: 보낸 위치(없으면 모든 위치)의 규칙이 묻는 조건 전부. 공구는 종류를 고르면 그 종류의 길이가, 스프레이라고 답하면 용기 용량이 더해진다, items: { $ref: '#/components/schemas/ConditionField' } }
         requiredFields: { type: array, description: '`conditionFields` 가운데 아직 몰라서 판정하지 못하는 것. `AEROSOL`은 몰라도 판정하므로 넣지 않는다', items: { $ref: '#/components/schemas/ConditionField' } }
         ruleVersion: { type: integer, format: int32, nullable: true, description: 이 품목·노선의 규칙 버전. 규칙을 고치면 커진다. 사전에 없는 이름이거나 항공편 없음이면 null }
     CarriagePreviewResponse:

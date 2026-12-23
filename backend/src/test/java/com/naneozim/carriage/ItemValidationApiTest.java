@@ -160,6 +160,20 @@ class ItemValidationApiTest {
   }
 
   @Test
+  void 이미_금지인_짐을_고치는_중이면_저장할_수_있다고_준다() throws Exception {
+    baggage("{\"noFlight\":true}");
+    long butane = add(haram, "{\"category\":\"PERSONAL\",\"name\":\"부탄가스\"}");
+    long shampoo = add(haram, "{\"category\":\"PERSONAL\",\"name\":\"샴푸\"}");
+    long hers = add(minji, "{\"category\":\"PERSONAL\",\"name\":\"부탄가스\"}");
+    baggage("{\"noFlight\":false,\"cabinAllowanceG\":7000,\"checkedAllowanceG\":15000}");
+    validate(
+            row("a", "부탄가스", 2, ",\"excludeItemId\":" + butane),
+            row("b", "부탄가스", 2, ",\"excludeItemId\":" + shampoo),
+            row("c", "부탄가스", 2, ",\"excludeItemId\":" + hers))
+        .andExpect(jsonPath("$.rows[*].savable", contains(true, false, false)));
+  }
+
+  @Test
   @Transactional
   void 규칙_버전이_오르면_새_버전을_준다() throws Exception {
     jdbc.update(

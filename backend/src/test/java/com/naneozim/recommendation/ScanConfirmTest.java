@@ -125,6 +125,13 @@ class ScanConfirmTest {
         .andExpect(
             jsonPath("$.rows[1].findings")
                 .value(org.hamcrest.Matchers.hasItem("QUANTITY_EXCEEDED")));
+    // 사전 무게로 채운 짐은 출처도 남긴다(S25)
+    assertThat(
+            db.queryForList(
+                "select distinct weight_source from item where trip_id = ? and weight_estimated",
+                String.class,
+                trip))
+        .containsExactly("CATALOG");
   }
 
   @Test
