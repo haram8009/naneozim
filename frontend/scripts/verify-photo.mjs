@@ -39,13 +39,11 @@ try {
   async function analyze() {
     const before = sent
     await button('사진으로 확인').click()
-    await p
-      .locator('input[aria-label="갤러리"]')
-      .setInputFiles({
-        name: 'fake.png',
-        mimeType: 'image/png',
-        buffer: Buffer.from(photo, 'base64'),
-      })
+    await p.locator('input[aria-label="갤러리"]').setInputFiles({
+      name: 'fake.png',
+      mimeType: 'image/png',
+      buffer: Buffer.from(photo, 'base64'),
+    })
     await button('이 사진 분석하기').waitFor()
     assert.equal(sent, before)
     await button('이 사진 분석하기').click()
