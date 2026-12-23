@@ -3,17 +3,13 @@ import { computed, useTemplateRef } from 'vue'
 import { useRoute } from 'vue-router'
 import bagIcon from '@/assets/icons/bag.svg'
 import favoriteIcon from '@/assets/icons/check-circle.svg'
-import editIcon from '@/assets/icons/edit.svg'
 import infoIcon from '@/assets/icons/info.svg'
 import userIcon from '@/assets/icons/user.svg'
 import MenuRow from '@/components/molecules/menu-row/MenuRow.vue'
 import { useReturnFocus } from '@/composables/useReturnFocus'
 import { useTripHome } from '@/composables/useTripHome'
 
-/**
- * 내 정보(Figma 1471:57708, #496). 맨 오른쪽 탭으로 연다. 두 역할의 줄이 같다.
- * '의견 보내기'는 서비스 안내가 확정 화면(1471:57900)의 목록이 되면 그리로 옮긴다.
- */
+/** 내 정보(Figma 1471:57708, #496). 맨 오른쪽 탭으로 연다. 두 역할의 줄이 같다. */
 const route = useRoute()
 const tripId = computed(() => String(route.params.tripId))
 const params = computed(() => ({ tripId: tripId.value }))
@@ -24,7 +20,6 @@ useReturnFocus(useTemplateRef<Row>('account'), { name: 'my-account', params: par
 useReturnFocus(useTemplateRef<Row>('trips'), { name: 'my-trips', params: params.value })
 useReturnFocus(useTemplateRef<Row>('favorites'), { name: 'favorite-items', params: params.value })
 useReturnFocus(useTemplateRef<Row>('guide'), { name: 'trip-guide', params: params.value })
-useReturnFocus(useTemplateRef<Row>('feedback'), { name: 'feedback' })
 </script>
 
 <template>
@@ -49,9 +44,6 @@ useReturnFocus(useTemplateRef<Row>('feedback'), { name: 'feedback' })
     </MenuRow>
     <MenuRow ref="guide" :icon="infoIcon" :to="{ name: 'trip-guide', params }" chevron roomy>
       서비스 안내
-    </MenuRow>
-    <MenuRow ref="feedback" :icon="editIcon" :to="{ name: 'feedback' }" chevron roomy>
-      의견 보내기
     </MenuRow>
   </main>
 </template>
