@@ -105,7 +105,7 @@ class CarriageReviewMigrationTest {
   void 검토_데이터를_넣어도_짐은_그대로이고_위치_필수_품목은_전과_같다() {
     DriverManagerDataSource upgrade = upgradeSchema();
     JdbcTemplate jdbc = new JdbcTemplate(upgrade);
-    flyway(upgrade, "22").migrate();
+    flyway(upgrade, "22.2").migrate();
     TripFixtures fixtures = new TripFixtures(jdbc);
     long trip = fixtures.trip();
     long member = fixtures.member(trip, fixtures.user(1), "하람", Instant.now());

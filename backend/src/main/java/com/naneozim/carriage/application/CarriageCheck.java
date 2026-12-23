@@ -129,7 +129,7 @@ public class CarriageCheck {
         totals.merge(row.catalogItemId(), (long) row.quantity(), Long::sum);
       }
     }
-    Map<Long, Map<ItemLocation, Rule>> found = rules.forCatalogItems(catalogIds, route(tripId));
+    Map<Long, RuleSet> found = rules.forCatalogItems(catalogIds, route(tripId));
     return rows.stream()
         .map(Planned::catalogItemId)
         .map(id -> CarriageRules.judge(id, found.get(id), totals.getOrDefault(id, 0L)))
