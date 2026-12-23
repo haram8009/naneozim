@@ -1,0 +1,30 @@
+# main의 마이그레이션이 바뀌면 마이그레이션을 바꾼 열린 PR의 CI Required를 새 main으로 다시 돌린다 (#642).
+# actions: write가 있으므로 main의 코드만 실행한다. PR의 코드를 받거나 PR 제목·브랜치 이름을 셸에 넣지 않는다
+name: migration-recheck
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "backend/src/main/resources/db/migration/**"
+
+permissions:
+  contents: read
+  pull-requests: read
+  actions: write
+
+# 도는 중에 또 들어오면 이어서 한 번 더 돈다
+concurrency:
+  group: migration-recheck
+
+jobs:
+  recheck:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: python3 infra/tests/migration_recheck.py
+        env:
+          GH_TOKEN: ${{ github.token }}
