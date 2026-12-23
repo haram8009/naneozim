@@ -24,9 +24,13 @@ const rows = ref<ReturnType<typeof draft>[] | null>(null)
 const results = computed(() => reviewRows(rows.value ?? [], props.items))
 const allowed = computed(() => props.ai.preferences.value?.photoAcknowledged === true)
 const { signal, preview, busy, error, clear, pick, select, getPhoto } = usePhotoInput(
-  () => emit('close'),
+  cancelPick,
   () => (rows.value = null),
 )
+// 다시 고르다 취소하면 미리보기와 고친 결과를 남기고, 남길 것이 없을 때만 내 짐으로 돌아간다.
+function cancelPick() {
+  if (!rows.value && !preview.value) emit('close')
+}
 async function analyze() {
   const photo = getPhoto()
   if (!photo || busy.value || !allowed.value) return
@@ -88,7 +92,7 @@ async function analyze() {
         accept="image/jpeg,image/png"
         aria-label="사진 촬영"
         @change="select"
-        @cancel="emit('close')"
+        @cancel="cancelPick"
       />
       <input
         ref="gallery"
@@ -97,7 +101,7 @@ async function analyze() {
         accept="image/jpeg,image/png"
         aria-label="갤러리"
         @change="select"
-        @cancel="emit('close')"
+        @cancel="cancelPick"
       />
       <p v-if="busy" role="status">{{ busy }}</p>
       <template v-else>
