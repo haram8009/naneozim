@@ -23,14 +23,13 @@ import org.springframework.transaction.annotation.Transactional;
  *   <li>노선이 맞는 행만 쓰고, 수량은 기본 + 박당 × 박 수이며 0이면 뺀다(당일치기).
  *   <li>그 노선의 기본 목록에 있는 품목은 추천에서 뺀다.
  *   <li>여러 태그가 같은 품목을 가리키면 한 번만 넣는다. 수량은 가장 큰 값, 분류와 순서는 sort_order가 가장 앞선 행을 따른다.
- *   <li>반입 규칙이 있는 품목은 반입 주의다.
+ *   <li>위험 품목은 반입 주의다.
  * </ul>
  */
 @Service
 public class PackingCalculator {
 
-  private static final String CAUTION =
-      "exists (select 1 from carriage_rule r where r.catalog_item_id = c.id)";
+  private static final String CAUTION = "c.restricted";
 
   private final JdbcClient jdbc;
 

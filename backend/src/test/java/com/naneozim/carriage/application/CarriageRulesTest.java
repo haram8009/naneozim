@@ -7,6 +7,7 @@ import com.naneozim.item.domain.ItemLocation;
 import com.naneozim.support.IntegrationTest;
 import com.naneozim.trip.domain.Route;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -15,6 +16,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.annotation.Transactional;
 
 // 반입 규칙과 판정 (data-model 반입 검사 판정, S10, SP3). V9의 10개 품목으로 판정한다
 @IntegrationTest
@@ -24,7 +26,7 @@ class CarriageRulesTest {
   @Autowired JdbcTemplate jdbc;
 
   @Test
-  @DisplayName("NT26 보조배터리 위탁, 보조배터리 3개, 기내 공구는 규칙대로, 샴푸는 국내·국제 모두 기내 확인 필요")
+  @DisplayName("NT26 보조배터리 위탁, 보조배터리 3개, 기내 공구는 규칙대로, 샴푸는 국제선 기내만 확인 필요")
   void 예시_짐을_규칙대로_판정한다() {
     Map<ItemLocation, Verdict> battery = judge("보조배터리", Route.INTERNATIONAL, 1);
     assertThat(battery.get(ItemLocation.CHECKED).result()).isEqualTo(CarriageResult.FORBIDDEN);
@@ -34,16 +36,16 @@ class CarriageRulesTest {
         .isEqualTo(CarriageResult.FORBIDDEN);
     Verdict tool = judge("공구", Route.INTERNATIONAL, 1).get(ItemLocation.CABIN);
     assertThat(tool.result()).isEqualTo(CarriageResult.LIMITED);
-    assertThat(tool.note()).isEqualTo("총길이 10cm 이하만");
-    for (Route route : Route.values()) {
-      Map<ItemLocation, Verdict> shampoo = judge("샴푸", route, 1);
-      assertThat(shampoo.get(ItemLocation.CABIN).result()).isEqualTo(CarriageResult.NEEDS_REVIEW);
-      assertThat(shampoo.get(ItemLocation.CHECKED).result()).isEqualTo(CarriageResult.ALLOWED);
-    }
+    assertThat(tool.note()).contains("10cm", "6cm");
+    Map<ItemLocation, Verdict> shampoo = judge("샴푸", Route.INTERNATIONAL, 1);
+    assertThat(shampoo.get(ItemLocation.CABIN).result()).isEqualTo(CarriageResult.NEEDS_REVIEW);
+    assertThat(shampoo.get(ItemLocation.CHECKED).result()).isEqualTo(CarriageResult.ALLOWED);
+    assertThat(judge("샴푸", Route.DOMESTIC, 1).values())
+        .allMatch(v -> v.result() == CarriageResult.NOT_REQUIRED);
   }
 
   @Test
-  @DisplayName("NT28 품목과 맞지 않는 짐은 확인 필요, 품목에 규칙이 없으면 검사 불필요")
+  @DisplayName("NT28 품목과 맞지 않는 짐은 확인 필요, 검토로 제외한 품목은 검사 불필요")
   void 규칙에_없는_짐은_통과로_보지_않는다() {
     assertThat(CarriageRules.judge(null, null, 1).values())
         .allMatch(v -> v.result() == CarriageResult.NEEDS_REVIEW);
@@ -58,7 +60,7 @@ class CarriageRulesTest {
         jdbc.queryForList("select distinct catalog_item_id from carriage_rule", Long.class);
     assertThat(ids).hasSizeGreaterThanOrEqualTo(10);
     for (Route route : Route.values()) {
-      Map<Long, Map<ItemLocation, Rule>> found = rules.forCatalogItems(ids, route);
+      var found = rules.forCatalogItems(ids, route);
       for (long id : ids) {
         for (long quantity : List.of(1L, 100L)) {
           assertThat(CarriageRules.judge(id, found.get(id), quantity).values())
@@ -86,7 +88,7 @@ class CarriageRulesTest {
     jdbc.update(insert, item, "DOMESTIC", "FORBIDDEN");
 
     assertThat(verdict(item, Route.DOMESTIC)).isEqualTo(CarriageResult.FORBIDDEN);
-    assertThat(verdict(item, Route.INTERNATIONAL)).isEqualTo(CarriageResult.ALLOWED);
+    assertThat(verdict(item, Route.INTERNATIONAL)).isEqualTo(CarriageResult.NEEDS_REVIEW);
   }
 
   @Test
@@ -99,7 +101,8 @@ class CarriageRulesTest {
             false,
             "수량",
             "https://example.com/count",
-            LocalDate.of(2026, 12, 1));
+            LocalDate.of(2026, 12, 1),
+            false);
     Rule volume =
         new Rule(
             ItemLocation.CHECKED,
@@ -108,8 +111,13 @@ class CarriageRulesTest {
             true,
             "용량",
             "https://example.com/volume",
-            LocalDate.of(2026, 12, 2));
-    var rules = Map.of(limit.location(), limit, volume.location(), volume);
+            LocalDate.of(2026, 12, 2),
+            false);
+    var rules =
+        new CarriageRules.RuleSet(
+            CarriageRules.Status.RULED,
+            false,
+            Map.of(limit.location(), limit, volume.location(), volume));
     var verdicts = CarriageRules.judge(1L, rules, 3);
     Verdict checked = verdicts.get(ItemLocation.CHECKED);
     assertThat(checked.result()).isEqualTo(CarriageResult.FORBIDDEN);
@@ -122,6 +130,67 @@ class CarriageRulesTest {
         .containsExactly(
             Verdict.CarriageReasonCode.QUANTITY_EXCEEDED, Verdict.CarriageReasonCode.UNREVIEWED);
     assertThat(CarriageRules.judge(1L, rules, 2).get(ItemLocation.CABIN).reasons()).isEmpty();
+  }
+
+  @Test
+  @Transactional
+  void 검사_제외는_검토한_노선에서_재검토일까지만_유효하다() {
+    LocalDate today = LocalDate.now(ZoneId.of("Asia/Seoul"));
+    review("상의", "EXEMPT", today);
+    assertThat(judge("상의", Route.INTERNATIONAL, 1).values())
+        .allMatch(v -> v.result() == CarriageResult.NOT_REQUIRED && v.reasons().isEmpty());
+    jdbc.update(
+        "delete from carriage_review where route = 'DOMESTIC' and catalog_item_id = (select id from catalog_item where name = '상의')");
+    assertReview("상의", Route.DOMESTIC, "UNREVIEWED");
+    review("상의", "EXEMPT", today.minusDays(1));
+    assertReview("상의", Route.INTERNATIONAL, "REVIEW_OVERDUE");
+    review("상의", "RULED", today);
+    assertReview("상의", Route.INTERNATIONAL, "UNREVIEWED");
+  }
+
+  @Test
+  @Transactional
+  void 일반_규칙만_자동_허용하고_범위와_기한_경고는_금지와_함께_보인다() {
+    LocalDate today = LocalDate.now(ZoneId.of("Asia/Seoul"));
+    review("샴푸", "RULED", today);
+    for (String scope : List.of("UNKNOWN", "CARRIER_ONLY", "GENERAL")) {
+      jdbc.update(
+          "update carriage_rule set scope = ?, manual_check_required = ?",
+          scope,
+          scope.equals("GENERAL"));
+      assertReview("샴푸", Route.INTERNATIONAL, "OUT_OF_SCOPE");
+    }
+    jdbc.update("update carriage_rule set manual_check_required = false");
+    assertThat(judge("샴푸", Route.INTERNATIONAL, 1).get(ItemLocation.CHECKED).result())
+        .isEqualTo(CarriageResult.ALLOWED);
+    review("샴푸", "RULED", today.minusDays(1));
+    assertReview("샴푸", Route.INTERNATIONAL, "REVIEW_OVERDUE");
+    review("보조배터리", "RULED", today.minusDays(1));
+    jdbc.update("update carriage_rule set scope = 'CARRIER_ONLY'");
+    Verdict checked = judge("보조배터리", Route.INTERNATIONAL, 3).get(ItemLocation.CHECKED);
+    assertThat(checked.result()).isEqualTo(CarriageResult.FORBIDDEN);
+    assertThat(checked.reasons())
+        .extracting(r -> r.code().name())
+        .containsExactly("INVALID_LOCATION", "QUANTITY_EXCEEDED", "OUT_OF_SCOPE", "REVIEW_OVERDUE");
+  }
+
+  private void assertReview(String name, Route route, String code) {
+    Verdict verdict = judge(name, route, 1).get(ItemLocation.CHECKED);
+    assertThat(verdict.result()).isEqualTo(CarriageResult.NEEDS_REVIEW);
+    assertThat(verdict.reasons()).extracting(r -> r.code().name()).containsExactly(code);
+  }
+
+  private void review(String name, String status, LocalDate due) {
+    assertThat(
+            jdbc.update(
+                """
+        update carriage_review set status = ?, reviewed_at = date '2000-01-01', review_due_at = ?, evidence = 'test'
+        where route = 'INTERNATIONAL' and catalog_item_id = (select id from catalog_item where name = ?)
+        """,
+                status,
+                due,
+                name))
+        .isOne();
   }
 
   private CarriageResult verdict(long item, Route route) {

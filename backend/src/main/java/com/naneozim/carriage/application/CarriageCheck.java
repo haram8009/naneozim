@@ -2,7 +2,7 @@ package com.naneozim.carriage.application;
 
 import com.naneozim.baggage.application.BaggageService;
 import com.naneozim.baggage.domain.BaggageValues;
-import com.naneozim.carriage.application.CarriageRules.Rule;
+import com.naneozim.carriage.application.CarriageRules.RuleSet;
 import com.naneozim.item.application.ItemService;
 import com.naneozim.item.application.MyItems;
 import com.naneozim.item.application.OwnItem;
@@ -63,8 +63,7 @@ public class CarriageCheck {
   @Transactional(readOnly = true)
   public Map<Long, Map<ItemLocation, Verdict>> judge(long tripId, List<OwnItem> items) {
     Map<Long, Long> totals = quantities(items, null);
-    Map<Long, Map<ItemLocation, Rule>> found =
-        rules.forCatalogItems(totals.keySet(), route(tripId));
+    Map<Long, RuleSet> found = rules.forCatalogItems(totals.keySet(), route(tripId));
     return items.stream()
         .collect(
             Collectors.toMap(
@@ -90,7 +89,7 @@ public class CarriageCheck {
     Map<ItemLocation, Verdict> carriage = null;
     if (!noFlight) {
       Long catalogId = match.map(CatalogMatch::catalogItemId).orElse(null);
-      Map<ItemLocation, Rule> found =
+      RuleSet found =
           catalogId == null
               ? null
               : rules.forCatalogItems(Set.of(catalogId), route(tripId)).get(catalogId);
