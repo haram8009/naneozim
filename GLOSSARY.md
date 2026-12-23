@@ -345,5 +345,8 @@ _Avoid_: 이체, 결제, 송금 요청
 _English_: `Feedback` (분류 `FeedbackCategory`: `BUG` / `INCONVENIENCE` / `SUGGESTION` / `PRAISE`)
 _Avoid_: 문의, 리뷰, 신고
 
+**의견 알림**: 운영자가 P0로 판정한 의견은 긴급 건수로 알리고 전날 접수한 의견은 일일 건수로 보고한다.
+_English_: 긴급 알림 상태 `feedback.p0_alert`, 일일 보고 기록 `feedback_daily_report` (접수일 `day_kst`)
+
 **AI 사용량**: 사용자별 KST 일일 외부 호출 횟수와 서비스 전체 월 비용(미정산 예약 포함).
 _English_: `ai_daily` (`day_kst`, `calls`), `ai_month` (`month_start`, `won`)
