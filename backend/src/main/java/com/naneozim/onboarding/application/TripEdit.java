@@ -46,6 +46,7 @@ public class TripEdit {
   public void edit(
       long tripId,
       long userId,
+      String tripName,
       String destinationInput,
       Route route,
       LocalDate startDate,
@@ -73,7 +74,7 @@ public class TripEdit {
         routeChanged
             || !trip.getDestination().equals(destination)
             || !YearMonth.from(trip.getStartDate()).equals(YearMonth.from(startDate));
-    trip.edit(destination, route, startDate, endDate);
+    trip.edit(TripInputRules.tripName(tripName), destination, route, startDate, endDate);
     if (routeChanged) {
       confirmations.releaseAll(tripId);
     }

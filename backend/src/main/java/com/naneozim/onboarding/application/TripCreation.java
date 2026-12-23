@@ -50,6 +50,7 @@ public class TripCreation {
   @Transactional
   public String create(long userId, NewTrip input) {
     accounts.lock(userId);
+    String tripName = TripInputRules.tripName(input.tripName());
     String destination = TripInputRules.destination(input.destination());
     String hostName = input.hostName().strip();
     if (!TripInputRules.lengthBetween(hostName, 1, 10)) {
@@ -72,6 +73,7 @@ public class TripCreation {
     Trip trip =
         trips.save(
             new Trip(
+                tripName,
                 destination,
                 input.route(),
                 input.startDate(),

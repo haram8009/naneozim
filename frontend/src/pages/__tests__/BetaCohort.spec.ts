@@ -178,7 +178,8 @@ it.each([
   { path: '/beta/demo', expected: 'DEMO' },
 ])('$path로 만들면 추천과 만들기 이벤트에 $expected를 넣는다', async ({ path, expected }) => {
   await go(path)
-  await field('어디로 가나요?').setValue('비밀도시')
+  await field('여행명').setValue('비밀여행')
+  await field('여행지').setValue('비밀도시')
   await wrapper
     .findAll('label')
     .find((l) => l.text() === '국내')!

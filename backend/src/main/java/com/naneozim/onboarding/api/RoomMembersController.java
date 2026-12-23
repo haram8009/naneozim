@@ -48,6 +48,7 @@ class RoomMembersController {
     editing.edit(
         tripId,
         user.userId(),
+        body.tripName(),
         body.destination(),
         body.route(),
         body.startDate(),

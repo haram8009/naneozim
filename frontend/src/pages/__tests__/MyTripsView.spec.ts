@@ -74,7 +74,13 @@ describe('내 여행', () => {
     tripsRespond([
       {
         ...tokyo!,
-        trip: { ...tokyo!.trip, startDate: '2026-12-20', endDate: '2026-12-22', dDay: -2 },
+        trip: {
+          ...tokyo!.trip,
+          tripName: '졸업 여행',
+          startDate: '2026-12-20',
+          endDate: '2026-12-22',
+          dDay: -2,
+        },
       },
       {
         ...tokyo!,
@@ -85,7 +91,7 @@ describe('내 여행', () => {
     expect(sections(w)).toEqual([
       [
         '진행 중인 여행 2',
-        '도쿄 여행12월 20일 – 22일 · 4명3일차',
+        '졸업 여행12월 20일 – 22일 · 4명3일차',
         '도쿄 여행12월 22일 – 23일 · 4명1일차',
       ],
     ])

@@ -111,6 +111,24 @@ describe('방 정보의 수정 연필', () => {
 })
 
 describe('여행 정보 수정', () => {
+  it('여행명만 고치면 여행지는 그대로 보낸다', async () => {
+    tripIs({ tripName: '졸업 여행' })
+    const sent = saves()
+    const w = await open()
+    const name = w.get<HTMLInputElement>('main input[name="tripName"]')
+    expect(name.element.value).toBe('졸업 여행')
+    await name.setValue('  ')
+    expect(save(w).attributes('disabled')).toBeDefined()
+    await name.setValue('가'.repeat(30) + '😀')
+    expect(save(w).attributes('disabled')).toBeDefined()
+    await name.setValue('가'.repeat(29) + '😀')
+    expect(save(w).attributes('disabled')).toBeUndefined()
+    await name.setValue('  우리끼리  ')
+    await save(w).trigger('click')
+    await at('trip-info')
+    expect(sent[0]).toMatchObject({ tripName: '우리끼리', destination: '도쿄' })
+  })
+
   it.each([
     [1, '별빛 천문대', 20],
     [1, '바다 위 요트', null],
@@ -148,6 +166,7 @@ describe('여행 정보 수정', () => {
     await at('trip-info')
     expect(sent).toEqual([
       {
+        tripName: '도쿄 여행',
         destination: '오사카',
         route: 'INTERNATIONAL',
         startDate: '2027-01-15',

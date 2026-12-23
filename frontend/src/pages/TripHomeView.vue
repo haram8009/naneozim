@@ -210,7 +210,8 @@ watch(title, () => distributionTitle.value?.$el.focus(), { flush: 'post' })
 function closeDistribution() {
   if (applying.value) return
   flow.reset()
-  void nextTick(() => distribute.value?.focus())
+  // 보는 사이 공용 짐이 모두 지워지면 버튼이 없다. 그때는 화면 제목으로 돌려준다.
+  void nextTick(() => (distribute.value ? distribute.value.focus() : focusTitle()))
 }
 function distributionAction(action: string) {
   if (action === 'recalculate') return calculate()
@@ -380,7 +381,13 @@ async function assign(memberId: number | null) {
           @assign="openAssign"
           @check="toggle"
         />
-        <Button ref="distribute" variant="secondary" @click="calculate">자동 분배하기</Button>
+        <Button
+          v-if="sharedItems.length > 0"
+          ref="distribute"
+          variant="secondary"
+          @click="calculate"
+          >자동 분배하기</Button
+        >
       </div>
       <MemberCardsSection
         :members="home.members"
