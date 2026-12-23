@@ -45,7 +45,7 @@ async function open(page: 'new' | '201', total = page === 'new' ? 1 : 0) {
   const label = (text: string) =>
     main()
       .findAll('label')
-      .find((l) => l.text() === text)!
+      .find((l) => l.text().replace(' (넣을 수 없음)', '') === text)!
   /** 폼을 채우고 그 수량의 판정이 올 때까지 기다린다. */
   async function fill(location: string, quantity = 1) {
     if (page === 'new')
