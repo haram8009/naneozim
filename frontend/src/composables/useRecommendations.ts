@@ -3,8 +3,10 @@ import { api, ApiError, call } from '@/api/client'
 import type { components } from '@/api/schema'
 import { useTripErrorHandler } from './useTripErrorHandler'
 import { useToastStore } from '@/stores/useToastStore'
+import { trackPacking } from '@/utils/betaEvents'
 
 type Rows = components['schemas']['ItemRecommendationRequest']['rows']
+let sequence = 0
 
 export function useRecommendations(tripId: Ref<string>) {
   const suggestions = ref<components['schemas']['ItemRecommendation'][]>([])
@@ -12,6 +14,7 @@ export function useRecommendations(tripId: Ref<string>) {
   const handleError = useTripErrorHandler()
   const toast = useToastStore()
   let room = 0
+  let operation = ''
   onScopeDispose(() => {
     room++
   })
@@ -24,6 +27,12 @@ export function useRecommendations(tripId: Ref<string>) {
   async function decide(rows: Rows) {
     if (busy.value) return
     const sent = room
+    const saving = rows.some((r) => r.action === 'SAVE')
+    if (!rows.length) {
+      operation = 'recommendation-' + ++sequence
+      trackPacking({ name: 'suggestion_requested' }, operation)
+    }
+    if (saving) trackPacking({ name: 'suggestion_chosen' }, operation)
     busy.value = true
     try {
       const result = await call(
@@ -34,7 +43,10 @@ export function useRecommendations(tripId: Ref<string>) {
       )
       if (sent !== room) return
       suggestions.value = result.items
-      if (rows.some((r) => r.action === 'SAVE')) toast.show('자주 챙기는 짐에 저장했어요.')
+      if (saving) {
+        trackPacking({ name: 'suggestion_saved' }, operation)
+        toast.show('자주 챙기는 짐에 저장했어요.')
+      }
     } catch (error) {
       if (sent !== room) return
       if (error instanceof ApiError && error.code === 'INVALID_INPUT') suggestions.value = []
@@ -43,5 +55,6 @@ export function useRecommendations(tripId: Ref<string>) {
       if (sent === room) busy.value = false
     }
   }
-  return { suggestions, busy, claim: () => decide([]), decide }
+  const shown = () => trackPacking({ name: 'suggestion_shown' }, operation)
+  return { suggestions, busy, claim: () => decide([]), decide, shown }
 }

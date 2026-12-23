@@ -287,6 +287,7 @@ async function assign(memberId: number | null) {
   />
   <RecommendationSheet
     v-if="suggestions.length && !assigning"
+    @vue:mounted="initial.recommendations.shown"
     :items="suggestions"
     :busy="busy"
     @decide="decide"

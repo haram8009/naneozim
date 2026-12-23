@@ -9,6 +9,7 @@ import { createAppRouter } from '@/router'
 import { mockInitialItems } from '@/mocks/handlers'
 import { server } from '@/mocks/server'
 import { goToLogin } from '@/router/goToLogin'
+import * as events from '@/utils/betaEvents'
 
 type InitialItemsResponse = components['schemas']['InitialItemsResponse']
 type ChooseInitialItemsRequest = components['schemas']['ChooseInitialItemsRequest']
@@ -22,6 +23,7 @@ afterEach(() => {
   wrapper = undefined
   vi.mocked(goToLogin).mockClear()
   vi.unstubAllEnvs()
+  vi.restoreAllMocks()
 })
 
 const RECOMMENDED = mockInitialItems.items.filter((i) => i.recommended)
@@ -79,6 +81,7 @@ async function openSheetAtHome() {
 describe('참여 직후 개인 짐 시트', () => {
   it('직접 다시 체크한 기본 짐만 구분하고 복수 추천 중 고르지 않은 짐은 보류한다', async () => {
     const { w, calls } = await openSheetAtHome()
+    const track = vi.spyOn(events, 'trackPacking')
     const requests: unknown[] = []
     const item = {
       itemId: 7,
@@ -91,6 +94,11 @@ describe('참여 직후 개인 짐 시트', () => {
     server.use(
       http.post('*/api/trips/:tripId/me/item-recommendations', async ({ request }) => {
         requests.push(await request.json())
+        if (requests.length === 2)
+          return HttpResponse.json(
+            { code: 'INTERNAL_ERROR', message: '다시 시도해요.' },
+            { status: 500 },
+          )
         return HttpResponse.json({
           items: requests.length === 1 ? [item, { ...item, itemId: 8, name: '샌들' }] : [],
         })
@@ -108,8 +116,22 @@ describe('참여 직후 개인 짐 시트', () => {
     expect(sheet(w).text()).toContain('고르지 않은 짐은 이번 여행에서 다시 추천하지 않아요.')
     await box(w, '상의').setValue(true)
     await button(w, '선택한 짐 저장')!.trigger('click')
+    await vi.waitFor(() => expect(w.text()).toContain('다시 시도해요.'))
+    expect(track.mock.calls.map(([event]) => event.name)).toEqual([
+      'suggestion_requested',
+      'suggestion_shown',
+      'suggestion_chosen',
+    ])
+    await button(w, '선택한 짐 저장')!.trigger('click')
+    await vi.waitFor(() => expect(w.text()).toContain('자주 챙기는 짐에 저장했어요.'))
+    expect(track.mock.calls.slice(3).map(([event]) => event.name)).toEqual([
+      'suggestion_chosen',
+      'suggestion_saved',
+    ])
+    expect(new Set(track.mock.calls.map(([, key]) => key)).size).toBe(1)
+    expect(requests[2]).toEqual(requests[1])
     await vi.waitFor(() =>
-      expect(requests).toEqual([
+      expect(requests.slice(0, 2)).toEqual([
         { rows: [] },
         {
           rows: [
