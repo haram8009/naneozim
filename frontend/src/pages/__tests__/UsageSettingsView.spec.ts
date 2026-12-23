@@ -2,10 +2,19 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia } from 'pinia'
 import { createWebHistory } from 'vue-router'
+import { http, HttpResponse } from 'msw'
 import App from '@/App.vue'
 import { collectEvents } from '@/__tests__/collectEvents'
+import { server } from '@/mocks/server'
 import { createAppRouter } from '@/router'
-import { betaConsent, configureBeta, setBetaConsent, trackBeta } from '@/utils/betaEvents'
+import {
+  betaChecked,
+  betaConsent,
+  configureBeta,
+  initBeta,
+  setBetaConsent,
+  trackBeta,
+} from '@/utils/betaEvents'
 
 const ACCOUNT = '/trips/tokyoTrip_42/menu/account'
 let wrapper: VueWrapper | undefined
@@ -39,7 +48,7 @@ describe('이용 분석 설정', () => {
     const text = w.get('main').text()
     expect(text).toContain('동의하지 않아도 모든 기능을 쓸 수 있어요.')
     for (const sent of [
-      '직접 사용한 기능의 기록',
+      '직접 사용하거나 화면에서 본 기능의 기록',
       '가명 번호',
       '짐 작성 시간',
       '사진으로 체크한 짐 수',
@@ -65,7 +74,9 @@ describe('이용 분석 설정', () => {
     const toggle = w.get('[role="switch"]')
     expect(toggle.attributes('aria-checked')).toBe('true')
     expect(document.activeElement).toBe(toggle.element)
-    expect(w.get('main').text()).toContain('스위치를 끄면 이후 기록은 전송하지 않아요.')
+    expect(w.get('main').text()).toContain(
+      '스위치를 끄면 이 탭에서는 이후 기록을 전송하지 않아요. 다른 탭에서도 동의했다면 그 탭에서 따로 꺼 주세요.',
+    )
     trackBeta({ name: 'login_start' })
     await vi.waitFor(() => expect(events).toEqual(['login_start']))
 
@@ -97,7 +108,13 @@ describe('이용 분석 설정', () => {
   })
 
   it('이용 분석이 꺼진 환경에서는 묻지 않고, 내 계정에도 줄을 두지 않는다', async () => {
+    server.use(http.get('*/beta-key.txt', () => new HttpResponse(null, { status: 404 })))
+    betaChecked.value = false
     const w = await open()
+    // 켜졌는지 확인하는 동안에는 보내지 않는다고 말하지 않는다
+    expect(w.get('main').text()).toBe('개인정보 처리방침')
+    await initBeta()
+    await flushPromises()
     expect(w.get('main').text()).toContain('지금은 이용 기록을 보내지 않아요.')
     expect(row(w, '동의하기')).toBeUndefined()
     wrapper!.unmount()

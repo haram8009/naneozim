@@ -19,6 +19,13 @@ describe('SwitchRow', () => {
     expect(description.text()).toBe('설명 글자')
   })
 
+  it('설명이 없으면 이름만 붙는다', () => {
+    const wrapper = mount(SwitchRow, { props: { modelValue: true, label: '이용 기록 전송' } })
+    const control = wrapper.get('[role="switch"]')
+    expect(control.text()).toBe('이용 기록 전송')
+    expect(control.attributes('aria-describedby')).toBeUndefined()
+  })
+
   it('켜져 있으면 aria-checked가 true다', () => {
     expect(row(true).get('[role="switch"]').attributes('aria-checked')).toBe('true')
   })
