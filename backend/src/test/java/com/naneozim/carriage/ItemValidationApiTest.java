@@ -92,6 +92,16 @@ class ItemValidationApiTest {
   }
 
   @Test
+  void 랜턴은_손전등으로_보지_않고_확인_필요다() throws Exception {
+    validate(row("a", "랜턴", 1, ""), row("b", "손전등", 1, ""))
+        .andExpect(jsonPath("$.rows[0].findings", contains("UNMATCHED")))
+        .andExpect(jsonPath("$.rows[0].carriage.CABIN.result").value("NEEDS_REVIEW"))
+        .andExpect(jsonPath("$.rows[0].carriage.CHECKED.result").value("NEEDS_REVIEW"))
+        .andExpect(jsonPath("$.rows[0].carriage.ON_BODY.result").value("NEEDS_REVIEW"))
+        .andExpect(jsonPath("$.rows[1].findings", empty()));
+  }
+
+  @Test
   void 응답은_명세의_예시와_같다() throws Exception {
     String example =
         OpenApiContract.example(

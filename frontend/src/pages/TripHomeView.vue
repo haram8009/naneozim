@@ -15,7 +15,6 @@ import InitialItemsSheet from '@/components/organisms/initial-items-sheet/Initia
 import InstallSheet from '@/components/organisms/install-sheet/InstallSheet.vue'
 import MemberCardsSection from '@/components/organisms/member-cards-section/MemberCardsSection.vue'
 import SharedItemsSection from '@/components/organisms/shared-items-section/SharedItemsSection.vue'
-import TripMenuSheet from '@/components/organisms/trip-menu-sheet/TripMenuSheet.vue'
 import TripHero from '@/components/organisms/trip-hero/TripHero.vue'
 import { Button } from '@/components/atoms/button'
 import Checkbox from '@/components/atoms/checkbox/Checkbox.vue'
@@ -43,7 +42,7 @@ type Item = components['schemas']['ItemResponse']
  * 여행방 홈(Figma 1127:6040). 불러오는 동안은 비워 둔다(log 12/10).
  * 공용 짐의 점선 +와 담당자를 누르면 담당자 선택 시트(1127:6500)가 열린다.
  * 앱 바의 '초대'와, 나 혼자인 방의 '동행자 초대하기'(1122:6615)로 초대 링크를 보낸다(S2).
- * 앱 바의 '메뉴'(1304:6336)로 메뉴 시트를 연다(#496). 시트는 주소(`/menu`)로 열고 닫는다.
+ * 맨 위 방 카드를 누르면 방 정보로 간다(#626). 멤버 관리와 방 나가기도 거기에 있다.
  * 맨 아래 '여행 금액'(등록된 지출 합계, S3·S11)을 누르면 경비 화면으로 간다.
  */
 const route = useRoute()
@@ -125,37 +124,8 @@ const sharedProgress = computed(() => {
 const assigning = ref<{ item: Item; step: 'pick' | 'clear' } | null>(null)
 const sending = ref(false)
 
-const homeRoute = computed(() => ({ name: 'trip-home', params: { tripId: tripId.value } }))
-const menuLink = useTemplateRef<{ $el: HTMLElement }>('menu-link')
-/** 시트는 한 번에 하나만 띄운다. */
-const menuOpen = computed(
-  () =>
-    route.name === 'trip-menu' &&
-    assigning.value === null &&
-    !packingOpen.value &&
-    !install.open.value,
-)
-// 방 정보는 메뉴 자리를 바꿔 열어서, 거기서 뒤로 와도 기록에 남은 앞 주소는 메뉴다.
-useReturnFocus(menuLink, { name: 'trip-menu', params: { tripId: tripId.value } })
-/** 뒤로 가는 동안 다시 눌러도 홈보다 앞 화면으로 넘어가지 않게 한 번만 닫는다. */
-let closing = false
-watch(
-  () => route.name,
-  (now, before) => {
-    closing = false
-    if (before === 'trip-menu' && now === 'trip-home') {
-      // 홈을 불러오기 전이면 '메뉴'가 없어 화면 제목으로 옮긴다.
-      void nextTick(() => (menuLink.value?.$el ?? pageTitle.value)?.focus())
-    }
-  },
-)
-/** 홈에서 열었으면 기록을 쌓지 않고 뒤로 간다. 메뉴 주소를 바로 열었으면 홈으로 바꿔 연다. */
-function closeMenu() {
-  if (closing) return
-  closing = true
-  if (router.options.history.state.back === router.resolve(homeRoute.value).fullPath) router.back()
-  else void router.replace(homeRoute.value)
-}
+const info = computed(() => ({ name: 'trip-info', params: { tripId: tripId.value } }))
+useReturnFocus(useTemplateRef<{ $el: HTMLElement }>('trip-card'), info.value)
 
 /** 시트가 열려 뒤의 홈과 아래 탭을 막는다. */
 const {
@@ -307,28 +277,26 @@ async function assign(memberId: number | null) {
       <img :src="brandMark" alt="" width="28" height="28" />
       나너짐
     </p>
-    <div v-if="home" class="-mr-2 flex items-center">
-      <button
-        type="button"
-        class="flex h-11 items-center gap-1 px-2 text-16 font-medium text-ink"
-        @click="invite"
-      >
-        <AppIcon :src="shareIcon" class="size-5" />
-        초대
-      </button>
-      <RouterLink
-        ref="menu-link"
-        :to="{ name: 'trip-menu', params: { tripId: home.trip.id } }"
-        class="flex h-11 min-w-11 items-center justify-center px-2 text-16 font-medium text-ink"
-      >
-        메뉴
-      </RouterLink>
-    </div>
+    <button
+      v-if="home"
+      type="button"
+      class="-mr-2 flex h-11 items-center gap-1 px-2 text-16 font-medium text-ink"
+      @click="invite"
+    >
+      <AppIcon :src="shareIcon" class="size-5" />
+      초대
+    </button>
   </header>
   <main class="flex flex-col gap-7 px-5 pb-6" :inert="covered">
     <h1 ref="page-title" tabindex="-1" class="sr-only">여행방 홈</h1>
     <template v-if="home">
-      <TripHero :trip="home.trip" :member-count="home.members.length" />
+      <RouterLink
+        ref="trip-card"
+        :to="info"
+        class="block rounded-md focus-visible:outline-2 focus-visible:outline-brand"
+      >
+        <TripHero :trip="home.trip" :member-count="home.members.length" chevron />
+      </RouterLink>
       <Button v-if="retryLoad" variant="secondary" :disabled="reviewBusy" @click="load(manual)"
         >저장할 짐 다시 불러오기</Button
       >
@@ -450,7 +418,6 @@ async function assign(memberId: number | null) {
     :busy="busy"
     @decide="decide"
   />
-  <TripMenuSheet v-if="menuOpen" :trip-id="tripId" @close="closeMenu" />
   <Sheet v-if="showReview" peek @close="submit(true)">
     <SheetTitle ref="review-title" tabindex="-1" class="outline-none">
       {{ manual ? '지난 여행에서 직접 저장' : '다음 여행에도 챙길 짐을 저장할까요?' }}

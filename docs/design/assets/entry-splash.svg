@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="390" height="844" viewBox="0 0 390 844">
+  <title>사이트 진입 대기</title>
+  <rect width="390" height="844" fill="#ffffff"/>
+  <g transform="translate(167 374) scale(1.75)" fill="none" stroke-width="3.24" stroke-linecap="round" stroke-linejoin="round">
+    <rect width="32" height="32" rx="7" fill="#0b679c"/>
+    <path d="M9.16 9.16V22.84H18.52" stroke="#ffffff"/>
+    <path d="M22.84 22.84V9.16H13.48" stroke="#22b5e6"/>
+  </g>
+  <text x="195" y="463" text-anchor="middle" font-family="Noto Sans KR, sans-serif" font-size="20" font-weight="700" letter-spacing="-0.4" fill="#16191e">나너짐</text>
+</svg>

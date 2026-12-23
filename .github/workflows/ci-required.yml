@@ -2,7 +2,8 @@ name: Pull Request CI
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, edited]
+    # edited는 뺀다. 제목이나 본문만 고쳐도 전체가 다시 돈다(#644). 대상 브랜치를 바꾸면 새로 push한다
+    types: [opened, synchronize, reopened]
 
 permissions:
   contents: read
@@ -19,6 +20,7 @@ jobs:
       frontend: ${{ steps.paths.outputs.frontend }}
       backend: ${{ steps.paths.outputs.backend }}
       terraform: ${{ steps.paths.outputs.terraform }}
+      migration: ${{ steps.paths.outputs.migration }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -67,7 +69,17 @@ jobs:
             esac
           done < "$changed_paths"
 
-          printf 'frontend=%s\nbackend=%s\nterraform=%s\n' "$frontend" "$backend" "$terraform" >> "$GITHUB_OUTPUT"
+          # Compare with main, not the PR base: a stacked PR also carries its parent's migrations,
+          # and GitHub retargets it to main without a new run. A git error also selects the check.
+          migration=true
+          if git diff --no-renames --quiet "origin/main...$HEAD_SHA" -- \
+            backend/src/main/resources/db/migration ':(glob)infra/tests/*migration*' \
+            .github/workflows/ci-required.yml .github/workflows/migration-recheck.yml; then
+            migration=false
+          fi
+
+          printf 'frontend=%s\nbackend=%s\nterraform=%s\nmigration=%s\n' \
+            "$frontend" "$backend" "$terraform" "$migration" >> "$GITHUB_OUTPUT"
 
   frontend:
     name: Frontend
@@ -87,9 +99,30 @@ jobs:
     if: needs.changes.outputs.terraform == 'true'
     uses: ./.github/workflows/terraform-ci.yml
 
+  # 번호가 틀렸으면 Gradle을 기다리지 않고 바로 알린다. 머지를 막는 비교는 CI Required가 끝에서 다시 한다.
+  # 작업 이름은 infra/tests/migration_recheck.py가 찾는다
+  migration-order:
+    name: Migration order
+    needs: changes
+    if: needs.changes.outputs.migration == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Test the migration checks
+        run: |
+          python3 infra/tests/test_migration_order.py
+          python3 infra/tests/test_migration_recheck.py
+      - name: Compare with the current main
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: python3 infra/tests/migration_order.py "$HEAD_SHA"
+
   required:
     name: CI Required
-    needs: [changes, frontend, backend, terraform]
+    needs: [changes, frontend, backend, terraform, migration-order]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     steps:
@@ -103,6 +136,8 @@ jobs:
           BACKEND_RESULT: ${{ needs.backend.result }}
           TERRAFORM_REQUIRED: ${{ needs.changes.outputs.terraform }}
           TERRAFORM_RESULT: ${{ needs.terraform.result }}
+          MIGRATION_REQUIRED: ${{ needs.changes.outputs.migration }}
+          MIGRATION_RESULT: ${{ needs.migration-order.result }}
         run: |
           if [[ "$CHANGES_RESULT" != success ]]; then
             echo "::error::Change detection finished with result: $CHANGES_RESULT"
@@ -124,4 +159,17 @@ jobs:
           require_success Frontend "$FRONTEND_REQUIRED" "$FRONTEND_RESULT" || status=1
           require_success Backend "$BACKEND_REQUIRED" "$BACKEND_RESULT" || status=1
           require_success Terraform "$TERRAFORM_REQUIRED" "$TERRAFORM_RESULT" || status=1
+          require_success "Migration order" "$MIGRATION_REQUIRED" "$MIGRATION_RESULT" || status=1
           exit "$status"
+      # 앞 작업이 도는 사이 main이 바뀌었을 수 있어 끝에서 지금 main과 비교한다.
+      # migration-recheck.yml은 이 작업만 다시 돌린다
+      - uses: actions/checkout@v5
+        if: needs.changes.outputs.migration == 'true'
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Compare migrations with the current main
+        if: needs.changes.outputs.migration == 'true'
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: python3 infra/tests/migration_order.py "$HEAD_SHA"
