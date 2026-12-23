@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import type { components } from '@/api/schema'
 import chevronRight from '@/assets/icons/chevron-right.svg'
 import artwork from '@/assets/trip-artwork.svg'
+import thumbnail from '@/assets/trip-thumbnail.svg'
 import { tripCover } from '@/utils/tripCovers'
 import AppIcon from '@/components/atoms/app-icon/AppIcon.vue'
 import { todayInSeoul } from '@/utils/calendar'
@@ -68,7 +69,7 @@ const badge = computed(() => {
     class="flex items-center gap-2 py-3.5"
     :class="chevron && 'rounded-md bg-surface px-4'"
   >
-    <img v-if="cover" :src="cover.src" alt="" width="56" height="56" class="shrink-0 rounded-sm" />
+    <img :src="cover?.src ?? thumbnail" alt="" width="56" height="56" class="shrink-0 rounded-sm" />
     <div class="flex min-w-0 flex-1 flex-col gap-0.5">
       <div class="flex items-center gap-0.5">
         <p class="min-w-0 text-16 font-bold wrap-anywhere text-ink">{{ trip.destination }} 여행</p>
