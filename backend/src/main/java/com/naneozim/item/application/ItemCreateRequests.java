@@ -62,6 +62,20 @@ class ItemCreateRequests {
     return Optional.of(done.itemId());
   }
 
+  /** 이 키와 본문으로 이미 만든 짐. 처음 보는 키이거나 본문이 다르면 비어 있다. */
+  Optional<Long> find(long memberId, UUID key, Record in) {
+    return jdbc.sql(
+            """
+            select item_id from item_create_request
+            where member_id = :member and idempotency_key = :key and request_hash = :hash
+            """)
+        .param("member", memberId)
+        .param("key", key)
+        .param("hash", hash(in))
+        .query(Long.class)
+        .optional();
+  }
+
   void complete(long memberId, UUID key, long itemId) {
     jdbc.sql(
             """
