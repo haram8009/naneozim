@@ -108,6 +108,13 @@ public interface MemberRepository extends JpaRepository<Member, Long> {
       nativeQuery = true)
   List<Long> lockForPacking(long tripId, Collection<Long> ids);
 
+  @Query(
+      value =
+          "select id from member where trip_id = :tripId and left_at is null"
+              + " order by id for no key update",
+      nativeQuery = true)
+  List<Long> lockAllForPacking(long tripId);
+
   boolean existsByIdAndTripIdAndLeftAtIsNull(long id, long tripId);
 
   /** 나가지 않은 멤버 행을 FOR UPDATE로 잠근다. 처음 개인 짐 고르기를 두 번 보내도 차례대로 실행된다. 잠금 순서 trip → member. */

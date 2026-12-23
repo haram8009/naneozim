@@ -71,7 +71,7 @@ public class SharedItemAssigner {
     requireVersion(item, version, me, view);
     item.assign(assignee, defaults.location(assignee, item.getCatalogItemId()));
     items.flush();
-    defaults.assigned(tripId, assignee);
+    defaults.recheck(tripId, assignee);
     return own(item, me);
   }
 
@@ -100,7 +100,7 @@ public class SharedItemAssigner {
       throw ApiException.withMessage(ErrorCode.FORBIDDEN, "가져가는 사람만 체크할 수 있어요.");
     }
     item.check(checked);
-    if (assignee == null) defaults.assigned(item.getTripId(), me);
+    if (assignee == null) defaults.recheck(item.getTripId(), me);
     items.flush();
     return own(item, me);
   }
