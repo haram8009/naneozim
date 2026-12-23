@@ -18,6 +18,9 @@ public class PersonalItem extends Item {
   @Column(name = "visible")
   private boolean visible;
 
+  @Column(name = "registration_source", updatable = false)
+  private String registrationSource;
+
   protected PersonalItem() {}
 
   public PersonalItem(
@@ -31,6 +34,7 @@ public class PersonalItem extends Item {
     this.ownerMemberId = ownerMemberId;
     this.values = values;
     this.visible = visible;
+    this.registrationSource = "DIRECT";
   }
 
   @Override
