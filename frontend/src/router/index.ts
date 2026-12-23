@@ -52,6 +52,12 @@ export function createAppRouter(history: RouterHistory) {
         beforeEnter: enterSite,
       },
       {
+        path: '/intro/install',
+        name: 'intro-install',
+        meta: { title: '홈 화면에 추가' },
+        component: () => import('@/pages/InstallGuideView.vue'),
+      },
+      {
         path: '/intro',
         name: 'intro',
         meta: { title: '서비스 안내' },
