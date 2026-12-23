@@ -60,6 +60,61 @@
 - **저장** — 외부 모델과 최적화 연산 동안 DB 쓰기 잠금을 잡지 않는다. 멤버·여행방에 묶은 15분 미리보기에 항목 버전, 참여·확정, 허용량, 규칙과 계산 조건의 비교값을 보관한다. 적용 시 권한과 24시간 영수증을 확인하고 짧은 트랜잭션에서 대상 상태와 판정을 다시 대조한다. 변경 경로 전체에 공통 잠금 순서 또는 변경 버전을 적용한다. 같은 키·다른 요청은 거부한다. 새 조건으로 재계산하면 해당 편집 세션의 이전 미리보기를 폐기한다.
 - **공개** — 공용 화면에는 공용 짐 배정과 허용된 무게 합계만 표시한다. 개인 물건의 이름·수량, 비공개 조건 사유, 후보 탈락의 세부 이유는 공개 응답·로그·모델 입력에서 뺀다. 한 사람에게만 반복 고정해 개인 품목을 역추적할 위험이 있어 상세 판정은 본인 화면으로 한정하고 요청 횟수를 제한한다.
 
+### D01 버튼 자동 분배 계약 검토안
+
+[#270](https://github.com/haram8009/naneozim/issues/270)의 [결정 대기](../decisions/open.md) 항목이다. 승인 후 [OpenAPI](../../backend/openapi.yaml)에 두 operation을 `x-not-implemented: true`로 추가한다. 테스트 입력은 [D02 사례](ai-distribution-scenarios.md)의 여행방 상태다. 두 요청 모두 로그인한 활성 멤버가 방의 공개 ID를 사용한다.
+
+#### POST /trips/{tripId}/distribution/preview
+
+`previewDistribution`은 본문 없이 호출한다. 서버가 한 시점의 입력을 읽으며, 담당과 위치를 저장하지 않는다. C01에서 각자 기내 5,000g을 더한 200 응답 예시다.
+
+```json
+{
+  "status": "OPTIMAL",
+  "previewId": "500ec5c6-d581-4307-90e9-6cd725f0fceb",
+  "expiresAt": "2026-12-23T10:15:00+09:00",
+  "assignments": [
+    {"itemId": 101, "memberId": 1, "location": "CHECKED"},
+    {"itemId": 102, "memberId": 2, "location": "CHECKED"}
+  ],
+  "totals": [
+    {"memberId": 1, "beforeG": 18200, "afterG": 19700},
+    {"memberId": 2, "beforeG": 19000, "afterG": 19800}
+  ],
+  "overG": {"before": 0, "after": 0},
+  "blockers": [],
+  "excluded": [],
+  "myWarnings": []
+}
+```
+
+- 모든 키를 보낸다. 무게는 g 정수, ID는 기존 멤버와 공용 짐 ID다. `location`은 CABIN 또는 CHECKED이며 항공편이 없으면 null이다. `myWarnings`는 요청자 본인에게만 보이는 안내 문장 배열이다.
+- 배정이 없으면 `assignments`와 `totals`는 빈 배열, `overG`는 null이다. 기존 담당은 합계에 한 번만 포함한다(C02). 후보 탈락 원인으로 타인의 개인 짐 ID·수량이나 판정을 보내지 않는다(C08·09).
+
+| 200 응답의 status | 기대 결과 |
+|---|---|
+| BLOCKED | 계산 전 보류. C03·04가 겹치면 `blockers`에 `{"code":"NOT_ALL_CONFIRMED","memberIds":[2]}`와 `{"code":"WEIGHT_MISSING","itemIds":[102]}`를 함께 보낸다. C05는 `{"code":"NOTHING_TO_ASSIGN"}`이다. |
+| OPTIMAL | 최적해를 증명한 배정. C06은 103을 1의 기내, 104를 2의 위탁에 둔다. C07은 `excluded`에 `{"itemId":105,"reason":"RULE_UNCONFIRMED"}`를 넣고 102만 배정한다. 제외 후 대상이 없으면 BLOCKED로 돌려준다. |
+| FEASIBLE | 유효한 배정을 참고용으로 보여준다. 초과가 불가피하다고 표시하지 않는다. |
+| INFEASIBLE | 유효한 조합이 없다. C09는 `excluded`에 `{"itemId":106,"reason":"NO_CANDIDATE"}`만 넣고 전체 배정을 보류한다. |
+| TIMEOUT | 시간 내 유효한 조합을 찾지 못했다. 다시 계산할 수 있다. |
+
+OPTIMAL에만 발급 시점부터 15분간 유효한 UUID `previewId`와 만료 시각 `expiresAt`을 주고 그 외에는 둘 다 null로 둔다.
+
+#### POST /trips/{tripId}/distribution/apply
+
+`applyDistribution`은 헤더 `Idempotency-Key`(UUID)와 본문 `{"previewId":"500ec5c6-d581-4307-90e9-6cd725f0fceb"}`만 받는다. 성공하면 200과 `{"previewId":"500ec5c6-d581-4307-90e9-6cd725f0fceb","appliedItemIds":[101,102]}`를 반환한다. 같은 방·멤버·키·본문의 성공 영수증은 24시간 동안 만료 검사보다 먼저 돌려준다. 재전송 시 다시 쓰지 않는다.
+
+단건 `POST /trips/{tripId}/items/{itemId}/assignee`는 담당자 ID(해제는 null)와 version을 받아 기본 위치를 다시 정하고 ItemResponse를 준다. 일괄 적용은 단건 호출을 반복하지 않는다. 입력을 재검증하고 미정 행에 계산한 위치와 담당자를 한 트랜잭션으로 저장한다. 같은 품목의 별개 행은 유지하고 수량 제한만 합산한다. 기존 담당과 체크는 유지하며 한 행이라도 실패하면 전부 취소한다.
+
+| HTTP | 오류 응답과 처리 |
+|---|---|
+| 400·401·404 | 잘못된 UUID나 필수 키 누락은 INVALID_INPUT, 로그인 누락은 UNAUTHENTICATED, 비멤버는 TRIP_NOT_FOUND. 타인·다른 방의 미리보기는 없는 ID와 같은 NOT_FOUND다. |
+| 409 | 입력 변경이나 다른 키로 이미 적용한 경우 `{"code":"DISTRIBUTION_CONFLICT","message":"분배할 짐이나 조건이 바뀌었어요. 다시 계산해 주세요."}`. 같은 키에 다른 본문은 같은 코드와 별도 안내를 준다. 최신 개인 입력은 보내지 않는다. |
+| 410 | 본인의 미적용 미리보기가 만료되면 `{"code":"DISTRIBUTION_EXPIRED","message":"분배안이 만료됐어요. 다시 계산해 주세요."}`. |
+
+409·410 코드는 신규 제안이다. 계산 지연은 TIMEOUT으로 구분하고 서버 장애는 기존 500 INTERNAL_ERROR로 처리한다.
+
 ## 3. 실행 작업표
 
 각 표의 순서대로 A와 B가 자신의 일을 이어서 시작한다. 선행 ID가 완료되어야 하고 AB에서 합류한다. 각 단계는 이전 단계 통과 후 시작한다. ID는 기존 33개를 유지하고 분배 25개를 추가한 내부 작업 번호다. 실제 이슈로 옮길 때는 스토리별 FE·BE 체크리스트로 나눈다.
