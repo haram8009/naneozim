@@ -30,7 +30,7 @@ docker run -d --network "$name" --network-alias frontend --name "$name-front" \
   -v "$work/nginx.conf:/etc/nginx/nginx.conf:ro" -v "$PWD/frontend/nginx.conf:/etc/nginx/conf.d/default.conf:ro" \
   -v "$PWD/frontend/nginx/invite-og.js:/etc/nginx/njs/invite-og.js:ro" -v "$work/html:/usr/share/nginx/html:ro" \
   nginx:1.29-alpine >/dev/null
-docker run -d --network "$name" --name "$name-edge" -p 127.0.0.1::80 \
+docker run -d --network "$name" --name "$name-edge" --tmpfs /var/log/naneozim -p 127.0.0.1::80 \
   -v "$PWD/infra/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro" nginx:1.29-alpine >/dev/null
 url="http://$(docker port "$name-edge" 80 | head -1)" || fail 'edge did not start'
 for _ in $(seq 1 20); do curl -fs -m 3 -o /dev/null "$url/" && break; sleep 0.5; done

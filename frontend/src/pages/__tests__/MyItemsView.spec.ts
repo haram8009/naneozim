@@ -331,6 +331,7 @@ function batteryInChecked(): MyItemsResponse {
     note: null,
     sourceUrl: null,
     effectiveDate: null,
+    reasons: [],
   })
   battery.carriage = {
     CABIN: verdict('LIMITED'),

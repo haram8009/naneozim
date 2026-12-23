@@ -79,7 +79,35 @@ class MyItemsCarriageApiTest {
 
     myItems()
         .andExpect(jsonPath(at(mine) + ".carriage.CABIN.result").value("FORBIDDEN"))
+        .andExpect(
+            jsonPath(at(mine) + ".carriage.CHECKED.reasons[0].code").value("INVALID_LOCATION"))
+        .andExpect(jsonPath(at(mine) + ".carriage.CHECKED.reasons[1].totalQuantity").value(3))
         .andExpect(jsonPath(at(assigned) + ".carriage.CABIN.result").value("FORBIDDEN"));
+  }
+
+  @Test
+  @DisplayName("NT18·NT78 다른 멤버의 비공개 짐은 내 수량 초과 사유에 포함하지 않는다")
+  void 내_반입_사유에는_내가_운반하는_수량만_표시한다() throws Exception {
+    long mine = create("PERSONAL", "보조배터리", 3, "CABIN");
+    mvc.perform(
+            post("/trips/{t}/items", publicId(trip))
+                .cookie(minji)
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    """
+                    {"category":"PERSONAL","name":"배터리팩","quantity":4,"location":"CABIN","visible":false}
+                    """))
+        .andExpect(status().isCreated());
+
+    myItems().andExpect(jsonPath(at(mine) + ".carriage.CABIN.reasons[0].totalQuantity").value(3));
+    mvc.perform(
+            get("/trips/{t}/me/carriage-preview", publicId(trip))
+                .cookie(haram)
+                .param("name", "보조배터리")
+                .param("quantity", "1"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.carriage.CABIN.reasons[0].totalQuantity").value(4));
   }
 
   @Test

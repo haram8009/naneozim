@@ -32,6 +32,8 @@ backend/README.md                     쓰는 법
     be-reviewer-access-concurrency.md
   hooks/
     be-guard.py   막는 규칙
+    claim_issue.py    이슈 잡기: 할당하고 브랜치에 연결
+    test_claim_issue.py  이슈 잡기와 hook 이슈 검사 테스트
     test_be_guard.py  be-guard 테스트 (python3 -m unittest discover -s .claude/hooks -p 'test_*.py')
 ```
 
@@ -44,6 +46,7 @@ backend/README.md                     쓰는 법
 
 ```
 /be-issue <번호>
+    이슈 잡기   나를 할당. 다른 사람이나 내 다른 worktree가 하고 있으면 멈춤 ── 사람
  ① be-plan     이슈 → stories·api.md·ADR·test-scenarios → 계획
  │             PR 400줄을 넘으면 PR 여러 개로 나눈다
  │             정하지 않은 것이 있으면 open.md에 쓰고 멈춤 ── 사람
@@ -88,6 +91,7 @@ backend/README.md                     쓰는 법
 | Spotless (#19에서) | 포맷. 처음 적용은 포맷만 담은 커밋으로 | 컨벤션 2·6장 |
 | 계약 검사 (`./gradlew check`) | MockMvc 응답(상태 코드, 본문)이 `openapi.yaml`과 다름 | 컨벤션 5장 |
 | operation 대조 (`./gradlew check`) | 명세의 operation과 컨트롤러 주소가 다름. 명세만 먼저 더한 것은 `x-not-implemented: true`로 표시하고, 표시가 사실과 다르면 실패 | 컨벤션 5장 |
+| hook: 이슈 | 이슈에 연결하지 않은 브랜치와 `main`에서 `frontend/`·`backend/` 편집과 커밋. 연결은 `claim_issue.py <번호> --branch`가 한다. 셸로 고친 파일은 커밋할 때 막고, 브랜치가 없는 상태(rebase 중 등)는 보지 않는다. 로컬 기록만 보고 GitHub는 부르지 않는다 | 컨벤션 1장 |
 | hook: 마이그레이션 | `main`에 있는 `V*.sql` 수정 | 컨벤션 7장 |
 | hook: 비밀 | `.env`, 키 패턴 커밋 | 컨벤션 9장 |
 | hook: 브랜치 | `main`에 직접 push: `main`으로 가는 refspec, 또는 refspec 없이 `main` 브랜치에서 push. 브랜치는 `cd`·`git -C`로 옮긴 폴더에서 본다(다른 worktree에서 일할 때) | 컨벤션 1장 |
@@ -96,6 +100,7 @@ backend/README.md                     쓰는 법
 
 | 컨벤션 | 하네스에서 |
 |---|---|
+| 1장 시작하기 전에 이슈 잡기 | `be-issue`에서 할당하고 `be-tdd`에서 브랜치에 연결한다. hook이 막는다 |
 | 1장 브랜치 `<종류>/<스토리>-<설명>`, 하루 안에 PR | `be-tdd`에서 이름을 만든다. `be-plan`에서 하루를 넘으면 나눈다 |
 | 2장 커밋 형식, 한 커밋에 한 이유 | `backend/CLAUDE.md` |
 | 3장 PR 400줄 이하(마이그레이션 데이터 제외) | `be-plan`에서 나누고 `be-pr`에서 다시 센다. 앞 PR은 이슈를 언급만 하고 마지막 PR이 `Closes` |
@@ -136,7 +141,7 @@ backend/README.md                     쓰는 법
 | 에이전트 | `fe-reviewer-contract` | 생성 타입 사용, 명세 operation과 호출, `code` 분기·409 `latest`·중복 요청, 5초 폴링, MSW 가짜 응답과 오류 테스트 |
 | 에이전트 | `fe-reviewer-ui` | `[확정]` 화면만 구현, 인수 조건과 화면 상태, 디자인 토큰, 해요체·GLOSSARY, 접근성·모바일, 화면 상태 테스트 |
 
-공통 규칙(main push, `.env`, 비밀)은 `be-guard.py`가 저장소 전체에 건다.
+공통 규칙(이슈 잡기, main push, `.env`, 비밀)은 `be-guard.py`가 저장소 전체에 건다.
 
 ## 만드는 순서
 

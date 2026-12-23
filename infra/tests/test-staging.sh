@@ -68,6 +68,12 @@ volumes:
 YAML
 reject volume
 cat > "$prod/docker-compose.override.yml" <<'YAML'
+volumes:
+  access-log:
+    name: naneozim-staging_access-log
+YAML
+reject 'access log volume'
+cat > "$prod/docker-compose.override.yml" <<'YAML'
 services:
   backend:
     image: ghcr.io/haram8009/naneozim-backend:staging-0123456789abcdef0123456789abcdef01234567
