@@ -18,7 +18,15 @@ final class DistributionOracle {
 
   static Result solve(Snapshot input) {
     if (input.people().size() > 3 || input.rows().size() > 8) throw new IllegalArgumentException();
-    var oracle = new DistributionOracle(input);
+    var rows = new ArrayList<Row>();
+    for (var row : input.rows()) if (!row.needsReview()) rows.add(row);
+    if (input.nothingToAssign()
+        || rows.isEmpty()
+        || !input.unconfirmed().isEmpty()
+        || !input.missing().isEmpty()) return new Result(BLOCKED, List.of());
+    var oracle =
+        new DistributionOracle(
+            new Snapshot(input.route(), List.of(), List.of(), false, input.people(), rows));
     oracle.visit(0);
     return oracle.best;
   }

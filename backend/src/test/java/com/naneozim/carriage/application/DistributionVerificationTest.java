@@ -35,6 +35,31 @@ class DistributionVerificationTest {
   }
 
   @Test
+  void 계산_차단과_미확인_행_제외도_대조한다() {
+    var input = DistributionSamples.representative();
+    var people = input.people().subList(0, 2);
+    var unknown = new Row(2, 0, null, 1, 100, List.of(), true);
+    var valid =
+        new Row(
+            1, 0, null, 1, 100, List.of(new Choice(1, ItemLocation.CABIN, null, List.of())), false);
+    for (var s :
+        List.of(
+            new Snapshot(Route.INTERNATIONAL, List.of(1L), List.of(1L), false, people, List.of()),
+            new Snapshot(Route.INTERNATIONAL, List.of(), List.of(), true, people, List.of()),
+            new Snapshot(
+                Route.INTERNATIONAL, List.of(), List.of(), false, people, List.of(unknown)),
+            new Snapshot(
+                Route.INTERNATIONAL,
+                List.of(),
+                List.of(),
+                false,
+                people,
+                List.of(valid, unknown)))) {
+      assertThat(DistributionSolver.solve(s)).isEqualTo(DistributionOracle.solve(s));
+    }
+  }
+
+  @Test
   void 세_명_여덟_행_이하에서_독립_전수_계산과_배정까지_일치한다() {
     int optimal = 0, noChoice = 0, conflicts = 0;
     for (int seed = 0; seed < 300; seed++) {
