@@ -231,7 +231,7 @@ async function leave(nextHostMemberId: number | null) {
     return handleError(error)
   }
   // 성공하면 내 여행으로 옮길 때까지 버튼을 꺼 둔다. 두 번째 나가기는 404라 엉뚱한 토스트가 뜬다.
-  const { destination } = current.trip
+  const destination = current.trip.tripName ?? current.trip.destination
   toast.show(last ? `${destination} 여행방을 닫았어요.` : `${destination} 여행방에서 나왔어요.`)
   await router.replace({ name: 'trips' })
 }
@@ -316,7 +316,7 @@ async function leave(nextHostMemberId: number | null) {
   />
   <LeaveTripSheet
     v-if="leaving"
-    :destination="home.trip.destination"
+    :destination="home.trip.tripName ?? home.trip.destination"
     :item-count="myItemCount"
     :last="home.members.length === 1"
     :candidates="nextHostCandidates"

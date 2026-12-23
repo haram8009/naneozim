@@ -31,6 +31,9 @@ public class Trip {
   @Column(name = "public_id", nullable = false, updatable = false, length = 16)
   private String publicId;
 
+  @Column(name = "trip_name", length = 30)
+  private String tripName;
+
   @Column(nullable = false, length = 20)
   private String destination;
 
@@ -70,6 +73,7 @@ public class Trip {
 
   /** 숙소 유형은 12/18에 받지 않는다(log 12/02 숙소 유형 입력). 분류는 null일 수 없다(미분류는 V16 전에 만든 방뿐이다). */
   public Trip(
+      String tripName,
       String destination,
       Route route,
       LocalDate startDate,
@@ -79,6 +83,7 @@ public class Trip {
     this.coverId = coverId;
     this.betaCohort = Objects.requireNonNull(betaCohort, "betaCohort");
     this.publicId = TripPublicId.next();
+    this.tripName = tripName;
     this.destination = destination;
     this.route = route;
     this.startDate = startDate;
@@ -95,7 +100,9 @@ public class Trip {
   }
 
   /** 여행 정보 수정(S1). 검사는 부르는 쪽이 한다. */
-  public void edit(String destination, Route route, LocalDate startDate, LocalDate endDate) {
+  public void edit(
+      String tripName, String destination, Route route, LocalDate startDate, LocalDate endDate) {
+    if (tripName != null) this.tripName = tripName;
     this.destination = destination;
     this.route = route;
     this.startDate = startDate;
@@ -114,6 +121,10 @@ public class Trip {
 
   public String getPublicId() {
     return publicId;
+  }
+
+  public String getTripName() {
+    return tripName;
   }
 
   public String getDestination() {

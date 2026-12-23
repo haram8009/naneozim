@@ -7,7 +7,7 @@ import thumbnail from '@/assets/trip-thumbnail.svg'
 import { isDarkTripCover, tripCover } from '@/utils/tripCovers'
 import AppIcon from '@/components/atoms/app-icon/AppIcon.vue'
 import { todayInSeoul } from '@/utils/calendar'
-import { formatTripDates } from '@/utils/format'
+import { formatTripDates, tripTitle } from '@/utils/format'
 
 type TripSummary = components['schemas']['TripSummary']
 
@@ -25,7 +25,7 @@ const {
   badgeText,
   shape = 'compact',
 } = defineProps<{
-  trip: Pick<TripSummary, 'coverId' | 'destination' | 'startDate' | 'endDate' | 'dDay'>
+  trip: Pick<TripSummary, 'coverId' | 'tripName' | 'destination' | 'startDate' | 'endDate' | 'dDay'>
   memberCount?: number
   badgeText?: string
   shape?: 'compact' | 'square' | 'banner'
@@ -56,7 +56,7 @@ const badge = computed(() => {
     />
     <span v-if="badge" class="absolute top-3.5 right-4 text-20 font-bold">{{ badge }}</span>
     <div class="absolute right-4 bottom-4 left-4.5 flex flex-col gap-1">
-      <p class="text-26 font-bold">{{ trip.destination }} 여행</p>
+      <p class="text-26 font-bold">{{ tripTitle(trip) }}</p>
       <p class="text-16 font-medium">
         {{ dates
         }}<span v-if="memberCount !== undefined" class="whitespace-nowrap">
@@ -88,7 +88,7 @@ const badge = computed(() => {
       :class="dark ? 'from-ink/75' : 'from-paper/70'"
     />
     <div class="flex items-center gap-2">
-      <p class="min-w-0 text-26 font-bold wrap-anywhere">{{ trip.destination }} 여행</p>
+      <p class="min-w-0 text-26 font-bold wrap-anywhere">{{ tripTitle(trip) }}</p>
       <span
         v-if="badge"
         class="shrink-0 rounded-pill bg-brand-soft px-2.5 py-1 text-14 font-bold text-brand-ink"
@@ -112,7 +112,7 @@ const badge = computed(() => {
     <img :src="cover?.src ?? thumbnail" alt="" width="56" height="56" class="shrink-0 rounded-sm" />
     <div class="flex min-w-0 flex-1 flex-col gap-0.5">
       <div class="flex items-center gap-0.5">
-        <p class="min-w-0 text-16 font-bold wrap-anywhere text-ink">{{ trip.destination }} 여행</p>
+        <p class="min-w-0 text-16 font-bold wrap-anywhere text-ink">{{ tripTitle(trip) }}</p>
         <AppIcon v-if="chevron" :src="chevronRight" class="size-5 shrink-0 text-muted" />
       </div>
       <p class="text-14 text-ink-2 tabular-nums">

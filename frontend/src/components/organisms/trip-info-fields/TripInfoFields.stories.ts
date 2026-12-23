@@ -7,6 +7,7 @@ const meta = {
   args: {
     today: '2026-12-01',
     routeHint: '반입 기준이 달라져요.',
+    tripName: '우리들의 졸업 여행',
     destination: '도쿄',
     route: 'INTERNATIONAL',
     startDate: '2026-12-03',
@@ -27,6 +28,8 @@ export const Filled: Story = {}
 export const Empty: Story = {
   args: {
     routeHint: '짐 목록과 반입 기준이 달라져요.',
+    creating: true,
+    tripName: '',
     destination: '',
     route: null,
     startDate: null,

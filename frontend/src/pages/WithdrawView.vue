@@ -29,7 +29,8 @@ const { trips } = useMyTrips({ paused: () => sent.value })
 
 const rows = computed(() => {
   if (!trips.value) return []
-  const names = (list: typeof trips.value) => list.map(({ trip }) => trip.destination).join(', ')
+  const names = (list: typeof trips.value) =>
+    list.map(({ trip }) => trip.tripName ?? trip.destination).join(', ')
   const handedOver = trips.value.filter((t) => t.isHost && t.memberCount > 1)
   const closed = trips.value.filter((t) => t.memberCount === 1)
   const inTrips = trips.value.length > 0
@@ -141,7 +142,7 @@ async function withdraw() {
       <h2 class="text-26 font-bold text-ink">정말 탈퇴할까요?</h2>
       <ul class="mt-2">
         <li v-for="row in rows" :key="row.title" class="border-b border-line py-3 last:border-b-0">
-          <h3 class="text-16 font-bold text-ink">{{ row.title }}</h3>
+          <h3 class="text-16 font-bold wrap-anywhere text-ink">{{ row.title }}</h3>
           <p v-for="line in row.lines" :key="line" class="text-14 text-muted first-of-type:mt-0.5">
             {{ line }}
           </p>

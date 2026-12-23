@@ -66,8 +66,8 @@ function confirm() {
 
 <template>
   <Sheet id="leave-trip" @close="cancel()">
-    <SheetTitle>{{ title }}</SheetTitle>
-    <SheetDescription class="mt-2">{{ body }}</SheetDescription>
+    <SheetTitle class="wrap-anywhere">{{ title }}</SheetTitle>
+    <SheetDescription class="mt-2 wrap-anywhere">{{ body }}</SheetDescription>
     <!-- 6명 방이면 시트가 작은 화면보다 길어진다. 후보만 스크롤해 버튼이 화면 안에 남게 한다. -->
     <div v-if="choosing" class="mt-3.5 -mx-1 min-h-0 overflow-y-auto px-1">
       <HostOptions

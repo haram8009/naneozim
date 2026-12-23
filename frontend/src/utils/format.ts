@@ -1,4 +1,15 @@
 import type { components } from '@/api/schema'
+type TripTitle = Pick<components['schemas']['TripSummary'], 'tripName' | 'destination'>
+
+/** 여행명을 따로 받기 전에 만든 방은 원래 제목을 유지한다. */
+export function tripTitle(trip: TripTitle): string {
+  return trip.tripName ?? `${trip.destination} 여행`
+}
+
+export function tripNameTooLong(name: string) {
+  return [...name.trim()].length > 30
+}
+
 const kg = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 1 })
 
 /** 짐 위치의 화면 이름(GLOSSARY). */

@@ -93,6 +93,9 @@ class CreateTripApiTest {
   @DisplayName("NT02 필수 값이 빠지거나 목적지가 공백뿐이거나 20자를 넘으면 만들 수 없다")
   void 필수_값이_없으면_거부한다() throws Exception {
     String valid = body("부산", "DOMESTIC", TODAY, TODAY, "민지");
+    for (String name : new String[] {"   ", "가".repeat(31)}) {
+      rejected(valid.replace("{", "{\"tripName\":\"" + name + "\","), "입력한 내용을 다시 확인해 주세요.");
+    }
     for (String key : new String[] {"destination", "route", "startDate", "endDate", "hostName"}) {
       // 맨 끝 키를 지울 때 남는 쉼표도 지워 올바른 JSON에서 키만 빠지게 한다
       String missing = valid.replaceFirst("\"" + key + "\":\"[^\"]*\",?", "").replace(",}", "}");

@@ -138,6 +138,7 @@ describe('방 정보', () => {
     tripResponds((home) => {
       home.me = { memberId: isHost ? 1 : 2, isHost }
       Object.assign(home.trip, {
+        tripName: '졸업 여행',
         route: 'INTERNATIONAL',
         startDate: '2026-12-03',
         endDate: '2026-12-06',
@@ -145,7 +146,8 @@ describe('방 정보', () => {
     })
     const w = await open(`${HOME}/menu/info`)
     const main = w.get('main')
-    expect(main.get('h2').text()).toBe('도쿄 여행')
+    expect(main.get('h2').text()).toBe('졸업 여행')
+    expect(main.text()).toContain('도쿄')
     expect(main.text()).toContain('국제')
     expect(main.text()).toContain('12월 3일 – 12월 6일 · 3박 4일')
   })

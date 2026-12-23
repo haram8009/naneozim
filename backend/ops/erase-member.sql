@@ -49,7 +49,7 @@ BEGIN
   IF to_regclass('item_create_request') IS NOT NULL THEN
     DELETE FROM item_create_request WHERE member_id = target;
   END IF;
-  -- 여행방 만들기의 재전송 기록. 계정에 딸려 있어 이 방의 것만 지운다. V36 전의 DB에는 표가 없다
+  -- 여행방 만들기의 재전송 기록. 계정에 딸려 있어 이 방의 것만 지운다. V37 전의 DB에는 표가 없다
   IF to_regclass('trip_create_request') IS NOT NULL THEN
     DELETE FROM trip_create_request r
      USING member m
