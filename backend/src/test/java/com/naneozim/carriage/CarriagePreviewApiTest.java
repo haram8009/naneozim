@@ -147,17 +147,23 @@ class CarriagePreviewApiTest {
   }
 
   @Test
-  @DisplayName("명세의 200 예시는 아직 주지 않는 reasons를 빼면 실제 응답과 같다")
+  @DisplayName("명세의 200 예시와 실제 응답은 사유 순서와 근거까지 같다")
   void 정상_응답은_명세의_예시와_같다() throws Exception {
-    preview("보조배터리", 3, null).andExpect(sameAsExampleWithoutReasons("quantityExceeded"));
-    preview("샴푸", 1, null).andExpect(sameAsExampleWithoutReasons("conditionRequired"));
-    preview("요가매트", 1, null).andExpect(sameAsExampleWithoutReasons("unmatched"));
+    preview("보조배터리", 3, null).andExpect(sameAsExample("quantityExceeded"));
+    preview("샴푸", 1, null).andExpect(sameAsExample("conditionRequired"));
+    preview("요가매트", 1, null).andExpect(sameAsExample("unmatched"));
   }
 
-  private static ResultMatcher sameAsExampleWithoutReasons(String name) {
-    String expected =
-        JsonPath.parse(example(200, name)).delete("$.carriage.*.reasons").jsonString();
-    return content().json(expected, JsonCompareMode.STRICT);
+  @Test
+  void 세_위치가_모두_금지된_품목은_위치_오류와_구분한다() throws Exception {
+    preview("부탄가스", 1, null)
+        .andExpect(jsonPath("$.carriage.CABIN.reasons[0].code").value("PROHIBITED"))
+        .andExpect(jsonPath("$.carriage.CHECKED.reasons[0].code").value("PROHIBITED"))
+        .andExpect(jsonPath("$.carriage.ON_BODY.reasons[0].code").value("PROHIBITED"));
+  }
+
+  private static ResultMatcher sameAsExample(String name) {
+    return content().json(example(200, name), JsonCompareMode.STRICT);
   }
 
   @Test

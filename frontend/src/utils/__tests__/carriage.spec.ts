@@ -34,7 +34,7 @@ function item(overrides: Partial<Item> = {}): Item {
 }
 
 function verdict(result: Result): Schemas['CarriageVerdict'] {
-  return { result, note: null, sourceUrl: null, effectiveDate: null }
+  return { result, note: null, sourceUrl: null, effectiveDate: null, reasons: [] }
 }
 
 function carriage(cabin: Result, checked: Result, onBody: Result): Schemas['CarriageByLocation'] {
@@ -255,6 +255,7 @@ describe('carriageNotice', () => {
     note,
     sourceUrl: note && 'https://example.com/rule',
     effectiveDate: note && '2026-12-12',
+    reasons: [],
   })
 
   it('규칙 문구가 있는 금지·조건부 허용·확인 필요는 상자로 문구와 기준일·출처를 준다', () => {

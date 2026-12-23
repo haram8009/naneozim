@@ -143,7 +143,7 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 | 다른 멤버의 짐 (덧붙임) | 멤버 | `progress`, `confirmed`, `baggage { noFlight, cabinAllowanceG, checkedAllowanceG }` | | | PRD 7-3, S18 |
 
 - **판정:** `ALLOWED` / `LIMITED` / `FORBIDDEN`(규칙), `NEEDS_REVIEW`(확인 필요), `NOT_REQUIRED`(검사 불필요). 항공편 없음이면 `carriage`는 `null`. 개수 제한이 있는 규칙은 같은 품목 수량 합계가 그 개수를 넘으면 `FORBIDDEN`, 넘지 않으면 `LIMITED`.
-- **위치별 사유 (AI·R, 명세만 있음):** 위치별 판정에 선택 필드 `reasons[]`를 더한다. 사유마다 `{ code, note, sourceUrl, effectiveDate, totalQuantity, maxQuantity }`이고 겹친 사유를 모두 준다. 서버는 #267 R05부터 보내고 그때 필수로 바꾼다. 그 전에는 `result`와 `note`로 보인다. `result`의 값과 뜻은 그대로다.
+- **위치별 사유 (AI·R):** 위치별 판정에 필수 배열 `reasons`를 보낸다. 사유마다 `{ code, note, sourceUrl, effectiveDate, totalQuantity, maxQuantity }`이고 겹친 사유를 모두 준다. 사유가 없으면 빈 배열이다. `LIMITED`의 조건은 기존 `note`에 있다.
   - `FORBIDDEN`: `PROHIBITED`(수량·조건과 관계없이 세 위치 모두 금지), `INVALID_LOCATION`(이 위치에서 금지. 두 위치가 함께 금지일 수 있다), `CONDITION_NOT_MET`(입력한 조건이 이 위치의 기준을 벗어남. S25부터), `QUANTITY_EXCEEDED`(수량 초과. 한도가 있는 규칙의 문구와 출처를 쓰고, `totalQuantity`·`maxQuantity`는 이 사유에만 있다. 합산 범위는 규칙이 정하고, 지금 규칙은 위치와 관계없이 같은 품목을 합친다. 금지된 위치도 그 범위에 들면 함께 적는다)
   - `NEEDS_REVIEW`: `CONDITION_REQUIRED`(필요한 정보 없음), `UNMATCHED`(사전에 없는 이름), `UNREVIEWED`(이 노선·위치를 검토하지 않음), `OUT_OF_SCOPE`(적용 범위 불명), `REVIEW_OVERDUE`(재검토 기한 지남). 금지와 겹치면 `result`는 `FORBIDDEN`이고 사유는 함께 준다
   - 걸린 사유가 없으면 빈 배열이다. `LIMITED`의 조건은 `note`에 있다
