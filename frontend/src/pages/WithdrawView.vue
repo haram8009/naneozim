@@ -2,7 +2,7 @@
 import { stopBetaEverywhere } from '@/utils/betaEvents'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
-import { ApiError, api, call } from '@/api/client'
+import { ApiError, api, call, isAnswerLost } from '@/api/client'
 import { Button } from '@/components/atoms/button'
 import Checkbox from '@/components/atoms/checkbox/Checkbox.vue'
 import PageHeader from '@/components/molecules/page-header/PageHeader.vue'
@@ -112,8 +112,7 @@ async function withdraw() {
       sending.value = false
       if (!(error instanceof ApiError)) throw error
       if (loggedOut) return goToLogin(route.fullPath)
-      // 0은 연결이 끊긴 것, 502 이상은 앱이 아니라 중간 서버의 답이다.
-      const lost = error.status === 0 || error.status >= 502
+      const lost = isAnswerLost(error)
       if (lost) lostAnswer = true
       else if (!lostAnswer) sent.value = false
       failure.value = lost ? '탈퇴하지 못했어요. 잠시 뒤 다시 시도해 주세요.' : error.message

@@ -7,6 +7,7 @@ import type { components } from '@/api/schema'
 import App from '@/App.vue'
 import { mockTripHome } from '@/mocks/handlers'
 import { server } from '@/mocks/server'
+import { deferred } from '@/__tests__/deferred'
 import { createAppRouter } from '@/router'
 import { goToLogin } from '@/router/goToLogin'
 
@@ -329,6 +330,85 @@ describe('방 나가기', () => {
     await flushPromises()
     expect(w.text()).toContain('여행방을 찾을 수 없어요.')
     await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('trips'))
+  })
+})
+
+describe('나가는 동안 다른 화면으로 떠남', () => {
+  /** 나가기를 누르고 응답 전에 `to`로 떠난 뒤 응답을 받는다. */
+  async function leaveThenGo(to: string, response: () => Response) {
+    const requested = deferred()
+    const respond = deferred()
+    const asked: string[] = []
+    server.use(
+      http.get('*/api/trips/:tripId', ({ params }) => {
+        asked.push(String(params.tripId))
+        const home = asMember()
+        home.trip.id = String(params.tripId)
+        return HttpResponse.json(home)
+      }),
+      http.post('*/api/trips/:tripId/me/leave', async () => {
+        requested.resolve()
+        await respond.promise
+        return response()
+      }),
+    )
+    const w = await open()
+    await button(w.get('main'), '방 나가기').trigger('click')
+    await button(dialog(w), '나가기').trigger('click')
+    await requested.promise
+    await router.push(to)
+    await flushPromises()
+    respond.resolve()
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    await flushPromises()
+    return { w, asked }
+  }
+  const left = () => new HttpResponse(null, { status: 204 })
+  const gone = () =>
+    HttpResponse.json(
+      { code: 'TRIP_NOT_FOUND', message: '여행방을 찾을 수 없어요.' },
+      { status: 404 },
+    )
+
+  it.each(['/trips/osakaTrip_42', '/trips/osakaTrip_42/menu/info', '/trips/new'])(
+    '%s에 있으면 나온 것만 알리고 그 화면에 머무른다',
+    async (to) => {
+      const { w } = await leaveThenGo(to, left)
+      expect(w.text()).toContain('도쿄 여행방에서 나왔어요.')
+      expect(router.currentRoute.value.fullPath).toBe(to)
+    },
+  )
+
+  it('나간 방의 다른 화면에 있으면 내 여행으로 간다', async () => {
+    await leaveThenGo('/trips/tokyoTrip_42/expenses', left)
+    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('trips'))
+  })
+
+  it('이미 나간 방이라 실패해도(404) 다른 방을 보고 있으면 문구만 띄운다', async () => {
+    const { w } = await leaveThenGo('/trips/osakaTrip_42', gone)
+    expect(w.text()).toContain('여행방을 찾을 수 없어요.')
+    expect(router.currentRoute.value.fullPath).toBe('/trips/osakaTrip_42')
+  })
+
+  it('다음 방장이 먼저 나가 실패해도(400) 떠난 화면에서 여행방을 다시 부르지 않는다', async () => {
+    const { w, asked } = await leaveThenGo('/trips', () =>
+      HttpResponse.json(
+        { code: 'INVALID_INPUT', message: '나가지 않은 다른 멤버를 골라 주세요.' },
+        { status: 400 },
+      ),
+    )
+    expect(w.text()).toContain('나가지 않은 다른 멤버를 골라 주세요.')
+    expect(asked).toEqual(['tokyoTrip_42'])
+  })
+
+  it('다른 방의 방 정보로 옮기면 화면이 막히지 않고 5초마다 다시 불러온다', async () => {
+    const { w, asked } = await leaveThenGo('/trips/osakaTrip_42/menu/info', left)
+    // jsdom은 inert를 몰라 꺼진 값도 속성 "false"로 남는다.
+    expect(w.findAll('[inert]:not([inert="false"])')).toHaveLength(0)
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    document.dispatchEvent(new Event('visibilitychange'))
+    await vi.advanceTimersByTimeAsync(100)
+    expect(asked.filter((id) => id === 'osakaTrip_42')).toHaveLength(2)
   })
 })
 

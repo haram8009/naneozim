@@ -23,6 +23,13 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * 앱의 답을 받지 못해 서버가 처리했는지 알 수 없는 오류. 0은 연결이 끊긴 것, 502 이상은 앱이 아니라 중간 서버의 답이다.
+ */
+export function isAnswerLost({ status }: ApiError): boolean {
+  return status === 0 || status >= 502
+}
+
 function readCookie(name: string): string | null {
   const entry = document.cookie.split('; ').find((part) => part.startsWith(`${name}=`))
   return entry ? decodeURIComponent(entry.slice(name.length + 1)) : null

@@ -3,6 +3,7 @@ import {
   withCopula,
   withDirection,
   withObjectParticle,
+  withQuotedObject,
   withReason,
   withSubjectParticle,
   withTopicParticle,
@@ -23,6 +24,23 @@ describe('withObjectParticle', () => {
     expect(withObjectParticle('USB-C 케이블')).toBe('USB-C 케이블을')
     expect(withObjectParticle('충전기 USB')).toBe('충전기 USB를')
     expect(withObjectParticle('HDMI 케이블 1m')).toBe('HDMI 케이블 1m을')
+  })
+})
+
+describe('withQuotedObject', () => {
+  it('이름을 따옴표로 묶고 이름의 받침에 맞춰 을/를을 붙인다', () => {
+    expect(withQuotedObject('전기포트')).toBe("'전기포트'를")
+    expect(withQuotedObject('여권')).toBe("'여권'을")
+    expect(withQuotedObject('충전기 1')).toBe("'충전기 1'을")
+    expect(withQuotedObject('USB')).toBe("'USB'를")
+  })
+
+  it('이모지와 괄호 속 덧붙임은 건너뛰고 앞말로 고른다', () => {
+    expect(withQuotedObject('여권🛂')).toBe("'여권🛂'을")
+    expect(withQuotedObject('선크림 ☀️')).toBe("'선크림 ☀️'을")
+    expect(withQuotedObject('충전기(검정)')).toBe("'충전기(검정)'를")
+    expect(withQuotedObject('여권(사본)')).toBe("'여권(사본)'을")
+    expect(withQuotedObject('🧴')).toBe("'🧴'를")
   })
 })
 

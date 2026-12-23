@@ -19,7 +19,7 @@ import { useCarriageDetail } from '@/composables/useCarriageDetail'
 import { useCarriageFix } from '@/composables/useCarriageFix'
 import { useItemFormCarriage } from '@/composables/useCarriagePreview'
 import { useConditionSheet } from '@/composables/useConditionSheet'
-import { useCreateItem, useNewItemForm } from '@/composables/useCreateItem'
+import { useCreateItem, useLeftItemCreate, useNewItemForm } from '@/composables/useCreateItem'
 import { useItemAnalysis } from '@/composables/useItemAnalysis'
 import { useMyItems } from '@/composables/useMyItems'
 import { useTripErrorHandler } from '@/composables/useTripErrorHandler'
@@ -143,24 +143,27 @@ const body = computed<CreateItemRequest>(() => {
 const valid = computed(() => isValidItemForm(form.value))
 
 const createItem = useCreateItem(tripId)
+const { isStill, notifyFailure } = useLeftItemCreate(tripId, 'my-item-create')
 // 보내는 동안 버튼을 잠그고, 답을 받지 못해 다시 누르면 같은 멱등키로 보낸다.
 async function create() {
   if (!valid.value || analyzing.value || sending.value) return
   const id = tripId.value
+  const sent = body.value
   const suggestItems = personal.value
   sending.value = true
   try {
-    const { findings } = await createItem(body.value)
+    const { findings } = await createItem(sent)
     recordAdded(id)
     if (typeof catalogItemId.value === 'number' && !caution.value)
       trackBeta({ name: 'match_saved', tripId: id })
-    if (tripId.value === id && route.name === 'my-item-create') {
+    if (isStill(id)) {
       if (hasNewFindings(findings))
         toast.show('저장하는 동안 반입 조건이 바뀌었어요. 내 짐에서 확인해 주세요.')
       await router.replace({ name: 'my-items', params: { tripId: id }, state: { suggestItems } })
     }
   } catch (error) {
-    if (!showBlock(error, form.value)) handleError(error)
+    if (!isStill(id)) notifyFailure(error, sent.name)
+    else if (!showBlock(error, form.value)) handleError(error)
   } finally {
     sending.value = false
   }
