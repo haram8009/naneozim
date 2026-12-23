@@ -94,6 +94,14 @@ export const NameInvalid: Story = {
   },
 }
 
+/** g 정수가 아닌 무게: 빨간 테두리와 이유. 합계는 보이지 않는다 */
+export const WeightInvalid: Story = {
+  args: {
+    modelValue: { ...personal, weightText: '1.5' },
+    categories: ['PERSONAL', 'REQUIRED'],
+  },
+}
+
 /** 넣을 수 없는 위치(1453:8293): 고를 수는 있고 흐린 글자로 나눠 보인다 */
 export const BlockedLocation: Story = {
   args: {
