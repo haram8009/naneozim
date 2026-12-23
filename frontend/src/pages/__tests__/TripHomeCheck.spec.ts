@@ -8,6 +8,7 @@ import App from '@/App.vue'
 import { createAppRouter } from '@/router'
 import { demo, mockMyItems, mockTripHome } from '@/mocks/handlers'
 import { server } from '@/mocks/server'
+import { configureBeta, setBetaConsent } from '@/utils/betaEvents'
 import { goToLogin } from '@/router/goToLogin'
 
 vi.mock('@/router/goToLogin', () => ({ goToLogin: vi.fn<(path: string) => void>() }))
@@ -18,6 +19,8 @@ type ItemConflictResponse = components['schemas']['ItemConflictResponse']
 
 let wrapper: VueWrapper | undefined
 afterEach(() => {
+  setBetaConsent(false)
+  configureBeta('')
   wrapper?.unmount()
   vi.useRealTimers()
 })
@@ -206,12 +209,106 @@ async function distribute() {
 }
 const dialog = () => wrapper!.get('[role="dialog"]').text()
 
+function collectEvents(allow = true, payloads: unknown[] = []) {
+  configureBeta('phc_fixture')
+  setBetaConsent(allow)
+  const events: string[] = []
+  server.use(
+    http.post('https://us.i.posthog.com/i/v0/e/', async ({ request }) => {
+      const body = (await request.json()) as { event: string; properties: object }
+      events.push(body.event)
+      payloads.push(body)
+      return new HttpResponse(null, { status: 204 })
+    }),
+  )
+  return events
+}
+
+it('동의가 늦게 복원되면 현재 실행 가능한 상태만 기록한다', async () => {
+  const events = collectEvents(false)
+  await distribute()
+  expect(events).toEqual([])
+  setBetaConsent(true)
+  await flushPromises()
+  expect(events).toEqual(['distribution_ready'])
+})
+
+it('폴링과 자동 배정을 제외하고 적용한 짐의 직접 재배정만 센다', async () => {
+  const original = structuredClone(demo)
+  try {
+    demo.trip.startDate = '2099-12-13'
+    const payloads: unknown[] = []
+    const events = collectEvents(true, payloads)
+    await distribute()
+    document.dispatchEvent(new Event('visibilitychange'))
+    await flushPromises()
+    await click('이대로 나누기')
+    await click('여행방으로 돌아가기')
+    expect(events).toEqual(['distribution_ready', 'distribution_preview', 'distribution_applied'])
+    await wrapper!.get('[aria-label="멀티탭 가져갈 사람 바꾸기, 지금 나"]').trigger('click')
+    await wrapper!
+      .get('[role="dialog"]')
+      .findAll('label')
+      .find((l) => l.text().includes('하람'))!
+      .get('input[type="radio"]')
+      .setValue(true)
+    await click('확인')
+    expect(events.slice(3)).toEqual(['reassigned'])
+    expect(payloads).toEqual(
+      events.map((event) => ({
+        api_key: 'phc_fixture',
+        event,
+        properties: {
+          distinct_id: expect.stringMatching(/^[a-f0-9-]{36}$/),
+          $ip: null,
+          $process_person_profile: false,
+        },
+      })),
+    )
+  } finally {
+    Object.assign(demo, original)
+  }
+})
+
+it.each([true, false])(
+  '거부하거나 응답 전에 철회하면 전송하지 않는다 (최초 동의 %s)',
+  async (allow) => {
+    const events = collectEvents(allow)
+    server.use(
+      http.post(path, () => {
+        if (allow) {
+          setBetaConsent(false)
+          setBetaConsent(true)
+        }
+        return HttpResponse.json({ previewId: 'ok', appliedItemIds: [1] })
+      }),
+    )
+    await distribute()
+    await click('이대로 나누기')
+    expect(events).toEqual(allow ? ['distribution_ready', 'distribution_preview'] : [])
+  },
+)
+
+it('시간 초과는 유효한 미리보기로 세지 않는다', async () => {
+  const events = collectEvents()
+  server.use(
+    http.post('*/api/trips/:tripId/distribution/preview', () =>
+      HttpResponse.json({ status: 'TIMEOUT', blockers: [], assignments: [], totals: [] }),
+    ),
+  )
+  await distribute()
+  expect(dialog()).toContain('계산 시간')
+  expect(events).toEqual(['distribution_ready'])
+})
+
 it('미확정 멤버와 무게가 없는 공용 짐을 안내한다', async () => {
+  const events = collectEvents()
   const home = mockTripHome('tokyoTrip_42')
   home.sharedItems[0]!.weightG = null
   server.use(http.get('*/api/trips/:tripId', () => HttpResponse.json(home)))
   await distribute()
   expect(dialog()).toContain('하람')
+  expect(events).toEqual([])
   expect(dialog()).toContain('멀티탭')
   expect(dialog()).not.toContain('이대로 나누기')
 })
@@ -232,6 +329,7 @@ it.each(['차단', '주의', '유지'])(
   '재시도 키를 유지하고 본인 결과만 보여 준다 (%s)',
   async (result) => {
     const keys: string[] = []
+    const events = collectEvents()
     const issue = { type: 'CARRIAGE_LIMITED', itemId: 3 }
     const me = {
       ...mockMyItems(),
@@ -251,7 +349,9 @@ it.each(['차단', '주의', '유지'])(
     await distribute()
     await click('이대로 나누기')
     expect(keys).toHaveLength(1)
+    expect(events).toEqual(['distribution_ready', 'distribution_preview'])
     await click('다시 적용')
+    expect(events.slice(2)).toEqual(['distribution_applied'])
     expect(keys[0]).toBeTruthy()
     expect(keys[1]).toBe(keys[0])
     const label = result === '차단' ? '보관 위치 선택' : '주의 사항 확인'

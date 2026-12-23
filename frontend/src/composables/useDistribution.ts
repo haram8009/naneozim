@@ -1,4 +1,5 @@
 import { computed, ref, watch, onScopeDispose, type Ref } from 'vue'
+import { betaConsent, trackBeta, distributionSession, recordApplication } from '@/utils/betaEvents'
 import { api, call, ApiError } from '@/api/client'
 import type { components } from '@/api/schema'
 import type { TripHome } from './useTripHome'
@@ -6,6 +7,17 @@ import { useTripErrorHandler } from './useTripErrorHandler'
 
 type Preview = components['schemas']['DistributionPreview']
 type Status = 'membersChanged' | 'expired' | 'applying' | 'blocked' | 'warning' | 'confirmed'
+function blockersFor({ members, sharedItems }: TripHome): Preview['blockers'] {
+  const blockers: Preview['blockers'] = []
+  const memberIds = members.filter((m) => !m.confirmed).map((m) => m.memberId)
+  const itemIds = sharedItems.filter((i) => i.weightG === null).map((i) => i.id)
+  if (memberIds.length) blockers.push({ code: 'NOT_ALL_CONFIRMED', memberIds })
+  if (itemIds.length) blockers.push({ code: 'WEIGHT_MISSING', itemIds })
+  if (!sharedItems.some((i) => i.assigneeMemberId === null))
+    blockers.push({ code: 'NOTHING_TO_ASSIGN' })
+  return blockers
+}
+
 export function useDistribution(home: Ref<TripHome | null>, reload: () => Promise<void>) {
   const handle = useTripErrorHandler()
   const title = ref('')
@@ -35,6 +47,16 @@ export function useDistribution(home: Ref<TripHome | null>, reload: () => Promis
   const membersOf = (h: TripHome) => h.members.map((m) => m.memberId).join()
   const inputs = (h: TripHome) =>
     JSON.stringify([h.members.map((m) => [m.confirmed, m.bagRemainingPercent]), h.sharedItems])
+  watch(
+    () =>
+      betaConsent.value && home.value && !blockersFor(home.value).length
+        ? home.value.trip.id
+        : undefined,
+    (id) => {
+      if (id) trackBeta({ name: 'distribution_ready' }, id)
+    },
+    { immediate: true },
+  )
   watch(home, (now, old) => {
     if (!old || !now || old.trip.id !== now.trip.id || old.me.memberId !== now.me.memberId)
       return reset()
@@ -44,15 +66,10 @@ export function useDistribution(home: Ref<TripHome | null>, reload: () => Promis
   })
   async function calculate() {
     if (!home.value) return
-    const { trip, members, sharedItems } = home.value
+    const { trip } = home.value
     reset('아직 나눌 수 없어요')
-    const blockers: Preview['blockers'] = []
-    const memberIds = members.filter((m) => !m.confirmed).map((m) => m.memberId)
-    const itemIds = sharedItems.filter((i) => i.weightG === null).map((i) => i.id)
-    if (memberIds.length) blockers.push({ code: 'NOT_ALL_CONFIRMED', memberIds })
-    if (itemIds.length) blockers.push({ code: 'WEIGHT_MISSING', itemIds })
-    if (!sharedItems.some((i) => i.assigneeMemberId === null))
-      blockers.push({ code: 'NOTHING_TO_ASSIGN' })
+    const blockers = blockersFor(home.value)
+    const current = distributionSession()
     const request = sequence
     try {
       if (!blockers.length) {
@@ -72,6 +89,14 @@ export function useDistribution(home: Ref<TripHome | null>, reload: () => Promis
         if (result.status === 'OPTIMAL' && result.expiresAt) {
           key = crypto.randomUUID()
           const remaining = Date.parse(result.expiresAt) - Date.now()
+          if (
+            current() &&
+            remaining > 0 &&
+            result.previewId &&
+            result.assignments.length &&
+            !blockers.length
+          )
+            trackBeta({ name: 'distribution_preview' }, result.previewId)
           timer = window.setTimeout(() => reset('', 'expired'), remaining)
         }
       }
@@ -99,8 +124,10 @@ export function useDistribution(home: Ref<TripHome | null>, reload: () => Promis
     try {
       const params = { path, header: { 'Idempotency-Key': key } }
       const body = { previewId: plan.previewId }
-      await call(api.POST('/trips/{tripId}/distribution/apply', { params, body }))
+      const current = distributionSession()
+      const receipt = await call(api.POST('/trips/{tripId}/distribution/apply', { params, body }))
       if (request !== sequence) return
+      if (current()) recordApplication(path.tripId, receipt.previewId, receipt.appliedItemIds)
       preview.value = undefined
       void reload()
       const me = await call(api.GET('/trips/{tripId}/me/items', { params: { path } }))

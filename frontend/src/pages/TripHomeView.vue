@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { trackBeta } from '@/utils/betaEvents'
+import { trackBeta, onReassignment } from '@/utils/betaEvents'
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { ApiError, api, call } from '@/api/client'
@@ -244,6 +244,7 @@ const RELOAD_ON: ReadonlySet<string> = new Set([
 async function assign(memberId: number | null) {
   const target = assigning.value
   if (!target) return
+  const reassigned = onReassignment(home.value?.trip, target.item, memberId)
   sending.value = true
   try {
     await call(
@@ -252,6 +253,7 @@ async function assign(memberId: number | null) {
         body: { assigneeMemberId: memberId, version: target.item.version },
       }),
     )
+    reassigned?.()
     if (memberId === home.value?.me.memberId) trackBeta({ name: 'self_assigned' })
   } catch (error) {
     // 그 밖의 오류도 시트를 닫는다. 토스트가 시트 아래에 깔리지 않게 한다.
