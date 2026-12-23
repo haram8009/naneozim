@@ -12,10 +12,15 @@ import { createAppRouter } from '@/router'
 import { betaConsent, configureBeta, initBeta, setBetaConsent, trackBeta } from '@/utils/betaEvents'
 
 type S = components['schemas']
+// 한 테스트가 여러 화면을 열어, 바쁜 컴퓨터에서는 기본 5초를 넘긴다.
+vi.setConfig({ testTimeout: 20000 })
 vi.mock('@/router/goToLogin', () => ({ goToLogin: vi.fn<(path: string) => void>() }))
 
 const ROOM = '/trips/tokyoTrip_42'
-const FAILED = { code: 'INTERNAL_ERROR', message: '비밀여권을 저장하지 못했어요.' } as const
+const FAILED = {
+  code: 'INTERNAL_ERROR',
+  message: '비밀여권을 저장하지 못했어요.',
+} satisfies S['ErrorResponse']
 let wrapper: VueWrapper | undefined
 let router: ReturnType<typeof createAppRouter>
 /** 나간 요청을 우리 API와 그 밖의 곳으로 나눠 모은다. */
@@ -54,7 +59,7 @@ async function go(path: string) {
 const button = (name: string) => wrapper!.findAll('button').find((b) => b.text() === name)
 async function press(name: string) {
   await vi.waitFor(() => {
-    expect(button(name), name).toBeDefined()
+    expect(button(name)).toBeDefined()
     expect(button(name)!.attributes('disabled')).toBeUndefined()
   })
   await button(name)!.trigger('click')
@@ -74,8 +79,12 @@ async function flip(label: string) {
   await toggle(label).trigger('click')
   await flushPromises()
 }
-const poll = async () => {
+/** 화면으로 돌아온 것처럼 다시 조회하고, 조회가 실제로 나갔는지 본다. */
+async function poll() {
+  const gets = () => api.filter((call) => call.startsWith('GET ')).length
+  const before = gets()
   document.dispatchEvent(new Event('visibilitychange'))
+  await vi.waitFor(() => expect(gets()).toBeGreaterThan(before))
   await flushPromises()
 }
 async function check(name: string) {
@@ -101,7 +110,7 @@ async function join() {
   await press('참여 완료')
 }
 /** 처음 한 번은 실패하고 그다음부터 기본 응답을 준다. */
-const failOnce = (method: 'post' | 'patch', path: string) =>
+const failOnce = (method: 'post' | 'patch' | 'put', path: string) =>
   server.use(
     http[method]('*/api' + path, () => HttpResponse.json(FAILED, { status: 500 }), { once: true }),
   )
@@ -153,25 +162,29 @@ it.each([
   expect(analyses()).toBe(ai ? 1 : 0)
 })
 
+/** 동의하고 한 건을 보낸 뒤 화면에서 그만둔다. */
+async function agreeThen(state: string, events: string[]) {
+  await go('/account')
+  await flip('이용 분석 참여 (선택)')
+  await go(ROOM + '/my-items')
+  await check('옷')
+  await vi.waitFor(() => expect(events).toEqual(['item_checked']))
+  await go(state === '탈퇴' ? '/account/withdraw' : '/account')
+  if (state === '철회') await flip('이용 분석 참여 (선택)')
+  if (state === '로그아웃') await press('로그아웃')
+  if (state === '탈퇴') {
+    await wrapper!.get('input[type="checkbox"]').setValue(true)
+    await press('탈퇴하기')
+  }
+  await vi.waitFor(() => expect(betaConsent.value).toBe(false))
+}
+
 it.each(['동의 전', '철회', '로그아웃', '탈퇴'])(
   '%s에는 우리 API만 부르고 분석 도구로는 보내지 않는다',
   async (state) => {
     const events = collectEvents(false)
-    if (state !== '동의 전') {
-      await go('/account')
-      await flip('이용 분석 참여 (선택)')
-      await go(ROOM + '/my-items')
-      await check('옷')
-      await vi.waitFor(() => expect(events).toEqual(['item_checked']))
-      await go(state === '탈퇴' ? '/account/withdraw' : '/account')
-      if (state === '철회') await flip('이용 분석 참여 (선택)')
-      if (state === '로그아웃') await press('로그아웃')
-      if (state === '탈퇴') {
-        await wrapper!.get('input[type="checkbox"]').setValue(true)
-        await press('탈퇴하기')
-      }
-      await vi.waitFor(() => expect(betaConsent.value).toBe(false))
-    }
+    if (state !== '동의 전') await agreeThen(state, events)
+    expect(betaConsent.value).toBe(false)
     api.length = outside.length = 0
     // 새로고침해도 지난 동의를 되살리지 않는다.
     server.use(http.get('*/beta-key.txt', () => HttpResponse.text('phc_fixture')))
@@ -240,6 +253,66 @@ it('실패한 요청은 세지 않고, 다시 보내 성공하면 폴링이 와�
   expect(events).toHaveLength(5)
 })
 
+it('직접 맡기·확정·허용량·초대·방 만들기도 실패하면 세지 않고 성공할 때 한 번 센다', async () => {
+  const events = collectEvents()
+  const expected: string[] = []
+  const once = async (name: string) => {
+    expected.push(name)
+    await vi.waitFor(() => expect(events).toEqual(expected))
+  }
+  const assignMe = async () => {
+    const label = '멀티탭 가져갈 사람 정하기'
+    await vi.waitFor(() => expect(wrapper!.find(`[aria-label^="${label}"]`).exists()).toBe(true))
+    await wrapper!.get(`[aria-label^="${label}"]`).trigger('click')
+    const me = wrapper!.findAll('[role="dialog"] label').find((l) => l.text().includes('시온'))!
+    await me.get('input').setValue(true)
+    await press('확인')
+  }
+  failOnce('post', '/trips/:tripId/items/:itemId/assignee')
+  await go(ROOM)
+  await assignMe()
+  await assignMe()
+  await once('self_assigned')
+  await press('초대')
+  await once('invite_share')
+
+  failOnce('post', '/trips/:tripId/me/confirmation')
+  await go(ROOM + '/my-items')
+  await press('목록 확정')
+  await press('목록 확정')
+  await poll()
+  await once('list_confirmed')
+
+  failOnce('put', '/trips/:tripId/me/baggage')
+  await go(ROOM + '/my-items/baggage')
+  await press('저장하기')
+  await press('저장하기')
+  await once('baggage_saved')
+
+  failOnce('post', '/trips')
+  await go('/trips/new')
+  const input = (label: string) => {
+    const found = wrapper!.findAll('label').find((l) => l.text().startsWith(label))!
+    return wrapper!.get(`[id="${found.attributes('for')}"]`)
+  }
+  await input('어디로 가나요?').setValue('비밀도시')
+  await wrapper!
+    .findAll('label')
+    .find((l) => l.text() === '국내')!
+    .get('input')
+    .setValue(true)
+  await wrapper!.get('button[aria-expanded]').trigger('click')
+  for (let i = 0; i < 2; i++) await wrapper!.get('button[aria-label$=", 오늘"]').trigger('click')
+  await input('여행방에서 쓸 내 이름').setValue('비밀이름')
+  await press('다음')
+  await once('suggestion_shown')
+  await press('선택한 짐으로 설정')
+  await press('선택한 짐으로 설정')
+  // 기본 짐만 저장해 suggestion_saved는 없다. 새 방의 홈에서 개인 짐 추천이 다시 보인다.
+  expected.push('trip_saved')
+  await once('suggestion_shown')
+})
+
 it('자동 조회와 추천 노출은 직접 선택·저장과 다른 사건이고 다시 저장해도 늘지 않는다', async () => {
   const events = collectEvents()
   const item = {
@@ -249,13 +322,15 @@ it('자동 조회와 추천 노출은 직접 선택·저장과 다른 사건이�
     weightG: 300,
     location: 'CABIN',
     tripCount: 3,
-  }
+  } satisfies S['ItemRecommendation']
   let calls = 0
   server.use(
     http.post('*/api/trips/:tripId/me/item-recommendations', () => {
       calls += 1
       if (calls === 2) return HttpResponse.json(FAILED, { status: 500 })
-      return HttpResponse.json({ items: calls === 1 ? [item] : [] })
+      return HttpResponse.json({
+        items: calls === 1 ? [item] : [],
+      } satisfies S['ItemRecommendationsResponse'])
     }),
   )
   await go('/trips')
@@ -289,7 +364,7 @@ it('오류가 섞인 여행에서도 정한 칸만 보내고 집계식이 기대
   await field('무엇을 가져가나요?').setValue('비밀소품')
   await press('저장하기')
   await press('저장하기')
-  await vi.waitFor(() => expect(events.at(-1)).toBe('item_edited'))
+  await vi.waitFor(() => expect(events[events.length - 1]).toBe('item_edited'))
   await go(ROOM + '/shared-items/4')
   await press('공용 짐 삭제')
   await press('지우기')
