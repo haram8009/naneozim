@@ -81,16 +81,31 @@ public class CarriageCheck {
       boolean restricted,
       Map<ItemLocation, Verdict> carriage) {}
 
-  /** 한 멤버의 짐마다 세 위치 판정(짐 ID → 위치 → 판정). items는 그 멤버의 짐 전부여야 개수 합계가 맞다. */
+  /** 세 위치 판정은 안내에 그대로 쓰고, 현재 위치에서 입력 조건을 충족한 짐은 확정 때 다시 묻지 않는다. */
+  record BagVerdicts(Map<Long, Map<ItemLocation, Verdict>> byItem, Set<Long> satisfied) {}
+
   @Transactional(readOnly = true)
-  public Map<Long, Map<ItemLocation, Verdict>> judge(long tripId, List<OwnItem> items) {
+  BagVerdicts judge(long tripId, List<OwnItem> items) {
     List<Packed> all = packed(items, Set.of());
-    List<Map<ItemLocation, Verdict>> verdicts = judge(all, all, rules(all, tripId));
+    Map<Long, RuleSet> found = rules(all, tripId);
+    List<Map<ItemLocation, Verdict>> verdicts = judge(all, all, found);
     Map<Long, Map<ItemLocation, Verdict>> result = new HashMap<>();
+    Set<Long> satisfied = new HashSet<>();
     for (int i = 0; i < items.size(); i++) {
-      result.put(items.get(i).item().getId(), verdicts.get(i));
+      long id = items.get(i).item().getId();
+      Map<ItemLocation, Verdict> byLocation = verdicts.get(i);
+      result.put(id, byLocation);
+      Packed item = all.get(i);
+      ItemLocation location = item.location();
+      if (location != null && byLocation.get(location).result() == CarriageResult.LIMITED) {
+        // 조건 누락·초과·별도 승인 필요는 LIMITED가 아니다. 이 위치에서 실제로 검사한 입력이 있어야 한다.
+        Rule rule = found.get(item.catalogId()).rules().get(location);
+        if (rule.conditions().stream().anyMatch(c -> c.appliesTo(item.conditions()))) {
+          satisfied.add(id);
+        }
+      }
     }
-    return result;
+    return new BagVerdicts(result, satisfied);
   }
 
   /**
@@ -292,7 +307,7 @@ public class CarriageCheck {
     if (asked.isEmpty() || noFlight(membership.requireMemberId(tripId, userId))) {
       return Map.of();
     }
-    Map<Long, Map<ItemLocation, Verdict>> verdicts = judge(tripId, mine);
+    Map<Long, Map<ItemLocation, Verdict>> verdicts = judge(tripId, mine).byItem();
     Map<Long, List<String>> result = new HashMap<>();
     for (OwnItem own : asked) {
       long id = own.item().getId();
