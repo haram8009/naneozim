@@ -46,15 +46,19 @@ function serve(textEnabled: boolean | null, ai = { on: true }) {
 function unavailable(
   status: components['schemas']['CatalogSuggestionStatus'],
   unavailableReason: components['schemas']['AiUnavailableReason'],
+  options: { once?: boolean } = {},
 ) {
   server.use(
-    http.post('*/api/trips/:tripId/catalog-suggestions', () =>
-      HttpResponse.json({
-        status,
-        candidates: [],
-        keepsDetail: false,
-        unavailableReason,
-      } satisfies components['schemas']['CatalogSuggestionResponse']),
+    http.post(
+      '*/api/trips/:tripId/catalog-suggestions',
+      () =>
+        HttpResponse.json({
+          status,
+          candidates: [],
+          keepsDetail: false,
+          unavailableReason,
+        } satisfies components['schemas']['CatalogSuggestionResponse']),
+      options,
     ),
   )
 }
@@ -74,6 +78,9 @@ async function search() {
 }
 
 const FIND = '비슷한 품목 찾기'
+const RETRY = '다시 시도'
+const FAILED = '분석하지 못했어요'
+const LIMIT = '오늘 분석 30회를 모두 사용했어요'
 const NOTICE = '짐 이름을 AI에 보낼까요?'
 const button = (w: VueWrapper, text: string) => w.findAll('button').find((b) => b.text() === text)
 const nameField = (w: VueWrapper) =>
@@ -173,13 +180,13 @@ describe('짐 이름 전송 안내', () => {
     },
   )
 
-  it('설정을 불러오지 못한 뒤 다시 눌러 꺼진 것을 알면 찾지 못했다는 말을 지운다', async () => {
+  it('설정을 불러오지 못한 뒤 다시 시도해 꺼진 것을 알면 실패했다는 말을 지운다', async () => {
     serve(null, { on: false })
     server.use(http.get('*/api/me/ai-preferences', () => HttpResponse.error(), { once: true }))
     const w = await search()
-    await vi.waitFor(() => expect(w.text()).toContain('지금은 품목을 찾을 수 없어요.'))
-    await button(w, FIND)!.trigger('click')
-    await vi.waitFor(() => expect(w.text()).not.toContain('지금은 품목을 찾을 수 없어요.'))
+    await vi.waitFor(() => expect(w.text()).toContain(FAILED))
+    await button(w, RETRY)!.trigger('click')
+    await vi.waitFor(() => expect(w.text()).not.toContain(FAILED))
     expect(w.text()).toContain('이름만으로는 반입 규칙을 확인할 수 없어요.')
     expect(button(w, FIND)).toBeUndefined()
   })
@@ -204,11 +211,11 @@ describe('짐 이름 전송 안내', () => {
     expect(names).toEqual([])
   })
 
-  it('선택을 불러오지 못하면 이름을 보내지 않고 지금은 찾을 수 없다고 알린다', async () => {
+  it('선택을 불러오지 못하면 이름을 보내지 않고 실패했다고 알린다', async () => {
     const { names } = serve(true)
     server.use(http.get('*/api/me/ai-preferences', () => HttpResponse.error()))
     const w = await search()
-    await vi.waitFor(() => expect(w.text()).toContain('지금은 품목을 찾을 수 없어요.'))
+    await vi.waitFor(() => expect(w.text()).toContain(FAILED))
     expect(names).toEqual([])
   })
 
@@ -231,26 +238,58 @@ describe('짐 이름 전송 안내', () => {
     expect(button(w, '추가')!.attributes('disabled')).toBeUndefined()
   })
 
-  it('하루 횟수를 다 썼으면 알리고 그대로 추가할 수 있다. 이름을 고치면 다시 찾을 수 있다', async () => {
+  it('하루 횟수를 다 썼으면 한도 시트를 연다. 닫으면 다시 시도에 포커스가 가고 그대로 추가할 수 있다', async () => {
     serve(true)
     unavailable('FAILED', 'DAILY_LIMIT')
     const w = await search()
-    await vi.waitFor(() => expect(w.text()).toContain('오늘 찾을 수 있는 횟수를 모두 썼어요.'))
-    expect(button(w, FIND)).toBeUndefined()
-    expect(document.activeElement?.textContent).toContain('오늘 찾을 수 있는 횟수')
+    await vi.waitFor(() => expect(title(w).exists()).toBe(true))
+    expect(title(w).text()).toBe(LIMIT)
+    expect(w.get('[role="dialog"]').text()).toContain('한국 시간 자정부터 다시 쓸 수 있어요.')
+    expect(w.get('main').attributes('inert')).toBeDefined()
+    await button(w, '닫기')!.trigger('click')
+    await vi.waitFor(() => expect(title(w).exists()).toBe(false))
+    expect(w.get('main').attributes('inert')).toBeUndefined()
+    await vi.waitFor(() => expect(document.activeElement).toBe(button(w, RETRY)!.element))
+    expect(nameField(w).element).toHaveProperty('value', '배터리')
     expect(button(w, '추가')!.attributes('disabled')).toBeUndefined()
+  })
+
+  it('한도 시트의 [직접 입력하기]는 시트를 닫고 무게 칸으로 간다', async () => {
+    serve(true)
+    unavailable('FAILED', 'DAILY_LIMIT')
+    const w = await search()
+    await vi.waitFor(() => expect(title(w).exists()).toBe(true))
+    await button(w, '직접 입력하기')!.trigger('click')
+    await vi.waitFor(() => expect(title(w).exists()).toBe(false))
+    await vi.waitFor(() =>
+      expect(document.activeElement).toBe(w.get('input[inputmode="decimal"]').element),
+    )
+  })
+
+  it('한도에 걸린 뒤 이름을 고치면 다시 찾을 수 있다', async () => {
+    serve(true)
+    unavailable('FAILED', 'DAILY_LIMIT')
+    const w = await search()
+    await vi.waitFor(() => expect(title(w).exists()).toBe(true))
+    await button(w, '닫기')!.trigger('click')
     await nameField(w).setValue('배터리팩')
     await vi.waitFor(() => expect(button(w, FIND)).toBeDefined())
+    expect(w.text()).not.toContain(FAILED)
   })
 
   it.each(['TIMEOUT', 'ERROR'] as const)(
-    '%s면 지금은 찾을 수 없다고 알리고 다시 찾게 한다',
+    '%s면 분석하지 못했다고 알리고, 다시 시도하면 후보를 보인다',
     async (reason) => {
-      serve(true)
-      unavailable('FAILED', reason)
+      const { names } = serve(true)
+      unavailable('FAILED', reason, { once: true })
       const w = await search()
-      await vi.waitFor(() => expect(w.text()).toContain('지금은 품목을 찾을 수 없어요.'))
-      expect(button(w, FIND)).toBeDefined()
+      await vi.waitFor(() => expect(w.text()).toContain(FAILED))
+      expect(title(w).exists()).toBe(false)
+      expect(button(w, FIND)).toBeUndefined()
+      await button(w, RETRY)!.trigger('click')
+      await vi.waitFor(() => expect(title(w).exists()).toBe(true))
+      expect(title(w).text()).toBe('어떤 배터리인가요?')
+      expect(names).toEqual(['배터리'])
     },
   )
 

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { startItemTimer, trackBeta } from '@/utils/betaEvents'
-import { computed, ref } from 'vue'
+import { computed, ref, useTemplateRef } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api, call } from '@/api/client'
 import type { components } from '@/api/schema'
@@ -40,6 +40,7 @@ const { estimated, notice, chosen, nameCheck, choose, catalogItemId, catalogOff 
 const visible = ref(false)
 /** 이름 확인 시트가 열린 동안 머리글과 본문을 막는다. */
 const checkingName = ref(false)
+const itemForm = useTemplateRef('item-form')
 const personal = computed(() => form.value.category === 'PERSONAL')
 const sending = ref(false)
 
@@ -91,7 +92,12 @@ async function create() {
     :inert="checkingName || undefined"
   />
   <main class="flex flex-col gap-6 px-5 pt-4 pb-safe-6" :inert="checkingName || undefined">
-    <ItemForm v-model="form" :categories="['PERSONAL', 'REQUIRED']" :weight-estimated="estimated">
+    <ItemForm
+      ref="item-form"
+      v-model="form"
+      :categories="['PERSONAL', 'REQUIRED']"
+      :weight-estimated="estimated"
+    >
       <template #name>
         <!-- 결과 문구가 처음 뜰 때도 낭독기가 읽도록 상태 자리는 늘 두고 안쪽만 바꾼다(CarriageNotice와 같다). -->
         <div role="status" class="not-empty:mt-3">
@@ -105,6 +111,7 @@ async function create() {
             :chosen="chosen"
             sheet-to="#name-check-sheet"
             @choose="choose"
+            @manual="itemForm?.focusWeight()"
           />
         </div>
       </template>

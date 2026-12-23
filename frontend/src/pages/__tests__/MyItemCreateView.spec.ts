@@ -572,10 +572,20 @@ describe('내 짐 추가 · 이름 확인', () => {
     expect(field(wrapper, '무엇을 챙기나요?').element.value).toBe('샤오미 배터리 20000mAh')
   })
 
-  it.each([
-    ['NONE', '비슷한 품목을 찾지 못했어요.'],
-    ['FAILED', '지금은 품목을 찾을 수 없어요.'],
-  ] as const)(
+  it('NT106 FAILED면 분석하지 못했다고 알리고 그대로 추가할 수 있다', async () => {
+    captureSuggest({ status: 'FAILED', candidates: [], keepsDetail: false })
+    const bodies = capturePost()
+    const { wrapper } = await open()
+    await unmatched(wrapper, '드론')
+    await press(wrapper, '비슷한 품목 찾기')
+    expect(dialog(wrapper).exists()).toBe(false)
+    expect(wrapper.text()).toContain('분석하지 못했어요')
+    await press(wrapper, '추가')
+    await vi.waitFor(() => expect(bodies).toHaveLength(1))
+    expect(bodies[0]).not.toHaveProperty('catalogItemId')
+  })
+
+  it.each([['NONE', '비슷한 품목을 찾지 못했어요.']] as const)(
     'NT106 %s면 "%s"를 보이고 그대로 두기로 확인 필요로 돌아간다',
     async (status, message) => {
       captureSuggest({ status, candidates: [], keepsDetail: false })

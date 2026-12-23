@@ -715,8 +715,13 @@ describe('내 짐 수정 · 예상 무게와 반입 안내', () => {
       expect(requests).toEqual([{ name: '드론', externalProcessing: true }])
       const noMatch = response.status === 'NONE'
       expect(wrapper.text().includes('비슷한 품목을 찾지 못했어요.')).toBe(noMatch)
-      expect(wrapper.text().includes('비슷한 품목 찾기')).toBe(noMatch)
       if (noMatch) await button(wrapper, '그대로 두기').trigger('click')
+      else {
+        // 그사이 거절했으면(DECLINED) 전송 안내를 다시 연다. 고르지 않고 닫는다.
+        const notice = await vi.waitFor(() => wrapper.get('[role="dialog"]'))
+        await notice.trigger('keydown', { key: 'Escape' })
+      }
+      expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
       expect(wrapper.text()).toContain('확인 필요')
       await button(wrapper, '저장').trigger('click')
       await flushPromises()

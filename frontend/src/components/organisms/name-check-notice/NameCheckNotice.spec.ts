@@ -60,22 +60,24 @@ describe('이름 확인 표시', () => {
     expect(w.findAll('button')).toHaveLength(0)
   })
 
-  it('하루 횟수를 다 썼으면 그렇게 알리고 찾기를 숨긴다', () => {
-    const w = notice({ state: 'limit' })
-    expect(w.text()).toContain('확인 필요')
-    expect(w.text()).toContain('오늘 찾을 수 있는 횟수를 모두 썼어요.')
-    expect(w.findAll('button')).toHaveLength(0)
-    expect(w.attributes('tabindex')).toBe('-1')
+  it('실패는 한 줄로 알리고 다시 시도하게 한다', async () => {
+    const w = notice({ state: 'failed' })
+    expect(w.text()).toContain('분석하지 못했어요')
+    expect(w.findAll('button').map((b) => b.text())).toEqual(['다시 시도'])
+    await button(w, '다시 시도')!.trigger('click')
+    expect(w.emitted('search')).toHaveLength(1)
   })
 
-  it('일시적인 실패는 후보 없음과 다르게 알리고 다시 찾게 한다', async () => {
-    const w = notice({ state: 'failed' })
-    expect(w.text()).toContain('지금은 품목을 찾을 수 없어요.')
-    expect(w.text()).not.toContain('비슷한 품목을 찾지 못했어요.')
-    await button(w, '비슷한 품목 찾기')!.trigger('click')
-    await button(w, '그대로 두기')!.trigger('click')
-    expect(w.emitted('search')).toHaveLength(1)
-    expect(w.emitted('keep')).toHaveLength(1)
+  it('다시 시도하는 동안 버튼을 잠근다', async () => {
+    const w = notice({ state: 'failed', busy: true })
+    expect(w.get('button').text()).toBe('찾는 중이에요')
+    expect(w.get('button').attributes('aria-disabled')).toBe('true')
+    await w.get('button').trigger('click')
+    expect(w.emitted('search')).toBeUndefined()
+  })
+
+  it('꺼져 있으면 실패 줄에도 다시 시도를 두지 않는다', () => {
+    expect(notice({ state: 'failed', searchable: false }).findAll('button')).toHaveLength(0)
   })
 
   it('상태 자리는 감싸는 폼이 늘 두므로 따로 만들지 않는다', () => {

@@ -45,6 +45,7 @@ const confirmingDelete = ref(false)
 /** 이름 확인 시트가 열린 동안에도 머리글과 본문을 막는다. */
 const checkingName = ref(false)
 const sheetOpen = computed(() => confirmingDelete.value || checkingName.value)
+const itemForm = useTemplateRef('item-form')
 const deleteButton = useTemplateRef('delete-button')
 const {
   estimatedG,
@@ -192,6 +193,7 @@ const deleteBody = computed(() =>
   />
   <main v-if="item" class="flex flex-col gap-6 px-5 pt-4 pb-safe-6" :inert="sheetOpen || undefined">
     <ItemForm
+      ref="item-form"
       v-model="form"
       :categories="[]"
       :weight-estimated="estimated"
@@ -214,6 +216,7 @@ const deleteBody = computed(() =>
             :chosen="chosen"
             sheet-to="#name-check-sheet"
             @choose="choose"
+            @manual="itemForm?.focusWeight()"
           />
         </div>
       </template>
