@@ -9,7 +9,14 @@ const meta = {
     components: { PhotoSheet },
     setup() {
       setActivePinia(createPinia())
-      return { ai: useAiPreferences() }
+      const ai = useAiPreferences()
+      ai.preferences.value = {
+        textEnabled: null,
+        photoAcknowledged: true,
+        noticeVersion: { text: 2, photo: 1 },
+        available: { text: true, photo: true },
+      }
+      return { ai }
     },
     template: '<PhotoSheet trip-id="tokyoTrip_42" :items="[]" :ai="ai"/>',
   }),
