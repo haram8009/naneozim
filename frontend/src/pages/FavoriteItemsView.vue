@@ -96,9 +96,7 @@ function replace(item: Favorite) {
   failed.value = false
 }
 const grams = computed(() => gramsFromInput(form.value.weightText))
-const valid = computed(
-  () => isValidItemForm(form.value) && (original.value?.weightG == null || grams.value !== null),
-)
+const valid = computed(() => isValidItemForm(form.value))
 
 async function save() {
   if (!valid.value || sending.value) return
