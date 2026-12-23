@@ -49,6 +49,24 @@ export function conditionSummary(fields: ConditionField[], conditions: ItemCondi
   return parts.join(' · ')
 }
 
+/** 입력 버튼의 글자('배터리 정보 입력'). 물을 조건이 없으면 null. */
+export function conditionButtonLabel(fields: ConditionField[], conditions: ItemConditions | null) {
+  const [first, ...rest] = conditionSteps(fields)
+  if (!first) return null
+  const title = rest.length > 0 ? '추가 정보' : CONDITION_TITLES[first]
+  return `${title} ${conditionSummary(fields, conditions) ? '수정' : '입력'}`
+}
+
+/** 규정 상세의 '필요 정보'에 쓰는 이름 */
+export const CONDITION_LABELS: Record<ConditionField, string> = {
+  BATTERY_WH: '정격 용량',
+  AEROSOL: '스프레이 여부',
+  CONTAINER_ML: '용기 표시 용량',
+  TOOL_TYPE: '공구 종류',
+  BLADE_LENGTH_CM: '날 길이',
+  TOOL_LENGTH_CM: '총길이',
+}
+
 /** 세 자리마다 넣은 쉼표만 뺀다. '3,7'처럼 소수점 대신 쓴 쉼표는 남겨 틀린 값으로 본다. */
 const plain = (text: string) =>
   /^\d{1,3}(,\d{3})+(\.\d+)?$/.test(text.trim()) ? text.trim().replace(/,/g, '') : text.trim()

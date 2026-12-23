@@ -69,8 +69,8 @@ public class ItemRecommendations {
           int saved =
               jdbc.sql(
                       """
-              insert into favorite_item(user_id,identity_key,catalog_item_id,name,quantity,weight_g,weight_estimated,location)
-              select ?,?,catalog_item_id,name,quantity,weight_g,weight_estimated,location
+              insert into favorite_item(user_id,identity_key,catalog_item_id,name,quantity,weight_g,weight_estimated,location,conditions)
+              select ?,?,catalog_item_id,name,quantity,weight_g,weight_estimated,location,conditions
               from item where id=? and version=? on conflict do nothing
               """)
                   .params(user, c.key, row.itemId(), c.version)

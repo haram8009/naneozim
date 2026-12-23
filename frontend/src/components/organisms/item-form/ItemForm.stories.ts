@@ -29,6 +29,15 @@ export const Personal: Story = {
   args: { modelValue: personal, categories: [] },
 }
 
+/** 합친 수량이 한도를 넘음 (Figma 1471:58860) */
+export const QuantityExceeded: Story = {
+  args: {
+    modelValue: { ...personal, quantity: 2 },
+    categories: [],
+    quantityHint: ['기존 1개 포함 총 3개 · 허용 2개', '수량을 1개 줄여 주세요'],
+  },
+}
+
 /** 내 짐 수정 · 필수: 이름 칸 아래 안내 */
 export const Required: Story = {
   args: {

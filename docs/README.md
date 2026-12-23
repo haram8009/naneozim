@@ -38,6 +38,7 @@
 | 정한 것 (프론트 개발 환경·빌드·CI) | [decisions/fe_log.md](decisions/fe_log.md) |
 | **아직 정하지 않은 것** | [decisions/open.md](decisions/open.md) |
 | 되돌리기 어려운 기술 결정 | [decisions/adr/](decisions/adr/) |
+| 자동 분배 엔진 비교와 측정 결과 | [ADR 0010](decisions/adr/0010-distribution-engine.md) |
 | 화면별 Figma 프레임·상태·표시와 동작 | [화면 설계 목록](design/figma-map.md) |
 | 12/18 화면 흐름과 빈 단계 | [design/flows.md](design/flows.md) |
 | 12/18 이후를 포함한 전체 사용자 흐름과 Figma 작업 목록 | [design/full-user-flows.md](design/full-user-flows.md) |

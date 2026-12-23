@@ -59,6 +59,10 @@ class ErasureScriptsTest {
     assertThat(count("member_baggage where member_id = ?", room.leaver())).isZero();
     assertThat(count("item_create_request where member_id = ?", room.leaver())).isZero();
     assertThat(count("item_create_request where member_id = ?", room.stayer())).isOne();
+    for (String table : DistributionFixture.tables(jdbc, List.of())) {
+      assertThat(count("%s where member_id = ?".formatted(table), room.leaver())).isZero();
+      assertThat(count("%s where member_id = ?".formatted(table), room.stayer())).isOne();
+    }
     if (RecommendationFixture.present(jdbc)) {
       assertThat(count("item_recommendation where member_id = ?", room.leaver())).isZero();
       assertThat(count("item_recommendation where member_id = ?", room.stayer())).isOne();
@@ -206,7 +210,8 @@ class ErasureScriptsTest {
                 where contype = 'f' and confrelid = 'member'::regclass
                 """,
                 String.class))
-        .containsExactlyInAnyOrderElementsOf(RecommendationFixture.tables(jdbc, MEMBER_TABLES));
+        .containsExactlyInAnyOrderElementsOf(
+            DistributionFixture.tables(jdbc, RecommendationFixture.tables(jdbc, MEMBER_TABLES)));
   }
 
   /** 두 멤버의 방. 하람은 나갔고 지출을 함께 나눴다. 다른 멤버는 남아 있다. */
@@ -232,6 +237,7 @@ class ErasureScriptsTest {
             tripId);
     for (long member : List.of(leaver, stayer)) {
       RecommendationFixture.insert(jdbc, member);
+      DistributionFixture.insert(jdbc, member);
       jdbc.update(
           "insert into item_create_request (member_id, user_id, idempotency_key, request_hash)"
               + " select id, user_id, gen_random_uuid(), repeat('0', 64) from member where id = ?",
