@@ -24,7 +24,7 @@ afterEach(() => {
 
 let router: ReturnType<typeof createAppRouter>
 
-async function open(path = '/trips/tokyoTrip_42/menu/members') {
+async function open(path = '/trips/tokyoTrip_42/menu/info') {
   router = createAppRouter(createMemoryHistory())
   wrapper = mount(App, { global: { plugins: [createPinia(), router] }, attachTo: document.body })
   await router.push(path)
@@ -113,7 +113,7 @@ function recordRemove(status = 204, error?: { code: ErrorCode; message: string }
   return sent
 }
 
-describe('멤버 관리', () => {
+describe('방 정보의 멤버 관리', () => {
   it('방장에게는 모든 멤버 줄을 누를 수 있게 보인다', async () => {
     const w = await open()
     expect(w.text()).toContain('멤버 4/6')
@@ -221,11 +221,16 @@ describe('멤버 관리', () => {
       const w = await open()
       await openMember(w, '하람')
       await dialogButton(w, '이름 고치기').trigger('click')
+      const live = dialog(w).get('[aria-live="polite"]')
+      expect(live.text()).toBe('')
       await typeName(w, '민지')
-      expect(dialog(w).text()).toContain('이미 쓰고 있는 이름이에요')
+      expect(live.text()).toBe('이미 쓰고 있는 이름이에요')
       expect(dialog(w).get('input').attributes('aria-invalid')).toBe('true')
       expect(dialogButton(w, '저장').attributes('disabled')).toBeDefined()
       expect(sent).toEqual([])
+
+      await typeName(w, '하람2')
+      expect(live.text()).toBe('')
     })
 
     it('비우거나 그대로면 저장을 누를 수 없다', async () => {
@@ -371,7 +376,7 @@ describe('멤버 관리', () => {
       await dialogButton(w, '내보내기').trigger('click')
       await dialogButton(w, '내보내기').trigger('click')
       await flushPromises()
-      expect(goToLogin).toHaveBeenCalledWith('/trips/tokyoTrip_42/menu/members')
+      expect(goToLogin).toHaveBeenCalledWith('/trips/tokyoTrip_42/menu/info')
     })
   })
 

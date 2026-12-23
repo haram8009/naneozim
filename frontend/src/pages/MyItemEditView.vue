@@ -8,6 +8,8 @@ import CarriageDetail from '@/components/organisms/carriage-detail/CarriageDetai
 import CarriageFixSheet from '@/components/organisms/carriage-fix-sheet/CarriageFixSheet.vue'
 import CarriageNotice from '@/components/organisms/carriage-notice/CarriageNotice.vue'
 import ConfirmSheet from '@/components/molecules/confirm-sheet/ConfirmSheet.vue'
+import ItemConditionField from '@/components/organisms/item-condition-field/ItemConditionField.vue'
+import ItemConditionSheet from '@/components/organisms/item-condition-sheet/ItemConditionSheet.vue'
 import ItemForm, { type ItemFormValue } from '@/components/organisms/item-form/ItemForm.vue'
 import ItemAnalysisStatus from '@/components/organisms/item-analysis-status/ItemAnalysisStatus.vue'
 import PageHeader from '@/components/molecules/page-header/PageHeader.vue'
@@ -16,6 +18,7 @@ import VisibilitySwitch from '@/components/organisms/visibility-switch/Visibilit
 import { useCarriageDetail } from '@/composables/useCarriageDetail'
 import { useCarriageFix } from '@/composables/useCarriageFix'
 import { useItemFormCarriage } from '@/composables/useCarriagePreview'
+import { useConditionSheet } from '@/composables/useConditionSheet'
 import { useItemAnalysis } from '@/composables/useItemAnalysis'
 import { useItemEditTarget } from '@/composables/useItemEditTarget'
 import { useMyItems } from '@/composables/useMyItems'
@@ -86,6 +89,7 @@ const {
   verified,
   matched,
   blockedLocations,
+  conditions,
 } = useItemFormCarriage(tripId, form, {
   excludeItemId: () => item.value?.id,
   fillEmpty: () => item.value?.weightG === null || item.value?.weightEstimated === true,
@@ -114,7 +118,12 @@ const {
   close: closeDetail,
 } = useCarriageDetail(tripId, () => notice.value !== null, noticeRef)
 const sheetOpen = computed(
-  () => confirmingDelete.value || checkingName.value || detailOpen.value || fix.value !== null,
+  () =>
+    confirmingDelete.value ||
+    checkingName.value ||
+    detailOpen.value ||
+    fix.value !== null ||
+    conditionSheet.value !== null,
 )
 
 // 시트가 닫히면 포커스를 짐 삭제 버튼으로 돌려준다.
@@ -127,6 +136,7 @@ function fill(next: Item) {
   // 충돌로 최신 값을 다시 채우면 고른 품목도 잊는다. 이름이 같으면 이름 칸 감시가 잊지 않는다(log 12/22 N05).
   choose(null, false)
   loadWeight(next)
+  conditions.restore(next)
   form.value = {
     name: next.name,
     quantity: next.quantity,
@@ -179,6 +189,7 @@ const changes = computed<Omit<UpdateItemRequest, 'version'>>(() => {
       visible.value !== (before.visible ?? false) && { visible: visible.value }),
     // 이름 확인에서 고른 품목. 서버가 이름으로 다시 찾지 않고 이 품목으로 정한다(log 12/22 N05).
     ...(catalogItemId.value !== undefined && { catalogItemId: catalogItemId.value }),
+    ...conditions.body.value,
   }
 })
 
@@ -218,6 +229,23 @@ async function save() {
   }
 }
 
+const saveButton = useTemplateRef('save-button')
+const { conditions: itemConditions, fields: conditionFields } = conditions
+const conditionStatus = computed(() => conditions.status(form.value.location))
+const {
+  sheet: conditionSheet,
+  checking,
+  ask,
+  edit: editConditions,
+  confirm: confirmConditions,
+  cancel: cancelConditions,
+} = useConditionSheet({
+  form,
+  conditions,
+  resume: () => submit(),
+  editButton: useTemplateRef('condition-field'),
+  saveButton,
+})
 const {
   fix,
   submit,
@@ -230,8 +258,9 @@ const {
   judged,
   myItems,
   saved: () => item.value,
+  ask,
   save,
-  opener: useTemplateRef('save-button'),
+  opener: saveButton,
 })
 /** 바꾼 것이 없으면 반입 문제를 묻지 않고 돌아간다. */
 const trySave = () => (Object.keys(changes.value).length === 0 ? save() : submit())
@@ -279,7 +308,7 @@ const deleteBody = computed(() =>
       :analyzing="analyzing"
       :name-invalid="failed"
       :blocked-locations="blockedLocations"
-      @name-done="finishName"
+      @name-done="!checkingName && catalogItemId === undefined && finishName()"
       :name-hint="
         required
           ? ['이름을 바꾸면 모두의 목록에서 바뀌어요.', '수량과 무게는 내 것만 바뀌어요.']
@@ -304,6 +333,7 @@ const deleteBody = computed(() =>
             :off="off"
             :weight-missing="weightMissing"
             :verified="verified"
+            catalog-to="#catalog-entry"
             sheet-to="#name-check-sheet"
             @run="run"
             @cancel="cancel"
@@ -319,18 +349,30 @@ const deleteBody = computed(() =>
           class="not-empty:mt-3"
           @detail="showDetail"
         />
+        <ItemConditionField
+          ref="condition-field"
+          :fields="conditionFields"
+          :conditions="itemConditions"
+          :status="conditionStatus"
+          @edit="editConditions"
+          @retry="conditions.check"
+        />
       </template>
     </ItemForm>
+    <div id="catalog-entry" class="empty:hidden" />
     <VisibilitySwitch v-if="personal" v-model="visible" />
     <div class="flex flex-col gap-3">
-      <Button ref="save-button" :disabled="!valid || analyzing || saving" @click="trySave">{{
-        failed ? '미확인으로 저장' : '저장'
-      }}</Button>
+      <Button
+        ref="save-button"
+        :disabled="!valid || analyzing || saving || checking"
+        @click="trySave"
+        >{{ failed ? '미확인으로 저장' : '저장' }}</Button
+      >
       <Button
         ref="delete-button"
         variant="ghost"
         size="md"
-        :disabled="saving"
+        :disabled="saving || checking"
         @click="confirmingDelete = true"
       >
         짐 삭제
@@ -341,11 +383,19 @@ const deleteBody = computed(() =>
     </div>
   </main>
   <div id="name-check-sheet" />
+  <ItemConditionSheet
+    v-if="conditionSheet"
+    :fields="conditionSheet.fields"
+    :quantity="form.quantity"
+    :initial="itemConditions"
+    @confirm="confirmConditions"
+    @cancel="cancelConditions"
+  />
   <CarriageFixSheet
     v-if="fix"
     :key="fix.kind"
     :fix="fix"
-    :busy="saving"
+    :busy="saving || checking"
     @later="later"
     @move="moveTo"
     @quantity="changeQuantity"
