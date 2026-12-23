@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useLoginHelp } from '@/composables/useLoginHelp'
+import LoginHelp from '@/components/organisms/login-help/LoginHelp.vue'
 import { trackBeta } from '@/utils/betaEvents'
 import {
   computed,
@@ -35,6 +37,7 @@ type ErrorCode = components['schemas']['ErrorCode']
  * '뒤로'는 내 여행에서 열었을 때만 그린다(log 12/22). 다른 곳에서 열면 돌아갈 화면이 없다. 빈 칸이 있으면 버튼을 잠근다.
  * 멱등키가 없는 만들기라 보내는 동안 버튼을 잠근다(log '여행방 만들기 중복 요청').
  */
+const guest = useLoginHelp()
 const route = useRoute()
 const router = useRouter()
 const handleError = useTripErrorHandler()
@@ -406,6 +409,7 @@ async function create(catalogItemIds: number[] | null) {
       <Button class="w-full" :disabled="!valid || choosingDates || sending" @click="next">
         다음
       </Button>
+      <LoginHelp v-if="guest" />
     </footer>
   </div>
 </template>
