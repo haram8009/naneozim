@@ -62,7 +62,7 @@ class CarriagePreviewApiTest {
     preview("보조배터리", 1, null)
         .andExpect(jsonPath("$.carriage.CHECKED.result").value("FORBIDDEN"))
         .andExpect(jsonPath("$.carriage.CHECKED.sourceUrl").isNotEmpty())
-        .andExpect(jsonPath("$.carriage.CHECKED.effectiveDate").value("2026-12-12"))
+        .andExpect(jsonPath("$.carriage.CHECKED.effectiveDate").value("2026-12-23"))
         .andExpect(jsonPath("$.carriage.CABIN.result").value("LIMITED"));
     preview("보조배터리", 3, null).andExpect(jsonPath("$.carriage.CABIN.result").value("FORBIDDEN"));
   }

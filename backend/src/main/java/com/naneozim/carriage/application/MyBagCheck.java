@@ -12,7 +12,7 @@ import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
+import java.util.Set;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -77,8 +77,8 @@ public class MyBagCheck {
     long me = membership.requireMemberId(tripId, userId);
     BaggageValues values = baggage.find(me).orElse(null);
     boolean noFlight = values != null && values.noFlight();
-    Map<Long, Map<ItemLocation, Verdict>> verdicts =
-        noFlight ? null : carriage.judge(tripId, items);
+    CarriageCheck.Assessment assessment = noFlight ? null : carriage.judge(tripId, items);
+    Map<Long, Map<ItemLocation, Verdict>> verdicts = noFlight ? null : assessment.verdicts();
     Bag bag = bag(values, weights.byMember(tripId).getOrDefault(me, new BagTotals(0, 0)));
     OffsetDateTime confirmedAt =
         jdbc.sql("select confirmed_at from member where id = :me")
@@ -86,7 +86,8 @@ public class MyBagCheck {
             .query((rs, i) -> rs.getObject(1, OffsetDateTime.class))
             .list()
             .getFirst();
-    List<Issue> blockers = blockers(items, values, verdicts);
+    List<Issue> blockers =
+        blockers(items, values, noFlight ? Set.of() : assessment.restrictedItems());
     List<Issue> warnings = warnings(items, verdicts, bag);
     return new Result(items, values, verdicts, bag, blockers, warnings, confirmedAt);
   }
@@ -113,7 +114,7 @@ public class MyBagCheck {
 
   /** 허용량 없음, 기내·위탁 짐의 무게 없음, 위험 품목의 위치 미선택(항공편 없음이면 제외)(api.md 막는 것). */
   private static List<Issue> blockers(
-      List<OwnItem> items, BaggageValues values, Map<Long, Map<ItemLocation, Verdict>> verdicts) {
+      List<OwnItem> items, BaggageValues values, Set<Long> restrictedItems) {
     List<Issue> result = new ArrayList<>();
     if (values == null) {
       result.add(new Issue(IssueType.BAGGAGE_MISSING, null));
@@ -124,7 +125,7 @@ public class MyBagCheck {
       if (inBag && v.weightG() == null) {
         result.add(new Issue(IssueType.WEIGHT_MISSING, o.item().getId()));
       }
-      if (v.location() == null && verdicts != null && restricted(verdicts.get(o.item().getId()))) {
+      if (v.location() == null && restrictedItems.contains(o.item().getId())) {
         result.add(new Issue(IssueType.LOCATION_REQUIRED, o.item().getId()));
       }
     }
@@ -155,10 +156,5 @@ public class MyBagCheck {
       result.add(new Issue(IssueType.OVERWEIGHT, null));
     }
     return result;
-  }
-
-  /** 반입 규칙이 있는 품목(위험 품목). 규칙에서 온 판정에만 출처가 있다. */
-  private static boolean restricted(Map<ItemLocation, Verdict> verdicts) {
-    return verdicts.values().stream().map(Verdict::sourceUrl).anyMatch(Objects::nonNull);
   }
 }

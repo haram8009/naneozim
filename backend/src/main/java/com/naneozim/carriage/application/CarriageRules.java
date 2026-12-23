@@ -48,7 +48,8 @@ class CarriageRules {
     RULED
   }
 
-  record RuleSet(Status status, boolean overdue, Map<ItemLocation, Rule> rules) {}
+  record RuleSet(
+      Status status, boolean overdue, boolean restricted, Map<ItemLocation, Rule> rules) {}
 
   // 검토표나 규칙이 없는 품목도 가져온다. 같은 위치는 노선을 지정한 규칙이 공통 규칙을 덮어쓴다.
   Map<Long, RuleSet> forCatalogItems(Collection<Long> catalogIds, Route route) {
@@ -58,7 +59,7 @@ class CarriageRules {
     }
     jdbc.sql(
             """
-        select c.id, coalesce(v.status, 'UNREVIEWED') as status,
+        select c.id, is_restricted_item(c.id) as restricted, coalesce(v.status, 'UNREVIEWED') as status,
                v.review_due_at < (current_timestamp at time zone 'Asia/Seoul')::date as overdue,
                r.location, r.verdict, r.max_quantity, r.volume_dependent, r.note,
                r.source_url, r.effective_date, r.scope, r.manual_check_required
@@ -74,10 +75,13 @@ class CarriageRules {
             rs -> {
               Status status = Status.valueOf(rs.getString("status"));
               boolean overdue = rs.getBoolean("overdue");
+              boolean restricted = rs.getBoolean("restricted");
               RuleSet set =
                   result.computeIfAbsent(
                       rs.getLong("id"),
-                      id -> new RuleSet(status, overdue, new EnumMap<>(ItemLocation.class)));
+                      id ->
+                          new RuleSet(
+                              status, overdue, restricted, new EnumMap<>(ItemLocation.class)));
               if (rs.getString("location") != null) {
                 ItemLocation location = ItemLocation.valueOf(rs.getString("location"));
                 set.rules()

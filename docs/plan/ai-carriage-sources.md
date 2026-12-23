@@ -71,3 +71,9 @@ AI·R 작업표 [R04](ai-packing-wbs.md) 산출물 · 앞 작업: [품목과 별
 | 보조배터리, 전자담배, 카메라·드론 배터리 | 2027-03-21 | 2026-04에 기준이 바뀌었고 국토부 기술기준 개정이 진행 중이다(S7) |
 | 나머지 | 2027-06-21 | 6개월마다 |
 | 미확인 항목 | R08 통합 검수 전 | 국토부 고시 원문이나 항공보안365 목록을 직접 읽고 정한다 |
+
+## 7. R07 반영 결과 (2026-12-23)
+
+- [인천공항 기내 반입 안내](https://www.airport.kr/ap_ko/906/subview.do)와 [제주항공 4월 20일 시행 공지](https://www.jejuair.net/ko/customerServiceCenter/noticeDetail.do?billboardNo=0000000704)를 다시 확인했다. 국내·국제선 보조배터리는 1인 2개까지이며 100Wh 초과 160Wh 이하는 항공사 승인, 160Wh 초과는 반입 금지다. 용량 입력 전에는 기내·몸에 지님에 제한 조건을 안내한다.
+- [항공보안365 객실 금지품목](https://www.avsec365.or.kr/avsc/airsforbid/categoryCabin.do)으로 드라이버와 렌치·스패너 기준을 구분하고 [휴대 안내](https://www.avsec365.or.kr/avsc/commonPage.do?cntNo=1050)로 라이터·전자담배 출처를 갱신했다.
+- [V23](../../backend/src/main/resources/db/migration/V23__review_carriage_rules.sql)은 샴푸·선크림·세면도구·스킨케어에 일반 액체 기준을 적용한다. 국내선 검사 제외와 국제선 위탁 허용은 일반 액체 기준이다. 손소독제와 근거가 부족한 기본 품목 16종은 미검토로 유지했다.

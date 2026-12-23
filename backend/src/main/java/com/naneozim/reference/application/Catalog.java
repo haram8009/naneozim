@@ -28,7 +28,7 @@ public class Catalog {
     return jdbc.sql(
             """
             select c.id, c.default_weight_g,
-              exists (select 1 from carriage_rule r where r.catalog_item_id = c.id), c.name
+              is_restricted_item(c.id), c.name
             from catalog_alias a
             join catalog_item c on c.id = a.catalog_item_id
             where a.alias = ?
@@ -46,7 +46,7 @@ public class Catalog {
     return jdbc.sql(
             """
             select c.id, c.default_weight_g,
-              exists (select 1 from carriage_rule r where r.catalog_item_id = c.id), c.name
+              is_restricted_item(c.id), c.name
             from catalog_item c
             where c.id = ?
             """)

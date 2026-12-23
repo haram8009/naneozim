@@ -37,6 +37,7 @@ import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
 // 목록 확정과 취소 (api.md 수하물·확정·반입 검사, S19). 모든 응답은 계약 검사가 openapi.yaml과 대조한다
@@ -302,6 +303,46 @@ class ConfirmationApiTest {
       release.countDown();
       pool.shutdownNow();
     }
+  }
+
+  @Test
+  @DisplayName("NT27·NT68·NT70 다른 노선에만 규칙이 있어도 기본 위치와 확정의 위치 필수 기준이 같다")
+  @Transactional
+  void 미리보기와_저장과_확정은_같은_품목으로_위치를_요구한다() throws Exception {
+    jdbc.update("update carriage_review set review_due_at = '2099-12-31'");
+    jdbc.update("update trip set route = 'DOMESTIC' where id = ?", trip);
+    mvc.perform(
+            get("/trips/{t}/me/carriage-preview", publicId(trip)).cookie(haram).param("name", "샴푸"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.restricted").value(true))
+        .andExpect(jsonPath("$.carriage.CABIN.result").value("NOT_REQUIRED"));
+    mvc.perform(
+            post("/trips/{t}/items", publicId(trip))
+                .cookie(haram)
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    """
+                {"category":"PERSONAL","name":"샴푸","weightG":200}
+                """))
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.location").isEmpty());
+    myItems()
+        .andExpect(jsonPath("$.items[0].carriage.CABIN.result").value("NOT_REQUIRED"))
+        .andExpect(jsonPath("$.confirmBlockers[0].type").value("BAGGAGE_MISSING"))
+        .andExpect(jsonPath("$.confirmBlockers[1].type").value("LOCATION_REQUIRED"));
+    baggage(
+        """
+        {"noFlight":false,"cabinAllowanceG":7000,"checkedAllowanceG":0}
+        """);
+    confirm()
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.latest[0].type").value("LOCATION_REQUIRED"));
+    baggage("{\"noFlight\":true}");
+    myItems()
+        .andExpect(jsonPath("$.items[0].carriage").isEmpty())
+        .andExpect(jsonPath("$.confirmBlockers").isEmpty());
+    confirm().andExpect(status().isOk());
   }
 
   private ResultActions confirm() throws Exception {

@@ -29,8 +29,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class PackingCalculator {
 
-  private static final String CAUTION =
-      "exists (select 1 from carriage_rule r where r.catalog_item_id = c.id)";
+  private static final String CAUTION = "is_restricted_item(c.id)";
 
   private final JdbcClient jdbc;
 

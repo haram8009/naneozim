@@ -151,6 +151,7 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
   - 판정의 `note`·`sourceUrl`·`effectiveDate`는 첫 번째 사유의 근거다. 사유가 없으면 그 위치 규칙의 근거다
   - `LIMITED`는 입력으로 확인할 수 없는 조건에만 쓴다. 입력으로 확인하는 조건은 S25부터 정보가 없으면 `CONDITION_REQUIRED`다
 - **막는 것:** `BAGGAGE_MISSING`, `WEIGHT_MISSING`(기내·위탁 짐), `LOCATION_REQUIRED`(위험 품목, 항공편 없음이면 제외).
+- `restricted`는 한 노선이라도 규칙이 있으면 참이다. 예를 들어 국내선 샴푸는 검토 기한 안에 `NOT_REQUIRED`지만 항공편이 있으면 위치를 골라야 한다.
 - **경고(확인할 짐 시트):** `CARRIAGE_FORBIDDEN`, `CARRIAGE_LIMITED`, `CARRIAGE_NEEDS_REVIEW`, `OVERWEIGHT`. `OVERWEIGHT`는 기내·위탁이 둘 다 넘어도 하나다.
 - **계산:** 기내 = 기내 짐 + (위탁 허용량이 0이면 가방 무게), 위탁 = 위탁 짐 + 가방 무게. 몸에 지닌 짐과 무게 없는 짐은 뺀다. 개수 제한은 분류와 관계없이 내 짐의 같은 품목(별칭 포함) 수량을 합친다. 가방 남은 정도는 S18 식대로, 계산할 수 없으면 `null`.
 - **보는 사람에 따라 빠지는 것:** 반입 판정, 경고, 무게 합계, 초과 무게, 가방 무게는 본인 응답에만 있다. 다른 멤버에게는 허용량과 `bagRemainingPercent`만.

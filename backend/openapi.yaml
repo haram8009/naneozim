@@ -521,28 +521,28 @@ paths:
                     carriage:
                       CABIN:
                         result: FORBIDDEN
-                        note: '1인 2개, 160Wh 이하. 기내에서 충전·사용 금지'
-                        sourceUrl: 'https://www.jejuair.net/ko/customerServiceCenter/noticeDetail.do?billboardNo=0000000704'
-                        effectiveDate: '2026-12-12'
+                        note: '1인 2개, 160Wh 이하. 100Wh 초과는 항공사 승인 필요. 기내 충전·사용 금지'
+                        sourceUrl: 'https://www.airport.kr/ap_ko/906/subview.do'
+                        effectiveDate: '2026-12-23'
                         reasons:
-                          - { code: QUANTITY_EXCEEDED, note: '1인 2개, 160Wh 이하. 기내에서 충전·사용 금지', sourceUrl: 'https://www.jejuair.net/ko/customerServiceCenter/noticeDetail.do?billboardNo=0000000704', effectiveDate: '2026-12-12', totalQuantity: 3, maxQuantity: 2 }
+                          - { code: QUANTITY_EXCEEDED, note: '1인 2개, 160Wh 이하. 100Wh 초과는 항공사 승인 필요. 기내 충전·사용 금지', sourceUrl: 'https://www.airport.kr/ap_ko/906/subview.do', effectiveDate: '2026-12-23', totalQuantity: 3, maxQuantity: 2 }
                       CHECKED:
                         result: FORBIDDEN
                         note: '위탁 수하물에 넣을 수 없어요'
-                        sourceUrl: 'https://www.jejuair.net/ko/customerServiceCenter/noticeDetail.do?billboardNo=0000000704'
-                        effectiveDate: '2026-12-12'
+                        sourceUrl: 'https://www.airport.kr/ap_ko/906/subview.do'
+                        effectiveDate: '2026-12-23'
                         reasons:
-                          - { code: INVALID_LOCATION, note: '위탁 수하물에 넣을 수 없어요', sourceUrl: 'https://www.jejuair.net/ko/customerServiceCenter/noticeDetail.do?billboardNo=0000000704', effectiveDate: '2026-12-12', totalQuantity: null, maxQuantity: null }
-                          - { code: QUANTITY_EXCEEDED, note: '1인 2개, 160Wh 이하. 기내에서 충전·사용 금지', sourceUrl: 'https://www.jejuair.net/ko/customerServiceCenter/noticeDetail.do?billboardNo=0000000704', effectiveDate: '2026-12-12', totalQuantity: 3, maxQuantity: 2 }
+                          - { code: INVALID_LOCATION, note: '위탁 수하물에 넣을 수 없어요', sourceUrl: 'https://www.airport.kr/ap_ko/906/subview.do', effectiveDate: '2026-12-23', totalQuantity: null, maxQuantity: null }
+                          - { code: QUANTITY_EXCEEDED, note: '1인 2개, 160Wh 이하. 100Wh 초과는 항공사 승인 필요. 기내 충전·사용 금지', sourceUrl: 'https://www.airport.kr/ap_ko/906/subview.do', effectiveDate: '2026-12-23', totalQuantity: 3, maxQuantity: 2 }
                       ON_BODY:
                         result: FORBIDDEN
-                        note: '1인 2개, 160Wh 이하. 기내에서 충전·사용 금지'
-                        sourceUrl: 'https://www.jejuair.net/ko/customerServiceCenter/noticeDetail.do?billboardNo=0000000704'
-                        effectiveDate: '2026-12-12'
+                        note: '1인 2개, 160Wh 이하. 100Wh 초과는 항공사 승인 필요. 기내 충전·사용 금지'
+                        sourceUrl: 'https://www.airport.kr/ap_ko/906/subview.do'
+                        effectiveDate: '2026-12-23'
                         reasons:
-                          - { code: QUANTITY_EXCEEDED, note: '1인 2개, 160Wh 이하. 기내에서 충전·사용 금지', sourceUrl: 'https://www.jejuair.net/ko/customerServiceCenter/noticeDetail.do?billboardNo=0000000704', effectiveDate: '2026-12-12', totalQuantity: 3, maxQuantity: 2 }
+                          - { code: QUANTITY_EXCEEDED, note: '1인 2개, 160Wh 이하. 100Wh 초과는 항공사 승인 필요. 기내 충전·사용 금지', sourceUrl: 'https://www.airport.kr/ap_ko/906/subview.do', effectiveDate: '2026-12-23', totalQuantity: 3, maxQuantity: 2 }
                 conditionRequired:
-                  summary: 샴푸 1개. 용량을 몰라 기내와 몸에 지님을 판정할 수 없다
+                  summary: 국제선 샴푸 1개. 용량을 몰라 기내와 몸에 지님을 판정할 수 없다
                   value:
                     catalogMatched: true
                     estimatedWeightG: 300
@@ -551,23 +551,23 @@ paths:
                       CABIN:
                         result: NEEDS_REVIEW
                         note: '용기마다 100ml 이하, 1L 지퍼백 1개'
-                        sourceUrl: 'https://www.airport.kr/ap_ko/1014/subview.do'
-                        effectiveDate: '2026-12-12'
+                        sourceUrl: 'https://www.airport.kr/ap_ko/906/subview.do'
+                        effectiveDate: '2026-12-23'
                         reasons:
-                          - { code: CONDITION_REQUIRED, note: '용기마다 100ml 이하, 1L 지퍼백 1개', sourceUrl: 'https://www.airport.kr/ap_ko/1014/subview.do', effectiveDate: '2026-12-12', totalQuantity: null, maxQuantity: null }
+                          - { code: CONDITION_REQUIRED, note: '용기마다 100ml 이하, 1L 지퍼백 1개', sourceUrl: 'https://www.airport.kr/ap_ko/906/subview.do', effectiveDate: '2026-12-23', totalQuantity: null, maxQuantity: null }
                       CHECKED:
                         result: ALLOWED
                         note: null
-                        sourceUrl: 'https://www.airport.kr/ap_ko/1014/subview.do'
-                        effectiveDate: '2026-12-12'
+                        sourceUrl: 'https://www.airport.kr/ap_ko/906/subview.do'
+                        effectiveDate: '2026-12-23'
                         reasons: []
                       ON_BODY:
                         result: NEEDS_REVIEW
                         note: '용기마다 100ml 이하, 1L 지퍼백 1개'
-                        sourceUrl: 'https://www.airport.kr/ap_ko/1014/subview.do'
-                        effectiveDate: '2026-12-12'
+                        sourceUrl: 'https://www.airport.kr/ap_ko/906/subview.do'
+                        effectiveDate: '2026-12-23'
                         reasons:
-                          - { code: CONDITION_REQUIRED, note: '용기마다 100ml 이하, 1L 지퍼백 1개', sourceUrl: 'https://www.airport.kr/ap_ko/1014/subview.do', effectiveDate: '2026-12-12', totalQuantity: null, maxQuantity: null }
+                          - { code: CONDITION_REQUIRED, note: '용기마다 100ml 이하, 1L 지퍼백 1개', sourceUrl: 'https://www.airport.kr/ap_ko/906/subview.do', effectiveDate: '2026-12-23', totalQuantity: null, maxQuantity: null }
                 unmatched:
                   summary: 품목 사전에 없는 이름
                   value:

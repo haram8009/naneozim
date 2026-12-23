@@ -28,7 +28,7 @@ class CarriageRulesTest {
 
   @Test
   @ReviewedCarriage
-  @DisplayName("NT26 보조배터리 위탁, 보조배터리 3개, 기내 공구는 규칙대로, 샴푸는 국내·국제 모두 기내 확인 필요")
+  @DisplayName("NT26 보조배터리 위탁과 수량, 기내 공구, 국제선 샴푸를 규칙대로 판정한다")
   void 예시_짐을_규칙대로_판정한다() {
     Map<ItemLocation, Verdict> battery = judge("보조배터리", Route.INTERNATIONAL, 1);
     assertThat(battery.get(ItemLocation.CHECKED).result()).isEqualTo(CarriageResult.FORBIDDEN);
@@ -38,12 +38,10 @@ class CarriageRulesTest {
         .isEqualTo(CarriageResult.FORBIDDEN);
     Verdict tool = judge("공구", Route.INTERNATIONAL, 1).get(ItemLocation.CABIN);
     assertThat(tool.result()).isEqualTo(CarriageResult.LIMITED);
-    assertThat(tool.note()).isEqualTo("총길이 10cm 이하만");
-    for (Route route : Route.values()) {
-      Map<ItemLocation, Verdict> shampoo = judge("샴푸", route, 1);
-      assertThat(shampoo.get(ItemLocation.CABIN).result()).isEqualTo(CarriageResult.NEEDS_REVIEW);
-      assertThat(shampoo.get(ItemLocation.CHECKED).result()).isEqualTo(CarriageResult.ALLOWED);
-    }
+    assertThat(tool.note()).contains("10cm");
+    var shampoo = judge("샴푸", Route.INTERNATIONAL, 1);
+    assertThat(shampoo.get(ItemLocation.CABIN).result()).isEqualTo(CarriageResult.NEEDS_REVIEW);
+    assertThat(shampoo.get(ItemLocation.CHECKED).result()).isEqualTo(CarriageResult.ALLOWED);
   }
 
   @Test
@@ -121,6 +119,7 @@ class CarriageRulesTest {
         new CarriageRules.RuleSet(
             CarriageRules.Status.RULED,
             false,
+            true,
             Map.of(limit.location(), limit, volume.location(), volume));
     var verdicts = CarriageRules.judge(1L, rules, 3);
     Verdict checked = verdicts.get(ItemLocation.CHECKED);
@@ -176,6 +175,25 @@ class CarriageRulesTest {
     assertThat(checked.reasons())
         .extracting(r -> r.code().name())
         .containsExactly("INVALID_LOCATION", "QUANTITY_EXCEEDED", "OUT_OF_SCOPE", "REVIEW_OVERDUE");
+  }
+
+  @Test
+  @Transactional
+  void 액체_규칙은_국제선에서만_적용하고_근거가_갈리는_손소독제는_확인을_요구한다() {
+    jdbc.update("update carriage_review set review_due_at = '2099-12-31'");
+    for (String name : List.of("샴푸", "선크림", "세면도구", "스킨케어")) {
+      assertThat(judge(name, Route.DOMESTIC, 1).values())
+          .allMatch(v -> v.result() == CarriageResult.NOT_REQUIRED && v.reasons().isEmpty());
+      assertThat(judge(name, Route.INTERNATIONAL, 1).get(ItemLocation.CABIN).reasons())
+          .extracting(r -> r.code().name())
+          .contains("CONDITION_REQUIRED");
+    }
+    for (Route route : Route.values()) {
+      assertThat(judge("손소독제", route, 1).values())
+          .allMatch(v -> v.result() == CarriageResult.NEEDS_REVIEW);
+      assertThat(judge("공구", route, 1).get(ItemLocation.CABIN).note())
+          .contains("드라이버", "6cm", "10cm");
+    }
   }
 
   private void assertReview(String name, Route route, String code) {

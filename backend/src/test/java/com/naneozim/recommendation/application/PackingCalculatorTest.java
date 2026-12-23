@@ -144,7 +144,7 @@ class PackingCalculatorTest {
     assertThat(lines)
         .filteredOn(SuggestedLine::carriageCaution)
         .extracting(SuggestedLine::name)
-        .containsExactlyInAnyOrder("손소독제", "부탄가스", "선크림", "보조배터리");
+        .containsExactlyInAnyOrder("세면도구", "스킨케어", "손소독제", "부탄가스", "선크림", "보조배터리");
   }
 
   @Test

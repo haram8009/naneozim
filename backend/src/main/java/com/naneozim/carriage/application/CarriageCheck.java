@@ -13,12 +13,12 @@ import com.naneozim.reference.application.CatalogMatch;
 import com.naneozim.trip.domain.Route;
 import com.naneozim.trip.domain.TripRepository;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
-import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
@@ -59,20 +59,26 @@ public class CarriageCheck {
       boolean restricted,
       Map<ItemLocation, Verdict> carriage) {}
 
-  /** 한 멤버의 짐마다 세 위치 판정(짐 ID → 위치 → 판정). items는 그 멤버의 짐 전부여야 개수 합계가 맞다. */
+  public record Assessment(
+      Map<Long, Map<ItemLocation, Verdict>> verdicts, Set<Long> restrictedItems) {}
+
+  /** 한 멤버의 짐마다 세 위치 판정과 위치 선택이 필요한 짐 ID. 수량은 그 멤버의 짐 전체로 계산한다. */
   @Transactional(readOnly = true)
-  public Map<Long, Map<ItemLocation, Verdict>> judge(long tripId, List<OwnItem> items) {
+  public Assessment judge(long tripId, List<OwnItem> items) {
     Map<Long, Long> totals = quantities(items, null);
     Map<Long, RuleSet> found = rules.forCatalogItems(totals.keySet(), route(tripId));
-    return items.stream()
-        .collect(
-            Collectors.toMap(
-                o -> o.item().getId(),
-                o -> {
-                  Long catalogId = o.item().getCatalogItemId();
-                  return CarriageRules.judge(
-                      catalogId, found.get(catalogId), totals.getOrDefault(catalogId, 0L));
-                }));
+    Map<Long, Map<ItemLocation, Verdict>> verdicts = new HashMap<>();
+    Set<Long> restrictedItems = new HashSet<>();
+    for (OwnItem own : items) {
+      long itemId = own.item().getId();
+      Long catalogId = own.item().getCatalogItemId();
+      RuleSet set = found.get(catalogId);
+      if (set != null && set.restricted()) {
+        restrictedItems.add(itemId);
+      }
+      verdicts.put(itemId, CarriageRules.judge(catalogId, set, totals.getOrDefault(catalogId, 0L)));
+    }
+    return new Assessment(verdicts, restrictedItems);
   }
 
   /**
