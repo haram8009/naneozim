@@ -177,7 +177,7 @@ erDiagram
 | user_id | bigint | NOT NULL, FK `app_user`. 계정을 지우면 함께 지운다 |
 | name | varchar(20) | NOT NULL, 앞뒤 공백을 지운 1~20자 |
 | catalog_item_id | bigint | FK `catalog_item`. 이름과 맞춘 품목이나 고른 품목. 없으면 NULL |
-| identity_key | text | NOT NULL, `(user_id, identity_key)` UNIQUE. 품목이 있으면 `C:<품목 ID>`, 없으면 `N:<정규화한 이름>` |
+| identity_key | text | NOT NULL, `(user_id, identity_key)` UNIQUE. 품목이 있으면 `c:<품목 ID>`, 없으면 `n:<정규화한 이름>` |
 | quantity | integer | NOT NULL, 1 이상 |
 | weight_g | integer | 0 이상(1개당). NULL이면 무게 미입력 |
 | weight_estimated | boolean | NOT NULL. 품목의 예상 무게로 채웠으면 true |
@@ -185,9 +185,9 @@ erDiagram
 | version | bigint | NOT NULL, 수정 충돌 검사 |
 | created_at, updated_at | timestamptz | NOT NULL |
 
-키는 저장할 때의 품목 사전으로 정한다. 품목이나 별칭을 더하는 마이그레이션은 그 이름의 `N:` 행을 새 품목으로 옮긴다(이미 `C:` 행이 있으면 그대로 둔다). 옮기지 않으면 같은 이름이 두 줄이 될 수 있다.
+키는 저장할 때의 품목 사전으로 정한다. 품목이나 별칭을 더하는 마이그레이션은 그 이름의 `n:` 행을 새 품목으로 옮긴다(이미 `c:` 행이 있으면 그대로 둔다). 옮기지 않으면 같은 이름이 두 줄이 될 수 있다.
 
-추천 제외(S27)와 조건 입력 값(S25)은 아직 없다. 제외는 같은 키(`identity_key`)를 쓰는 새 테이블로, 조건은 NULL을 허용하는 새 컬럼으로 더할 수 있다.
+표는 V22_2(S27)가 만들고 V24가 `version`과 시각을 더했다. 반복 추천의 저장(S27)과 직접 저장(S28)이 같은 표와 키를 쓴다. 추천 제외는 같은 키를 쓰는 `recommendation_exclusion`에 있다. 조건 입력 값(S25)은 아직 없고, NULL을 허용하는 새 컬럼으로 더할 수 있다.
 
 ### 짐 분류
 - `item.category`는 추가할 때 정한다. 수정 요청에서 분류가 다르면 거부하며 `item`과 멤버별 `required_item_state`를 그대로 둔다.
@@ -259,6 +259,7 @@ Spring Session JDBC의 기본 테이블(`spring_session`, `spring_session_attrib
 | 항공사 선택 (S18) | `airline` 테이블, `member_baggage.airline_id` |
 | 액체 용량 판정 (S10) | 짐에 `volume_ml`, `carriage_rule`에 용량 한도 |
 | 숙소 유형별 목록 (S5) | `trip.lodging_type` 채우기 |
+| 반복 추천 (S27) | `item_recommendation`은 멤버·품목마다 한 번 노출하고 같은 요청을 batch로 묶는다. `favorite_item`과 `recommendation_exclusion`은 계정·품목마다 유일하다. 세 표 모두 계정 삭제 시 함께 지운다. |
 | 개인 짐 등록 경로 (S27) | `item.registration_source`는 직접 입력 DIRECT, 여행지 추천 SUGGESTED, 기본 짐 직접 선택 DEFAULT_DIRECT, 자동 선택 DEFAULT_AUTO, 사진 신규 PHOTO, 저장 목록 FAVORITE를 구분한다. 기존 행은 NULL이다. |
 | 여행지 맞춤 초기 짐 (AI·T) | `member.initial_items_chosen_at`(처음 개인 짐을 고른 시각, 기존 멤버는 참여 시각으로 채움), `trip_recommendation`·`destination_profile`·`tag_item`([AI 짐 추천 설계](ai-packing.md#7-여행지-맞춤-초기-짐-추천) 7장) |
 | 이름 매칭 (AI·N) | `catalog_suggestion`: 이름별 후보 저장. 키는 (`name_key` 민감정보를 지우고 정규화한 이름, `catalog_version` 보낸 품목 목록(번호·표준명)의 지문, `prompt_version`), 값은 `catalog_item_ids BIGINT[]`(1~3개. 예전에 저장된 빈 배열은 읽지 않는다)와 `created_at`. 후보가 있는 결과만 저장하고, 품목을 더하거나 빼거나 이름을 바꾸거나 지시문이 바뀌면 키가 달라져 예전 행은 읽지 않는다 |

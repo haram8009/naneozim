@@ -4,7 +4,9 @@ import com.naneozim.common.error.ApiException;
 import com.naneozim.common.error.ErrorCode;
 import com.naneozim.reference.domain.CatalogNames;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -40,6 +42,55 @@ public class Catalog {
             (rs, i) ->
                 new CatalogMatch(rs.getLong(1), rs.getInt(2), rs.getBoolean(3), rs.getString(4)))
         .optional();
+  }
+
+  /** {@link #match}를 여러 이름에 한 번에 한다. 키는 정규화한 이름이고, 맞는 품목이 없는 이름은 담지 않는다. */
+  @Transactional(readOnly = true)
+  public Map<String, CatalogMatch> matchAll(Collection<String> names) {
+    Map<String, CatalogMatch> found = new HashMap<>();
+    if (names.isEmpty()) {
+      return found;
+    }
+    jdbc.sql(
+            """
+            select c.id, c.default_weight_g,
+              c.restricted, c.name, a.alias
+            from catalog_alias a
+            join catalog_item c on c.id = a.catalog_item_id
+            where a.alias in (:keys)
+            """)
+        .param("keys", names.stream().map(CatalogNames::normalize).distinct().toList())
+        .query(
+            rs -> {
+              found.put(
+                  rs.getString(5),
+                  new CatalogMatch(rs.getLong(1), rs.getInt(2), rs.getBoolean(3), rs.getString(4)));
+            });
+    return found;
+  }
+
+  /** {@link #byId}를 여러 번호에 한 번에 한다. 없는 번호는 담지 않는다. */
+  @Transactional(readOnly = true)
+  public Map<Long, CatalogMatch> byIds(Collection<Long> catalogItemIds) {
+    Map<Long, CatalogMatch> found = new HashMap<>();
+    if (catalogItemIds.isEmpty()) {
+      return found;
+    }
+    jdbc.sql(
+            """
+            select c.id, c.default_weight_g,
+              c.restricted, c.name
+            from catalog_item c
+            where c.id in (:ids)
+            """)
+        .param("ids", catalogItemIds.stream().distinct().toList())
+        .query(
+            rs -> {
+              found.put(
+                  rs.getLong(1),
+                  new CatalogMatch(rs.getLong(1), rs.getInt(2), rs.getBoolean(3), rs.getString(4)));
+            });
+    return found;
   }
 
   /** 번호로 찾은 품목. 이름 확인에서 고른 품목을 저장할 때 쓴다(openapi CreateItemRequest.catalogItemId). */

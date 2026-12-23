@@ -88,6 +88,7 @@ public class TripLeave {
   /** left_at만 고치고(그 사이 커밋된 확정·이름을 덮지 않는다) 맡은 공용 짐을 미정으로 돌린다. 잠금 순서 member → item. */
   private void depart(long tripId, long memberId) {
     members.markLeft(memberId, Instant.now());
+    members.dismissPendingRecommendations(memberId);
     shared.unassignAll(tripId, memberId);
   }
 

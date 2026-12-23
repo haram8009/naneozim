@@ -261,6 +261,11 @@ _Avoid_: 통과, 알 수 없음
 _English_: `CatalogSuggestion` (후보 `CatalogCandidate`, 이름별 결과 저장 `catalog_suggestion`, 표준명으로 바꾸면 수치가 사라지는지 `keepsDetail`)
 _Avoid_: 자동 매칭, AI 판정
 
+**짐 자동 분석**:
+적은 **짐** 이름을 **품목** 사전에서 먼저 찾고, 없으면 텍스트 전송을 허용한 계정에서만 AI가 후보와 예상 무게를 주는 것. 반입 판정은 AI가 하지 않는다([API 설계](docs/plan/api.md#짐-자동-분석-s24)).
+_English_: `ItemAnalysis` (이름 하나의 AI 결과 `ItemEstimate`, 무게의 출처 `WeightSource`)
+_Avoid_: AI 판정, 자동 등록
+
 **검사 불필요**:
 해당 **노선**의 **반입 규칙 검토**에서 검사 제외로 정했고 재검토 기한이 지나지 않은 **품목**의 상태. 아무 표시도 하지 않는다.
 _English_: `NOT_REQUIRED`

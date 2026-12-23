@@ -395,7 +395,7 @@ class FavoriteItemApiTest {
       assertThat(statuses.get(2)).isEqualTo(200);
       assertThat(
               jdbc.queryForObject(
-                  "select count(*) from favorite_item where user_id = ? and identity_key = 'N:수제엽서'",
+                  "select count(*) from favorite_item where user_id = ? and identity_key = 'n:수제엽서'",
                   Long.class,
                   userId))
           .isEqualTo(1);

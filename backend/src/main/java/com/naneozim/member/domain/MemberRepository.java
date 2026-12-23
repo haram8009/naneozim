@@ -64,6 +64,13 @@ public interface MemberRepository extends JpaRepository<Member, Long> {
   @Query("update Member m set m.leftAt = :leftAt where m.id = :memberId and m.leftAt is null")
   void markLeft(long memberId, Instant leftAt);
 
+  @Modifying
+  @Query(
+      value =
+          "update item_recommendation set action='DISMISS' where member_id=:memberId and action='SHOWN'",
+      nativeQuery = true)
+  void dismissPendingRecommendations(long memberId);
+
   /** 이름만 고친다. 엔티티로 쓰면 행 전체를 다시 써서 그 사이 커밋된 확정을 덮는다. */
   @Modifying
   @Query("update Member m set m.name = :name where m.id = :memberId")

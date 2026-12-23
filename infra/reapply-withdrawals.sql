@@ -41,6 +41,7 @@ where closed_at is null
   and id in (select trip_id from gone where active)
   and not exists (select 1 from member m where m.trip_id = t.id and m.left_at is null);
 
+-- 추천 이력, 저장 목록과 추천 제외는 app_user 삭제로 함께 지운다.
 delete from item where owner_member_id in (select member_id from gone);
 delete from required_item_state where member_id in (select member_id from gone);
 delete from member_baggage where member_id in (select member_id from gone);

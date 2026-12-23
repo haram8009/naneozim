@@ -256,7 +256,7 @@ class RetentionCleanupTest {
     // 저장한 짐이 있어도 계정 삭제가 막히지 않고 함께 지워진다(S28)
     jdbc.update(
         "insert into favorite_item (user_id, name, identity_key, quantity, weight_estimated)"
-            + " values (?, '정리 머그', 'N:정리머그', 1, false)",
+            + " values (?, '정리 머그', 'n:정리머그', 1, false)",
         gone);
     long inRoom = oldUser();
     room(inRoom, Duration.ofDays(1));
