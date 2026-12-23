@@ -15,6 +15,15 @@ const REASON_TEXT: Record<Exclude<Schemas['CarriageReasonCode'], 'QUANTITY_EXCEE
   REVIEW_OVERDUE: '규정을 다시 확인할 때가 지났어요. 내용이 바뀌었을 수 있어요.',
 }
 
+/** 넘은 것이 개수인지 용량 합계인지(S25)에 따라 단위를 바꾼다. */
+function exceededText(reason: Schemas['CarriageReason']) {
+  if (reason.totalMl !== undefined && reason.maxMl !== undefined) {
+    const [total, max] = [reason.totalMl, reason.maxMl].map((ml) => ml.toLocaleString('ko-KR'))
+    return `내 짐을 합치면 ${total} mL로, 허용 용량은 ${max} mL예요.`
+  }
+  return `내 짐을 합치면 ${reason.totalQuantity}개로, 허용 수량은 ${reason.maxQuantity}개예요.`
+}
+
 export interface CarriageReasonRow {
   key: string
   text: string
@@ -27,10 +36,7 @@ export function carriageReasonRows({ reasons, note }: Verdict): CarriageReasonRo
   if (reasons.length === 0) return note ? [{ key: 'note', text: note, note: null }] : []
   return reasons.map((reason) => ({
     key: reason.code,
-    text:
-      reason.code === 'QUANTITY_EXCEEDED'
-        ? `내 짐을 합치면 ${reason.totalQuantity}개로, 허용 수량은 ${reason.maxQuantity}개예요.`
-        : REASON_TEXT[reason.code],
+    text: reason.code === 'QUANTITY_EXCEEDED' ? exceededText(reason) : REASON_TEXT[reason.code],
     note: reason.note,
   }))
 }

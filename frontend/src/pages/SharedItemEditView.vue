@@ -7,9 +7,12 @@ import type { components } from '@/api/schema'
 import AssigneeField from '@/components/organisms/assignee-field/AssigneeField.vue'
 import ConfirmSheet from '@/components/molecules/confirm-sheet/ConfirmSheet.vue'
 import ExpenseAddSheet from '@/components/organisms/expense-add-sheet/ExpenseAddSheet.vue'
+import ItemConditionField from '@/components/organisms/item-condition-field/ItemConditionField.vue'
+import ItemConditionSheet from '@/components/organisms/item-condition-sheet/ItemConditionSheet.vue'
 import ItemForm, { type ItemFormValue } from '@/components/organisms/item-form/ItemForm.vue'
 import NeedsPurchaseField from '@/components/organisms/needs-purchase-field/NeedsPurchaseField.vue'
 import PageHeader from '@/components/molecules/page-header/PageHeader.vue'
+import { useConditionSheet } from '@/composables/useConditionSheet'
 import { useItemFormCarriage } from '@/composables/useCarriagePreview'
 import { useItemEditTarget } from '@/composables/useItemEditTarget'
 import { useTripHome, type TripHome } from '@/composables/useTripHome'
@@ -58,9 +61,21 @@ const form = ref<ItemFormValue>({
   location: null,
 })
 // 예상 무게는 내 짐 수정과 같은 규칙이다. 공용 짐에는 반입 안내를 두지 않는다(Figma 1122:7344).
-const { loadWeight, estimated } = useItemFormCarriage(tripId, form, {
+const { loadWeight, estimated, conditions } = useItemFormCarriage(tripId, form, {
   excludeItemId: () => item.value?.id,
   fillEmpty: () => item.value?.weightEstimated === true,
+})
+const { conditions: itemConditions, fields: conditionFields } = conditions
+const conditionStatus = computed(() => conditions.status(form.value.location))
+const {
+  sheet: conditionSheet,
+  edit: editConditions,
+  confirm: confirmConditions,
+  cancel: cancelConditions,
+} = useConditionSheet({
+  form,
+  conditions,
+  editButton: useTemplateRef('condition-field'),
 })
 const needsPurchase = ref(false)
 const assigneeId = ref<number | null>(null)
@@ -69,7 +84,9 @@ const saving = ref(false)
 const purchasing = ref<string | null>(null)
 const sendingPurchase = ref(false)
 /** 시트가 열려 있으면 뒤 화면을 inert로 막는다. */
-const sheetOpen = computed(() => confirmingDelete.value || purchasing.value !== null)
+const sheetOpen = computed(
+  () => confirmingDelete.value || purchasing.value !== null || conditionSheet.value !== null,
+)
 const deleting = ref(false)
 const confirmingDelete = ref(false)
 const deleteButton = useTemplateRef('delete-button')
@@ -135,6 +152,7 @@ watch(confirmingDelete, (open) => {
 function fill(next: Item) {
   item.value = next
   loadWeight(next)
+  conditions.restore(next)
   form.value = {
     name: next.name,
     quantity: next.quantity,
@@ -181,6 +199,7 @@ const changes = computed<Omit<UpdateItemRequest, 'version'>>(() => {
     ...(weightG !== null && weightG !== before.weightG && !estimated.value && { weightG }),
     ...(location !== before.location && location !== null && { location }),
     ...(assigneeId.value !== before.assigneeMemberId && { assigneeMemberId: assigneeId.value }),
+    ...conditions.body.value,
     ...(!before.purchaseExpense &&
       needsPurchase.value !== (before.needsPurchase ?? false) && {
         needsPurchase: needsPurchase.value,
@@ -242,6 +261,7 @@ function refill(next: Item) {
   if ('weightG' in edited) form.value.weightText = weightText
   if ('location' in edited) form.value.location = location
   if ('assigneeMemberId' in edited) assigneeId.value = chosen
+  if (edited.conditions) conditions.answer(edited.conditions)
 }
 
 /**
@@ -408,7 +428,18 @@ const deleteLockedId = useId()
 <template>
   <PageHeader title="공용 짐 수정" :back="list" :inert="sheetOpen" />
   <main v-if="item" class="flex flex-col gap-6 px-5 pt-4 pb-safe-6" :inert="sheetOpen">
-    <ItemForm v-model="form" :categories="[]" shared :weight-estimated="estimated" />
+    <ItemForm v-model="form" :categories="[]" shared :weight-estimated="estimated">
+      <template #location>
+        <ItemConditionField
+          ref="condition-field"
+          :fields="conditionFields"
+          :conditions="itemConditions"
+          :status="conditionStatus"
+          @edit="editConditions"
+          @retry="conditions.check"
+        />
+      </template>
+    </ItemForm>
     <NeedsPurchaseField
       ref="needs-purchase"
       v-model="needsPurchase"
@@ -446,6 +477,13 @@ const deleteLockedId = useId()
       </p>
     </div>
   </main>
+  <ItemConditionSheet
+    v-if="conditionSheet"
+    :fields="conditionSheet.fields"
+    :initial="itemConditions"
+    @confirm="confirmConditions"
+    @cancel="cancelConditions"
+  />
   <ExpenseAddSheet
     v-if="item && home && purchasing !== null"
     :members="home.members"
