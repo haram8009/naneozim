@@ -44,6 +44,7 @@ const { target, tripId, isCurrent } = useItemEditTarget()
 const { home } = useTripHome(tripId)
 /** 연 목록. 내 짐에서 열었으면 내 짐으로, 아니면 홈으로 돌아간다(log 12/10 '내 짐의 공용 짐 줄'). */
 const list = computed(() => ({
+  state: { reviewResult: !!router.options.history.state.reviewItem },
   name: route.query.from === 'my-items' ? 'my-items' : 'trip-home',
   params: { tripId: tripId.value },
 }))

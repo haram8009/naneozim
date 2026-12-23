@@ -148,6 +148,7 @@ export function bagGroupTitle(group: BagGroup) {
 
 /** 확인할 짐 시트의 한 줄. 이유는 빨강으로 보인다(log 12/06 '목록 확정 확인 시트'). */
 export interface ConfirmWarningRow {
+  entry?: Schemas['MyItem']
   key: string
   name: string
   reason: string

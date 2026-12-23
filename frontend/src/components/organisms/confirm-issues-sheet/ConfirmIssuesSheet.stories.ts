@@ -43,3 +43,6 @@ export const ManyRows: Story = {
 
 /** 확정하는 중: 버튼 잠김 */
 export const Busy: Story = { args: { ...Carriage.args, busy: true } }
+
+export const Unresolved: Story = { args: { ...Carriage.args, blocked: true, result: true } }
+export const Done: Story = { args: { rows: [], result: true } }

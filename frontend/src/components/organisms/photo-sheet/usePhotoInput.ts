@@ -17,7 +17,7 @@ export async function prepare(file: File) {
   return image
 }
 
-export function usePhotoInput(close: () => void, onSelect: () => void) {
+export function usePhotoInput(onCancel: () => void, onReady: () => void) {
   const controller = new AbortController()
   const { signal } = controller
   const preview = ref('')
@@ -44,14 +44,14 @@ export function usePhotoInput(close: () => void, onSelect: () => void) {
     const input = event.target as HTMLInputElement
     const file = input.files?.[0]
     input.value = ''
-    if (!file) return close()
+    if (!file) return onCancel()
     clear()
-    onSelect()
     error.value = ''
     busy.value = '사진을 준비하고 있어요.'
     try {
       const photo = await prepare(file)
       if (signal.aborted) return
+      onReady()
       image = photo
       preview.value = URL.createObjectURL(photo)
     } catch {

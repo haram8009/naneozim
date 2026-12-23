@@ -103,7 +103,11 @@ function fill(next: Item) {
 function backToList(message?: string) {
   if (!isCurrent()) return
   if (message) toast.show(message)
-  return router.replace({ name: 'my-items', params: { tripId: tripId.value } })
+  return router.replace({
+    state: { reviewResult: !!router.options.history.state.reviewItem },
+    name: 'my-items',
+    params: { tripId: tripId.value },
+  })
 }
 
 // 처음 한 번만 채운다. 새로고침(S8)이 붙어도 고치던 칸을 덮지 않는다(ADR 0005).

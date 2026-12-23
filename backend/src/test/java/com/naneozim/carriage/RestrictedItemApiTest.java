@@ -63,12 +63,14 @@ class RestrictedItemApiTest {
 
   @ParameterizedTest
   @ValueSource(strings = {"세면도구", "치약", "고데기"})
-  void 규칙만_있는_품목은_위탁에_들어가고_위치를_묻지_않는다(String name) throws Exception {
+  void 규칙만_있는_품목도_기본_위탁에서_미정으로_바꾸면_확정을_막는다(String name) throws Exception {
     baggage(FLIGHT.formatted(15000));
     add(name).andExpect(jsonPath("$.location").value("CHECKED"));
     jdbc.update("update item set location = null where trip_id = ?", trip);
 
-    myItems().andExpect(jsonPath("$.confirmBlockers").isEmpty());
+    myItems()
+        .andExpect(
+            jsonPath("$.confirmBlockers[*].type").value(Matchers.contains("LOCATION_REQUIRED")));
     preview(name).andExpect(jsonPath("$.restricted").value(false));
   }
 
@@ -109,12 +111,13 @@ class RestrictedItemApiTest {
 
   @ParameterizedTest
   @ValueSource(booleans = {true, false})
-  void 사전에_없는_짐은_위치가_비어도_위치를_묻지_않는다(boolean noFlight) throws Exception {
+  void 사전에_없는_짐도_탑승자만_위치를_지정한다(boolean noFlight) throws Exception {
     baggage(noFlight ? "{\"noFlight\":true}" : FLIGHT.formatted(15000));
     add("요가매트");
     jdbc.update("update item set location = null where trip_id = ?", trip);
 
-    myItems().andExpect(jsonPath("$.confirmBlockers").isEmpty());
+    if (noFlight) myItems().andExpect(jsonPath("$.confirmBlockers").isEmpty());
+    else myItems().andExpect(jsonPath("$.confirmBlockers[0].type").value("LOCATION_REQUIRED"));
   }
 
   @Test
