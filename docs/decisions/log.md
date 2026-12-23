@@ -565,6 +565,7 @@ naneozim에서 정한 것을 날짜순으로 모은 곳이다. **제품·화면 
 | 이름 매칭의 빈 답 (#485) | 후보가 없다는 답(`NONE`)은 `catalog_suggestion`에 저장하지 않는다. 다시 찾으면 모델을 다시 부르고 분당 5회에 넣는다. 이미 저장된 빈 행은 읽지 않고, 후보가 나오면 그 행을 바꾼다. 이유: 답이 실행마다 흔들려 맞는 품목이 있는 이름도 한 번 비면 다음 사람 모두에게 후보가 나오지 않았다. 한 번 더 부르는 비용은 약 $0.0004다 | [api.md](../plan/api.md#이름-매칭-ain-1218-이후), [data-model](../plan/data-model.md), [설계 5장](../plan/ai-packing.md#5-낯선-이름을-품목에-맞추는-흐름), NT107, GitHub #485 |
 | AI 전송 설정 (S23) | 계정별 텍스트와 사진을 각각 미선택·거절·허용으로 저장한다. 전송 범위가 바뀐 항목만 다시 묻고 사진 전송은 매번 확인한다. | [API](../plan/api.md), [데이터 모델](../plan/data-model.md), [S23](../plan/smart-packing/architecture.md), [OpenAPI](../../backend/openapi.yaml) |
 | 실제·모의 여행 추천 분리 (#337·#448·#454) | 실제 여행만 반복 등록 횟수에 포함한다. 모의 방에서는 반복·종료 추천 및 해당 노출·완료 이력을 만들지 않는다. | [명세](../product/smart-packing/spec.md) · [검증](../product/smart-packing/acceptance-map.md) |
+| 품목 사전 검색 (S24, #439) | `GET /catalog/items?q=`는 정규화한 이름·별칭 어디에든 검색어가 들어 있으면 찾는다. 정확히 같음 → 앞부분이 같음 → 들어 있음 순서, 같은 단계는 표준명 가나다순으로 최대 10개이고 한 품목은 한 번만 준다. 별칭으로 찾은 이유를 화면에 보이도록 맞은 별칭(`matchedAlias`)도 준다. 별칭이 표준명보다 앞선 단계로 맞을 때만 주고, 여럿이면 가나다순 첫 번째 하나다. 짐 이름을 품목과 자동으로 맞추는 것은 지금처럼 정확히 같을 때만이다 | [OpenAPI](../../backend/openapi.yaml) `searchCatalogItems`, [api.md](../plan/api.md#품목-사전-검색-s24), [S24 설계](../plan/smart-packing/architecture.md), GitHub #439 |
 
 ## 기술 결정 (ADR)
 
