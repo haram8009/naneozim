@@ -20,3 +20,11 @@ CREATE TRIGGER feedback_erasing_is_final
     BEFORE UPDATE OF sync_status ON feedback
     FOR EACH ROW WHEN (OLD.sync_status = 'ERASING' AND NEW.sync_status IS DISTINCT FROM 'ERASING')
     EXECUTE FUNCTION prevent_feedback_reapproval();
+
+-- 삭제 후 같은 제출이 원문을 되살리지 않도록 최초 응답에 필요한 값만 남긴다.
+CREATE TABLE erased_feedback_key (
+    user_id BIGINT NOT NULL REFERENCES app_user(id) ON DELETE CASCADE,
+    key_hash BYTEA NOT NULL,
+    feedback_id BIGINT NOT NULL,
+    PRIMARY KEY (user_id, key_hash)
+);

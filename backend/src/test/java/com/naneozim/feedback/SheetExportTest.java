@@ -3,6 +3,8 @@ package com.naneozim.feedback;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.naneozim.feedback.application.FeedbackService;
+import com.naneozim.feedback.application.NewFeedback;
 import com.naneozim.feedback.application.SheetExport;
 import com.naneozim.feedback.application.SheetExport.Entry;
 import com.naneozim.support.IntegrationTest;
@@ -13,6 +15,7 @@ import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -30,6 +33,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 @IntegrationTest
 class SheetExportTest {
   @Autowired JdbcTemplate jdbc;
+  @Autowired FeedbackService feedback;
   @Autowired TransactionTemplate tx;
   long user;
   long id;
@@ -193,6 +197,31 @@ class SheetExportTest {
     }
     assertThat(status()).isEqualTo("ERASING");
     assertThat(export.exportApproved()).isZero();
+  }
+
+  @Test
+  void 삭제_커밋_뒤_같은_키의_재요청은_원문을_복원하지_않고_처음_ID만_돌려준다() throws Exception {
+    UUID key =
+        jdbc.queryForObject("select idempotency_key from feedback where id=?", UUID.class, id);
+    erase(user, "stop", false, false);
+    erase(user, "erase", true, false);
+    var input = new NewFeedback("BUG", "사진 인식 원문과 개인 품목명", "token", "secret");
+    assertThat(feedback.receive(user, key, input))
+        .isEqualTo(new FeedbackService.Received(id, false));
+    assertThat(
+            jdbc.queryForObject("select count(*) from feedback where user_id=?", Long.class, user))
+        .isZero();
+    long other = new TripFixtures(jdbc).user(350_000_002L);
+    try {
+      assertThat(feedback.receive(other, key, input).created()).isTrue();
+    } finally {
+      jdbc.update("delete from app_user where id=?", other);
+    }
+    jdbc.update("delete from app_user where id=?", user);
+    assertThat(
+            jdbc.queryForObject(
+                "select count(*) from erased_feedback_key where user_id=?", Long.class, user))
+        .isZero();
   }
 
   static class FakeSheet implements SheetExport.Sheet {

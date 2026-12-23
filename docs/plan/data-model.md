@@ -239,6 +239,10 @@ erDiagram
 | approved_summary | varchar(1000) | `PENDING`·`ERASING`이면 NULL, `APPROVED`·`SENT`이면 비식별 요약 필수. 공백뿐인 값, 수식 접두사, 원문 그대로는 거부 |
 | created_at | timestamptz | NOT NULL |
 
+### `erased_feedback_key`
+
+개별 삭제 때 계정 ID `user_id`(bigint, app_user FK, ON DELETE CASCADE)와 계정 ID·멱등키를 함께 해시한 `key_hash`(bytea)를 복합 PK로 두고 최초 응답의 `feedback_id`(bigint)만 남긴다. 삭제한 의견을 참조하는 FK는 두지 않는다. 의견 보관 기한에 운영자가 함께 정리한다.
+
 ### `feedback_daily_report`
 
 한국 시간으로 일일 보고를 마친 접수일 `day_kst`(date, PK)만 저장한다. 의견·계정 ID와 건수는 저장하지 않는다.

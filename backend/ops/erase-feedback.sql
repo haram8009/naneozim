@@ -34,6 +34,9 @@ BEGIN
     IF NOT finished THEN
       RAISE EXCEPTION '외부 쓰기 종료 확인 필요';
     END IF;
+    INSERT INTO erased_feedback_key (user_id, key_hash, feedback_id)
+      SELECT user_id, sha256(int8send(user_id) || uuid_send(idempotency_key)), id
+      FROM feedback WHERE id = target;
     DELETE FROM feedback WHERE id = target;
   ELSE
     RAISE EXCEPTION '단계는 stop 또는 erase만 허용한다';
