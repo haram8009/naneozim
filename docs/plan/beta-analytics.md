@@ -56,7 +56,7 @@ WHERE id = :id AND sync_status = 'PENDING';
 
 Feedback 탭의 첫 행은 제목이고, 의견 ID에 1을 더한 행에 ID와 요약을 쓴다. 검증 예시가 든 탭은 전송에 쓰지 않는다. 행을 삽입·정렬·삭제하지 않고 필터 보기로 조회한다. ID나 요약이 다르면 전송을 멈추고 운영자가 대조한다.
 
-내부 작업 `GoogleFeedbackExport.exportApproved`는 시트 ID와 단기 OAuth 액세스 토큰을 받아 한 차례 전송한다. 서버를 시작해도 자동 실행하지 않는다. 운영·검증 대상 분리와 삭제 검증 전에는 실제 데이터로 실행하지 않는다.
+내부 작업 `GoogleFeedbackExport.exportApproved`는 시트 ID와 단기 OAuth 액세스 토큰을 받아 한 차례 전송한다. 서버를 시작해도 자동 실행하지 않는다. 환경별로 허용한 `SHEETS_ID`가 비었거나 요청한 ID와 다르면 DB를 읽기 전에 거절한다. 운영·검증 대상 분리와 삭제 검증 전에는 실제 데이터로 실행하지 않는다.
 
 - [읽기](https://developers.google.com/workspace/sheets/api/reference/rest/v4/spreadsheets.values/batchGet)에서 #351의 A1:I1 제목과 대상 행을 함께 대조한다. 운영자가 입력한 다른 열만 남은 행도 빈 행으로 취급하지 않는다.
 - [쓰기](https://developers.google.com/workspace/sheets/api/reference/rest/v4/spreadsheets.values/batchUpdate)는 A열의 의견 ID와 D열의 검토 요약만 `RAW`로 함께 보낸다. 시트 ID와 갱신된 셀 수가 일치하지 않으면 다음 실행에서 다시 읽는다. 대상 행까지 미리 확보하고 전송 중에는 열을 옮기거나 대상 행을 편집하지 않는다.

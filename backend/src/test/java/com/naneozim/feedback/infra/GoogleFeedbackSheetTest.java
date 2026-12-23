@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.*;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.*;
 
-import com.naneozim.feedback.application.SheetExport;
 import com.naneozim.support.IntegrationTest;
 import com.naneozim.support.TripFixtures;
 import org.junit.jupiter.api.AfterEach;
@@ -31,9 +30,8 @@ class GoogleFeedbackSheetTest {
       """;
   @Autowired JdbcTemplate jdbc;
   @Autowired TransactionTemplate tx;
-  @Autowired GoogleFeedbackExport job;
   MockRestServiceServer server;
-  SheetExport export;
+  GoogleFeedbackExport job;
   long user;
   long id;
   long row;
@@ -42,9 +40,7 @@ class GoogleFeedbackSheetTest {
   void setUp() {
     var builder = RestClient.builder();
     server = MockRestServiceServer.bindTo(builder).build();
-    export =
-        new SheetExport(
-            jdbc, tx, new GoogleFeedbackSheet("test-id", "test-token", builder.build()));
+    job = new GoogleFeedbackExport(jdbc, tx, "test-id", builder.build());
     user = new TripFixtures(jdbc).user(350_000_002L);
     id =
         jdbc.queryForObject(
@@ -91,6 +87,16 @@ class GoogleFeedbackSheetTest {
                 MediaType.APPLICATION_JSON));
   }
 
+  @ParameterizedTest
+  @ValueSource(strings = {"", "test-id"})
+  void 허용한_시트가_없거나_다르면_의견을_조회하기_전에_거절한다(String allowed) {
+    var db = org.mockito.Mockito.mock(JdbcTemplate.class);
+    var disabled = new GoogleFeedbackExport(db, tx, allowed);
+    assertThatThrownBy(() -> disabled.exportApproved("production-id", "test-token"))
+        .isInstanceOf(IllegalArgumentException.class);
+    org.mockito.Mockito.verifyNoInteractions(db);
+  }
+
   @Test
   void 전송_작업은_시트_ID가_주소이면_호출하지_않는다() {
     assertThatThrownBy(() -> job.exportApproved("https://invalid.example", "test-token"))
@@ -121,14 +127,14 @@ class GoogleFeedbackSheetTest {
             {"spreadsheetId":"test-id","totalUpdatedCells":2}
             """,
                 MediaType.APPLICATION_JSON));
-    assertThat(export.exportApproved()).isOne();
+    assertThat(job.exportApproved("test-id", "test-token")).isOne();
     assertThat(status()).isEqualTo("SENT");
   }
 
   @Test
   void 같은_ID와_요약이_이미_있으면_운영자_열을_유지하고_다시_쓰지_않는다() {
     read(HEADER, ",\"values\":[[\"" + id + "\",\"\",\"BUG\",\"목록 표시 지연\",\"P0\"]]");
-    assertThat(export.exportApproved()).isOne();
+    assertThat(job.exportApproved("test-id", "test-token")).isOne();
     assertThat(status()).isEqualTo("SENT");
   }
 
@@ -177,7 +183,7 @@ class GoogleFeedbackSheetTest {
   }
 
   void rejected() {
-    assertThatThrownBy(export::exportApproved)
+    assertThatThrownBy(() -> job.exportApproved("test-id", "test-token"))
         .isInstanceOf(IllegalStateException.class)
         .hasNoCause()
         .hasMessageNotContaining("secret")
