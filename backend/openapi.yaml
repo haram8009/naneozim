@@ -534,7 +534,7 @@ paths:
         - name: q
           in: query
           required: true
-          description: 검색어. 앞뒤 공백을 지운 뒤 1~20자여야 한다(짐 이름과 같다)
+          description: 검색어. 앞뒤 공백을 지운 뒤 1~20자여야 한다(짐 이름과 같다). NUL 문자는 받지 않는다
           schema: { type: string, minLength: 1 }
       responses:
         '200':

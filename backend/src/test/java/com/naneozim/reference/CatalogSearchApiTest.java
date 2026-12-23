@@ -138,6 +138,12 @@ class CatalogSearchApiTest {
   }
 
   @Test
+  void 이모지도_짐_이름처럼_한_글자로_센다() throws Exception {
+    search("🧳".repeat(20)).andExpect(status().isOk()).andExpect(jsonPath("$.items", hasSize(0)));
+    search("🧳".repeat(21)).andExpect(status().isBadRequest());
+  }
+
+  @Test
   void 로그인하지_않으면_401이다() throws Exception {
     mvc.perform(get("/catalog/items").param("q", "선크림"))
         .andExpect(status().isUnauthorized())

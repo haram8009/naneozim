@@ -240,7 +240,7 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 
 | 메서드·경로 | 누가 | 요청 → 응답 | 오류 | 동시성 | 근거 |
 |---|---|---|---|---|---|
-| `GET /catalog/items?q=` | 로그인(여행 참여와 관계없음) | → `{ items: [{ catalogItemId, name, unitWeightG, matchedAlias }] }`. 정규화한 표준명·별칭에 `q`가 들어 있는 품목을 최대 10개. 없으면 빈 배열 | 400 `INVALID_INPUT`(`q`가 없거나 앞뒤 공백을 지운 1~20자 밖), 401 | | S24 |
+| `GET /catalog/items?q=` | 로그인(여행 참여와 관계없음) | → `{ items: [{ catalogItemId, name, unitWeightG, matchedAlias }] }`. 정규화한 표준명·별칭에 `q`가 들어 있는 품목을 최대 10개. 없으면 빈 배열 | 400 `INVALID_INPUT`(`q`가 없거나 앞뒤 공백을 지운 1~20자 밖이거나 NUL 문자가 있음), 401 | | S24 |
 
 - **순서:** 정확히 같음 → 앞부분이 같음 → 들어 있음. 같은 단계는 표준명 가나다순이고, 품목의 단계는 표준명과 별칭 중 가장 앞선 것이다.
 - **`matchedAlias`:** 별칭이 표준명보다 앞선 단계로 맞을 때 그 별칭(여럿이면 가나다순 첫 번째), 아니면 `null`. `catalog_alias`에 저장된 모양(공백 없이, 영문 소문자)이다.

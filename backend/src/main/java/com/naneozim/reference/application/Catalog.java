@@ -64,8 +64,10 @@ public class Catalog {
   @Transactional(readOnly = true)
   public List<CatalogHit> search(String query) {
     String key = CatalogNames.normalize(query);
+    String stripped = query.strip();
+    int length = stripped.codePointCount(0, stripped.length()); // 짐 이름과 같은 방법
     // PostgreSQL은 NUL이 든 문자열을 받지 않는다
-    if (key.isEmpty() || query.strip().length() > MAX_QUERY_LENGTH || key.indexOf('\0') >= 0) {
+    if (key.isEmpty() || length > MAX_QUERY_LENGTH || key.indexOf('\0') >= 0) {
       throw ApiException.of(ErrorCode.INVALID_INPUT);
     }
     return jdbc.sql(
