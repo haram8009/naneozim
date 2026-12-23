@@ -52,9 +52,10 @@ docker run -d --network "$name" --name "$name-edge" --add-host backend:127.0.0.1
 docker run -d --network "$name" --name "$name-front" --add-host backend:127.0.0.1 -p 127.0.0.1::80 \
   -v "$work/nginx.conf:/etc/nginx/nginx.conf:ro" -v "$PWD/frontend/nginx.conf:/etc/nginx/conf.d/default.conf:ro" \
   -v "$PWD/frontend/nginx/invite-og.js:/etc/nginx/njs/invite-og.js:ro" nginx:1.29-alpine >/dev/null
+# 검증 주소(#333)도 인증서를 받으러 나가지 않게 HTTP로 바꾼다
 docker run -d --network "$name" --name "$name-caddy" -p 127.0.0.1::80 \
   -v "$PWD/infra/host/caddy/Caddyfile:/src:ro" caddy:2.6.2 \
-  sh -c "sed 's/^naneozim.duckdns.org/:80/' /src > /tmp/Caddyfile && exec caddy run --adapter caddyfile --config /tmp/Caddyfile" >/dev/null
+  sh -c "sed -e 's/^naneozim.duckdns.org/:80/' -e 's/^naneozim-stage/http:\/\/&/' /src > /tmp/Caddyfile && exec caddy run --adapter caddyfile --config /tmp/Caddyfile" >/dev/null
 request() {
   local url path
   url="http://$(docker port "$1" 80 | head -1)" || { docker logs "$1" >&2; fail "$1 did not start"; }
@@ -73,5 +74,9 @@ done
 # 장애를 찾을 정보는 남는다
 grep -q 'GET /api/invites/\*\*\*/join" 502' "$work/edge.log" || fail 'access log lost the path or status'
 grep -q 'GET /api/auth/kakao/callback" 502' "$work/edge.log" || fail 'callback path missing'
+# 검증 주소는 8001로만, 나머지는 운영 8000으로 간다
+curl -s -m 3 -o /dev/null -H 'Host: naneozim-stage.duckdns.org' "http://$(docker port "$name-caddy" 80 | head -1)/"
+docker logs "$name-caddy" > "$work/stage.log" 2>&1
+[[ $(grep -c '127.0.0.1:8001' "$work/stage.log") -eq 1 ]] && ! grep -q '127.0.0.1:8001' "$work/caddy.log" || fail 'staging host routing'
 grep -q 'connection refused' "$work/caddy.log" || fail 'caddy error reason missing'
 echo 'log retention ok'
