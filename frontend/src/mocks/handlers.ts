@@ -141,7 +141,10 @@ export function resetMockState() {
   aiPreferences = mockAiPreferences
 }
 
-export const mockMe = { lastTripId: null } satisfies components['schemas']['MeResponse']
+export const mockMe = {
+  lastTripId: null,
+  email: null,
+} satisfies components['schemas']['MeResponse']
 
 /** 내 여행(Figma 1394:7190의 예시, 2026-12-22 기준). 서버처럼 출발일이 빠른 순이다. */
 export const mockMyTrips = {

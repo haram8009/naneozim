@@ -43,7 +43,7 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 |---|---|
 | 여행방 홈 / 챙긴 짐 펼침 / 방장 혼자 | `GET /trips/{t}` |
 | 내 여행 (#417) | `GET /me/trips` |
-| 내 계정 (#417) | `POST /auth/logout` |
+| 내 계정 (#417) | `GET /me`의 이메일, `POST /auth/logout` |
 | AI 전송 설정 (#437) | `GET /me/ai-preferences`로 채우고 바꾼 항목만 `PATCH /me/ai-preferences`. 안내 버전이 달라 400이면 다시 부른다 |
 | 자주 챙기는 짐 관리 (S28) | `GET`·`POST /me/favorite-items`, `PATCH`·`DELETE /me/favorite-items/{id}`. 이름 검색은 `GET /catalog/items`. 추천 제외는 `GET /me/recommendation-exclusions`, `DELETE /me/recommendation-exclusions/{id}`. 여행에 다시 추가하기는 전체보기를 `GET /trips/{t}/me/initial-items`의 `candidates`로 채우고 `POST /trips/{t}/items/batch` |
 | 내 정보 · 방 정보 (#417·#496·#626) | `GET /trips/{t}`. 내 정보는 접근 권한만 확인하고, 방 정보는 여행 정보와 멤버를 함께 보인다 |
@@ -87,7 +87,7 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 | `GET /auth/kakao/login?redirect=` | 누구나 | → 302 카카오. `redirect`는 같은 사이트의 경로만 받고, 아니면 `/` | | | SP1 |
 | `GET /auth/kakao/callback` | 카카오 | 세션을 만들고 302로 `redirect`. 로그인을 취소하면 로그인 없이 `redirect`(미리보기)로 | 실패 시 302 `/?loginError` | | S3, NT10 |
 | `POST /auth/logout` | 로그인 | → 204. 이 브라우저의 세션만 끝내고 CSRF 토큰을 새로 준다. 다른 기기와 카카오 로그인은 그대로다 | 401 | | #425 |
-| `GET /me` | 로그인 | → `{ lastTripId \| null }`. 나가지 않았고 닫히지 않은 방 중 `last_opened_at`이 가장 늦은 방. 연 적이 없는(`NULL`) 방은 뒤, 그끼리는 나중에 참여한 방 먼저 | 401 `UNAUTHENTICATED` | | S3, NT75 |
+| `GET /me` | 로그인 | → `{ lastTripId \| null, email \| null }`. 이메일은 현재 로그인에서 제공에 동의한 본인의 카카오계정 이메일이다. 마지막 방은 나가지 않았고 닫히지 않은 방 중 `last_opened_at`이 가장 늦은 방. 연 적이 없는(`NULL`) 방은 뒤, 그끼리는 나중에 참여한 방 먼저 | 401 `UNAUTHENTICATED` | | S3, NT75 |
 | `GET /me/ai-preferences` | 로그인 | → 현재 안내 기준 textEnabled, photoAcknowledged, noticeVersion {text, photo}, available {text, photo}. 선택 기록이 없거나 해당 안내가 바뀌면 그 선택만 null. available은 서버에서 그 항목의 AI를 켜 두었는지이고 한도는 보지 않는다 | 401 | | S23 |
 | `PATCH /me/ai-preferences` | 로그인 | channel(TEXT 또는 PHOTO), enabled(boolean), noticeVersion(해당 항목의 정수) → GET과 같음 | 400 INVALID_INPUT(안내 버전 불일치, 꺼 둔 항목의 허용 포함. 거절은 꺼 두어도 저장), 401, 403 | 계정 행 잠금 후 항목별 upsert | S23 |
 | `GET /me/trips` | 로그인 | → `{ trips: [{ trip: TripSummary, memberCount, isHost }] }`. `isHost`는 내가 그 방의 방장인지다. 나가지 않았고 닫히지 않은 방, 출발일이 빠른 순. 진행 중·다가오는·지난 여행은 화면이 날짜로 나눈다 | 401 | | S3, #425 |

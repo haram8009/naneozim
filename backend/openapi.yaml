@@ -1599,6 +1599,10 @@ components:
       required: [lastTripId]
       properties:
         lastTripId: { allOf: [{ $ref: '#/components/schemas/TripPublicId' }], nullable: true }
+        email:
+          type: string
+          nullable: true
+          description: 로그인할 때 본인이 제공에 동의한 카카오계정 이메일. 제공되지 않으면 null
     CreateTripRequest:
       type: object
       required: [destination, route, startDate, endDate, hostName]
