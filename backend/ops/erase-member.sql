@@ -49,6 +49,14 @@ BEGIN
   IF to_regclass('item_create_request') IS NOT NULL THEN
     DELETE FROM item_create_request WHERE member_id = target;
   END IF;
+  -- 미리보기와 적용은 별도로 배포한다. 정산 때문에 멤버 행이 남아도 분배 기록은 지운다.
+  IF to_regclass('distribution_preview') IS NOT NULL THEN
+    DELETE FROM distribution_preview WHERE member_id = target;
+    DELETE FROM distribution_requests WHERE member_id = target;
+  END IF;
+  IF to_regclass('distribution_receipt') IS NOT NULL THEN
+    DELETE FROM distribution_receipt WHERE member_id = target;
+  END IF;
   DELETE FROM member_baggage b WHERE b.member_id = target;
   GET DIAGNOSTICS n_baggage = ROW_COUNT;
 
