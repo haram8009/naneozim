@@ -1,5 +1,7 @@
 # AI 모델은 SSAFY GMS를 거쳐 OpenAI Responses API로 부른다
 
+> 2026-12-24에 운영은 OpenAI 직접 호출로 바꿨다([ADR 0011](0011-openai-direct.md)). 개발에서는 지금도 GMS를 쓸 수 있다.
+
 여행지 태그 고르기(T)와 짐 이름 후보 찾기(N)는 SSAFY에서 발급한 GMS 키로 GMS를 거쳐 OpenAI Responses API를 부른다. 팀이 이미 받은 키라 따로 결제 계정을 만들지 않아도 되고, GMS는 OpenAI와 같은 요청·응답 형식을 주소만 바꿔 받는다(`https://gms.ssafy.io/gmsapi/api.openai.com/v1/responses`). 주소·키·모델은 환경 변수 `OPENAI_BASE_URL`·`OPENAI_API_KEY`·`PACKING_MODEL`로 주입한다. OpenAI 직접 키로 바꿀 때는 두 값만 바꾸고 코드는 고치지 않는다.
 
 ## Consequences
