@@ -176,6 +176,7 @@ function sharedItem(
     assigneeMemberId,
     purchaseExpense: null,
     catalogItem: null,
+    conditions: null,
   }
 }
 
@@ -267,6 +268,7 @@ function myItem(
       assigneeMemberId: category === 'SHARED' ? 1 : null,
       purchaseExpense: null,
       catalogItem: mockCatalogItem(name),
+      conditions: null,
     },
     carriage: allowedEverywhere,
   }
@@ -429,6 +431,20 @@ function mockWh({
   return batteryMah && batteryVoltage ? (batteryMah * batteryVoltage) / 1000 : null
 }
 
+/** 어디에도 실을 수 없는 짐이면 409(S25). 폭죽과 160Wh를 넘는 보조배터리다. */
+function mockProhibited(name: string, conditions?: components['schemas']['ItemConditions'] | null) {
+  const over = name.includes('보조배터리') && (mockWh(conditions ?? {}) ?? 0) > 160
+  if (!over && !name.includes('폭죽')) return null
+  return HttpResponse.json(
+    {
+      code: 'CARRIAGE_PROHIBITED',
+      message: '비행기에 실을 수 없는 짐이에요.',
+      latest: mockCarriagePreview(name, 1, conditions ?? {}).carriage,
+    } satisfies components['schemas']['CarriageProhibitedResponse'],
+    { status: 409 },
+  )
+}
+
 /** 저장 전 확인 한 줄(S25). 보조배터리만 용량을 묻는다. */
 export function mockItemValidation(row: components['schemas']['ItemValidationRow']) {
   const { clientRowId, name, quantity, conditions = {}, excludeItemId, catalogItemId } = row
@@ -475,9 +491,9 @@ export function mockCarriagePreview(
         ]
       : []
   const note = '1인 2개, 160Wh 이하. 100Wh 초과는 항공사 승인 필요. 기내에서 충전·사용 금지'
-  const because = (code: components['schemas']['CarriageReasonCode']) => ({
+  const because = (code: components['schemas']['CarriageReasonCode'], text = note) => ({
     code,
-    note,
+    note: text,
     ...source,
     totalQuantity: null,
     maxQuantity: null,
@@ -523,6 +539,21 @@ export function mockCarriagePreview(
           ],
         },
       },
+    } satisfies components['schemas']['CarriagePreviewResponse']
+  }
+  if (name.includes('폭죽')) {
+    const note = '폭발물이라 실을 수 없어요'
+    const verdict: components['schemas']['CarriageVerdict'] = {
+      result: 'FORBIDDEN',
+      note,
+      ...source,
+      reasons: [because('PROHIBITED', note)],
+    }
+    return {
+      catalogMatched: true,
+      estimatedWeightG: 200,
+      restricted: true,
+      carriage: { CABIN: verdict, CHECKED: verdict, ON_BODY: verdict },
     } satisfies components['schemas']['CarriagePreviewResponse']
   }
   // 홈 예시에서 예상 무게인 공용 짐(멀티탭·구급상자)은 같은 예상 무게를 준다. 서버도 같은 품목이면 같은 값이다.
@@ -806,6 +837,8 @@ export const handlers = [
     async ({ request }) => {
       const body = await request.json()
       const base = mockMyItems().items.find(({ item }) => item.category === body.category)!.item
+      const blocked = mockProhibited(body.name, body.conditions)
+      if (blocked) return blocked
       return HttpResponse.json(
         {
           ...base,
@@ -823,7 +856,9 @@ export const handlers = [
           checked: false,
           version: 0,
           catalogItem: mockCatalogItem(body.name, body.catalogItemId),
-        } satisfies Item,
+          conditions: body.conditions ?? null,
+          findings: [],
+        } satisfies components['schemas']['SavedItemResponse'],
         { status: 201 },
       )
     },
@@ -856,6 +891,11 @@ export const handlers = [
       const reassigned =
         changes.assigneeMemberId !== undefined &&
         changes.assigneeMemberId !== found.assigneeMemberId
+      const blocked = mockProhibited(
+        changes.name ?? found.name,
+        changes.conditions ?? found.conditions,
+      )
+      if (blocked) return blocked
       return HttpResponse.json({
         ...found,
         ...changes,
@@ -865,8 +905,10 @@ export const handlers = [
           catalogItemId !== undefined || changes.name !== undefined
             ? mockCatalogItem(changes.name ?? found.name, catalogItemId)
             : found.catalogItem,
+        conditions: changes.conditions ?? found.conditions,
+        findings: [],
         version: ownValuesOnly ? version : version + 1,
-      } satisfies Item)
+      } satisfies components['schemas']['SavedItemResponse'])
     },
   ),
   // 담당자 정하기: 담당자를 바꾸고 체크를 풀고 위치를 새 담당자의 기본값(지금은 위탁)으로 두고
