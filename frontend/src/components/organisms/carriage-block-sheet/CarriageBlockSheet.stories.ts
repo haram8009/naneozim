@@ -1,10 +1,20 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
+import { createPinia, setActivePinia } from 'pinia'
 import { mockCarriagePreview } from '@/mocks/handlers'
 import CarriageBlockSheet from './CarriageBlockSheet.vue'
 
 const meta = {
   title: 'Organisms/CarriageBlockSheet',
   component: CarriageBlockSheet,
+  // 규정 상세의 오류 처리가 토스트 스토어를 쓴다.
+  render: (args) => ({
+    components: { CarriageBlockSheet },
+    setup() {
+      setActivePinia(createPinia())
+      return { args }
+    },
+    template: '<CarriageBlockSheet v-bind="args" />',
+  }),
   args: {
     tripId: 'tokyoTrip_42',
     block: {

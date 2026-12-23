@@ -288,15 +288,22 @@ export function useItemFormCarriage(
     const carriage = conditions.carriage.value
     return conditions.fresh.value && carriage ? { name: checkedName.value, carriage } : null
   })
-  /** 내 짐을 합친 수량이 한도를 넘었을 때 수량 칸 아래에 둘 줄(Figma 1471:58860). 안 넘었으면 undefined. */
+  /** 이 짐을 뺀 내 짐의 같은 품목 수와 한도. 수량을 바꿔 다시 확인하는 동안에도 남겨 안내가 깜빡이지 않는다. */
+  const quota = ref<{ mine: number; max: number } | null>(null)
+  watch([judged, conditions.carriage], ([now, carriage]) => {
+    if (!carriage) quota.value = null
+    if (!now) return
+    const over = now.carriage.CABIN.reasons.find(({ code }) => code === 'QUANTITY_EXCEEDED')
+    const { totalQuantity: total = null, maxQuantity: max = null } = over ?? {}
+    // 용량 합계가 넘은 것이면 개수가 없다. 개수 한도는 세 위치에 똑같이 걸린다.
+    quota.value = total === null || max === null ? null : { mine: total - form.value.quantity, max }
+  })
+  /** 합친 수량이 한도를 넘었을 때 수량 칸 아래에 둘 줄(Figma 1471:58860). 안 넘었으면 undefined. */
   const quantityHint = computed(() => {
-    const over = judged.value?.carriage[form.value.location ?? 'CABIN'].reasons.find(
-      ({ code, totalQuantity }) => code === 'QUANTITY_EXCEEDED' && totalQuantity !== null,
-    )
-    if (!over) return undefined
-    const { totalQuantity: total, maxQuantity: max } = over
-    if (total === null || max === null) return undefined
-    const mine = total - form.value.quantity
+    if (!quota.value) return undefined
+    const { mine, max } = quota.value
+    const total = mine + form.value.quantity
+    if (total <= max) return undefined
     return [
       `${mine > 0 ? `기존 ${mine}개 포함 ` : ''}총 ${total}개 · 허용 ${max}개`,
       mine >= max ? '이미 한도만큼 챙겼어요' : `수량을 ${total - max}개 줄여 주세요`,

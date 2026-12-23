@@ -122,6 +122,11 @@ const {
   close: closeDetail,
 } = useCarriageDetail(tripId, () => notice.value !== null, noticeRef)
 const { block, showBlock, closeBlock } = useCarriageBlock({ saved: true })
+/** 막힌 까닭의 규정 상세에서 용량을 고친다. */
+function editConditionsBlocked() {
+  closeBlock()
+  void nextTick(() => editConditions())
+}
 /** [물품 수정]. 입력을 남기고 이름 칸으로 돌아간다. */
 function editBlocked() {
   closeBlock()
@@ -426,6 +431,9 @@ const deleteBody = computed(() =>
     v-if="block"
     :trip-id="tripId"
     :block="block"
+    :fields="conditionFields"
+    :conditions="itemConditions"
+    @conditions="editConditionsBlocked"
     @edit="editBlocked"
     @leave="backToList()"
   />

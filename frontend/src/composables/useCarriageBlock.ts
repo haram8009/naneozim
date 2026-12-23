@@ -24,11 +24,11 @@ export function useCarriageBlock({ saved }: { saved: boolean }) {
   function showBlock(error: unknown, item: { name: string; location: Location | null }) {
     const carriage = carriageProhibitedLatest(error)
     if (!carriage) return false
-    // 위치를 정하지 않았으면 용량을 고쳐 풀 수 있는 위치의 사유를 먼저 알린다.
+    // 고른 위치와 관계없이 용량을 고쳐 풀 수 있는 사유를 먼저 알린다. 위탁은 용량이 아니라 위치만 사유로 준다.
     const fixable = LOCATIONS.find((value) =>
       carriage[value].reasons.some(({ code }) => code === 'CONDITION_NOT_MET'),
     )
-    const location = item.location ?? fixable ?? 'CABIN'
+    const location = fixable ?? item.location ?? 'CABIN'
     block.value = { name: item.name.trim(), saved, location, verdict: carriage[location] }
     return true
   }

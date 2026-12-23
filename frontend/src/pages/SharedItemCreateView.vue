@@ -63,6 +63,11 @@ const assigneeId = ref<number | null>(null)
 const sending = ref(false)
 const itemForm = useTemplateRef('item-form')
 const { block, showBlock, closeBlock } = useCarriageBlock({ saved: false })
+/** 막힌 까닭의 규정 상세에서 용량을 고친다. */
+function editConditionsBlocked() {
+  closeBlock()
+  void nextTick(() => editConditions())
+}
 /** [물품 수정]. 입력을 남기고 이름 칸으로 돌아간다. */
 function editBlocked() {
   closeBlock()
@@ -136,6 +141,9 @@ async function create() {
     v-if="block"
     :trip-id="tripId"
     :block="block"
+    :fields="conditionFields"
+    :conditions="itemConditions"
+    @conditions="editConditionsBlocked"
     @edit="editBlocked"
     @leave="router.replace({ name: 'trip-home', params: { tripId } })"
   />

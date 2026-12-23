@@ -61,7 +61,7 @@ export function conditionButtonLabel(fields: ConditionField[], conditions: ItemC
 export const CONDITION_LABELS: Record<ConditionField, string> = {
   BATTERY_WH: '정격 용량',
   AEROSOL: '스프레이 여부',
-  CONTAINER_ML: '용기 용량',
+  CONTAINER_ML: '용기 표시 용량',
   TOOL_TYPE: '공구 종류',
   BLADE_LENGTH_CM: '날 길이',
   TOOL_LENGTH_CM: '총길이',

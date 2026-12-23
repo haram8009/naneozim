@@ -75,6 +75,57 @@ describe('반입 금지 (S25, #443)', () => {
     expect(w.get('main').attributes('inert')).toBeDefined()
   })
 
+  it('위치를 정하지 않았으면 고쳐서 풀 수 있는 용량 사유를 먼저 알린다', async () => {
+    server.use(
+      http.post('*/api/trips/:tripId/items', () =>
+        HttpResponse.json(
+          {
+            code: 'CARRIAGE_PROHIBITED',
+            message: '비행기에 실을 수 없는 짐이에요.',
+            latest: {
+              ...firework,
+              ON_BODY: mockCarriagePreview('보조배터리', 1, { batteryWh: 200 }).carriage.ON_BODY,
+            },
+          } satisfies Schemas['CarriageProhibitedResponse'],
+          { status: 409 },
+        ),
+      ),
+    )
+    const { w } = await open(NEW)
+    await field(w, '무엇을 챙기나요?').setValue('폭죽')
+    await press(w, '추가')
+    await vi.waitFor(() =>
+      expect(sheet(w, '등록할 수 없어요')!.text()).toContain('기준에 맞지 않아요'),
+    )
+  })
+
+  it('위탁을 골랐어도 용량 초과면 용량 때문이라고 알리고, 상세에서 용량을 고치게 한다', async () => {
+    const { w } = await open(NEW)
+    await field(w, '무엇을 챙기나요?').setValue('보조배터리')
+    await radio(w, '위탁').setValue(true)
+    await vi.waitFor(() => expect(button(w, '배터리 정보 입력')).toBeDefined())
+    await press(w, '배터리 정보 입력')
+    await field(w, '정격 용량').setValue('60000')
+    await field(w, '정격 전압').setValue('3.7')
+    await w.get('[role="dialog"]').trigger('submit')
+    await vi.waitFor(() => expect(button(w, '배터리 정보 수정')).toBeDefined())
+    await press(w, '추가')
+    await vi.waitFor(() => expect(sheet(w, '등록할 수 없어요')).toBeDefined())
+    expect(sheet(w, '등록할 수 없어요')!.text()).toContain('용량이나 길이가 기준에 맞지 않아요.')
+    expect(sheet(w, '등록할 수 없어요')!.text()).not.toContain('이 위치')
+    const inside = (text: string) =>
+      w
+        .findAll('[role="dialog"] button')
+        .find((b) => b.text() === text)!
+        .trigger('click')
+    await inside('관련 규정 보기')
+    await flushPromises()
+    await inside('배터리 정보 수정')
+    await flushPromises()
+    expect(sheet(w, '등록할 수 없어요')).toBeUndefined()
+    expect(field(w, '정격 용량').element.value).toBe('60000')
+  })
+
   it('물품 수정은 입력을 남기고 이름 칸으로 돌아간다', async () => {
     const { w } = await blocked()
     await press(w, '물품 수정')
@@ -171,14 +222,16 @@ describe('짐 추가의 재전송 보호 (EX-3-13 · EX-3-14, #443)', () => {
     },
   )
 
-  it('이미 만들었다가 지운 짐이면 다음에는 새 키로 보낸다', async () => {
+  it.each([
+    ['ITEM_NOT_FOUND', 404],
+    ['IDEMPOTENCY_KEY_REUSED', 409],
+  ] as const)('%s면 다음에는 새 키로 보낸다', async (code, status) => {
     const keys = capture(() =>
       HttpResponse.json(
+        { code, message: '다시 시도해 주세요.' } satisfies Schemas['ErrorResponse'],
         {
-          code: 'ITEM_NOT_FOUND',
-          message: '짐을 찾을 수 없어요.',
-        } satisfies Schemas['ErrorResponse'],
-        { status: 404 },
+          status,
+        },
       ),
     )
     const { w } = await open(NEW)
@@ -200,6 +253,22 @@ describe('합산 수량과 저장 뒤 사유 (#443)', () => {
     await w.get('button[aria-label="하나 늘리기"]').trigger('click')
     await vi.waitFor(() => expect(w.text()).toContain('기존 1개 포함 총 3개 · 허용 2개'))
     expect(w.text()).toContain('수량을 1개 줄여 주세요')
+    // 다시 확인하는 동안에도 줄을 지우지 않아 아래 칸이 움직이지 않는다.
+    await w.get('button[aria-label="하나 늘리기"]').trigger('click')
+    expect(w.text()).toContain('기존 1개 포함 총 4개 · 허용 2개')
+    expect(w.text()).toContain('수량을 2개 줄여 주세요')
+  })
+
+  it('이미 한도만큼 챙겼으면 줄일 수량 대신 그렇게 알린다', async () => {
+    server.use(
+      http.get('*/api/trips/:tripId/me/carriage-preview', () =>
+        HttpResponse.json(mockCarriagePreview('보조배터리', 3)),
+      ),
+    )
+    const { w } = await open(NEW)
+    await field(w, '무엇을 챙기나요?').setValue('보조배터리')
+    await vi.waitFor(() => expect(w.text()).toContain('기존 2개 포함 총 3개 · 허용 2개'))
+    expect(w.text()).toContain('이미 한도만큼 챙겼어요')
   })
 
   it.each([
@@ -225,7 +294,24 @@ describe('합산 수량과 저장 뒤 사유 (#443)', () => {
     await press(w, '추가')
     await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('my-items'))
     const text = '저장하는 동안 반입 조건이 바뀌었어요. 내 짐에서 확인해 주세요.'
-    if (told) expect(w.text()).toContain(text)
-    else expect(w.text()).not.toContain(text)
+    expect(w.text().includes(text)).toBe(told)
+  })
+
+  it('EX-3-12 짐 수정도 저장 뒤 새로 생긴 사유를 알린다', async () => {
+    server.use(
+      http.patch('*/api/trips/:tripId/items/:itemId', () =>
+        HttpResponse.json({
+          ...mockMyItems().items[5]!.item,
+          findings: ['QUANTITY_EXCEEDED'],
+        } satisfies Schemas['SavedItemResponse']),
+      ),
+    )
+    const { router, w } = await open(EDIT)
+    await vi.waitFor(() => expect(button(w, '배터리 정보 입력')).toBeDefined())
+    await radio(w, '몸에 지님').setValue(true)
+    await press(w, '저장')
+    await press(w, '잘 모르겠어요')
+    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('my-items'))
+    expect(w.text()).toContain('저장하는 동안 반입 조건이 바뀌었어요.')
   })
 })

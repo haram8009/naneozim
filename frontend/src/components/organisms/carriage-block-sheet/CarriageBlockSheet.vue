@@ -8,17 +8,29 @@ import CarriageDetail from '@/components/organisms/carriage-detail/CarriageDetai
 import { useCarriageDetail } from '@/composables/useCarriageDetail'
 import type { CarriageBlock } from '@/composables/useCarriageBlock'
 import { carriageReasonRows } from '@/utils/carriageDetail'
+import type { ConditionField, ItemConditions } from '@/utils/itemConditions'
 import { withTopicParticle } from '@/utils/josa'
 
 /**
  * 어디에도 실을 수 없어 저장하지 않은 짐(Figma 반입 금지 1471:49601, S25 #443).
  * [관련 규정 보기]는 규정 상세를 시트 위에 열고, 닫으면 시트로 돌아온다.
- * [물품 수정]은 `edit`, [목록으로]는 `leave`를 낸다. 뒤 화면을 막는 것은 연 쪽이 한다.
+ * [물품 수정]은 `edit`, [목록으로]는 `leave`, 상세의 [배터리 정보 수정]은 `conditions`를 낸다. 뒤 화면을 막는 것은 연 쪽이 한다.
  */
-const props = defineProps<{ tripId: string; block: CarriageBlock }>()
-const emit = defineEmits<{ edit: []; leave: [] }>()
+const props = defineProps<{
+  tripId: string
+  block: CarriageBlock
+  /** 규정 상세의 필요 정보와 입력 버튼 */
+  fields?: ConditionField[]
+  conditions?: ItemConditions | null
+}>()
+const emit = defineEmits<{ edit: []; leave: []; conditions: [] }>()
 
-const reason = computed(() => carriageReasonRows(props.block.verdict)[0])
+/** 세 위치 모두 막힌 것이라 '이 위치'라고 하지 않는다. */
+const reason = computed(() => {
+  const over = props.block.verdict.reasons.find(({ code }) => code === 'CONDITION_NOT_MET')
+  if (over) return { text: '용량이나 길이가 기준에 맞지 않아요.', note: over.note }
+  return carriageReasonRows(props.block.verdict)[0]
+})
 
 const ruleButton = useTemplateRef<HTMLButtonElement>('rule-button')
 const editButton = useTemplateRef('edit-button')
@@ -62,7 +74,10 @@ const { open, route, show, close } = useCarriageDetail(
       :location="block.location"
       :verdict="block.verdict"
       :route="route"
+      :fields="fields"
+      :conditions="conditions"
       @close="close"
+      @edit="emit('conditions')"
     />
   </div>
 </template>
