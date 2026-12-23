@@ -34,7 +34,7 @@ class PackingDefaults {
   /** 기본 위치 SQL 식. catalog는 품목 ID 열, member는 챙기는 멤버 ID 열(미정인 공용 짐은 "null"). */
   static String locationSql(String catalog, String member) {
     return """
-        (case when exists (select 1 from catalog_item c where c.id = %s and c.restricted) then null
+        (case when exists (select 1 from catalog_item ci where ci.id = %s and ci.restricted) then null
               when exists (select 1 from member_baggage b where b.member_id = %s
                            and not b.no_flight and b.checked_allowance_g = 0) then 'CABIN'
               else 'CHECKED' end)"""
