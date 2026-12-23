@@ -39,7 +39,18 @@ final class TagPrompt {
 
   /** 출발 월의 평년 기후와 계절로 정하는 태그. */
   static final Set<PackingTag> MONTH_TAGS =
-      Collections.unmodifiableSet(EnumSet.complementOf(EnumSet.copyOf(DESTINATION_TAGS)));
+      Collections.unmodifiableSet(
+          EnumSet.of(
+              PackingTag.HOT,
+              PackingTag.COLD,
+              PackingTag.RAINY,
+              PackingTag.TEMP_GAP,
+              PackingTag.STRONG_SUN,
+              PackingTag.DRY,
+              PackingTag.MOSQUITO,
+              PackingTag.DUST,
+              PackingTag.WATER,
+              PackingTag.SNOW_SPORT));
 
   /** 여행지마다 예시를 늘어놓지 않고 어디에나 통하는 기준만 둔다(BE #318). */
   static final String INSTRUCTIONS =
