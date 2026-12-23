@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { trackBeta, onReassignment } from '@/utils/betaEvents'
-import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue'
+import { isDarkTripCover } from '@/utils/tripCovers'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { ApiError, api, call } from '@/api/client'
 import type { components } from '@/api/schema'
 import brandMark from '@/assets/brand-mark.svg'
+import brandMarkOnDark from '@/assets/brand-mark-on-dark.svg'
 import chevronRight from '@/assets/icons/chevron-right.svg'
 import shareIcon from '@/assets/icons/share.svg'
 import AppIcon from '@/components/atoms/app-icon/AppIcon.vue'
@@ -50,6 +52,18 @@ const toast = useToastStore()
 const handleError = useTripErrorHandler()
 const tripId = computed(() => String(route.params.tripId))
 const { home, reload } = useTripHome(tripId, { recordVisit: true, poll: true })
+const scrolled = ref(false)
+const overCover = computed(() => !!home.value && !scrolled.value)
+const whiteHeader = computed(() => overCover.value && isDarkTripCover(home.value?.trip.coverId))
+
+function updateHeader() {
+  scrolled.value = window.scrollY > 0
+}
+onMounted(() => {
+  updateHeader()
+  window.addEventListener('scroll', updateHeader, { passive: true })
+})
+onUnmounted(() => window.removeEventListener('scroll', updateHeader))
 const { shown, toggle } = useItemCheck(tripId, reload)
 const newHostId = useNewHost(home)
 const { share } = useInviteShare(tripId)
@@ -316,32 +330,33 @@ async function assign(memberId: number | null) {
 
 <template>
   <header
-    class="sticky top-0 z-10 flex h-14 shrink-0 items-center bg-paper justify-between px-5"
+    class="sticky top-0 z-10 flex h-14 shrink-0 items-center justify-between px-5"
+    :class="[!overCover && 'bg-paper', whiteHeader ? 'text-paper' : 'text-ink']"
     :inert="covered"
   >
-    <p class="flex items-center gap-2 text-20 font-bold text-ink">
-      <img :src="brandMark" alt="" width="28" height="28" />
+    <p class="flex items-center gap-2 text-20 font-bold">
+      <img :src="whiteHeader ? brandMarkOnDark : brandMark" alt="" width="28" height="28" />
       나너짐
     </p>
     <button
       v-if="home"
       type="button"
-      class="-mr-2 flex h-11 items-center gap-1 px-2 text-16 font-medium text-ink"
+      class="-mr-2 flex h-11 items-center gap-1 px-2 text-16 font-medium"
       @click="invite"
     >
       <AppIcon :src="shareIcon" class="size-5" />
       초대
     </button>
   </header>
-  <main class="flex flex-col gap-7 px-5 pb-6" :inert="covered">
+  <main class="-mt-14 flex flex-col gap-7 px-5 pb-6" :inert="covered">
     <h1 ref="page-title" tabindex="-1" class="sr-only">여행방 홈</h1>
     <template v-if="home">
       <RouterLink
         ref="trip-card"
         :to="info"
-        class="block rounded-md focus-visible:outline-2 focus-visible:outline-brand"
+        class="relative -mx-5 -mb-6 block after:absolute after:inset-x-0 after:bottom-0 after:h-6 after:rounded-t-sheet after:bg-paper focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand"
       >
-        <TripHero :trip="home.trip" :member-count="home.members.length" chevron />
+        <TripHero :trip="home.trip" :member-count="home.members.length" shape="banner" chevron />
       </RouterLink>
       <Button v-if="retryLoad" variant="secondary" :disabled="reviewBusy" @click="load(manual)"
         >저장할 짐 다시 불러오기</Button
