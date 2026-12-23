@@ -109,10 +109,13 @@ function storeDraft(draft: TripDraft | null) {
 const restored = readDraft()
 /**
  * 이 화면에서 만들 방의 멱등키. 답을 받지 못했으면 방이 이미 생겼을 수 있어, 폼을 고쳐 다시 눌러도 같은 키를 쓴다.
- * 그때 서버는 처음 만든 방을 주고 고친 내용은 방에서 고친다(#744와 같다). 로그인하고 돌아와도 이어 쓴다.
+ * 그때 서버는 처음 만든 방을 주고 고친 내용은 방에서 고친다(#744와 같다).
  */
-const key = restored?.key ?? newIdempotencyKey()
+let key = newIdempotencyKey()
+let keyUsed = false
 const draft = restored?.draft
+/** `form`이 `draft`를 그대로 고치므로 처음 내용을 따로 남긴다. */
+const restoredContent = JSON.stringify(draft)
 const form = reactive(
   draft ?? {
     tripName: '',
@@ -213,6 +216,8 @@ async function next() {
     hostName: form.hostName,
     coverId: form.coverId,
   }
+  // 로그인하고 돌아왔으면 임시 저장의 키를 잇는다. 다른 여행으로 고쳤으면 새 방이다(#758).
+  if (!keyUsed && restored?.key && JSON.stringify(submitted) === restoredContent) key = restored.key
   if (draft) storeDraft(submitted)
   entering = true
   await router.push({ name: 'trip-create', query: { step: 'items' } })
@@ -326,6 +331,7 @@ async function create(catalogItemIds: number[] | null) {
   if (!submitted || sending.value) return
   const cohort = newCohort()
   sending.value = true
+  keyUsed = true
   try {
     const { tripId } = await call(
       api.POST('/trips', {

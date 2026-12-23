@@ -122,6 +122,22 @@ describe('여행방 만들기를 다시 보낼 때 (#758)', () => {
     expect(keys).toEqual([keys[0], keys[0], keys[0]])
   })
 
+  it('답을 받지 못하고 떠났다가 다시 열어 다른 여행으로 고치면 새 키를 쓴다', async () => {
+    answer(lost, saved(201))
+    const first = await open()
+    await press(first.w, '다음')
+    await press(first.w, '선택한 짐으로 설정')
+    await sent(1)
+
+    const { w } = await open()
+    await w.findAll('input[type="text"], input:not([type])')[0]!.setValue('겨울 여행')
+    await press(w, '다음')
+    await press(w, '선택한 짐으로 설정')
+    await sent(2)
+    expect(keys[1]).toMatch(UUID)
+    expect(keys[1]).not.toBe(keys[0])
+  })
+
   it('방을 만든 뒤 새로 시작하면 새 키를 쓴다', async () => {
     answer(saved(201))
     const first = await open()
