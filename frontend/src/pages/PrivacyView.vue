@@ -10,8 +10,28 @@ import { oldPrivacyVersions } from '@/pages/privacy-versions'
  */
 const router = useRouter()
 
-/** 10번에서 전후로 견줄 내용. 최근 것이 먼저다. */
-const changes = [
+/** 10번에서 전후로 견줄 내용. 최근 것이 먼저다. 같은 날 두 번 바꿨으면 나중 것에 `again`을 둔다. */
+const changes: {
+  date: string
+  again?: boolean
+  items: { what: string; before: string; after: string }[]
+}[] = [
+  {
+    date: '2026년 12월 24일',
+    again: true,
+    items: [
+      {
+        what: 'AI 전송 경로',
+        before: 'SSAFY GMS를 거쳐 OpenAI로 전송',
+        after: 'OpenAI로 바로 전송. 보내는 정보는 그대로',
+      },
+      {
+        what: 'OpenAI 안내',
+        before: '실제 보관 기간과 처리 국가를 확인 중이라고 적음',
+        after: '맡기는 일, 국가, 보관 기간, 연락처, 근거, 거부 방법을 적음',
+      },
+    ],
+  },
   {
     date: '2026년 12월 24일',
     items: [
@@ -191,9 +211,9 @@ function back() {
     <section class="flex flex-col gap-3">
       <h2 class="text-16 font-bold text-ink">4. 외부 업체와 해외 보관</h2>
       <p>
-        아래 업체에 일을 맡겨요. Oracle Cloud와 AI 업체를 통해 해외에서 정보가 처리될 수 있어요.
-        다른 회사나 사람에게 팔거나 넘기지 않아요. 카카오에는 회원 탈퇴를 할 때 연결을 끊으려고,
-        카카오가 발급한 사용자 번호를 보내요.
+        아래 업체에 일을 맡겨요. Oracle Cloud와 OpenAI는 해외에서 정보를 처리해요. 다른 회사나
+        사람에게 팔거나 넘기지 않아요. 카카오에는 회원 탈퇴를 할 때 연결을 끊으려고, 카카오가 발급한
+        사용자 번호를 보내요.
       </p>
       <h3 class="pt-1 font-bold text-ink">Oracle Cloud</h3>
       <ul class="flex list-disc flex-col gap-1.5 pl-5">
@@ -220,22 +240,46 @@ function back() {
           정지를 요청해 주세요. 거부하면 나너짐을 쓸 수 없어요.
         </li>
       </ul>
-      <h3 class="pt-1 font-bold text-ink">SSAFY GMS와 OpenAI</h3>
+      <h3 class="pt-1 font-bold text-ink">OpenAI</h3>
       <ul class="flex list-disc flex-col gap-1.5 pl-5">
+        <li>맡기는 일: 여행지별 짐 추천, 물품명 분석, 사진 속 준비물 찾기</li>
+        <li>보내는 정보: 5번에 적은 정보</li>
         <li>
-          짐 추천과 물품명·사진 분석에 필요한 정보만 5번에 적은 시점에 암호화해 SSAFY GMS로 보내요.
-          GMS가 요청과 응답을 중계하고 OpenAI가 분석해요.
+          국가, 시기, 방법: 미국. 5번에 적은 때마다 암호화된 통신으로 보내요. OpenAI가 일을 맡긴
+          업체를 통해 다른 나라에서도 처리될 수 있어요.
+          <a
+            href="https://openai.com/policies/sub-processor-list/"
+            target="_blank"
+            rel="noopener"
+            class="py-3 text-brand underline"
+            >업체와 나라 목록</a
+          >
         </li>
-        <li>SSAFY GMS의 처리 국가와 기록 보관 기간은 아직 확인하지 못했어요.</li>
         <li>
-          OpenAI(미국)는 응답을 저장하지 않도록 요청해도 오남용 방지 기록을 기본적으로 최대 30일
-          보관할 수 있어요. GMS를 통한 요청에 적용되는 실제 보관 기간과 처리 국가는 확인 중이에요.
+          보관 기간: 응답을 저장하지 않도록 요청해요. 그래도 오남용을 막는 기록에는 보낸 정보와
+          응답이 최대 30일 남을 수 있어요. 법에 따라 필요하거나 피해를 막아야 할 때는 더 오래 보관할
+          수 있어요. 아동 성착취물로 의심되는 사진은 사람이 확인하려고 따로 보관해요.
+        </li>
+        <li>
+          연락처: OpenAI OpCo, LLC, Data Protection Officer ·
+          <a href="mailto:privacy@openai.com" class="py-3 text-brand underline"
+            >privacy@openai.com</a
+          >
+        </li>
+        <li>
+          근거: 서비스 제공에 필요한 위탁(개인정보 보호법 제28조의8 제1항 제3호). 물품명과 사진은
+          허용했을 때만 보내요.
+        </li>
+        <li>
+          거부 방법: 여행방 만들기에서 ‘다음’을 누르지 않으면 여행지를 보내지 않아요. 이 경우 새
+          여행방을 만들 수 없어요. 물품명과 사진은 내 계정 → AI 전송 설정에서 끌 수 있고, 꺼도 짐을
+          직접 입력할 수 있어요.
         </li>
       </ul>
       <p>
-        전송과 삭제는 6번의 운영자에게 문의해 주세요.
-        <a class="text-brand underline" href="https://privacy.openai.com/">OpenAI 개인정보 문의</a
-        >도 이용할 수 있어요.
+        2026년 12월 23일부터 24일에 이 문안으로 바꾸기 전까지는 SSAFY GMS를 거쳐 OpenAI로 보냈어요.
+        SSAFY GMS의 처리 국가와 기록 보관 기간은 확인하지 못했어요. 이때 보낸 정보는 6번의
+        운영자에게 문의해 주세요.
       </p>
     </section>
     <section class="flex flex-col gap-3">
@@ -339,7 +383,9 @@ function back() {
       <h2 class="text-16 font-bold text-ink">10. 바뀐 내용과 이전 버전</h2>
       <p>내용이 바뀌면 시행일과 바뀐 내용을 이 화면에서 알려요.</p>
       <template v-for="change in changes" :key="change.date">
-        <h3 class="pt-1 font-bold text-ink">{{ change.date }}에 바뀐 내용</h3>
+        <h3 class="pt-1 font-bold text-ink">
+          {{ change.date }}에 {{ change.again ? '다시 ' : '' }}바뀐 내용
+        </h3>
         <ul class="flex flex-col gap-3">
           <li v-for="item in change.items" :key="item.what">
             <p class="text-ink">{{ item.what }}</p>
