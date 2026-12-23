@@ -46,8 +46,9 @@ const EDIT = '/trips/tokyoTrip_42/my-items/201'
 const label = (w: VueWrapper, text: string) =>
   w.findAll('label').filter((l) => l.text().replace(' (넣을 수 없음)', '') === text)
 const field = (w: VueWrapper, text: string) =>
-  w.get<HTMLInputElement>(`[id="${label(w, text).at(-1)!.attributes('for')}"]`)
-const radio = (w: VueWrapper, text: string) => label(w, text).at(-1)!.get<HTMLInputElement>('input')
+  w.get<HTMLInputElement>(`[id="${label(w, text).slice(-1)[0]!.attributes('for')}"]`)
+const radio = (w: VueWrapper, text: string) =>
+  label(w, text).slice(-1)[0]!.get<HTMLInputElement>('input')
 const button = (w: VueWrapper, text: string) => w.findAll('button').find((b) => b.text() === text)
 async function press(w: VueWrapper, text: string) {
   await button(w, text)!.trigger('click')
@@ -184,12 +185,65 @@ describe('짐 추가 · 추가 조건 (#443)', () => {
     await vi.waitFor(() => expect(bodies).toHaveLength(1))
   })
 
+  it('EX-3-14 용량을 넣은 뒤 확인에 실패해도 값과 버튼을 남기고 다시 시도하게 한다', async () => {
+    const { w } = await open(NEW)
+    await typeBattery(w)
+    await press(w, '배터리 정보 입력')
+    validationsFail()
+    await enterCapacity(w, '10000')
+    await vi.waitFor(() => expect(w.text()).toContain('반입 조건을 확인하지 못했어요'))
+    expect(w.text()).toContain('10,000 mAh · 3.7 V')
+    expect(button(w, '배터리 정보 수정')).toBeDefined()
+    server.resetHandlers()
+    await press(w, '다시 시도')
+    await vi.waitFor(() => expect(w.text()).not.toContain('반입 조건을 확인하지 못했어요'))
+    expect(w.text()).not.toContain('추가 정보 필요')
+  })
+
+  it('처음부터 확인에 실패해도 다시 시도할 수 있다', async () => {
+    validationsFail()
+    const { w } = await open(NEW)
+    await field(w, '무엇을 챙기나요?').setValue('보조배터리')
+    await vi.waitFor(() => expect(button(w, '다시 시도')).toBeDefined())
+    server.resetHandlers()
+    await press(w, '다시 시도')
+    await vi.waitFor(() => expect(button(w, '배터리 정보 입력')).toBeDefined())
+  })
+
+  it('넣은 용량을 다시 확인하는 동안 추가 정보 필요라고 하지 않는다', async () => {
+    const { w } = await open(NEW)
+    await typeBattery(w)
+    await press(w, '배터리 정보 입력')
+    const wait = deferred()
+    server.use(
+      http.post('*/api/trips/:tripId/item-validations', async () => {
+        await wait.promise
+        return HttpResponse.error()
+      }),
+    )
+    await enterCapacity(w, '10000')
+    expect(w.text()).toContain('10,000 mAh · 3.7 V')
+    expect(w.text()).toContain('확인 중…')
+    expect(w.text()).not.toContain('추가 정보 필요')
+    wait.resolve()
+  })
+
+  it('위치를 정하지 않아도 넣을 수 있는 모든 위치가 용량을 요구하면 묻는다', async () => {
+    const bodies = captureCreate()
+    const { w } = await open(NEW)
+    await field(w, '무엇을 챙기나요?').setValue('보조배터리')
+    await vi.waitFor(() => expect(button(w, '배터리 정보 입력')).toBeDefined())
+    await press(w, '추가')
+    expect(dialog(w).text()).toContain('배터리 정보')
+    expect(bodies).toEqual([])
+  })
+
   it('다시 확인하는 동안 두 번 눌러도 한 번만 저장한다', async () => {
     const bodies = captureCreate()
     const { w } = await open(NEW)
     await typeBattery(w)
     await press(w, '추가')
-    const wait = deferred<void>()
+    const wait = deferred()
     server.use(
       http.post('*/api/trips/:tripId/item-validations', async () => {
         await wait.promise
@@ -209,7 +263,7 @@ describe('짐 추가 · 추가 조건 (#443)', () => {
     const { router, w } = await open(NEW)
     await typeBattery(w)
     await press(w, '추가')
-    const wait = deferred<void>()
+    const wait = deferred()
     server.use(
       http.post('*/api/trips/:tripId/item-validations', async () => {
         await wait.promise
@@ -339,6 +393,43 @@ describe('짐 수정 · 추가 조건 (#443)', () => {
     await press(w, '저장')
     await vi.waitFor(() => expect(bodies).toHaveLength(1))
     expect(bodies[0]?.conditions).toEqual({})
+  })
+
+  it('이름을 바꾸고 모른다고 하면 저장된 용량도 비운다', async () => {
+    savedBattery({ batteryWh: 74 })
+    const bodies = capturePatch()
+    const { w } = await open(EDIT)
+    await vi.waitFor(() => expect(w.text()).toContain('74 Wh'))
+    await field(w, '무엇을 챙기나요?').setValue('보조배터리')
+    await vi.waitFor(() => expect(button(w, '배터리 정보 입력')).toBeDefined())
+    await press(w, '저장')
+    await press(w, '잘 모르겠어요')
+    await vi.waitFor(() => expect(bodies).toHaveLength(1))
+    expect(bodies[0]).toMatchObject({ name: '보조배터리', conditions: {} })
+  })
+
+  it('저장이 충돌하면 최신 용량으로 다시 채운다', async () => {
+    savedBattery(null)
+    const latest = { ...mockMyItems().items[5]!.item, conditions: { batteryWh: 100 }, version: 9 }
+    server.use(
+      http.patch('*/api/trips/:tripId/items/:itemId', () =>
+        HttpResponse.json(
+          {
+            code: 'ITEM_VERSION_CONFLICT',
+            message: '다른 곳에서 먼저 바꿨어요.',
+            latest,
+          },
+          { status: 409 },
+        ),
+      ),
+    )
+    const { w } = await open(EDIT)
+    await vi.waitFor(() => expect(button(w, '배터리 정보 입력')).toBeDefined())
+    await press(w, '배터리 정보 입력')
+    await enterCapacity(w, '10000')
+    await press(w, '저장')
+    await vi.waitFor(() => expect(w.text()).toContain('100 Wh'))
+    expect(w.text()).not.toContain('10,000 mAh')
   })
 })
 

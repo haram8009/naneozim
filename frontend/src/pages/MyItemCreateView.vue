@@ -143,7 +143,7 @@ async function create() {
 }
 const saveButton = useTemplateRef('save-button')
 const { conditions: itemConditions, fields: conditionFields } = conditions
-const conditionMissing = computed(() => conditions.missing(form.value.location))
+const conditionStatus = computed(() => conditions.status(form.value.location))
 const {
   sheet: conditionSheet,
   checking,
@@ -222,9 +222,9 @@ const {
           ref="condition-field"
           :fields="conditionFields"
           :conditions="itemConditions"
-          :missing="conditionMissing"
-          class="mt-3"
+          :status="conditionStatus"
           @edit="editConditions"
+          @retry="conditions.check"
         />
       </template>
     </ItemForm>

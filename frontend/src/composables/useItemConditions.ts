@@ -25,7 +25,7 @@ const sameConditions = (a: ItemConditions | null, b: ItemConditions | null) => {
 /**
  * 짐 추가·수정의 추가 조건(S25, #443). 미리보기는 조건을 모르므로, 추가 정보가 필요한 짐이나 조건이 있는 짐은
  * `item-validations`로 다시 확인해 그 판정(`carriage`)을 쓴다. 확인하지 못하면 묻지 않고 저장하게 둔다. 서버가 저장할 때 다시 본다.
- * 넣은 조건은 이름마다 기억한다. 이름을 바꾸면 보내지 않고 되돌리면 다시 쓴다(다른 품목의 조건은 서버도 비운다).
+ * 넣은 조건은 이름마다 기억한다. 이름을 바꾸면 보내지 않고 되돌리면 다시 쓴다.
  */
 export function useItemConditions(
   tripId: Ref<string>,
@@ -34,19 +34,29 @@ export function useItemConditions(
   query: () => { name: string; catalogItemId?: number; quantity: number; excludeItemId?: number },
 ) {
   const handleError = useTripErrorHandler()
-  const saved = ref<{ name: string; conditions: ItemConditions | null } | null>(null)
+  /** 짐 수정이 불러온 짐 */
+  const saved = ref<{
+    name: string
+    catalogItemId?: number
+    conditions: ItemConditions | null
+  } | null>(null)
   /** 이 화면에서 확인한 조건 */
   const answers = reactive(new Map<string, ItemConditions>())
   /** 저장할 때 이미 물은 것. 모른다고 했거나 취소했으면 다시 묻지 않는다(EX-3-09). */
   const asked = reactive(new Map<string, ConditionField[]>())
 
   const name = computed(() => query().name.trim())
-  const conditions = computed(
-    () =>
-      answers.get(name.value) ??
-      (saved.value?.name === name.value ? saved.value.conditions : null) ??
-      null,
-  )
+  /** 저장된 조건. 고른 품목이 있으면 그 품목일 때, 없으면 이름이 그대로일 때만 지금 짐의 것으로 본다. */
+  const kept = computed(() => {
+    if (!saved.value) return null
+    const { catalogItemId } = query()
+    const same =
+      catalogItemId === undefined
+        ? saved.value.name === name.value
+        : saved.value.catalogItemId === catalogItemId
+    return same ? saved.value.conditions : null
+  })
+  const conditions = computed(() => answers.get(name.value) ?? kept.value)
   const needed = computed(() => {
     const carriage = preview.value?.carriage
     if (!carriage) return false
@@ -68,13 +78,21 @@ export function useItemConditions(
     JSON.stringify([tripId.value, name.value, query().catalogItemId ?? null]),
   )
 
-  const result = ref<{ identity: string; validation: Schemas['ItemValidation'] } | null>(null)
+  const result = ref<{
+    identity: string
+    /** 확인할 때 보낸 조건 */
+    conditions: ItemConditions | null
+    validation: Schemas['ItemValidation']
+  } | null>(null)
   /** 답을 받았거나 실패한 마지막 요청 */
   const settled = ref<string | null>(null)
+  const failedKey = ref<string | null>(null)
   let pending: { key: string; done: Promise<void> } | null = null
   onScopeDispose(() => (pending = null))
 
   async function load(requested: string, of: string) {
+    const sent = conditions.value
+    failedKey.value = null
     try {
       const { rows } = await call(
         api.POST('/trips/{tripId}/item-validations', {
@@ -83,10 +101,11 @@ export function useItemConditions(
         }),
       )
       if (pending?.key !== requested) return
-      result.value = rows[0] ? { identity: of, validation: rows[0] } : null
+      result.value = rows[0] ? { identity: of, conditions: sent, validation: rows[0] } : null
     } catch (error) {
       if (pending?.key !== requested) return
-      result.value = null
+      // 앞 결과는 물을 조건을 알 수 있게 남긴다. 판정에는 쓰지 않는다(`carriage`).
+      failedKey.value = requested
       // 저절로 부르는 요청이라 미리보기와 같은 오류만 알린다.
       if (
         !(error instanceof ApiError) ||
@@ -98,9 +117,10 @@ export function useItemConditions(
     settled.value = requested
     pending = null
   }
+  /** 지금 입력으로 확인하지 못했는지 */
+  const failed = computed(() => needed.value && failedKey.value === key.value)
   /** 확인할 것이 없거나 지금 입력으로 확인한 답이 있는지. 실패했으면 저장할 때 한 번 더 확인한다. */
-  const isSettled = () =>
-    !needed.value || (settled.value === key.value && validation.value !== null)
+  const isSettled = () => !needed.value || (settled.value === key.value && !failed.value)
   /** 지금 입력으로 확인한다. 이미 확인했으면 바로, 같은 요청이 가고 있으면 그것을 기다린다. */
   function check(): Promise<void> {
     if (isSettled()) return Promise.resolve()
@@ -124,7 +144,7 @@ export function useItemConditions(
   )
   /** 조건까지 본 세 위치의 판정. 조건이 있는데 확인하지 못했으면 판정하지 않는다. */
   const carriage = computed(() => {
-    if (validation.value) return validation.value.carriage
+    if (validation.value && !failed.value) return validation.value.carriage
     return needed.value && conditions.value ? null : (preview.value?.carriage ?? null)
   })
   /** `carriage`가 지금 입력으로 받은 것인지 */
@@ -138,6 +158,13 @@ export function useItemConditions(
     if (!now || fields.value.length === 0) return false
     const open = (location ? [location] : LOCATIONS).filter((value) => !blocked(now[value]))
     return open.length > 0 && open.every((value) => needsInfo(now[value]))
+  }
+  /** 입력 줄에 보일 상태. 바꾼 조건의 답이 오기 전에는 앞 판정으로 '추가 정보 필요'라고 하지 않는다. */
+  function status(location: Location | null) {
+    if (failed.value) return 'failed'
+    if (validation.value && !sameConditions(result.value!.conditions, conditions.value))
+      return 'checking'
+    return missing(location) ? 'missing' : null
   }
   /** 저장하기 전에 물어야 하는지. 정보가 없고 아직 묻지 않은 것이 있을 때만. */
   function unasked(location: Location | null) {
@@ -160,19 +187,30 @@ export function useItemConditions(
   function forget() {
     answers.delete(name.value)
     asked.delete(name.value)
-    saved.value = null
   }
   /** 짐 수정이 불러온 짐의 조건. 이 화면에서 넣은 값은 잊는다. */
-  function restore(item: { name: string; conditions?: ItemConditions | null }) {
+  function restore(item: {
+    name: string
+    catalogItem: { catalogItemId: number } | null
+    conditions?: ItemConditions | null
+  }) {
     answers.clear()
     asked.clear()
-    saved.value = { name: item.name, conditions: item.conditions ?? null }
+    saved.value = {
+      name: item.name,
+      catalogItemId: item.catalogItem?.catalogItemId,
+      conditions: item.conditions ?? null,
+    }
   }
-  /** 저장 요청에 넣을 조건. 이 화면에서 바꾼 때만 보내고, 모두 비웠으면 `{}`를 보내 서버도 비운다. */
+  /**
+   * 저장 요청에 넣을 조건. 이 화면에서 바꾼 때만 보내고, 모두 비웠으면 `{}`를 보내 서버도 비운다.
+   * 이름을 바꿔도 같은 품목이면 서버가 조건을 남기는데 화면은 그것을 모르므로, 그때는 저장된 조건과 비교하지 않는다.
+   */
   const body = computed<{ conditions?: ItemConditions }>(() => {
     const mine = answers.get(name.value)
-    const before = saved.value?.name === name.value ? saved.value.conditions : null
-    return !mine || sameConditions(mine, before) ? {} : { conditions: mine }
+    if (!mine) return {}
+    const stale = kept.value === null && !sameConditions(saved.value?.conditions ?? null, null)
+    return !stale && sameConditions(mine, kept.value) ? {} : { conditions: mine }
   })
 
   return {
@@ -183,7 +221,7 @@ export function useItemConditions(
     body,
     settled: isSettled,
     check,
-    missing,
+    status,
     unasked,
     answer,
     decline,

@@ -45,7 +45,7 @@ const form = ref<ItemFormValue>({
 // 공용 짐에는 반입 안내를 두지 않아(Figma 1114:14377) 예상 무게만 쓴다.
 const { estimated, conditions } = useItemFormCarriage(tripId, form)
 const { conditions: itemConditions, fields: conditionFields } = conditions
-const conditionMissing = computed(() => conditions.missing(form.value.location))
+const conditionStatus = computed(() => conditions.status(form.value.location))
 const {
   sheet: conditionSheet,
   edit: editConditions,
@@ -116,9 +116,9 @@ async function create() {
           ref="condition-field"
           :fields="conditionFields"
           :conditions="itemConditions"
-          :missing="conditionMissing"
-          class="mt-3"
+          :status="conditionStatus"
           @edit="editConditions"
+          @retry="conditions.check"
         />
       </template>
     </ItemForm>
