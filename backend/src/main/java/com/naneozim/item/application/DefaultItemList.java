@@ -143,7 +143,7 @@ public class DefaultItemList {
   }
 
   /** 처음 개인 짐 고르기에서 고른 개인 짐 한 줄. */
-  public record ChosenPersonalItem(long catalogItemId, int quantity) {}
+  public record ChosenPersonalItem(long catalogItemId, int quantity, String source) {}
 
   /**
    * 처음 개인 짐을 고를 때(api.md POST /trips/{t}/me/initial-items): 고른 짐을 받은 순서로 그 멤버의 개인 짐으로 만든다. 비공개·체크 안
@@ -156,16 +156,17 @@ public class DefaultItemList {
               """
               insert into item (trip_id, category, name, catalog_item_id, owner_member_id, quantity,
                                 weight_g, weight_estimated, location, visible, checked, version,
-                                created_at, updated_at)
+                                created_at, updated_at, registration_source)
               select :tripId, 'PERSONAL', c.name, c.id, :memberId, :quantity, c.default_weight_g, true,
               """
                   + PackingDefaults.locationSql("c.id", ":memberId")
                   + """
-                  , false, false, 0, now(), now()
+                  , false, false, 0, now(), now(), :source
               from catalog_item c where c.id = :catalogItemId
               """)
           .param("tripId", tripId)
           .param("memberId", memberId)
+          .param("source", item.source())
           .param("quantity", item.quantity())
           .param("catalogItemId", item.catalogItemId())
           .update();
