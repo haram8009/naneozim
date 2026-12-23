@@ -15,6 +15,9 @@ type Story = StoryObj<typeof meta>
 
 export const Default: Story = { args: { trip, memberCount: 4 } }
 
+/** 여행방 홈. 누르면 방 정보로 간다 */
+export const Chevron: Story = { args: { trip, memberCount: 4, chevron: true } }
+
 /** 달이 바뀌는 여행 */
 export const AcrossMonths: Story = {
   args: {
