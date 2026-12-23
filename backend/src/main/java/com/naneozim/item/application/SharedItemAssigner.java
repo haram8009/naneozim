@@ -54,7 +54,7 @@ public class SharedItemAssigner {
       long version,
       Function<OwnItem, ? extends Record> view) {
     long me = membership.requireMemberId(tripId, userId);
-    locks.lock(tripId, itemId, me, assignee);
+    locks.lockToChange(tripId, itemId, me, assignee);
     Item found =
         items
             .findVisible(itemId, tripId, me)
@@ -69,8 +69,11 @@ public class SharedItemAssigner {
       throw ApiException.of(ErrorCode.INVALID_INPUT);
     }
     requireVersion(item, version, me, view);
+    Long before = item.getAssigneeMemberId();
     item.assign(assignee, defaults.location(assignee, item.getCatalogItemId()));
     items.flush();
+    // 짐이 빠진 옛 담당자도 확인한 경고가 바뀔 수 있다(#667)
+    defaults.recheck(tripId, before);
     defaults.recheck(tripId, assignee);
     return own(item, me);
   }

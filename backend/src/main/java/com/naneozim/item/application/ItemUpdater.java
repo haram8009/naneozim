@@ -114,6 +114,7 @@ public class ItemUpdater {
     Long oldCatalogId = item.getCatalogItemId();
     SaveCarriage.Subject before =
         new SaveCarriage.Subject(oldCatalogId, valuesOf(item, me).conditions());
+    Long assigneeBefore = item instanceof SharedItem shared ? shared.getAssigneeMemberId() : null;
     PackingValues sharedBefore = item instanceof SharedItem shared ? shared.getValues() : null;
     if (in.name() != null || chosen.isPresent()) {
       String name = in.name() == null ? item.getName() : ItemService.validName(in.name());
@@ -157,10 +158,13 @@ public class ItemUpdater {
       carriage.requireNotProhibited(tripId, carrier, before, after);
     }
     items.flush();
-    // 남의 확정도 영향이 있을 때만 푼다: 공용 짐은 담당자, 필수 짐 이름은 모든 멤버
+    // 남의 확정도 영향이 있을 때만 푼다: 공용 짐은 담당자(바뀌면 옛 담당자도), 필수 짐 이름은 모든 멤버
     if (item instanceof SharedItem shared
         && (reassign || renamed || changesBag(sharedBefore, shared.getValues()))) {
       defaults.recheck(tripId, shared.getAssigneeMemberId());
+    }
+    if (reassign) {
+      defaults.recheck(tripId, assigneeBefore);
     }
     if (renamed) {
       everyone.forEach(member -> defaults.recheck(tripId, member));

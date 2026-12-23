@@ -35,8 +35,8 @@ class ItemLocks {
   }
 
   /**
-   * 값을 고칠 때의 {@link #lock}. 공용 짐이면 확정을 다시 검사할 지금 담당자도 함께 잠근다(#659). 잠그기 전에 읽은 담당자가 그 사이 바뀌면
-   * version도 올라 409가 되므로 다시 읽지 않는다.
+   * 값이나 담당자를 고칠 때의 {@link #lock}. 공용 짐이면 확정을 다시 검사할 지금 담당자도 함께 잠근다(#659, #667). 잠그기 전에 읽은 담당자가 그 사이
+   * 바뀌면 version도 올라 409가 되므로 다시 읽지 않는다.
    */
   void lockToChange(long tripId, long itemId, long me, Long assignee) {
     lock(tripId, itemId, me, assignee, true);
