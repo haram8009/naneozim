@@ -40,6 +40,7 @@ class MyTripsApiTest {
     long me = fixtures.user(42501);
     long later = tripFrom(TODAY.plusDays(10));
     long past = tripFrom(TODAY.minusDays(30));
+    jdbc.update("update trip set cover_id = 7 where id = ?", later);
     fixtures.member(later, me, "하람", null);
     fixtures.member(past, me, "하람", null);
 
@@ -52,6 +53,7 @@ class MyTripsApiTest {
         .andExpect(jsonPath("$.trips[1].trip.route").value("INTERNATIONAL"))
         .andExpect(jsonPath("$.trips[1].trip.startDate").value(TODAY.plusDays(10).toString()))
         .andExpect(jsonPath("$.trips[1].trip.endDate").value(TODAY.plusDays(13).toString()))
+        .andExpect(jsonPath("$.trips[1].trip.coverId").value(7))
         .andExpect(jsonPath("$.trips[1].trip.dDay").value(10));
   }
 

@@ -17,6 +17,7 @@ public record TripHomeResponse(
   public record TripSummary(
       String id,
       String destination,
+      Integer coverId,
       Route route,
       LocalDate startDate,
       LocalDate endDate,
