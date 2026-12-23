@@ -171,6 +171,7 @@ describe('내 짐 수정', () => {
   it('이름이 비었거나 무게가 숫자가 아니면 저장할 수 없다', async () => {
     const { wrapper } = await open()
     await field(wrapper, '무엇을 챙기나요?').setValue('  ')
+    expect(wrapper.text()).toContain('이름을 1~20자로 적어 주세요')
     expect(button(wrapper, '저장').attributes('disabled')).toBeDefined()
     await field(wrapper, '무엇을 챙기나요?').setValue('보조배터리')
     await field(wrapper, '무게 (1개) g').setValue('-1')

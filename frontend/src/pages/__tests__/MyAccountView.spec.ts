@@ -100,6 +100,14 @@ describe('내 계정', () => {
     expect(document.activeElement?.textContent).toContain('AI 전송 설정')
   })
 
+  it('이용 분석에 참여하기 전에 보내는 정보를 모두 알린다', async () => {
+    configureBeta('phc_fixture')
+    const w = await open()
+    expect(w.text()).toContain(
+      '가명 번호와 이용한 기능, 짐 작성 시간, 사진으로 체크한 짐 수를 미국 PostHog로 보내요.',
+    )
+  })
+
   it('방 밖에서 연 내 계정의 뒤로는 내 여행으로 간다', async () => {
     const w = await open('/account')
     await w.get('[aria-label="뒤로"]').trigger('click')

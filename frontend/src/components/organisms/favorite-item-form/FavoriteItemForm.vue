@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { Field, FieldInput, FieldLabel } from '@/components/molecules/field'
+import { computed } from 'vue'
+import { Field, FieldHint, FieldInput, FieldLabel } from '@/components/molecules/field'
 import { Segment, SegmentOption } from '@/components/molecules/segment'
 import { Stepper } from '@/components/molecules/stepper'
-import { LOCATION_LABELS } from '@/utils/format'
+import { gramsFromInput, LOCATION_LABELS } from '@/utils/format'
 import type { ItemFormValue } from '@/utils/itemForm'
 
 /**
@@ -12,6 +13,7 @@ import type { ItemFormValue } from '@/utils/itemForm'
  */
 defineProps<{ weightEstimated?: boolean }>()
 const form = defineModel<ItemFormValue>({ required: true })
+const invalidWeight = computed(() => Number.isNaN(gramsFromInput(form.value.weightText)))
 </script>
 
 <template>
@@ -29,7 +31,9 @@ const form = defineModel<ItemFormValue>({ required: true })
         placeholder="직접 입력"
         autocomplete="off"
         :unit="weightEstimated ? '예상 g' : 'g'"
+        :aria-invalid="invalidWeight || undefined"
       />
+      <FieldHint v-if="invalidWeight" error aria-live="polite">g 단위 숫자만 넣어 주세요</FieldHint>
     </Field>
     <Segment v-model="form.location" legend="기본 보관 위치">
       <SegmentOption :value="null">미정</SegmentOption>

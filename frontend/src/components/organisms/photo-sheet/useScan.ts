@@ -1,8 +1,9 @@
-import { computed, ref, toRef } from 'vue'
+import { computed, onScopeDispose, ref, toRef } from 'vue'
 import { api, ApiError, call } from '@/api/client'
 import type { components } from '@/api/schema'
 import { useRecommendations } from '@/composables/useRecommendations'
 import { useTripErrorHandler } from '@/composables/useTripErrorHandler'
+import { trackPacking } from '@/utils/betaEvents'
 import type { reviewRows } from './photo'
 
 type Request = components['schemas']['ScanConfirmRequest']
@@ -90,8 +91,19 @@ export function useScan(
   const recommendations = useRecommendations(toRef(trip), ref(false))
   let analysisId = ''
   let request: Request
+  /**
+   * 새로 체크한 짐 수를 사진마다 한 번 보낸다(#345). 실패한 짐을 다시 적용하면 수가 늘어,
+   * 실패가 없을 때나 다른 사진을 적용할 때, 시트를 떠날 때 보낸다. 결과를 받지 못했으면 보내지 않는다.
+   */
+  function report() {
+    if (!batch.value.some((t) => t.outcome)) return
+    const checkedCount = batch.value.filter((t) => t.outcome?.result === 'CHECKED').length
+    trackPacking({ name: 'photo_applied', checkedCount }, analysisId)
+  }
+  onScopeDispose(report)
   function begin(id: string) {
     if (!plan.value.length || plan.value.length > 100) return
+    report()
     analysisId = id
     batch.value = plan.value
     cleared.value = false
@@ -121,6 +133,7 @@ export function useScan(
       cleared.value ||= result.confirmationCleared
       applied()
       phase.value = 'result'
+      if (!failed.value.length) report()
       if (result.rows.some((r) => r.result === 'CREATED')) void recommendations.decide([])
     } catch (e) {
       if (signal.aborted) return

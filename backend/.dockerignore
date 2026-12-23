@@ -1,6 +1,7 @@
-# 빌드 컨텍스트에는 Gradle 설정과 src만 넣는다
+# 빌드 컨텍스트에는 Gradle 설정, 빌드 스크립트와 src만 넣는다
 *
 !gradlew
+!gradle-with-portal-retry.sh
 !gradle/
 !settings.gradle.kts
 !build.gradle.kts
