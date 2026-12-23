@@ -29,7 +29,19 @@ const sending = ref(false)
 const title = useTemplateRef<InstanceType<typeof SheetTitle>>('title')
 let opener: HTMLElement | null
 let revision = 0
+const viewport = window.visualViewport
+const panelStyle = ref({})
+function fitPanel() {
+  if (!viewport) return
+  const { height, offsetTop } = viewport
+  const bottom = Math.max(0, window.innerHeight - height - offsetTop)
+  panelStyle.value = { maxHeight: height + 'px', marginBottom: bottom + 'px' }
+}
+viewport?.addEventListener('resize', fitPanel)
+viewport?.addEventListener('scroll', fitPanel)
 onScopeDispose(() => {
+  viewport?.removeEventListener('resize', fitPanel)
+  viewport?.removeEventListener('scroll', fitPanel)
   revision++
 })
 
@@ -52,15 +64,18 @@ async function load() {
 void load()
 usePolling(load)
 
+function description(item: Favorite) {
+  const location = item.location && LOCATION_LABELS[item.location]
+  return [item.quantity + '개', formatItemWeight(item), location].filter(Boolean).join(' · ')
+}
 function fill(item?: Favorite) {
   original.value = item
-  form.value = emptyItemForm()
-  if (item) {
-    const { name, quantity, weightG, location } = item
-    Object.assign(form.value, { name, quantity, location, weightKg: kgInput(weightG) })
-  }
+  const { name, quantity, location } = item ?? emptyItemForm()
+  const weightKg = kgInput(item?.weightG ?? null)
+  form.value = { ...emptyItemForm(), name, quantity, location, weightKg }
 }
 function open(event: MouseEvent, item?: Favorite) {
+  fitPanel()
   revision++
   opener = event.currentTarget as HTMLElement
   fill(item)
@@ -152,6 +167,7 @@ async function save() {
       />
       <button
         aria-label="짐 추가"
+        :disabled="!items"
         class="absolute top-1.5 right-2 z-10 flex size-11 items-center justify-center"
         @click="open($event)"
       >
@@ -171,17 +187,7 @@ async function save() {
         >
           <div class="min-w-0 flex-1">
             <p class="text-16 font-bold wrap-break-word text-ink">{{ item.name }}</p>
-            <p class="mt-1 text-14 text-muted">
-              {{
-                [
-                  item.quantity + '개',
-                  formatItemWeight(item),
-                  item.location && LOCATION_LABELS[item.location],
-                ]
-                  .filter(Boolean)
-                  .join(' · ')
-              }}
-            </p>
+            <p class="mt-1 text-14 text-muted">{{ description(item) }}</p>
           </div>
           <button
             :aria-label="item.name + ' 수정'"
@@ -194,7 +200,13 @@ async function save() {
       </ul>
     </main>
   </div>
-  <Sheet v-if="editing" as="form" @submit.prevent="save" @close="!sending && close()">
+  <Sheet
+    v-if="editing"
+    as="form"
+    :style="panelStyle"
+    @submit.prevent="save"
+    @close="!sending && close()"
+  >
     <SheetTitle ref="title" tabindex="-1">{{
       original ? '기본 정보 수정' : '직접 저장'
     }}</SheetTitle>

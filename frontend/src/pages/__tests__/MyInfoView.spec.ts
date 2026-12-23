@@ -70,25 +70,42 @@ describe('자주 챙기는 짐 (#452)', () => {
     version: 3,
   } satisfies components['schemas']['FavoriteItemResponse']
 
+  it('처음 목록을 받기 전에는 추가를 잠근다', async () => {
+    let release!: () => void
+    const pending = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const result = pending.then(() => HttpResponse.json({ items: [item] }))
+    server.use(http.get(url, () => result))
+    const w = await open(path)
+    const button = w.get<HTMLButtonElement>('[aria-label="짐 추가"]')
+    release()
+    expect(button.element.disabled).toBe(true)
+    await vi.waitFor(() => expect(button.element.disabled).toBe(false))
+  })
+
+  it('키보드가 올라오면 저장 폼을 보이는 높이에 맞춘다', async () => {
+    const screen = Object.assign(new EventTarget(), { height: 320, offsetTop: 0 })
+    vi.stubGlobal('visualViewport', screen)
+    try {
+      const w = await open(path)
+      await vi.waitFor(() => expect(w.text()).toContain('아직 저장한 짐'))
+      await w.get('[aria-label="짐 추가"]').trigger('click')
+      screen.dispatchEvent(new Event('resize'))
+      await flushPromises()
+      expect(w.get<HTMLFormElement>('form').element.style.maxHeight).toBe('320px')
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('조회 실패 뒤 재시도할 때 로그인이 풀렸으면 목록 주소를 들고 로그인으로 간다', async () => {
-    server.use(
-      http.get(url, () =>
-        HttpResponse.json(
-          { code: 'INTERNAL_ERROR', message: '다시 시도해 주세요.' },
-          { status: 500 },
-        ),
-      ),
-    )
+    const fail = (status: number, code: components['schemas']['ErrorCode']) =>
+      http.get(url, () => HttpResponse.json({ code, message: '다시 시도해 주세요.' }, { status }))
+    server.use(fail(500, 'INTERNAL_ERROR'))
     const w = await open(path)
     await vi.waitFor(() => expect(w.text()).toContain('다시 불러오기'))
-    server.use(
-      http.get(url, () =>
-        HttpResponse.json(
-          { code: 'UNAUTHENTICATED', message: '로그인이 필요해요.' },
-          { status: 401 },
-        ),
-      ),
-    )
+    server.use(fail(401, 'UNAUTHENTICATED'))
     await w.get('main button').trigger('click')
     await vi.waitFor(() => expect(goToLogin).toHaveBeenCalledWith(path))
   })
