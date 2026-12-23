@@ -61,7 +61,7 @@ class RetentionCleanupTest {
   @BeforeEach
   void setUp() {
     fixtures = new TripFixtures(jdbc);
-    roomTables = RecommendationFixture.tables(jdbc, ROOM_TABLES);
+    roomTables = DistributionFixture.tables(jdbc, RecommendationFixture.tables(jdbc, ROOM_TABLES));
   }
 
   @Test
@@ -355,6 +355,7 @@ class RetentionCleanupTest {
     long tripId = fixtures.trip();
     long memberId = fixtures.member(tripId, userId, "하람", at.toInstant());
     RecommendationFixture.insert(jdbc, memberId);
+    DistributionFixture.insert(jdbc, memberId);
     jdbc.update("update member set joined_at = ? where id = ?", at, memberId);
     jdbc.update(
         "update trip set created_at = ?, host_member_id = ? where id = ?", at, memberId, tripId);
@@ -434,7 +435,10 @@ class RetentionCleanupTest {
       String where =
           switch (table) {
             case "trip" -> "id = ?";
-            case "member_baggage", "item_recommendation" ->
+            case "member_baggage",
+                    "item_recommendation",
+                    "distribution_requests",
+                    "distribution_receipt" ->
                 "member_id in (select id from member where trip_id = ?)";
             default -> "trip_id = ?";
           };
