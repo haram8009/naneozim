@@ -138,9 +138,7 @@ class ItemConditionApiTest {
   void 용량을_모르는_보조배터리는_확정을_막고_입력하면_확정된다() throws Exception {
     fly(haram);
     long id = created(item("PERSONAL", "보조배터리", ",\"weightG\":200,\"location\":\"CABIN\""));
-    confirm()
-        .andExpect(status().isConflict())
-        .andExpect(jsonPath("$.latest[0].itemId").value(id));
+    confirm().andExpect(status().isConflict()).andExpect(jsonPath("$.latest[0].itemId").value(id));
 
     edit(id, 0, "\"conditions\":{\"batteryWh\":50}").andExpect(jsonPath("$.findings").isEmpty());
     mvc.perform(get("/trips/{t}/me/items", publicId(trip)).cookie(haram))
