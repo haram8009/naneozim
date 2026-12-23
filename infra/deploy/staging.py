@@ -1,6 +1,7 @@
 """Validate rendered Compose projects before starting or stopping staging."""
 import argparse
 import fcntl
+import http.client
 import json
 import os
 from pathlib import Path
@@ -10,15 +11,60 @@ import sys
 from urllib.parse import urlsplit
 
 PROJECT = "naneozim-staging"
+FEEDBACK = {"SHEETS_ID", "FEEDBACK_DISCORD_ENABLED", "FEEDBACK_DISCORD_WEBHOOK_URL"}
 ALLOWED = {"POSTHOG_KEY", "PUBLIC_ORIGIN", "KAKAO_CLIENT_ID", "KAKAO_CLIENT_SECRET",
            "KAKAO_ADMIN_KEY", "DB_PASSWORD", "BACKEND_IMAGE", "FRONTEND_IMAGE",
-           "OPENAI_API_KEY", "OPENAI_BASE_URL"}
+           "OPENAI_API_KEY", "OPENAI_BASE_URL"} | FEEDBACK
 AI_HOSTS = {"https://api.openai.com/v1", "https://gms.ssafy.io/gmsapi/api.openai.com/v1"}
 
 
 def require(condition, field):
     if not condition:
         raise SystemExit(f"Staging isolation check failed ({field})")
+
+
+def webhook(url):
+    match = re.fullmatch(r"https://discord[.]com/api/webhooks/([1-9][0-9]*)/([A-Za-z0-9._-]+)", url)
+    require(match and match[2] not in (".", ".."), "feedback webhook")
+    return match.groups()
+
+
+def channel(hook):
+    # 서로 다른 웹후크도 같은 채널에 글을 쓸 수 있다. 메시지는 보내지 않는다.
+    connection = http.client.HTTPSConnection("discord.com", timeout=5)
+    try:
+        connection.request("GET", f"/api/v10/webhooks/{hook[0]}/{hook[1]}",
+                           headers={"User-Agent": "DiscordBot (https://github.com/haram8009/naneozim, 1.0)"})
+        response = connection.getresponse()
+        require(response.status == 200, "feedback webhook lookup")
+        data = json.loads(response.read(65536))
+        require(isinstance(data, dict) and data.get("id") == hook[0]
+                and isinstance(data.get("channel_id"), str)
+                and re.fullmatch("[1-9][0-9]*", data["channel_id"]), "feedback channel")
+        return data["channel_id"]
+    except (OSError, http.client.HTTPException, ValueError):
+        raise SystemExit("Staging isolation check failed (feedback webhook lookup)") from None
+    finally:
+        connection.close()
+
+
+def validate_feedback(api, other):
+    sheet = api.get("SHEETS_ID")
+    if sheet:
+        require(re.fullmatch("[A-Za-z0-9_-]+", sheet)
+                and "SHEETS_ID" in other and sheet != other["SHEETS_ID"], "feedback sheet")
+    enabled = api.get("FEEDBACK_DISCORD_ENABLED", "false")
+    url = api.get("FEEDBACK_DISCORD_WEBHOOK_URL")
+    require(enabled in ("true", "false") and (enabled == "false" or url), "feedback enabled")
+    if not url:
+        return
+    target = webhook(url)
+    require("FEEDBACK_DISCORD_WEBHOOK_URL" in other, "production feedback configuration")
+    live_url = other["FEEDBACK_DISCORD_WEBHOOK_URL"]
+    live = webhook(live_url) if live_url else None
+    require(not live or live[0] != target[0], "feedback webhook")
+    destination = channel(target)
+    require(not live or destination != channel(live), "feedback channel")
 
 
 def compose(directory, staging, *args, capture=False):
@@ -111,6 +157,7 @@ def validate(prod, stage, directory):
                 and image != live[service]["image"], service)
         tags.add(image.split(":")[-1])
     require(len(tags) == 1, "image revision")
+    validate_feedback(api, other)
 
 
 def check_ownership(stage):
@@ -167,8 +214,11 @@ def launch(action, prod, stage):
             require(key in ALLOWED - seen and re.fullmatch(r"[A-Za-z0-9_./:+@=-]*", value),
                     "environment keys or format")
             seen.add(key)
-    validate(render(prod, False), render(stage, True), stage)
-    print("Staging isolation verified (Compose configuration only).", flush=True)
+    rendered = render(stage, True)
+    require((seen & FEEDBACK) <= rendered["services"]["backend"]["environment"].keys(),
+            "feedback configuration")
+    validate(render(prod, False), rendered, stage)
+    print("Staging isolation verified.", flush=True)
     if action == "up":
         check_ownership(stage)
         compose(stage, True, "up", "-d", "--wait", "--wait-timeout", "180", "--pull", "always",

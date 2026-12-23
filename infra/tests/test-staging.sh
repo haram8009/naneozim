@@ -31,10 +31,18 @@ reject() {
   if grep -qE 'fixture|client|example.test' "$work/log"; then echo 'value leaked' >&2; exit 1; fi
 }
 check
+python3 -B -m unittest discover -s tests -p test_staging_feedback.py
+echo 'SHEETS_ID=live-fixture' >> "$prod/.env"
+{ cat "$work/valid"; echo 'SHEETS_ID=stage-fixture'; echo 'FEEDBACK_DISCORD_ENABLED=false'; } > "$stage/.env.staging"
+check
+{ cat "$work/valid"; echo 'SHEETS_ID=live-fixture'; } > "$stage/.env.staging"
+reject SHEETS_ID
+{ cat "$work/valid"; echo 'FEEDBACK_DISCORD_ENABLED=true'; } > "$stage/.env.staging"
+reject FEEDBACK_DISCORD_ENABLED
 for bad in PUBLIC_ORIGIN=https://live.example.test PUBLIC_ORIGIN=https://LIVE.example.test PUBLIC_ORIGIN=http://stage.example.test \
   DB_PASSWORD=production-fixture KAKAO_CLIENT_ID=live-client BACKEND_IMAGE=backend:latest \
   COMPOSE_PROJECT_NAME=naneozim OPENAI_BASE_URL=https://ai.example.test/v1 PACKING_MODEL=disabled DISCORD_WEBHOOK_URL=disabled \
-  POSTHOG_KEY=phc_live SHEETS_ID=disabled ANALYTICS_KEY=disabled; do
+  POSTHOG_KEY=phc_live SHEETS_ID=https://example.test FEEDBACK_DISCORD_ENABLED=yes ANALYTICS_KEY=disabled; do
   { grep -v "^${bad%%=*}=" "$work/valid"; echo "$bad"; } > "$stage/.env.staging"
   reject "${bad%%=*}"
 done
