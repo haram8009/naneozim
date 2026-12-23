@@ -83,6 +83,14 @@ class ScanConfirmTest {
   }
 
   @Test
+  void 특수_공백만_다른_이름도_중복으로_보류한다() throws Exception {
+    String unknown = create.replace("카메라 가방", "내 소품");
+    apply(UUID.randomUUID(), unknown).andExpect(jsonPath("$.rows[0].result").value("CREATED"));
+    apply(UUID.randomUUID(), unknown.replace("내 소품", "내\u00a0소품"))
+        .andExpect(jsonPath("$.rows[0].result").value("HELD"));
+  }
+
+  @Test
   void 남의_짐과_중복은_보류하고_잘못된_수량은_거절한다() throws Exception {
     var f = new TripFixtures(db);
     long other = f.member(trip, f.user(4610000000L + trip), "친구", null);

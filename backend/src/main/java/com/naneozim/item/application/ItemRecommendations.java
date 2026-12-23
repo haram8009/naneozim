@@ -104,8 +104,7 @@ public class ItemRecommendations {
     return jdbc.sql(
             """
     with eligible as (
-      select i.*, coalesce('c:'||i.catalog_item_id,
-          'n:'||lower(regexp_replace(normalize(i.name), '[[:space:]]+', '', 'g'))) as k
+      select i.*, favorite_key(i.catalog_item_id, i.name) as k
       from member m join trip t on t.id=m.trip_id join item i on i.owner_member_id=m.id
       where m.user_id=:user and m.left_at is null and t.closed_at is null and t.beta_cohort='REAL'
         and i.registration_source in ('DIRECT','SUGGESTED','DEFAULT_DIRECT','PHOTO')
