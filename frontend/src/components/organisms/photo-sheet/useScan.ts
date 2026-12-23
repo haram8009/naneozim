@@ -3,6 +3,7 @@ import { api, ApiError, call } from '@/api/client'
 import type { components } from '@/api/schema'
 import { useRecommendations } from '@/composables/useRecommendations'
 import { useTripErrorHandler } from '@/composables/useTripErrorHandler'
+import { defaultLocation } from '@/utils/itemForm'
 import { trackPacking } from '@/utils/betaEvents'
 import type { reviewRows } from './photo'
 
@@ -36,7 +37,7 @@ const reasons: Record<string, string> = {
 }
 export const finding = (code: string) => reasons[code] ?? '목록에서 자세한 내용을 확인해 주세요.'
 
-function targets(review: Review) {
+function targets(review: Review, location: ReturnType<typeof defaultLocation>) {
   const list: Target[] = []
   const seen = new Set<number>()
   for (const { row, status, selected } of review) {
@@ -49,7 +50,7 @@ function targets(review: Review) {
           action: 'CREATE',
           name,
           quantity: row.quantity!,
-          location: null,
+          location,
           allowDuplicate: row.targets.includes('new'),
         },
       })
@@ -72,8 +73,9 @@ export function useScan(
   review: () => Review,
   signal: AbortSignal,
   applied: () => void,
+  location: ReturnType<typeof defaultLocation> = defaultLocation(),
 ) {
-  const plan = computed(() => targets(review()))
+  const plan = computed(() => targets(review(), location))
   const batch = ref<Target[]>([])
   const additions = computed(() => batch.value.filter((t) => t.input.action === 'CREATE'))
   const failed = computed(() => batch.value.filter((t) => t.outcome?.result === 'FAILED'))

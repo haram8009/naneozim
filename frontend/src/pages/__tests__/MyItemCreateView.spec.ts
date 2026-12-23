@@ -10,6 +10,7 @@ import { PREVIEW_DELAY_MS } from '@/composables/useCarriagePreview'
 import { mockCarriagePreview, mockItemAnalysis, mockMyItems } from '@/mocks/handlers'
 import { server } from '@/mocks/server'
 import { setStepper, stepperValue } from '@/__tests__/stepper'
+import { deferred } from '@/__tests__/deferred'
 import { goToLogin } from '@/router/goToLogin'
 
 type ErrorCode = components['schemas']['ErrorCode']
@@ -135,10 +136,10 @@ describe('내 짐 추가', () => {
     expect(
       radio(wrapper, '개인').element.closest('fieldset')?.querySelector('legend')?.textContent,
     ).toBe('어떤 짐인가요?')
-    expect(['기내', '위탁', '몸에 지님'].some((l) => radio(wrapper, l).element.checked)).toBe(false)
+    expect(radio(wrapper, '위탁').element.checked).toBe(true)
   })
 
-  it('이름만 넣으면 개인 짐으로 보내고 무게와 위치는 서버에 맡긴 뒤 내 짐으로 돌아간다', async () => {
+  it('이름만 넣으면 서버가 허용량과 위험 품목에 따라 기본 위치를 정한다', async () => {
     const bodies = capturePost()
     const { router, wrapper } = await open()
     await field(wrapper, '무엇을 챙기나요?').setValue('  카메라 ')
@@ -146,6 +147,38 @@ describe('내 짐 추가', () => {
     await flushPromises()
     expect(bodies).toEqual([{ category: 'PERSONAL', name: '카메라', quantity: 1 }])
     expect(router.currentRoute.value.fullPath).toBe('/trips/tokyoTrip_42/my-items')
+  })
+
+  it('NT68 위탁 허용량이 0이면 기내로 시작하고 직접 바꿀 수 있다', async () => {
+    const mine = mockMyItems()
+    mine.baggage!.checkedAllowanceG = 0
+    server.use(http.get('*/api/trips/:tripId/me/items', () => HttpResponse.json(mine)))
+    const { wrapper } = await open()
+    await vi.waitFor(() => expect(radio(wrapper, '기내').element.checked).toBe(true))
+    await radio(wrapper, '위탁').setValue(true)
+    expect(radio(wrapper, '위탁').element.checked).toBe(true)
+  })
+
+  it('NT68 허용량이 늦게 도착해도 기내에서 위탁으로 바꾼 선택을 보낸다', async () => {
+    const wait = deferred()
+    const mine = mockMyItems()
+    mine.baggage!.checkedAllowanceG = 0
+    server.use(
+      http.get('*/api/trips/:tripId/me/items', async () => {
+        await wait.promise
+        return HttpResponse.json(mine)
+      }),
+    )
+    const bodies = capturePost()
+    const { wrapper } = await open()
+    await radio(wrapper, '기내').setValue(true)
+    await radio(wrapper, '위탁').setValue(true)
+    wait.resolve()
+    await flushPromises()
+    expect(radio(wrapper, '위탁').element.checked).toBe(true)
+    await field(wrapper, '무엇을 챙기나요?').setValue('카메라')
+    await button(wrapper, '추가').trigger('click')
+    await vi.waitFor(() => expect(bodies[0]?.location).toBe('CHECKED'))
   })
 
   it('NT15 넣은 무게·수량·위치와 필수 분류를 함께 보낸다', async () => {
@@ -328,8 +361,11 @@ describe('내 짐 추가 · 예상 무게와 반입 안내', () => {
     expect(wrapper.text()).toContain('예상')
     expect(wrapper.text()).toContain('합계 200 g')
     await button(wrapper, '추가').trigger('click')
+    await button(wrapper, '나중에 수정').trigger('click')
     await flushPromises()
-    expect(bodies).toEqual([{ category: 'PERSONAL', name: '보조배터리 10000mAh', quantity: 1 }])
+    expect(bodies).toEqual([
+      { category: 'PERSONAL', name: '보조배터리 10000mAh', quantity: 1, location: 'CHECKED' },
+    ])
   })
 
   it('직접 넣은 무게는 예상 무게로 덮지 않고 보낸다', async () => {
@@ -344,6 +380,7 @@ describe('내 짐 추가 · 예상 무게와 반입 안내', () => {
     expect(field(wrapper, '무게 (1개) g').element.value).toBe('300')
     expect(wrapper.text()).not.toContain('예상')
     await button(wrapper, '추가').trigger('click')
+    await button(wrapper, '나중에 수정').trigger('click')
     await flushPromises()
     expect(bodies[0]).toMatchObject({ weightG: 300 })
   })
@@ -355,12 +392,10 @@ describe('내 짐 추가 · 예상 무게와 반입 안내', () => {
     expect(wrapper.text()).toContain('합계 600 g')
   })
 
-  it('NT26 금지된 위치를 고르면 서버 문구 상자와 기준일·관련 규정 보기를 보인다', async () => {
+  it('NT26 기본 위탁 위치가 금지되면 바로 안내와 기준일·관련 규정 보기를 보인다', async () => {
     const { wrapper } = await open()
     await field(wrapper, '무엇을 챙기나요?').setValue('보조배터리')
     await vi.waitFor(() => expect(field(wrapper, '무게 (1개) g').element.value).toBe('200'))
-    expect(notice(wrapper).text()).toBe('')
-    await radio(wrapper, '위탁').setValue(true)
     const box = notice(wrapper)
     expect(box.text()).toContain('위탁 수하물에 넣을 수 없어요')
     expect(box.text().replace(/\s+/g, ' ')).toContain(
@@ -562,7 +597,6 @@ describe('내 짐 추가 · 이름 확인', () => {
       category: 'PERSONAL',
       name: '배터리팩',
       quantity: 1,
-      location: 'CHECKED',
     })
   })
 

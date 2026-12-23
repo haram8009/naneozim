@@ -1607,6 +1607,7 @@ components:
       type: object
       required: [destination, route, startDate, endDate, hostName]
       properties:
+        coverId: { type: integer, minimum: 1, maximum: 20, nullable: true, description: 여행 이미지 번호. 비어 있으면 기존 그림 }
         destination: { type: string, minLength: 1, maxLength: 20 }
         route: { $ref: '#/components/schemas/Route' }
         startDate: { type: string, format: date }
@@ -2069,6 +2070,7 @@ components:
       type: object
       required: [destination, startDate, endDate, full, joinedTripId]
       properties:
+        coverId: { type: integer, minimum: 1, maximum: 20, nullable: true, description: 여행 이미지 번호. 비어 있으면 기존 그림 }
         destination: { type: string }
         startDate: { type: string, format: date }
         endDate: { type: string, format: date }
@@ -2134,6 +2136,7 @@ components:
       required: [id, destination, route, startDate, endDate, dDay]
       properties:
         id: { $ref: '#/components/schemas/TripPublicId' }
+        coverId: { type: integer, minimum: 1, maximum: 20, nullable: true, description: 여행 이미지 번호. 비어 있으면 기존 그림 }
         destination: { type: string }
         route: { $ref: '#/components/schemas/Route' }
         startDate: { type: string, format: date }

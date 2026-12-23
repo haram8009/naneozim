@@ -214,6 +214,7 @@ describe('여행방 만들기', () => {
     const suggestions = captureSuggestions(() => HttpResponse.json(mockPackingSuggestion))
     const bodies = capturePost()
     const { router, w } = await open()
+    await w.get('button[aria-label="바다 위 요트"]').trigger('click')
     await toPicker(w)
     expect(suggestions).toEqual([
       {
@@ -233,6 +234,7 @@ describe('여행방 만들기', () => {
         startDate: '2026-12-03',
         endDate: '2026-12-06',
         hostName: '시온',
+        coverId: 1,
         initialItems: { catalogItemIds: DEFAULT_IDS },
       },
     ])
@@ -430,12 +432,20 @@ describe('여행방 만들기', () => {
   it('짐을 고르는 사이 로그인이 풀리면 입력을 남기고 로그인으로 보낸다', async () => {
     capturePost(loginRequired)
     const { w } = await open()
+    const covers = w
+      .findAll('fieldset')
+      .find((f) => f.get('legend').text().includes('여행 이미지'))!
+      .findAll('button')
+    expect(covers).toHaveLength(20)
+    await covers[19]!.trigger('click')
+    expect(covers[19]!.attributes('aria-pressed')).toBe('true')
     await toPicker(w)
     await confirm(w).trigger('click')
     await vi.waitFor(() => expect(goToLogin).toHaveBeenCalledWith('/trips/new'))
     expect(JSON.parse(window.sessionStorage.getItem(DRAFT_KEY)!)).toMatchObject({
       destination: '  도쿄 ',
       hostName: ' 시온',
+      coverId: 20,
     })
   })
 })

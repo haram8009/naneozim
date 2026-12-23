@@ -1179,10 +1179,86 @@ it('사진 설정 조회가 실패해도 내 짐에서 다시 불러올 수 있�
   expect(w.find('[aria-label="사진으로 확인"]').exists()).toBe(true)
 })
 
-it.each([
-  ['ERROR', '지금은 사진을 분석할 수 없어요.'],
-  [null, '짐을 찾지 못했어요.'],
-] as const)('사진 분석 결과가 없으면 재시도를 제공한다 (%s)', async (reason, message) => {
+it('분석 중에도 미리보기를 유지하고 취소하면 사진을 해제한다', async () => {
+  server.use(
+    http.post('*/api/trips/:tripId/items/recognize', async () => {
+      await delay(250)
+      return HttpResponse.json({ analysisId: null, rows: [], unavailableReason: null })
+    }),
+  )
+  const { wrapper: w } = await analyzePhoto((view) => {
+    expect(view.get('[role="dialog"]').text()).toContain('사진 확인')
+    expect(view.get('img[alt="분석할 사진"]').attributes('src')).toBe('blob:preview')
+    expect(button(view, '다시 촬영하기').exists()).toBe(true)
+    expect(button(view, '다른 사진 선택').exists()).toBe(true)
+  })
+  expect(w.text()).toContain('사진 분석 중')
+  expect(w.text()).toContain('사진 속 짐을 찾고 있어요')
+  expect(w.get('img[alt="분석할 사진"]').attributes('src')).toBe('blob:preview')
+  await button(w, '분석 취소').trigger('click')
+  expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:preview')
+  expect(w.find('[role="dialog"]').exists()).toBe(false)
+})
+
+it('검토에서는 상태별로 묶고 편집을 취소하면 원래 항목을 유지한다', async () => {
+  const { wrapper: w } = await analyzePhoto()
+  await vi.waitFor(() => expect(w.text()).toContain('총 2종을 찾았어요'))
+  expect(w.text()).toContain('체크할 짐')
+  expect(w.text()).toContain('확인이 필요한 짐')
+  expect(w.find('[aria-label="인식 이름"]').exists()).toBe(false)
+  await button(w, '정보 입력').trigger('click')
+  await w.get('[aria-label="인식 이름"]').setValue('수건')
+  await button(w, '취소').trigger('click')
+  expect(w.get('[role="dialog"]').text()).toContain('양말')
+  await button(w, '빠진 물품 추가').trigger('click')
+  await w.get('[aria-label="인식 이름"]').setValue('선크림')
+  await button(w, '결과에 추가').trigger('click')
+  expect(w.text()).toContain('새로 등록할 짐')
+  expect(w.text()).toContain('2종만 반영하기')
+  let sent: components['schemas']['ScanConfirmRequest'] | undefined
+  server.use(
+    http.post('*/api/trips/:tripId/items/scan-confirm', async ({ request }) => {
+      sent = (await request.json()) as components['schemas']['ScanConfirmRequest']
+      return HttpResponse.error()
+    }),
+  )
+  await button(w, '2종만 반영하기').trigger('click')
+  await button(w, '2건 적용').trigger('click')
+  await vi.waitFor(() =>
+    expect(sent?.rows[1]).toMatchObject({ name: '선크림', allowDuplicate: false }),
+  )
+})
+
+it('자동 매칭을 해제하고 다른 짐을 선택하면 새로 선택한 짐만 반영한다', async () => {
+  const { wrapper: w } = await analyzePhoto()
+  await vi.waitFor(() => expect(w.text()).toContain('총 2종을 찾았어요'))
+  await w.get('[aria-label="옷 수정"]').trigger('click')
+  const [auto, other] = w
+    .findAll<HTMLInputElement>('input[type=checkbox]')
+    .filter((input) => input.element.closest('[role=dialog]'))
+  expect(auto!.element.checked).toBe(true)
+  await auto!.setValue(false)
+  expect(auto!.element.checked).toBe(false)
+  await other!.setValue(true)
+  await button(w, '수정 완료').trigger('click')
+  expect(w.text()).toContain('1종만 반영하기')
+})
+
+it('이미 확인한 짐도 수량을 다시 바꾸면 재확인한다', async () => {
+  const { wrapper: w } = await analyzePhoto()
+  await vi.waitFor(() => expect(w.text()).toContain('총 2종을 찾았어요'))
+  await w.get('[aria-label="옷 수정"]').trigger('click')
+  await w.get('[aria-label="하나 늘리기"]').trigger('click')
+  await button(w, '수정 완료').trigger('click')
+  await button(w, '정보 입력').trigger('click')
+  await button(w, '1개 모두 체크').trigger('click')
+  await w.get('[aria-label="옷 수정"]').trigger('click')
+  await w.get('[aria-label="하나 늘리기"]').trigger('click')
+  await button(w, '수정 완료').trigger('click')
+  expect(w.text()).toContain('확인하지 않은 2종은 제외돼요')
+})
+
+async function showAnalysisError(reason: PhotoReason, message: string) {
   server.use(
     http.post(
       '*/api/trips/:tripId/items/recognize',
@@ -1197,8 +1273,25 @@ it.each([
   )
   const { wrapper: w } = await analyzePhoto()
   await vi.waitFor(() => expect(w.text()).toContain(message))
+  expect(w.get('img[alt="분석할 사진"]').attributes('src')).toBe('blob:preview')
+  return w
+}
+
+it('사진에서 짐을 찾지 못하면 직접 등록과 다시 촬영을 제공한다', async () => {
+  const w = await showAnalysisError(null, '짐을 찾지 못했어요')
+  expect(w.get('[role="alert"]').text()).toContain('물건이 겹치지 않게')
+  expect(w.get('[role="dialog"]:not([inert]) a').attributes('href')).toBe(
+    '/trips/tokyoTrip_42/my-items/new',
+  )
+  const click = vi.spyOn(w.get<HTMLInputElement>('input[capture]').element, 'click')
+  await button(w, '다시 촬영').trigger('click')
+  expect(click).toHaveBeenCalledOnce()
+})
+
+it('사진 분석 오류 후 같은 사진으로 다시 시도한다', async () => {
+  const w = await showAnalysisError('ERROR', '사진을 분석하지 못했어요')
   await button(w, '다시 시도').trigger('click')
-  await vi.waitFor(() => expect(w.text()).toContain('인식 결과 검토'))
+  await vi.waitFor(() => expect(w.text()).toContain('사진 속 짐 확인'))
 })
 
 type PhotoReason = components['schemas']['PhotoAnalysisResponse']['unavailableReason']
@@ -1284,7 +1377,7 @@ it('그사이 다른 기기에서 거절했으면 사진 보내기를 다시 묻
   expect(w.findAll('[role="dialog"]')).toHaveLength(1)
   await button(w, '허용하기').trigger('click')
   // 고른 사진은 남아 있어 다시 고르지 않고 보낸다.
-  await vi.waitFor(() => expect(button(w, '이 사진 분석하기').exists()).toBe(true))
+  await vi.waitFor(() => expect(button(w, '이 사진으로 짐 확인하기').exists()).toBe(true))
   expect(w.find('[role="alert"]').exists()).toBe(false)
 })
 
@@ -1329,24 +1422,26 @@ it('사진을 확인한 뒤에만 보내고 검토에서 지워도 내 짐에는
     }),
   )
   const { wrapper: w } = await analyzePhoto(() => expect(sent).not.toHaveBeenCalled())
-  await vi.waitFor(() => expect(w.text()).toContain('확인 필요 1건'))
+  await vi.waitFor(() => expect(w.text()).toContain('확인이 필요한 짐'))
   expect(sent).toHaveBeenCalledOnce()
   const form = sent.mock.calls[0]![0]
   expect([...form.keys()].sort()).toEqual(['confirmed', 'image'])
   expect(form.get('confirmed')).toBe('true')
   expect((form.get('image') as File).name).toBe('photo.jpg')
+  await button(w, '정보 입력').trigger('click')
   await button(w, '건너뛰기').trigger('click')
   expect(w.text()).toContain('건너뜀')
+  await button(w, '정보 입력').trigger('click')
   await button(w, '1개 모두 체크').trigger('click')
-  expect(w.text()).toContain('체크 예정')
-  await w.get('input[type=number]').setValue('1')
-  expect(w.text()).toContain('체크 예정')
+  expect(w.text()).toContain('체크할 짐')
+  await w.get('[aria-label="옷 수정"]').trigger('click')
+  await w.get('[aria-label="하나 줄이기"]').trigger('click')
   await w.get('[aria-label="인식 이름"]').setValue('손수건')
-  expect(w.text()).toContain('확인 필요 1건')
-  await w.get('[aria-label="매칭 대상"]').setValue(['new'])
-  expect(w.text()).toContain('확인 필요 0건')
-  await button(w, '삭제').trigger('click')
-  expect(w.find('[aria-label="인식 이름"]').exists()).toBe(false)
+  await w.get('[aria-label="새로운 짐으로 등록"]').setValue(true)
+  await button(w, '수정 완료').trigger('click')
+  expect(w.text()).toContain('새로 등록할 짐')
+  await w.get('[aria-label="손수건 삭제"]').trigger('click')
+  expect(button(w, '0종 반영하기').attributes('disabled')).toBeDefined()
   expect(row(w, '옷')).toBeDefined()
 })
 
@@ -1505,18 +1600,21 @@ it.each([
       await cancelAgain(view)
       expect(view.text()).toContain('사진 미리보기')
     })
-    await vi.waitFor(() => expect(w.text()).toContain('인식 결과 검토'))
+    await vi.waitFor(() => expect(w.text()).toContain('사진 속 짐 확인'))
+    await button(w, '정보 입력').trigger('click')
     await w.get('[aria-label="인식 이름"]').setValue('손수건')
+    await button(w, '수정 완료').trigger('click')
     await cancelAgain(w)
-    expect(w.get<HTMLInputElement>('[aria-label="인식 이름"]').element.value).toBe('손수건')
+    expect(w.get('[role="dialog"]').text()).toContain('손수건')
   },
 )
 
 it('검토 중에 읽을 수 없는 사진을 골라도 고친 결과를 남기고 그대로 적용한다', async () => {
   const { wrapper: w } = await analyzePhoto()
-  await vi.waitFor(() => expect(w.text()).toContain('인식 결과 검토'))
-  const lastName = () => w.findAll<HTMLInputElement>('[aria-label="인식 이름"]').slice(-1)[0]!
-  await lastName().setValue('손수건')
+  await vi.waitFor(() => expect(w.text()).toContain('사진 속 짐 확인'))
+  await button(w, '정보 입력').trigger('click')
+  await w.get('[aria-label="인식 이름"]').setValue('손수건')
+  await button(w, '수정 완료').trigger('click')
   const gallery = w.get('input[aria-label="갤러리"]')
   Object.defineProperty(gallery.element, 'files', {
     value: [new File(['data'], 'test.gif', { type: 'image/gif' })],
@@ -1524,9 +1622,9 @@ it('검토 중에 읽을 수 없는 사진을 골라도 고친 결과를 남기�
   await gallery.trigger('change')
   await flushPromises()
   expect(w.text()).toContain('사진을 읽지 못했어요.')
-  expect(lastName().element.value).toBe('손수건')
-  await button(w, '1건 적용').trigger('click')
-  await vi.waitFor(() => expect(w.text()).not.toContain('인식 결과 검토'))
+  expect(w.get('[role="dialog"]').text()).toContain('손수건')
+  await button(w, '1종만 반영하기').trigger('click')
+  await vi.waitFor(() => expect(w.text()).not.toContain('사진 속 짐 확인'))
 })
 
 async function analyzePhoto(
@@ -1563,14 +1661,14 @@ async function analyzePhoto(
   await input.trigger('change')
   await flushPromises()
   await beforeSend?.(w)
-  await button(w, '이 사진 분석하기').trigger('click')
+  await button(w, '이 사진으로 짐 확인하기').trigger('click')
   return { wrapper: w, router }
 }
 
 it('사진에서 미확인 행을 빼고 체크만 적용하면 위치를 묻지 않는다', async () => {
   const { wrapper: w } = await analyzePhoto()
-  await vi.waitFor(() => expect(w.text()).toContain('제외 1건'))
-  await button(w, '1건 적용').trigger('click')
+  await vi.waitFor(() => expect(w.text()).toContain('확인하지 않은 1종은 제외돼요'))
+  await button(w, '1종만 반영하기').trigger('click')
   await vi.waitFor(() => expect(w.text()).toContain('체크 완료 1건'))
   await button(w, '완료').trigger('click')
   expect(w.text()).not.toContain('적용 결과')
@@ -1597,10 +1695,14 @@ it('응답이 없으면 같은 요청을 보내고 부분 성공 뒤에는 실�
     }),
   )
   const { wrapper: w } = await analyzePhoto()
-  await vi.waitFor(() => expect(w.text()).toContain('인식 결과 검토'))
-  await w.findAll('input[type=number]')[1]!.setValue('2')
-  await w.findAll('[aria-label="매칭 대상"]')[1]!.setValue(['new'])
-  await button(w, '보관 위치 선택').trigger('click')
+  await vi.waitFor(() => expect(w.text()).toContain('사진 속 짐 확인'))
+  await button(w, '정보 입력').trigger('click')
+  await w.get('[aria-label="하나 늘리기"]').trigger('click')
+  await w.get('[aria-label="새로운 짐으로 등록"]').setValue(true)
+  await button(w, '수정 완료').trigger('click')
+  await button(w, '2종 반영하기').trigger('click')
+  expect(w.get<HTMLSelectElement>('[aria-label="전체 보관 위치"]').element.value).toBe('CHECKED')
+  expect(w.get<HTMLSelectElement>('[aria-label="양말 보관 위치"]').element.value).toBe('CHECKED')
   await w.get('[aria-label="전체 보관 위치"]').setValue('CABIN')
   const location = w.get('[aria-label="양말 보관 위치"]')
   expect((location.element as HTMLSelectElement).value).toBe('CABIN')
@@ -1668,10 +1770,15 @@ it('사진 재시도에서 새로 등록된 짐과 이전 추천을 함께 보�
     }),
   )
   const { wrapper: w } = await analyzePhoto()
-  await vi.waitFor(() => expect(w.text()).toContain('인식 결과 검토'))
-  await w.findAll('input[type=number]')[1]!.setValue('2')
-  for (const select of w.findAll('[aria-label="매칭 대상"]')) await select.setValue(['new'])
-  await button(w, '보관 위치 선택').trigger('click')
+  await vi.waitFor(() => expect(w.text()).toContain('사진 속 짐 확인'))
+  await w.get('[aria-label="옷 수정"]').trigger('click')
+  await w.get('[aria-label="새로운 짐으로 등록"]').setValue(true)
+  await button(w, '수정 완료').trigger('click')
+  await button(w, '정보 입력').trigger('click')
+  await w.get('[aria-label="하나 늘리기"]').trigger('click')
+  await w.get('[aria-label="새로운 짐으로 등록"]').setValue(true)
+  await button(w, '수정 완료').trigger('click')
+  await button(w, '2종 반영하기').trigger('click')
   await button(w, '2건 적용').trigger('click')
   await vi.waitFor(() => expect(w.text()).toContain('자주 챙기는 짐 1개 확인하기'))
   await button(w, '실패한 짐만 다시 시도').trigger('click')
@@ -1695,8 +1802,8 @@ it('사진 적용 중 권한을 잃으면 성공 화면 없이 내 여행으로 
     ),
   )
   const { wrapper: w, router } = await analyzePhoto()
-  await vi.waitFor(() => expect(w.text()).toContain('제외 1건'))
-  await button(w, '1건 적용').trigger('click')
+  await vi.waitFor(() => expect(w.text()).toContain('확인하지 않은 1종은 제외돼요'))
+  await button(w, '1종만 반영하기').trigger('click')
   await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('trips'))
   expect(w.text()).not.toContain('적용 결과')
 })

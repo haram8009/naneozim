@@ -46,7 +46,7 @@ class TripHomeApiTest {
     kakaoHost = KAKAO_IDS.incrementAndGet();
     String body =
         """
-        {"destination":"오사카","route":"INTERNATIONAL","startDate":"%s","endDate":"%s","hostName":"하람"}
+        {"destination":"오사카","route":"INTERNATIONAL","startDate":"%s","endDate":"%s","hostName":"하람","coverId":1}
         """
             .formatted(TODAY.plusDays(9), TODAY.plusDays(12));
     String created =
@@ -74,6 +74,7 @@ class TripHomeApiTest {
         .andExpect(jsonPath("$.trip.destination").value("오사카"))
         .andExpect(jsonPath("$.trip.route").value("INTERNATIONAL"))
         .andExpect(jsonPath("$.trip.startDate").value(TODAY.plusDays(9).toString()))
+        .andExpect(jsonPath("$.trip.coverId").value(1))
         .andExpect(jsonPath("$.trip.dDay").value(9))
         .andExpect(jsonPath("$.me.memberId").value(hostId))
         .andExpect(jsonPath("$.me.isHost").value(true))

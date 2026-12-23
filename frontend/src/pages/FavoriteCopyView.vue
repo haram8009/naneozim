@@ -11,6 +11,7 @@ import { useToastStore } from '@/stores/useToastStore'
 import { usePolling } from '@/composables/usePolling'
 import { useTripErrorHandler } from '@/composables/useTripErrorHandler'
 import { newIdempotencyKey } from '@/utils/expense'
+import { defaultLocation } from '@/utils/itemForm'
 import { LOCATION_LABELS } from '@/utils/format'
 
 type S = components['schemas']
@@ -92,11 +93,12 @@ async function load() {
     rows.value = saved.items.map((f) => {
       const registered = registeredKeys.has(identity(f))
       const old = rows.value?.find((row) => row.id === f.id)
-      if (!old) return { ...f, registered, selected: !registered }
+      const location = f.location ?? defaultLocation(mine.baggage)
+      if (!old) return { ...f, location, registered, selected: !registered }
       if (registered && !old.registered) old.selected = false
       if (old.version !== f.version)
         toast.show('저장한 짐이 바뀌었어요. 추가할 내용을 확인해 주세요.')
-      if (identity(old) !== identity(f)) return { ...f, registered, selected: false }
+      if (identity(old) !== identity(f)) return { ...f, location, registered, selected: false }
       return { ...old, ...f, registered, quantity: old.quantity, location: old.location }
     })
     failed.value = false
@@ -199,8 +201,8 @@ function message(r?: S['FavoriteCopyResult']) {
       </template>
       <template v-else>
         <p class="text-14 text-ink-2">
-          내 비공개 짐으로 추가하고 반입 조건을 다시 확인해요. 저장한 짐은 바뀌지 않고, 짐 확정은
-          풀려요.
+          짐마다 보관 위치를 확인해 주세요. 표시된 위치로 내 비공개 짐에 추가하고 반입 조건을 다시
+          확인해요. 저장한 짐은 바뀌지 않고, 짐 확정은 풀려요.
         </p>
         <fieldset :disabled="sending || retry">
           <div class="mt-3 flex items-center justify-between">
