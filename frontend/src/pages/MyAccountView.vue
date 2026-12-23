@@ -9,7 +9,7 @@ import { useTripErrorHandler } from '@/composables/useTripErrorHandler'
 import { useToastStore } from '@/stores/useToastStore'
 
 /**
- * 내 계정(Figma 1393:7169, #417). 메뉴의 '내 계정'이나, 여행방이 없어도 되는 내 여행 머리글(`/account`, #472)로 연다.
+ * 내 계정(Figma 1393:7169, #417). 내 정보의 '내 계정'이나, 여행방이 없어도 되는 내 여행 머리글(`/account`, #472)로 연다.
  * 서버에 이름과 이메일이 없어 프로필을 두지 않는다(log 12/22).
  */
 const route = useRoute()
@@ -25,7 +25,7 @@ useReturnFocus(useTemplateRef<{ $el: HTMLElement }>('withdraw'), { name: 'withdr
 
 const back = computed(() =>
   route.params.tripId
-    ? { name: 'trip-menu', params: { tripId: String(route.params.tripId) } }
+    ? { name: 'my-info', params: { tripId: String(route.params.tripId) } }
     : { name: 'trips' },
 )
 
