@@ -78,10 +78,10 @@ class AiBudgetTest {
 
   @Test
   void 여행지_추천도_월_예산을_공유한다() throws Exception {
-    jdbc.update("insert into ai_month values(?,29997)", today.withDayOfMonth(1));
+    jdbc.update("insert into ai_month values(?,29997.9)", today.withDayOfMonth(1));
     race(Attempt.FIRST);
     assertThat(jdbc.queryForObject("select won from ai_month", BigDecimal.class))
-        .isEqualByComparingTo("29997.12");
+        .isEqualByComparingTo("29998.02");
   }
 
   @Test
@@ -103,7 +103,8 @@ class AiBudgetTest {
     preferences.update(user, "TEXT", true, 2);
     var request = new ResponsesRequest("지시", "same", "fixed", Map.of(), 500);
     // 입력 6 + 4 + 5 + 스키마 2 × 2 + 여유 1000 = 1019토큰 1.019원, 출력 500토큰 1원
-    for (var attempt : List.of(Attempt.FIRST, Attempt.RETRY, Attempt.TEXT, Attempt.NAME_MATCH))
+    for (var attempt :
+        List.of(Attempt.FIRST, Attempt.RETRY, Attempt.TEXT, Attempt.NAME_MATCH, Attempt.BATCH))
       assertThat(timeout(attempt, request)).as(attempt.name()).isEqualByComparingTo("2.019");
   }
 
