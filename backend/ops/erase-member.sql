@@ -49,6 +49,12 @@ BEGIN
   IF to_regclass('item_create_request') IS NOT NULL THEN
     DELETE FROM item_create_request WHERE member_id = target;
   END IF;
+  -- 여행방 만들기의 재전송 기록. 계정에 딸려 있어 이 방의 것만 지운다. V37 전의 DB에는 표가 없다
+  IF to_regclass('trip_create_request') IS NOT NULL THEN
+    DELETE FROM trip_create_request r
+     USING member m
+     WHERE m.id = target AND r.user_id = m.user_id AND r.trip_id = room;
+  END IF;
   -- 미리보기와 적용은 별도로 배포한다. 정산 때문에 멤버 행이 남아도 분배 기록은 지운다.
   IF to_regclass('distribution_preview') IS NOT NULL THEN
     DELETE FROM distribution_preview WHERE member_id = target;

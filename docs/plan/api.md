@@ -91,7 +91,7 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 | `GET /me/ai-preferences` | 로그인 | → 현재 안내 기준 textEnabled, photoAcknowledged, noticeVersion {text, photo}, available {text, photo}. 선택 기록이 없거나 해당 안내가 바뀌면 그 선택만 null. available은 서버에서 그 항목의 AI를 켜 두었는지이고 한도는 보지 않는다 | 401 | | S23 |
 | `PATCH /me/ai-preferences` | 로그인 | channel(TEXT 또는 PHOTO), enabled(boolean), noticeVersion(해당 항목의 정수) → GET과 같음 | 400 INVALID_INPUT(안내 버전 불일치, 꺼 둔 항목의 허용 포함. 거절은 꺼 두어도 저장), 401, 403 | 계정 행 잠금 후 항목별 upsert | S23 |
 | `GET /me/trips` | 로그인 | → `{ trips: [{ trip: TripSummary, memberCount, isHost }] }`. `isHost`는 내가 그 방의 방장인지다. 나가지 않았고 닫히지 않은 방, 출발일이 빠른 순. 진행 중·다가오는·지난 여행은 화면이 날짜로 나눈다 | 401 | | S3, #425 |
-| `POST /trips` | 로그인 | `{ tripName?, destination, route, startDate, endDate, hostName, coverId?, betaCohort? }` → 201 `{ tripId }`. 한 트랜잭션에서 trip(방장 NULL) → 방장 member → `host_member_id`, 초대, 기본 목록(노선 기준: 공용 짐, 필수 짐과 방장의 값, 방장의 개인 짐), `last_opened_at` | 400 `INVALID_INPUT` | 멱등키 없음. 프론트가 요청 중 버튼을 잠그고, 201을 받은 뒤에는 다시 보내지 않고 그 방으로 간다 | S1, S5, NT01~03, NT14, NT54. `betaCohort`(`REAL`·`DEMO`, 없으면 `REAL`)는 베타 집계용이다(#338) |
+| `POST /trips` | 로그인 | `{ tripName?, destination, route, startDate, endDate, hostName, coverId?, betaCohort? }` → 201 `{ tripId }`. 한 트랜잭션에서 trip(방장 NULL) → 방장 member → `host_member_id`, 초대, 기본 목록(노선 기준: 공용 짐, 필수 짐과 방장의 값, 방장의 개인 짐), `last_opened_at` | 400 `INVALID_INPUT`(UUID가 아닌 멱등키 포함) | 선택 헤더 `Idempotency-Key: <uuid>`(#749). 같은 사용자가 같은 키로 다시 보내면 값이 달라도 처음 만든 방을 200으로(본문 형식이 틀리면 400). 키는 사용자마다 따로고, 실패한 요청의 키는 남지 않는다. 없으면 보낼 때마다 새 방이다. 프론트는 요청 중 버튼을 잠그고, 201을 받은 뒤에는 다시 보내지 않고 그 방으로 간다 | S1, S5, NT01~03, NT14, NT54. `betaCohort`(`REAL`·`DEMO`, 없으면 `REAL`)는 베타 집계용이다(#338) |
 | `POST /trips/{t}/visits` | 멤버 | → 204. `last_opened_at = now` | 404 `TRIP_NOT_FOUND` | | S3, NT75 |
 | `GET /trips/{t}` (홈) | 멤버 | → `trip { id, destination, route, startDate, endDate, dDay, betaCohort \| null }`, `me { memberId, isHost }`, `members [{ memberId, name, isHost, … }]`. `dDay`는 Asia/Seoul 기준으로 서버가 계산. `betaCohort`는 이용 분석에 붙이는 방의 분류로 `GET /me/trips`·내 짐·참여 응답에도 있고 방 멤버만 받는다. 분류가 생기기 전에 만든 방은 null이다(#707). 진행률·가방·공용 짐·여행 금액은 뒤 묶음 | 401, 404 | | S1, S3, NT08, NT09 |
 | `GET /trips/{t}/invite` | 멤버 | → `{ inviteUrl }`. 도메인 환경변수로 만든다. 공유 문구는 프론트가 만든다 | 404 | | S2, NT04~06 |
@@ -354,6 +354,7 @@ PRD '반드시 지킬 기준'과 conventions 8장의 머지 전 필수 테스트
 | 지출 중복 등록 없음 | 같은 `Idempotency-Key`로 10번 동시 요청하면 지출 한 건, 모두 같은 ID | NT41 |
 | | 다른 키로 같은 짐의 '샀어요'를 동시에 보내면 한 건 201, 나머지 409 `PURCHASE_EXPENSE_EXISTS` | NT49 |
 | | '새로 사야 해요' 해제와 '샀어요'를 동시에 보내면 하나만 성공 | NT64 |
+| 여행방 재전송은 한 번만 | 같은 `Idempotency-Key`로 10번 동시에 만들면 방 하나, 모두 같은 ID. 다른 사용자의 같은 키는 새 방 | #749 |
 | 짐 재전송은 한 번만 | 같은 `Idempotency-Key`로 동시에 추가하면 짐 하나, 모두 같은 ID | S25 |
 | | 자주 챙기는 짐 여러 줄(`items/batch`)을 같은 키로 동시에 보내면 한 벌만 만들고 모두 같은 결과. 저장한 짐을 담은 처음 짐 고르기도 같다 | S28 |
 

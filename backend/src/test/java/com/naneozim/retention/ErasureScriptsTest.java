@@ -50,6 +50,7 @@ class ErasureScriptsTest {
     Room room = room();
     long otherTrip = fixtures.trip();
     long otherMember = fixtures.member(otherTrip, room.leaverUserId(), "하람", Instant.now());
+    createRequest(room.leaverUserId(), otherTrip);
     String before = expenses(room);
 
     run("erase-member.sql", Map.of("naneozim.member_id", room.leaver(), "naneozim.dry_run", "off"));
@@ -59,6 +60,9 @@ class ErasureScriptsTest {
     assertThat(count("member_baggage where member_id = ?", room.leaver())).isZero();
     assertThat(count("item_create_request where member_id = ?", room.leaver())).isZero();
     assertThat(count("item_create_request where member_id = ?", room.stayer())).isOne();
+    // 그 사람의 이 방 기록만 지운다. 다른 방과 다른 멤버의 기록은 남는다
+    assertThat(createRequests(room.tripId())).isOne();
+    assertThat(createRequests(otherTrip)).isOne();
     for (String table : DistributionFixture.tables(jdbc, List.of())) {
       assertThat(count("%s where member_id = ?".formatted(table), room.leaver())).isZero();
       assertThat(count("%s where member_id = ?".formatted(table), room.stayer())).isOne();
@@ -149,6 +153,8 @@ class ErasureScriptsTest {
             "off"));
 
     assertThat(rows(room)).isZero();
+    assertThat(createRequests(room.tripId())).isZero();
+    assertThat(createRequests(kept.tripId())).isEqualTo(2);
     assertThat(count("trip where id = ?", room.tripId())).isZero();
     assertThat(rows(kept)).isEqualTo(keptRows);
     assertThat(count("trip where id = ?", kept.tripId())).isEqualTo(1);
@@ -261,6 +267,9 @@ class ErasureScriptsTest {
           "insert into item_create_request (member_id, user_id, idempotency_key, request_hash)"
               + " select id, user_id, gen_random_uuid(), repeat('0', 64) from member where id = ?",
           member);
+      createRequest(
+          jdbc.queryForObject("select user_id from member where id = ?", Long.class, member),
+          tripId);
       jdbc.update(
           """
           insert into item (trip_id, category, name, owner_member_id, quantity, weight_estimated,
@@ -301,6 +310,18 @@ class ErasureScriptsTest {
           tripId);
     }
     return new Room(tripId, leaver, leaverUser, stayer, stayerKakao);
+  }
+
+  private void createRequest(long userId, long tripId) {
+    jdbc.update(
+        "insert into trip_create_request (user_id, idempotency_key, trip_id)"
+            + " values (?, gen_random_uuid(), ?)",
+        userId,
+        tripId);
+  }
+
+  private int createRequests(long tripId) {
+    return count("trip_create_request where trip_id = ?", tripId);
   }
 
   private record Room(long tripId, long leaver, long leaverUserId, long stayer, long stayerKakao) {}

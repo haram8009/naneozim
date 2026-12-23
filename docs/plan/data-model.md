@@ -187,6 +187,17 @@ erDiagram
 | item_id | bigint | 만든 짐. FK가 없다. 짐을 지운 뒤 다시 온 요청이 짐을 또 만들지 않게 번호를 남긴다 |
 | created_at | timestamptz | NOT NULL |
 
+### `trip_create_request` (S1)
+
+여행방 만들기의 재전송을 막는 기록이다(#749). 키를 먼저 넣어 동시에 온 같은 요청을 기다리게 하고, 같은 트랜잭션에서 방을 만든다. 실패한 요청의 키는 남지 않는다. 본문은 비교하지 않으므로 해시도 남기지 않는다.
+
+| 컬럼 | 타입 | 제약 |
+|---|---|---|
+| user_id | bigint | PK, FK `app_user`. 계정을 지우면 함께 지운다 |
+| idempotency_key | uuid | PK |
+| trip_id | bigint | FK `trip`. 방을 지우면 함께 지운다. 방을 만드는 동안만 비어 있다 |
+| created_at | timestamptz | NOT NULL |
+
 ### `favorite_item` (S28)
 
 자주 챙기는 짐. 계정에 저장하는 기본값이고 `item`과 이어지지 않는다. 고치거나 지워도 여행방의 짐은 그대로다.
