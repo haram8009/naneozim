@@ -1303,7 +1303,7 @@ components:
         `FORBIDDEN`의 사유
         - `PROHIBITED`: 수량·조건과 관계없이 세 위치 모두 금지
         - `INVALID_LOCATION`: 이 위치만 금지. 다른 위치가 허용이라는 뜻은 아니다
-        - `QUANTITY_EXCEEDED`: 같은 품목 수량 합계가 한도를 넘음. 위치를 옮겨도 풀리지 않는다
+        - `QUANTITY_EXCEEDED`: 규칙의 합산 범위에 드는 내 짐의 수량 합계가 한도를 넘음. 지금 규칙은 위치와 관계없이 같은 품목을 합친다
 
         `NEEDS_REVIEW`의 사유. `FORBIDDEN`과 겹치면 함께 준다
         - `CONDITION_REQUIRED`: 용량처럼 판정에 필요한 정보가 없음
@@ -1321,8 +1321,8 @@ components:
         note: { type: string, nullable: true, description: 규칙 문구. 근거가 된 규칙이 없으면 null }
         sourceUrl: { type: string, nullable: true, description: 공식 출처. 근거가 된 규칙이 없으면 null }
         effectiveDate: { type: string, format: date, nullable: true, description: 출처를 확인한 기준일. 근거가 된 규칙이 없으면 null }
-        totalQuantity: { type: integer, format: int64, nullable: true, description: '`QUANTITY_EXCEEDED`만. 내 짐의 같은 품목 수량 합계(미리보기는 지금 입력한 수량 포함)' }
-        maxQuantity: { type: integer, format: int32, nullable: true, description: '`QUANTITY_EXCEEDED`만. 한 멤버가 가질 수 있는 수량' }
+        totalQuantity: { type: integer, format: int64, nullable: true, description: '`QUANTITY_EXCEEDED`만. 규칙의 합산 범위에 드는 내 짐의 수량 합계(미리보기는 지금 입력한 수량 포함)' }
+        maxQuantity: { type: integer, format: int32, nullable: true, description: '`QUANTITY_EXCEEDED`만. 그 합산 범위에서 한 멤버가 가질 수 있는 수량' }
     CarriageByLocation:
       type: object
       required: [CABIN, CHECKED, ON_BODY]

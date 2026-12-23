@@ -25,6 +25,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.ResultMatcher;
 
 // 반입 검사 미리보기 (api.md 수하물·확정·반입 검사 carriage-preview, S10, SP3). 모든 응답은 계약 검사가 openapi.yaml과 대조한다
 @IntegrationTest
@@ -143,6 +144,20 @@ class CarriagePreviewApiTest {
                 .param("quantity", "많이"))
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+  }
+
+  @Test
+  @DisplayName("명세의 200 예시는 아직 주지 않는 reasons를 빼면 실제 응답과 같다")
+  void 정상_응답은_명세의_예시와_같다() throws Exception {
+    preview("보조배터리", 3, null).andExpect(sameAsExampleWithoutReasons("quantityExceeded"));
+    preview("샴푸", 1, null).andExpect(sameAsExampleWithoutReasons("conditionRequired"));
+    preview("요가매트", 1, null).andExpect(sameAsExampleWithoutReasons("unmatched"));
+  }
+
+  private static ResultMatcher sameAsExampleWithoutReasons(String name) {
+    String expected =
+        JsonPath.parse(example(200, name)).delete("$.carriage.*.reasons").jsonString();
+    return content().json(expected, JsonCompareMode.STRICT);
   }
 
   @Test
