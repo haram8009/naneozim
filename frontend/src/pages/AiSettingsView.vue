@@ -19,13 +19,13 @@ const back = computed(() =>
 )
 
 const { preferences, loading, failed, saving, load, choose } = useAiPreferences()
+void load()
 
-// 고르지 않은 동안에도 직접 누른 '비슷한 품목 찾기'는 짐 이름을 보내므로 그대로 알린다(log 12/23 AI 비용 예약).
 const textDescription = computed(() => {
   const chosen = preferences.value?.textEnabled
   if (chosen) return '짐 이름을 AI에 보내 비슷한 품목을 찾아요.'
   if (chosen === false) return '짐 이름을 AI에 보내지 않아요.'
-  return "아직 선택하지 않았어요. 지금은 '비슷한 품목 찾기'를 누를 때만 짐 이름을 AI에 보내요."
+  return "아직 선택하지 않았어요. '비슷한 품목 찾기'를 처음 누를 때 물어봐요."
 })
 const photoDescription = computed(() => {
   const chosen = preferences.value?.photoAcknowledged
