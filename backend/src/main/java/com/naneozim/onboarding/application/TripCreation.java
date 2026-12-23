@@ -14,6 +14,8 @@ import com.naneozim.trip.application.TripInputRules;
 import com.naneozim.trip.domain.Trip;
 import com.naneozim.trip.domain.TripRepository;
 import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,6 +27,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class TripCreation {
 
   private final LoginAccounts accounts;
+  private final TripCreateRequests requests;
   private final TripRepository trips;
   private final MemberRepository members;
   private final InviteIssuer invites;
@@ -33,12 +36,14 @@ public class TripCreation {
 
   TripCreation(
       LoginAccounts accounts,
+      TripCreateRequests requests,
       TripRepository trips,
       MemberRepository members,
       InviteIssuer invites,
       DefaultItemList defaults,
       InitialPacking initialPacking) {
     this.accounts = accounts;
+    this.requests = requests;
     this.trips = trips;
     this.members = members;
     this.invites = invites;
@@ -46,10 +51,19 @@ public class TripCreation {
     this.initialPacking = initialPacking;
   }
 
-  /** 만든 방의 공개 ID(ADR 0009). */
+  /** 방의 공개 ID(ADR 0009). 같은 키로 이미 만든 방이면 created가 거짓이다. */
+  public record Created(String tripId, boolean created) {}
+
+  /** key가 있으면 재전송은 입력을 다시 보지 않고 처음 만든 방을 준다(#749). 없으면 부를 때마다 새로 만든다. */
   @Transactional
-  public String create(long userId, NewTrip input) {
+  public Created create(long userId, UUID key, NewTrip input) {
     accounts.lock(userId);
+    if (key != null) {
+      Optional<String> earlier = requests.claim(userId, key);
+      if (earlier.isPresent()) {
+        return new Created(earlier.get(), false);
+      }
+    }
     String destination = TripInputRules.destination(input.destination());
     String hostName = input.hostName().strip();
     if (!TripInputRules.lengthBetween(hostName, 1, 10)) {
@@ -87,6 +101,9 @@ public class TripCreation {
     trip.assignHost(host.getId());
     // 기본 목록은 SQL로 trip 행을 읽으므로 먼저 넣는다
     trips.flush();
+    if (key != null) {
+      requests.complete(userId, key, trip.getId());
+    }
 
     invites.issue(trip.getId());
     if (replay == null) {
@@ -95,6 +112,6 @@ public class TripCreation {
       defaults.createChosenForTrip(trip.getId(), host.getId(), chosen);
       initialPacking.record(trip.getId(), replay);
     }
-    return trip.getPublicId();
+    return new Created(trip.getPublicId(), true);
   }
 }
