@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import editIcon from '@/assets/icons/edit.svg'
+import userIcon from '@/assets/icons/user.svg'
 import userRemoveIcon from '@/assets/icons/user-remove.svg'
 import MemberAvatar from '@/components/organisms/member-avatar/MemberAvatar.vue'
 import Tag from '@/components/atoms/tag/Tag.vue'
@@ -79,6 +80,16 @@ export const SheetRow: Story = {
     components: { MenuRow },
     setup: () => ({ args }),
     template: '<MenuRow v-bind="args">이름 고치기</MenuRow>',
+  }),
+}
+
+/** 큰 줄(내 정보 1471:57708) */
+export const Roomy: Story = {
+  args: { icon: userIcon, to: '/', chevron: true, roomy: true },
+  render: (args) => ({
+    components: { MenuRow },
+    setup: () => ({ args }),
+    template: '<MenuRow v-bind="args">내 계정</MenuRow>',
   }),
 }
 
