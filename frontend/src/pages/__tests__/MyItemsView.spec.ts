@@ -740,6 +740,9 @@ describe('내 짐 · 목록 확정', () => {
     await button(wrapper, '확인할 짐 보기').trigger('click')
     expect(sheet(wrapper).text()).toContain(shared.item.name)
     expect(sheet(wrapper).text()).not.toContain('그대로 확정')
+    await button(wrapper, '닫기').trigger('click')
+    await flushPromises()
+    expect(document.activeElement).toBe(button(wrapper, '확인할 짐 보기').element)
   })
 
   it('합산 수량 초과로 확정이 막히면 허용 수량과 출처를 열어 본다', async () => {

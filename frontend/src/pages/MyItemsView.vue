@@ -155,15 +155,16 @@ function editIssue(item: Item) {
 }
 /** '목록 확정'과 '확정 취소'는 같은 버튼이라 바뀌어도 포커스가 남는다. */
 const confirmButton = useTemplateRef('confirm-button')
+const reviewButton = useTemplateRef('review-button')
 useTabBarInert(
   () => photo.value || reviewing.value || initial.open.value || suggestions.value.length > 0,
 )
 
-/** 시트를 취소하면 포커스를 목록 확정 버튼으로 돌려준다. */
+/** 확정 뒤에는 '확인할 짐 보기'로, 확정 전에는 '목록 확정'으로 돌아간다. */
 function closeReview() {
   resumed.value = false
   reviewing.value = false
-  void nextTick(() => confirmButton.value?.focus())
+  void nextTick(() => (reviewButton.value ?? confirmButton.value)?.focus())
 }
 
 // 수정 후에는 남은 문제를 다시 읽는다. 모두 해결해도 확정은 직접 누른다.
@@ -472,6 +473,7 @@ const sections = computed<
     </section>
     <Button
       v-if="myItems?.confirmedAt && reviewRows.length"
+      ref="review-button"
       variant="secondary"
       :disabled="confirming"
       @click="startConfirm"
