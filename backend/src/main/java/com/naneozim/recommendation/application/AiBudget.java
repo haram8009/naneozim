@@ -40,12 +40,8 @@ record AiBudget(
           && !model.isBlank()
           && model.equals(pricedModel)
           && maxInputTokens > 0
-          && inputUsd != null
-          && inputUsd.signum() > 0
-          && outputUsd != null
-          && outputUsd.signum() > 0
-          && krwPerUsd != null
-          && krwPerUsd.signum() > 0;
+          && java.util.stream.Stream.of(inputUsd, outputUsd, krwPerUsd)
+              .allMatch(rate -> rate != null && rate.signum() > 0);
     }
 
     // 이미지 토큰 포함. 단가는 백만 토큰당 USD, 원 미만도 버리지 않는다.

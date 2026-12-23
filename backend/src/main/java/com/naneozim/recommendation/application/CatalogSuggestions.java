@@ -75,16 +75,15 @@ public class CatalogSuggestions {
 
   private Result find(long userId, String name) {
     var key = new Lookup(userId, CatalogNames.normalize(NameScrubber.scrub(name)));
-    if (!running.add(key))
-      return empty(CatalogSuggestionStatus.FAILED, NameScrubber.hasDetail(name));
+    if (!running.add(key)) return lookup(userId, name, false);
     try {
-      return lookup(userId, name);
+      return lookup(userId, name, true);
     } finally {
       running.remove(key);
     }
   }
 
-  private Result lookup(long userId, String name) {
+  private Result lookup(long userId, String name, boolean mayCall) {
     boolean keepsDetail = NameScrubber.hasDetail(name);
     if (!enabled || !model.isEnabled()) {
       return empty(CatalogSuggestionStatus.OFF, keepsDetail);
@@ -111,6 +110,7 @@ public class CatalogSuggestions {
       meters.counter(REUSED).increment();
       return found(saved.get(), byId, keepsDetail);
     }
+    if (!mayCall) return empty(CatalogSuggestionStatus.FAILED, keepsDetail);
     ModelResult<CatalogAnswer> answer =
         model.call(
             userId,

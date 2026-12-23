@@ -413,6 +413,9 @@ class CatalogSuggestionApiTest {
 
   @Test
   void 동시_중복_요청은_한_번만_보낸다() throws Exception {
+    Callable<ResultActions> alias =
+        () -> suggest(haram, "배터리 팩", true).andExpect(jsonPath("$.status").value("MATCHED"));
+    Concurrent.atOnce(List.of(alias, alias, alias));
     fake.holdUntilCalls(2);
     Callable<ResultActions> call = () -> suggest(haram, "가상짐", true);
     Concurrent.atOnce(List.of(call, call));
