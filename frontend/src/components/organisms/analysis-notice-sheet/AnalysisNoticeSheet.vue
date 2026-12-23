@@ -36,7 +36,7 @@ onMounted(() => declineButton.value?.focus())
       </div>
       <div class="flex justify-between gap-4 py-3">
         <dt class="font-bold text-ink">받는 곳</dt>
-        <dd class="text-muted">OpenAI</dd>
+        <dd class="text-muted">SSAFY GMS를 거쳐 OpenAI</dd>
       </div>
     </dl>
     <p class="mt-3 text-14 break-keep text-muted">

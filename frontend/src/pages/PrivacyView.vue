@@ -7,7 +7,6 @@ import { oldPrivacyVersions } from '@/pages/privacy-versions'
 /**
  * 개인정보 처리방침. 로그인 없이 열린다(NT53). 문안의 원본은 docs/plan/privacy-beta.md이고 두 곳을 함께 고친다.
  * 처리하는 정보, 맡기는 업체, 보관 기간이 바뀌면 시행일도 바꾸고, 10번에 전후를 적고, 바꾸기 전 문안을 privacy-versions에 남긴다(#502).
- * 운영에서 AI를 켜기 전에 4·5번에 AI 업체와 보내는 정보를 먼저 적는다(log 12/22 '처리방침의 AI 업체').
  */
 const router = useRouter()
 
@@ -16,6 +15,12 @@ const changes = [
   {
     date: '2026년 12월 24일',
     items: [
+      {
+        what: 'AI 전송',
+        before: 'AI로 보내는 정보 없음',
+        after:
+          'SSAFY GMS를 거쳐 OpenAI로 여행지 추천 정보, 허용한 짐 이름과 전송을 확인한 사진을 전송',
+      },
       {
         what: '자주 챙기는 짐',
         before: '이름, 수량, 무게, 위치를 저장',
@@ -90,6 +95,7 @@ function back() {
     <div class="flex flex-col gap-1">
       <p>RAMON(이하 '운영자')은 나너짐 베타를 운영하면서 아래와 같이 개인정보를 처리해요.</p>
       <p class="text-muted">시행일: 2026년 12월 24일. 바뀐 내용은 10번에 있어요.</p>
+      <p>2026년 12월 23일에 AI 기능을 켰어요. 약속한 7일 전 안내를 하지 못해 뒤늦게 알려드려요.</p>
     </div>
     <section class="flex flex-col gap-3">
       <h2 class="text-16 font-bold text-ink">1. 무엇을, 왜 저장하나요?</h2>
@@ -176,9 +182,9 @@ function back() {
     <section class="flex flex-col gap-3">
       <h2 class="text-16 font-bold text-ink">4. 외부 업체와 해외 보관</h2>
       <p>
-        아래 업체에 일을 맡겨요. Oracle Cloud는 해외에서 정보를 처리해요. 다른 회사나 사람에게
-        팔거나 넘기지 않아요. 카카오에는 회원 탈퇴를 할 때 연결을 끊으려고, 카카오가 발급한 사용자
-        번호를 보내요.
+        아래 업체에 일을 맡겨요. Oracle Cloud와 AI 업체를 통해 해외에서 정보가 처리될 수 있어요.
+        다른 회사나 사람에게 팔거나 넘기지 않아요. 카카오에는 회원 탈퇴를 할 때 연결을 끊으려고,
+        카카오가 발급한 사용자 번호를 보내요.
       </p>
       <h3 class="pt-1 font-bold text-ink">Oracle Cloud</h3>
       <ul class="flex list-disc flex-col gap-1.5 pl-5">
@@ -205,13 +211,47 @@ function back() {
           정지를 요청해 주세요. 거부하면 나너짐을 쓸 수 없어요.
         </li>
       </ul>
+      <h3 class="pt-1 font-bold text-ink">SSAFY GMS와 OpenAI</h3>
+      <ul class="flex list-disc flex-col gap-1.5 pl-5">
+        <li>
+          짐 추천과 물품명·사진 분석에 필요한 정보만 5번에 적은 시점에 암호화해 SSAFY GMS로 보내요.
+          GMS가 요청과 응답을 중계하고 OpenAI가 분석해요.
+        </li>
+        <li>SSAFY GMS의 처리 국가와 기록 보관 기간은 아직 확인하지 못했어요.</li>
+        <li>
+          OpenAI(미국)는 응답을 저장하지 않도록 요청해도 오남용 방지 기록을 기본적으로 최대 30일
+          보관할 수 있어요. GMS를 통한 요청에 적용되는 실제 보관 기간과 처리 국가는 확인 중이에요.
+        </li>
+      </ul>
+      <p>
+        전송과 삭제는 6번의 운영자에게 문의해 주세요.
+        <a class="text-brand underline" href="https://privacy.openai.com/">OpenAI 개인정보 문의</a
+        >도 이용할 수 있어요.
+      </p>
     </section>
     <section class="flex flex-col gap-3">
       <h2 class="text-16 font-bold text-ink">5. AI에는 무엇을 보내나요?</h2>
       <p>
-        지금은 AI로 보내는 정보가 없어요. AI 기능을 켜게 되면 보내는 정보와 맡기는 업체를 여기에
-        적고 7일 전에 알릴게요.
+        여행지별 짐 추천: 여행방 만들기에서 ‘다음’을 누르면 기존 추천이 없을 때 여행지,
+        국내선·국제선 여부, 출발 월을 보내요. 여행지에는 이름이나 예약번호를 적지 마세요.
       </p>
+      <p>
+        여행지 전송은 물품명 설정과 별개예요. 전송을 원하지 않으면 ‘다음’을 누르지 마세요. 이 경우
+        새 여행방을 만들 수 없어요.
+      </p>
+      <p>
+        물품명 분석: 허용하면 사전이나 기존 결과로 찾지 못한 짐 이름을 보내 비슷한 품목과 예상
+        무게를 찾아요. 내 계정 → AI 전송 설정에서 ‘물품명 자동 분석’을 꺼도 직접 입력할 수 있어요.
+      </p>
+      <p>
+        사진으로 짐 확인: 허용한 뒤 매번 전송을 확인한 사진 한 장을 보내 준비물의 종류와 수량을
+        찾아요. 얼굴이나 신분증이 찍히지 않게 해 주세요. 전송하지 않아도 짐을 직접 체크할 수 있어요.
+      </p>
+      <p>
+        나너짐은 사진을 메모리에서 처리하고 사진을 파일로 보관하지 않아요. 파일 이름과 촬영 위치 등
+        부가 정보를 제거한 뒤 이미지만 보내요. 외부 업체의 기록 보관은 4번을 참고해 주세요.
+      </p>
+      <p>계정 번호, 정확한 여행 날짜, 지출 내역도 AI 요청에 넣지 않아요.</p>
     </section>
     <section class="flex flex-col gap-3">
       <h2 class="text-16 font-bold text-ink">6. 내 정보를 확인하거나 지우고 싶어요</h2>
