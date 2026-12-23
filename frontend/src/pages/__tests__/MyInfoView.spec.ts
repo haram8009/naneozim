@@ -271,7 +271,7 @@ describe('내 정보 (#496, Figma 1471:57708)', () => {
     const w = await open()
     await link(w, row).trigger('click')
     await arrive(name, row)
-    await w.get('a[aria-label="뒤로"]').trigger('click')
+    await w.get('a[aria-label="뒤로"], a[aria-label="닫기"]').trigger('click')
     await arrive('my-info', '내 정보')
     expect(router.currentRoute.value.fullPath).toBe(`${HOME}/my-info`)
   })

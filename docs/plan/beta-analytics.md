@@ -70,6 +70,11 @@ WHERE id = :id AND sync_status = 'PENDING';
 
 Feedback 탭의 첫 행은 제목이고, 의견 ID에 1을 더한 행에 ID와 요약을 쓴다. 검증 예시가 든 탭은 전송에 쓰지 않는다. 행을 삽입·정렬·삭제하지 않고 필터 보기로 조회한다. ID나 요약이 다르면 전송을 멈추고 운영자가 대조한다.
 
+내부 작업 `GoogleFeedbackExport.exportApproved`는 시트 ID와 단기 OAuth 액세스 토큰을 받아 한 차례 전송한다. 서버를 시작해도 자동 실행하지 않는다. 환경별로 허용한 `SHEETS_ID`가 비었거나 요청한 ID와 다르면 DB를 읽기 전에 거절한다. 운영·검증 대상 분리와 삭제 검증 전에는 실제 데이터로 실행하지 않는다.
+
+- [읽기](https://developers.google.com/workspace/sheets/api/reference/rest/v4/spreadsheets.values/batchGet)에서 #351의 A1:I1 제목과 대상 행을 함께 대조한다. 운영자가 입력한 다른 열만 남은 행도 빈 행으로 취급하지 않는다.
+- [쓰기](https://developers.google.com/workspace/sheets/api/reference/rest/v4/spreadsheets.values/batchUpdate)는 A열의 의견 ID와 D열의 검토 요약만 `RAW`로 함께 보낸다. 시트 ID와 갱신된 셀 수가 일치하지 않으면 다음 실행에서 다시 읽는다. 대상 행까지 미리 확보하고 전송 중에는 열을 옮기거나 대상 행을 편집하지 않는다.
+
 삭제 요청을 받으면 재시도를 중단하고 시간 초과된 요청까지 외부 쓰기가 모두 끝났는지 확인한다. 재시도 성공만으로 이전 요청이 끝났다고 판단할 수 없다. 확인 후 해당 행의 값을 비우고 전송 재개 뒤 다시 대조한다. 종료를 확인할 수 없으면 삭제 완료 처리를 보류한다. 실제 시트 연동 전에는 늦게 도착한 요청으로 삭제한 값이 복원되지 않는지 검증한다.
 
 Discord 일일 보고는 한국 시간 전날 0시부터 오늘 0시 전까지 접수한 의견을 승인·전송 여부와 관계없이 센다. 기존 인프라 장애 알림을 유지하고, 운영자가 P0로 판정한 의견은 일일 보고와 별도로 즉시 알린다. 내용과 식별자는 보내지 않는다.
