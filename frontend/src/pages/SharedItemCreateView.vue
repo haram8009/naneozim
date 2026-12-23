@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { startItemTimer } from '@/utils/betaEvents'
+import { startItemTimer, trackBeta } from '@/utils/betaEvents'
 import { computed, nextTick, ref, useTemplateRef } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { components } from '@/api/schema'
@@ -96,10 +96,13 @@ const createItem = useCreateItem(tripId)
 async function create() {
   if (!valid.value || sending.value) return
   const id = tripId.value
+  // 응답을 기다리는 동안 칸이나 방이 바뀔 수 있어 보내기 전에 정한다.
+  const selfAssigned = assigneeId.value !== null && assigneeId.value === home.value?.me.memberId
   sending.value = true
   try {
     await createItem(body.value)
     recordAdded(id)
+    if (selfAssigned) trackBeta({ name: 'self_assigned', tripId: id })
     await router.replace({ name: 'trip-home', params: { tripId: tripId.value } })
   } catch (error) {
     if (!showBlock(error, form.value)) handleError(error)
