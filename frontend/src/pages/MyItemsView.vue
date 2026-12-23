@@ -17,7 +17,7 @@ import MyBagCard from '@/components/organisms/my-bag-card/MyBagCard.vue'
 import MyItemRow from '@/components/organisms/my-item-row/MyItemRow.vue'
 import MyItemsViewSwitch from '@/components/organisms/my-items-view-switch/MyItemsViewSwitch.vue'
 import ProgressBar from '@/components/atoms/progress-bar/ProgressBar.vue'
-import { Button } from '@/components/atoms/button'
+import { Button, buttonVariants } from '@/components/atoms/button'
 import { useInitialItems } from '@/composables/useInitialItems'
 import { useItemCheck } from '@/composables/useItemCheck'
 import { useLongPressDrag } from '@/composables/useLongPressDrag'
@@ -435,8 +435,23 @@ const sections = computed<
       </section>
       <MyBagCard :trip-id="tripId" :baggage="myItems.baggage" :bag="myItems.bag" />
     </template>
+    <!-- 짐이 없을 때(Figma 1639:9723). 허용량이 없으면 확정할 수 없으므로 확정해도 된다고 하지 않는다. -->
+    <div v-if="myItems && !targets && !items.length" class="flex flex-col gap-4 break-keep">
+      <p class="text-16 text-muted">
+        옷·충전기처럼 내가 가져갈 짐을 넣어 주세요.
+        <template v-if="myItems.baggage && !myItems.confirmedAt">
+          <br />가져갈 짐이 없으면 이대로 확정해도 돼요.
+        </template>
+      </p>
+      <RouterLink
+        :to="{ name: 'my-item-create', params: { tripId: route.params.tripId } }"
+        :class="[buttonVariants(), 'flex items-center justify-center']"
+      >
+        첫 짐 추가
+      </RouterLink>
+    </div>
     <!-- 목록 바로 위. 오른쪽에 종류별/가방별 칩(log 12/04 '내 짐 보기 바꾸는 자리'). -->
-    <div v-if="myItems && !targets" class="flex flex-col gap-2">
+    <div v-if="myItems && !targets && items.length" class="flex flex-col gap-2">
       <div class="flex items-center justify-between gap-3">
         <p class="text-16 font-bold text-ink">짐 {{ myItems.items.length }}개</p>
         <MyItemsViewSwitch v-model="view" />
@@ -485,7 +500,7 @@ const sections = computed<
     <Button
       v-if="myItems"
       ref="confirm-button"
-      :variant="myItems.confirmedAt ? 'secondary' : 'primary'"
+      :variant="myItems.confirmedAt || !items.length ? 'secondary' : 'primary'"
       :disabled="confirming"
       @click="myItems.confirmedAt ? cancelConfirm() : startConfirm()"
     >
