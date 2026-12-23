@@ -135,6 +135,7 @@ public class ItemUpdater {
       mine.changeValues(change(mine.getValues(), in));
     }
     items.flush();
+    if (reassign) defaults.assigned(tripId, in.assigneeMemberId());
     // 지금과 같은 품목을 다시 보낸 것은 선택으로 세지 않는다
     if (chosen.isPresent() && !Objects.equals(oldCatalogId, item.getCatalogItemId())) {
       choices.countAfterCommit("update");

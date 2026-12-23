@@ -492,6 +492,7 @@ const sections = computed<
     :trip-id="tripId"
     :items="items.filter((item) => item.category === 'PERSONAL')"
     :ai="ai"
+    @applied="reload"
     @close="closePhoto"
   />
   <ConfirmIssuesSheet

@@ -4,6 +4,7 @@ import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ApiError, api, call, itemConflictLatest } from '@/api/client'
 import type { components } from '@/api/schema'
+import CarriageDetail from '@/components/organisms/carriage-detail/CarriageDetail.vue'
 import CarriageNotice from '@/components/organisms/carriage-notice/CarriageNotice.vue'
 import ConfirmSheet from '@/components/molecules/confirm-sheet/ConfirmSheet.vue'
 import ItemForm, { type ItemFormValue } from '@/components/organisms/item-form/ItemForm.vue'
@@ -11,6 +12,7 @@ import ItemNameCheck from '@/components/organisms/item-name-check/ItemNameCheck.
 import PageHeader from '@/components/molecules/page-header/PageHeader.vue'
 import { Button } from '@/components/atoms/button'
 import VisibilitySwitch from '@/components/organisms/visibility-switch/VisibilitySwitch.vue'
+import { useCarriageDetail } from '@/composables/useCarriageDetail'
 import { useItemFormCarriage } from '@/composables/useCarriagePreview'
 import { useItemEditTarget } from '@/composables/useItemEditTarget'
 import { useMyItems } from '@/composables/useMyItems'
@@ -42,14 +44,14 @@ const visible = ref(false)
 const saving = ref(false)
 const deleting = ref(false)
 const confirmingDelete = ref(false)
-/** 이름 확인 시트가 열린 동안에도 머리글과 본문을 막는다. */
+/** 이름 확인 시트와 반입 규정 상세가 열린 동안에도 머리글과 본문을 막는다. */
 const checkingName = ref(false)
-const sheetOpen = computed(() => confirmingDelete.value || checkingName.value)
 const deleteButton = useTemplateRef('delete-button')
 const {
   estimatedG,
   estimated,
   notice,
+  checked,
   chosen,
   nameCheck,
   choose,
@@ -60,6 +62,15 @@ const {
   excludeItemId: () => item.value?.id,
   fillEmpty: () => item.value?.weightEstimated === true,
 })
+
+const noticeRef = useTemplateRef('carriage-notice')
+const {
+  open: detailOpen,
+  route: tripRoute,
+  show: showDetail,
+  close: closeDetail,
+} = useCarriageDetail(tripId, () => notice.value !== null, noticeRef)
+const sheetOpen = computed(() => confirmingDelete.value || checkingName.value || detailOpen.value)
 
 // 시트가 닫히면 포커스를 짐 삭제 버튼으로 돌려준다.
 watch(confirmingDelete, (open) => {
@@ -222,7 +233,12 @@ const deleteBody = computed(() =>
         </div>
       </template>
       <template #location>
-        <CarriageNotice :notice="notice" class="not-empty:mt-3" />
+        <CarriageNotice
+          ref="carriage-notice"
+          :notice="notice"
+          class="not-empty:mt-3"
+          @detail="showDetail"
+        />
       </template>
     </ItemForm>
     <VisibilitySwitch v-if="personal" v-model="visible" />
@@ -243,6 +259,12 @@ const deleteBody = computed(() =>
     </div>
   </main>
   <div id="name-check-sheet" />
+  <CarriageDetail
+    v-if="detailOpen && checked"
+    v-bind="checked"
+    :route="tripRoute"
+    @close="closeDetail"
+  />
   <ConfirmSheet
     v-if="item && confirmingDelete"
     :title="`${withObjectParticle(item.name)} 지울까요?`"
