@@ -378,7 +378,14 @@ describe('이름 입력 (S3, Figma 1122:5444)', () => {
 
   it('참여하는 동안 떠나도 참여에 성공하면 참여한 방으로 간다', async () => {
     const { router } = await leaveWhileJoining('/trips', () =>
-      HttpResponse.json({ tripId: 'tokyoTrip_42', memberId: 5 }, { status: 201 }),
+      HttpResponse.json(
+        {
+          tripId: 'tokyoTrip_42',
+          memberId: 5,
+          betaCohort: 'REAL',
+        } satisfies components['schemas']['JoinTripResponse'],
+        { status: 201 },
+      ),
     )
     await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/trips/tokyoTrip_42'))
   })
