@@ -11,12 +11,6 @@ export const oldPrivacyVersions: {
   body: Component
 }[] = [
   {
-    version: '2026-12-24-2',
-    applied: '2026년 12월 24일 다시 고친 뒤',
-    period: '2026년 12월 24일에 문안을 다시 고친 때부터 새 처리방침을 시행하기 전까지예요.',
-    body: defineAsyncComponent(() => import('./PrivacyVersion20261224Again.vue')),
-  },
-  {
     version: '2026-12-24',
     applied: '2026년 12월 24일 고치기 전',
     period: '2026년 12월 24일에 문안을 고치기 전까지예요.',
