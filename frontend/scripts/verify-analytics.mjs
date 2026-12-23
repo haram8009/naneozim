@@ -88,7 +88,7 @@ try {
   })
 
   const button = (name) => p.getByRole('button', { name, exact: true })
-  const consent = p.getByRole('switch', { name: '이용 분석 참여 (선택)' })
+  const sending = p.getByRole('switch', { name: '이용 기록 전송' })
   const names = () => received.map(({ raw }) => JSON.parse(raw).event)
   const quiet = () => new Promise((resolve) => setTimeout(resolve, 700))
   /** 기다리는 사건만큼만 왔는지 본다. 늦게 온 중복도 잡으려고 잠시 더 기다린다. */
@@ -138,8 +138,9 @@ try {
 
   await silent('동의 전')
   await step([], async () => {
-    await p.goto('/account')
-    await consent.click()
+    await p.goto('/account/usage')
+    await button('동의하기').click()
+    await sending.waitFor()
   })
 
   await step(['item_checked'], async () => {
@@ -222,10 +223,15 @@ try {
   })
 
   for (const label of ['철회', '로그아웃']) {
-    await p.goto('/account')
-    if ((await consent.getAttribute('aria-checked')) === 'false') await consent.click()
-    if (label === '철회') await consent.click()
-    else {
+    await p.goto('/account/usage')
+    await button('동의하기').or(sending).waitFor()
+    if (!(await sending.isVisible())) await button('동의하기').click()
+    await sending.waitFor()
+    if (label === '철회') {
+      await sending.click()
+      await button('동의하기').waitFor()
+    } else {
+      await p.goto('/account')
       await button('로그아웃').click()
       await p.waitForURL((url) => url.pathname !== '/account')
     }
@@ -244,8 +250,9 @@ try {
       tab.sent++
       tabRequests++
     })
-    await tab.goto('/account')
-    await tab.getByRole('switch', { name: '이용 분석 참여 (선택)' }).click()
+    await tab.goto('/account/usage')
+    await tab.getByRole('button', { name: '동의하기', exact: true }).click()
+    await tab.getByRole('switch', { name: '이용 기록 전송' }).waitFor()
     // 저장이 막히면 새로고침할 때 동의가 사라지므로 화면 안에서 옮긴다.
     await tab.evaluate(async (path) => {
       const { default: router } = await import('/src/router/index.ts')
