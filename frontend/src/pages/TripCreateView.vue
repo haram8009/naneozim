@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { tripNameTooLong } from '@/utils/format'
 import { tripCover } from '@/utils/tripCovers'
+import { newIdempotencyKey } from '@/utils/expense'
 import { useLoginHelp } from '@/composables/useLoginHelp'
 import LoginHelp from '@/components/organisms/login-help/LoginHelp.vue'
 import { trackBeta } from '@/utils/betaEvents'
@@ -40,7 +41,7 @@ type ErrorCode = components['schemas']['ErrorCode']
 /**
  * 여행방 만들기 · 처음 진입 / 기본(Figma 1122:5481 · 1122:5542). 여행 유형은 12/18에 받지 않는다(log 12/07).
  * '뒤로'는 내 여행에서 열었을 때만 그린다(log 12/22). 다른 곳에서 열면 돌아갈 화면이 없다. 빈 칸이 있으면 버튼을 잠근다.
- * 멱등키가 없는 만들기라 보내는 동안 버튼을 잠그고, 만든 뒤에는 다시 보내지 않는다(log '여행방 만들기 중복 요청').
+ * 보내는 동안 버튼을 잠그고, 만든 뒤에는 다시 보내지 않는다. 답을 받지 못해 다시 보내면 같은 멱등키를 쓴다(#758).
  */
 const guest = useLoginHelp()
 const route = useRoute()
@@ -59,10 +60,11 @@ const id = useId()
 const NAME_MAX = 10
 const DRAFT_KEY = 'naneozim:trip-create-draft'
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/
 
-function readDraft(): TripDraft | null {
+function readDraft(): { draft: TripDraft; key: string | undefined } | null {
   try {
-    const draft: Partial<TripDraft> | null = JSON.parse(
+    const draft: (Partial<TripDraft> & { key?: unknown }) | null = JSON.parse(
       window.sessionStorage.getItem(DRAFT_KEY) ?? 'null',
     )
     if (!draft) return null
@@ -79,13 +81,16 @@ function readDraft(): TripDraft | null {
     )
       return null
     return {
-      tripName: typeof draft.tripName === 'string' ? draft.tripName : '',
-      destination,
-      route,
-      startDate,
-      endDate,
-      hostName,
-      coverId: tripCover(draft.coverId)?.id,
+      draft: {
+        tripName: typeof draft.tripName === 'string' ? draft.tripName : '',
+        destination,
+        route,
+        startDate,
+        endDate,
+        hostName,
+        coverId: tripCover(draft.coverId)?.id,
+      },
+      key: typeof draft.key === 'string' && UUID.test(draft.key) ? draft.key : undefined,
     }
   } catch {
     return null
@@ -94,14 +99,23 @@ function readDraft(): TripDraft | null {
 
 function storeDraft(draft: TripDraft | null) {
   try {
-    if (draft) window.sessionStorage.setItem(DRAFT_KEY, JSON.stringify(draft))
+    if (draft) window.sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ ...draft, key }))
     else window.sessionStorage.removeItem(DRAFT_KEY)
   } catch {
     // 브라우저가 탭 저장소를 막아도 로그인과 방 만들기는 이어 간다.
   }
 }
 
-const draft = readDraft()
+const restored = readDraft()
+/**
+ * 이 화면에서 만들 방의 멱등키. 답을 받지 못했으면 방이 이미 생겼을 수 있어, 폼을 고쳐 다시 눌러도 같은 키를 쓴다.
+ * 그때 서버는 처음 만든 방을 주고 고친 내용은 방에서 고친다(#744와 같다).
+ */
+let key = newIdempotencyKey()
+let keyUsed = false
+const draft = restored?.draft
+/** `form`이 `draft`를 그대로 고치므로 처음 내용을 따로 남긴다. */
+const restoredContent = JSON.stringify(draft)
 const form = reactive(
   draft ?? {
     tripName: '',
@@ -202,6 +216,8 @@ async function next() {
     hostName: form.hostName,
     coverId: form.coverId,
   }
+  // 로그인하고 돌아왔으면 임시 저장의 키를 잇는다. 다른 여행으로 고쳤으면 새 방이다(#758).
+  if (!keyUsed && restored?.key && JSON.stringify(submitted) === restoredContent) key = restored.key
   if (draft) storeDraft(submitted)
   entering = true
   await router.push({ name: 'trip-create', query: { step: 'items' } })
@@ -315,9 +331,11 @@ async function create(catalogItemIds: number[] | null) {
   if (!submitted || sending.value) return
   const cohort = newCohort()
   sending.value = true
+  keyUsed = true
   try {
     const { tripId } = await call(
       api.POST('/trips', {
+        params: { header: { 'Idempotency-Key': key } },
         body: {
           ...suggestionInput(submitted),
           tripName: submitted.tripName.trim(),
