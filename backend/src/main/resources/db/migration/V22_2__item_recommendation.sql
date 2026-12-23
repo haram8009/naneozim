@@ -1,6 +1,7 @@
 -- 원본 짐을 지워도 저장한 기본값과 방별 노출은 유지한다.
 create table item_recommendation (
     member_id bigint not null references member on delete cascade,
+    user_id bigint not null references app_user on delete cascade,
     identity_key text not null,
     item_id bigint not null,
     item_version bigint not null,

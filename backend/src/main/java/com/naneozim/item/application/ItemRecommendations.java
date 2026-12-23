@@ -50,8 +50,8 @@ public class ItemRecommendations {
     if (rows.isEmpty()) {
       for (var c : available) {
         jdbc.sql(
-                "insert into item_recommendation(member_id,identity_key,item_id,item_version,action) values(?,?,?,?,'SHOWN')")
-            .params(member, c.key, c.item.itemId(), c.version)
+                "insert into item_recommendation(user_id,member_id,identity_key,item_id,item_version,action) values(?,?,?,?,?,'SHOWN')")
+            .params(user, member, c.key, c.item.itemId(), c.version)
             .update();
       }
       return available.stream().map(Candidate::item).toList();
