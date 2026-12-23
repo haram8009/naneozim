@@ -10,6 +10,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicLong;
@@ -61,7 +62,14 @@ class RetentionCleanupTest {
   @BeforeEach
   void setUp() {
     fixtures = new TripFixtures(jdbc);
-    roomTables = DistributionFixture.tables(jdbc, RecommendationFixture.tables(jdbc, ROOM_TABLES));
+    roomTables =
+        new ArrayList<>(
+            DistributionFixture.tables(jdbc, RecommendationFixture.tables(jdbc, ROOM_TABLES)));
+    // 표를 더하는 PR의 schema-compat이 이 테스트를 새 스키마에서도 돌린다(#749)
+    if (jdbc.queryForObject(
+        "select to_regclass('trip_create_request') is not null", Boolean.class)) {
+      roomTables.add("trip_create_request");
+    }
   }
 
   @Test
@@ -366,6 +374,13 @@ class RetentionCleanupTest {
         at);
     jdbc.update(
         "insert into trip_recommendation (trip_id, status, tags) values (?, 'OFF', '{}')", tripId);
+    if (roomTables.contains("trip_create_request")) {
+      jdbc.update(
+          "insert into trip_create_request (user_id, idempotency_key, trip_id)"
+              + " values (?, gen_random_uuid(), ?)",
+          userId,
+          tripId);
+    }
     jdbc.update(
         "insert into member_baggage (member_id, no_flight, updated_at) values (?, true, ?)",
         memberId,
