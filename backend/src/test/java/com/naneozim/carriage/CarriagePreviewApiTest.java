@@ -5,11 +5,13 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
 import com.naneozim.support.IntegrationTest;
+import com.naneozim.support.OpenApiContract;
 import com.naneozim.support.Sessions;
 import com.naneozim.support.TripFixtures;
 import jakarta.servlet.http.Cookie;
@@ -20,6 +22,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
@@ -140,6 +143,24 @@ class CarriagePreviewApiTest {
                 .param("quantity", "많이"))
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+  }
+
+  @Test
+  void 오류_응답은_명세의_예시와_같다() throws Exception {
+    mvc.perform(
+            get("/trips/{t}/me/carriage-preview", publicId(trip)).cookie(haram).param("name", " "))
+        .andExpect(content().json(example(400, "invalidInput"), JsonCompareMode.STRICT));
+    mvc.perform(get("/trips/{t}/me/carriage-preview", publicId(trip)).param("name", "칼"))
+        .andExpect(content().json(example(401, "unauthenticated"), JsonCompareMode.STRICT));
+    mvc.perform(
+            get("/trips/{t}/me/carriage-preview", publicId(new TripFixtures(jdbc).trip()))
+                .cookie(haram)
+                .param("name", "칼"))
+        .andExpect(content().json(example(404, "tripNotFound"), JsonCompareMode.STRICT));
+  }
+
+  private static String example(int status, String name) {
+    return OpenApiContract.example("GET", "/trips/{tripId}/me/carriage-preview", status, name);
   }
 
   private long create(String name, int quantity, String location) throws Exception {

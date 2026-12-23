@@ -235,6 +235,11 @@ _Avoid_: 위험 물품, 금지 물품
 _English_: `CarriageCheck` (패키지 `carriage`)
 _Avoid_: 위험 물품 검사, 위험물 체크
 
+**판정 사유**:
+**반입 검사**에서 한 **위치**의 판정이 나온 까닭. 여러 개가 겹칠 수 있고, 사유마다 근거가 된 **반입 규칙**의 출처와 기준일이 있다.
+_English_: `CarriageReason` (코드 `CarriageReasonCode`)
+_Avoid_: 금지 이유, 오류
+
 **확인 필요**:
 사용자가 추가한 **짐**이 어떤 **품목**과도 맞지 않아 판정할 수 없는 상태. '통과'로 표시하지 않는다.
 _English_: `NEEDS_REVIEW`

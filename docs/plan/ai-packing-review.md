@@ -48,7 +48,7 @@
 
 **데이터 변경안** — 품목·노선별 검토표에 상태 UNREVIEWED / EXEMPT / RULED, reviewedAt, reviewDueAt, 근거를 둔다. 기존 규칙에는 적용 범위 GENERAL / CARRIER_ONLY / UNKNOWN, 수동 확인 조건 여부를 추가한다. 기존 행은 검토 전 UNKNOWN이다. 항공사 식별값이 없는 첫 버전에서는 CARRIER_ONLY를 일반 규칙으로 승격하지 않는다. 기존 경고와 근거는 참고로 남기고 추가 확인을 표시한다. 모든 기본 목록 품목과 현재 위험 품목을 검토한 뒤 일괄 전환한다.
 
-**응답 변경안** — 위치별 기존 result, note, sourceUrl, effectiveDate에 reasons[], totalQuantity, maxQuantity를 더한다. 사유는 LOCATION_BANNED, QUANTITY_EXCEEDED, DETAIL_REQUIRED, OUT_OF_SCOPE, REVIEW_OVERDUE, UNMATCHED 등으로 분리한다. 확인 필요만으로 restricted를 추정하지 않는다. [MyBagCheck](../../backend/src/main/java/com/naneozim/carriage/application/MyBagCheck.java)의 출처 유무 기반 위치 필수 판단과 PackingDefaults를 동일한 품목 속성으로 통일한다. 위치 이동 버튼은 적용 범위가 확인된 ALLOWED이고 이동 후 무게가 알려진 허용량 이내일 때만 제공한다. 무게 누락 시 초과 없음으로 표시하지 않는다.
+**응답 변경안** — 위치별 기존 result, note, sourceUrl, effectiveDate에 reasons[]를 더한다. 사유 코드와 필드는 [api.md](api.md#수하물확정반입-검사) '위치별 사유'를 따른다. 확인 필요만으로 restricted를 추정하지 않는다. [MyBagCheck](../../backend/src/main/java/com/naneozim/carriage/application/MyBagCheck.java)의 출처 유무 기반 위치 필수 판단과 PackingDefaults를 동일한 품목 속성으로 통일한다. 위치 이동 버튼은 적용 범위가 확인된 ALLOWED이고 이동 후 무게가 알려진 허용량 이내일 때만 제공한다. 무게 누락 시 초과 없음으로 표시하지 않는다.
 
 ## 4. API와 동시 저장
 
