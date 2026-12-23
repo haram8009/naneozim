@@ -252,9 +252,13 @@ erDiagram
 | version | varchar(40) | NOT NULL, 1~40자 |
 | idempotency_key | uuid | NOT NULL, `(user_id, idempotency_key)` UNIQUE |
 | p0_alert | varchar(7) | 기본 NULL. 운영자가 긴급으로 판정하면 `PENDING`, Discord 전송 확인 뒤 `SENT`. 의견을 지우면 함께 사라진다 |
-| sync_status | varchar(16) | NOT NULL, 접수 `PENDING`(기본), 운영자 승인 `APPROVED`, 시트에서 ID 확인 또는 저장 성공 `SENT` |
-| approved_summary | varchar(1000) | `PENDING`이면 NULL, 승인 후에는 비식별 요약 필수. 공백뿐인 값, 수식 접두사, 원문 그대로는 거부 |
+| sync_status | varchar(16) | NOT NULL, 접수 `PENDING`(기본), 운영자 승인 `APPROVED`, 시트에서 ID 확인 또는 저장 성공 `SENT`, 삭제 대기 `ERASING`(다른 상태로 전환 불가) |
+| approved_summary | varchar(1000) | `PENDING`·`ERASING`이면 NULL, `APPROVED`·`SENT`이면 비식별 요약 필수. 공백뿐인 값, 수식 접두사, 원문 그대로는 거부 |
 | created_at | timestamptz | NOT NULL |
+
+### `erased_feedback_key`
+
+개별 삭제 때 계정 ID `user_id`(bigint, app_user FK, ON DELETE CASCADE)와 계정 ID·멱등키를 함께 해시한 `key_hash`(bytea)를 복합 PK로 두고 최초 응답의 `feedback_id`(bigint)만 남긴다. 삭제한 의견을 참조하는 FK는 두지 않는다. 의견 보관 기한에 운영자가 함께 정리한다.
 
 ### `feedback_daily_report`
 

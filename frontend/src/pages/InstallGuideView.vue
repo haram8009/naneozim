@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { useRoute, useRouter, type RouteLocationRaw } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import checkCircle from '@/assets/icons/check-circle.svg'
 import moreVertical from '@/assets/icons/more-vertical.svg'
 import plusSquare from '@/assets/icons/plus-square.svg'
@@ -8,6 +8,7 @@ import shareIos from '@/assets/icons/share-ios.svg'
 import AppIcon from '@/components/atoms/app-icon/AppIcon.vue'
 import { Button } from '@/components/atoms/button'
 import PageHeader from '@/components/molecules/page-header/PageHeader.vue'
+import { useBackTo } from '@/composables/useBackTo'
 import { installPlatform } from '@/composables/useInstallGuide'
 
 /**
@@ -35,13 +36,9 @@ const guides = platform === 'ios' ? [SAFARI] : platform === 'android' ? [CHROME]
 
 const route = useRoute()
 const router = useRouter()
+const backTo = useBackTo()
 const params = computed(() => ({ tripId: String(route.params.tripId) }))
 
-/** 바로 앞이 그 화면이면 기록을 쌓지 않고 뒤로 간다. 아니면 이 화면을 그 화면으로 바꾼다. */
-function goTo(target: RouteLocationRaw) {
-  if (router.options.history.state.back === router.resolve(target).fullPath) router.back()
-  else void router.replace(target)
-}
 function back() {
   if (router.options.history.state.back) router.back()
   else void router.replace({ name: 'trip-guide', params: params.value })
@@ -71,7 +68,7 @@ function back() {
       </section>
     </main>
     <footer class="sticky bottom-0 bg-paper px-5 pt-3 pb-safe-7">
-      <Button class="w-full" @click="goTo({ name: 'trip-home', params })">여행방으로</Button>
+      <Button class="w-full" @click="backTo({ name: 'trip-home', params })">여행방으로</Button>
     </footer>
   </div>
 </template>

@@ -1214,43 +1214,50 @@ function photoUnavailable(reason: PhotoReason) {
   )
 }
 
-describe('사진 확인 하루 한도', () => {
-  const limitTitle = '오늘 사진 확인 10회를 모두 사용했어요'
-
-  it('횟수를 다 쓰면 다시 쓸 수 있는 때를 알리고 [닫기]로 내 짐에 돌아간다', async () => {
-    photoUnavailable('DAILY_LIMIT')
-    const { wrapper: w } = await analyzePhoto()
-    await vi.waitFor(() => expect(w.text()).toContain(limitTitle))
+describe.each([
+  ['DAILY_LIMIT', '오늘 사진 10장을 모두 확인했어요', '한국 시간 자정부터 다시 쓸 수 있어요.'],
+  ['BUDGET', '지금은 사진 확인을 쓸 수 없어요', '직접 체크하거나 나중에 다시 시도해 주세요.'],
+  ['DISABLED', '지금은 사진 확인을 쓸 수 없어요', '직접 체크하거나 나중에 다시 시도해 주세요.'],
+] as const)('사진 확인을 쓸 수 없을 때 (%s)', (reason, title, description) => {
+  it.each(['닫기', '직접 체크하기'])('이유를 알리고 [%s]로 내 짐에 돌아간다', async (label) => {
+    photoUnavailable(reason)
+    const { wrapper: w, router } = await analyzePhoto()
+    await vi.waitFor(() => expect(w.text()).toContain(title))
     expect(w.findAll('[role="dialog"]')).toHaveLength(1)
-    expect(w.text()).toContain('한국 시간 자정부터 다시 쓸 수 있어요.')
-    expect(w.text()).not.toContain('잠시 후 다시 시도')
-    expect(document.activeElement?.textContent?.trim()).toBe('직접 입력하기')
-    await button(w, '닫기').trigger('click')
+    expect(w.text()).toContain(description)
+    expect(w.findAll('button').map((b) => b.text())).not.toContain('다시 시도')
+    expect(document.activeElement?.textContent?.trim()).toBe('직접 체크하기')
+    await button(w, label).trigger('click')
     await flushPromises()
     expect(w.find('[role="dialog"]').exists()).toBe(false)
+    expect(router.currentRoute.value.name).toBe('my-items')
     expect(document.activeElement).toBe(w.get('[aria-label="사진으로 확인"]').element)
-  })
-
-  it('[직접 입력하기]는 짐 추가로 간다', async () => {
-    photoUnavailable('DAILY_LIMIT')
-    const { wrapper: w, router } = await analyzePhoto()
-    await vi.waitFor(() => expect(w.text()).toContain(limitTitle))
-    await button(w, '직접 입력하기').trigger('click')
-    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('my-item-create'))
-    expect(router.currentRoute.value.params.tripId).toBe('tokyoTrip_42')
   })
 })
 
-it.each(['BUDGET', 'DISABLED'] as const)(
-  '사진 확인이 멈춰 있으면 다시 시도 대신 직접 추가를 안내한다 (%s)',
-  async (reason) => {
-    photoUnavailable(reason)
-    const { wrapper: w } = await analyzePhoto()
-    await vi.waitFor(() => expect(w.text()).toContain('지금은 사진 확인을 쓸 수 없어요.'))
-    expect(w.text()).toContain('내 짐에서 직접 추가해 주세요.')
-    expect(w.findAll('button').map((b) => b.text())).not.toContain('다시 시도')
-  },
-)
+it('그사이 서버가 사진 확인을 꺼 두었으면 사진을 보내지 않고 알린다', async () => {
+  let sent = 0
+  server.use(
+    http.post('*/api/trips/:tripId/items/recognize', () => {
+      sent++
+      return HttpResponse.error()
+    }),
+  )
+  const { wrapper: w } = await analyzePhoto(() => {
+    server.use(
+      http.get('*/api/me/ai-preferences', () =>
+        HttpResponse.json({
+          textEnabled: null,
+          photoAcknowledged: true,
+          noticeVersion: { text: 1, photo: 1 },
+          available: { text: true, photo: false },
+        } satisfies components['schemas']['AiPreferencesResponse']),
+      ),
+    )
+  })
+  await vi.waitFor(() => expect(w.text()).toContain('지금은 사진 확인을 쓸 수 없어요'))
+  expect(sent).toBe(0)
+})
 
 it('그사이 다른 기기에서 거절했으면 사진 보내기를 다시 묻는다', async () => {
   let declined = false
@@ -1273,11 +1280,12 @@ it('그사이 다른 기기에서 거절했으면 사진 보내기를 다시 묻
     }),
   )
   const { wrapper: w } = await analyzePhoto(undefined, false)
-  await vi.waitFor(() => expect(button(w, '사진 보내기 허용').exists()).toBe(true))
-  expect(w.text()).toContain('사진 전송이 꺼져 있어요.')
-  await button(w, '사진 보내기 허용').trigger('click')
+  await vi.waitFor(() => expect(w.text()).toContain('사진 속 짐을 찾아볼까요?'))
+  expect(w.findAll('[role="dialog"]')).toHaveLength(1)
+  await button(w, '허용하기').trigger('click')
+  // 고른 사진은 남아 있어 다시 고르지 않고 보낸다.
   await vi.waitFor(() => expect(button(w, '이 사진 분석하기').exists()).toBe(true))
-  expect(w.text()).not.toContain('사진 전송이 꺼져 있어요.')
+  expect(w.find('[role="alert"]').exists()).toBe(false)
 })
 
 function photoFails(status: number, code: ErrorCode) {
@@ -1342,9 +1350,101 @@ it('사진을 확인한 뒤에만 보내고 검토에서 지워도 내 짐에는
   expect(row(w, '옷')).toBeDefined()
 })
 
+describe('사진 전송 안내', () => {
+  type Preferences = components['schemas']['AiPreferencesResponse']
+  function photoChoice(photoAcknowledged: boolean | null) {
+    const saved: unknown[] = []
+    const preferences: Preferences = {
+      textEnabled: null,
+      photoAcknowledged,
+      noticeVersion: { text: 2, photo: 1 },
+      available: { text: true, photo: true },
+    }
+    server.use(
+      http.get('*/api/me/ai-preferences', () => HttpResponse.json(preferences)),
+      http.patch('*/api/me/ai-preferences', async ({ request }) => {
+        const body = (await request.json()) as components['schemas']['UpdateAiPreferencesRequest']
+        saved.push(body)
+        preferences.photoAcknowledged = body.enabled
+        return HttpResponse.json(preferences)
+      }),
+    )
+    return saved
+  }
+  async function openPhoto() {
+    const { wrapper: w } = await open()
+    await w.get('[aria-label="사진으로 확인"]').trigger('click')
+    return w
+  }
+
+  it.each([null, false])(
+    '허용하지 않았으면 사진을 고르기 전에 무엇을 어디로 보내는지 알린다 (%s)',
+    async (choice) => {
+      const saved = photoChoice(choice)
+      const w = await openPhoto()
+      const text = w.get('[role="dialog"]').text()
+      expect(text).toContain('사진 속 짐을 찾아볼까요?')
+      expect(text).toContain('사진에서 짐의 이름과 개수를 찾아요.')
+      expect(text).toContain('선택한 사진 1장')
+      expect(text).toContain('OpenAI')
+      expect(text).toContain('여행 정보와 짐 목록은 보내지 않아요.')
+      expect(w.find('input[capture]').exists()).toBe(false)
+      expect(saved).toEqual([])
+    },
+  )
+
+  it('[허용하기]를 누르면 허용을 저장하고 사진 선택으로 넘어간다', async () => {
+    const saved = photoChoice(null)
+    const w = await openPhoto()
+    await button(w, '허용하기').trigger('click')
+    await vi.waitFor(() => expect(w.text()).toContain('사진 선택'))
+    expect(saved).toEqual([{ channel: 'PHOTO', enabled: true, noticeVersion: 1 }])
+    expect(document.activeElement?.textContent).toBe('사진 선택')
+  })
+
+  it('[허용 안 함]을 누르면 거절을 저장하고 내 짐으로 돌아간다', async () => {
+    const saved = photoChoice(null)
+    const w = await openPhoto()
+    await button(w, '허용 안 함').trigger('click')
+    await vi.waitFor(() => expect(w.find('[role="dialog"]').exists()).toBe(false))
+    expect(saved).toEqual([{ channel: 'PHOTO', enabled: false, noticeVersion: 1 }])
+    expect(document.activeElement).toBe(w.get('[aria-label="사진으로 확인"]').element)
+  })
+
+  it('Esc로 닫으면 선택을 저장하지 않는다', async () => {
+    const saved = photoChoice(null)
+    const w = await openPhoto()
+    document.activeElement!.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+    )
+    await vi.waitFor(() => expect(w.find('[role="dialog"]').exists()).toBe(false))
+    expect(saved).toEqual([])
+  })
+
+  it('저장하지 못하면 안내를 그대로 두고 사진을 고르게 하지 않는다', async () => {
+    photoChoice(null)
+    server.use(http.patch('*/api/me/ai-preferences', () => HttpResponse.error()))
+    const w = await openPhoto()
+    await button(w, '허용하기').trigger('click')
+    await flushPromises()
+    await vi.waitFor(() => expect(button(w, '허용하기').attributes('disabled')).toBeUndefined())
+    expect(w.text()).toContain('사진 속 짐을 찾아볼까요?')
+    expect(w.find('input[capture]').exists()).toBe(false)
+  })
+
+  it('이미 허용했으면 안내 없이 사진을 고른다', async () => {
+    photoChoice(true)
+    const w = await openPhoto()
+    expect(w.text()).toContain('사진 선택')
+    expect(w.text()).not.toContain('사진 속 짐을 찾아볼까요?')
+  })
+})
+
 it('사진을 고르지 않고 취소하면 내 짐으로 돌아간다', async () => {
   const { wrapper: w } = await open()
   await w.get('[aria-label="사진으로 확인"]').trigger('click')
+  await button(w, '허용하기').trigger('click')
+  await vi.waitFor(() => expect(w.find('input[capture]').exists()).toBe(true))
   await w.get('input[capture]').trigger('cancel')
   expect(w.find('[role="dialog"]').exists()).toBe(false)
 })
@@ -1405,14 +1505,13 @@ async function analyzePhoto(
   })
   const { wrapper: w, router } = await open()
   await w.get('[aria-label="사진으로 확인"]').trigger('click')
+  if (allowFirst) await button(w, '허용하기').trigger('click')
+  await vi.waitFor(() => expect(w.find('input[capture]').exists()).toBe(true))
   const input = w.get('input[capture]')
   Object.defineProperty(input.element, 'files', {
     value: [new File(['original'], 'secret.jpg', { type: 'image/jpeg' })],
   })
   await input.trigger('change')
-  await flushPromises()
-  await beforeSend?.(w)
-  if (allowFirst) await button(w, '사진 보내기 허용').trigger('click')
   await flushPromises()
   await beforeSend?.(w)
   await button(w, '이 사진 분석하기').trigger('click')

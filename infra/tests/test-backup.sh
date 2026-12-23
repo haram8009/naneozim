@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
+bash "$(dirname "$0")/test-oci-backup.sh"
+
+# 기존 S3 백업 경로
 work=$(mktemp -d)
 trap 'python3 -c "import shutil,sys; shutil.rmtree(sys.argv[1])" "$work"' EXIT
 export PATH="$work:$PATH" CALLS="$work/calls" BACKUP_S3_URI=s3://test-bucket/postgres BACKUP_DISCORD_WEBHOOK_URL=https://example.invalid/webhook

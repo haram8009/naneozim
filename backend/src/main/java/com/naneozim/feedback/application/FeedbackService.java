@@ -69,7 +69,14 @@ public class FeedbackService {
   }
 
   private Optional<Long> idByKey(long userId, UUID key) {
-    return jdbc.sql("select id from feedback where user_id = :userId and idempotency_key = :key")
+    // 삭제 스크립트는 계정 행을 배타 잠금하므로 조회와 접수 사이에 키가 이동하지 않는다.
+    return jdbc.sql(
+            """
+        select id from feedback where user_id = :userId and idempotency_key = :key
+        union all
+        select feedback_id from erased_feedback_key
+        where user_id = :userId and key_hash = sha256(int8send(user_id) || uuid_send(:key))
+        """)
         .param("userId", userId)
         .param("key", key)
         .query(Long.class)
