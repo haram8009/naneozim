@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
-import { mockInitialItems } from '@/mocks/handlers'
+import { mockInitialItems, mockSavedCandidate } from '@/mocks/handlers'
 import InitialItemsSheet from './InitialItemsSheet.vue'
 
 const meta = {
@@ -24,3 +24,12 @@ export const DefaultsOnly: Story = {
 
 /** 보내는 중. 버튼을 잠그고 닫지 않는다. */
 export const Busy: Story = { args: { busy: true } }
+
+export const Saved: Story = {
+  args: {
+    picker: {
+      tripId: 'tokyoTrip_42',
+      candidates: Array.from({ length: 7 }, (_, i) => mockSavedCandidate(i + 1)),
+    },
+  },
+}

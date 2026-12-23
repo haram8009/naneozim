@@ -1,3 +1,4 @@
+import { newIdempotencyKey } from '@/utils/expense'
 import { trackBeta } from '@/utils/betaEvents'
 import { onScopeDispose, ref, watch, type Ref } from 'vue'
 import { ApiError, api, call } from '@/api/client'
@@ -6,6 +7,13 @@ import { useToastStore } from '@/stores/useToastStore'
 import { useRecommendations } from './useRecommendations'
 import { useTripErrorHandler } from './useTripErrorHandler'
 
+type S = components['schemas']
+export type Picker = {
+  tripId: string
+  candidates: S['InitialCandidate'][]
+  notices?: string[]
+  refresh?: () => void
+}
 type SuggestedItem = components['schemas']['SuggestedItem']
 
 /**
@@ -14,6 +22,8 @@ type SuggestedItem = components['schemas']['SuggestedItem']
  * 목적지는 시트의 칸 이름에 쓴다. 홈은 자기 응답의 목적지를 넘기고, 넘기지 않으면 고를 짐이 있을 때만 방을 불러 알아낸다.
  */
 export function useInitialItems(tripId: Ref<string>, destination?: () => string | undefined) {
+  const picker = ref<Picker>()
+  let batchKey = ''
   const items = ref<SuggestedItem[]>([])
   const tripDestination = ref<string>()
   const open = ref(false)
@@ -35,6 +45,7 @@ export function useInitialItems(tripId: Ref<string>, destination?: () => string 
     latest += 1
     room += 1
     open.value = false
+    picker.value = undefined
     items.value = []
     sending.value = false
   })
@@ -55,8 +66,16 @@ export function useInitialItems(tripId: Ref<string>, destination?: () => string 
       const known =
         destination?.() ?? (await call(api.GET('/trips/{tripId}', { params }))).trip.destination
       if (stale()) return
-      if (found.items.some((item) => item.recommended)) trackBeta({ name: 'suggestion_shown' })
-      items.value = found.items
+      batchKey = ''
+      picker.value = found.candidates ? { tripId: id, candidates: found.candidates } : undefined
+      items.value = found.candidates
+        ? found.items.filter((i) =>
+            found.candidates?.some(
+              (c) => c.source !== 'FAVORITE' && c.catalogItemId === i.catalogItemId,
+            ),
+          )
+        : found.items
+      if (items.value.some((i) => i.recommended)) trackBeta({ name: 'suggestion_shown' })
       tripDestination.value = known
       open.value = true
     } catch (error) {
@@ -78,37 +97,88 @@ export function useInitialItems(tripId: Ref<string>, destination?: () => string 
   async function choose(
     catalogItemIds: number[],
     manuallySelectedCatalogItemIds: number[] = [],
+    favorites: S['FavoriteCopyRow'][] = [],
   ): Promise<boolean> {
     if (sending.value) return false
     sending.value = true
     const sentIn = room
     const moved = () => sentIn !== room
     try {
-      await call(
-        api.POST('/trips/{tripId}/me/initial-items', {
-          params: { path: { tripId: tripId.value } },
-          body: {
-            catalogItemIds,
-            ...(manuallySelectedCatalogItemIds.length && { manuallySelectedCatalogItemIds }),
-          },
-        }),
-      )
+      const path = { tripId: tripId.value }
+      const response = picker.value?.notices
+        ? await call(
+            api.POST('/trips/{tripId}/items/batch', {
+              params: { path, header: { 'Idempotency-Key': batchKey } },
+              body: { rows: favorites },
+            }),
+          )
+        : await call(
+            api.POST('/trips/{tripId}/me/initial-items', {
+              params: { path: { tripId: tripId.value } },
+              body: {
+                catalogItemIds,
+                ...(favorites.length && { favorites }),
+                ...(manuallySelectedCatalogItemIds.length && { manuallySelectedCatalogItemIds }),
+              },
+            }),
+          )
       if (moved()) return false
       if (
         items.value.some((item) => item.recommended && catalogItemIds.includes(item.catalogItemId))
       )
         trackBeta({ name: 'suggestion_saved' })
-      open.value = false
       if (
         manuallySelectedCatalogItemIds.length ||
         items.value.some((i) => i.recommended && catalogItemIds.includes(i.catalogItemId))
       )
         recommendations.pending.value = true
+      const issues = response?.rows.filter((r) => r.result !== 'CREATED' || r.findings?.length)
+      if (issues?.length && picker.value) {
+        const { tripId: id, candidates } = picker.value
+        const retryIds = new Set<number>()
+        const notices = issues.map(({ clientRowId, result, code, findings }) => {
+          const item = candidates.find((c) => String(c.favoriteId) === clientRowId)
+          const name = (item?.name ?? '짐') + ' · '
+          if (findings?.includes('INVALID_LOCATION'))
+            return name + '반입할 수 없는 위치예요. 내 짐에서 위치를 바꿔 주세요.'
+          if (result === 'CREATED') return name + '내 짐에서 위치와 반입 조건을 확인해 주세요.'
+          if (code === 'ITEM_NOT_FOUND') return name + '저장 목록에 없어요.'
+          if (code === 'CARRIAGE_PROHIBITED') return name + '반입할 수 없어요.'
+          retryIds.add(Number(clientRowId))
+          if (result === 'SKIPPED') return name + '이미 선택을 마쳤어요. 등록 상태를 확인해 주세요.'
+          return name + '다시 추가해 주세요.'
+        })
+        batchKey = newIdempotencyKey()
+        async function refresh() {
+          sending.value = true
+          try {
+            const fresh = await call(
+              api.GET('/trips/{tripId}/me/initial-items', { params: { path: { tripId: id } } }),
+            )
+            if (moved()) return
+            const candidates = (fresh.candidates ?? []).flatMap((c) => {
+              if (!c.favoriteId || !retryIds.has(c.favoriteId)) return []
+              const draft = favorites.find((f) => f.favoriteId === c.favoriteId)
+              return [{ ...c, ...draft, selected: false }]
+            })
+            picker.value = { tripId: id, notices, candidates }
+          } catch (error) {
+            if (!moved()) handleError(error)
+          } finally {
+            if (!moved()) sending.value = false
+          }
+        }
+        picker.value = { tripId: id, notices, candidates: [] }
+        if (retryIds.size) {
+          picker.value.refresh = refresh
+          await refresh()
+        }
+      } else open.value = false
       return true
     } catch (error) {
       // 보내는 사이 다른 방으로 옮겼으면 앞 방의 결과는 버린다.
       if (moved()) return false
-      if (error instanceof ApiError && error.code === 'INVALID_INPUT') {
+      if (!picker.value?.notices && error instanceof ApiError && error.code === 'INVALID_INPUT') {
         toast.show(error.message)
         // 다시 물은 뒤에 닫혔는지 알 수 있게 기다린다(그사이 다른 기기에서 골랐으면 닫힌다).
         await check()
@@ -121,6 +191,7 @@ export function useInitialItems(tripId: Ref<string>, destination?: () => string 
 
   return {
     recommendations,
+    picker,
     items,
     destination: tripDestination,
     open,
