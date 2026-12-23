@@ -31,7 +31,13 @@ export function useItemConditions(
   tripId: Ref<string>,
   preview: Readonly<Ref<Schemas['CarriagePreviewResponse'] | null>>,
   previewFresh: Readonly<Ref<boolean>>,
-  query: () => { name: string; catalogItemId?: number; quantity: number; excludeItemId?: number },
+  query: () => {
+    name: string
+    /** null이면 저장된 품목을 잊었다(#712). */
+    catalogItemId?: number | null
+    quantity: number
+    excludeItemId?: number
+  },
 ) {
   const handleError = useTripErrorHandler()
   /** 짐 수정이 불러온 짐 */
@@ -46,7 +52,7 @@ export function useItemConditions(
   const asked = reactive(new Map<string, ConditionField[]>())
 
   const name = computed(() => query().name.trim())
-  /** 저장된 조건. 고른 품목이 있으면 그 품목일 때, 없으면 이름이 그대로일 때만 지금 짐의 것으로 본다. */
+  /** 저장된 조건. 고른 품목이 있으면 그 품목일 때, 없으면 저장된 품목을 잊지 않고 이름이 그대로일 때만 지금 짐의 것으로 본다. */
   const kept = computed(() => {
     if (!saved.value) return null
     const { catalogItemId } = query()
@@ -68,7 +74,7 @@ export function useItemConditions(
       clientRowId: 'form',
       name: name.value,
       quantity,
-      ...(catalogItemId !== undefined && { catalogItemId }),
+      ...(typeof catalogItemId === 'number' && { catalogItemId }),
       ...(excludeItemId !== undefined && { excludeItemId }),
       ...(conditions.value && { conditions: conditions.value }),
     }

@@ -131,6 +131,17 @@ export function useItemFormCarriage(
   const chosen = ref<(CatalogCandidate & { unitWeightG?: number }) | null>(null)
   /** 이름 확인에서 고른 품목. 이름을 표준명으로 바꿔도 남아 저장 요청에 보낸다(log 12/22 N05). */
   const picked = ref<CatalogCandidate | null>(null)
+  /** 서버에 품목을 골라 저장돼 있는 이름. `forgotten`은 이 화면에서 다시 골라 그 품목을 잊었는지. */
+  const savedPick = ref<{ name: string; forgotten: boolean } | null>(null)
+  /**
+   * 저장 요청에 보낼 품목 ID. 고르지 않았거나 고른 뒤 이름을 다른 이름으로 고쳤으면 undefined.
+   * 저장된 품목을 잊고 이름은 그대로면 null이다. 보내지 않으면 서버가 옛 품목을 둔다(#712).
+   */
+  const catalogItemId = computed(() => {
+    if (picked.value) return picked.value.catalogItemId
+    const { name, forgotten } = savedPick.value ?? {}
+    return forgotten && name === form.value.name.trim() ? null : undefined
+  })
   const { preview, fresh } = useCarriagePreview(tripId, () => ({
     name: chosen.value?.name ?? form.value.name,
     quantity: form.value.quantity,
@@ -139,7 +150,7 @@ export function useItemFormCarriage(
   /** 추가 조건(S25). 반입 판정은 미리보기 대신 이것의 `carriage`를 쓴다. */
   const conditions = useItemConditions(tripId, preview, fresh, () => ({
     name: form.value.name,
-    catalogItemId: chosen.value?.catalogItemId ?? picked.value?.catalogItemId,
+    catalogItemId: chosen.value?.catalogItemId ?? catalogItemId.value,
     quantity: form.value.quantity,
     excludeItemId: excludeItemId?.(),
   }))
@@ -228,7 +239,7 @@ export function useItemFormCarriage(
   )
   /**
    * 이름을 바꾸는 데 동의했으면 표준명으로 바꾸고, 아니면 원문을 두고 고른 품목으로 미리 본다.
-   * null('잘 모르겠어요')이면 고른 품목을 잊는다.
+   * null('잘 모르겠어요')이면 고른 품목을 잊는다. 저장된 품목의 예상 무게도 함께 잊는다(#712).
    */
   function choose(
     candidate: (CatalogCandidate & { unitWeightG?: number }) | null,
@@ -236,6 +247,10 @@ export function useItemFormCarriage(
   ) {
     if (candidate) trackBeta({ name: 'match_chosen' })
     saved = null
+    if (savedPick.value) {
+      savedPick.value.forgotten = true
+      savedWeight = null
+    }
     picked.value = candidate
     if (candidate && rename) form.value.name = candidate.name
     else {
@@ -253,10 +268,9 @@ export function useItemFormCarriage(
    */
   function restore(name: string, candidate: CatalogCandidate | null) {
     saved = candidate && candidate.name !== name ? { name, candidate } : null
+    savedPick.value = saved && { name, forgotten: false }
     if (preview.value) reopen(preview.value)
   }
-  /** 저장 요청에 보낼 품목 ID. 고르지 않았거나 고른 뒤 이름을 다른 이름으로 고쳤으면 undefined. */
-  const catalogItemId = computed(() => picked.value?.catalogItemId)
   // 사전에 없다고 판정받은 이름. 고른 품목을 잊어 미리보기를 다시 받는 동안에도 이름 확인을 그대로 둔다.
   const unmatchedName = ref<string | null>(null)
   const looked = ref<{ name: string; matched: boolean } | null>(null)

@@ -2280,7 +2280,8 @@ components:
         catalogItemId:
           type: integer
           format: int64
-          description: 이름 확인에서 고른 품목(AI·N, log 12/22). 보내면 이름으로 다시 찾지 않고 이 품목으로 정한다. 보내지 않으면 name을 바꿀 때만 name으로 다시 찾고, name도 그대로면 지금 품목을 둔다. 품목 사전에 없는 ID면 400
+          nullable: true
+          description: 이름 확인에서 고른 품목(AI·N, log 12/22). ID를 보내면 이름으로 다시 찾지 않고 이 품목으로 정한다. null이면 고른 품목을 잊고 이름으로 다시 찾는다. 보내지 않으면 name을 바꿀 때만 name으로 다시 찾고, name도 그대로면 지금 품목을 둔다. 품목 사전에 없는 ID면 400
         conditions:
           nullable: true
           description: 추가 조건(S25). 보내면 통째로 바꾸고, 빈 객체면 모두 비운다. 보내지 않거나 null이면 그대로 두되, 이름이나 품목을 바꿔 다른 품목이 되면 비운다
