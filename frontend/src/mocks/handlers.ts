@@ -92,11 +92,14 @@ const mockAiPreferences: components['schemas']['AiPreferencesResponse'] = {
   available: { text: true, photo: true },
 }
 let aiPreferences = mockAiPreferences
+type Favorite = components['schemas']['FavoriteItemResponse']
+let favorites: Favorite[] = []
 
 /** 테스트마다 가짜 서버의 상태를 처음으로 돌린다(테스트 설정이 부른다). */
 export function resetMockState() {
   initialItemsPending = false
   aiPreferences = mockAiPreferences
+  favorites = []
 }
 
 export const mockMe = { lastTripId: null } satisfies components['schemas']['MeResponse']
@@ -479,6 +482,43 @@ export function mockCarriagePreview(name: string) {
 }
 
 export const handlers = [
+  http.get('*/api/me/favorite-items', () =>
+    HttpResponse.json({
+      items: favorites,
+    } satisfies components['schemas']['FavoriteItemsResponse']),
+  ),
+  http.post('*/api/me/favorite-items', async ({ request }) => {
+    const { rows } = (await request.json()) as components['schemas']['AddFavoriteItemsRequest']
+    return HttpResponse.json({
+      rows: rows.map(({ clientRowId, name, quantity, weightG, location }) => {
+        const existing = favorites.find((item) => item.name === name)
+        if (existing) return { clientRowId, result: 'ALREADY_SAVED', item: existing }
+        const item: Favorite = {
+          id: favorites.length + 1,
+          name,
+          quantity: quantity ?? 1,
+          weightG: weightG ?? null,
+          weightEstimated: false,
+          location: location ?? null,
+          catalogItem: null,
+          version: 0,
+        }
+        favorites.unshift(item)
+        return { clientRowId, result: 'CREATED', item }
+      }),
+    } satisfies components['schemas']['AddFavoriteItemsResponse'])
+  }),
+  http.patch('*/api/me/favorite-items/:id', async ({ params, request }) => {
+    const item = favorites.find((row) => row.id === Number(params.id))
+    if (!item)
+      return HttpResponse.json(
+        { code: 'ITEM_NOT_FOUND', message: '짐을 찾을 수 없어요.' },
+        { status: 404 },
+      )
+    const changes = (await request.json()) as components['schemas']['UpdateFavoriteItemRequest']
+    Object.assign(item, changes, { version: item.version + 1 })
+    return HttpResponse.json(item satisfies Favorite)
+  }),
   http.get('*/api/me', () => HttpResponse.json(mockMe)),
   http.delete('*/api/me', () => new HttpResponse(null, { status: 204 })),
   http.get('*/api/me/ai-preferences', () => HttpResponse.json(aiPreferences)),
