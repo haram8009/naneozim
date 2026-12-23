@@ -107,6 +107,27 @@ class CarriageReviewMigrationTest {
                 String.class,
                 catalog))
         .isEqualTo("UNREVIEWED");
+
+    jdbc.update(
+        """
+        insert into carriage_rule (catalog_item_id, route, location, verdict, source_url, effective_date)
+        select id, 'INTERNATIONAL', 'CABIN', 'FORBIDDEN', 'https://example.org', current_date
+        from catalog_item where name in ('샴푸', '스킨케어')
+        """);
+    var overrides =
+        jdbc.queryForList("select * from carriage_rule where route is not null order by id");
+    flyway(upgrade, "23").migrate();
+    assertThat(jdbc.queryForList("select * from carriage_rule order by id")).containsAll(overrides);
+    assertThat(
+            jdbc.queryForObject(
+                """
+        select verdict from carriage_rule r join catalog_item c on c.id = r.catalog_item_id
+        where c.name = '세면도구' and route = 'INTERNATIONAL' and location = 'CABIN'
+        """,
+                String.class))
+        .isEqualTo("LIMITED");
+    assertThat(jdbc.queryForList("select * from item order by id")).isEqualTo(items);
+    assertThat(jdbc.queryForList("select * from required_item_state")).isEqualTo(checks);
   }
 
   private static Flyway flyway(DataSource upgrade, String target) {

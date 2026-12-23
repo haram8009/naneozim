@@ -1,4 +1,13 @@
 -- R04 대조표와 R07 재확인 결과. V9의 공통 규칙만 갱신한다.
+-- 운영에서 직접 관리한 품목은 기존 규칙과 검토 상태를 함께 유지한다.
+CREATE TEMP TABLE custom_carriage_item ON COMMIT DROP AS
+SELECT r.catalog_item_id FROM carriage_rule r JOIN catalog_item c ON c.id = r.catalog_item_id
+WHERE r.route IS NOT NULL OR r.effective_date <> DATE '2026-12-12'
+   OR r.scope <> 'UNKNOWN' OR NOT r.manual_check_required OR c.name IN ('세면도구', '스킨케어')
+UNION
+SELECT catalog_item_id FROM carriage_review
+WHERE status <> 'UNREVIEWED' OR reviewed_at IS NOT NULL OR evidence IS NOT NULL;
+
 UPDATE carriage_rule r
 SET route = CASE WHEN c.name IN ('샴푸', '선크림') THEN 'INTERNATIONAL' END,
     scope = CASE WHEN c.name = '손소독제' THEN 'UNKNOWN' ELSE 'GENERAL' END,
@@ -18,16 +27,19 @@ SET route = CASE WHEN c.name IN ('샴푸', '선크림') THEN 'INTERNATIONAL' END
     effective_date = DATE '2026-12-23'
 FROM catalog_item c
 WHERE c.id = r.catalog_item_id AND r.route IS NULL
+  AND c.id NOT IN (SELECT catalog_item_id FROM custom_carriage_item)
   AND c.name IN ('보조배터리', '전자담배', '라이터', '부탄가스', '공구', '가위', '칼', '샴푸', '선크림', '손소독제');
 
 INSERT INTO carriage_rule (catalog_item_id, route, location, verdict, volume_dependent,
                            note, source_url, effective_date, scope, manual_check_required)
-SELECT c.id, r.route, r.location, r.verdict, r.volume_dependent,
-       r.note, r.source_url, r.effective_date, r.scope, r.manual_check_required
-FROM carriage_rule r
-JOIN catalog_item shampoo ON shampoo.id = r.catalog_item_id
-CROSS JOIN catalog_item c
-WHERE shampoo.name = '샴푸' AND r.route = 'INTERNATIONAL' AND c.name IN ('세면도구', '스킨케어');
+SELECT c.id, 'INTERNATIONAL', l.location,
+       CASE WHEN l.location = 'CHECKED' THEN 'ALLOWED' ELSE 'LIMITED' END,
+       l.location <> 'CHECKED',
+       CASE WHEN l.location <> 'CHECKED' THEN '용기마다 100ml 이하, 1L 지퍼백 1개' END,
+       'https://www.airport.kr/ap_ko/906/subview.do', DATE '2026-12-23', 'GENERAL', false
+FROM catalog_item c CROSS JOIN (VALUES ('CABIN'), ('ON_BODY'), ('CHECKED')) l(location)
+WHERE c.name IN ('세면도구', '스킨케어')
+  AND c.id NOT IN (SELECT catalog_item_id FROM custom_carriage_item);
 
 -- 근거가 없는 기본 품목은 V21의 UNREVIEWED 상태를 유지한다.
 UPDATE carriage_review v
@@ -45,4 +57,5 @@ SET status = CASE
         ELSE 'docs/plan/ai-carriage-sources.md 2장 품목별 공통 기준과 위치별 규칙 출처' END
 FROM catalog_item c
 WHERE c.id = v.catalog_item_id AND is_restricted_item(c.id)
+  AND c.id NOT IN (SELECT catalog_item_id FROM custom_carriage_item)
   AND c.name IN ('보조배터리', '전자담배', '라이터', '부탄가스', '공구', '가위', '칼', '샴푸', '선크림', '손소독제', '세면도구', '스킨케어');
