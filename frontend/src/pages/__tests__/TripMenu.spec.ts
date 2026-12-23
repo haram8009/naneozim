@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia } from 'pinia'
 import { createMemoryHistory, createWebHistory, type RouterHistory } from 'vue-router'
-import { http, HttpResponse } from 'msw'
+import { delay, http, HttpResponse } from 'msw'
 import type { components } from '@/api/schema'
 import App from '@/App.vue'
 import { mockTripHome } from '@/mocks/handlers'
@@ -110,6 +110,14 @@ describe('여행방 메뉴 시트', () => {
     await open()
     await dialog().get('button').trigger('click')
     await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe(HOME))
+  })
+
+  it('홈을 불러오기 전에 닫으면 화면 제목으로 포커스를 옮긴다', async () => {
+    server.use(http.get('*/api/trips/:tripId', () => delay('infinite')))
+    await open()
+    await dialog().get('button').trigger('click')
+    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe(HOME))
+    await vi.waitFor(() => expect(document.activeElement?.textContent).toBe('여행방 홈'))
   })
 
   it('방 설정에서 브라우저 뒤로 가면 시트가 아니라 홈으로 돌아온다', async () => {

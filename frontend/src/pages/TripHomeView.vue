@@ -109,7 +109,8 @@ watch(
   (now, before) => {
     closing = false
     if (before === 'trip-menu' && now === 'trip-home') {
-      void nextTick(() => menuLink.value?.$el.focus())
+      // 홈을 불러오기 전이면 '메뉴'가 없어 화면 제목으로 옮긴다.
+      void nextTick(() => (menuLink.value?.$el ?? pageTitle.value)?.focus())
     }
   },
 )
