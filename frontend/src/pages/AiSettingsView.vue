@@ -41,7 +41,7 @@ const photoDescription = computed(() => {
 <template>
   <div>
     <PageHeader title="AI 전송 설정" close :back="back" />
-    <main class="flex flex-col gap-3 px-5 pt-3.5 pb-safe-7">
+    <main class="flex flex-col gap-3 px-5 pt-7 pb-safe-7">
       <template v-if="preferences">
         <p v-if="!on.text && !on.photo" class="text-14 break-keep text-muted">
           지금은 짐 이름과 사진을 AI로 보내지 않아요. AI 기능을 켜게 되면 여기에서 보낼지 정할 수
@@ -50,14 +50,15 @@ const photoDescription = computed(() => {
         <template v-else>
           <section>
             <h2 class="text-20 font-bold text-ink">AI에 보낼 정보</h2>
-            <p class="mt-1 text-14 break-keep text-muted">
+            <p class="mt-3 text-14 break-keep text-muted">
               여기서 허용한 정보는 OpenAI로 보내요. 여행지별 짐 추천은 이 설정과 별개예요.
               {{ on.text && on.photo ? '모두 꺼도' : '꺼도' }} 짐은 직접 입력할 수 있어요.
             </p>
-            <div class="mt-3 divide-y divide-line border-b border-line">
+            <div class="mt-4 divide-y divide-line border-b border-line">
               <SwitchRow
                 v-if="on.text"
                 variant="plain"
+                class="py-5"
                 label="물품명 자동 분석"
                 :description="textDescription"
                 :model-value="preferences.textEnabled === true"
@@ -67,6 +68,7 @@ const photoDescription = computed(() => {
               <SwitchRow
                 v-if="on.photo"
                 variant="plain"
+                class="py-5"
                 label="사진으로 짐 확인"
                 :description="photoDescription"
                 :model-value="preferences.photoAcknowledged === true"
@@ -77,7 +79,7 @@ const photoDescription = computed(() => {
           </section>
           <section class="mt-5">
             <h2 class="text-16 font-bold text-ink">하루 이용 한도</h2>
-            <dl class="mt-3 flex flex-col gap-4 text-14">
+            <dl class="mt-7 flex flex-col gap-8 text-14">
               <div v-if="on.text" class="flex justify-between gap-4">
                 <dt class="font-bold text-ink">물품명 분석</dt>
                 <dd class="text-muted">30회</dd>
@@ -87,7 +89,7 @@ const photoDescription = computed(() => {
                 <dd class="text-muted">10회</dd>
               </div>
             </dl>
-            <p class="mt-4 text-14 text-muted">한국 시간 자정에 초기화돼요.</p>
+            <p class="mt-6.5 text-14 text-muted">한국 시간 자정에 초기화돼요.</p>
           </section>
         </template>
       </template>

@@ -1,7 +1,13 @@
 <script setup lang="ts">
 import { onMounted, useTemplateRef } from 'vue'
 import { Button } from '@/components/atoms/button'
-import { Sheet, SheetDescription, SheetFooter, SheetTitle } from '@/components/molecules/sheet'
+import {
+  Sheet,
+  SheetDescription,
+  SheetFooter,
+  SheetHandle,
+  SheetTitle,
+} from '@/components/molecules/sheet'
 
 /**
  * 사진 확인을 지금 쓸 수 없을 때(S30, #569). `limit`은 하루 횟수를 다 씀(Figma P0 · 05 1471:54024),
@@ -16,20 +22,21 @@ onMounted(() => checkButton.value?.focus())
 </script>
 
 <template>
-  <Sheet @close="emit('close')">
+  <Sheet class="pb-safe-9" @close="emit('close')">
+    <SheetHandle />
     <SheetTitle>{{
       props.reason === 'limit'
         ? '오늘 사진 10장을 모두 확인했어요'
         : '지금은 사진 확인을 쓸 수 없어요'
     }}</SheetTitle>
-    <SheetDescription class="mt-2">{{
+    <SheetDescription class="text-ink!" :class="props.reason === 'limit' ? 'mt-5' : 'mt-4'">{{
       props.reason === 'limit'
         ? '한국 시간 자정부터 다시 쓸 수 있어요.'
         : '직접 체크하거나 나중에 다시 시도해 주세요.'
     }}</SheetDescription>
-    <SheetFooter class="mt-7">
-      <Button variant="secondary" class="flex-1" @click="emit('close')">닫기</Button>
-      <Button ref="check-button" class="flex-1" @click="emit('close')">직접 체크하기</Button>
+    <SheetFooter class="mt-11 gap-2.5">
+      <Button variant="secondary" class="flex-2 text-ink!" @click="emit('close')">닫기</Button>
+      <Button ref="check-button" class="flex-3" @click="emit('close')">직접 체크하기</Button>
     </SheetFooter>
   </Sheet>
 </template>
