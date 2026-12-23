@@ -556,9 +556,11 @@ function recordConfirmation() {
 
 function withWarnings(): MyItemsResponse {
   const body = batteryInChecked()
+  body.warningVersion = 'review-2'
+  body.items[5]!.carriage!.CHECKED.result = 'NEEDS_REVIEW'
   body.bag.checkedOverG = 800
   body.confirmWarnings = [
-    { type: 'CARRIAGE_FORBIDDEN', itemId: 201 },
+    { type: 'CARRIAGE_NEEDS_REVIEW', itemId: 201 },
     { type: 'OVERWEIGHT', itemId: null },
   ]
   return body
@@ -601,7 +603,7 @@ describe('내 짐 · 목록 확정', () => {
     const dialog = sheet(wrapper)
     expect(dialog.get('h2').text()).toBe('확인할 짐이 2개 있어요')
     expect(dialog.findAll('li').map((li) => li.text())).toEqual([
-      '보조배터리 10000mAh위탁에 넣을 수 없어요',
+      '보조배터리 10000mAh확인 필요',
       '위탁0.8 kg 넘어요',
     ])
     expect(dialog.text()).toContain('그대로 확정해도 나중에 고칠 수 있어요.')
@@ -624,20 +626,145 @@ describe('내 짐 · 목록 확정', () => {
     expect(document.activeElement).toBe(button(wrapper, '목록 확정').element)
   })
 
-  it('NT21 NT27 확정을 막는 것이 있으면 토스트를 띄우고 첫 문제 줄로 스크롤한다', async () => {
+  it('NT21 NT27 위치를 건너뛰어도 확정되지 않고 다시 열어 수정할 수 있다', async () => {
     const calls = recordConfirmation()
     const body = batteryInChecked()
     body.items[5]!.item.location = null
     body.confirmBlockers = [{ type: 'LOCATION_REQUIRED', itemId: 201 }]
     myItemsAre(body)
-    const scrolled = watchScroll()
+    const { wrapper, router } = await open()
+    await button(wrapper, '목록 확정').trigger('click')
+    await button(wrapper, '하나씩 정리하기').trigger('click')
+    await button(wrapper, '건너뛰기').trigger('click')
+    expect(sheet(wrapper).text()).toContain('미해결')
+    expect(sheet(wrapper).text()).not.toContain('그대로 확정')
+    expect(calls).toEqual([])
+    await sheet(wrapper).get('li button').trigger('click')
+    await button(wrapper, '짐 수정하기').trigger('click')
+    await vi.waitFor(() => expect(router.currentRoute.value.params.itemId).toBe('201'), {
+      timeout: 5000,
+    })
+    await flushPromises()
+    const changes: unknown[] = []
+    server.use(
+      http.patch('*/api/trips/:tripId/items/:itemId', async ({ request }) => {
+        changes.push(await request.json())
+        body.items[5]!.item.location = 'CABIN'
+        body.confirmBlockers = []
+        return HttpResponse.json(body.items[5]!.item)
+      }),
+    )
+    const cabin = wrapper.findAll('label').find((label) => label.text() === '기내')!
+    await cabin.get('input').setValue(true)
+    await button(wrapper, '저장').trigger('click')
+    await vi.waitFor(() => expect(sheet(wrapper).text()).toContain('정리 끝'))
+    expect(changes).toEqual([{ version: body.items[5]!.item.version, location: 'CABIN' }])
+    expect(calls).toEqual([])
+  })
+
+  it('NT22 경고를 직접 승인하면 확인한 버전을 보낸다', async () => {
+    myItemsAre(withWarnings())
+    const approvals: unknown[] = []
+    server.use(
+      http.post('*/api/trips/:tripId/me/confirmation', async ({ request }) => {
+        approvals.push(await request.text())
+        return HttpResponse.json({ confirmedAt: '2026-12-13T09:00:00Z' })
+      }),
+    )
     const { wrapper } = await open()
     await button(wrapper, '목록 확정').trigger('click')
+    await button(wrapper, '그대로 확정').trigger('click')
     await flushPromises()
-    expect(calls).toEqual([])
-    expect(wrapper.get('[role="status"]').text()).toBe('확정하기 전에 고칠 짐이 있어요.')
-    expect(scrolled).toEqual([row(wrapper, '보조배터리 10000mAh')!.element])
-    expect(document.activeElement).toBe(row(wrapper, '보조배터리 10000mAh')!.get('a').element)
+    expect(approvals).toEqual([JSON.stringify({ warningVersion: 'review-2' })])
+  })
+
+  async function assignAfterConfirmation(impact: '차단' | '경고' | '영향 없음') {
+    const body: MyItemsResponse = mockMyItems()
+    const shared = body.items.shift()!
+    body.confirmedAt = '2026-12-10T09:00:00Z'
+    myItemsAre(body)
+    const approvals: string[] = []
+    server.use(
+      http.post('*/api/trips/:tripId/me/confirmation', async ({ request }) => {
+        approvals.push(await request.text())
+        body.confirmedAt = '2026-12-13T09:00:00Z'
+        return HttpResponse.json({ confirmedAt: body.confirmedAt })
+      }),
+    )
+    const { wrapper } = await open()
+    expect(wrapper.text()).toContain('확정 취소')
+    expect(wrapper.text()).not.toContain(shared.item.name)
+    body.items.unshift(shared)
+    const itemId = shared.item.id
+    if (impact === '차단') {
+      body.confirmedAt = null
+      shared.item.location = null
+      body.confirmBlockers = [{ type: 'LOCATION_REQUIRED', itemId }]
+    } else if (impact === '경고') {
+      body.confirmedAt = null
+      body.confirmWarnings = [{ type: 'CARRIAGE_NEEDS_REVIEW', itemId }]
+      body.warningVersion = 'assigned'
+    }
+    document.dispatchEvent(new Event('visibilitychange'))
+    await flushPromises()
+    expect(wrapper.text()).toContain(shared.item.name)
+    expect(approvals).toEqual([])
+    return { wrapper, shared, approvals }
+  }
+
+  it('NT24 영향 없는 공용 짐을 배정받으면 확정을 유지한다', async () => {
+    const { wrapper } = await assignAfterConfirmation('영향 없음')
+    expect(wrapper.text()).toContain('확정 취소')
+    expect(wrapper.text()).not.toContain('확인할 짐 보기')
+  })
+
+  it('NT24 배정받은 공용 짐의 위치가 필요하면 확정이 풀리고 재확정이 막힌다', async () => {
+    const { wrapper, shared, approvals } = await assignAfterConfirmation('차단')
+    expect(wrapper.text()).not.toContain('확정 취소')
+    await button(wrapper, '목록 확정').trigger('click')
+    expect(sheet(wrapper).text()).toContain(shared.item.name)
+    expect(sheet(wrapper).text()).not.toContain('그대로 확정')
+    expect(approvals).toEqual([])
+  })
+
+  it('NT24 배정으로 생긴 경고를 다시 승인하고 확정 후에도 열어 본다', async () => {
+    const { wrapper, shared, approvals } = await assignAfterConfirmation('경고')
+    expect(wrapper.text()).not.toContain('확정 취소')
+    await button(wrapper, '목록 확정').trigger('click')
+    expect(sheet(wrapper).text()).toContain(shared.item.name)
+    expect(approvals).toEqual([])
+    await button(wrapper, '그대로 확정').trigger('click')
+    await flushPromises()
+    expect(approvals).toEqual([JSON.stringify({ warningVersion: 'assigned' })])
+    expect(wrapper.text()).toContain('확정 취소')
+    await button(wrapper, '확인할 짐 보기').trigger('click')
+    expect(sheet(wrapper).text()).toContain(shared.item.name)
+    expect(sheet(wrapper).text()).not.toContain('그대로 확정')
+    await button(wrapper, '닫기').trigger('click')
+    await flushPromises()
+    expect(document.activeElement).toBe(button(wrapper, '확인할 짐 보기').element)
+  })
+
+  it('합산 수량 초과로 확정이 막히면 허용 수량과 출처를 열어 본다', async () => {
+    const body = batteryInChecked()
+    body.confirmBlockers = [{ type: 'CARRIAGE_FORBIDDEN', itemId: 201 }]
+    body.items[5]!.carriage!.CHECKED.reasons = [
+      {
+        code: 'QUANTITY_EXCEEDED',
+        totalQuantity: 5,
+        maxQuantity: 3,
+        note: '수량 제한',
+        effectiveDate: '2026-12-01',
+        sourceUrl: 'https://example.org/rule',
+      },
+    ]
+    myItemsAre(body)
+    const { wrapper } = await open()
+    await button(wrapper, '목록 확정').trigger('click')
+    await button(wrapper, '하나씩 정리하기').trigger('click')
+    expect(sheet(wrapper).text()).toContain('허용 3개 · 2개 초과')
+    expect(sheet(wrapper).get('a').attributes('href')).toBe('https://example.org/rule')
+    expect(sheet(wrapper).text()).not.toContain('그대로 확정')
   })
 
   it('허용량이 없어 막혔으면 내 가방 칸으로 스크롤한다', async () => {
