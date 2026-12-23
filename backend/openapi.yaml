@@ -551,23 +551,23 @@ paths:
                       CABIN:
                         result: NEEDS_REVIEW
                         note: '용기마다 100ml 이하, 1L 지퍼백 1개'
-                        sourceUrl: 'https://www.korea.kr/news/policyNewsView.do?newsId=148962298'
+                        sourceUrl: 'https://www.airport.kr/ap_ko/906/subview.do'
                         effectiveDate: '2026-12-23'
                         reasons:
-                          - { code: CONDITION_REQUIRED, note: '용기마다 100ml 이하, 1L 지퍼백 1개', sourceUrl: 'https://www.korea.kr/news/policyNewsView.do?newsId=148962298', effectiveDate: '2026-12-23', totalQuantity: null, maxQuantity: null }
+                          - { code: CONDITION_REQUIRED, note: '용기마다 100ml 이하, 1L 지퍼백 1개', sourceUrl: 'https://www.airport.kr/ap_ko/906/subview.do', effectiveDate: '2026-12-23', totalQuantity: null, maxQuantity: null }
                       CHECKED:
                         result: ALLOWED
                         note: null
-                        sourceUrl: 'https://www.korea.kr/news/policyNewsView.do?newsId=148962298'
+                        sourceUrl: 'https://www.airport.kr/ap_ko/906/subview.do'
                         effectiveDate: '2026-12-23'
                         reasons: []
                       ON_BODY:
                         result: NEEDS_REVIEW
                         note: '용기마다 100ml 이하, 1L 지퍼백 1개'
-                        sourceUrl: 'https://www.korea.kr/news/policyNewsView.do?newsId=148962298'
+                        sourceUrl: 'https://www.airport.kr/ap_ko/906/subview.do'
                         effectiveDate: '2026-12-23'
                         reasons:
-                          - { code: CONDITION_REQUIRED, note: '용기마다 100ml 이하, 1L 지퍼백 1개', sourceUrl: 'https://www.korea.kr/news/policyNewsView.do?newsId=148962298', effectiveDate: '2026-12-23', totalQuantity: null, maxQuantity: null }
+                          - { code: CONDITION_REQUIRED, note: '용기마다 100ml 이하, 1L 지퍼백 1개', sourceUrl: 'https://www.airport.kr/ap_ko/906/subview.do', effectiveDate: '2026-12-23', totalQuantity: null, maxQuantity: null }
                 unmatched:
                   summary: 품목 사전에 없는 이름
                   value:
