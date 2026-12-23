@@ -133,6 +133,34 @@ class ItemConditionApiTest {
     assertThat(confirmed()).isFalse();
   }
 
+  @Test
+  void 용량을_모르는_보조배터리는_확정을_막고_입력하면_확정된다() throws Exception {
+    fly(haram);
+    long id = created(item("PERSONAL", "보조배터리", ",\"weightG\":200,\"location\":\"CABIN\""));
+    confirm("")
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.latest[0].itemId").value(id));
+
+    edit(id, 0, "\"conditions\":{\"batteryWh\":37}").andExpect(jsonPath("$.findings").isEmpty());
+    String version =
+        JsonPath.read(
+            mvc.perform(get("/trips/{t}/me/items", publicId(trip)).cookie(haram))
+                .andReturn()
+                .getResponse()
+                .getContentAsString(),
+            "$.warningVersion");
+    confirm(version).andExpect(status().isOk());
+  }
+
+  private ResultActions confirm(String warningVersion) throws Exception {
+    return mvc.perform(
+        post("/trips/{t}/me/confirmation", publicId(trip))
+            .cookie(haram)
+            .with(csrf())
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"warningVersion\":\"" + warningVersion + "\"}"));
+  }
+
   @ParameterizedTest
   @ValueSource(
       strings = {
@@ -311,6 +339,41 @@ class ItemConditionApiTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.items[0].carriage.CABIN.reasons[0].code").value("QUANTITY_EXCEEDED"))
         .andExpect(jsonPath("$.items[0].carriage.CABIN.reasons[0].totalQuantity").value(3));
+  }
+
+  @Test
+  void 같은_짐의_조건을_동시에_고치면_한_번만_저장된다() throws Exception {
+    long id = created(item("SHARED", "샴푸", ""));
+    List<Integer> statuses =
+        Concurrent.atOnce(
+            List.of(
+                () -> conditionStatus(haram, id, 80),
+                () -> conditionStatus(minji, id, 90),
+                () -> conditionStatus(haram, id, 100)));
+    assertThat(statuses).containsExactlyInAnyOrder(200, 409, 409);
+    assertThat(version(id)).isOne();
+  }
+
+  @Test
+  void 필수_짐의_이름_변경과_다른_멤버의_조건_저장이_겹쳐도_옛_품목의_조건이_남지_않는다() throws Exception {
+    for (int i = 0; i < 10; i++) {
+      long id = created(item("REQUIRED", "샴푸", ""));
+      List<Integer> statuses =
+          Concurrent.atOnce(
+              List.of(
+                  () -> edit(id, 0, "\"name\":\"가위\"").andReturn().getResponse().getStatus(),
+                  () -> conditionStatus(minji, id, 90)));
+      assertThat(statuses.get(0)).isEqualTo(200);
+      assertThat(statuses.get(1)).isIn(200, 409);
+      assertThat(conditions(id, minjiId)).isNull();
+    }
+  }
+
+  private int conditionStatus(Cookie who, long id, int ml) throws Exception {
+    return patchItem(who, id, "{\"version\":0,\"conditions\":{\"containerMl\":" + ml + "}}")
+        .andReturn()
+        .getResponse()
+        .getStatus();
   }
 
   @Test

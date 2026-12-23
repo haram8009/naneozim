@@ -16,6 +16,7 @@ import com.naneozim.support.IntegrationTest;
 import com.naneozim.support.Sessions;
 import com.naneozim.support.TripFixtures;
 import jakarta.servlet.http.Cookie;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
@@ -142,6 +143,11 @@ class ItemCreateRequestApiTest {
     List<MockHttpServletResponse> responses = Concurrent.atOnce(Collections.nCopies(5, send));
     assertThat(responses.stream().map(MockHttpServletResponse::getStatus).sorted())
         .containsExactly(200, 200, 200, 200, 201);
+    List<Object> ids = new ArrayList<>();
+    for (MockHttpServletResponse response : responses) {
+      ids.add(JsonPath.read(response.getContentAsString(), "$.id"));
+    }
+    assertThat(ids.stream().distinct()).hasSize(1);
     assertThat(count()).isOne();
   }
 

@@ -165,12 +165,14 @@ class ItemValidationApiTest {
     long butane = add(haram, "{\"category\":\"PERSONAL\",\"name\":\"부탄가스\"}");
     long shampoo = add(haram, "{\"category\":\"PERSONAL\",\"name\":\"샴푸\"}");
     long hers = add(minji, "{\"category\":\"PERSONAL\",\"name\":\"부탄가스\"}");
+    long shared = add(minji, "{\"category\":\"SHARED\",\"name\":\"부탄가스\"}");
     baggage("{\"noFlight\":false,\"cabinAllowanceG\":7000,\"checkedAllowanceG\":15000}");
     validate(
             row("a", "부탄가스", 2, ",\"excludeItemId\":" + butane),
             row("b", "부탄가스", 2, ",\"excludeItemId\":" + shampoo),
-            row("c", "부탄가스", 2, ",\"excludeItemId\":" + hers))
-        .andExpect(jsonPath("$.rows[*].savable", contains(true, false, false)));
+            row("c", "부탄가스", 2, ",\"excludeItemId\":" + hers),
+            row("d", "부탄가스", 2, ",\"excludeItemId\":" + shared))
+        .andExpect(jsonPath("$.rows[*].savable", contains(true, false, false, true)));
   }
 
   @Test

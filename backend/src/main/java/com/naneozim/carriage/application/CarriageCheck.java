@@ -13,6 +13,8 @@ import com.naneozim.item.application.OwnItem;
 import com.naneozim.item.application.SaveCarriage.Subject;
 import com.naneozim.item.domain.ConditionValues;
 import com.naneozim.item.domain.ItemLocation;
+import com.naneozim.item.domain.ItemRepository;
+import com.naneozim.item.domain.SharedItem;
 import com.naneozim.member.application.Membership;
 import com.naneozim.reference.application.Catalog;
 import com.naneozim.reference.application.CatalogMatch;
@@ -50,6 +52,7 @@ public class CarriageCheck {
   private final TripRepository trips;
   private final Membership membership;
   private final MyItems myItems;
+  private final ItemRepository items;
   private final Catalog catalog;
   private final BaggageService baggage;
 
@@ -58,12 +61,14 @@ public class CarriageCheck {
       TripRepository trips,
       Membership membership,
       MyItems myItems,
+      ItemRepository items,
       Catalog catalog,
       BaggageService baggage) {
     this.rules = rules;
     this.trips = trips;
     this.membership = membership;
     this.myItems = myItems;
+    this.items = items;
     this.catalog = catalog;
     this.baggage = baggage;
   }
@@ -182,26 +187,35 @@ public class CarriageCheck {
           judged == null
               ? new Validation(true, null, List.of(), LOCATIONS, List.of(), List.of(), null)
               : validation(
-                  rows.get(i), judged.get(i), checked, prohibitedNow(tripId, userId, rows.get(i))));
+                  rows.get(i),
+                  judged.get(i),
+                  checked,
+                  prohibitedNow(tripId, userId, me, rows.get(i))));
     }
     return result;
   }
 
-  /** 고치는 중인 내 짐이 이미 전면 금지인지. 그런 짐의 수정은 막지 않는다({@link #newlyProhibited}). */
-  private boolean prohibitedNow(long tripId, long userId, Planned row) {
+  /** 고치는 중인 짐이 이미 전면 금지인지. 그런 짐의 수정은 막지 않는다({@link #newlyProhibited}). 남의 개인 짐은 없는 짐과 같다. */
+  private boolean prohibitedNow(long tripId, long userId, long me, Planned row) {
     if (row.excludeItemId() == null) {
       return false;
     }
-    return myItems.list(tripId, userId).stream()
-        .filter(o -> o.item().getId().equals(row.excludeItemId()))
-        .filter(o -> o.item().getCatalogItemId() != null)
-        .anyMatch(
-            o -> {
-              Long id = o.item().getCatalogItemId();
-              return CarriageRules.prohibited(
-                  rules.forCatalogItems(List.of(id), route(tripId)).get(id),
-                  o.values().conditions());
-            });
+    // 내가 챙기지 않는 공용 짐도 고칠 수 있다
+    Optional<OwnItem> now =
+        myItems.list(tripId, userId).stream()
+            .filter(o -> o.item().getId().equals(row.excludeItemId()))
+            .findFirst()
+            .or(
+                () ->
+                    items
+                        .findVisible(row.excludeItemId(), tripId, me)
+                        .filter(SharedItem.class::isInstance)
+                        .map(i -> new OwnItem(i, ((SharedItem) i).getValues())));
+    Long id = now.map(o -> o.item().getCatalogItemId()).orElse(null);
+    return id != null
+        && CarriageRules.prohibited(
+            rules.forCatalogItems(List.of(id), route(tripId)).get(id),
+            now.get().values().conditions());
   }
 
   private Long catalogId(Draft draft) {
