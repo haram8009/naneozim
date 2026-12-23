@@ -59,12 +59,13 @@ watch(
   },
   { immediate: true },
 )
+const weightG = computed(() => gramsFromInput(form.value.weightText))
+/** g 정수가 아닌 값을 적었는지. 저장 버튼이 잠기는 이유라 칸 아래에 알린다(log 12/23 '무게 칸의 잘못된 값'). */
+const weightInvalid = computed(() => Number.isNaN(weightG.value))
 /** 무게 × 수량. 무게가 비었거나 맞지 않으면 null. */
-const totalG = computed(() => {
-  const weightG = gramsFromInput(form.value.weightText)
-  if (weightG === null || Number.isNaN(weightG)) return null
-  return weightG * form.value.quantity
-})
+const totalG = computed(() =>
+  weightG.value === null || weightInvalid.value ? null : weightG.value * form.value.quantity,
+)
 
 const locations = computed(() =>
   showOnBody.value ? allLocations : allLocations.filter(({ value }) => value !== 'ON_BODY'),
@@ -104,6 +105,7 @@ defineExpose({ focusWeight: () => weightField.value?.querySelector('input')?.foc
             inputmode="numeric"
             :placeholder="props.analyzing ? '확인 중…' : '직접 입력'"
             autocomplete="off"
+            :aria-invalid="weightInvalid || undefined"
             :class="props.weightEstimated ? 'pr-24' : 'pr-12'"
           />
           <span
@@ -118,6 +120,12 @@ defineExpose({ focusWeight: () => weightField.value?.querySelector('input')?.foc
               예상
             </span>
           </span>
+        </div>
+        <!-- 알림 자리는 늘 둔다. 글과 함께 생기면 낭독기가 읽지 않을 수 있다. 빈 자리가 간격을 만들지 않게 contents로 둔다. -->
+        <div aria-live="polite" class="contents">
+          <FieldHint v-if="weightInvalid" error class="break-keep">
+            g 단위 숫자만 넣어 주세요
+          </FieldHint>
         </div>
         <FieldHint v-if="!props.shared && totalG !== null">
           합계 {{ formatG(totalG)
