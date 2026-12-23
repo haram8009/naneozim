@@ -17,7 +17,7 @@ import { useMyItems } from '@/composables/useMyItems'
 import { useTripErrorHandler } from '@/composables/useTripErrorHandler'
 import { useToastStore } from '@/stores/useToastStore'
 import { emptyItemForm, isValidItemForm } from '@/utils/itemForm'
-import { gramsFromKgInput, kgInput } from '@/utils/format'
+import { gramsFromInput, gInput } from '@/utils/format'
 import { withObjectParticle } from '@/utils/josa'
 
 type Item = components['schemas']['ItemResponse']
@@ -75,7 +75,7 @@ function fill(next: Item) {
   form.value = {
     name: next.name,
     quantity: next.quantity,
-    weightKg: kgInput(next.weightG),
+    weightText: gInput(next.weightG),
     category: next.category,
     location: next.location,
   }
@@ -107,8 +107,8 @@ watch(myItems, (response) => {
 const changes = computed<Omit<UpdateItemRequest, 'version'>>(() => {
   const before = item.value
   if (!before) return {}
-  const { name, quantity, weightKg, location } = form.value
-  const weightG = gramsFromKgInput(weightKg)
+  const { name, quantity, weightText, location } = form.value
+  const weightG = gramsFromInput(weightText)
   return {
     ...(name.trim() !== before.name && { name: name.trim() }),
     ...(quantity !== before.quantity && { quantity }),

@@ -43,9 +43,28 @@ function carriage(cabin: Result, checked: Result, onBody: Result): Schemas['Carr
 
 const battery = carriage('LIMITED', 'FORBIDDEN', 'LIMITED')
 
+/** 사유가 하나인 금지 판정 */
+function because(
+  code: Schemas['CarriageReasonCode'],
+  quantity: Partial<Schemas['CarriageReason']> = {},
+): Schemas['CarriageVerdict'] {
+  const source = { note: null, sourceUrl: null, effectiveDate: null }
+  const reason = { code, ...source, totalQuantity: null, maxQuantity: null, ...quantity }
+  return { ...verdict('FORBIDDEN'), reasons: [reason] }
+}
+
+function everywhere(same: Schemas['CarriageVerdict']): Schemas['CarriageByLocation'] {
+  return { CABIN: same, CHECKED: same, ON_BODY: same }
+}
+
+const bags = {
+  baggage: { noFlight: false, cabinAllowanceG: 7000, checkedAllowanceG: 15000, bagWeightG: 0 },
+  bag: { cabinTotalG: 600, checkedTotalG: 3500, cabinOverG: 0, checkedOverG: 0 },
+}
+
 describe('itemIssue', () => {
   it('지금 위치가 금지면 빨강으로 그 위치에 넣을 수 없다고 하고 기내로 옮기게 한다', () => {
-    expect(itemIssue({ item: item(), carriage: battery }, [])).toEqual({
+    expect(itemIssue({ item: item(), carriage: battery }, [], bags)).toEqual({
       text: '위탁에 넣을 수 없어요',
       tone: 'danger',
       fixTo: 'CABIN',
@@ -54,7 +73,7 @@ describe('itemIssue', () => {
 
   it('기내도 금지면 몸에 지님으로 옮기게 한다', () => {
     const knife = carriage('FORBIDDEN', 'ALLOWED', 'ALLOWED')
-    expect(itemIssue({ item: item({ location: 'CABIN' }), carriage: knife }, [])).toEqual({
+    expect(itemIssue({ item: item({ location: 'CABIN' }), carriage: knife }, [], bags)).toEqual({
       text: '기내에 넣을 수 없어요',
       tone: 'danger',
       fixTo: 'ON_BODY',
@@ -63,22 +82,22 @@ describe('itemIssue', () => {
 
   it('기내와 몸에 지님이 모두 금지면 옮길 곳을 주지 않는다', () => {
     const spray = carriage('FORBIDDEN', 'ALLOWED', 'FORBIDDEN')
-    expect(itemIssue({ item: item({ location: 'CABIN' }), carriage: spray }, [])).toEqual({
+    expect(itemIssue({ item: item({ location: 'CABIN' }), carriage: spray }, [], bags)).toEqual({
       text: '기내에 넣을 수 없어요',
       tone: 'danger',
     })
   })
 
-  it('모든 위치가 금지면 비행기에 실을 수 없다고 한다', () => {
-    const gas = carriage('FORBIDDEN', 'FORBIDDEN', 'FORBIDDEN')
-    expect(itemIssue({ item: item({ location: 'CABIN' }), carriage: gas }, [])).toEqual({
+  it('사유가 전면 금지면 비행기에 실을 수 없다고 한다', () => {
+    const gas = everywhere(because('PROHIBITED'))
+    expect(itemIssue({ item: item({ location: 'CABIN' }), carriage: gas }, [], bags)).toEqual({
       text: '비행기에 실을 수 없어요',
       tone: 'danger',
     })
   })
 
   it('조건부 허용이면 주황으로 조건이 있다고 한다', () => {
-    expect(itemIssue({ item: item({ location: 'CABIN' }), carriage: battery }, [])).toEqual({
+    expect(itemIssue({ item: item({ location: 'CABIN' }), carriage: battery }, [], bags)).toEqual({
       text: '조건이 있어요',
       tone: 'warn',
     })
@@ -86,7 +105,7 @@ describe('itemIssue', () => {
 
   it('NT28 확인 필요면 주황으로 확인 필요라고 한다', () => {
     const unknown = carriage('NEEDS_REVIEW', 'NEEDS_REVIEW', 'NEEDS_REVIEW')
-    expect(itemIssue({ item: item(), carriage: unknown }, [])).toEqual({
+    expect(itemIssue({ item: item(), carriage: unknown }, [], bags)).toEqual({
       text: '확인 필요',
       tone: 'warn',
     })
@@ -94,30 +113,30 @@ describe('itemIssue', () => {
 
   it('허용이나 검사 불필요면 아무것도 보이지 않는다', () => {
     const fine = carriage('ALLOWED', 'NOT_REQUIRED', 'ALLOWED')
-    expect(itemIssue({ item: item({ location: 'CABIN' }), carriage: fine }, [])).toBeNull()
-    expect(itemIssue({ item: item(), carriage: fine }, [])).toBeNull()
+    expect(itemIssue({ item: item({ location: 'CABIN' }), carriage: fine }, [], bags)).toBeNull()
+    expect(itemIssue({ item: item(), carriage: fine }, [], bags)).toBeNull()
   })
 
   it('항공편 없음(판정 없음)이면 아무것도 보이지 않는다', () => {
-    expect(itemIssue({ item: item(), carriage: null }, [])).toBeNull()
+    expect(itemIssue({ item: item(), carriage: null }, [], bags)).toBeNull()
   })
 
   it('위치를 고르라고 막혔으면 빨강으로 위치를 고르라고 한다', () => {
     const entry = { item: item({ id: 7, location: null }), carriage: battery }
-    expect(itemIssue(entry, [{ type: 'LOCATION_REQUIRED', itemId: 7 }])).toEqual({
+    expect(itemIssue(entry, [{ type: 'LOCATION_REQUIRED', itemId: 7 }], bags)).toEqual({
       text: '어디에 넣을지 골라 주세요',
       tone: 'danger',
     })
   })
 
   it('항공편 없음으로 막히지 않았으면 위치가 없어도 아무것도 보이지 않는다', () => {
-    expect(itemIssue({ item: item({ location: null }), carriage: null }, [])).toBeNull()
+    expect(itemIssue({ item: item({ location: null }), carriage: null }, [], bags)).toBeNull()
   })
 
   it('무게가 없어 막혔으면 빨강으로 무게를 넣으라고 한다', () => {
     const fine = carriage('NOT_REQUIRED', 'NOT_REQUIRED', 'NOT_REQUIRED')
     const entry = { item: item({ id: 7, weightG: null }), carriage: fine }
-    expect(itemIssue(entry, [{ type: 'WEIGHT_MISSING', itemId: 7 }])).toEqual({
+    expect(itemIssue(entry, [{ type: 'WEIGHT_MISSING', itemId: 7 }], bags)).toEqual({
       text: '무게를 넣어 주세요',
       tone: 'danger',
     })
@@ -126,7 +145,54 @@ describe('itemIssue', () => {
   it('다른 짐의 막힘은 이 짐에 보이지 않는다', () => {
     const fine = carriage('NOT_REQUIRED', 'NOT_REQUIRED', 'NOT_REQUIRED')
     const entry = { item: item({ id: 7, weightG: null }), carriage: fine }
-    expect(itemIssue(entry, [{ type: 'WEIGHT_MISSING', itemId: 8 }])).toBeNull()
+    expect(itemIssue(entry, [{ type: 'WEIGHT_MISSING', itemId: 8 }], bags)).toBeNull()
+  })
+
+  it('수량을 넘으면 세 위치가 모두 금지여도 줄일 개수를 알린다', () => {
+    const over = everywhere(because('QUANTITY_EXCEEDED', { totalQuantity: 5, maxQuantity: 2 }))
+    expect(itemIssue({ item: item({ location: 'CABIN' }), carriage: over }, [], bags)).toEqual({
+      text: '수량을 3개 줄여 주세요',
+      tone: 'danger',
+    })
+  })
+
+  it('위치 금지와 수량 초과가 겹치면 첫 번째 사유를 보이고, 옮겨도 금지라 버튼은 없다', () => {
+    const quantity = because('QUANTITY_EXCEEDED', { totalQuantity: 3, maxQuantity: 2 })
+    const both = { ...everywhere(quantity), CHECKED: because('INVALID_LOCATION') }
+    both.CHECKED.reasons.push(...quantity.reasons)
+    expect(itemIssue({ item: item(), carriage: both }, [], bags)).toEqual({
+      text: '위탁에 넣을 수 없어요',
+      tone: 'danger',
+    })
+  })
+
+  it('확인 필요나 검사 불필요인 위치로는 옮기게 하지 않는다', () => {
+    for (const result of ['NEEDS_REVIEW', 'NOT_REQUIRED'] as const) {
+      const unsure = carriage(result, 'FORBIDDEN', result)
+      expect(itemIssue({ item: item(), carriage: unsure }, [], bags)).not.toHaveProperty('fixTo')
+    }
+  })
+
+  it('기내로 옮긴 무게가 허용량과 같으면 기내로, 1g이라도 넘으면 몸에 지님으로 옮기게 한다', () => {
+    const entry = { item: item({ weightG: 200, quantity: 2 }), carriage: battery }
+    const at = (cabinTotalG: number) => ({ ...bags, bag: { ...bags.bag, cabinTotalG } })
+    expect(itemIssue(entry, [], at(6600))?.fixTo).toBe('CABIN')
+    expect(itemIssue(entry, [], at(6601))?.fixTo).toBe('ON_BODY')
+  })
+
+  it('무게나 허용량을 모르면 기내로 옮기게 하지 않는다', () => {
+    const unknownWeight = { item: item({ weightG: null }), carriage: battery }
+    expect(itemIssue(unknownWeight, [], bags)?.fixTo).toBe('ON_BODY')
+    const entry = { item: item(), carriage: battery }
+    expect(itemIssue(entry, [], { ...bags, baggage: null })?.fixTo).toBe('ON_BODY')
+  })
+
+  it('기내는 무게를 넘고 몸에 지님은 금지면 버튼이 없다', () => {
+    const entry = {
+      item: item({ weightG: 8000 }),
+      carriage: carriage('ALLOWED', 'FORBIDDEN', 'FORBIDDEN'),
+    }
+    expect(itemIssue(entry, [], bags)).not.toHaveProperty('fixTo')
   })
 })
 
@@ -216,6 +282,15 @@ describe('confirmWarningRows', () => {
       { key: 'item-1', name: '보조배터리', reason: '위탁에 넣을 수 없어요' },
       { key: 'item-2', name: '샴푸', reason: '확인 필요' },
     ])
+  })
+
+  it('수량을 넘은 짐은 시트에도 줄일 개수를 쓴다', () => {
+    const over = everywhere(because('QUANTITY_EXCEEDED', { totalQuantity: 3, maxQuantity: 2 }))
+    const body = response(
+      [{ item: item(), carriage: over }],
+      [{ type: 'CARRIAGE_FORBIDDEN', itemId: 1 }],
+    )
+    expect(confirmWarningRows(body)[0]?.reason).toBe('수량을 1개 줄여 주세요')
   })
 
   it('NT58 NT66 무게 초과는 넘은 가방마다 이름 자리에 기내·위탁, 이유에 넘은 무게를 쓴다', () => {
