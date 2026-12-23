@@ -21,7 +21,7 @@ afterEach(() => {
   wrapper?.unmount()
 })
 
-/** 체크를 기억하는 서버. fail을 켜면 체크 요청이 실패한다. */
+/** 체크를 기억하는 서버. 미정인 공용 짐을 체크하면 나(1)를 담당자로 정한다. fail을 켜면 체크 요청이 실패한다. */
 function rememberChecks(name: string) {
   const state = { checked: false, fail: false, requests: [] as boolean[] }
   const mine = mockMyItems()
@@ -44,6 +44,10 @@ function rememberChecks(name: string) {
         )
       state.checked = checked
       apply()
+      if (checked)
+        targets
+          .filter((item) => item.category === 'SHARED')
+          .forEach((item) => (item.assigneeMemberId ??= 1))
       return HttpResponse.json(targets[0]!)
     }),
   )
@@ -89,4 +93,27 @@ it.each([
   await press(true, 1)
   await press(false, 1)
   await press(true, 2)
+})
+
+it('담당자 없는 공용 짐을 체크해 내가 담당자가 되어도 체크만 세고 직접 맡기로 세지 않는다', async () => {
+  const state = rememberChecks('멀티탭')
+  const events = collectEvents()
+  const router = createAppRouter(createMemoryHistory())
+  const w = mount(App, { global: { plugins: [createPinia(), router] }, attachTo: document.body })
+  wrapper = w
+  await router.push(ROOM)
+  await router.isReady()
+  await vi.waitFor(() =>
+    expect(w.find('[aria-label^="멀티탭 가져갈 사람 정하기"]').exists()).toBe(true),
+  )
+
+  await w.get('input[type="checkbox"][aria-label="멀티탭"]').setValue(true)
+  await vi.waitFor(() => expect(events).toContain('item_checked'))
+  // 다시 불러온 홈까지 반영하고, 늦게 나가는 이벤트도 잡는다.
+  await new Promise((resolve) => setTimeout(resolve, 50))
+  await flushPromises()
+  await w.get('button[aria-expanded="false"]').trigger('click')
+  expect(w.find('[aria-label="멀티탭 가져갈 사람 바꾸기, 지금 나"]').exists()).toBe(true)
+  expect(state.requests).toEqual([true])
+  expect(events).toEqual(['item_checked'])
 })
