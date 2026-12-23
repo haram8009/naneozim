@@ -52,6 +52,10 @@ pnpm node --version
 첫 저장 응답을 끊은 뒤 새로고침해 같은 키로 다시 보내고, 같은 접수 번호와 비워진 초안을 확인합니다.
 한 번 실행할 때 테스트 DB에 의견 한 건이 남습니다.
 
+`node scripts/verify-analytics.mjs`는 서버를 따로 띄우지 않고 이용 분석의 송신을 확인합니다. MSW 화면에서
+합성 행동을 하고, Chrome이 PostHog 주소를 로컬 가짜 수집 서버로만 찾게 해 실제로는 보내지 않습니다.
+사건별 건수와 [집계식](../docs/plan/beta-analytics.md#동의-표본-집계식) 결과를 출력하며 `openssl`이 필요합니다.
+
 ## API 타입과 가짜 응답
 
 `backend/openapi.yaml`이 API 계약 원본입니다. `src/api/schema.d.ts`는 이 명세에서 생성하는
