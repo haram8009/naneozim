@@ -1,13 +1,16 @@
 <script setup lang="ts">
-import { computed, nextTick, onScopeDispose, ref, useTemplateRef } from 'vue'
+import { computed, nextTick, onScopeDispose, ref, useTemplateRef, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { api, ApiError, call } from '@/api/client'
 import type { components } from '@/api/schema'
 import edit from '@/assets/icons/edit.svg'
 import plus from '@/assets/icons/plus.svg'
+import trash from '@/assets/icons/trash.svg'
 import AppIcon from '@/components/atoms/app-icon/AppIcon.vue'
 import { Button } from '@/components/atoms/button'
+import ConfirmSheet from '@/components/molecules/confirm-sheet/ConfirmSheet.vue'
 import PageHeader from '@/components/molecules/page-header/PageHeader.vue'
+import { Segment, SegmentOption } from '@/components/molecules/segment'
 import { Sheet, SheetTitle } from '@/components/molecules/sheet'
 import FavoriteItemForm from '@/components/organisms/favorite-item-form/FavoriteItemForm.vue'
 import { usePolling } from '@/composables/usePolling'
@@ -15,18 +18,26 @@ import { useTripErrorHandler } from '@/composables/useTripErrorHandler'
 import { useToastStore } from '@/stores/useToastStore'
 import { formatG, gInput, gramsFromInput, LOCATION_LABELS } from '@/utils/format'
 import { emptyItemForm, isValidItemForm } from '@/utils/itemForm'
+import { withObjectParticle } from '@/utils/josa'
 
 type Favorite = components['schemas']['FavoriteItemResponse']
+type Exclusion = components['schemas']['RecommendationExclusionResponse']
 const route = useRoute()
 const toast = useToastStore()
 const handleError = useTripErrorHandler()
+const tab = ref<'saved' | 'excluded'>('saved')
 const items = ref<Favorite[]>()
+const exclusions = ref<Exclusion[]>()
+/** 지금 탭의 목록. 아직 받지 못했으면 undefined. */
+const shown = computed(() => (tab.value === 'saved' ? items.value : exclusions.value))
 const failed = ref(false)
 const editing = ref(false)
+const removing = ref<Favorite>()
 const original = ref<Favorite>()
 const form = ref(emptyItemForm())
 const sending = ref(false)
 const title = useTemplateRef<InstanceType<typeof SheetTitle>>('title')
+const main = useTemplateRef<HTMLElement>('main')
 let opener: HTMLElement | null
 let revision = 0
 const viewport = window.visualViewport
@@ -46,12 +57,18 @@ onScopeDispose(() => {
 })
 
 async function load() {
-  if (editing.value) return
+  if (editing.value || removing.value || sending.value) return
   const request = ++revision
   try {
-    const result = await call(api.GET('/me/favorite-items'))
-    if (request !== revision) return
-    items.value = result.items
+    if (tab.value === 'saved') {
+      const result = await call(api.GET('/me/favorite-items'))
+      if (request !== revision) return
+      items.value = result.items
+    } else {
+      const result = await call(api.GET('/me/recommendation-exclusions'))
+      if (request !== revision) return
+      exclusions.value = result.items
+    }
     failed.value = false
   } catch (error) {
     if (request !== revision) return
@@ -63,6 +80,10 @@ async function load() {
 }
 void load()
 usePolling(load)
+watch(tab, () => {
+  failed.value = false
+  void load()
+})
 
 function description(item: Favorite) {
   const location = item.location && LOCATION_LABELS[item.location]
@@ -86,7 +107,17 @@ function open(event: MouseEvent, item?: Favorite) {
 }
 function close() {
   editing.value = false
-  void nextTick(() => opener?.focus())
+  removing.value = undefined
+  restoreFocus()
+}
+/** 연 버튼으로 포커스를 돌려준다. 그 버튼이 목록과 함께 사라졌으면 본문으로 보낸다. */
+function restoreFocus() {
+  void nextTick(() => (opener?.isConnected ? opener : main.value)?.focus())
+}
+function askRemove(event: MouseEvent, item: Favorite) {
+  revision++
+  opener = event.currentTarget as HTMLElement
+  removing.value = item
 }
 function replace(item: Favorite) {
   const rows = items.value ?? []
@@ -131,6 +162,7 @@ async function save() {
       if (request !== revision) return
       const saved = rows[0]!
       replace(saved.item)
+      tab.value = 'saved'
       toast.show(
         saved.result === 'ALREADY_SAVED'
           ? '이미 자주 챙기는 짐에 있어요.'
@@ -155,35 +187,105 @@ async function save() {
     sending.value = false
   }
 }
+
+/** 지우는 요청을 보내고 목록에서 뺀다. 다른 기기에서 먼저 지운 것(404)도 서버 문구를 띄우고 뺀다. */
+async function drop(request: Promise<unknown>, message: string, forget: () => void) {
+  sending.value = true
+  const current = ++revision
+  try {
+    await request
+    if (current !== revision) return
+    toast.show(message)
+  } catch (error) {
+    if (current !== revision) return
+    handleError(error)
+    if (!(error instanceof ApiError) || error.code !== 'ITEM_NOT_FOUND') {
+      if (!removing.value) restoreFocus()
+      return
+    }
+  } finally {
+    sending.value = false
+  }
+  forget()
+  close()
+}
+function remove() {
+  if (!removing.value || sending.value) return
+  const { id } = removing.value
+  const request = call(api.DELETE('/me/favorite-items/{id}', { params: { path: { id } } }))
+  void drop(request, '삭제했어요.', () => {
+    items.value = items.value?.filter((item) => item.id !== id)
+  })
+}
+function release(event: MouseEvent, { id }: Exclusion) {
+  if (sending.value) return
+  opener = event.currentTarget as HTMLElement
+  const request = call(
+    api.DELETE('/me/recommendation-exclusions/{id}', { params: { path: { id } } }),
+  )
+  void drop(request, '추천 제외를 해제했어요.', () => {
+    exclusions.value = exclusions.value?.filter((item) => item.id !== id)
+  })
+}
 </script>
 
 <template>
-  <div :inert="editing">
+  <div :inert="editing || !!removing">
     <div class="sticky top-0 z-10">
       <PageHeader
         title="자주 챙기는 짐"
-        center
+        close
         :back="{ name: 'my-info', params: { tripId: String(route.params.tripId) } }"
       />
       <button
+        v-if="tab === 'excluded' || !items?.length"
         aria-label="짐 추가"
-        :disabled="!items"
-        class="absolute top-1.5 right-2 z-10 flex size-11 items-center justify-center"
+        :disabled="!shown"
+        class="absolute top-1.5 right-2 z-10 flex size-11 items-center justify-center text-brand"
         @click="open($event)"
       >
         <AppIcon :src="plus" class="size-6" />
       </button>
     </div>
-    <main class="px-5 pb-safe-6">
-      <Button v-if="failed" variant="secondary" class="w-full" @click="load">다시 불러오기</Button>
-      <p v-else-if="!items?.length" role="status" class="py-12 text-center text-16 text-muted">
-        {{ items ? '저장한 짐이 없어요' : '불러오는 중이에요.' }}
+    <main ref="main" tabindex="-1" class="px-5 pt-4 pb-safe-6 outline-none">
+      <Segment v-model="tab" legend="볼 목록" hide-legend :disabled="sending">
+        <SegmentOption value="saved">저장한 짐</SegmentOption>
+        <SegmentOption value="excluded">추천 제외</SegmentOption>
+      </Segment>
+      <Button v-if="failed" variant="secondary" class="mt-6 w-full" @click="load"
+        >다시 불러오기</Button
+      >
+      <p
+        v-else-if="!shown?.length"
+        role="status"
+        class="py-12 text-center text-16 font-bold text-ink"
+      >
+        {{
+          !shown
+            ? '불러오는 중이에요.'
+            : tab === 'saved'
+              ? '저장한 짐이 없어요'
+              : '제외한 짐이 없어요'
+        }}
       </p>
-      <ul>
+      <div v-if="shown?.length" class="mt-4 flex min-h-11 items-center justify-between">
+        <h2 class="text-16 font-bold text-ink">
+          {{ tab === 'saved' ? '저장한 짐' : '제외한 짐' }}
+        </h2>
+        <button
+          v-if="tab === 'saved'"
+          aria-label="짐 추가"
+          class="-mr-2.5 flex size-11 items-center justify-center text-brand"
+          @click="open($event)"
+        >
+          <AppIcon :src="plus" class="size-6" />
+        </button>
+      </div>
+      <ul v-if="tab === 'saved'">
         <li
           v-for="item in items"
           :key="item.id"
-          class="flex items-center gap-3 border-b border-line py-4"
+          class="flex items-center border-b border-line py-3"
         >
           <div class="min-w-0 flex-1">
             <p class="text-16 font-bold wrap-break-word text-ink">{{ item.name }}</p>
@@ -191,15 +293,51 @@ async function save() {
           </div>
           <button
             :aria-label="item.name + ' 수정'"
-            class="flex size-11 shrink-0 items-center justify-center"
+            class="flex size-11 shrink-0 items-center justify-center text-brand"
             @click="open($event, item)"
           >
             <AppIcon :src="edit" class="size-5" />
+          </button>
+          <button
+            :aria-label="item.name + ' 삭제'"
+            class="-mr-3 flex size-11 shrink-0 items-center justify-center text-ink-2"
+            @click="askRemove($event, item)"
+          >
+            <AppIcon :src="trash" class="size-5" />
+          </button>
+        </li>
+      </ul>
+      <ul v-else>
+        <li
+          v-for="item in exclusions"
+          :key="item.id"
+          class="flex items-center border-b border-line"
+        >
+          <p class="min-w-0 flex-1 py-3 text-16 font-bold wrap-break-word text-ink">
+            {{ item.name }}
+          </p>
+          <button
+            :aria-label="item.name + ' 추천 제외 해제'"
+            :disabled="sending"
+            class="-mr-3 flex size-11 shrink-0 items-center justify-center text-brand"
+            @click="release($event, item)"
+          >
+            <AppIcon :src="trash" class="size-5" />
           </button>
         </li>
       </ul>
     </main>
   </div>
+  <ConfirmSheet
+    v-if="removing"
+    :title="`${withObjectParticle(removing.name)} 삭제할까요?`"
+    :body="['기존 여행의 짐은 유지되고 자동 추천은 중지돼요.']"
+    confirm-label="삭제하기"
+    danger
+    :busy="sending"
+    @confirm="remove"
+    @cancel="close"
+  />
   <Sheet
     v-if="editing"
     as="form"
