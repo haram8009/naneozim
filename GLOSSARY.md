@@ -104,7 +104,7 @@ _Avoid_: 항목, 물품, 아이템
 
 **품목**:
 **반입 규칙**과 **예상 무게**를 찾는 기준이 되는 물건 종류. 별칭을 가지며, **짐**은 이름으로 품목과 연결된다.
-_English_: `CatalogItem` (별칭 `CatalogAlias`)
+_English_: `CatalogItem` (별칭 `CatalogAlias`, 검색에서 맞은 별칭 `matchedAlias`)
 _Avoid_: 물품, 카테고리
 
 **기본 목록**:
@@ -178,7 +178,7 @@ _Avoid_: 수납 위치, 가방 종류
 
 **예상 무게**:
 **품목** 데이터로 채운 무게. 직접 고치기 전까지 '예상'으로 표시된다.
-_English_: `weightEstimated`
+_English_: `weightEstimated` (품목 1개당 예상 무게 `unitWeightG`)
 _Avoid_: 기본 무게, 추정치
 
 ## 수하물
