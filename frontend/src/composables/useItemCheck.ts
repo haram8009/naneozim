@@ -44,7 +44,8 @@ export function useItemCheck(tripId: Ref<string>, reload: () => Promise<void>) {
           body: item.category === 'SHARED' ? { checked, version: item.version } : { checked },
         }),
       )
-      trackBeta({ name: 'item_checked', tripId: id })
+      // 잘못 눌러 푼 것까지 챙긴 행동으로 세지 않는다.
+      if (checked) trackBeta({ name: 'item_checked', tripId: id })
     } catch (error) {
       if (!(error instanceof ApiError) || !RELOAD_ON.has(error.code)) {
         pressed.delete(item.id)
