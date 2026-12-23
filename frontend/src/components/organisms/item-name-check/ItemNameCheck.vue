@@ -2,16 +2,19 @@
 import { computed, nextTick, onBeforeUnmount, ref, toRef, useTemplateRef, watch } from 'vue'
 import type { components } from '@/api/schema'
 import CatalogCandidateSheet from '@/components/organisms/catalog-candidate-sheet/CatalogCandidateSheet.vue'
+import DailyLimitSheet from '@/components/organisms/daily-limit-sheet/DailyLimitSheet.vue'
 import NameCheckNotice from '@/components/organisms/name-check-notice/NameCheckNotice.vue'
 import NameSendNoticeSheet from '@/components/organisms/name-send-notice-sheet/NameSendNoticeSheet.vue'
 import { useAiPreferences } from '@/composables/useAiPreferences'
-import { useCatalogSuggestion } from '@/composables/useCatalogSuggestion'
+import { useCatalogSuggestion, type CatalogSuggestion } from '@/composables/useCatalogSuggestion'
 
 type CatalogCandidate = components['schemas']['CatalogCandidate']
 
 /**
  * 짐 추가·수정의 이름 칸 아래 이름 확인 흐름(N03, Figma 이름 확인 섹션 1314:7637, log 12/22).
- * [비슷한 품목 찾기] → 후보 고르기, 후보가 없거나 실패하거나 '잘 모르겠어요'면 후보 없음.
+ * [비슷한 품목 찾기] → 후보 고르기, 후보가 없거나 '잘 모르겠어요'면 후보 없음.
+ * 실패하면 '분석하지 못했어요'와 [다시 시도]를 보이고, 하루 횟수를 다 썼으면 그 위에 한도 시트도 연다(#515의 `unavailableReason`).
+ * 한도 시트의 [직접 입력하기]는 `manual`로 알려 화면이 무게 칸으로 포커스를 옮긴다.
  * 기능이 꺼져 있으면(OFF) 찾기 링크를 숨긴다. 꺼짐은 `off`로 화면에 알려, 이름을 고쳐 이 표시가 다시 그려져도 링크를 숨겨 둔다. 고르면 `choose`로 후보와 이름 바꾸기 동의를 알리고,
  * '잘 모르겠어요'면 null로 알려 고른 품목을 잊게 한다. 화면이 'chosen'으로 돌려주면 '보조배터리로 확인했어요 · 바꾸기'를 보인다. [바꾸기]는 후보 시트를 다시 연다.
  * [바꾸기]로 연 후보 시트는 전에 고른 후보(`chosen`)를 골라 둔다. 짐 이름이 바뀌면 후보 없음과 열린 시트를 닫는다.
@@ -30,7 +33,10 @@ const props = withDefaults(
   }>(),
   { chosen: null, sheetTo: 'body' },
 )
-const emit = defineEmits<{ choose: [candidate: CatalogCandidate | null, rename: boolean] }>()
+const emit = defineEmits<{
+  choose: [candidate: CatalogCandidate | null, rename: boolean]
+  manual: []
+}>()
 const open = defineModel<boolean>('open', { default: false })
 const off = defineModel<boolean>('off', { default: false })
 
@@ -40,15 +46,20 @@ const { searching, result, found, search } = useCatalogSuggestion(
   { off },
 )
 const { preferences, loading, saving, load, choose } = useAiPreferences()
-const notFound = ref(false)
+/** 찾은 결과를 알릴 문구. 찾기 전이거나 [그대로 두기]를 눌렀으면 null이다. */
+const outcome = ref<'notFound' | 'failed' | null>(null)
 const sheet = ref(false)
 const notice = ref(false)
+const limit = ref(false)
+/** [직접 입력하기]로 닫는 중이면 이름 확인 대신 무게 칸으로 보낸다. */
+let toManual = false
 watch(
   () => props.name.trim(),
   () => {
-    notFound.value = false
+    outcome.value = null
     sheet.value = false
     notice.value = false
+    limit.value = false
   },
 )
 
@@ -61,27 +72,28 @@ function focusNotice() {
     ;(el?.querySelector('button') ?? el)?.focus()
   })
 }
-watch([sheet, notice], (now, before) => {
-  if (before.some(Boolean) && !now.some(Boolean)) focusNotice()
+watch([sheet, notice, limit], (now, before) => {
+  if (!before.some(Boolean) || now.some(Boolean)) return
+  if (toManual) void nextTick(() => emit('manual'))
+  else focusNotice()
+  toManual = false
 })
 // 시트가 닫히는 그 차례에 inert도 풀려야 포커스를 뒤 화면으로 돌려줄 수 있다.
 watch(
-  () => sheet.value || notice.value,
+  () => sheet.value || notice.value || limit.value,
   (value) => (open.value = value),
   { flush: 'sync' },
 )
 onBeforeUnmount(() => (open.value = false))
 
-const shown = computed(() =>
-  props.state === 'chosen' ? 'chosen' : notFound.value ? 'notFound' : 'unmatched',
-)
+const shown = computed(() => (props.state === 'chosen' ? 'chosen' : (outcome.value ?? 'unmatched')))
 
 // 서버가 먼저 배포되지 않아 값이 없을 때도 꺼짐으로 본다. 모르면서 동의를 받지 않는다.
 const textAvailable = () => preferences.value?.available?.text === true
 
 function turnOff() {
   off.value = true
-  notFound.value = false
+  outcome.value = null
   keepFocus()
 }
 
@@ -91,7 +103,7 @@ async function run() {
   const { name, tripId } = props
   const loaded = await load()
   if (name !== props.name || tripId !== props.tripId) return
-  if (!loaded) notFound.value = true
+  if (!loaded) outcome.value = 'failed'
   else if (!textAvailable()) turnOff()
   else if (preferences.value?.textEnabled) await find()
   else notice.value = true
@@ -114,14 +126,30 @@ async function decline() {
     notice.value = false
 }
 
+function outcomeOf({ status }: CatalogSuggestion) {
+  if (found.value || status === 'OFF') return null
+  return status === 'FAILED' ? 'failed' : 'notFound'
+}
+
+function enterManually() {
+  toManual = true
+  limit.value = false
+}
+
 async function find() {
   const next = await search()
   if (!next) {
     sheet.value = false
     return
   }
-  notFound.value = !found.value && next.status !== 'OFF'
   sheet.value = found.value
+  // 그사이 다른 기기에서 거절했다. 찾기를 숨기지 않고 다시 묻는다.
+  if (next.unavailableReason === 'DECLINED') {
+    notice.value = true
+    return
+  }
+  outcome.value = outcomeOf(next)
+  limit.value = next.unavailableReason === 'DAILY_LIMIT'
   if (next.status === 'OFF') keepFocus()
 }
 
@@ -144,7 +172,7 @@ function confirm({ candidate, rename }: { candidate: CatalogCandidate | null; re
   while (field && !field.querySelector('input')) field = field.parentElement
   const input = field?.querySelector('input')
   emit('choose', candidate, rename)
-  notFound.value = !candidate
+  outcome.value = candidate ? null : 'notFound'
   if (candidate && rename) void nextTick(() => input?.focus())
 }
 </script>
@@ -157,7 +185,7 @@ function confirm({ candidate, rename }: { candidate: CatalogCandidate | null; re
     :searchable="!off"
     :busy="searching || loading"
     @search="run"
-    @keep="((notFound = false), focusNotice())"
+    @keep="((outcome = null), focusNotice())"
     @change="change"
   />
   <Teleport :to="sheetTo" defer>
@@ -168,6 +196,7 @@ function confirm({ candidate, rename }: { candidate: CatalogCandidate | null; re
       @decline="decline"
       @close="notice = false"
     />
+    <DailyLimitSheet v-if="limit" @manual="enterManually" @close="limit = false" />
     <CatalogCandidateSheet
       v-if="sheet && result"
       :name="name"
