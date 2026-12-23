@@ -178,6 +178,22 @@ describe('회원 탈퇴 보내기', () => {
     expect(calls()).toBe(1)
   })
 
+  it('완료 화면이 처리한 때와 지운 것, 남긴 것, 물어볼 곳을 알린다', async () => {
+    vi.setSystemTime(new Date('2026-12-24T03:05:00Z'))
+    withdrawResponds(done)
+    const w = await open('/account')
+    await agreeAndSend(w)
+    await vi.waitFor(() => expect(w.get('h1').text()).toBe('탈퇴했어요'))
+    expect(w.text()).toContain('2026년 12월 24일 오후 12:05에 처리했어요')
+    expect(w.findAll('h2').map((h) => h.text())).toEqual(['지운 것', '남은 것'])
+    const text = w.get('main').text()
+    expect(text).toContain('계정과 카카오 사용자 번호')
+    expect(text).toContain("'탈퇴한 멤버'의 기록으로 남아요")
+    expect(text).toContain('백업과 접속 기록은 처리방침에 적은 기간이 지나면 지워져요')
+    expect(text).toContain('이 화면은 다시 열 수 없으니')
+    expect(w.get('a[href^="mailto:"]').text()).toBe('haram8009@gmail.com')
+  })
+
   it('완료하면 이 브라우저에 남은 내용을 지우고, [처음으로]는 첫 방문 소개로 간다', async () => {
     window.sessionStorage.setItem('draft', '쓰던 내용')
     window.localStorage.setItem('naneozim:lastHost:a:1', '1')
@@ -187,7 +203,7 @@ describe('회원 탈퇴 보내기', () => {
     await vi.waitFor(() => expect(w.get('h1').text()).toBe('탈퇴했어요'))
     expect(window.sessionStorage.getItem('draft')).toBeNull()
     expect(window.localStorage.getItem('naneozim:lastHost:a:1')).toBeNull()
-    expect(w.text()).toContain('계정과 내 짐 기록을 지우고 카카오 연결도 끊었어요.')
+    expect(w.text()).toContain('카카오 연결도 끊었어요.')
     expect(document.activeElement).toBe(w.get('h1').element)
     server.use(http.get('*/api/me', unauthenticated))
     await button(w, '처음으로')!.trigger('click')

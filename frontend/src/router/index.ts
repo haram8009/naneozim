@@ -8,6 +8,7 @@ import { pageTitle } from '@/composables/useDocumentTitle'
 import { useToastStore } from '@/stores/useToastStore'
 import { endDemo, startDemo } from '@/utils/betaDemo'
 import { enterSite } from './enterSite'
+import { oldPrivacyVersions } from '@/pages/privacy-versions'
 
 declare module 'vue-router' {
   interface RouteMeta {
@@ -243,6 +244,13 @@ export function createAppRouter(history: RouterHistory) {
         name: 'privacy',
         meta: { title: '개인정보 처리방침' },
         component: () => import('@/pages/PrivacyView.vue'),
+      },
+      {
+        path: `/privacy/:version(${oldPrivacyVersions.map((v) => v.version).join('|')})`,
+        name: 'privacy-old',
+        props: true,
+        meta: { title: '이전 개인정보 처리방침' },
+        component: () => import('@/pages/PrivacyOldView.vue'),
       },
       {
         // 없는 주소: 왜 다른 화면에 왔는지 알리고 입구가 다시 고르게 한다(log 12/15).
