@@ -151,8 +151,13 @@ onBeforeUnmount(() => {
   >
     <span :id="`${id}-label`" class="text-14 font-bold text-ink">언제 가나요?</span>
     <div
-      class="flex flex-col rounded-md border"
-      :class="invalid ? 'border-danger' : open ? 'border-brand' : 'border-line-control'"
+      class="grid rounded-md border transition-[grid-template-rows] motion-reduce:transition-none"
+      :class="[
+        invalid ? 'border-danger' : open ? 'border-brand' : 'border-line-control',
+        open
+          ? 'grid-rows-[auto_1fr] duration-280 ease-out'
+          : 'grid-rows-[auto_0fr] duration-200 ease-in-out',
+      ]"
     >
       <button
         type="button"
@@ -211,8 +216,12 @@ onBeforeUnmount(() => {
         </span>
       </button>
 
-      <div v-if="open" :id="`${id}-calendar`" class="border-t border-line px-0.5 pb-2">
-        <div class="flex h-11 items-center justify-between">
+      <div
+        :id="`${id}-calendar`"
+        :inert="!open || undefined"
+        class="min-h-0 overflow-hidden px-0.5"
+      >
+        <div class="flex h-11 items-center justify-between border-t border-line">
           <button
             type="button"
             aria-label="이전 달"
@@ -242,7 +251,7 @@ onBeforeUnmount(() => {
             {{ letter }}
           </span>
         </div>
-        <div class="grid grid-cols-7">
+        <div class="grid grid-cols-7 pb-2">
           <template v-for="(date, index) in cells" :key="date ?? `blank-${index}`">
             <span v-if="date === null" />
             <button

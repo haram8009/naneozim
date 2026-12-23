@@ -49,6 +49,16 @@ describe('DateRangeField', () => {
     expect(w.text()).toContain('2026년 12월')
   })
 
+  it('접히기 시작하면 달력 조작을 막고 다시 열면 풀어 준다', async () => {
+    await setup()
+    const calendar = w.get(`[id="${toggle().attributes('aria-controls')}"]`)
+    expect(calendar.attributes('inert')).toBeUndefined()
+    await toggle().trigger('click')
+    expect(calendar.attributes('inert')).toBeDefined()
+    await toggle().trigger('click')
+    expect(calendar.attributes('inert')).toBeUndefined()
+  })
+
   it('NT54 오늘보다 앞선 날과 그 앞 달은 고를 수 없다', async () => {
     await setup()
     expect(day('12월 2일 수요일').attributes('disabled')).toBeDefined()
