@@ -47,6 +47,11 @@ pnpm node --version
 | `pnpm lint`      | 린트 자동 수정                       |
 | `pnpm format`    | 포맷 자동 수정                       |
 
+[로컬 연동 검증 서버](../backend/README.md)를 `packing-scenarios` 모드로 띄우고 Vite를 실행한 뒤
+`node scripts/verify-feedback.mjs`를 실행하면 Chrome에서 합성 의견을 보냅니다.
+첫 저장 응답을 끊은 뒤 새로고침해 같은 키로 다시 보내고, 같은 접수 번호와 비워진 초안을 확인합니다.
+한 번 실행할 때 테스트 DB에 의견 한 건이 남습니다.
+
 ## API 타입과 가짜 응답
 
 `backend/openapi.yaml`이 API 계약 원본입니다. `src/api/schema.d.ts`는 이 명세에서 생성하는
