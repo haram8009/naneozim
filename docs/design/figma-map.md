@@ -440,6 +440,8 @@ Screens · 작업 중 페이지의 F01 사진 체크 18개, F02 자주 챙기는
 
 [`[확정]` 사이트 진입 대기 (#213)](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1564-7141) · [화면 미리보기](assets/entry-splash.svg) · [진입 흐름](flows.md) · [구현](../../frontend/src/components/organisms/entry-splash/EntrySplash.vue)
 
+Figma에서 `입장` 섹션 왼쪽, `여행방 만들기` 옆에 있다.
+
 사이트를 열면 첫 화면 코드와 `GET /me` 응답을 기다리는 동안 표시한다. 흰 바탕(paper) 중앙에 56×56px 브랜드 마크와 ‘나너짐’(ink, 20px Bold, 줄 높이 28px)을 세로로 놓는다. 마크와 글자 사이 간격은 12px이다. 버튼이나 로딩 애니메이션 없이 첫 화면으로 자동 전환한다.
 
 ### 베타 첫 방문과 여행방 관리 (#336, 12/22)
