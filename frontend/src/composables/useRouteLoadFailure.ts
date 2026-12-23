@@ -1,7 +1,8 @@
-import { onScopeDispose, ref } from 'vue'
+import { onScopeDispose, provide, ref } from 'vue'
 import { useRouter, type RouteLocationNormalized } from 'vue-router'
 import { openPage } from '@/router/openPage'
 import { useToastStore } from '@/stores/useToastStore'
+import { pollingPausedKey } from './usePolling'
 
 const RETRY_MESSAGE = '잠시 후 다시 시도해 주세요.'
 const REACH_TIMEOUT_MS = 3000
@@ -29,6 +30,10 @@ export function useRouteLoadFailure() {
   const router = useRouter()
   const toast = useToastStore()
   const offline = ref(false)
+  // 안내가 보던 화면을 덮는 동안 그 화면의 새로고침이 실패 토스트를 띄우지 않게 한다.
+  provide(pollingPausedKey, offline)
+  /** 마지막으로 시작한 이동. 라우터는 이미 버린 이동의 파일이 늦게 실패해도 알린다. */
+  let latest: RouteLocationNormalized | null = null
   /** 열지 못한 이동. 그사이 다른 화면으로 옮기면 비워, 늦은 연결 확인이 화면을 바꾸지 않게 한다. */
   let failed: RouteLocationNormalized | null = null
 
@@ -51,7 +56,11 @@ export function useRouteLoadFailure() {
     if (!(await reopen())) toast.show(RETRY_MESSAGE)
   }
 
+  const stopBefore = router.beforeEach((to) => {
+    latest = to
+  })
   const stopError = router.onError(async (_error, to) => {
+    if (to !== latest) return
     failed = to
     // 첫 화면부터 받지 못했으면 새로 열어도 같은 곳이라 되풀이될 수 있다. 사람이 누를 때만 다시 연다.
     const started = router.currentRoute.value.matched.length > 0
@@ -72,6 +81,7 @@ export function useRouteLoadFailure() {
   window.addEventListener('online', reopenIfOffline)
   document.addEventListener('visibilitychange', reopenIfOffline)
   onScopeDispose(() => {
+    stopBefore()
     stopError()
     stopAfter()
     window.removeEventListener('online', reopenIfOffline)
