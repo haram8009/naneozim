@@ -49,6 +49,15 @@ export const IssueWarn: Story = {
   args: { tripId: 'tokyoTrip_42', item: items[5]!, issue: { text: '조건이 있어요', tone: 'warn' } },
 }
 
+/** 같은 품목의 수량 합계가 한도를 넘음 */
+export const QuantityExceeded: Story = {
+  args: {
+    tripId: 'tokyoTrip_42',
+    item: { ...items[5]!, quantity: 3 },
+    issue: { text: '수량을 1개 줄여 주세요', tone: 'danger' },
+  },
+}
+
 /** 금지 + 바로 고치는 버튼('기내로') */
 export const IssueWithFix: Story = {
   args: {
