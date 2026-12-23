@@ -2,10 +2,12 @@ package com.naneozim.recommendation;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.jayway.jsonpath.JsonPath;
 import com.naneozim.support.FakeResponsesClient;
 import com.naneozim.support.IntegrationTest;
 import com.naneozim.support.Sessions;
@@ -52,7 +54,11 @@ class NameMatchSwitchOffTest {
     TripFixtures fixtures = new TripFixtures(jdbc);
     tripId = fixtures.trip();
     long kakao = KAKAO_IDS.incrementAndGet();
-    fixtures.member(tripId, fixtures.user(kakao), "하람", Instant.now());
+    long memberId = fixtures.member(tripId, fixtures.user(kakao), "하람", Instant.now());
+    jdbc.update(
+        "insert into member_baggage(member_id, no_flight, cabin_allowance_g, checked_allowance_g,"
+            + " bag_weight_g, updated_at) values (?, false, 10000, 20000, 0, now())",
+        memberId);
     session = Sessions.login(mvc, kakao);
   }
 
@@ -81,12 +87,22 @@ class NameMatchSwitchOffTest {
                 .with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
-                    "{\"category\":\"PERSONAL\",\"name\":\"가상짐\",\"quantity\":1,\"location\":\"CHECKED\"}"))
+                    "{\"category\":\"PERSONAL\",\"name\":\"가상짐\",\"quantity\":1,\"weightG\":100,\"location\":\"CHECKED\"}"))
         .andExpect(status().isCreated());
+    // 사전에 없는 이름은 '확인 필요'라 화면처럼 경고를 본 뒤 확정한다
+    String mine =
+        mvc.perform(get("/trips/{t}/me/items", TripFixtures.publicId(tripId)).cookie(session))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    String warning = JsonPath.read(mine, "$.warningVersion");
     mvc.perform(
             post("/trips/{t}/me/confirmation", TripFixtures.publicId(tripId))
                 .cookie(session)
-                .with(csrf()))
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"warningVersion\":\"%s\"}".formatted(warning)))
         .andExpect(status().isOk());
     assertThat(fake.calls()).isEmpty();
   }
