@@ -204,6 +204,111 @@ class ConfirmationReleaseApiTest {
   }
 
   @Test
+  @DisplayName("NT24 맡은 공용 짐이 넘어가거나 지워져 확인한 경고가 바뀌면 옛 담당자의 확정이 풀린다 (#667)")
+  void 맡은_공용_짐이_빠져_경고가_바뀌면_옛_담당자를_재확인한다() throws Exception {
+    // 위탁 15kg에 책 1kg까지 18kg이라 3kg 초과를 확인하고 확정한다. 책이 빠지면 2kg 초과다
+    create(haram, "{\"category\":\"PERSONAL\",\"name\":\"상의\",\"weightG\":17000}");
+    for (String way : new String[] {"넘기기", "미정", "수정으로 넘기기", "수정으로 미정", "삭제"}) {
+      long book = sharedBook(1000);
+      confirm(haram);
+
+      takeAway(way, book);
+
+      assertThat(confirmed(haramId)).as(way).isFalse();
+      assertThat(shownConfirmed(haram)).as(way).isFalse();
+      if (!way.equals("삭제")) {
+        call(minji, delete("/trips/{t}/items/{id}", publicId(trip), book), null);
+      }
+    }
+  }
+
+  @Test
+  @DisplayName("NT24 맡은 공용 짐이 빠져 경고가 없어지거나 처음부터 없었으면 옛 담당자의 확정을 유지한다 (#667)")
+  void 맡은_공용_짐이_빠져도_확인할_경고가_없으면_확정을_유지한다() throws Exception {
+    for (int weight : new int[] {16000, 1000}) {
+      for (String way : new String[] {"넘기기", "미정", "수정으로 넘기기", "수정으로 미정", "삭제"}) {
+        long book = sharedBook(weight);
+        confirm(haram);
+
+        takeAway(way, book);
+
+        assertThat(confirmed(haramId)).as(way + " " + weight).isTrue();
+        assertThat(shownConfirmed(haram)).as(way + " " + weight).isTrue();
+        if (!way.equals("삭제")) {
+          call(minji, delete("/trips/{t}/items/{id}", publicId(trip), book), null);
+        }
+      }
+    }
+  }
+
+  @Test
+  @DisplayName("NT25 필수 짐을 지워 확인한 경고가 바뀐 멤버만 확정이 풀린다 (#667)")
+  void 필수_짐을_지우면_경고가_바뀐_멤버만_재확인한다() throws Exception {
+    create(haram, "{\"category\":\"PERSONAL\",\"name\":\"상의\",\"weightG\":17000}");
+    long towel =
+        create(
+            minji,
+            "{\"category\":\"REQUIRED\",\"name\":\"수건\",\"weightG\":300,\"location\":\"CHECKED\"}");
+    confirm(haram);
+    confirm(minji);
+
+    call(minji, delete("/trips/{t}/items/{id}", publicId(trip), towel), null);
+
+    assertThat(confirmed(haramId)).as("초과가 줄어든 멤버").isFalse();
+    assertThat(shownConfirmed(haram)).isFalse();
+    assertThat(confirmed(minjiId)).as("경고가 없는 멤버").isTrue();
+    assertThat(shownConfirmed(minji)).isTrue();
+  }
+
+  @Test
+  @DisplayName("NT24·NT25 삭제가 담당 변경, 수정, 확정과 겹쳐도 내 짐과 저장된 확정이 같고 교착하지 않는다 (#667)")
+  void 삭제가_다른_요청과_겹쳐도_확정이_어긋나지_않는다() throws Exception {
+    create(haram, "{\"category\":\"PERSONAL\",\"name\":\"상의\",\"weightG\":17000}");
+    create(minji, "{\"category\":\"PERSONAL\",\"name\":\"상의\",\"weightG\":17000}");
+    for (int round = 0; round < 20; round++) {
+      long book = sharedBook(1000);
+      long towel =
+          create(
+              minji,
+              "{\"category\":\"REQUIRED\",\"name\":\"수건\",\"weightG\":300,\"location\":\"CHECKED\"}");
+      confirm(haram);
+      confirm(minji);
+      String warning = warningVersion(haram);
+      long bookVersion = version(book);
+      long towelVersion = version(towel);
+
+      List<Integer> statuses =
+          Concurrent.atOnce(
+              List.<Callable<Integer>>of(
+                  () -> send(minji, delete("/trips/{t}/items/{id}", publicId(trip), book), ""),
+                  () -> send(haram, delete("/trips/{t}/items/{id}", publicId(trip), towel), ""),
+                  () ->
+                      send(
+                          haram,
+                          post("/trips/{t}/items/{id}/assignee", publicId(trip), book),
+                          "{\"version\":%d,\"assigneeMemberId\":%d}"
+                              .formatted(bookVersion, minjiId)),
+                  () ->
+                      send(
+                          haram,
+                          patch("/trips/{t}/items/{id}", publicId(trip), towel),
+                          "{\"version\":%d,\"weightG\":400}".formatted(towelVersion)),
+                  () ->
+                      send(
+                          haram,
+                          post("/trips/{t}/me/confirmation", publicId(trip)),
+                          "{\"warningVersion\":\"%s\"}".formatted(warning))));
+
+      assertThat(statuses.subList(0, 2)).as("%d번째 삭제", round).containsOnly(204);
+      assertThat(statuses.subList(2, 5))
+          .as("%d번째", round)
+          .allMatch(s -> s == 200 || s == 404 || s == 409);
+      assertThat(confirmed(haramId)).as("%d번째 하람", round).isEqualTo(shownConfirmed(haram));
+      assertThat(confirmed(minjiId)).as("%d번째 민지", round).isEqualTo(shownConfirmed(minji));
+    }
+  }
+
+  @Test
   @DisplayName("NT24·NT25 확정과 남의 수정이 겹쳐도 검사하지 않은 값으로 확정이 남지 않고 교착하지 않는다 (#659)")
   void 확정과_남의_수정이_겹쳐도_막힌_확정이_남지_않는다() throws Exception {
     long battery =
@@ -293,6 +398,40 @@ class ConfirmationReleaseApiTest {
     confirm(haram);
     baggage(haram, FLIGHT);
     assertThat(confirmed(haramId)).isFalse();
+  }
+
+  /** 하람이 맡아 위탁에 넣은 공용 짐. */
+  private long sharedBook(int weightG) throws Exception {
+    return create(
+        haram,
+        "{\"category\":\"SHARED\",\"name\":\"책\",\"weightG\":%d,\"location\":\"CHECKED\",\"assigneeMemberId\":%d}"
+            .formatted(weightG, haramId));
+  }
+
+  /** 민지가 하람의 공용 짐을 가져가거나 미정으로 돌리거나 지운다. */
+  private void takeAway(String way, long id) throws Exception {
+    String assignee = "\"assigneeMemberId\":" + (way.endsWith("미정") ? "null" : minjiId);
+    if (way.equals("삭제")) {
+      call(minji, delete("/trips/{t}/items/{id}", publicId(trip), id), null);
+    } else if (way.startsWith("수정")) {
+      patchItem(minji, id, assignee);
+    } else {
+      call(
+          minji,
+          post("/trips/{t}/items/{id}/assignee", publicId(trip), id),
+          "{\"version\":%d,%s}".formatted(version(id), assignee));
+    }
+  }
+
+  /** 본인의 내 짐에 보이는 확정 여부. */
+  private boolean shownConfirmed(Cookie session) throws Exception {
+    String body =
+        mvc.perform(get("/trips/{t}/me/items", publicId(trip)).cookie(session))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    return JsonPath.read(body, "$.confirmedAt") != null;
   }
 
   private int send(Cookie session, MockHttpServletRequestBuilder request, String json)
