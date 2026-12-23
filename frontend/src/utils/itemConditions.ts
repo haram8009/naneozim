@@ -1,20 +1,16 @@
-/**
- * 짐별 추가 조건(S25). 백엔드 명세 `ItemConditions`·`ConditionField`와 같은 모양이다.
- * 명세가 main에 들어오면(#442) 생성 타입으로 바꾼다.
- */
-export interface ItemConditions {
-  batteryWh?: number | null
-  batteryMah?: number | null
-  batteryVoltage?: number | null
-  containerMl?: number | null
-  aerosol?: boolean | null
-  bladeLengthCm?: number | null
-  toolType?: 'DRIVER' | 'OTHER' | null
-  toolLengthCm?: number | null
-}
-export type ConditionField =
-  'BATTERY_WH' | 'AEROSOL' | 'CONTAINER_ML' | 'TOOL_TYPE' | 'BLADE_LENGTH_CM' | 'TOOL_LENGTH_CM'
+import type { components } from '@/api/schema'
+
+/** 짐별 추가 조건과 서버가 묻는 조건(S25). */
+export type ItemConditions = components['schemas']['ItemConditions']
+export type ConditionField = components['schemas']['ConditionField']
 export type ConditionStep = 'battery' | 'liquid' | 'tool' | 'blade'
+
+export const CONDITION_TITLES: Record<ConditionStep, string> = {
+  battery: '배터리 정보',
+  liquid: '액체류 정보',
+  tool: '공구 정보',
+  blade: '날붙이 정보',
+}
 
 /** 물을 조건을 시트의 단계로 묶는다. 공구의 날 길이는 공구 단계에서 함께 받아 두 번 묻지 않는다. */
 export function conditionSteps(fields: ConditionField[]): ConditionStep[] {
@@ -26,6 +22,31 @@ export function conditionSteps(fields: ConditionField[]): ConditionStep[] {
   if (tool) steps.push('tool')
   else if (has('BLADE_LENGTH_CM')) steps.push('blade')
   return steps
+}
+
+/** 넣은 조건 한 줄('10,000 mAh · 3.7 V'). 묻지 않는 조건은 빼고, 넣은 것이 없으면 빈 글자다. */
+export function conditionSummary(fields: ConditionField[], conditions: ItemConditions | null) {
+  const steps = conditionSteps(fields)
+  const { batteryWh, batteryMah, batteryVoltage, containerMl, aerosol, ...rest } = conditions ?? {}
+  const measure = (value: number | null | undefined, unit: string, name = '') =>
+    value == null ? [] : [`${name}${value.toLocaleString('ko-KR')} ${unit}`]
+  const parts: string[] = []
+  if (steps.includes('battery'))
+    parts.push(
+      ...(batteryWh == null
+        ? [...measure(batteryMah, 'mAh'), ...measure(batteryVoltage, 'V')]
+        : measure(batteryWh, 'Wh')),
+    )
+  if (steps.includes('liquid')) {
+    if (aerosol != null) parts.push(aerosol ? '스프레이' : '스프레이 아님')
+    parts.push(...measure(containerMl, 'mL'))
+  }
+  if (steps.includes('tool') && rest.toolType)
+    parts.push(rest.toolType === 'DRIVER' ? '드라이버' : '그 밖의 공구')
+  if (steps.includes('tool') || steps.includes('blade'))
+    parts.push(...measure(rest.bladeLengthCm, 'cm', '날 길이 '))
+  if (steps.includes('tool')) parts.push(...measure(rest.toolLengthCm, 'cm', '총길이 '))
+  return parts.join(' · ')
 }
 
 /** 세 자리마다 넣은 쉼표만 뺀다. '3,7'처럼 소수점 대신 쓴 쉼표는 남겨 틀린 값으로 본다. */

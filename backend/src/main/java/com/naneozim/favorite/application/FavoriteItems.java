@@ -232,7 +232,8 @@ public class FavoriteItems {
     }
   }
 
-  private FavoriteItem find(long userId, long id) {
+  /** 없거나 남의 것이면 404 ITEM_NOT_FOUND. */
+  FavoriteItem find(long userId, long id) {
     return jdbc.sql(SELECT + " and f.id = :id")
         .param("user", userId)
         .param("id", id)

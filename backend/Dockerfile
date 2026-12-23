@@ -5,11 +5,12 @@
 FROM eclipse-temurin:21-jdk-noble AS build
 WORKDIR /workspace
 # 의존성 층을 소스와 나눠 캐시한다
-COPY gradlew settings.gradle.kts build.gradle.kts ./
+COPY gradlew settings.gradle.kts build.gradle.kts gradle-with-portal-retry.sh ./
 COPY gradle gradle
-RUN ./gradlew --no-daemon dependencies > /dev/null
+ARG GRADLE_PORTAL_MAX_ATTEMPTS=1
+RUN bash gradle-with-portal-retry.sh dependencies > /dev/null
 COPY src src
-RUN ./gradlew --no-daemon bootJar \
+RUN bash gradle-with-portal-retry.sh bootJar \
     && cp build/libs/backend-*-SNAPSHOT.jar app.jar \
     && java -Djarmode=tools -jar app.jar extract --layers --launcher --destination extracted
 

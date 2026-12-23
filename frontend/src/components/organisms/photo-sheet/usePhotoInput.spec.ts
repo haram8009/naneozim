@@ -7,7 +7,11 @@ it('지원하지 않는 사진은 미리보기를 만들지 않고 취소하면 
   const scope = effectScope()
   const input = scope.run(() => usePhotoInput(close, vi.fn<() => void>()))!
   onTestFinished(() => scope.stop())
-  const select = (files: File[]) => input.select({ target: { files } } as unknown as Event)
+  const gallery = document.createElement('input')
+  const select = (files: File[]) => {
+    Object.defineProperty(gallery, 'files', { configurable: true, value: files })
+    return input.select({ target: gallery } as unknown as Event)
+  }
   await select([new File(['data'], 'test.gif', { type: 'image/gif' })])
   expect(input.error.value).toContain('JPEG')
   expect(input.getPhoto()).toBeUndefined()
