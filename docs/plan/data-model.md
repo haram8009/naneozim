@@ -231,8 +231,13 @@ erDiagram
 | screen | varchar(100) | NOT NULL, 1~100자 |
 | version | varchar(40) | NOT NULL, 1~40자 |
 | idempotency_key | uuid | NOT NULL, `(user_id, idempotency_key)` UNIQUE |
+| p0_alert | varchar(7) | 기본 NULL. 운영자가 긴급으로 판정하면 `PENDING`, Discord 전송 확인 뒤 `SENT`. 의견을 지우면 함께 사라진다 |
 | sync_status | varchar(16) | NOT NULL, 기본 `PENDING`. 보낸 뒤의 값은 #350이 더한다 |
 | created_at | timestamptz | NOT NULL |
+
+### `feedback_daily_report`
+
+한국 시간으로 일일 보고를 마친 접수일 `day_kst`(date, PK)만 저장한다. 의견·계정 ID와 건수는 저장하지 않는다.
 
 ## 기준 데이터
 
