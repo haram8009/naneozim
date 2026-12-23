@@ -60,19 +60,14 @@ if (router.options.history.state.pickInitialItems) {
 const { suggestions, busy, decide } = initial.recommendations
 const pageTitle = useTemplateRef('page-title')
 /** 저절로 뜬 시트라 돌아갈 버튼이 없다. 닫히면(다른 방으로 옮겨 닫혀도) 화면 제목으로 포커스를 돌려준다. */
-watch(suggestions, (items) => {
-  if (items.length === 0) void nextTick(() => pageTitle.value?.focus())
-})
-watch(initial.open, (now) => {
-  if (!now) void nextTick(() => pageTitle.value?.focus())
+watch([initial.open, suggestions], ([open, items]) => {
+  if (!open && !items.length) void nextTick(() => pageTitle.value?.focus())
 })
 function closeInitial() {
   initial.close()
 }
 async function chooseInitial(catalogItemIds: number[], manual?: number[]) {
-  if (await initial.choose(catalogItemIds, manual)) {
-    void reload()
-  }
+  if (await initial.choose(catalogItemIds, manual)) void reload()
 }
 
 function invite() {

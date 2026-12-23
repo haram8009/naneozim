@@ -80,7 +80,8 @@ async function openSheetAtHome() {
 
 describe('참여 직후 개인 짐 시트', () => {
   it('직접 다시 체크한 기본 짐만 구분하고 복수 추천 중 고르지 않은 짐은 보류한다', async () => {
-    const { w, calls } = await openSheetAtHome()
+    const calls = serve()
+    const { router, w } = await mountApp()
     const track = vi.spyOn(events, 'trackPacking')
     const requests: unknown[] = []
     const item = {
@@ -104,6 +105,9 @@ describe('참여 직후 개인 짐 시트', () => {
         })
       }),
     )
+    await router.push({ path: '/trips/tokyoTrip_42/my-items', state: { suggestItems: true } })
+    await vi.waitFor(() => expect(w.text()).toContain('선택한 짐으로 설정'))
+    expect(requests).toEqual([])
     await box(w, '상의').setValue(false)
     await box(w, '상의').setValue(true)
     await box(w, '샌들').setValue(true)
@@ -129,18 +133,11 @@ describe('참여 직후 개인 짐 시트', () => {
       'suggestion_saved',
     ])
     expect(new Set(track.mock.calls.map(([, key]) => key)).size).toBe(1)
-    expect(requests[2]).toEqual(requests[1])
-    await vi.waitFor(() =>
-      expect(requests.slice(0, 2)).toEqual([
-        { rows: [] },
-        {
-          rows: [
-            { itemId: 7, action: 'SAVE' },
-            { itemId: 8, action: 'LATER' },
-          ],
-        },
-      ]),
-    )
+    const rows = [
+      { itemId: 7, action: 'SAVE' },
+      { itemId: 8, action: 'LATER' },
+    ]
+    expect(requests).toEqual([{ rows: [] }, { rows }, { rows }])
   })
 
   it('내 짐에서 다른 방으로 옮기면 앞 방의 시트를 닫고 새 방의 고를 짐을 묻는다', async () => {

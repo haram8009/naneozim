@@ -8,9 +8,15 @@ import { trackPacking } from '@/utils/betaEvents'
 type Rows = components['schemas']['ItemRecommendationRequest']['rows']
 let sequence = 0
 
-export function useRecommendations(tripId: Ref<string>) {
+export function useRecommendations(tripId: Ref<string>, choosing: Ref<boolean>) {
   const suggestions = ref<components['schemas']['ItemRecommendation'][]>([])
   const busy = ref(false)
+  const pending = ref(false)
+  watch([pending, choosing, busy, suggestions], () => {
+    if (!pending.value || choosing.value || busy.value || suggestions.value.length) return
+    pending.value = false
+    void decide([])
+  })
   const handleError = useTripErrorHandler()
   const toast = useToastStore()
   let room = 0
@@ -20,6 +26,7 @@ export function useRecommendations(tripId: Ref<string>) {
   })
   watch(tripId, () => {
     room++
+    pending.value = false
     suggestions.value = []
     busy.value = false
   })
@@ -56,5 +63,5 @@ export function useRecommendations(tripId: Ref<string>) {
     }
   }
   const shown = () => trackPacking({ name: 'suggestion_shown' }, operation)
-  return { suggestions, busy, claim: () => decide([]), decide, shown }
+  return { suggestions, busy, pending, decide, shown }
 }

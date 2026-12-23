@@ -74,7 +74,9 @@ function submit(action: Rows[number]['action']) {
       <Button variant="secondary" class="flex-1" :disabled="busy" @click="submit('LATER')"
         >다음에</Button
       >
-      <Button v-if="multiple && !expanded" class="flex-1" @click="expand">확인하기</Button>
+      <Button v-if="multiple && !expanded" class="flex-1" :disabled="busy" @click="expand"
+        >확인하기</Button
+      >
       <Button
         v-else
         class="flex-1"

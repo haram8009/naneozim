@@ -19,7 +19,7 @@ export function useInitialItems(tripId: Ref<string>, destination?: () => string 
   const open = ref(false)
   const sending = ref(false)
   const toast = useToastStore()
-  const recommendations = useRecommendations(tripId)
+  const recommendations = useRecommendations(tripId, open)
   const handleError = useTripErrorHandler()
 
   // 화면을 떠나거나 다시 물으면 앞 응답은 버린다.
@@ -40,7 +40,7 @@ export function useInitialItems(tripId: Ref<string>, destination?: () => string 
   })
 
   /** 아직 고르지 않았으면 시트를 연다. 묻다가 실패하면 열지 않는다(화면은 자기 조회로 오류를 보인다). */
-  async function check() {
+  async function check(afterCreate = false) {
     const request = ++latest
     const id = tripId.value
     const params = { path: { tripId: id } }
@@ -64,6 +64,8 @@ export function useInitialItems(tripId: Ref<string>, destination?: () => string 
       if (stale()) return
       // 그 밖의 오류(방을 찾을 수 없음 등)는 화면이 자기 조회로 보인다. 시트만 열지 않는다.
       if (error.code === 'UNAUTHENTICATED') handleError(error)
+    } finally {
+      if (afterCreate && !stale()) recommendations.pending.value = true
     }
   }
 
@@ -101,7 +103,7 @@ export function useInitialItems(tripId: Ref<string>, destination?: () => string 
         manuallySelectedCatalogItemIds.length ||
         items.value.some((i) => i.recommended && catalogItemIds.includes(i.catalogItemId))
       )
-        void recommendations.claim()
+        recommendations.pending.value = true
       return true
     } catch (error) {
       // 보내는 사이 다른 방으로 옮겼으면 앞 방의 결과는 버린다.

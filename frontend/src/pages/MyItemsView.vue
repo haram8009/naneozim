@@ -61,28 +61,24 @@ const handleError = useTripErrorHandler()
 
 /** 개인 짐을 아직 고르지 않았으면 들어올 때마다(다른 방으로 옮길 때도) 고르는 시트를 띄운다(log 12/21, NT102). */
 const initial = useInitialItems(tripId)
-watch(tripId, () => void initial.check(), { immediate: true })
-const { suggestions, busy, claim, decide } = initial.recommendations
+watch(tripId, () => void initial.check())
+const { suggestions, busy, decide } = initial.recommendations
 const router = useRouter()
-if (router.options.history.state.suggestItems) {
-  void claim()
+const afterCreate = !!router.options.history.state.suggestItems
+void initial.check(afterCreate)
+if (afterCreate) {
   void router.replace({ path: route.fullPath, state: { suggestItems: false }, force: true })
 }
 const pageTitle = useTemplateRef('page-title')
 /** 저절로 뜬 시트라 돌아갈 버튼이 없다. 닫히면(다른 방으로 옮겨 닫혀도) 화면 제목으로 포커스를 돌려준다. */
-watch(suggestions, (items) => {
-  if (items.length === 0) void nextTick(() => pageTitle.value?.focus())
-})
-watch(initial.open, (now) => {
-  if (!now) void nextTick(() => pageTitle.value?.focus())
+watch([initial.open, suggestions], ([open, items]) => {
+  if (!open && !items.length) void nextTick(() => pageTitle.value?.focus())
 })
 function closeInitial() {
   initial.close()
 }
 async function chooseInitial(catalogItemIds: number[], manual?: number[]) {
-  if (await initial.choose(catalogItemIds, manual)) {
-    void reload()
-  }
+  if (await initial.choose(catalogItemIds, manual)) void reload()
 }
 
 /** 누른 값을 반영한 내 짐. 진행률과 목록은 이 값으로 그린다. */
@@ -405,14 +401,14 @@ const sections = computed<
     @cancel="closeReview"
   />
   <RecommendationSheet
-    v-if="suggestions.length"
+    v-if="suggestions.length && !reviewing && !initial.open.value"
     @vue:mounted="initial.recommendations.shown"
     :items="suggestions"
     :busy="busy"
     @decide="decide"
   />
   <InitialItemsSheet
-    v-if="!suggestions.length && initial.open.value && initial.destination.value"
+    v-if="!reviewing && initial.open.value && initial.destination.value"
     :items="initial.items.value"
     :destination="initial.destination.value"
     :busy="initial.sending.value"
