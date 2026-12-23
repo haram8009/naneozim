@@ -99,7 +99,7 @@ export function useScan(
     else void submit()
   }
   async function submit() {
-    if (phase.value === 'pending') return
+    if (phase.value === 'pending' || recommendations.busy.value) return
     if (phase.value !== 'retry') {
       const rows = (phase.value === 'result' ? failed.value : batch.value).map((t) => t.input)
       request = { analysisId, requestId: crypto.randomUUID(), rows }
@@ -121,11 +121,7 @@ export function useScan(
       cleared.value ||= result.confirmationCleared
       applied()
       phase.value = 'result'
-      if (
-        result.rows.some((r) => r.result === 'CREATED') &&
-        !recommendations.suggestions.value.length
-      )
-        void recommendations.decide([])
+      if (result.rows.some((r) => r.result === 'CREATED')) void recommendations.decide([])
     } catch (e) {
       if (signal.aborted) return
       phase.value = e instanceof ApiError && e.code === 'INTERNAL_ERROR' ? 'retry' : 'expired'
