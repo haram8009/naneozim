@@ -424,14 +424,30 @@ describe('짐 추가 · 이름 자동 분석', () => {
     await vi.waitFor(() => expect(dialog(w).exists()).toBe(true))
   })
 
+  it('하루 한도에서 직접 입력한 무게로 재분석 없이 등록한다', async () => {
+    const names = always({ ...NOTHING, status: 'LIMITED' })
+    const bodies = capturePost()
+    const w = await open()
+    await enterName(w, '배터리')
+    await shown(w, '오늘 분석 30회를 모두 사용했어요')
+    await press(w, '직접 입력하기')
+    await weight(w).setValue('235')
+    await press(w, '미확인으로 저장')
+    expect(names).toEqual(['배터리'])
+    expect(bodies).toEqual([{ category: 'PERSONAL', name: '배터리', quantity: 1, weightG: 235 }])
+  })
+
   it('꺼져 있으면 찾기 없이 확인 필요만 두고 저장할 수 있다', async () => {
     const names = always({ ...NOTHING, status: 'OFF' })
+    const bodies = capturePost()
     const w = await open()
     await enterName(w, '배터리')
     await vi.waitFor(() => expect(names).toHaveLength(1))
     await shown(w, '이름만으로는 반입 규칙을 확인할 수 없어요.')
     expect(button(w, '비슷한 품목 찾기')).toBeUndefined()
-    expect(disabled(w, '추가')).toBeUndefined()
+    await weight(w).setValue('235')
+    await press(w, '추가')
+    expect(bodies).toEqual([{ category: 'PERSONAL', name: '배터리', quantity: 1, weightG: 235 }])
   })
 
   it('EX-3-05 무게를 추정하지 못하면 무게 미입력을 알리고 직접 넣으면 사라진다', async () => {
