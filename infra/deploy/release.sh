@@ -196,7 +196,8 @@ if [[ "$service" == backend ]]; then
   nginx_image=$(jq -er '.services.nginx.image' <<< "$compose_json")
   # The existing network is required to resolve the current backend in nginx -t.
   network=$(jq -er '.networks.default.name' <<< "$compose_json")
-  docker run --rm --network "$network" \
+  # 접속 기록 볼륨(#501) 자리는 빈 폴더로 대신한다
+  docker run --rm --network "$network" --tmpfs /var/log/naneozim \
     --volume "$candidate/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro" "$nginx_image" nginx -t
 fi
 printf 'Deploying %s %s\n' "$service" "$image"
