@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia } from 'pinia'
 import { createMemoryHistory } from 'vue-router'
@@ -18,6 +18,18 @@ type CreateItemRequest = components['schemas']['CreateItemRequest']
 vi.mock('@/router/goToLogin', () => ({ goToLogin: vi.fn<(path: string) => void>() }))
 
 let wrapper: VueWrapper | undefined
+// 짐 이름 전송은 허용해 둔다. 안내는 NameSendNotice.spec.ts에서 본다.
+beforeEach(() =>
+  server.use(
+    http.get('*/api/me/ai-preferences', () =>
+      HttpResponse.json({
+        textEnabled: true,
+        photoAcknowledged: null,
+        noticeVersion: { text: 1, photo: 1 },
+      } satisfies components['schemas']['AiPreferencesResponse']),
+    ),
+  ),
+)
 afterEach(() => {
   wrapper?.unmount()
   vi.mocked(goToLogin).mockClear()
@@ -657,7 +669,7 @@ describe('내 짐 추가 · 이름 확인', () => {
   })
 
   it('찾는 동안 다른 칸으로 옮겼으면 기능이 꺼져도 포커스를 빼앗지 않는다', async () => {
-    let answer: () => void = () => {}
+    let answer: (() => void) | undefined
     server.use(
       http.post('*/api/trips/:tripId/catalog-suggestions', async () => {
         await new Promise<void>((resolve) => (answer = resolve))
@@ -672,9 +684,10 @@ describe('내 짐 추가 · 이름 확인', () => {
     await unmatched(wrapper, '배터리')
     await button(wrapper, '비슷한 품목 찾기').trigger('click')
     await vi.waitFor(() => expect(wrapper.text()).toContain('찾는 중이에요'))
+    await vi.waitFor(() => expect(answer).toBeDefined())
     const weight = field(wrapper, '무게 (1개) kg').element
     weight.focus()
-    answer()
+    answer!()
     await vi.waitFor(() => expect(wrapper.text()).not.toContain('찾는 중이에요'))
     await flushPromises()
     expect(document.activeElement).toBe(weight)

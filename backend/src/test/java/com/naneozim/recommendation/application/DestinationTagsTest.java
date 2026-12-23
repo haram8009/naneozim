@@ -271,6 +271,8 @@ class DestinationTagsTest {
       value = ModelFailure.class,
       names = {
         "OFF",
+        "BUDGET",
+        "DAILY_LIMIT",
         "REFUSAL",
         "INCOMPLETE",
         "PARSE_ERROR",
@@ -288,7 +290,7 @@ class DestinationTagsTest {
 
     TagLookup result = destinationTags.lookup(USER, "가상섬", Route.INTERNATIONAL, 6, Attempt.FIRST);
 
-    assertThat(result).isEqualTo(failure == ModelFailure.OFF ? new Off() : new Failed(failure));
+    assertThat(result).isEqualTo(failure.isOff() ? new Off() : new Failed(failure));
     assertThat(count()).isZero();
   }
 
