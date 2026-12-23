@@ -144,6 +144,10 @@ _Avoid_: 내 짐(본인 화면에서 공용·필수 짐까지 포함하는 뜻�
 _English_: `FavoriteItem` (테이블 `favorite_item`, 같은 짐인지 가르는 키 `identityKey`)
 _Avoid_: 즐겨찾기, 늘 챙기는 짐(기본 목록의 옛 이름), 저장한 물품
 
+**추천 제외**:
+**사용자**가 어느 여행에서도 자동으로 추천받지 않기로 한 짐. '다시 추천하지 않기'를 고르거나 **자주 챙기는 짐**에서 지우면 생기고, 해제하거나 다시 저장하면 풀린다.
+_English_: `RecommendationExclusion` (테이블 `recommendation_exclusion`)
+
 **공개 짐**:
 본인이 공개로 고른 **개인 짐**. 다른 **멤버**에게 이름과 무게가 보인다.
 _English_: `visible = true`
