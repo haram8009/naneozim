@@ -103,7 +103,9 @@ async function create() {
     await createItem(body.value)
     recordAdded(id)
     if (selfAssigned) trackBeta({ name: 'self_assigned', tripId: id })
-    await router.replace({ name: 'trip-home', params: { tripId: tripId.value } })
+    // 응답 전에 떠났으면 지금 화면을 옮기지 않는다.
+    if (tripId.value === id && route.name === 'shared-item-create')
+      await router.replace({ name: 'trip-home', params: { tripId: id } })
   } catch (error) {
     if (!showBlock(error, form.value)) handleError(error)
   } finally {

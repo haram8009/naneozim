@@ -339,4 +339,37 @@ describe('공용 짐 추가 · 누가 가져갈까요?', () => {
       expect(events).toEqual(sent)
     },
   )
+
+  it.each([
+    { where: '내 여행', to: '/trips' },
+    { where: '같은 방의 내 짐', to: '/trips/tokyoTrip_42/my-items' },
+    { where: '다른 방의 홈', to: '/trips/osakaTrip_42' },
+    { where: '다른 방의 공용 짐 추가', to: '/trips/osakaTrip_42/shared-items/new' },
+  ])('추가하는 동안 $where(으)로 떠나면 응답이 와도 그 화면에 머무른다', async ({ to }) => {
+    const events = collectEvents()
+    const requested = deferred()
+    const respond = deferred()
+    const trips: unknown[] = []
+    server.use(
+      http.post('*/api/trips/:tripId/items', async ({ params }) => {
+        trips.push(params.tripId)
+        requested.resolve()
+        await respond.promise
+        return HttpResponse.json(mockTripHome('tokyoTrip_42').sharedItems[0]!, { status: 201 })
+      }),
+    )
+    const { router, wrapper } = await open()
+    await field(wrapper, '무엇을 가져가나요?').setValue('전기포트')
+    await assignee(wrapper, '시온').setValue(true)
+    await button(wrapper, '공용 짐 추가').trigger('click')
+    await requested.promise
+    await router.push(to)
+    await flushPromises()
+    respond.resolve()
+    await vi.waitFor(() => expect(events).toContain('self_assigned'))
+    await settle()
+    expect(router.currentRoute.value.fullPath).toBe(to)
+    expect(trips).toEqual(['tokyoTrip_42'])
+    expect(events).toEqual(['item_added', 'self_assigned'])
+  })
 })
