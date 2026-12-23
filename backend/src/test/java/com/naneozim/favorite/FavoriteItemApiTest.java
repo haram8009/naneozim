@@ -219,6 +219,18 @@ class FavoriteItemApiTest {
   }
 
   @Test
+  void 지금과_같은_품목을_다시_보내면_예상_무게와_version이_그대로다() throws Exception {
+    long id = saved("{\"clientRowId\":\"a\",\"name\":\"보조배터리\"}");
+    // 저장한 뒤 품목 사전의 예상 무게가 바뀐 경우
+    jdbc.update("update favorite_item set weight_g = 180 where id = ?", id);
+
+    update(me, id, "{\"version\":0,\"catalogItemId\":" + powerBank + "}")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.weightG").value(180))
+        .andExpect(jsonPath("$.version").value(0));
+  }
+
+  @Test
   void 이미_있는_짐의_이름으로는_바꿀_수_없다() throws Exception {
     saved("{\"clientRowId\":\"a\",\"name\":\"수제 엽서\"}");
     long id = saved("{\"clientRowId\":\"a\",\"name\":\"머그\"}");
@@ -359,6 +371,38 @@ class FavoriteItemApiTest {
   }
 
   @Test
+  @DisplayName("같은 이름으로 바꾸기 둘과 저장이 겹쳐도 그 이름은 하나고 500이 없다")
+  void 이름을_바꾸는_중에_같은_짐을_저장해도_하나만_남는다() throws Exception {
+    Cookie phone = Sessions.login(mvc, kakaoId);
+    for (int round = 0; round < 20; round++) {
+      jdbc.update("delete from favorite_item where user_id = ?", userId);
+      long mug = saved("{\"clientRowId\":\"a\",\"name\":\"머그\"}");
+      long bag = saved("{\"clientRowId\":\"a\",\"name\":\"합성 주머니\"}");
+      String rename = "{\"version\":0,\"name\":\"수제 엽서\"}";
+
+      List<Integer> statuses =
+          Concurrent.atOnce(
+              List.<Callable<Integer>>of(
+                  () -> update(me, mug, rename).andReturn().getResponse().getStatus(),
+                  () -> update(phone, bag, rename).andReturn().getResponse().getStatus(),
+                  () ->
+                      add(phone, "{\"clientRowId\":\"a\",\"name\":\"수제엽서\"}")
+                          .andReturn()
+                          .getResponse()
+                          .getStatus()));
+
+      assertThat(statuses.subList(0, 2)).isSubsetOf(200, 400);
+      assertThat(statuses.get(2)).isEqualTo(200);
+      assertThat(
+              jdbc.queryForObject(
+                  "select count(*) from favorite_item where user_id = ? and identity_key = 'N:수제엽서'",
+                  Long.class,
+                  userId))
+          .isEqualTo(1);
+    }
+  }
+
+  @Test
   void 로그인이_없으면_401이고_CSRF_토큰이_없으면_403이다() throws Exception {
     String rows = "{\"rows\":[{\"clientRowId\":\"a\",\"name\":\"머그\"}]}";
     mvc.perform(get(PATH)).andExpect(status().isUnauthorized());
@@ -367,6 +411,9 @@ class FavoriteItemApiTest {
         .andExpect(status().isUnauthorized());
     mvc.perform(delete(PATH + "/1").with(csrf())).andExpect(status().isUnauthorized());
     mvc.perform(json(post(PATH).cookie(me), rows)).andExpect(status().isForbidden());
+    mvc.perform(json(patch(PATH + "/1").cookie(me), "{\"version\":0}"))
+        .andExpect(status().isForbidden());
+    mvc.perform(delete(PATH + "/1").cookie(me)).andExpect(status().isForbidden());
   }
 
   @Test

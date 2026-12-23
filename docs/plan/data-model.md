@@ -185,6 +185,8 @@ erDiagram
 | version | bigint | NOT NULL, 수정 충돌 검사 |
 | created_at, updated_at | timestamptz | NOT NULL |
 
+키는 저장할 때의 품목 사전으로 정한다. 품목이나 별칭을 더하는 마이그레이션은 그 이름의 `N:` 행을 새 품목으로 옮긴다(이미 `C:` 행이 있으면 그대로 둔다). 옮기지 않으면 같은 이름이 두 줄이 될 수 있다.
+
 추천 제외(S27)와 조건 입력 값(S25)은 아직 없다. 제외는 같은 키(`identity_key`)를 쓰는 새 테이블로, 조건은 NULL을 허용하는 새 컬럼으로 더할 수 있다.
 
 ### 짐 분류

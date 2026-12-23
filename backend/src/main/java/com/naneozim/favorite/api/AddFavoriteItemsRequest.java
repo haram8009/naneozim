@@ -9,10 +9,11 @@ import jakarta.validation.constraints.Size;
 import java.util.List;
 
 /** openapi AddFavoriteItemsRequest. 이름 길이는 앞뒤 공백을 지운 뒤 서비스가 본다. */
-record AddFavoriteItemsRequest(@NotNull @Size(min = 1, max = 50) List<@NotNull @Valid Row> rows) {
+record AddFavoriteItemsRequest(
+    @NotNull @Size(min = 1, max = 50) List<@NotNull @Valid NewFavoriteItem> rows) {
 
   /** openapi NewFavoriteItem. */
-  record Row(
+  record NewFavoriteItem(
       @NotNull @Size(min = 1, max = 40) String clientRowId,
       @NotNull String name,
       @Min(1) Integer quantity,

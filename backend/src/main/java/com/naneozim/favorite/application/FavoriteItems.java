@@ -15,6 +15,7 @@ import java.sql.SQLException;
 import java.sql.Types;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Function;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -165,7 +166,9 @@ public class FavoriteItems {
     String catalogItemName = now.catalogItemName();
     Integer weightG = now.weightG();
     boolean estimated = now.weightEstimated();
-    if (chosen.isPresent() || !name.equals(now.name())) {
+    boolean sameCatalogItem =
+        chosen.map(c -> Objects.equals(c.catalogItemId(), now.catalogItemId())).orElse(true);
+    if (!name.equals(now.name()) || !sameCatalogItem) {
       Optional<CatalogMatch> match = chosen.isPresent() ? chosen : catalog.match(name);
       catalogItemId = match.map(CatalogMatch::catalogItemId).orElse(null);
       catalogItemName = match.map(CatalogMatch::name).orElse(null);

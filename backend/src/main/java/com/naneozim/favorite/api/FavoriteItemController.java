@@ -3,6 +3,7 @@ package com.naneozim.favorite.api;
 import com.naneozim.common.error.ApiException;
 import com.naneozim.common.error.ErrorCode;
 import com.naneozim.common.security.LoginUser;
+import com.naneozim.favorite.api.AddFavoriteItemsRequest.NewFavoriteItem;
 import com.naneozim.favorite.api.AddFavoriteItemsResponse.Result;
 import com.naneozim.favorite.application.FavoriteItems;
 import com.naneozim.favorite.application.FavoriteItems.Saved;
@@ -39,14 +40,12 @@ class FavoriteItemController {
   @PostMapping("/me/favorite-items")
   AddFavoriteItemsResponse add(
       @AuthenticationPrincipal LoginUser user, @Valid @RequestBody AddFavoriteItemsRequest body) {
-    List<AddFavoriteItemsRequest.Row> rows = body.rows();
-    if (rows.stream().map(AddFavoriteItemsRequest.Row::clientRowId).distinct().count()
-        != rows.size()) {
+    List<NewFavoriteItem> rows = body.rows();
+    if (rows.stream().map(NewFavoriteItem::clientRowId).distinct().count() != rows.size()) {
       throw ApiException.of(ErrorCode.INVALID_INPUT);
     }
     List<Saved> saved =
-        favorites.add(
-            user.userId(), rows.stream().map(AddFavoriteItemsRequest.Row::toNewFavorite).toList());
+        favorites.add(user.userId(), rows.stream().map(NewFavoriteItem::toNewFavorite).toList());
     return new AddFavoriteItemsResponse(
         IntStream.range(0, rows.size())
             .mapToObj(
