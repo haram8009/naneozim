@@ -535,6 +535,34 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
 
+  /trips/{tripId}/me/favorite-candidates:
+    parameters: [ { $ref: '#/components/parameters/TripId' } ]
+    get:
+      tags: [Recommendation]
+      operationId: getFavoriteCandidates
+      description: 한국 시간 종료 다음 날부터 지난 여행의 내 개인 짐을 조회한다. pending이고 후보가 없으면 SKIP으로 완료한다
+      parameters:
+        - { in: query, name: manual, schema: { type: boolean, default: false }, description: 직접 저장은 출시 전 여행과 보류·제외 품목도 포함한다 }
+      responses:
+        '200':
+          description: 자동 제안 여부와 직접 저장 가능 여부 및 후보
+          content: { application/json: { schema: { $ref: '#/components/schemas/FavoriteCandidatesResponse' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /trips/{tripId}/me/favorite-review:
+    parameters: [ { $ref: '#/components/parameters/TripId' } ]
+    post:
+      tags: [Recommendation]
+      operationId: reviewFavorites
+      description: SAVE·SKIP은 자동 제안을 한 번만 완료한다. MANUAL은 직접 저장으로 제외를 해제하며 자동 제안 완료와 독립적이다
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/FavoriteReviewRequest' } } }
+      responses:
+        '204': { description: 저장 또는 건너뛰기 완료. 이미 완료한 자동 제안은 그대로 유지 }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /trips/{tripId}/me/item-recommendations:
     parameters: [ { $ref: '#/components/parameters/TripId' } ]
     get:
@@ -1439,6 +1467,35 @@ components:
           maxItems: 50
           description: 선택한 품목 중 사용자가 직접 체크한 기본 짐. 여행지 추천은 자동으로 집계한다
           items: { type: integer, format: int64 }
+    FavoriteCandidatesResponse:
+      type: object
+      required: [pending, manualAvailable, items]
+      properties:
+        pending: { type: boolean }
+        manualAvailable: { type: boolean }
+        items: { type: array, items: { $ref: '#/components/schemas/FavoriteCandidate' } }
+    FavoriteCandidate:
+      allOf:
+        - { $ref: '#/components/schemas/ItemRecommendation' }
+        - type: object
+          required: [version, checked]
+          properties:
+            version: { type: integer, format: int64 }
+            checked: { type: boolean }
+    FavoriteReviewRequest:
+      type: object
+      required: [action, rows]
+      properties:
+        action: { type: string, enum: [SAVE, SKIP, MANUAL] }
+        rows:
+          type: array
+          description: SKIP만 빈 배열이다. 다른 경우 같은 짐을 두 번 보낼 수 없다
+          items:
+            type: object
+            required: [itemId, version]
+            properties:
+              itemId: { type: integer, format: int64 }
+              version: { type: integer, format: int64 }
     ItemRecommendationsResponse:
       type: object
       required: [items]
