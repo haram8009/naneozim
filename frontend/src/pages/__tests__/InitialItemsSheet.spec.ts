@@ -114,7 +114,13 @@ describe('S28 처음 짐 고르기', () => {
       http.post(initialPath, () =>
         HttpResponse.json({
           rows: [
-            { ...result, clientRowId: '1', result: 'CREATED', itemId: 31 },
+            {
+              ...result,
+              clientRowId: '1',
+              result: 'CREATED',
+              itemId: 31,
+              findings: ['INVALID_LOCATION'],
+            },
             { ...result, clientRowId: '2', result: 'FAILED', itemId: null },
           ],
         } satisfies components['schemas']['FavoriteCopiesResponse']),
@@ -122,7 +128,12 @@ describe('S28 처음 짐 고르기', () => {
       http.post('*/api/trips/:tripId/items/batch', async ({ request }) => {
         sent.push(await request.json())
         keys.push(request.headers.get('Idempotency-Key'))
-        if (sent.length === 1) return HttpResponse.error()
+        if (sent.length === 1) return new HttpResponse(null, { status: 408 })
+        if (sent.length === 2)
+          return HttpResponse.json(
+            { code: 'IDEMPOTENCY_KEY_REUSED', message: '다시 확인해 주세요.' },
+            { status: 409 },
+          )
         return HttpResponse.json({
           rows: [{ ...result, clientRowId: '2', result: 'CREATED', itemId: 32 }],
         })
@@ -130,7 +141,7 @@ describe('S28 처음 짐 고르기', () => {
     )
     await button(w, '선택한 짐으로 설정')!.trigger('click')
     await vi.waitFor(() => expect(button(w, '선택한 짐 추가')).toBeDefined())
-    expect(sheet(w).text()).not.toContain('저장 1')
+    expect(sheet(w).find('input[aria-label="저장 1"]').exists()).toBe(false)
     await box(w, '저장 2').setValue(true)
     await button(w, '선택한 짐 추가')!.trigger('click')
     await vi.waitFor(() => expect(button(w, '다시 시도')).toBeDefined())
@@ -140,6 +151,14 @@ describe('S28 처음 짐 고르기', () => {
     expect(sent[0]).toEqual(sent[1])
     expect(keys[0]).toBeTruthy()
     expect(keys[0]).toBe(keys[1])
+    await vi.waitFor(() => expect(box(w, '저장 2').element.checked).toBe(false))
+    await box(w, '저장 2').setValue(true)
+    await button(w, '선택한 짐 추가')!.trigger('click')
+    await vi.waitFor(() => expect(sent).toHaveLength(3))
+    expect(keys[2]).not.toBe(keys[1])
+    await vi.waitFor(() => expect(button(w, '선택한 짐 추가')).toBeUndefined())
+    expect(sheet(w).text()).toContain('위치를 바꿔 주세요')
+    expect(sheet(w).find('a[href$="/my-items/31"]').exists()).toBe(true)
   })
   it('홈에서 중복이 제거된 후보 중 처음 여섯 개만 담고 전체보기에서 더 고른다', async () => {
     const saved = Array.from({ length: 7 }, (_, i) => candidate(i + 1))
@@ -163,6 +182,9 @@ describe('S28 처음 짐 고르기', () => {
     await box(w, '저장 7').setValue(true)
     await button(w, '접기')!.trigger('click')
     await button(w, '전체 해제')!.trigger('click')
+    await w.get('[aria-label="기본 짐 전체 해제"]').trigger('click')
+    expect(button(w, '선택한 짐으로 설정')!.attributes('disabled')).toBeDefined()
+    await w.get('[aria-label="기본 짐 전체 선택"]').trigger('click')
     await button(w, '전체보기')!.trigger('click')
     expect(box(w, '저장 7').element.checked).toBe(false)
     await button(w, '전체 선택')!.trigger('click')

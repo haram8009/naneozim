@@ -139,6 +139,17 @@ function submit() {
       picker.notices ? '추가 결과' : '내 짐은 무엇을 챙길까요?'
     }}</SheetTitle>
     <div class="min-h-0 overflow-y-auto" :inert="busy || checking || picker.locked">
+      <RouterLink
+        v-for="warning in picker.warnings"
+        :key="warning.text"
+        class="flex min-h-11 items-center text-14 font-bold text-brand underline"
+        :to="
+          warning.itemId
+            ? { name: 'my-item-edit', params: { tripId: picker.tripId, itemId: warning.itemId } }
+            : { name: 'my-items', params: { tripId: picker.tripId } }
+        "
+        >{{ warning.text }}</RouterLink
+      >
       <p v-for="note in picker.notices" :key="note" class="py-2 text-14 text-ink-2">{{ note }}</p>
       <details
         v-for="g in sections"
@@ -158,7 +169,9 @@ function submit() {
             {{ g.clear ? '전체 해제' : '전체 선택' }}
           </button>
           <template v-if="g.source === 'FAVORITE' && !picker.notices">
-            <button class="min-h-11" @click="all = !all">{{ all ? '접기' : '전체보기' }}</button>
+            <button class="min-h-11 min-w-11" @click="all = !all">
+              {{ all ? '접기' : '전체보기' }}
+            </button>
             <RouterLink
               v-if="all"
               class="flex min-h-11 items-center"
@@ -216,20 +229,27 @@ function submit() {
       </details>
     </div>
     <p v-if="favorites.length > 50" role="alert">자주 챙기는 짐은 50개까지 선택할 수 있어요.</p>
-    <p v-if="!picker.notices" class="pt-2 text-14 text-ink-2">총 {{ chosen.length }}종을 담아요.</p>
+    <p v-if="!rows.length && !picker.notices" class="py-3 text-ink-2">
+      지금 고를 수 있는 짐이 없어요.
+    </p>
+    <p v-else-if="!picker.notices" class="pt-2 text-14 text-ink-2">
+      총 {{ chosen.length }}종을 담아요.
+    </p>
     <SheetFooter class="gap-2 pt-3">
-      <Button v-if="picker.notices" class="flex-1" :disabled="busy" @click="emit('close')"
+      <Button
+        v-if="picker.notices || !rows.length"
+        class="flex-1"
+        :disabled="busy"
+        @click="emit('close')"
         >닫기</Button
       >
       <Button v-if="picker.refresh" class="flex-1" :disabled="busy" @click="picker.refresh()"
         >다시 불러오기</Button
       >
       <Button
-        v-else-if="!picker.notices || rows.length"
+        v-else-if="rows.length"
         class="flex-1"
-        :disabled="
-          busy || checking || favorites.length > 50 || (!!picker.notices && !favorites.length)
-        "
+        :disabled="busy || checking || favorites.length > 50 || !chosen.length"
         @click="submit"
         >{{
           picker.locked ? '다시 시도' : picker.notices ? '선택한 짐 추가' : '선택한 짐으로 설정'
