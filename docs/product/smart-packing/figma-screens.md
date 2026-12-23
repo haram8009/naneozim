@@ -78,11 +78,11 @@ Screens · 작업 중 · 스마트 짐 관리 74개 프레임 · [확정]
 | [확정] F03 · 05 | [검증 완료 · 무게 수정](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1453-8293) |
 | [확정] F03 · 06 | [분석 실패 · 재시도](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1453-8340) |
 | [확정] F03 · 07 | [액체류](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1453-8386) |
-| [확정] F03 · 08 | [스프레이](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1453-8459) |
+| [확정] F03 · 08 | [스프레이](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1453-8459) · 앱은 액체류 시트에서 함께 받음 |
 | [확정] F03 · 09 | [날붙이](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1453-25795) |
-| [확정] F03 · 10 | [인화성 물품](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1453-8609) |
-| [확정] F03 · 11 | [의약품](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1453-8682) |
-| [확정] F03 · 12 | [주류 · 복수 조건](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1453-8755) |
+| [확정] F03 · 10 | [인화성 물품](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1453-8609) · 앱에서는 만들지 않음(S25) |
+| [확정] F03 · 11 | [의약품](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1453-8682) · 앱에서는 만들지 않음(S25) |
+| [확정] F03 · 12 | [주류 · 복수 조건](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1453-8755) · 앱은 여러 단계 이동만 따름 |
 | [확정] F03 · 13 | [상세 식별](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1453-8832) |
 | [확정] F03 · 14 | [반입 금지](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1471-49601) |
 | [확정] F03 · 15 | [위치 변경](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1453-8971) |
@@ -102,7 +102,7 @@ Screens · 작업 중 · 스마트 짐 관리 74개 프레임 · [확정]
 | [확정] P0 · 06 | [미확인 저장 완료](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1471-54133) |
 | [확정] P0 · 07 | [목록 확정 해제 예고](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1471-54165) |
 | [확정] P1 · 08 | [복수 물품 매칭](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1471-54278) |
-| [확정] P1 · 09 | [용량 구간 및 모름](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1471-54410) |
+| [확정] P1 · 09 | [용량 구간 및 모름](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1471-54410) · 앱에서는 만들지 않음(S25) |
 | [확정] P1 · 10 | [미해결 항목 정리](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1471-54529) |
 | [확정] P1 · 11 | [무게 미입력 현황](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1471-54568) |
 | [확정] P1 · 12 | [반입 규정 상세](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1471-54605) |
@@ -135,5 +135,5 @@ Screens · 작업 중 · 스마트 짐 관리 74개 프레임 · [확정]
 - 물품명과 사진은 첫 전송 안내 및 설정을 분리한다. 분석 중 취소하거나 한도 초과 시 직접 입력한다. 분석 실패 시 재시도 또는 미확인 저장이 가능하다.
 - 개별 무게와 항목 합계는 g, 가방 합계는 kg으로 표시한다. 미입력 건수를 표시하고 개별 입력으로 연결한다.
 - 위치 미정·무게 미입력·추가 조건 누락은 저장 가능하다. 전면 금지는 등록을 막는다. 잘못된 위치·수량 초과 등 차단 사유는 목록 확정 전에 해소해야 한다.
-- 배터리 정보는 mAh와 전압, Wh, 구간 선택으로 입력한다. ‘잘 모르겠어요’는 미해결로 남기고 확정 전 확인에서 다시 연다.
+- 배터리 정보는 mAh와 전압 또는 Wh로 입력한다. ‘잘 모르겠어요’는 미해결로 남기고 확정 전 확인에서 다시 연다.
 - 규정 상세에서 노선·검사 범위·필요 정보·출처·확인 기준일을 확인한다. 미확인 저장을 반입 허용으로 표시하지 않는다.
