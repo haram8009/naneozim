@@ -116,3 +116,18 @@ export function monthTitle(month: string): string {
 
 /** 달력 머리의 요일 글자. */
 export const WEEKDAY_LETTERS = [...WEEKDAYS]
+
+/** 서울 기준 '2026년 12월 24일 오후 12:05'. 브라우저마다 '오후'를 'PM'으로 쓰기도 해서 직접 만든다. */
+export function seoulDateTime(now = new Date()): string {
+  const [date, time] = new Intl.DateTimeFormat('sv-SE', {
+    timeZone: 'Asia/Seoul',
+    dateStyle: 'short',
+    timeStyle: 'short',
+  })
+    .format(now)
+    .split(' ')
+  const [year, month, day] = date!.split('-').map(Number)
+  const [hour, minute] = time!.split(':')
+  const h = Number(hour)
+  return `${year}년 ${month}월 ${day}일 ${h < 12 ? '오전' : '오후'} ${h % 12 || 12}:${minute}`
+}

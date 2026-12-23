@@ -38,3 +38,19 @@ export const 잠김: StoryObj<typeof meta> = {
       </Segment>`,
   }),
 }
+
+/** 자주 챙기는 짐의 기본 보관 위치(1453:9669). 네 칸이 360px에서 한 줄이고 '미정'은 null이다 */
+export const 네칸: StoryObj<typeof meta> = {
+  args: { legend: '기본 보관 위치', modelValue: null },
+  render: (args) => ({
+    components: { Segment, SegmentOption },
+    setup: () => ({ args, value: ref(args.modelValue) }),
+    template: `
+      <Segment v-model="value" :legend="args.legend">
+        <SegmentOption :value="null">미정</SegmentOption>
+        <SegmentOption value="CABIN">기내</SegmentOption>
+        <SegmentOption value="CHECKED">위탁</SegmentOption>
+        <SegmentOption value="ON_BODY">몸에 지님</SegmentOption>
+      </Segment>`,
+  }),
+}
