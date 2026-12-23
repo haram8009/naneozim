@@ -3,9 +3,13 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia } from 'pinia'
 import { createWebHistory } from 'vue-router'
 import { http, HttpResponse } from 'msw'
+import type { components } from '@/api/schema'
 import App from '@/App.vue'
 import { server } from '@/mocks/server'
 import { createAppRouter } from '@/router'
+
+type FeedbackBody = components['schemas']['CreateFeedbackRequest']
+type FeedbackResponse = components['schemas']['FeedbackResponse']
 
 const HOME = '/trips/tokyoTrip_42'
 const MY_INFO = `${HOME}/my-info`
@@ -87,9 +91,9 @@ describe('서비스 안내 (#496, Figma 1471:57900)', () => {
   it('의견을 보내면 서비스 안내로 돌아와 알리고 누른 줄로 포커스가 온다', async () => {
     const screens: unknown[] = []
     server.use(
-      http.post<never, { screen: string }>('*/api/feedback', async ({ request }) => {
+      http.post<never, FeedbackBody>('*/api/feedback', async ({ request }) => {
         screens.push((await request.json()).screen)
-        return HttpResponse.json({ id: 1 }, { status: 201 })
+        return HttpResponse.json({ id: 1 } satisfies FeedbackResponse, { status: 201 })
       }),
     )
     const w = await open()
