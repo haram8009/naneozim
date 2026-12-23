@@ -346,6 +346,17 @@ class InitialFavoritesApiTest {
     assertThat(items()).isZero();
   }
 
+  @Test
+  void 처음_짐을_고를_때도_확인해서_보낸_조건만_쓴다() throws Exception {
+    flies();
+    long id = favorite(mine, "보조배터리", ",\"location\":\"CABIN\",\"conditions\":{\"batteryWh\":200}");
+    choose(mine, favorites(row("a", id, ""), row("b", id, ",\"conditions\":{\"batteryWh\":200}")))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.rows[0].result").value("CREATED"))
+        .andExpect(jsonPath("$.rows[0].findings[0]").value("CONDITION_REQUIRED"))
+        .andExpect(jsonPath("$.rows[1].code").value("CARRIAGE_PROHIBITED"));
+  }
+
   private static String row(String clientRowId, long favoriteId, String more) {
     return "{\"clientRowId\":\"%s\",\"favoriteId\":%d".formatted(clientRowId, favoriteId)
         + more
