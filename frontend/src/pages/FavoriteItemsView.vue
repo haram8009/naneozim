@@ -13,7 +13,7 @@ import ItemForm from '@/components/organisms/item-form/ItemForm.vue'
 import { usePolling } from '@/composables/usePolling'
 import { useTripErrorHandler } from '@/composables/useTripErrorHandler'
 import { useToastStore } from '@/stores/useToastStore'
-import { formatItemWeight, gramsFromKgInput, kgInput, LOCATION_LABELS } from '@/utils/format'
+import { formatG, gInput, gramsFromInput, LOCATION_LABELS } from '@/utils/format'
 import { emptyItemForm, isValidItemForm } from '@/utils/itemForm'
 
 type Favorite = components['schemas']['FavoriteItemResponse']
@@ -66,13 +66,15 @@ usePolling(load)
 
 function description(item: Favorite) {
   const location = item.location && LOCATION_LABELS[item.location]
-  return [item.quantity + '개', formatItemWeight(item), location].filter(Boolean).join(' · ')
+  const weight =
+    item.weightG !== null && (item.weightEstimated ? '예상 ' : '') + formatG(item.weightG)
+  return [item.quantity + '개', weight, location].filter(Boolean).join(' · ')
 }
 function fill(item?: Favorite) {
   original.value = item
   const { name, quantity, location } = item ?? emptyItemForm()
-  const weightKg = kgInput(item?.weightG ?? null)
-  form.value = { ...emptyItemForm(), name, quantity, location, weightKg }
+  const weightText = gInput(item?.weightG ?? null)
+  form.value = { ...emptyItemForm(), name, quantity, location, weightText }
 }
 function open(event: MouseEvent, item?: Favorite) {
   fitPanel()
@@ -93,7 +95,7 @@ function replace(item: Favorite) {
   else rows[index] = item
   failed.value = false
 }
-const grams = computed(() => gramsFromKgInput(form.value.weightKg))
+const grams = computed(() => gramsFromInput(form.value.weightText))
 const valid = computed(
   () => isValidItemForm(form.value) && (original.value?.weightG == null || grams.value !== null),
 )
@@ -177,7 +179,7 @@ async function save() {
     <main class="px-5 pb-safe-6">
       <Button v-if="failed" variant="secondary" class="w-full" @click="load">다시 불러오기</Button>
       <p v-else-if="!items?.length" role="status" class="py-12 text-center text-16 text-muted">
-        {{ items ? '아직 저장한 짐이 없어요.' : '불러오는 중이에요.' }}
+        {{ items ? '저장한 짐이 없어요' : '불러오는 중이에요.' }}
       </p>
       <ul>
         <li
@@ -208,7 +210,7 @@ async function save() {
     @close="!sending && close()"
   >
     <SheetTitle ref="title" tabindex="-1">{{
-      original ? '기본 정보 수정' : '직접 저장'
+      original ? '기본 정보 수정' : '자주 챙기는 짐 추가'
     }}</SheetTitle>
     <fieldset class="min-h-0 min-w-0 overflow-y-auto py-5" :disabled="sending">
       <ItemForm
@@ -225,7 +227,7 @@ async function save() {
     </fieldset>
     <div class="flex gap-2">
       <Button variant="secondary" class="flex-1" :disabled="sending" @click="close">취소</Button>
-      <Button type="submit" class="flex-1" :disabled="!valid || sending">저장</Button>
+      <Button type="submit" class="flex-1" :disabled="!valid || sending">저장하기</Button>
     </div>
   </Sheet>
 </template>

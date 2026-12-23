@@ -4,8 +4,6 @@
 
 ## 제품
 
-- [ ] [#452](https://github.com/haram8009/naneozim/issues/452) 자주 챙기는 짐의 삭제·직접 재저장을 언제 열지 정한다. [저장 목록 관리 명세](../product/smart-packing/spec.md#자주-챙기는-짐)는 삭제 시 자동 추천 제외, 직접 재저장 시 제외 해제를 요구한다. [#553](https://github.com/haram8009/naneozim/pull/553)은 삭제 후 다시 추천될 수 있다. [#451](https://github.com/haram8009/naneozim/issues/451)에서 이 동작을 보장할 시점과 추천 제외 조회·해제, 초기 선택 확장, 여행 일괄 추가의 요청·실패 응답 계약을 확인한다.
-
 - [ ] 카카오톡으로 정산을 공유할지, 공유한다면 어떤 방식인지 (S14, 1차 이후)
 
 - [ ] 토스와 카카오의 선택적 연결 시 본인 확인·중복 멤버·연결 해제 처리 기준 ([전체 사용자 흐름](../design/full-user-flows.md), 12/18 이후)

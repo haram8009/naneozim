@@ -89,7 +89,7 @@ describe('자주 챙기는 짐 (#452)', () => {
     vi.stubGlobal('visualViewport', screen)
     try {
       const w = await open(path)
-      await vi.waitFor(() => expect(w.text()).toContain('아직 저장한 짐'))
+      await vi.waitFor(() => expect(w.text()).toContain('저장한 짐이 없어요'))
       await w.get('[aria-label="짐 추가"]').trigger('click')
       screen.dispatchEvent(new Event('resize'))
       await flushPromises()
@@ -127,7 +127,7 @@ describe('자주 챙기는 짐 (#452)', () => {
     expect(w.get('li').text()).toContain('2개')
   })
 
-  it('비어 있을 때 직접 저장하면 kg을 g으로 보내고 두 번 누르더라도 한 번만 요청한다', async () => {
+  it('비어 있을 때 직접 저장하면 무게를 g으로 보내고 두 번 누르더라도 한 번만 요청한다', async () => {
     const requests: unknown[] = []
     server.use(
       http.get(url, () => HttpResponse.json({ items: [] })),
@@ -137,10 +137,10 @@ describe('자주 챙기는 짐 (#452)', () => {
       }),
     )
     const w = await open(path)
-    await vi.waitFor(() => expect(w.text()).toContain('아직 저장한 짐이 없어요'))
+    await vi.waitFor(() => expect(w.text()).toContain('저장한 짐이 없어요'))
     await w.get('[aria-label="짐 추가"]').trigger('click')
     await w.get('input').setValue(' 우산 ')
-    await w.get('[inputmode="decimal"]').setValue('0.2')
+    await w.get('[inputmode="numeric"]').setValue('200')
     await Promise.all([w.get('form').trigger('submit'), w.get('form').trigger('submit')])
     await vi.waitFor(() => expect(w.text()).toContain('우산'))
     expect(requests).toEqual([
@@ -164,7 +164,7 @@ describe('자주 챙기는 짐 (#452)', () => {
       }),
     )
     const w = await open(path)
-    await vi.waitFor(() => expect(w.text()).toContain('예상 0.2 kg'))
+    await vi.waitFor(() => expect(w.text()).toContain('예상 200 g'))
     await w.get('[aria-label="우산 수정"]').trigger('click')
     await w.get('input').setValue('양산')
     await w.get('form').trigger('submit')
