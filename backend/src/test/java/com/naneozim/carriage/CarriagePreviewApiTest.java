@@ -5,11 +5,13 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
 import com.naneozim.support.IntegrationTest;
+import com.naneozim.support.OpenApiContract;
 import com.naneozim.support.Sessions;
 import com.naneozim.support.TripFixtures;
 import jakarta.servlet.http.Cookie;
@@ -20,8 +22,10 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.ResultMatcher;
 
 // 반입 검사 미리보기 (api.md 수하물·확정·반입 검사 carriage-preview, S10, SP3). 모든 응답은 계약 검사가 openapi.yaml과 대조한다
 @IntegrationTest
@@ -140,6 +144,38 @@ class CarriagePreviewApiTest {
                 .param("quantity", "많이"))
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+  }
+
+  @Test
+  @DisplayName("명세의 200 예시는 아직 주지 않는 reasons를 빼면 실제 응답과 같다")
+  void 정상_응답은_명세의_예시와_같다() throws Exception {
+    preview("보조배터리", 3, null).andExpect(sameAsExampleWithoutReasons("quantityExceeded"));
+    preview("샴푸", 1, null).andExpect(sameAsExampleWithoutReasons("conditionRequired"));
+    preview("요가매트", 1, null).andExpect(sameAsExampleWithoutReasons("unmatched"));
+  }
+
+  private static ResultMatcher sameAsExampleWithoutReasons(String name) {
+    String expected =
+        JsonPath.parse(example(200, name)).delete("$.carriage.*.reasons").jsonString();
+    return content().json(expected, JsonCompareMode.STRICT);
+  }
+
+  @Test
+  void 오류_응답은_명세의_예시와_같다() throws Exception {
+    mvc.perform(
+            get("/trips/{t}/me/carriage-preview", publicId(trip)).cookie(haram).param("name", " "))
+        .andExpect(content().json(example(400, "invalidInput"), JsonCompareMode.STRICT));
+    mvc.perform(get("/trips/{t}/me/carriage-preview", publicId(trip)).param("name", "칼"))
+        .andExpect(content().json(example(401, "unauthenticated"), JsonCompareMode.STRICT));
+    mvc.perform(
+            get("/trips/{t}/me/carriage-preview", publicId(new TripFixtures(jdbc).trip()))
+                .cookie(haram)
+                .param("name", "칼"))
+        .andExpect(content().json(example(404, "tripNotFound"), JsonCompareMode.STRICT));
+  }
+
+  private static String example(int status, String name) {
+    return OpenApiContract.example("GET", "/trips/{tripId}/me/carriage-preview", status, name);
   }
 
   private long create(String name, int quantity, String location) throws Exception {

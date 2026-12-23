@@ -7,13 +7,20 @@ import com.atlassian.oai.validator.report.MessageResolver;
 import com.atlassian.oai.validator.report.ValidationReport;
 import com.atlassian.oai.validator.schema.SchemaValidator;
 import com.naneozim.common.security.InternalPort;
+import io.swagger.v3.core.util.Json;
 import io.swagger.v3.oas.models.OpenAPI;
+import io.swagger.v3.oas.models.PathItem;
+import io.swagger.v3.oas.models.examples.Example;
+import io.swagger.v3.oas.models.media.MediaType;
 import io.swagger.v3.oas.models.media.Schema;
+import io.swagger.v3.oas.models.responses.ApiResponse;
 import io.swagger.v3.parser.OpenAPIV3Parser;
 import io.swagger.v3.parser.core.models.ParseOptions;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -75,6 +82,78 @@ public final class OpenApiContract implements ResultMatcher {
   /** 읽어 둔 명세. operation 목록 대조({@link OperationCoverage})도 같은 것을 쓴다. */
   static OpenAPI spec() {
     return API;
+  }
+
+  /** 명세에 적은 응답 예시 하나(JSON). 실제 응답이 예시와 같은지 볼 때 쓴다. */
+  public static String example(String method, String path, int status, String name) {
+    Example example =
+        API
+            .getPaths()
+            .get(path)
+            .readOperationsMap()
+            .get(PathItem.HttpMethod.valueOf(method))
+            .getResponses()
+            .get(String.valueOf(status))
+            .getContent()
+            .values()
+            .stream()
+            .map(MediaType::getExamples)
+            .filter(Objects::nonNull)
+            .map(examples -> examples.get(name))
+            .filter(Objects::nonNull)
+            .findFirst()
+            .orElseThrow(
+                () ->
+                    new AssertionError(
+                        "명세에 예시가 없다: %s %s %d %s".formatted(method, path, status, name)));
+    return Json.pretty(example.getValue());
+  }
+
+  /** 스키마와 맞지 않는 응답 예시. */
+  static List<String> exampleProblems() {
+    List<String> problems = new ArrayList<>();
+    API.getPaths()
+        .forEach(
+            (path, item) ->
+                item.readOperationsMap()
+                    .forEach(
+                        (method, op) ->
+                            op.getResponses()
+                                .forEach(
+                                    (status, response) ->
+                                        exampleProblems(response)
+                                            .forEach(
+                                                p ->
+                                                    problems.add(
+                                                        "%s %s %s %s"
+                                                            .formatted(
+                                                                method, path, status, p))))));
+    return problems;
+  }
+
+  private static List<String> exampleProblems(ApiResponse response) {
+    List<String> problems = new ArrayList<>();
+    if (response.getContent() == null) {
+      return problems;
+    }
+    for (MediaType media : response.getContent().values()) {
+      if (media.getExamples() == null) {
+        continue;
+      }
+      media
+          .getExamples()
+          .forEach(
+              (name, example) -> {
+                List<ValidationReport.Message> errors =
+                    errors(
+                        SCHEMAS.validate(
+                            Json.pretty(example.getValue()), media.getSchema(), "response.body"));
+                if (!errors.isEmpty()) {
+                  problems.add(name + ": " + describe(errors));
+                }
+              });
+    }
+    return problems;
   }
 
   @Override
