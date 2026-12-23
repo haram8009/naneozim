@@ -112,7 +112,7 @@ public record ScanConfirmation(
             db.queryForObject(
                 """
  select exists(select from item where owner_member_id=? and (catalog_item_id=? or
- lower(regexp_replace(normalize(name),'[[:space:]]+','','g'))=lower(regexp_replace(normalize(cast(? as text)),'[[:space:]]+','','g'))))
+ packing_name(name)=packing_name(?)))
  """,
                 Boolean.class,
                 me,
