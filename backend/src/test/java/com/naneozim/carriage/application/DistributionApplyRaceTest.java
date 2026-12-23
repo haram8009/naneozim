@@ -315,10 +315,7 @@ class DistributionApplyRaceTest {
   void 반입_검토_취소_전에_커밋한_배정만_남는다(boolean applyFirst) throws Exception {
     long catalog =
         jdbc.queryForObject(
-            """
-            insert into catalog_item (name, default_weight_g, purpose_tag)
-            values (?, 100, '테스트') returning id
-            """,
+            "insert into catalog_item(name,default_weight_g) values (?,100) returning id",
             Long.class,
             "검토품" + trip);
     try {

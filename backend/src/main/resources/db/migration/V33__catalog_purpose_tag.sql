@@ -55,3 +55,6 @@ END;
 -- 위에서 빠진 품목이 있으면 NULL이 남아 마이그레이션이 실패한다.
 ALTER TABLE catalog_item ALTER COLUMN purpose_tag SET NOT NULL;
 ALTER TABLE catalog_item ADD CONSTRAINT catalog_item_purpose_tag_ck CHECK (purpose_tag ~ '\S');
+
+-- 직전 버전은 품목을 추가할 때 용도 열을 생략한다. 기존 품목의 누락을 먼저 검사한 뒤 기본값을 둔다.
+ALTER TABLE catalog_item ALTER COLUMN purpose_tag SET DEFAULT '미분류';

@@ -11,6 +11,7 @@ import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.annotation.Transactional;
 
 // 품목 맞추기와 기준 데이터(data-model 기준 데이터, log 12/10 품목 이름 정규화)
 @IntegrationTest
@@ -24,7 +25,22 @@ class CatalogTest {
     List<String> tags = jdbc.queryForList("select purpose_tag from catalog_item", String.class);
 
     assertThat(tags).hasSize(105).allSatisfy(tag -> assertThat(tag).isNotBlank());
+    assertThat(tags).doesNotContain("미분류");
     assertThat(tags.stream().distinct()).hasSize(47);
+  }
+
+  @Test
+  @Transactional
+  void 이전_버전이_용도_태그를_생략하면_미분류로_저장한다() {
+    String tag =
+        jdbc.queryForObject(
+            """
+            insert into catalog_item (name, default_weight_g)
+            values ('이전 버전 테스트 품목', 10) returning purpose_tag
+            """,
+            String.class);
+
+    assertThat(tag).isEqualTo("미분류");
   }
 
   @Test
