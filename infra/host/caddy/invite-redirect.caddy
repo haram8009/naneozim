@@ -1,0 +1,10 @@
+# 이전 호스트의 사이트 블록 안에서만 import한다. 인자는 새 HTTPS 원점(경로·끝 슬래시 없음).
+@legacyInvite {
+	method GET HEAD
+	path_regexp invite ^/invites/([A-Za-z0-9_-]{43})/?$
+}
+handle @legacyInvite {
+	header Referrer-Policy no-referrer
+	header Cache-Control no-store
+	redir {args[0]}/invites/{re.invite.1} 302
+}
