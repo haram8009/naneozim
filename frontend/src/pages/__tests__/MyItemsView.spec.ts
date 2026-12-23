@@ -160,11 +160,11 @@ describe('내 짐 · 종류별', () => {
 })
 
 describe('내 짐 · 맨 위 요약', () => {
-  it('챙긴 짐 수와 퍼센트(소수점 버림), 확정 전 칩을 보여 준다', async () => {
+  it('챙긴 개수와 확정 상태를 보이고 퍼센트는 진행 막대로 전달한다', async () => {
     const { wrapper } = await open()
     const summary = region(wrapper, '챙긴 짐')
-    expect(summary.text()).toContain('챙긴 짐 · 55%')
-    expect(summary.text()).toContain('5 / 9')
+    expect(summary.text()).toContain('9개 중 5개 챙김')
+    expect(summary.text()).not.toContain('%')
     expect(summary.text()).toContain('확정 전')
     expect(summary.get('[role="progressbar"]').attributes('aria-valuenow')).toBe('55')
   })
@@ -179,13 +179,13 @@ describe('내 짐 · 맨 위 요약', () => {
     expect(text).not.toContain('확정 전')
   })
 
-  it('짐이 없으면 0 / 0만 보이고 퍼센트는 없다', async () => {
+  it('짐이 없으면 빈 목록임을 안내한다', async () => {
     const body: MyItemsResponse = mockMyItems()
     body.items = []
     myItemsAre(body)
     const { wrapper } = await open()
     const text = region(wrapper, '챙긴 짐').text()
-    expect(text).toContain('0 / 0')
+    expect(text).toContain('아직 짐이 없어요')
     expect(text).not.toContain('%')
   })
 })

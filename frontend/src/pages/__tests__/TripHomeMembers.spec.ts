@@ -38,7 +38,7 @@ describe('여행방 홈 · 멤버별 준비', () => {
     expect(section.text()).toContain('확정함')
   })
 
-  it('가방이 남은 정도를 계산할 수 없는 멤버의 카드에만 가방 막대가 없다', async () => {
+  it('가방이 남은 정도를 계산할 수 없는 멤버의 카드에만 가방 여유가 없다', async () => {
     const home = mockTripHome('tokyoTrip_42')
     home.members[3]!.bagRemainingPercent = null
     server.use(http.get('*/api/trips/:tripId', () => HttpResponse.json(home)))

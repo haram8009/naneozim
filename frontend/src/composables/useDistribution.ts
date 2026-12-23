@@ -22,6 +22,19 @@ export function useDistribution(home: Ref<TripHome | null>, reload: () => Promis
   const handle = useTripErrorHandler()
   const title = ref('')
   const status = ref<Status>()
+  const applying = computed(() => status.value === 'applying')
+  const showProgress = ref(false)
+  watch(applying, (busy, _, onCleanup) => {
+    if (!busy) return
+    const delay = window.setTimeout(() => (showProgress.value = true), 150)
+    onCleanup(() => {
+      window.clearTimeout(delay)
+      showProgress.value = false
+    })
+  })
+  const visibleStatus = computed(() =>
+    applying.value && !showProgress.value ? undefined : status.value,
+  )
   const preview = ref<Preview>()
   const retry = ref(false)
   const loading = '무게 한도에 맞춰 계산하고 있어요'
@@ -120,6 +133,7 @@ export function useDistribution(home: Ref<TripHome | null>, reload: () => Promis
     clearTimeout(timer)
     const request = sequence
     const path = { tripId: home.value.trip.id }
+    let applied = false
     status.value = 'applying'
     try {
       const params = { path, header: { 'Idempotency-Key': key } }
@@ -128,7 +142,7 @@ export function useDistribution(home: Ref<TripHome | null>, reload: () => Promis
       const receipt = await call(api.POST('/trips/{tripId}/distribution/apply', { params, body }))
       if (current()) recordApplication(path.tripId, receipt.previewId, receipt.appliedItemIds)
       if (request !== sequence) return
-      preview.value = undefined
+      applied = true
       void reload()
       const me = await call(api.GET('/trips/{tripId}/me/items', { params: { path } }))
       if (request !== sequence) return
@@ -138,7 +152,7 @@ export function useDistribution(home: Ref<TripHome | null>, reload: () => Promis
       else reset('내 짐에서 목록을 다시 확정해 주세요')
     } catch (e) {
       if (request !== sequence) return
-      if (!preview.value) reset('적용했어요. 내 짐에서 확인해 주세요')
+      if (applied) reset('적용했어요. 내 짐에서 확인해 주세요')
       else if (e instanceof ApiError && e.code === 'DISTRIBUTION_EXPIRED') reset('', 'expired')
       else if (e instanceof ApiError && e.code === 'INTERNAL_ERROR') {
         status.value = undefined
@@ -151,5 +165,18 @@ export function useDistribution(home: Ref<TripHome | null>, reload: () => Promis
       handle(e)
     }
   }
-  return { title, status, preview, reasons, member, item, canRetry, calculate, apply, retry, reset }
+  return {
+    title,
+    status: visibleStatus,
+    applying,
+    preview,
+    reasons,
+    member,
+    item,
+    canRetry,
+    calculate,
+    apply,
+    retry,
+    reset,
+  }
 }

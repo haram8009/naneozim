@@ -144,12 +144,57 @@ const {
 const reviewTitle = useTemplateRef<InstanceType<typeof SheetTitle>>('review-title')
 const directButton = useTemplateRef<InstanceType<typeof Button>>('direct-button')
 const flow = useDistribution(home, reload)
-const { title, status, preview, reasons, member, item, canRetry, calculate, apply, retry } = flow
-const change = (a: number, b: number) => formatKg(a) + ' → ' + formatKg(b)
+const {
+  title,
+  status,
+  applying,
+  preview,
+  reasons,
+  member,
+  item,
+  canRetry,
+  calculate,
+  apply,
+  retry,
+} = flow
+// 같은 멤버의 같은 가방에 여러 짐이 들어가도 가방 무게 차이는 한 번만 보인다.
+const assignmentRows = computed(() => {
+  const groups = new Map<
+    string,
+    { name: string; location: string; items: string[]; delta?: number }
+  >()
+  const plan = preview.value
+  if (!plan) return []
+  for (const { memberId, location, itemId } of plan.assignments) {
+    const key = memberId + '-' + location
+    const group = groups.get(key)
+    if (group) {
+      group.items.push(item(itemId))
+      continue
+    }
+    const total = plan.totals.find((t) => t.memberId === memberId)
+    const field = location === 'CABIN' ? 'cabinTotalG' : 'checkedTotalG'
+    let delta
+    if (!location && total) delta = total.afterG - total.beforeG
+    else if (total?.bagBefore && total.bagAfter)
+      delta = total.bagAfter[field] - total.bagBefore[field]
+    groups.set(key, {
+      name: member(memberId),
+      location: location ? LOCATION_LABELS[location] : '',
+      items: [item(itemId)],
+      delta,
+    })
+  }
+  return [...groups]
+})
+// 50g 미만의 증가나 초과도 0 kg으로 반올림하지 않는다.
+const weight = (g: number) => (g % 100 === 0 ? formatKg(g) : g / 1000 + ' kg')
+const change = (a: number, b: number) => (a === b ? weight(b) : weight(a) + ' → ' + weight(b))
 const distributionTitle = useTemplateRef<InstanceType<typeof SheetTitle>>('distributionTitle')
 const distribute = useTemplateRef<InstanceType<typeof Button>>('distribute')
 watch(title, () => distributionTitle.value?.$el.focus(), { flush: 'post' })
 function closeDistribution() {
+  if (applying.value) return
   flow.reset()
   void nextTick(() => distribute.value?.focus())
 }
@@ -348,45 +393,82 @@ async function assign(memberId: number | null) {
     @close="closeDistribution"
     @action="distributionAction"
   />
-  <Sheet v-else-if="title" @close="closeDistribution">
+  <Sheet v-else-if="title" :aria-busy="applying" @close="closeDistribution">
     <div class="min-h-0 space-y-3 overflow-y-auto break-words">
       <SheetTitle ref="distributionTitle" tabindex="-1" class="outline-none">{{
         title
       }}</SheetTitle>
-      <p>이미 정한 담당자는 그대로 두고 미정인 짐만 나눠요.</p>
+      <p class="text-14 break-keep text-muted">담당자가 없는 짐만 나눠요.</p>
       <p v-for="reason in reasons" :key="reason">{{ reason }}</p>
       <template v-if="preview">
-        <p v-for="a in preview.assignments" :key="a.itemId">
-          {{ item(a.itemId) }} → {{ member(a.memberId) }}
-          {{ a.location ? LOCATION_LABELS[a.location] : '' }}
-        </p>
-        <section v-for="t in preview.totals" :key="t.memberId" class="rounded-lg bg-brand-soft p-3">
-          <strong>{{ member(t.memberId) }}</strong>
-          <template v-if="t.bagBefore && t.bagAfter">
-            <p v-for="kind in ['cabin', 'checked'] as const" :key="kind">
-              {{ kind === 'cabin' ? '기내' : '위탁' }}
-              {{ change(t.bagBefore[`${kind}TotalG`], t.bagAfter[`${kind}TotalG`]) }}
-              <span v-if="t.bagAfter[`${kind}OverG`]" class="block text-danger"
-                >초과 {{ change(t.bagBefore[`${kind}OverG`], t.bagAfter[`${kind}OverG`]) }}</span
-              >
+        <ul v-if="assignmentRows.length" class="divide-y divide-line">
+          <li
+            v-for="[key, row] in assignmentRows"
+            :key="key"
+            class="flex items-center justify-between gap-3 py-3"
+          >
+            <div class="min-w-0">
+              <p class="font-bold">
+                {{ row.name
+                }}<span v-if="row.location" class="ml-2 text-14 font-medium text-muted">{{
+                  row.location
+                }}</span>
+              </p>
+              <p class="mt-1 text-14 text-ink-2">{{ row.items.join(', ') }}</p>
+            </div>
+            <span v-if="row.delta" class="shrink-0 font-bold text-brand tabular-nums"
+              >{{ row.delta > 0 ? '+' : '' }}{{ weight(row.delta) }}</span
+            >
+          </li>
+        </ul>
+        <template v-for="t in preview.totals" :key="t.memberId">
+          <template v-if="t.bagAfter">
+            <p v-if="t.bagAfter.cabinOverG" class="font-bold text-danger">
+              {{ member(t.memberId) }} · 기내 {{ weight(t.bagAfter.cabinOverG) }} 초과
+            </p>
+            <p v-if="t.bagAfter.checkedOverG" class="font-bold text-danger">
+              {{ member(t.memberId) }} · 위탁 {{ weight(t.bagAfter.checkedOverG) }} 초과
             </p>
           </template>
-          <p v-else>전체 {{ change(t.beforeG, t.afterG) }}</p>
-        </section>
-        <p v-if="preview.overG?.after" class="text-danger">
+        </template>
+        <p v-if="preview.overG?.after" class="text-14 break-keep text-danger">
           추가 요금이 생길 수 있어요. 항공사에 확인해 주세요.
         </p>
         <p v-for="x in preview.excluded" :key="x.itemId">{{ item(x.itemId) }} · 직접 정해 주세요</p>
-        <p v-for="warning in preview.myWarnings" :key="warning">{{ warning }}</p>
+        <p v-for="warning in preview.myWarnings" :key="warning" class="text-warn">{{ warning }}</p>
+        <details v-if="preview.totals.length" class="border-t border-line">
+          <summary class="cursor-pointer py-3 text-14 font-bold">멤버별 전체 무게</summary>
+          <div
+            v-for="t in preview.totals"
+            :key="t.memberId"
+            class="flex justify-between gap-3 py-2 text-14"
+          >
+            <strong>{{ member(t.memberId) }}</strong>
+            <div class="text-right tabular-nums">
+              <template v-if="t.bagBefore && t.bagAfter">
+                <p>기내 {{ change(t.bagBefore.cabinTotalG, t.bagAfter.cabinTotalG) }}</p>
+                <p v-if="t.bagBefore.cabinOverG || t.bagAfter.cabinOverG" class="text-danger">
+                  기내 초과 {{ change(t.bagBefore.cabinOverG, t.bagAfter.cabinOverG) }}
+                </p>
+                <p>위탁 {{ change(t.bagBefore.checkedTotalG, t.bagAfter.checkedTotalG) }}</p>
+                <p v-if="t.bagBefore.checkedOverG || t.bagAfter.checkedOverG" class="text-danger">
+                  위탁 초과 {{ change(t.bagBefore.checkedOverG, t.bagAfter.checkedOverG) }}
+                </p>
+              </template>
+              <p v-else>전체 {{ change(t.beforeG, t.afterG) }}</p>
+            </div>
+          </div>
+        </details>
       </template>
     </div>
     <SheetFooter class="mt-5">
-      <Button variant="secondary" class="flex-1" @click="closeDistribution">{{
+      <Button variant="secondary" class="flex-1" :disabled="applying" @click="closeDistribution">{{
         reasons.length ? '닫기' : canRetry ? '직접 정하기' : '취소'
       }}</Button>
       <Button
         v-if="preview?.status === 'OPTIMAL' && preview.previewId"
         class="flex-1"
+        :disabled="applying"
         @click="apply"
         >{{ retry ? '다시 적용' : '이대로 나누기' }}</Button
       >

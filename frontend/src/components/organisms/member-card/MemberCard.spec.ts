@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { mount, RouterLinkStub } from '@vue/test-utils'
 import type { components } from '@/api/schema'
+import ProgressBar from '@/components/atoms/progress-bar/ProgressBar.vue'
 import MemberCard from '@/components/organisms/member-card/MemberCard.vue'
 
 type HomeMember = components['schemas']['HomeMember']
@@ -51,12 +52,13 @@ describe('MemberCard', () => {
 
   it('NT59 가방이 남은 정도를 %로 보이고 kg은 보이지 않는다 / 넘었으면 0%', () => {
     const left = card({ bagRemainingPercent: 74 })
+    expect(left.findAllComponents(ProgressBar)).toHaveLength(1)
     expect(left.text()).toContain('가방 74% 남음')
     expect(left.text()).not.toContain('kg')
     expect(card({ bagRemainingPercent: 0 }).text()).toContain('가방 0% 남음')
   })
 
-  it('bagRemainingPercent가 null이면 가방 막대가 없다 (NT60·NT61·NT67의 화면 쪽, 계산은 서버)', () => {
+  it('bagRemainingPercent가 null이면 가방 여유를 숨긴다 (NT60·NT61·NT67의 화면 쪽, 계산은 서버)', () => {
     expect(card({ bagRemainingPercent: null }).text()).not.toContain('가방')
   })
 

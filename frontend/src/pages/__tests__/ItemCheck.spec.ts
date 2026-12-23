@@ -62,15 +62,15 @@ function countGets(url: string, first: unknown, next = first) {
 }
 
 describe('내 짐 체크', () => {
-  it('NT35 개인 짐을 체크하면 진행률이 바로 6 / 9 · 66%가 되고 checked만 보낸다', async () => {
+  it('NT35 개인 짐을 체크하면 챙긴 짐이 바로 6개가 되고 checked만 보낸다', async () => {
     const bodies = captureCheck()
     const w = await open('/trips/tokyoTrip_42/my-items')
     expect(box(w, '보조배터리 10000mAh').element.checked).toBe(false)
 
     await box(w, '보조배터리 10000mAh').setValue(true)
     expect(box(w, '보조배터리 10000mAh').element.checked).toBe(true)
-    expect(w.text()).toContain('챙긴 짐 · 66%')
-    expect(w.text()).toMatch(/6\s*\/ 9/)
+    expect(w.text()).toContain('9개 중 6개 챙김')
+    expect(w.get('[aria-label="챙긴 짐"]').attributes('aria-valuenow')).toBe('66')
     await flushPromises()
     expect(bodies).toEqual([{ checked: true }])
   })
@@ -112,7 +112,7 @@ describe('내 짐 체크', () => {
       expect(w.get('[role="status"]').text()).toBe('잠시 후 다시 시도해 주세요.'),
     )
     expect(box(w, '보조배터리 10000mAh').element.checked).toBe(false)
-    expect(w.text()).toContain('챙긴 짐 · 55%')
+    expect(w.text()).toContain('9개 중 5개 챙김')
   })
 
   it.each([
