@@ -220,6 +220,28 @@ class WithdrawRaceApiTest {
   }
 
   @Test
+  void 자주_챙기는_짐_추가가_탈퇴를_기다리면_짐을_만들지_않고_401이다() throws Exception {
+    long trip = scene.trip(minji, "민지");
+    long book = id(scene.addPersonal(minji, trip, "책"), "$.id");
+    long mug = id(scene.saveFavorite(minji), "$.rows[0].item.id");
+
+    List<MockHttpServletResponse> responses =
+        inOrder(
+            "select id from item where id = " + book + " for update",
+            List.of(
+                () -> scene.withdraw(minji),
+                () ->
+                    scene.send(
+                        minji,
+                        post("/trips/{t}/items/batch", publicId(trip)),
+                        "{\"rows\":[{\"clientRowId\":\"a\",\"favoriteId\":" + mug + "}]}")));
+
+    assertThat(responses.get(0).getStatus()).isEqualTo(204);
+    assertThat(responses.get(1).getStatus()).isEqualTo(401);
+    assertThat(scene.count("item where trip_id = ? and name = '합성 머그'", trip)).isZero();
+  }
+
+  @Test
   void 탈퇴하는_사람을_담당자로_공용_짐을_추가해도_교착하지_않는다() throws Exception {
     long trip = scene.trip(haram, "하람");
     long member = scene.join(minji, trip, "민지");
