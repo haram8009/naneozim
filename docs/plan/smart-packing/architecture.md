@@ -29,7 +29,7 @@ flowchart TD
 
 | 담당 | 요청 | 입력 → 결과 |
 |---|---|---|
-| S23 | GET, PATCH /me/ai-preferences | PATCH는 channel(TEXT 또는 PHOTO), enabled, noticeVersion 정수 → textEnabled, photoAcknowledged, noticeVersion {text, photo}. 미선택은 null, 거절은 false, 허용은 true. 사진 전송에는 건별 확인도 필요하다 |
+| S23 | GET, PATCH /me/ai-preferences | PATCH는 channel(TEXT 또는 PHOTO), enabled, noticeVersion 정수 → textEnabled, photoAcknowledged, noticeVersion {text, photo}, available {text, photo}. 서버에서 꺼 둔 항목은 available이 false이고 허용을 받지 않는다. 미선택은 null, 거절은 false, 허용은 true. 사진 전송에는 건별 확인도 필요하다 |
 | S24 | GET /catalog/items, POST T/item-analyses | 검색 q 또는 rows(clientRowId, name, quantity, excludeItemId?) → row별 status, catalogItem?, candidates, unitWeightG?, weightSource, availability, unavailableReason?(OpenAPI `AiUnavailableReason`). conditions[]는 S25에서 더한다. 여행이 없는 관리 화면은 사전 검색만 수행한다. 응답은 [사전 검색](../api.md#품목-사전-검색-s24)과 [자동 분석](../api.md#짐-자동-분석-s24) |
 | S25 | POST T/item-validations | 입력 행과 편집 대상 itemId? → findings[], allowedLocations, requiredFields, ruleVersion. 미리보기 결과는 저장 권한이 아니다 |
 | S25·26 | 기존 POST T/items, PATCH T/items/{itemId}, GET T/me/carriage-preview, POST T/me/confirmation 확장 | 이름·수량·위치·무게·조건·선택 품목·버전 → 저장 결과와 최신 판정. 확정에는 확인한 경고 및 버전을 보낸다 |
@@ -38,7 +38,7 @@ flowchart TD
 | S28 | GET /me/recommendation-exclusions, DELETE /me/recommendation-exclusions/{id} | 본인 제외 목록 조회·해제 |
 | S28 | 기존 GET, POST T/me/initial-items 확장 및 POST T/items/batch | 최초 선택과 후속 추가 분리. favoriteId와 수정값 → 검증 후 독립 행 저장 |
 | S29 | GET T/me/favorite-candidates, POST T/me/favorite-review | 지난 방 후보, 선택 행 또는 SKIP → 성공 시에만 완료. 조회 자체로 완료하지 않는다 |
-| S30 | POST T/items/recognize | multipart image 한 장 → analysisId, 행별 인식 이름·수량?, 불확실 여부, 후보 itemId·version. 파일 URL·다른 멤버 행은 반환하지 않는다 |
+| S30 | POST T/items/recognize | multipart image 한 장(JPEG·PNG, 5 MiB·1,200만 화소 이하)과 confirmed=true → analysisId(30분), unavailableReason, 행별 인식 이름·수량?, 불확실 여부, 후보 itemId·version. 파일 URL·다른 멤버 행은 반환하지 않는다 |
 | S31 | POST T/items/scan-confirm | requestId, analysisId, 검토 결과 rows → 행별 상태와 최신 확정 여부. 기존 POST T/items/{itemId}/check의 권한·버전 규칙을 재사용한다 |
 
 ~~~json
@@ -95,5 +95,5 @@ flowchart TD
 - 기존 수동 후보 요청은 유지 호환하고 S24에서 자동 분석을 분리한다. 텍스트·사진의 동의와 OFF 설정을 서버에서도 검사한다. 사진만 허용한 사용자의 인식 이름을 텍스트 모델에 추가 전송하지 않는다. 카메라에서 돌아오면 세션과 방 접근 권한을 재확인한다.
 - 운영에서 GMS 기본 주소가 남아 있으면 신규 외부 기능을 켜지 않는다. [기존 공지 절차](../privacy-beta.md)에 따라 업체·전송 항목·국외 처리·삭제 조건을 반영하고 7일 전 공지 이력을 확인한다. [OpenAI 데이터 처리 문서](https://developers.openai.com/api/docs/guides/your-data)에 따르면 기본 오남용 모니터링 로그는 예외를 제외하고 최대 30일 남을 수 있다. store=false와 서버 즉시 삭제만으로 외부 삭제를 보장하지 않는다. 실제 계약·계정·엔드포인트 및 이미지 예외를 공개 전 다시 확인한다.
 - 촬영 이미지는 방향 보정·재인코딩 후 JPEG 등 지원 형식으로 전송한다. 서버에서 실제 포맷·픽셀·용량을 검사한다. 원본과 임시 URL은 로그·서비스 워커·브라우저 영속 캐시에서 제외한다. 기기 원본은 삭제하지 않는다. 장애 시 1시간 이내 정리를 합성 파일로 검증한다. 허용 포맷·최대 크기는 P0 실측으로 정한다.
-- 계정 일일 한도와 서비스 전체 월 예산을 모델 호출 직전에 원자 예약한다. 최대 입력·출력·이미지 비용과 적용 환율을 기준으로 잔액을 초과할 요청은 보내지 않고 실측치로 정산한다. 비용표 미설정 시 차단한다. 예약 합계가 월 예산 80%를 넘거나 도달하면 경보를 남긴다. 사용량을 모르면 예약을 유지한다. 기존 수동 검색도 텍스트 한도에 포함하며 저장 기록이 없는 경우에만 요청별 확인을 인정한다. 동일 분석의 진행 중 중복은 단일 서버에서 제외한다.
+- 계정 일일 한도와 서비스 전체 월 예산을 모델 호출 직전에 원자 예약한다. 최대 입력·출력·이미지 비용과 적용 환율을 기준으로 잔액을 초과할 요청은 보내지 않고 실측치로 정산한다. 비용표 미설정 시 차단한다. 예약 합계가 월 예산 80%를 넘거나 도달하면 경보를 남긴다. 사용량을 모르면 예약을 유지한다. 기존 수동 검색도 텍스트 한도에 포함하며, 현재 안내에서 허용한 계정만 보낸다. 동일 분석의 진행 중 중복은 단일 서버에서 제외한다.
 - 담당 운영자가 사진·추천·텍스트·새 규칙을 독립적으로 중단할 수 있게 한다. 과금 급증·권한 누락·이미지 잔존·금지 오허용이면 관련 기능 즉시 중단 → 이전 검증 규칙 또는 직접 입력으로 복귀 → 데이터 무결성 및 삭제 확인 → 합성 회귀 후 재개한다. 새 규칙 중단을 무조건 허용으로 연결하지 않는다.

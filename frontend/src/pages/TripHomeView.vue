@@ -10,6 +10,7 @@ import shareIcon from '@/assets/icons/share.svg'
 import AppIcon from '@/components/atoms/app-icon/AppIcon.vue'
 import AssigneeSheet from '@/components/organisms/assignee-sheet/AssigneeSheet.vue'
 import ConfirmSheet from '@/components/molecules/confirm-sheet/ConfirmSheet.vue'
+import RecommendationSheet from '@/components/organisms/recommendation-sheet/RecommendationSheet.vue'
 import InitialItemsSheet from '@/components/organisms/initial-items-sheet/InitialItemsSheet.vue'
 import InstallSheet from '@/components/organisms/install-sheet/InstallSheet.vue'
 import MemberCardsSection from '@/components/organisms/member-cards-section/MemberCardsSection.vue'
@@ -17,6 +18,9 @@ import SharedItemsSection from '@/components/organisms/shared-items-section/Shar
 import TripMenuSheet from '@/components/organisms/trip-menu-sheet/TripMenuSheet.vue'
 import TripHero from '@/components/organisms/trip-hero/TripHero.vue'
 import { Button } from '@/components/atoms/button'
+import Checkbox from '@/components/atoms/checkbox/Checkbox.vue'
+import { Sheet, SheetTitle } from '@/components/molecules/sheet'
+import { useFavoriteReview } from '@/composables/useFavoriteReview'
 import { useInitialItems } from '@/composables/useInitialItems'
 import { useInstallGuide } from '@/composables/useInstallGuide'
 import { useInviteShare } from '@/composables/useInviteShare'
@@ -28,7 +32,7 @@ import { useTabBarInert } from '@/composables/useTabBarInert'
 import { useTripHome } from '@/composables/useTripHome'
 import { useToastStore } from '@/stores/useToastStore'
 import { assigneeOptions, clearAssigneeBody } from '@/utils/assignee'
-import { LOCATION_LABELS } from '@/utils/format'
+import { LOCATION_LABELS, formatKg } from '@/utils/format'
 import { formatWon } from '@/utils/settlement'
 
 type Item = components['schemas']['ItemResponse']
@@ -72,6 +76,8 @@ if (router.options.history.state.pickInitialItems) {
     { once: true },
   )
 }
+const { suggestions, busy, decide, pending } = initial.recommendations
+const packingOpen = computed(() => initial.open.value || suggestions.value.length > 0)
 const pageTitle = useTemplateRef('page-title')
 /** 다른 시트가 이어서 뜨면 그 시트가 포커스를 갖는다. */
 function focusTitle() {
@@ -80,14 +86,14 @@ function focusTitle() {
   })
 }
 /** 저절로 뜬 시트라 돌아갈 버튼이 없다. 닫히면(다른 방으로 옮겨 닫혀도) 화면 제목으로 포커스를 돌려준다. */
-watch(initial.open, (now) => {
+watch(packingOpen, (now) => {
   if (!now) focusTitle()
 })
 function closeInitial() {
   initial.close()
 }
-async function chooseInitial(catalogItemIds: number[]) {
-  if (await initial.choose(catalogItemIds)) void reload()
+async function chooseInitial(catalogItemIds: number[], manual?: number[]) {
+  if (await initial.choose(catalogItemIds, manual)) void reload()
 }
 
 function invite() {
@@ -124,7 +130,7 @@ const menuOpen = computed(
   () =>
     route.name === 'trip-menu' &&
     assigning.value === null &&
-    !initial.open.value &&
+    !packingOpen.value &&
     !install.open.value,
 )
 // 방 정보는 메뉴 자리를 바꿔 열어서, 거기서 뒤로 와도 기록에 남은 앞 주소는 메뉴다.
@@ -150,14 +156,45 @@ function closeMenu() {
 }
 
 /** 시트가 열려 뒤의 홈과 아래 탭을 막는다. */
-const covered = computed(
-  () => assigning.value !== null || initial.open.value || menuOpen.value || install.open.value,
+const {
+  open: reviewOpen,
+  manual,
+  manualAvailable,
+  busy: reviewBusy,
+  items: candidates,
+  selected,
+  failure,
+  skipFailed,
+  retryLoad,
+  load,
+  submit,
+} = useFavoriteReview(() => home.value?.trip.id)
+const reviewTitle = useTemplateRef<InstanceType<typeof SheetTitle>>('review-title')
+const directButton = useTemplateRef<InstanceType<typeof Button>>('direct-button')
+const otherSheet = computed(
+  () => assigning.value !== null || packingOpen.value || menuOpen.value || install.open.value,
+)
+const showReview = computed(
+  () => reviewOpen.value && !otherSheet.value && !busy.value && !pending.value,
+)
+const covered = computed(() => otherSheet.value || showReview.value)
+watch(
+  showReview,
+  (visible) => {
+    if (visible) reviewTitle.value?.$el.focus()
+    else if (!otherSheet.value) {
+      if (manual.value && directButton.value) directButton.value.$el.focus()
+      else focusTitle()
+    }
+  },
+  { flush: 'post' },
 )
 useTabBarInert(() => covered.value)
 
 /** 홈이 보이고 다른 시트가 없을 때 띄운다. 로그인으로 가거나 연결이 끊겨 홈이 없으면 띄우지 않는다. */
+const canOffer = computed(() => !covered.value && !busy.value && !pending.value)
 watch(
-  () => arrived.value === tripId.value && home.value !== null && !covered.value,
+  () => arrived.value === tripId.value && home.value !== null && canOffer.value,
   (ready) => {
     if (!ready) return
     arrived.value = null
@@ -268,6 +305,17 @@ async function assign(memberId: number | null) {
     <h1 ref="page-title" tabindex="-1" class="sr-only">여행방 홈</h1>
     <template v-if="home">
       <TripHero :trip="home.trip" :member-count="home.members.length" />
+      <Button v-if="retryLoad" variant="secondary" :disabled="reviewBusy" @click="load(manual)"
+        >저장할 짐 다시 불러오기</Button
+      >
+      <Button
+        v-else-if="manualAvailable"
+        ref="direct-button"
+        variant="secondary"
+        :disabled="reviewBusy"
+        @click="load(true)"
+        >지난 여행에서 직접 저장</Button
+      >
       <div class="flex flex-col gap-3.5">
         <SharedItemsSection
           :items="sharedItems"
@@ -319,7 +367,57 @@ async function assign(memberId: number | null) {
     @confirm="assign(null)"
     @cancel="closeAssign()"
   />
+  <RecommendationSheet
+    v-if="suggestions.length && !assigning && !install.open.value && !initial.open.value"
+    @vue:mounted="initial.recommendations.shown"
+    :items="suggestions"
+    :busy="busy"
+    @decide="decide"
+  />
   <TripMenuSheet v-if="menuOpen" :trip-id="tripId" @close="closeMenu" />
+  <Sheet v-if="showReview" peek @close="submit(true)">
+    <SheetTitle ref="review-title" tabindex="-1" class="outline-none">
+      {{ manual ? '지난 여행에서 직접 저장' : '다음 여행에도 챙길 짐을 저장할까요?' }}
+    </SheetTitle>
+    <p class="mt-2 text-14 text-muted">선택한 짐을 자주 챙기는 짐에 저장해요.</p>
+    <fieldset :disabled="reviewBusy" class="min-h-0 overflow-y-auto py-3">
+      <div
+        v-for="item in candidates"
+        :key="item.itemId"
+        class="flex min-h-14 items-center gap-3 py-2"
+      >
+        <Checkbox
+          :label="item.name"
+          :checked="selected.has(item.itemId)"
+          @change="$event ? selected.add(item.itemId) : selected.delete(item.itemId)"
+        />
+        <div class="min-w-0 text-16 wrap-break-word text-ink">
+          {{ item.name }} · 여행 {{ item.tripCount }}회
+          <p class="text-14 text-muted">
+            {{
+              [
+                item.quantity + '개',
+                item.weightG === null ? null : formatKg(item.weightG),
+                item.location && LOCATION_LABELS[item.location],
+                item.checked ? '체크 완료' : null,
+              ]
+                .filter(Boolean)
+                .join(' · ')
+            }}
+          </p>
+        </div>
+      </div>
+    </fieldset>
+    <p v-if="failure" role="alert" class="text-14 text-danger">{{ failure }}</p>
+    <div class="mt-3 flex gap-2">
+      <Button variant="secondary" class="flex-1" :disabled="reviewBusy" @click="submit(true)">{{
+        manual ? '닫기' : failure && skipFailed ? '다시 건너뛰기' : '건너뛰기'
+      }}</Button>
+      <Button class="flex-1" :disabled="reviewBusy || !selected.size" @click="submit()">{{
+        failure && !skipFailed ? '다시 시도' : '선택한 짐 저장'
+      }}</Button>
+    </div>
+  </Sheet>
   <InitialItemsSheet
     v-if="initial.open.value && initial.destination.value"
     :items="initial.items.value"

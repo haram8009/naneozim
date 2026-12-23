@@ -14,6 +14,7 @@ public record MyItemsResponse(
     BaggageResponse baggage,
     BagSummary bag,
     OffsetDateTime confirmedAt,
+    String warningVersion,
     List<ConfirmIssue> confirmBlockers,
     List<ConfirmIssue> confirmWarnings) {
 
@@ -41,6 +42,7 @@ public record MyItemsResponse(
             view.bag().cabinOverG(),
             view.bag().checkedOverG()),
         ConfirmIssue.time(view.confirmedAt()),
+        view.warningVersion(),
         ConfirmIssue.of(view.blockers()),
         ConfirmIssue.of(view.warnings()));
   }

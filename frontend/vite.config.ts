@@ -35,7 +35,11 @@ export default defineConfig(({ mode }) => ({
   ],
   define: {
     'import.meta.env.VITE_API_MOCKING': JSON.stringify(
-      mode === 'mock' ? 'true' : (loadEnv(mode, process.cwd()).VITE_API_MOCKING ?? 'false'),
+      mode === 'packing-scenarios'
+        ? 'false'
+        : mode === 'mock'
+          ? 'true'
+          : (loadEnv(mode, process.cwd()).VITE_API_MOCKING ?? 'false'),
     ),
   },
   resolve: {
@@ -45,7 +49,7 @@ export default defineConfig(({ mode }) => ({
   },
   server: {
     proxy: {
-      '/api': 'http://localhost:8080',
+      '/api': mode === 'packing-scenarios' ? 'http://127.0.0.1:18159' : 'http://localhost:8080',
     },
   },
 }))

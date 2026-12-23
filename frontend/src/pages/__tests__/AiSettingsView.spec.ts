@@ -30,7 +30,13 @@ const preferences = (
   textEnabled: boolean | null,
   photoAcknowledged: boolean | null,
   text = 1,
-): Preferences => ({ textEnabled, photoAcknowledged, noticeVersion: { text, photo: 3 } })
+  available = { text: true, photo: true },
+): Preferences => ({
+  textEnabled,
+  photoAcknowledged,
+  noticeVersion: { text, photo: 3 },
+  available,
+})
 
 const failure = (status: number, code: ErrorResponse['code'], message: string) => () =>
   HttpResponse.json({ code, message } satisfies ErrorResponse, { status })
@@ -60,10 +66,10 @@ describe('AI 전송 설정', () => {
   it.each([
     [PATH, 'my-account'],
     ['/account/ai', 'account'],
-  ])('%s의 뒤로는 연 내 계정으로 간다', async (path, name) => {
+  ])('%s의 닫기는 연 내 계정으로 간다', async (path, name) => {
     const w = await open(path)
     expect(w.get('h1').text()).toBe('AI 전송 설정')
-    await w.get('[aria-label="뒤로"]').trigger('click')
+    await w.get('[aria-label="닫기"]').trigger('click')
     await vi.waitFor(() => expect(router.currentRoute.value.name).toBe(name))
   })
 
@@ -73,6 +79,54 @@ describe('AI 전송 설정', () => {
     await ready(w)
     expect(states(w)).toEqual(['false', 'false'])
     for (const row of switches(w)) expect(row.text()).toContain('아직 선택하지 않았어요.')
+  })
+
+  it('항목 이름과 하루 이용 한도를 보인다', async () => {
+    serve(preferences(true, true))
+    const w = await open()
+    await ready(w)
+    const names = switches(w).map((s) => w.get(`#${s.attributes('aria-labelledby')}`).text())
+    expect(names).toEqual(['물품명 자동 분석', '사진으로 짐 확인'])
+    const limits = w.findAll('main dl > div').map((row) => row.text())
+    expect(limits).toEqual(['물품명 분석30회', '사진 확인10회'])
+    expect(w.text()).toContain('한국 시간 자정에 초기화돼요.')
+  })
+
+  it('서버에서 꺼 둔 항목은 보이지 않는다', async () => {
+    serve(preferences(null, null, 1, { text: true, photo: false }))
+    const w = await open()
+    await vi.waitFor(() => expect(switches(w)).toHaveLength(1))
+    expect(switches(w)[0]!.text()).toContain('물품명 자동 분석')
+    expect(w.findAll('main dl > div').map((row) => row.text())).toEqual(['물품명 분석30회'])
+    expect(w.get('main').text()).not.toContain('사진')
+  })
+
+  it('둘 다 꺼 두었으면 스위치 대신 보내지 않는다고 알린다', async () => {
+    serve(preferences(true, null, 1, { text: false, photo: false }))
+    const w = await open()
+    await vi.waitFor(() =>
+      expect(w.get('main').text()).toContain('지금은 짐 이름과 사진을 AI로 보내지 않아요.'),
+    )
+    expect(switches(w)).toHaveLength(0)
+    expect(w.text()).not.toContain('하루 이용 한도')
+  })
+
+  it('화면을 연 뒤 서버에서 꺼 허용이 거절되면 그 스위치를 숨긴다', async () => {
+    serve(preferences(null, null))
+    const w = await open()
+    await ready(w)
+    server.use(
+      http.get('*/api/me/ai-preferences', () =>
+        HttpResponse.json(preferences(null, null, 1, { text: false, photo: true })),
+      ),
+      http.patch(
+        '*/api/me/ai-preferences',
+        failure(400, 'INVALID_INPUT', '입력한 내용을 다시 확인해 주세요.'),
+      ),
+    )
+    await switches(w)[0]!.trigger('click')
+    await vi.waitFor(() => expect(switches(w)).toHaveLength(1))
+    expect(switches(w)[0]!.text()).toContain('사진으로 짐 확인')
   })
 
   it('거절한 항목과 허용한 항목을 따로 보인다', async () => {
