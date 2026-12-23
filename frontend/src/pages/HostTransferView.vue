@@ -53,27 +53,40 @@ async function cancel() {
 }
 const sending = ref(false)
 
+// 다른 방의 넘기기로 바로 옮기면 이 화면이 다시 쓰인다. 앞 방에서 고른 멤버와 열린 시트를 남기지 않는다.
+watch(tripId, () => {
+  picked.value = null
+  confirming.value = false
+  sending.value = false
+})
+
 async function transfer() {
   const next = target.value
   if (!next) return
+  const id = tripId.value
+  // 응답 전에 떠났으면 지금 화면을 옮기거나 바꾸지 않는다.
+  const stayed = () => tripId.value === id && route.name === 'host-transfer'
   sending.value = true
   try {
     await call(
       api.PUT('/trips/{tripId}/host', {
-        params: { path: { tripId: tripId.value } },
+        params: { path: { tripId: id } },
         body: { memberId: next.memberId },
       }),
     )
   } catch (error) {
-    sending.value = false
-    confirming.value = false
+    if (stayed()) {
+      sending.value = false
+      confirming.value = false
+    }
     if (!(error instanceof ApiError) || !BACK_ON.has(error.code)) return handleError(error)
     toast.show(error.message)
-    return void router.replace(info.value)
+    if (stayed()) void router.replace(info.value)
+    return
   }
   // 성공하면 홈으로 옮길 때까지 버튼을 꺼 둔다. 두 번째 넘기기는 403이라 엉뚱한 토스트가 뜬다.
   toast.show(`이제 ${next.name} 님이 방장이에요.`)
-  await router.replace({ name: 'trip-home', params: { tripId: tripId.value } })
+  if (stayed()) await router.replace({ name: 'trip-home', params: { tripId: id } })
 }
 </script>
 

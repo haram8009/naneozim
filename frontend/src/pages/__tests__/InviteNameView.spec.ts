@@ -7,6 +7,7 @@ import type { components } from '@/api/schema'
 import App from '@/App.vue'
 import { createAppRouter } from '@/router'
 import { server } from '@/mocks/server'
+import { deferred } from '@/__tests__/deferred'
 import { goToLogin } from '@/router/goToLogin'
 
 type InviteMembersResponse = components['schemas']['InviteMembersResponse']
@@ -313,5 +314,72 @@ describe('이름 입력 (S3, Figma 1122:5444)', () => {
     await submit(w).trigger('click')
     await vi.waitFor(() => expect(w.text()).toContain('잠시 후 다시 시도해 주세요.'))
     expect(w.text()).toContain('이미 쓰고 있는 이름이에요')
+  })
+
+  /** 참여 응답을 붙잡아 두고 그 사이 떠난 뒤 응답을 보낸다. */
+  async function leaveWhileJoining(to: string, response: () => Response) {
+    const requested = deferred()
+    const respond = deferred()
+    server.use(
+      http.post('*/api/invites/:token/join', async () => {
+        requested.resolve()
+        await respond.promise
+        return response()
+      }),
+    )
+    const { router, w } = await open()
+    await nameInput(w).setValue('준호')
+    await submit(w).trigger('click')
+    await requested.promise
+    await router.push(to)
+    await flushPromises()
+    respond.resolve()
+    return { router, w }
+  }
+
+  describe.each([
+    { status: 409, code: 'TRIP_FULL', message: '인원이 가득 찼어요' },
+    { status: 404, code: 'INVITE_NOT_FOUND', message: '열 수 없는 초대 링크예요.' },
+    { status: 409, code: 'MEMBER_NAME_DUPLICATE', message: '이미 쓰고 있는 이름이에요.' },
+  ] as const)('참여하는 동안 떠난 뒤 $code', ({ status, code, message }) => {
+    it.each(['/trips', '/trips/osakaTrip_42', '/invites/abc', '/invites/def/name'])(
+      '%s에 머무르고 서버 문구를 토스트로 알린다',
+      async (to) => {
+        const { router, w } = await leaveWhileJoining(to, () => fail(status, code, message))
+        await vi.waitFor(() => expect(w.get('[role="status"]').text()).toBe(message))
+        await new Promise((resolve) => setTimeout(resolve, 50))
+        expect(router.currentRoute.value.fullPath).toBe(to)
+      },
+    )
+  })
+
+  it('중복 뒤 참여한 사람을 다시 부르는 동안 떠나면 그 화면에 머무른다', async () => {
+    const requested = deferred()
+    const respond = deferred()
+    const { router, w } = await open()
+    server.use(
+      http.post('*/api/invites/:token/join', () =>
+        fail(409, 'MEMBER_NAME_DUPLICATE', '이미 쓰고 있는 이름이에요.'),
+      ),
+      http.get('*/api/invites/:token/members', async () => {
+        requested.resolve()
+        await respond.promise
+        return fail(404, 'INVITE_NOT_FOUND', '열 수 없는 초대 링크예요.')
+      }),
+    )
+    await nameInput(w).setValue('준호')
+    await submit(w).trigger('click')
+    await requested.promise
+    await router.push('/trips')
+    respond.resolve()
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(router.currentRoute.value.fullPath).toBe('/trips')
+  })
+
+  it('참여하는 동안 떠나도 참여에 성공하면 참여한 방으로 간다', async () => {
+    const { router } = await leaveWhileJoining('/trips', () =>
+      HttpResponse.json({ tripId: 'tokyoTrip_42', memberId: 5 }, { status: 201 }),
+    )
+    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/trips/tokyoTrip_42'))
   })
 })

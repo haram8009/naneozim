@@ -8,6 +8,9 @@ import type { components } from '@/api/schema'
 import { createAppRouter } from '@/router'
 import { mockMyItems } from '@/mocks/handlers'
 import { server } from '@/mocks/server'
+import { collectEvents } from '@/__tests__/collectEvents'
+import { deferred } from '@/__tests__/deferred'
+import { configureBeta, setBetaConsent } from '@/utils/betaEvents'
 import { goToLogin } from '@/router/goToLogin'
 
 type MyItems = components['schemas']['MyItemsResponse']
@@ -20,6 +23,8 @@ vi.mock('@/router/goToLogin', () => ({ goToLogin: vi.fn<(path: string) => void>(
 let wrapper: VueWrapper | undefined
 afterEach(() => {
   wrapper?.unmount()
+  setBetaConsent(false)
+  configureBeta('')
   vi.mocked(goToLogin).mockClear()
 })
 
@@ -240,5 +245,42 @@ describe('수하물 허용량', () => {
     await vi.waitFor(() =>
       expect(router.currentRoute.value.fullPath).toBe('/trips/tokyoTrip_42/my-items'),
     )
+  })
+
+  it.each([
+    { where: '내 여행', to: '/trips' },
+    { where: '같은 방의 홈', to: '/trips/tokyoTrip_42' },
+    { where: '다른 방의 홈', to: '/trips/osakaTrip_42' },
+    { where: '다른 방의 수하물 허용량', to: '/trips/osakaTrip_42/my-items/baggage' },
+  ])('저장하는 동안 $where(으)로 떠나면 응답이 와도 그 화면에 머무른다', async ({ to }) => {
+    const events = collectEvents()
+    const requested = deferred()
+    const respond = deferred()
+    const trips: unknown[] = []
+    server.use(
+      http.put('*/api/trips/:tripId/me/baggage', async ({ params }) => {
+        trips.push(params.tripId)
+        requested.resolve()
+        await respond.promise
+        return HttpResponse.json({
+          noFlight: false,
+          cabinAllowanceG: 7000,
+          checkedAllowanceG: 15000,
+          bagWeightG: 0,
+        } satisfies BaggageResponse)
+      }),
+    )
+    const { router, wrapper } = await open()
+    await saveButton(wrapper).trigger('click')
+    await requested.promise
+    await router.push(to)
+    await flushPromises()
+    respond.resolve()
+    await vi.waitFor(() => expect(events).toContain('baggage_saved'))
+    // 늦게 옮기는 것도 잡는다.
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(router.currentRoute.value.fullPath).toBe(to)
+    expect(trips).toEqual(['tokyoTrip_42'])
+    expect(events).toEqual(['baggage_saved'])
   })
 })
