@@ -283,6 +283,8 @@ SQL로 직접 고친다. 처음 데이터는 Flyway로 넣는다.
 
 `distribution_preview`는 방의 멤버와 로그인 세션 해시별로 마지막 계산 요청 하나를 둔다. 최적안에만 무작위 ID, 공용 짐 배정, 계산 입력의 SHA-256 비교값과 15분 만료 시각을 저장한다. 만료 시각부터 적용할 수 없고 정리 작업에서 삭제한다. 계정이나 멤버 행이 삭제되면 함께 지운다.
 
+`distribution_requests`는 세션을 합쳐 멤버별 최근 요청 시각을 최대 5개 보관한다. 계정·멤버 삭제 시 함께 지운다.
+
 ## 세션
 
 Spring Session JDBC의 기본 테이블(`spring_session`, `spring_session_attributes`)을 Flyway로 만든다.

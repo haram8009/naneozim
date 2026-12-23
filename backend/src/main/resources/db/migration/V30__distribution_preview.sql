@@ -14,3 +14,10 @@ create table distribution_preview (
 );
 create index distribution_preview_expiry on distribution_preview(expires_at);
 create index distribution_preview_user on distribution_preview(user_id);
+
+create table distribution_requests (
+    member_id bigint primary key references member on delete cascade,
+    user_id bigint not null references app_user on delete cascade,
+    recent timestamptz[] not null
+);
+create index distribution_requests_user on distribution_requests(user_id);

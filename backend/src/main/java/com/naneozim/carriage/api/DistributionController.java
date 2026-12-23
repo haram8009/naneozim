@@ -15,7 +15,7 @@ class DistributionController {
   }
 
   @PostMapping("/trips/{tripId}/distribution/preview")
-  DistributionPreviews.Preview preview(
+  DistributionPreview preview(
       @AuthenticationPrincipal LoginUser user, @PathVariable long tripId, HttpSession session) {
     return previews.preview(tripId, user.userId(), session.getId());
   }

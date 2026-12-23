@@ -376,6 +376,7 @@ PRD '반드시 지킬 기준'과 conventions 8장의 머지 전 필수 테스트
 | `PURCHASE_EXPENSE_EXISTS` | 409 | 이미 구매 지출이 있어요. 지출을 지우면 바꿀 수 있어요. |
 | `DISTRIBUTION_CONFLICT` | 409 | 분배할 짐이나 조건이 바뀌었어요. 다시 계산해 주세요. |
 | `DISTRIBUTION_EXPIRED` | 410 | 분배안이 만료됐어요. 다시 계산해 주세요. |
+| `RATE_LIMITED` | 429 | 계산 요청이 많아요. 1분 후 다시 시도해 주세요. |
 | `CONFIRMATION_BLOCKED` | 409 | 확정하기 전에 고칠 짐이 있어요. |
 | `CARRIAGE_PROHIBITED` | 409 | 비행기에 실을 수 없는 짐이에요. |
 | `IDEMPOTENCY_KEY_REUSED` | 409 | 이미 처리한 요청이에요. 다시 시도해 주세요. |

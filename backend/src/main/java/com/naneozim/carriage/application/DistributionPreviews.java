@@ -1,5 +1,7 @@
 package com.naneozim.carriage.application;
 
+import com.naneozim.carriage.api.DistributionPreview;
+import com.naneozim.carriage.api.DistributionPreview.*;
 import com.naneozim.carriage.application.DistributionInputs.*;
 import com.naneozim.carriage.application.DistributionSolver.*;
 import com.naneozim.item.domain.ItemLocation;
@@ -10,35 +12,9 @@ import java.util.*;
 import org.springframework.stereotype.Service;
 
 @Service
-public class DistributionPreviews {
-  private final DistributionInputs inputs;
-  private final PreviewStore store;
-  private final MeterRegistry meters;
-
-  DistributionPreviews(DistributionInputs inputs, PreviewStore store, MeterRegistry meters) {
-    this.inputs = inputs;
-    this.store = store;
-    this.meters = meters;
-  }
-
-  public record Preview(
-      Status status,
-      UUID previewId,
-      OffsetDateTime expiresAt,
-      List<Assignment> assignments,
-      List<Total> totals,
-      Over overG,
-      List<Map<String, Object>> blockers,
-      List<Excluded> excluded,
-      List<String> myWarnings) {}
-
-  record Total(long memberId, long beforeG, long afterG) {}
-
-  record Over(long before, long after) {}
-
-  record Excluded(long itemId, String reason) {}
-
-  public Preview preview(long trip, long user, String session) {
+public record DistributionPreviews(
+    DistributionInputs inputs, PreviewStore store, MeterRegistry meters) {
+  public DistributionPreview preview(long trip, long user, String session) {
     UUID request = UUID.randomUUID();
     long me = store.begin(trip, user, session, request);
     Snapshot input = inputs.read(trip, user);
@@ -62,17 +38,17 @@ public class DistributionPreviews {
             .filter(r -> r.needsReview() || r.choices().isEmpty())
             .map(r -> new Excluded(r.id(), r.needsReview() ? "RULE_UNCONFIRMED" : "NO_CANDIDATE"))
             .toList();
-    var assignments = result.assignments();
-    if (assignments.isEmpty())
-      return new Preview(
-          status, null, null, List.of(), List.of(), null, blockers(input), excluded, List.of());
-
+    var assignments =
+        result.assignments().stream()
+            .map(a -> new Placement(a.itemId(), a.memberId(), a.location()))
+            .toList();
     Map<Long, Long> weights = new HashMap<>();
     for (var row : input.rows()) weights.put(row.id(), row.weightG());
     List<Total> totals = new ArrayList<>();
     List<String> warnings = new ArrayList<>();
     long before = 0, after = 0;
-    for (var p : input.people()) {
+    List<Person> people = assignments.isEmpty() ? List.of() : input.people();
+    for (var p : people) {
       long cabin = 0, checked = 0;
       for (var a : assignments) {
         if (a.memberId() != p.id()) continue;
@@ -86,14 +62,14 @@ public class DistributionPreviews {
       after += excess;
       if (p.id() == me && excess > 0) warnings.add("분배 후 내 수하물이 허용량을 " + excess + "g 초과해요.");
     }
-    return new Preview(
-        status,
+    return new DistributionPreview(
+        status.name(),
         id,
         expires,
         assignments,
         totals,
-        new Over(before, after),
-        List.of(),
+        assignments.isEmpty() ? null : new Over(before, after),
+        blockers(input),
         excluded,
         warnings);
   }

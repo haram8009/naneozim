@@ -2,6 +2,7 @@ package com.naneozim.carriage.application;
 
 import static com.naneozim.support.TripFixtures.publicId;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -16,6 +17,7 @@ import org.springframework.test.web.servlet.*;
 @IntegrationTest
 class DistributionPreviewApiTest {
   @Autowired MockMvc mvc;
+  @org.springframework.test.context.bean.override.mockito.MockitoSpyBean DistributionInputs inputs;
   @Autowired JdbcTemplate jdbc;
   long trip, member;
   Cookie me;
@@ -42,7 +44,26 @@ class DistributionPreviewApiTest {
         .andExpect(status().isNotFound());
   }
 
-  void prepare() {
+  @Test
+  void 여섯번째_계산은_세션을_바꿔도_거절한다() throws Exception {
+    for (int i = 0; i < 5; i++) preview();
+    Cookie other = Sessions.login(mvc, 1280000000L + trip);
+    mvc.perform(post(PATH, publicId(trip)).cookie(other).with(csrf()))
+        .andExpect(status().isTooManyRequests())
+        .andExpect(jsonPath("$.code").value("RATE_LIMITED"));
+  }
+
+  @Test
+  void 서버_오류는_계산_시간초과와_구분한다() throws Exception {
+    org.mockito.Mockito.doThrow(new IllegalStateException())
+        .when(inputs)
+        .read(org.mockito.Mockito.eq(trip), org.mockito.Mockito.anyLong());
+    mvc.perform(post(PATH, publicId(trip)).cookie(me).with(csrf()))
+        .andExpect(status().isInternalServerError())
+        .andExpect(jsonPath("$.code").value("INTERNAL_ERROR"));
+  }
+
+  void confirm(long member) {
     jdbc.update("update member set confirmed_at=now() where id=?", member);
     jdbc.update(
         """
@@ -50,6 +71,10 @@ class DistributionPreviewApiTest {
       values (?,false,7000,0,500,now())
       """,
         member);
+  }
+
+  void prepare() {
+    confirm(member);
     jdbc.update(
         """
       insert into item(trip_id,category,name,quantity,weight_g,weight_estimated,location,
@@ -65,13 +90,7 @@ class DistributionPreviewApiTest {
     prepare();
     var f = new TripFixtures(jdbc);
     long other = f.member(trip, f.user(1290000000L + trip), "동행", null);
-    jdbc.update("update member set confirmed_at=now() where id=?", other);
-    jdbc.update(
-        """
-      insert into member_baggage(member_id,no_flight,cabin_allowance_g,checked_allowance_g,bag_weight_g,updated_at)
-      values (?,false,7000,0,500,now())
-      """,
-        other);
+    confirm(other);
     jdbc.update(
         """
       insert into item(trip_id,category,name,owner_member_id,quantity,weight_g,weight_estimated,location,
@@ -85,11 +104,7 @@ class DistributionPreviewApiTest {
         .andExpect(jsonPath("$.status").value("OPTIMAL"))
         .andExpect(jsonPath("$.overG.after").value(1500))
         .andExpect(jsonPath("$.myWarnings").isEmpty())
-        .andExpect(
-            content()
-                .string(
-                    org.hamcrest.Matchers.not(
-                        org.hamcrest.Matchers.containsString("private-name"))));
+        .andExpect(content().string(not(containsString("private-name"))));
   }
 
   @Test

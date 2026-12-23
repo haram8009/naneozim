@@ -41,6 +41,17 @@ public class PreviewStore {
     accounts.lock(user);
     long member = membership.requireMemberId(trip, user);
     checkMember(trip, member);
+    // 세션을 바꿔도 같은 멤버의 최근 다섯 요청을 한 행에서 비교하고 갱신한다.
+    int accepted =
+        jdbc.sql(
+                """
+      insert into distribution_requests as r values (?, ?, array[clock_timestamp()])
+      on conflict(member_id) do update set recent = array_prepend(clock_timestamp(), r.recent[1:4])
+      where r.recent[5] is null or r.recent[5] <= clock_timestamp() - interval '1 minute'
+      """)
+            .params(member, user)
+            .update();
+    if (accepted == 0) throw ApiException.of(ErrorCode.RATE_LIMITED);
     jdbc.sql(
             """
       insert into distribution_preview(trip_id,member_id,user_id,session_hash,request_id,expires_at)
