@@ -129,7 +129,7 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 - **보는 사람에 따라 빠지는 것:** 다른 멤버의 짐에서 비공개 짐은 쿼리 단계에서 `SUM`만 가져온다(이름·수량·물품별 무게 없음). 합계가 int 범위를 넘으면 int 최댓값으로 자른다. 공개 짐과 필수 짐의 체크 여부는 담지 않는다. 공용 짐의 체크는 모두에게 공개한다.
 - **충돌:** 짐 행마다 `version` 하나. 바뀐 값이 없는 수정은 200이고 `version`이 그대로다. 409를 받으면 프론트는 "다른 멤버가 먼저 바꿨어요" 토스트를 띄우고 `latest`로 폼을 다시 채운다.
 - **분류:** 추가할 때만 정한다. 수정할 때 `category`는 생략하거나 기존 분류와 같은 값만 보낸다. 다르면 400 `INVALID_INPUT`이고 함께 보낸 다른 값도 반영하지 않는다.
-- **확정이 풀리는 경우 (S19):** 본인의 짐·수량·무게·위치 변경과 개인 짐 삭제는 그 사람만. 필수 짐 추가와 국내·국제 변경(`PUT /trips/{t}`)은 모두. 공용 짐 변경, 필수 짐 이름 변경·삭제는 풀지 않고 다시 계산한다. 체크와 공개 변경은 풀지 않는다.
+- **확정이 풀리는 경우 (S19):** 본인의 짐·수량·무게·위치 변경과 개인 짐 삭제는 그 사람만. 필수 짐 추가와 국내·국제 변경(`PUT /trips/{t}`)은 모두. 공용 짐 배정으로 새 차단·경고가 생기면 새 담당자의 확정을 푼다. 필수 짐 이름 변경·삭제는 다시 계산한다. 체크와 공개 변경은 풀지 않는다.
 - **입력 규칙:** 이름은 앞뒤 공백을 지운 1~20자, 수량 1 이상, 무게 0 이상(g)이고 둘 다 상한은 없다. 품목은 정규화한 이름(NFC, 공백 없이, 영문 소문자)으로 `catalog_alias`에서 찾는다. 이름을 바꾸면 품목을 다시 찾고, 예상 무게는 새 품목의 예상 무게로 바꾼다(맞는 품목이 없으면 비운다). 직접 넣은 무게는 그대로 둔다. 보낸 `weightG`는 직접 넣은 무게로 저장하고, `weightEstimated: true`를 함께 보내면(자동 분석의 AI 무게, S24) 예상 무게로 저장한다. `weightG` 없이 `true`면 400이다. 위험 품목과 맞는 짐은 위치를 넣지 않으면 `null`로 둔다.
 
 ### 수하물·확정·반입 검사
@@ -137,8 +137,8 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 | 메서드·경로 | 누가 | 요청 → 응답 | 오류 | 동시성 | 근거 |
 |---|---|---|---|---|---|
 | `PUT /trips/{t}/me/baggage` | 본인 | `{ noFlight, cabinAllowanceG?, checkedAllowanceG?, bagWeightG? }` → 200 `Baggage`. `noFlight`이면 허용량 `null`, 아니면 둘 다 필수(0~100,000g). 가방 무게는 없으면 0(0~100,000g). 값이 실제로 바뀌면 내 확정을 푼다 | 400 `INVALID_INPUT` | 자기 것만 | S18, S19, NT23, NT56, NT57 |
-| `GET /trips/{t}/me/items` (덧붙임) | 본인 | `baggage \| null`, `bag { cabinTotalG, checkedTotalG, cabinOverG, checkedOverG }`, `confirmedAt`, 짐마다 `carriage { CABIN, CHECKED, ON_BODY }`(판정·기준일·출처), `confirmBlockers`, `confirmWarnings` | | | S10, S19, NT20~22, NT24, NT26~29 |
-| `POST /trips/{t}/me/confirmation` | 본인 | → 200 `{ confirmedAt }`. 막는 조건만 다시 검사한다. 이미 확정이면 그대로 200 | 409 `CONFIRMATION_BLOCKED`(+`latest`: 막는 것 `ConfirmIssue[]`) | | S19, NT21, NT27, NT57 |
+| `GET /trips/{t}/me/items` (덧붙임) | 본인 | `baggage \| null`, `bag { cabinTotalG, checkedTotalG, cabinOverG, checkedOverG }`, `confirmedAt`, 짐마다 `carriage { CABIN, CHECKED, ON_BODY }`(판정·기준일·출처), `warningVersion`, `confirmBlockers`, `confirmWarnings` | | | S10, S19, NT20~22, NT24, NT26~29 |
+| `POST /trips/{t}/me/confirmation` | 본인 | → 200 `{ confirmedAt }`. 경고가 있으면 `{ warningVersion }`을 보낸다. 차단과 경고를 다시 검사하고 유효한 확정은 시각을 유지한다 | 409 `CONFIRMATION_BLOCKED`(+`latest`: 막는 것 또는 재확인할 경고 `ConfirmIssue[]`) | | S19, NT21, NT27, NT57 |
 | `DELETE /trips/{t}/me/confirmation` | 본인 | → 204 | | | S19 |
 | `GET /trips/{t}/me/carriage-preview?name=&quantity=&excludeItemId=` | 멤버 | → `{ catalogMatched, estimatedWeightG, restricted, carriage { CABIN, CHECKED, ON_BODY } }`. 개수 제한은 내 다른 짐과 합친다. 고치는 중인 짐은 `excludeItemId`로 뺀다 | 400 `INVALID_INPUT`(이름이 없거나 짐 이름 규칙에 맞지 않을 때, 수량이 숫자가 아닐 때) | | S10, S19 |
 | 홈 `members[]` (덧붙임) | 멤버 | `progress { checkedCount, totalCount }`, `hasUncheckedRequired`, `confirmed`, `bagRemainingPercent \| null` | | | S8, S18, S19 |
@@ -152,8 +152,8 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
   - 걸린 사유가 없으면 빈 배열이다. `LIMITED`의 조건은 `note`에 있다
   - 판정의 `note`·`sourceUrl`·`effectiveDate`는 첫 번째 사유의 근거다. 사유가 없으면 그 위치 규칙의 근거다
   - `LIMITED`는 입력으로 확인할 수 없는 조건에만 쓴다. 입력으로 확인하는 조건은 S25부터 정보가 없으면 `CONDITION_REQUIRED`다
-- **막는 것:** `BAGGAGE_MISSING`, `WEIGHT_MISSING`(기내·위탁 짐), `LOCATION_REQUIRED`(위험 품목, 항공편 없음이면 제외).
-- **경고(확인할 짐 시트):** `CARRIAGE_FORBIDDEN`, `CARRIAGE_LIMITED`, `CARRIAGE_NEEDS_REVIEW`, `OVERWEIGHT`. `OVERWEIGHT`는 기내·위탁이 둘 다 넘어도 하나다.
+- **막는 것:** `BAGGAGE_MISSING`, `WEIGHT_MISSING`(기내·위탁 짐), `LOCATION_REQUIRED`(위험 품목, 항공편 없음이면 제외), 금지·위치 오류·수량 초과(CARRIAGE_FORBIDDEN), 필수 조건 누락·미충족(CARRIAGE_LIMITED).
+- **경고(확인할 짐 시트):** 차단 조건이 없는 `CARRIAGE_LIMITED`, `CARRIAGE_NEEDS_REVIEW`, `OVERWEIGHT`. `OVERWEIGHT`는 기내·위탁이 둘 다 넘어도 하나다.
 - **계산:** 기내 = 기내 짐 + (위탁 허용량이 0이면 가방 무게), 위탁 = 위탁 짐 + 가방 무게. 몸에 지닌 짐과 무게 없는 짐은 뺀다. 개수 제한은 분류와 관계없이 내 짐의 같은 품목(별칭 포함) 수량을 합친다. 가방 남은 정도는 S18 식대로, 계산할 수 없으면 `null`.
 - **보는 사람에 따라 빠지는 것:** 반입 판정, 경고, 무게 합계, 초과 무게, 가방 무게는 본인 응답에만 있다. 다른 멤버에게는 허용량과 `bagRemainingPercent`만.
 
@@ -161,7 +161,7 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 
 | 메서드·경로 | 누가 | 요청 → 응답 | 오류 | 동시성 | 근거 |
 |---|---|---|---|---|---|
-| `POST /trips/{t}/items/{id}/assignee` | 누구나 | `{ assigneeMemberId \| null, version }` → 200 `Item`. `null`은 미정. 담당자가 바뀌면 `checked = false`, 위치는 새 담당자의 기본값. 확정은 유지하고 다시 계산한다. 같은 사람이면 그대로 200 | 400 `INVALID_INPUT`, 409 `SHARED_ITEM_ASSIGNEE_CONFLICT`(+`latest`) | `item.version`. 부른 사람과 새 담당자의 멤버 행을 짐 행보다 먼저 `FOR SHARE`로 잠근다. 기다리는 동안 부른 사람이 나갔으면 404(#484) | S6, S19, NT24 |
+| `POST /trips/{t}/items/{id}/assignee` | 누구나 | `{ assigneeMemberId \| null, version }` → 200 `Item`. `null`은 미정. 담당자가 바뀌면 `checked = false`, 위치는 새 담당자의 기본값. 새 담당자의 확정을 다시 검사한다. 같은 사람이면 그대로 200 | 400 `INVALID_INPUT`, 409 `SHARED_ITEM_ASSIGNEE_CONFLICT`(+`latest`) | `item.version`. 부른 사람과 새 담당자의 멤버 행을 짐 행보다 먼저 `FOR NO KEY UPDATE`로 잠근다. 기다리는 동안 부른 사람이 나갔으면 404(#484) | S6, S19, NT24 |
 | `POST /trips/{t}/items/{id}/check` (공용 짐) | 담당자, 미정이면 누구나 | `{ checked, version }` → 200 `Item`. 미정인 짐을 체크하면 체크한 사람이 담당자가 된다 | 403 `FORBIDDEN`, 409 `SHARED_ITEM_ASSIGNEE_CONFLICT`(+`latest`) | `item.version`. 기다리는 동안 부른 사람이 나갔으면 404 `TRIP_NOT_FOUND`(#484) | S6, log 12/03 |
 | `PATCH …/items/{id}` `{ needsPurchase }` | 누구나 | 짐 PATCH 그대로 | 409 `PURCHASE_EXPENSE_EXISTS` | `item.version` | S21 |
 | `DELETE …/items/{id}` (구매 지출 있음) | 그 지출의 등록자, 방장 | → 204. 같은 트랜잭션에서 지출부터 지운다 | 403 `FORBIDDEN` | | S21 |

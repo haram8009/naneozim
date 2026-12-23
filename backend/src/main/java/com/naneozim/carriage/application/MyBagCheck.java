@@ -9,8 +9,12 @@ import com.naneozim.item.domain.ItemLocation;
 import com.naneozim.item.domain.PackingValues;
 import com.naneozim.member.application.Membership;
 import com.naneozim.reference.application.Catalog;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -49,7 +53,7 @@ public class MyBagCheck {
     this.jdbc = jdbc;
   }
 
-  /** openapi ConfirmIssueType. 앞의 셋은 막는 것, 나머지는 경고. */
+  /** openapi ConfirmIssueType. 금지와 조건 누락도 확정을 막는다. */
   public enum IssueType {
     BAGGAGE_MISSING,
     WEIGHT_MISSING,
@@ -74,6 +78,7 @@ public class MyBagCheck {
       Bag bag,
       List<Issue> blockers,
       List<Issue> warnings,
+      String warningVersion,
       OffsetDateTime confirmedAt) {}
 
   /** 멤버가 아니면 404 TRIP_NOT_FOUND. */
@@ -86,15 +91,21 @@ public class MyBagCheck {
     Map<Long, Map<ItemLocation, Verdict>> verdicts =
         noFlight ? null : carriage.judge(tripId, items);
     Bag bag = bag(values, weights.byMember(tripId).getOrDefault(me, new BagTotals(0, 0)));
+    List<Issue> blockers = blockers(items, values, noFlight ? Set.of() : restricted(items));
+    List<Issue> warnings = new ArrayList<>();
+    String version =
+        classify(me, carriage.route(tripId).name(), items, verdicts, bag, blockers, warnings);
     OffsetDateTime confirmedAt =
-        jdbc.sql("select confirmed_at from member where id = :me")
+        jdbc.sql("select confirmed_at, confirmation_warning from member where id = :me")
             .param("me", me)
-            .query((rs, i) -> rs.getObject(1, OffsetDateTime.class))
+            .query(
+                (rs, i) ->
+                    blockers.isEmpty() && (warnings.isEmpty() || version.equals(rs.getString(2)))
+                        ? rs.getObject(1, OffsetDateTime.class)
+                        : null)
             .list()
             .getFirst();
-    List<Issue> blockers = blockers(items, values, noFlight ? Set.of() : restricted(items));
-    List<Issue> warnings = warnings(items, verdicts, bag);
-    return new Result(items, values, verdicts, bag, blockers, warnings, confirmedAt);
+    return new Result(items, values, verdicts, bag, blockers, warnings, version, confirmedAt);
   }
 
   /** 위탁 허용량이 0이면 가방 무게를 기내에, 아니면 위탁에 더한다(S18). 짐 합계는 PackedWeights, 넘치면 int 최댓값에서 자른다. */
@@ -138,30 +149,66 @@ public class MyBagCheck {
     return result;
   }
 
-  /** 지금 위치의 판정이 금지·제한·확인 필요인 짐, 그리고 무게 초과는 하나(log 12/12 무게 초과 경고). */
-  private static List<Issue> warnings(
-      List<OwnItem> items, Map<Long, Map<ItemLocation, Verdict>> verdicts, Bag bag) {
-    List<Issue> result = new ArrayList<>();
+  /** 경고에 영향을 준 값만 버전에 담는다. 체크·공개나 무관한 짐의 배정은 재확인 사유가 아니다. */
+  private static String classify(
+      long me,
+      String route,
+      List<OwnItem> items,
+      Map<Long, Map<ItemLocation, Verdict>> verdicts,
+      Bag bag,
+      List<Issue> blockers,
+      List<Issue> warnings) {
+    StringBuilder evidence = new StringBuilder(route).append(me);
     for (OwnItem o : items) {
       ItemLocation location = o.values().location();
       if (verdicts == null || location == null) {
         continue;
       }
-      IssueType type =
-          switch (verdicts.get(o.item().getId()).get(location).result()) {
-            case FORBIDDEN -> IssueType.CARRIAGE_FORBIDDEN;
-            case LIMITED -> IssueType.CARRIAGE_LIMITED;
-            case NEEDS_REVIEW -> IssueType.CARRIAGE_NEEDS_REVIEW;
-            case ALLOWED, NOT_REQUIRED -> null;
-          };
-      if (type != null) {
-        result.add(new Issue(type, o.item().getId()));
+      long id = o.item().getId();
+      Verdict verdict = verdicts.get(id).get(location);
+      if (verdict.result() == CarriageResult.FORBIDDEN) {
+        blockers.add(new Issue(IssueType.CARRIAGE_FORBIDDEN, id));
+      } else if (verdict.reasons().stream()
+          .anyMatch(
+              r ->
+                  switch (r.code()) {
+                    case CONDITION_REQUIRED, CONDITION_NOT_MET -> true;
+                    default -> false;
+                  })) {
+        blockers.add(new Issue(IssueType.CARRIAGE_LIMITED, id));
+      } else if (verdict.result() == CarriageResult.LIMITED
+          || verdict.result() == CarriageResult.NEEDS_REVIEW) {
+        warnings.add(
+            new Issue(
+                verdict.result() == CarriageResult.LIMITED
+                    ? IssueType.CARRIAGE_LIMITED
+                    : IssueType.CARRIAGE_NEEDS_REVIEW,
+                id));
+        evidence
+            .append('|')
+            .append(id)
+            .append(':')
+            .append(location)
+            .append(':')
+            .append(o.values().quantity())
+            .append(':')
+            .append(o.item().getName())
+            .append(':')
+            .append(verdict);
       }
     }
     if (bag.cabinOverG() > 0 || bag.checkedOverG() > 0) {
-      result.add(new Issue(IssueType.OVERWEIGHT, null));
+      warnings.add(new Issue(IssueType.OVERWEIGHT, null));
+      evidence.append('|').append(bag.cabinOverG()).append(':').append(bag.checkedOverG());
     }
-    return result;
+    try {
+      return HexFormat.of()
+          .formatHex(
+              MessageDigest.getInstance("SHA-256")
+                  .digest(evidence.toString().getBytes(StandardCharsets.UTF_8)));
+    } catch (NoSuchAlgorithmException e) {
+      throw new IllegalStateException(e);
+    }
   }
 
   /** 내 짐에 있는 위험 품목의 ID. 기본 위치(PackingDefaults)와 같은 품목 속성을 본다. */
