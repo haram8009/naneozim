@@ -121,6 +121,7 @@ export function useItemFormCarriage(
     fillEmpty?: () => boolean
     /** 자동 분석(S24)이 준 1개 무게. 아직 없거나 모르면 null. */
     aiWeightG?: () => number | null
+    analysis?: () => (components['schemas']['ItemAnalysis'] & { quantity: number }) | null
   } = {},
 ) {
   const { excludeItemId, fillEmpty = () => true, aiWeightG = () => null } = options
@@ -131,15 +132,36 @@ export function useItemFormCarriage(
   const chosen = ref<(CatalogCandidate & { unitWeightG?: number }) | null>(null)
   /** 이름 확인에서 고른 품목. 이름을 표준명으로 바꿔도 남아 저장 요청에 보낸다(log 12/22 N05). */
   const picked = ref<CatalogCandidate | null>(null)
-  const { preview, fresh } = useCarriagePreview(tripId, () => ({
+  const { preview: rawPreview, fresh: rawFresh } = useCarriagePreview(tripId, () => ({
     name: chosen.value?.name ?? form.value.name,
     quantity: form.value.quantity,
     excludeItemId: excludeItemId?.(),
   }))
+  // 직접 선택하거나 거절한 품목을 자동으로 다시 적용하지 않는다.
+  const dismissed = ref(false)
+  const suggestion = computed(() => {
+    if (dismissed.value || chosen.value || picked.value) return null
+    const row = options.analysis?.()
+    return row?.availability && !row.catalogItem ? row : null
+  })
+  const caution = computed(() => suggestion.value?.cautionItem ?? null)
+  const preview = computed<CarriagePreview | null>(() => {
+    const row = suggestion.value
+    if (!row?.cautionItem) return rawPreview.value
+    return {
+      catalogMatched: false,
+      restricted: true,
+      estimatedWeightG: row.cautionItem.unitWeightG,
+      carriage: row.quantity === form.value.quantity ? row.availability : null,
+    }
+  })
+  const catalogItemId = computed(() => picked.value?.catalogItemId ?? caution.value?.catalogItemId)
+  const fresh = computed(() => !!caution.value || rawFresh.value)
   /** 추가 조건(S25). 반입 판정은 미리보기 대신 이것의 `carriage`를 쓴다. */
   const conditions = useItemConditions(tripId, preview, fresh, () => ({
     name: form.value.name,
-    catalogItemId: chosen.value?.catalogItemId ?? picked.value?.catalogItemId,
+    catalogItemId: chosen.value?.catalogItemId ?? catalogItemId.value,
+    caution: !!caution.value,
     quantity: form.value.quantity,
     excludeItemId: excludeItemId?.(),
   }))
@@ -220,6 +242,7 @@ export function useItemFormCarriage(
           form.value.weightText = ''
         }
       }
+      dismissed.value = false
       const before = chosen.value
       chosen.value = null
       if (picked.value?.name !== name) picked.value = null
@@ -234,6 +257,7 @@ export function useItemFormCarriage(
     candidate: (CatalogCandidate & { unitWeightG?: number }) | null,
     rename: boolean,
   ) {
+    dismissed.value = true
     if (candidate) trackBeta({ name: 'match_chosen' })
     saved = null
     picked.value = candidate
@@ -255,8 +279,11 @@ export function useItemFormCarriage(
     saved = candidate && candidate.name !== name ? { name, candidate } : null
     if (preview.value) reopen(preview.value)
   }
-  /** 저장 요청에 보낼 품목 ID. 고르지 않았거나 고른 뒤 이름을 다른 이름으로 고쳤으면 undefined. */
-  const catalogItemId = computed(() => picked.value?.catalogItemId)
+  function dismissCaution() {
+    dismissed.value = true
+    conditions.forget()
+    fill()
+  }
   // 사전에 없다고 판정받은 이름. 고른 품목을 잊어 미리보기를 다시 받는 동안에도 이름 확인을 그대로 둔다.
   const unmatchedName = ref<string | null>(null)
   const looked = ref<{ name: string; matched: boolean } | null>(null)
@@ -275,7 +302,9 @@ export function useItemFormCarriage(
     if (chosen.value) return 'chosen'
     return unmatchedName.value === form.value.name.trim() ? 'unmatched' : null
   })
-  const checkedName = computed(() => chosen.value?.name ?? form.value.name.trim())
+  const checkedName = computed(
+    () => chosen.value?.name ?? caution.value?.name ?? form.value.name.trim(),
+  )
   /** 판정한 품목 이름과 고른 위치의 판정. 반입 규정 상세가 쓴다. 위치를 고르지 않았거나 항공편 없음이면 null. */
   const checked = computed(() => {
     const { location } = form.value
@@ -328,7 +357,7 @@ export function useItemFormCarriage(
     const verdict = checked.value?.verdict ?? null
     // 고른 품목이 금지면 위치 아래 빨간 한 줄, 조건부 허용은 노란 상자 그대로(log 12/22).
     // 이름 확인이 보이면 같은 뜻의 회색 줄은 뺀다.
-    if (location && chosen.value && verdict?.result === 'FORBIDDEN') {
+    if (location && (chosen.value || caution.value) && verdict?.result === 'FORBIDDEN') {
       // 위치 때문이 아닌 금지는 내 짐 줄과 같은 문구로 알린다(log 12/23 '내 짐 줄의 금지 문구').
       const code = verdict.reasons[0]?.code
       const other = code === 'PROHIBITED' || code === 'QUANTITY_EXCEEDED'
@@ -357,6 +386,8 @@ export function useItemFormCarriage(
     )
   })
   return {
+    caution,
+    dismissCaution,
     quantityHint,
     hasNewFindings,
     conditions,

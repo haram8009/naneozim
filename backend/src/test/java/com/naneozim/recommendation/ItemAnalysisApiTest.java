@@ -112,7 +112,7 @@ class ItemAnalysisApiTest {
   }
 
   @Test
-  void 사전에_없으면_AI가_후보와_예상_무게를_주고_판정은_확인_필요로_둔다() throws Exception {
+  void 배터리는_후보를_고르기_전에도_용량과_위탁_금지를_알린다() throws Exception {
     respond(answer(1, "180", powerBank, camera));
 
     analyze(haram, row("a", "배터리", 1))
@@ -125,12 +125,40 @@ class ItemAnalysisApiTest {
         .andExpect(jsonPath("$.rows[0].weightSource").value("AI"))
         .andExpect(jsonPath("$.rows[0].keepsDetail").value(false))
         .andExpect(jsonPath("$.rows[0].availability.CABIN.result").value("NEEDS_REVIEW"))
-        .andExpect(jsonPath("$.rows[0].availability.CHECKED.result").value("NEEDS_REVIEW"))
-        .andExpect(jsonPath("$.rows[0].availability.CABIN.reasons[*].code", contains("UNMATCHED")));
+        .andExpect(jsonPath("$.rows[0].cautionItem.catalogItemId").value(powerBank))
+        .andExpect(jsonPath("$.rows[0].availability.CHECKED.result").value("FORBIDDEN"))
+        .andExpect(
+            jsonPath("$.rows[0].availability.CHECKED.reasons[0].code").value("INVALID_LOCATION"))
+        .andExpect(
+            jsonPath("$.rows[0].availability.CABIN.reasons[0].code").value("CONDITION_REQUIRED"));
 
     assertThat(fake.calls()).hasSize(1);
     assertThat(fake.calls().getFirst().timeout()).isEqualTo(Duration.ofSeconds(6));
     assertThat(dailyCalls()).isEqualTo(1);
+  }
+
+  @Test
+  void 무게만_돌아온_배터리와_후보_없이_주의_품목만_온_짐에_각각_규칙을_적용한다() throws Exception {
+    respond(
+        answer(1, "180"),
+        "{\"no\":2,\"ids\":[],\"unitWeightG\":30,\"cautionItemId\":%d}".formatted(itemId("라이터")));
+    analyze(haram, row("a", "배터리", 1), row("b", "불 붙이는 도구", 1))
+        .andExpect(jsonPath("$.rows[0].candidates").isEmpty())
+        .andExpect(jsonPath("$.rows[0].cautionItem.name").value("보조배터리"))
+        .andExpect(jsonPath("$.rows[1].cautionItem.name").value("라이터"))
+        .andExpect(
+            jsonPath("$.rows[*].availability.CHECKED.result", contains("FORBIDDEN", "FORBIDDEN")));
+  }
+
+  @Test
+  void 액세서리와_없는_번호와_일반_품목은_주의_품목으로_쓰지_않는다() throws Exception {
+    String reply = "{\"no\":%d,\"ids\":[],\"unitWeightG\":50,\"cautionItemId\":%d}";
+    respond(
+        reply.formatted(1, powerBank), reply.formatted(2, 99999999), reply.formatted(3, camera));
+    analyze(haram, row("a", "배터리 케이스", 1), row("b", "낯선 짐", 1), row("c", "촬영 장비", 1))
+        .andExpect(jsonPath("$.rows[*].cautionItem").isEmpty())
+        .andExpect(
+            jsonPath("$.rows[*].availability.CHECKED.reasons[0].code", everyItem(is("UNMATCHED"))));
   }
 
   @Test
@@ -628,6 +656,11 @@ class ItemAnalysisApiTest {
 
     analyze(haram, row("a", "보조배터리", 1))
         .andExpect(jsonPath("$.rows[0].status").value("MATCHED"))
+        .andExpect(jsonPath("$.rows[0].availability").isEmpty());
+
+    respond(answer(1, "180"));
+    analyze(haram, row("a", "배터리", 1))
+        .andExpect(jsonPath("$.rows[0].cautionItem").doesNotExist())
         .andExpect(jsonPath("$.rows[0].availability").isEmpty());
   }
 

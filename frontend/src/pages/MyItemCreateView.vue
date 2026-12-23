@@ -71,10 +71,13 @@ const {
   verified,
   matched,
   blockedLocations,
+  caution,
+  dismissCaution,
   quantityHint,
   hasNewFindings,
   conditions,
 } = useItemFormCarriage(tripId, form, {
+  analysis: () => analysis.value,
   aiWeightG: () => (analysis.value?.weightSource === 'AI' ? analysis.value.unitWeightG : null),
 })
 const weightMissing = computed(() => form.value.weightText.trim() === '')
@@ -149,7 +152,7 @@ async function create() {
   try {
     const { findings } = await createItem(body.value)
     recordAdded()
-    if (catalogItemId.value !== undefined) trackBeta({ name: 'match_saved' })
+    if (catalogItemId.value !== undefined && !caution.value) trackBeta({ name: 'match_saved' })
     if (tripId.value === id && route.name === 'my-item-create') {
       if (hasNewFindings(findings))
         toast.show('저장하는 동안 반입 조건이 바뀌었어요. 내 짐에서 확인해 주세요.')
@@ -227,6 +230,8 @@ function keepLocation() {
             :result="analysis"
             :name-check="nameCheck"
             :chosen="chosen"
+            :caution="caution"
+            @dismiss-caution="dismissCaution"
             :matched="matched"
             :consent="consent"
             :deciding="deciding"

@@ -280,7 +280,7 @@ _English_: `CatalogSuggestion` (후보 `CatalogCandidate`, 이름별 결과 저�
 _Avoid_: 자동 매칭, AI 판정
 
 **짐 자동 분석**:
-적은 **짐** 이름을 **품목** 사전에서 먼저 찾고, 없으면 텍스트 전송을 허용한 계정에서만 AI가 후보와 예상 무게를 주는 것. 반입 판정은 AI가 하지 않는다([API 설계](docs/plan/api.md#짐-자동-분석-s24)).
+적은 **짐** 이름을 **품목** 사전에서 먼저 찾고, 없으면 텍스트 전송을 허용한 계정에서만 AI가 후보·예상 무게·주의 품목 번호(`cautionItemId`)를 제안하는 것. 서버는 일반 후보는 선택한 뒤에, 검증한 주의 품목(`cautionItem`)은 즉시 반입 규칙으로 판정한다([API 설계](docs/plan/api.md#짐-자동-분석-s24)).
 _English_: `ItemAnalysis` (이름 하나의 AI 결과 `ItemEstimate`, 무게의 출처 `WeightSource`)
 _Avoid_: AI 판정, 자동 등록
 

@@ -812,8 +812,16 @@ export const handlers = [
       const { rows } = await request.json()
       await delay()
       return HttpResponse.json({
-        rows: rows.map(({ clientRowId, name }) => ({
+        rows: rows.map(({ clientRowId, name, quantity, excludeItemId }) => ({
           ...mockItemAnalysis(name, aiPreferences.textEnabled === true),
+          ...(name.trim() === '배터리' && {
+            cautionItem: { catalogItemId: 2301, name: '보조배터리', unitWeightG: 200 },
+            availability: mockCarriagePreview(
+              '보조배터리',
+              quantity + (excludeItemId === 201 ? 0 : 1),
+              {},
+            ).carriage,
+          }),
           clientRowId,
         })),
       } satisfies components['schemas']['ItemAnalysesResponse'])

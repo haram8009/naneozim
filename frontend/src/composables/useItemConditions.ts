@@ -31,7 +31,13 @@ export function useItemConditions(
   tripId: Ref<string>,
   preview: Readonly<Ref<Schemas['CarriagePreviewResponse'] | null>>,
   previewFresh: Readonly<Ref<boolean>>,
-  query: () => { name: string; catalogItemId?: number; quantity: number; excludeItemId?: number },
+  query: () => {
+    name: string
+    catalogItemId?: number
+    quantity: number
+    excludeItemId?: number
+    caution?: boolean
+  },
 ) {
   const handleError = useTripErrorHandler()
   /** 짐 수정이 불러온 짐 */
@@ -58,6 +64,8 @@ export function useItemConditions(
   })
   const conditions = computed(() => answers.get(name.value) ?? kept.value)
   const needed = computed(() => {
+    // 주의 품목은 수량이 바뀌어 분석 당시 판정을 쓸 수 없는 때에도 다시 검사한다.
+    if (query().caution) return true
     const carriage = preview.value?.carriage
     if (!carriage) return false
     return conditions.value !== null || LOCATIONS.some((location) => needsInfo(carriage[location]))

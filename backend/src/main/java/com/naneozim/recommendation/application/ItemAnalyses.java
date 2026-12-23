@@ -17,6 +17,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
 import org.springframework.stereotype.Service;
 
 /**
@@ -27,6 +29,12 @@ import org.springframework.stereotype.Service;
 public class ItemAnalyses {
 
   static final String ANALYSES = "naneozim.ai.item.analyses";
+
+  // 단독 배터리는 모델이 무게만 돌려줘도 검사한다. 기기명에 들어간 '배터리'까지 잡지 않는다.
+  private static final Pattern BATTERY =
+      Pattern.compile("(?:보조|휴대용|여분|리튬)?배터리(?:[0-9]+(?:\\.[0-9]+)?(?:mah|ah|wh))?");
+  private static final Pattern ACCESSORY =
+      Pattern.compile("(?:케이스|파우치|커버|보관함|충전기|충전선|케이블|거치대|보호캡|내장기기)(?:[0-9].*)?$");
 
   /** 화면이 적은 한 줄. excludeItemId는 고치는 중인 짐이 없으면 null. */
   public record Line(String clientRowId, String name, int quantity, Long excludeItemId) {}
@@ -39,6 +47,7 @@ public class ItemAnalyses {
       String clientRowId,
       ItemAnalysisStatus status,
       CatalogMatch match,
+      CatalogMatch cautionItem,
       List<CatalogMatch> candidates,
       Integer unitWeightG,
       WeightSource weightSource,
@@ -87,7 +96,11 @@ public class ItemAnalyses {
       throw ApiException.of(ErrorCode.INVALID_INPUT);
     }
     List<Name> names = lines.stream().map(line -> Name.of(line.name())).toList();
-    Map<String, CatalogMatch> matches = catalog.matchAll(names.stream().map(Name::text).toList());
+    List<String> lookup = new ArrayList<>(names.stream().map(Name::text).toList());
+    if (names.stream().anyMatch(n -> BATTERY.matcher(n.key()).matches())) {
+      lookup.add("보조배터리");
+    }
+    Map<String, CatalogMatch> matches = catalog.matchAll(lookup);
 
     Map<String, String> unknown = new LinkedHashMap<>();
     for (Name name : names) {
@@ -98,11 +111,22 @@ public class ItemAnalyses {
     Map<String, ItemEstimate> estimated =
         estimates.find(userId, unknown, lines.size() == 1 ? Attempt.TEXT : Attempt.BATCH);
     Map<Long, CatalogMatch> candidates =
-        catalog.byIds(estimated.values().stream().flatMap(e -> e.ids().stream()).toList());
+        catalog.byIds(
+            estimated.values().stream()
+                .flatMap(e -> Stream.concat(e.ids().stream(), Stream.ofNullable(e.cautionItemId())))
+                .toList());
 
+    List<CatalogMatch> cautions = new ArrayList<>();
     List<Planned> planned = new ArrayList<>();
     for (int i = 0; i < lines.size(); i++) {
-      CatalogMatch match = matches.get(names.get(i).key());
+      Name name = names.get(i);
+      CatalogMatch match = matches.get(name.key());
+      CatalogMatch caution =
+          match == null
+              ? caution(name, estimated.get(name.scrubbedKey()), matches, candidates)
+              : null;
+      cautions.add(caution);
+      if (match == null) match = caution;
       Line line = lines.get(i);
       planned.add(
           new Planned(
@@ -119,6 +143,7 @@ public class ItemAnalyses {
               lines.get(i).clientRowId(),
               name,
               matches.get(name.key()),
+              verdicts == null ? null : cautions.get(i),
               estimated.getOrDefault(name.scrubbedKey(), ItemEstimate.of(List.of(), null)),
               candidates,
               verdicts == null ? null : verdicts.get(i));
@@ -133,10 +158,27 @@ public class ItemAnalyses {
     estimates.forget(userId);
   }
 
+  /** 일반 후보는 자동으로 적용하지 않는다. 서버가 위험 품목으로 관리하는 번호만 반입 검사에 쓴다. */
+  private static CatalogMatch caution(
+      Name name,
+      ItemEstimate estimate,
+      Map<String, CatalogMatch> matches,
+      Map<Long, CatalogMatch> candidates) {
+    if (ACCESSORY.matcher(name.key()).find()) return null;
+    CatalogMatch item = null;
+    if (BATTERY.matcher(name.key()).matches()) {
+      item = matches.get("보조배터리");
+    } else if (estimate != null && estimate.cautionItemId() != null) {
+      item = candidates.get(estimate.cautionItemId());
+    }
+    return item != null && item.restricted() ? item : null;
+  }
+
   private static Result result(
       String clientRowId,
       Name name,
       CatalogMatch match,
+      CatalogMatch caution,
       ItemEstimate estimate,
       Map<Long, CatalogMatch> candidates,
       Map<ItemLocation, Verdict> availability) {
@@ -146,6 +188,7 @@ public class ItemAnalyses {
           clientRowId,
           ItemAnalysisStatus.MATCHED,
           match,
+          null,
           List.of(),
           match.defaultWeightG(),
           WeightSource.CATALOG,
@@ -155,8 +198,11 @@ public class ItemAnalyses {
     }
     return new Result(
         clientRowId,
-        estimate.status(),
+        caution != null && estimate.status() == ItemAnalysisStatus.NONE
+            ? ItemAnalysisStatus.READY
+            : estimate.status(),
         null,
+        caution,
         estimate.ids().stream().map(candidates::get).filter(Objects::nonNull).toList(),
         estimate.unitWeightG(),
         estimate.unitWeightG() == null ? WeightSource.UNKNOWN : WeightSource.AI,
