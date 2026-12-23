@@ -37,12 +37,14 @@ final class CatalogEval {
    * 한 건의 응답과 그 호출의 토큰·지연. 모델을 부르지 않았으면 토큰과 지연은 0이다.
    *
    * @param candidates 후보 표준명, 응답 순서대로
+   * @param caution 반입 검사에 쓴 주의 품목의 표준명. 없으면 null. 채점에는 넣지 않는다
    * @param latencyMs 모델 호출 한 번에 걸린 시간
    */
   record Outcome(
       String id,
       CatalogSuggestionStatus status,
       List<String> candidates,
+      String caution,
       boolean keepsDetail,
       int inputTokens,
       int outputTokens,
@@ -207,7 +209,7 @@ final class CatalogEval {
     double avgOut = answered.stream().mapToInt(Outcome::outputTokens).average().orElse(0);
     StringBuilder md = new StringBuilder("## 결과\n\n");
     md.append(
-        "`CatalogEvalRun`이 실제 서비스 경로(`CatalogSuggestions` → `ModelCaller`)로 빈 DB에서 돌려 만들었다."
+        "`CatalogEvalRun`이 짐 추가·수정 화면과 같은 경로(`ItemAnalyses` → `ItemEstimates` → `ModelCaller`)로 돌려 만들었다."
             + " 건별 원본은 [catalog-results.json](../../backend/eval/catalog-results.json)이고, 이 절은 그 JSON에서 만든다."
             + " 돌리는 법은 [backend/eval/README.md](../../backend/eval/README.md).\n\n");
     md.append("| 항목 | 값 |\n|---|---|\n");
@@ -235,31 +237,35 @@ final class CatalogEval {
                     Math.round(called.stream().mapToLong(Outcome::latencyMs).average().orElse(0)),
                     called.stream().mapToLong(Outcome::latencyMs).max().orElse(0))));
     md.append(row("1회 비용", cost(first.model(), answered)));
-    md.append("\n답 칸은 같은 답을 묶어 많이 나온 순서로 적고 괄호에 횟수를 적는다. 후보가 없으면 -, 틀린 답은 앞에 ✗를 붙인다.\n");
-    md.append("\n| ID | 입력 | 답(횟수) | 맞은 횟수 |\n|---|---|---|---:|\n");
+    md.append(
+        "\n답 칸은 같은 답을 묶어 많이 나온 순서로 적고 괄호에 횟수를 적는다. 후보가 없으면 -, 틀린 답은 앞에 ✗를 붙인다. 주의 품목은 반입 검사에 쓴 품목이고 채점에는 넣지 않는다.\n");
+    md.append("\n| ID | 입력 | 답(횟수) | 맞은 횟수 | 주의 품목(횟수) |\n|---|---|---|---:|---|\n");
     List<Map<String, Outcome>> byRun = runs.stream().map(r -> byId(r.outcomes())).toList();
     for (Case c : cases) {
-      Map<String, Long> answers =
-          byRun.stream()
-              .map(m -> m.get(c.id()))
-              .collect(
-                  Collectors.groupingBy(
-                      o -> (o != null && correct(c, o) ? "" : "✗ ") + cell(o),
-                      TreeMap::new,
-                      Collectors.counting()));
-      String cells =
-          answers.entrySet().stream()
-              .sorted(
-                  Map.Entry.<String, Long>comparingByValue()
-                      .reversed()
-                      .thenComparing(e -> e.getKey().startsWith("✗")))
-              .map(e -> e.getKey() + " (" + e.getValue() + ")")
-              .collect(Collectors.joining("<br>"));
+      String cells = counted(byRun, c, o -> (o != null && correct(c, o) ? "" : "✗ ") + cell(o));
+      String cautions =
+          counted(byRun, c, o -> o == null || o.caution() == null ? "-" : o.caution());
       md.append(
-          "| %s | %s | %s | %d / %d |\n"
-              .formatted(c.id(), c.input(), cells, right(c, byRun), runs.size()));
+          "| %s | %s | %s | %d / %d | %s |\n"
+              .formatted(c.id(), c.input(), cells, right(c, byRun), runs.size(), cautions));
     }
     return md.toString();
+  }
+
+  /** 같은 답을 묶어 많이 나온 순서로 적는다. */
+  private static String counted(
+      List<Map<String, Outcome>> byRun, Case c, Function<Outcome, String> text) {
+    Map<String, Long> counts =
+        byRun.stream()
+            .map(m -> m.get(c.id()))
+            .collect(Collectors.groupingBy(text, TreeMap::new, Collectors.counting()));
+    return counts.entrySet().stream()
+        .sorted(
+            Map.Entry.<String, Long>comparingByValue()
+                .reversed()
+                .thenComparing(e -> e.getKey().startsWith("✗")))
+        .map(e -> e.getKey() + " (" + e.getValue() + ")")
+        .collect(Collectors.joining("<br>"));
   }
 
   private static String cell(Outcome o) {
