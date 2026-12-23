@@ -1859,8 +1859,8 @@ components:
               memberId: { type: integer, format: int64 }
               beforeG: { type: integer, format: int64, minimum: 0 }
               afterG: { type: integer, format: int64, minimum: 0 }
-              bagBefore: { nullable: true, allOf: [ { $ref: '#/components/schemas/BagSummary' } ] }
-              bagAfter: { nullable: true, allOf: [ { $ref: '#/components/schemas/BagSummary' } ] }
+              bagBefore: { anyOf: [ { $ref: '#/components/schemas/BagSummary' }, { type: object, nullable: true, enum: [null] } ] }
+              bagAfter: { anyOf: [ { $ref: '#/components/schemas/BagSummary' }, { type: object, nullable: true, enum: [null] } ] }
         overG:
           type: object
           nullable: true
