@@ -94,7 +94,7 @@ paths:
     patch:
       tags: [Member]
       operationId: updateAiPreferences
-      description: 로그인한 계정의 한 항목만 바꾼다. 현재 안내 버전과 다르면 INVALID_INPUT으로 거절한다.
+      description: 로그인한 계정의 한 항목만 바꾼다. 현재 안내 버전과 다르거나 서버에서 꺼 둔 항목을 허용하면 INVALID_INPUT으로 거절한다. 거절은 꺼 두어도 저장한다.
       requestBody:
         required: true
         content: { application/json: { schema: { $ref: '#/components/schemas/UpdateAiPreferencesRequest' } } }
@@ -406,6 +406,32 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
 
+  /trips/{tripId}/me/item-recommendations:
+    parameters: [ { $ref: '#/components/parameters/TripId' } ]
+    get:
+      tags: [Recommendation]
+      operationId: getItemRecommendations
+      description: 아직 알리지 않은 후보 조회. 노출 이력을 남기지 않는다
+      responses:
+        '200':
+          description: 내 여행의 자주 챙기는 짐 후보
+          content: { application/json: { schema: { $ref: '#/components/schemas/ItemRecommendationsResponse' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [Recommendation]
+      operationId: processItemRecommendations
+      description: 빈 rows로 한 번만 노출할 후보를 받는다. 선택을 보내면 일괄 반영하고 빈 목록을 받는다
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/ItemRecommendationRequest' } } }
+      responses:
+        '200':
+          description: 내 여행의 자주 챙기는 짐 후보
+          content: { application/json: { schema: { $ref: '#/components/schemas/ItemRecommendationsResponse' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '400': { $ref: '#/components/responses/BadRequest' }
   /trips/{tripId}/me/initial-items:
     parameters: [ { $ref: '#/components/parameters/TripId' } ]
     get:
@@ -521,28 +547,28 @@ paths:
                     carriage:
                       CABIN:
                         result: FORBIDDEN
-                        note: '1인 2개, 160Wh 이하. 기내에서 충전·사용 금지'
-                        sourceUrl: 'https://www.jejuair.net/ko/customerServiceCenter/noticeDetail.do?billboardNo=0000000704'
-                        effectiveDate: '2026-12-12'
+                        note: '1인 2개, 160Wh 이하. 100Wh 초과는 항공사 승인 필요. 기내에서 충전·사용 금지'
+                        sourceUrl: 'https://www.korea.kr/news/policyNewsView.do?newsId=148962298'
+                        effectiveDate: '2026-12-23'
                         reasons:
-                          - { code: QUANTITY_EXCEEDED, note: '1인 2개, 160Wh 이하. 기내에서 충전·사용 금지', sourceUrl: 'https://www.jejuair.net/ko/customerServiceCenter/noticeDetail.do?billboardNo=0000000704', effectiveDate: '2026-12-12', totalQuantity: 3, maxQuantity: 2 }
+                          - { code: QUANTITY_EXCEEDED, note: '1인 2개, 160Wh 이하. 100Wh 초과는 항공사 승인 필요. 기내에서 충전·사용 금지', sourceUrl: 'https://www.korea.kr/news/policyNewsView.do?newsId=148962298', effectiveDate: '2026-12-23', totalQuantity: 3, maxQuantity: 2 }
                       CHECKED:
                         result: FORBIDDEN
                         note: '위탁 수하물에 넣을 수 없어요'
-                        sourceUrl: 'https://www.jejuair.net/ko/customerServiceCenter/noticeDetail.do?billboardNo=0000000704'
-                        effectiveDate: '2026-12-12'
+                        sourceUrl: 'https://www.korea.kr/news/policyNewsView.do?newsId=148962298'
+                        effectiveDate: '2026-12-23'
                         reasons:
-                          - { code: INVALID_LOCATION, note: '위탁 수하물에 넣을 수 없어요', sourceUrl: 'https://www.jejuair.net/ko/customerServiceCenter/noticeDetail.do?billboardNo=0000000704', effectiveDate: '2026-12-12', totalQuantity: null, maxQuantity: null }
-                          - { code: QUANTITY_EXCEEDED, note: '1인 2개, 160Wh 이하. 기내에서 충전·사용 금지', sourceUrl: 'https://www.jejuair.net/ko/customerServiceCenter/noticeDetail.do?billboardNo=0000000704', effectiveDate: '2026-12-12', totalQuantity: 3, maxQuantity: 2 }
+                          - { code: INVALID_LOCATION, note: '위탁 수하물에 넣을 수 없어요', sourceUrl: 'https://www.korea.kr/news/policyNewsView.do?newsId=148962298', effectiveDate: '2026-12-23', totalQuantity: null, maxQuantity: null }
+                          - { code: QUANTITY_EXCEEDED, note: '1인 2개, 160Wh 이하. 100Wh 초과는 항공사 승인 필요. 기내에서 충전·사용 금지', sourceUrl: 'https://www.korea.kr/news/policyNewsView.do?newsId=148962298', effectiveDate: '2026-12-23', totalQuantity: 3, maxQuantity: 2 }
                       ON_BODY:
                         result: FORBIDDEN
-                        note: '1인 2개, 160Wh 이하. 기내에서 충전·사용 금지'
-                        sourceUrl: 'https://www.jejuair.net/ko/customerServiceCenter/noticeDetail.do?billboardNo=0000000704'
-                        effectiveDate: '2026-12-12'
+                        note: '1인 2개, 160Wh 이하. 100Wh 초과는 항공사 승인 필요. 기내에서 충전·사용 금지'
+                        sourceUrl: 'https://www.korea.kr/news/policyNewsView.do?newsId=148962298'
+                        effectiveDate: '2026-12-23'
                         reasons:
-                          - { code: QUANTITY_EXCEEDED, note: '1인 2개, 160Wh 이하. 기내에서 충전·사용 금지', sourceUrl: 'https://www.jejuair.net/ko/customerServiceCenter/noticeDetail.do?billboardNo=0000000704', effectiveDate: '2026-12-12', totalQuantity: 3, maxQuantity: 2 }
+                          - { code: QUANTITY_EXCEEDED, note: '1인 2개, 160Wh 이하. 100Wh 초과는 항공사 승인 필요. 기내에서 충전·사용 금지', sourceUrl: 'https://www.korea.kr/news/policyNewsView.do?newsId=148962298', effectiveDate: '2026-12-23', totalQuantity: 3, maxQuantity: 2 }
                 conditionRequired:
-                  summary: 샴푸 1개. 용량을 몰라 기내와 몸에 지님을 판정할 수 없다
+                  summary: 국제선 샴푸 1개. 용량을 몰라 기내와 몸에 지님을 판정할 수 없다
                   value:
                     catalogMatched: true
                     estimatedWeightG: 300
@@ -551,23 +577,23 @@ paths:
                       CABIN:
                         result: NEEDS_REVIEW
                         note: '용기마다 100ml 이하, 1L 지퍼백 1개'
-                        sourceUrl: 'https://www.airport.kr/ap_ko/1014/subview.do'
-                        effectiveDate: '2026-12-12'
+                        sourceUrl: 'https://www.airport.kr/ap_ko/906/subview.do'
+                        effectiveDate: '2026-12-23'
                         reasons:
-                          - { code: CONDITION_REQUIRED, note: '용기마다 100ml 이하, 1L 지퍼백 1개', sourceUrl: 'https://www.airport.kr/ap_ko/1014/subview.do', effectiveDate: '2026-12-12', totalQuantity: null, maxQuantity: null }
+                          - { code: CONDITION_REQUIRED, note: '용기마다 100ml 이하, 1L 지퍼백 1개', sourceUrl: 'https://www.airport.kr/ap_ko/906/subview.do', effectiveDate: '2026-12-23', totalQuantity: null, maxQuantity: null }
                       CHECKED:
                         result: ALLOWED
                         note: null
-                        sourceUrl: 'https://www.airport.kr/ap_ko/1014/subview.do'
-                        effectiveDate: '2026-12-12'
+                        sourceUrl: 'https://www.airport.kr/ap_ko/906/subview.do'
+                        effectiveDate: '2026-12-23'
                         reasons: []
                       ON_BODY:
                         result: NEEDS_REVIEW
                         note: '용기마다 100ml 이하, 1L 지퍼백 1개'
-                        sourceUrl: 'https://www.airport.kr/ap_ko/1014/subview.do'
-                        effectiveDate: '2026-12-12'
+                        sourceUrl: 'https://www.airport.kr/ap_ko/906/subview.do'
+                        effectiveDate: '2026-12-23'
                         reasons:
-                          - { code: CONDITION_REQUIRED, note: '용기마다 100ml 이하, 1L 지퍼백 1개', sourceUrl: 'https://www.airport.kr/ap_ko/1014/subview.do', effectiveDate: '2026-12-12', totalQuantity: null, maxQuantity: null }
+                          - { code: CONDITION_REQUIRED, note: '용기마다 100ml 이하, 1L 지퍼백 1개', sourceUrl: 'https://www.airport.kr/ap_ko/906/subview.do', effectiveDate: '2026-12-23', totalQuantity: null, maxQuantity: null }
                 unmatched:
                   summary: 품목 사전에 없는 이름
                   value:
@@ -640,6 +666,75 @@ paths:
         '200':
           description: 후보
           content: { application/json: { schema: { $ref: '#/components/schemas/CatalogSuggestionResponse' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /trips/{tripId}/item-analyses:
+    parameters: [ { $ref: '#/components/parameters/TripId' } ]
+    post:
+      tags: [Recommendation]
+      operationId: analyzeItems
+      description: |
+        적은 짐 이름의 품목, 예상 무게, 위치별 반입 판정을 자동으로 확인한다(S24). 한 줄이든 여러 줄이든 결과 모양은 같다. 짐을 저장하지 않는다.
+        이름마다 품목 사전과 별칭 → 최근 분석 결과 → 외부 AI 순서로 찾는다. 앞에서 찾으면 외부 AI를 부르지 않는다. 외부 AI에는 `PATCH /me/ai-preferences`에서 텍스트 전송을 허용한 때만 보낸다. 이메일과 4자리 이상 숫자열은 지우고 보내되 `10000mAh`처럼 단위가 붙은 4~5자리 수치는 남긴다. 거절하면 이미 받은 결과도 쓰지 않는다.
+        AI는 후보와 예상 무게만 준다. 판정(`availability`)은 서버의 반입 규칙이 하고, AI 후보로는 판정하지 않는다. 고른 후보로 `previewCarriage`를 다시 부른다.
+        AI를 쓰지 못해도 오류 대신 200과 줄마다 `status`를 준다. 모든 `status`에서 직접 입력해 저장할 수 있다. 한 줄이면 최대 6초, 여러 줄이면 최대 15초 기다린다.
+        같은 계정이 분석 중인 이름을 다시 보내면 외부 AI를 또 부르지 않고 그 결과를 함께 쓴다. 다만 자기 제한 시간(6초·15초) 안에 그 결과가 나오지 않으면 `FAILED`다. 한 계정에서 이렇게 기다리는 요청은 동시에 5개까지이고, 넘으면 기다리지 않고 바로 `FAILED`다.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/ItemAnalysesRequest' } } }
+      responses:
+        '200':
+          description: 줄마다 분석 결과. 요청한 순서와 같다
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ItemAnalysesResponse' }
+              examples:
+                matched:
+                  summary: 사전에 있는 상의. 외부 AI를 부르지 않는다
+                  value:
+                    rows:
+                      - clientRowId: a
+                        status: MATCHED
+                        catalogItem: { catalogItemId: 1, name: 상의 }
+                        candidates: []
+                        unitWeightG: 200
+                        weightSource: CATALOG
+                        keepsDetail: false
+                        availability:
+                          CABIN: { result: NOT_REQUIRED, note: null, sourceUrl: null, effectiveDate: null, reasons: [] }
+                          CHECKED: { result: NOT_REQUIRED, note: null, sourceUrl: null, effectiveDate: null, reasons: [] }
+                          ON_BODY: { result: NOT_REQUIRED, note: null, sourceUrl: null, effectiveDate: null, reasons: [] }
+                ready:
+                  summary: AI가 후보와 예상 무게를 줌. 고르기 전에는 확인 필요다
+                  value:
+                    rows:
+                      - clientRowId: a
+                        status: READY
+                        catalogItem: null
+                        candidates:
+                          - { catalogItemId: 2301, name: 보조배터리, unitWeightG: 200 }
+                        unitWeightG: 180
+                        weightSource: AI
+                        keepsDetail: false
+                        availability:
+                          CABIN: { result: NEEDS_REVIEW, note: null, sourceUrl: null, effectiveDate: null, reasons: [ { code: UNMATCHED, note: null, sourceUrl: null, effectiveDate: null, totalQuantity: null, maxQuantity: null } ] }
+                          CHECKED: { result: NEEDS_REVIEW, note: null, sourceUrl: null, effectiveDate: null, reasons: [ { code: UNMATCHED, note: null, sourceUrl: null, effectiveDate: null, totalQuantity: null, maxQuantity: null } ] }
+                          ON_BODY: { result: NEEDS_REVIEW, note: null, sourceUrl: null, effectiveDate: null, reasons: [ { code: UNMATCHED, note: null, sourceUrl: null, effectiveDate: null, totalQuantity: null, maxQuantity: null } ] }
+                limited:
+                  summary: 오늘 횟수를 다 써서 직접 입력. 항공편이 없어 판정하지 않는다
+                  value:
+                    rows:
+                      - clientRowId: a
+                        status: LIMITED
+                        catalogItem: null
+                        candidates: []
+                        unitWeightG: null
+                        weightSource: UNKNOWN
+                        keepsDetail: false
+                        availability: null
+                        unavailableReason: DAILY_LIMIT
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -876,7 +971,7 @@ components:
     AiPreferencesResponse:
       type: object
       description: null은 현재 안내에 미선택, false는 거절, true는 허용. 사진은 매번 전송 전 확인한다.
-      required: [textEnabled, photoAcknowledged, noticeVersion]
+      required: [textEnabled, photoAcknowledged, noticeVersion, available]
       properties:
         textEnabled: { type: boolean, nullable: true }
         photoAcknowledged: { type: boolean, nullable: true }
@@ -886,6 +981,13 @@ components:
           properties:
             text: { type: integer, format: int32, minimum: 1 }
             photo: { type: integer, format: int32, minimum: 1 }
+        available:
+          type: object
+          description: 서버에서 그 항목의 AI를 켜 두었는지. false면 화면은 동의를 묻지 않는다. 한도는 보지 않는다
+          required: [text, photo]
+          properties:
+            text: { type: boolean }
+            photo: { type: boolean }
     MeResponse:
       type: object
       required: [lastTripId]
@@ -955,7 +1057,7 @@ components:
       type: string
       enum: [DECLINED, DISABLED, DAILY_LIMIT, BUDGET, TIMEOUT, ERROR]
       description: |
-        AI 결과를 주지 못한 이유(#515). DECLINED 전송을 허용하지 않음(거절했거나 바뀐 안내에 아직 답하지 않음) · DISABLED 기능을 꺼 둠 · DAILY_LIMIT 계정의 하루 횟수를 다 씀(KST 자정에 풀림) ·
+        AI 결과를 주지 못한 이유(#515). DECLINED 전송을 허용하지 않음(거절했거나 지금 안내에 아직 답하지 않음) · DISABLED 기능을 꺼 둠 · DAILY_LIMIT 계정의 하루 횟수를 다 씀(KST 자정에 풀림) ·
         BUDGET 서비스 월 한도에 닿음 · TIMEOUT 시간 초과 · ERROR 그 밖의 외부 오류와 분당 횟수 제한(잠시 뒤 다시 할 수 있음)
     CatalogCandidate:
       type: object
@@ -976,6 +1078,77 @@ components:
         unavailableReason:
           description: 'OFF면 DECLINED·DISABLED·BUDGET, FAILED면 DAILY_LIMIT·TIMEOUT·ERROR 중 하나. 그 밖의 status에는 없다'
           allOf: [{ $ref: '#/components/schemas/AiUnavailableReason' }]
+    ItemAnalysisRow:
+      type: object
+      required: [clientRowId, name, quantity]
+      properties:
+        clientRowId: { type: string, minLength: 1, maxLength: 40, description: 화면이 줄을 가리키는 값. 한 요청 안에서 겹치지 않아야 하고 응답에 그대로 준다 }
+        name: { type: string, minLength: 1, description: '사용자가 적은 짐 이름. 앞뒤 공백을 지운 뒤 1~20자여야 한다(짐 이름과 같다). NUL 문자는 받지 않는다' }
+        quantity: { type: integer, format: int32, minimum: 1 }
+        excludeItemId: { type: integer, format: int64, nullable: true, description: 고치는 중인 짐. 개수 제한 합계에서 뺀다 }
+    ItemAnalysesRequest:
+      type: object
+      required: [rows]
+      properties:
+        rows:
+          type: array
+          minItems: 1
+          maxItems: 20
+          items: { $ref: '#/components/schemas/ItemAnalysisRow' }
+    ItemAnalysisStatus:
+      type: string
+      enum: [MATCHED, READY, NONE, FAILED, LIMITED, CONSENT_REQUIRED, 'OFF']
+      description: |
+        - `MATCHED`: 품목 사전이나 별칭으로 찾음. `catalogItem`이 있다
+        - `READY`: AI 분석 결과가 있음. 후보와 예상 무게 중 하나만 있을 수 있다
+        - `NONE`: 후보도 예상 무게도 찾지 못함
+        - `FAILED`: 시간 초과, 외부 오류, 답의 형식 오류, 1분 횟수 초과. 다시 시도할 수 있다
+        - `LIMITED`: 오늘(KST) 쓸 수 있는 분석 횟수를 다 씀. 자정 뒤에 다시 된다
+        - `CONSENT_REQUIRED`: 텍스트 전송을 고르지 않았거나 거절함. 어느 쪽인지는 `GET /me/ai-preferences`의 `textEnabled`로 본다
+        - `OFF`: AI 분석을 꺼 뒀거나 서비스의 월 한도에 닿음
+    WeightSource:
+      type: string
+      enum: [CATALOG, AI, UNKNOWN]
+      description: 예상 무게의 출처. CATALOG 품목 사전 · AI 모델 추정 · UNKNOWN 모름(직접 입력). 직접 입력한 무게가 늘 앞서며 화면이 지킨다
+    ItemAnalysisCandidate:
+      type: object
+      required: [catalogItemId, name, unitWeightG]
+      properties:
+        catalogItemId: { type: integer, format: int64 }
+        name: { type: string, description: 품목 표준명 }
+        unitWeightG: { type: integer, format: int32, minimum: 0, description: 이 품목을 고르면 쓸 1개당 예상 무게(g) }
+    ItemAnalysis:
+      type: object
+      required: [clientRowId, status, catalogItem, candidates, unitWeightG, weightSource, keepsDetail, availability]
+      properties:
+        clientRowId: { type: string }
+        status: { $ref: '#/components/schemas/ItemAnalysisStatus' }
+        catalogItem:
+          nullable: true
+          description: '`MATCHED`일 때 찾은 품목. 아니면 null'
+          allOf: [ { $ref: '#/components/schemas/CatalogCandidate' } ]
+        candidates:
+          type: array
+          maxItems: 3
+          description: AI가 고른 사전 안의 품목. 가까운 것부터. 사용자가 골라야 정해진다. `READY`가 아니면 빈 배열
+          items: { $ref: '#/components/schemas/ItemAnalysisCandidate' }
+        unitWeightG: { type: integer, format: int32, minimum: 0, nullable: true, description: 1개당 예상 무게(g). 모르면 null }
+        weightSource: { $ref: '#/components/schemas/WeightSource' }
+        keepsDetail: { type: boolean, description: 'true면 이름에 용량·수치가 있어 표준명으로 바꾸면 사라진다. 화면은 원문을 둔다' }
+        availability:
+          nullable: true
+          description: '위치별 반입 판정. 같은 품목의 내 짐과 이 요청의 다른 줄까지 수량을 합친다. 품목을 찾지 못했으면 세 위치 모두 `NEEDS_REVIEW`, 항공편 없음이면 null. 저장할 때 서버가 다시 판정한다'
+          allOf: [ { $ref: '#/components/schemas/CarriageByLocation' } ]
+        unavailableReason:
+          description: 'CONSENT_REQUIRED면 DECLINED(아직 고르지 않은 것 포함), OFF면 DISABLED·BUDGET, LIMITED면 DAILY_LIMIT, FAILED면 TIMEOUT·ERROR 중 하나. 그 밖의 status에는 없다'
+          allOf: [ { $ref: '#/components/schemas/AiUnavailableReason' } ]
+    ItemAnalysesResponse:
+      type: object
+      required: [rows]
+      properties:
+        rows:
+          type: array
+          items: { $ref: '#/components/schemas/ItemAnalysis' }
     CatalogSearchItem:
       type: object
       required: [catalogItemId, name, unitWeightG, matchedAlias]
@@ -1004,7 +1177,7 @@ components:
         category: { $ref: '#/components/schemas/ItemCategory' }
         quantity: { type: integer, format: int32, minimum: 1, description: 기본 수량 + 박당 수량 × 박 수 }
         recommended: { type: boolean, description: true면 여행지 추천(처음에 체크 안 함), false면 기본 짐(처음에 체크) }
-        carriageCaution: { type: boolean, description: 반입 규칙이 있는 품목. 줄 끝에 '반입 주의' }
+        carriageCaution: { type: boolean, description: 위험 품목. 줄 끝에 '반입 주의' }
     PackingSuggestionResponse:
       type: object
       required: [status, items]
@@ -1033,6 +1206,39 @@ components:
           maxItems: 50
           description: '`GET /trips/{tripId}/me/initial-items`의 `items` 안에서만. 비어 있어도 된다'
           items: { type: integer, format: int64 }
+        manuallySelectedCatalogItemIds:
+          type: array
+          nullable: true
+          maxItems: 50
+          description: 선택한 품목 중 사용자가 직접 체크한 기본 짐. 여행지 추천은 자동으로 집계한다
+          items: { type: integer, format: int64 }
+    ItemRecommendationsResponse:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/ItemRecommendation' } }
+    ItemRecommendation:
+      type: object
+      required: [itemId, name, quantity, weightG, location, tripCount]
+      properties:
+        itemId: { type: integer, format: int64 }
+        name: { type: string }
+        quantity: { type: integer }
+        weightG: { type: integer, nullable: true }
+        location: { nullable: true, allOf: [ { $ref: '#/components/schemas/ItemLocation' } ] }
+        tripCount: { type: integer }
+    ItemRecommendationRequest:
+      type: object
+      required: [rows]
+      properties:
+        rows:
+          type: array
+          items:
+            type: object
+            required: [itemId, action]
+            properties:
+              itemId: { type: integer, format: int64 }
+              action: { type: string, enum: [SAVE, LATER, EXCLUDE, DISMISS] }
     CreateTripResponse:
       type: object
       required: [tripId]
@@ -1195,6 +1401,7 @@ components:
         name: { type: string, minLength: 1, maxLength: 20 }
         quantity: { type: integer, format: int32, minimum: 1 }
         weightG: { type: integer, format: int32, minimum: 0, description: 없으면 품목의 예상 무게 }
+        weightEstimated: { type: boolean, description: 'true면 보낸 weightG가 직접 넣은 무게가 아니라 예상 무게다(자동 분석의 AI 무게, S24). 보내지 않거나 false면 직접 넣은 무게다. weightG 없이 true면 400' }
         location: { $ref: '#/components/schemas/ItemLocation' }
         visible: { type: boolean }
         needsPurchase: { type: boolean }
@@ -1212,6 +1419,7 @@ components:
         name: { type: string, minLength: 1, maxLength: 20 }
         quantity: { type: integer, format: int32, minimum: 1 }
         weightG: { type: integer, format: int32, minimum: 0 }
+        weightEstimated: { type: boolean, description: 'true면 보낸 weightG가 예상 무게다. weightG를 보내면서 생략하거나 false면 직접 넣은 무게가 된다. weightG를 보내지 않으면 지금 값을 그대로 두고, weightG 없이 true면 400' }
         location: { $ref: '#/components/schemas/ItemLocation' }
         visible: { type: boolean }
         needsPurchase: { type: boolean }
@@ -1386,7 +1594,7 @@ components:
       properties:
         catalogMatched: { type: boolean }
         estimatedWeightG: { type: integer, format: int32, nullable: true }
-        restricted: { type: boolean, description: 위험 품목 }
+        restricted: { type: boolean, description: 위험 품목(위치를 골라야 확정할 수 있음). 반입 규칙이 있어도 아닐 수 있다 }
         carriage:
           nullable: true
           description: 항공편 없음이면 null

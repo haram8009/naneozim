@@ -59,7 +59,7 @@ public class InitialItemsChoice {
    * item(backend/CLAUDE.md): 나가기가 trip을 먼저 잠그므로 같은 순서로 잠근다.
    */
   @Transactional
-  public void choose(long tripId, long userId, List<Long> catalogItemIds) {
+  public void choose(long tripId, long userId, List<Long> catalogItemIds, List<Long> manual) {
     membership.requireMemberId(tripId, userId);
     trips.findForUpdate(tripId).orElseThrow(() -> ApiException.of(ErrorCode.TRIP_NOT_FOUND));
     // 잠금을 기다리는 동안 나갔을 수 있어 잠근 뒤 다시 본다. 두 번 보내면 뒤 요청은 앞 요청의 커밋을 본다
@@ -70,9 +70,21 @@ public class InitialItemsChoice {
     if (members.markInitialItemsChosen(memberId, Instant.now()) == 0) {
       return;
     }
+    if (manual != null && !catalogItemIds.containsAll(manual)) {
+      throw ApiException.of(ErrorCode.INVALID_INPUT);
+    }
     List<ChosenPersonalItem> chosen =
         initialPacking.personal(tripId).pick(catalogItemIds).stream()
-            .map(line -> new ChosenPersonalItem(line.catalogItemId(), line.quantity()))
+            .map(
+                line ->
+                    new ChosenPersonalItem(
+                        line.catalogItemId(),
+                        line.quantity(),
+                        line.recommended()
+                            ? "SUGGESTED"
+                            : manual != null && manual.contains(line.catalogItemId())
+                                ? "DEFAULT_DIRECT"
+                                : "DEFAULT_AUTO"))
             .toList();
     defaults.createChosenPersonal(tripId, memberId, chosen);
   }

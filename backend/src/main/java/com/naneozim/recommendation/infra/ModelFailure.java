@@ -4,7 +4,7 @@ package com.naneozim.recommendation.infra;
 public enum ModelFailure {
   /** 키나 모델이 없어 추천 기능이 꺼져 있다. 부르지 않았다. */
   OFF,
-  /** 사용자가 전송을 허용하지 않았다(거절했거나 바뀐 안내에 답하지 않음). 부르지 않았다. */
+  /** 사용자가 전송을 허용하지 않았다(거절했거나 지금 안내에 답하지 않음). 부르지 않았다. */
   DECLINED,
   /** 서비스 월 예산에 닿았다. 부르지 않았다. */
   BUDGET,

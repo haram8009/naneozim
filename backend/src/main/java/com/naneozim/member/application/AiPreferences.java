@@ -4,7 +4,9 @@ import com.naneozim.common.error.ApiException;
 import com.naneozim.common.error.ErrorCode;
 import com.naneozim.common.security.LoginAccounts;
 import com.naneozim.member.api.AiPreferencesResponse;
+import com.naneozim.member.api.AiPreferencesResponse.Available;
 import com.naneozim.member.api.AiPreferencesResponse.NoticeVersion;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -14,10 +16,18 @@ public class AiPreferences {
   private static final NoticeVersion CURRENT = new NoticeVersion(1, 1);
   private final JdbcClient jdbc;
   private final LoginAccounts accounts;
+  private final AiAvailability available;
+  private final ApplicationEventPublisher events;
 
-  AiPreferences(JdbcClient jdbc, LoginAccounts accounts) {
+  AiPreferences(
+      JdbcClient jdbc,
+      LoginAccounts accounts,
+      AiAvailability available,
+      ApplicationEventPublisher events) {
+    this.events = events;
     this.jdbc = jdbc;
     this.accounts = accounts;
+    this.available = available;
   }
 
   @Transactional(
@@ -35,6 +45,10 @@ public class AiPreferences {
         || "PHOTO".equals(channel) && version == CURRENT.photo())) {
       throw ApiException.of(ErrorCode.INVALID_INPUT);
     }
+    // 꺼 둔 동안 받은 허용이 켠 뒤에 쓰이지 않게 한다. 거절은 언제든 받는다(#528)
+    if (enabled && !("TEXT".equals(channel) ? available.text() : available.photo())) {
+      throw ApiException.of(ErrorCode.INVALID_INPUT);
+    }
     int changed =
         jdbc.sql(
                 """
@@ -46,6 +60,9 @@ public class AiPreferences {
             .params(userId, channel, enabled, version)
             .update();
     if (changed == 0) throw ApiException.of(ErrorCode.INVALID_INPUT);
+    if ("TEXT".equals(channel) && !enabled) {
+      events.publishEvent(new TextSharingDeclined(userId));
+    }
     return read(userId);
   }
 
@@ -62,7 +79,8 @@ public class AiPreferences {
                 new AiPreferencesResponse(
                     rs.getObject("text_enabled", Boolean.class),
                     rs.getObject("photo_acknowledged", Boolean.class),
-                    CURRENT))
+                    CURRENT,
+                    new Available(available.text(), available.photo())))
         .single();
   }
 }

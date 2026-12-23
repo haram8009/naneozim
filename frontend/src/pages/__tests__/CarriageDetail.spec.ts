@@ -63,13 +63,13 @@ describe('반입 규정 상세', () => {
       '위탁 수하물에 넣을 수 없어요',
       '국제선',
       '내가 운반하는 짐',
-      '2026-12-12',
+      '2026-12-23',
       '국내선·국제선 공통 규정만 확인해요. 항공사·경유지·세관 기준은 포함하지 않아요.',
     ])
       expect(text).toContain(part)
     const link = dialog(w).get('a')
     expect(link.text()).toBe('공식 규정 보기 (새 탭)')
-    expect(link.attributes('href')).toContain('jejuair.net')
+    expect(link.attributes('href')).toContain('korea.kr')
     expect(link.attributes('target')).toBe('_blank')
   })
 

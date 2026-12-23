@@ -1,3 +1,4 @@
+import { trackBeta } from '@/utils/betaEvents'
 import { computed, onScopeDispose, ref, watch, type Ref } from 'vue'
 import { ApiError, api, call } from '@/api/client'
 import type { components } from '@/api/schema'
@@ -174,6 +175,7 @@ export function useItemFormCarriage(
    * null('잘 모르겠어요')이면 고른 품목을 잊는다.
    */
   function choose(candidate: CatalogCandidate | null, rename: boolean) {
+    if (candidate) trackBeta({ name: 'match_chosen' })
     saved = null
     picked.value = candidate
     if (candidate && rename) form.value.name = candidate.name

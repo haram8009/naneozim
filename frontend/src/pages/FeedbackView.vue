@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { trackBeta } from '@/utils/betaEvents'
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { api, ApiError, call } from '@/api/client'
@@ -19,7 +20,7 @@ import {
 } from '@/utils/feedback'
 
 /**
- * 의견 보내기(Figma 1414:31151, #342 A안). 메뉴와 접속 오류 화면에서 연다.
+ * 의견 보내기(Figma 1414:31151, #342 A안). 내 정보와 접속 오류 화면에서 연다.
  * 종류, 내용, 온 화면의 라우트 이름, 앱 버전만 보낸다. 주소에는 여행방 ID와 초대 토큰이 있어 보내지 않는다.
  * 쓴 내용은 보낼 때까지 이 탭에 둔다. 실패한 뒤 같은 내용이면 같은 멱등키로 보내 한 건만 남고,
  * 고쳤으면 새 키로 보낸다. 같은 키에는 서버가 처음 내용을 돌려주기 때문이다(log 12/22 '의견 접수 API').
@@ -73,6 +74,7 @@ async function send() {
         body: { category, text, screen, version: APP_VERSION },
       }),
     )
+    trackBeta({ name: 'feedback_saved' }, key)
   } catch (error) {
     sending.value = false
     if (!(error instanceof ApiError)) throw error

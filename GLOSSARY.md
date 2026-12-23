@@ -13,7 +13,7 @@ _Avoid_: 회원('회원 탈퇴'는 예외), 계정
 
 **AI 전송 설정**:
 사용자가 텍스트 자동 분석과 사진 전송 안내에 각각 내린 선택. 현재 안내에서 미선택은 null, 거절은 false, 허용은 true다. 사진은 매번 보내기 전에 확인한다.
-_English_: `AiPreferences` (테이블 `ai_preference`), 텍스트 선택 `textEnabled`, 사진 선택 `photoAcknowledged`, 항목별 안내 버전 `noticeVersion`
+_English_: `AiPreferences` (테이블 `ai_preference`), 텍스트 선택 `textEnabled`, 사진 선택 `photoAcknowledged`, 항목별 안내 버전 `noticeVersion`, 서버에서 켜 둔 항목 `available`
 
 **멤버**:
 한 **여행방**에 참여한 **사용자**. 방 안에서만 쓰는 이름을 직접 정하며, 같은 방의 다른 멤버와 이름이 겹칠 수 없다. **방장**도 멤버다.
@@ -135,6 +135,8 @@ _Avoid_: 필수 항목, 공통 짐
 **개인 짐**:
 한 **멤버**만 챙기는 **짐**. 기본은 **비공개 짐**이다.
 _English_: `PersonalItem`
+
+개인 짐 등록 경로(`registrationSource`): 직접 입력, 여행지 추천, 기본 짐 직접 선택·자동 선택, 사진 신규 등록, 저장 목록에서 추가를 구분한다.
 _Avoid_: 내 짐(본인 화면에서 공용·필수 짐까지 포함하는 뜻으로 쓰인다)
 
 **공개 짐**:
@@ -177,7 +179,7 @@ _English_: `location` (`CABIN` / `CHECKED` / `ON_BODY`)
 _Avoid_: 수납 위치, 가방 종류
 
 **예상 무게**:
-**품목** 데이터로 채운 무게. 직접 고치기 전까지 '예상'으로 표시된다.
+**품목** 데이터나 짐 자동 분석으로 채운 무게. 직접 고치기 전까지 '예상'으로 표시된다.
 _English_: `weightEstimated` (품목 1개당 예상 무게 `unitWeightG`)
 _Avoid_: 기본 무게, 추정치
 
@@ -230,7 +232,7 @@ _Avoid_: 위험물 규정, 반입 기준
 _English_: `CarriageReview`
 
 **위험 품목**:
-**반입 규칙**이 있는 **품목**. 이 품목에 해당하는 **짐**은 **위치**를 직접 골라야 한다.
+확정하기 전에 **위치**를 직접 골라야 하는 **품목**. **반입 규칙**이 있는지와 따로 정한다. 지금은 보조배터리, 전자담배, 라이터, 부탄가스, 샴푸, 선크림, 손소독제, 공구, 가위, 칼이다.
 _English_: `restricted`
 _Avoid_: 위험 물품, 금지 물품
 
@@ -254,8 +256,13 @@ _Avoid_: 통과, 알 수 없음
 _English_: `CatalogSuggestion` (후보 `CatalogCandidate`, 이름별 결과 저장 `catalog_suggestion`, 표준명으로 바꾸면 수치가 사라지는지 `keepsDetail`)
 _Avoid_: 자동 매칭, AI 판정
 
+**짐 자동 분석**:
+적은 **짐** 이름을 **품목** 사전에서 먼저 찾고, 없으면 텍스트 전송을 허용한 계정에서만 AI가 후보와 예상 무게를 주는 것. 반입 판정은 AI가 하지 않는다([API 설계](docs/plan/api.md#짐-자동-분석-s24)).
+_English_: `ItemAnalysis` (이름 하나의 AI 결과 `ItemEstimate`, 무게의 출처 `WeightSource`)
+_Avoid_: AI 판정, 자동 등록
+
 **검사 불필요**:
-기본 목록에서 온 **짐** 중 **반입 규칙**이 없는 것의 상태. 아무 표시도 하지 않는다.
+해당 **노선**의 **반입 규칙 검토**에서 검사 제외로 정했고 재검토 기한이 지나지 않은 **품목**의 상태. 아무 표시도 하지 않는다.
 _English_: `NOT_REQUIRED`
 
 ## 챙기기
