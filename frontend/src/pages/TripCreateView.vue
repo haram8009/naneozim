@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tripCover, tripCovers } from '@/utils/tripCovers'
 import { useLoginHelp } from '@/composables/useLoginHelp'
 import LoginHelp from '@/components/organisms/login-help/LoginHelp.vue'
 import { trackBeta } from '@/utils/betaEvents'
@@ -73,7 +74,14 @@ function readDraft(): TripDraft | null {
       typeof hostName !== 'string'
     )
       return null
-    return { destination, route, startDate, endDate, hostName }
+    return {
+      destination,
+      route,
+      startDate,
+      endDate,
+      hostName,
+      coverId: tripCover(draft.coverId)?.id,
+    }
   } catch {
     return null
   }
@@ -96,6 +104,7 @@ const form = reactive(
     startDate: null as string | null,
     endDate: null as string | null,
     hostName: '',
+    coverId: undefined as number | undefined,
   },
 )
 // 보내기 직전에 다시 센다. 고른 뒤 자정이 지나면 출발일이 어제가 될 수 있다(NT54).
@@ -181,6 +190,7 @@ async function next() {
     startDate: form.startDate!,
     endDate: form.endDate!,
     hostName: form.hostName,
+    coverId: form.coverId,
   }
   if (draft) storeDraft(submitted)
   entering = true
@@ -287,6 +297,7 @@ async function create(catalogItemIds: number[] | null) {
         body: {
           ...trimmed(submitted),
           hostName: submitted.hostName.trim(),
+          coverId: submitted.coverId,
           ...(catalogItemIds && { initialItems: { catalogItemIds } }),
           // 모의 시작 경로로 온 방만 DEMO다. 일반 방은 보내지 않고 서버가 REAL로 둔다(log 12/22)
           ...(inDemo() && { betaCohort: 'DEMO' as const }),
@@ -404,6 +415,30 @@ async function create(catalogItemIds: number[] | null) {
           :unit="`${form.hostName.trim().length}/${NAME_MAX}`"
         />
       </Field>
+      <fieldset class="min-w-0">
+        <legend class="mb-3 text-16 font-bold text-ink">
+          여행 이미지 <span class="text-14 font-medium text-muted">(선택)</span>
+        </legend>
+        <div class="grid grid-cols-5 gap-2">
+          <button
+            v-for="cover in tripCovers"
+            :key="cover.id"
+            type="button"
+            :aria-label="cover.name"
+            :aria-pressed="form.coverId === cover.id"
+            class="relative aspect-square min-h-11 rounded-sm aria-pressed:ring-2 aria-pressed:ring-brand aria-pressed:ring-offset-2"
+            @click="form.coverId = form.coverId === cover.id ? undefined : cover.id"
+          >
+            <img :src="cover.src" alt="" class="size-full rounded-sm" />
+            <span
+              v-if="form.coverId === cover.id"
+              aria-hidden="true"
+              class="absolute top-1 right-1 grid size-5 place-items-center rounded-full bg-brand text-14 font-bold text-paper ring-1 ring-paper"
+              >✓</span
+            >
+          </button>
+        </div>
+      </fieldset>
     </main>
     <footer class="sticky bottom-0 bg-paper px-5 pt-3 pb-safe-7">
       <Button class="w-full" :disabled="!valid || choosingDates || sending" @click="next">

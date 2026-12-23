@@ -34,6 +34,9 @@ public class Trip {
   @Column(nullable = false, length = 20)
   private String destination;
 
+  @Column(name = "cover_id", updatable = false)
+  private Integer coverId;
+
   @Enumerated(EnumType.STRING)
   @Column(nullable = false, length = 20)
   private Route route;
@@ -71,7 +74,9 @@ public class Trip {
       Route route,
       LocalDate startDate,
       LocalDate endDate,
-      BetaCohort betaCohort) {
+      BetaCohort betaCohort,
+      Integer coverId) {
+    this.coverId = coverId;
     this.betaCohort = Objects.requireNonNull(betaCohort, "betaCohort");
     this.publicId = TripPublicId.next();
     this.destination = destination;
@@ -109,6 +114,10 @@ public class Trip {
 
   public String getDestination() {
     return destination;
+  }
+
+  public Integer getCoverId() {
+    return coverId;
   }
 
   public Route getRoute() {
