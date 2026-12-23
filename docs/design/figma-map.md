@@ -2,11 +2,11 @@
 
 Figma UXUI 파일에서 어떤 화면이 어디에 있는지와 작업 규칙만 담는다. **무엇을 정했는지는 [결정 기록](../decisions/log.md), 정하지 않은 것은 [결정 대기](../decisions/open.md)에 있다.** 화면 상태의 원본은 Figma 프레임 이름 앞의 접두어(`[확정]` 등)이고, 이 문서는 그것을 찾아가는 지도다. 2026-12-03 이전의 분석·작업 일지는 [archive](../archive/2026-11-30-uiux-revision-plan.md)에 있다.
 
-## 스마트 짐 관리 · 작업 중
+## 스마트 짐 관리 · [확정]
 
-[개별 프레임 56개와 동작](../product/smart-packing/figma-screens.md) · [제품 정책 대조](../product/smart-packing/figma-review.md)
+[개별 프레임 74개와 동작](../product/smart-packing/figma-screens.md) · [제품 정책 대조](../product/smart-packing/figma-review.md)
 
-Screens · 작업 중 페이지의 F01 사진 체크 18개, F02 자주 챙기는 짐 20개, F03 물품 등록·검증 18개다. 모두 상태 접두어가 없다. F02에는 첫 진입 펼침 2개와 상세 상태 6개가 포함된다. 같은 섹션의 공통 컴포넌트 6개는 화면 수에서 제외했다.
+Screens · 작업 중 페이지의 F01 사진 체크 18개, F02 자주 챙기는 짐 20개, F03 물품 등록·검증 18개와 [추가 상태 18개](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1471-53677)다. 74개 화면 모두 이름 앞에 [확정]을 표시한다. F02에는 첫 진입 펼침 2개와 상세 상태 6개가 포함된다. 같은 섹션의 공통 컴포넌트 6개는 화면 수에서 제외했다.
 
 ## 파일과 페이지
 
