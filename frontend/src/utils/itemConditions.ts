@@ -14,14 +14,17 @@ export interface ItemConditions {
 }
 export type ConditionField =
   'BATTERY_WH' | 'AEROSOL' | 'CONTAINER_ML' | 'TOOL_TYPE' | 'BLADE_LENGTH_CM' | 'TOOL_LENGTH_CM'
-export type ConditionStep = 'battery' | 'liquid'
+export type ConditionStep = 'battery' | 'liquid' | 'tool' | 'blade'
 
-/** 물을 조건을 시트의 단계로 묶는다. */
+/** 물을 조건을 시트의 단계로 묶는다. 공구의 날 길이는 공구 단계에서 함께 받아 두 번 묻지 않는다. */
 export function conditionSteps(fields: ConditionField[]): ConditionStep[] {
   const has = (...some: ConditionField[]) => some.some((field) => fields.includes(field))
+  const tool = has('TOOL_TYPE', 'TOOL_LENGTH_CM')
   const steps: ConditionStep[] = []
   if (has('BATTERY_WH')) steps.push('battery')
   if (has('AEROSOL', 'CONTAINER_ML')) steps.push('liquid')
+  if (tool) steps.push('tool')
+  else if (has('BLADE_LENGTH_CM')) steps.push('blade')
   return steps
 }
 
