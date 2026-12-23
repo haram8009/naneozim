@@ -124,6 +124,33 @@ describe('반입 규정 상세', () => {
     expect(w.get<HTMLInputElement>('main input').element.value).toBe('보조배터리')
   })
 
+  it('모르는 정보를 알리고, 입력 버튼은 상세를 닫고 조건 시트를 연다', async () => {
+    const { w } = await open()
+    await w
+      .findAll('label')
+      .find((l) => l.text() === '기내')!
+      .get('input')
+      .setValue(true)
+    await vi.waitFor(() => expect(w.text()).toContain('추가 정보 필요'))
+    await trigger(w)!.trigger('click')
+    await flushPromises()
+    expect(dialog(w).text()).toContain('필요 정보정격 용량 · 수량')
+    const edit = dialog(w)
+      .findAll('button')
+      .find((b) => b.text() === '배터리 정보 입력')
+    await edit!.trigger('click')
+    await flushPromises()
+    expect(w.findAll('[role="dialog"]')).toHaveLength(1)
+    expect(dialog(w).text()).toContain('반입 조건 확인')
+    expect(dialog(w).element.contains(document.activeElement)).toBe(true)
+  })
+
+  it('물을 조건이 없으면 필요 정보와 입력 버튼을 두지 않는다', async () => {
+    server.use(http.post('*/api/trips/:tripId/item-validations', () => HttpResponse.error()))
+    const { w } = await openDetail()
+    expect(dialog(w).text()).not.toContain('필요 정보')
+  })
+
   it('Esc로 닫는다', async () => {
     const { w } = await openDetail()
     await dialog(w).trigger('keydown', { key: 'Escape' })

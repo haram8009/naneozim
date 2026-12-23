@@ -2,9 +2,16 @@
 import { computed, onMounted, useTemplateRef } from 'vue'
 import type { components } from '@/api/schema'
 import chevronRight from '@/assets/icons/chevron-right.svg'
+import { Button } from '@/components/atoms/button'
 import AppIcon from '@/components/atoms/app-icon/AppIcon.vue'
 import PageHeader from '@/components/molecules/page-header/PageHeader.vue'
 import { verdictText, type Location } from '@/utils/carriage'
+import {
+  CONDITION_LABELS,
+  conditionButtonLabel,
+  type ConditionField,
+  type ItemConditions,
+} from '@/utils/itemConditions'
 import { carriageReasonRows, carriageSources } from '@/utils/carriageDetail'
 
 type Schemas = components['schemas']
@@ -12,7 +19,7 @@ type Schemas = components['schemas']
 /**
  * 반입 규정 상세(Figma 1471:54605, log 12/23). 짐 추가·수정 위에 덮는 전체 화면이다.
  * 품목 이름과 고른 위치의 판정, 사유 모두, 적용 조건, 규정 출처를 보인다.
- * 필요 정보와 [배터리 정보 입력]은 조건 입력이 생기는 S25에서 넣는다. `route`를 아직 모르면 노선 줄을 뺀다.
+ * 서버가 묻는 조건(`fields`)이 있으면 필요 정보와 입력 버튼을 두고, 누르면 edit을 낸다(S25). `route`를 아직 모르면 노선 줄을 뺀다.
  * 닫기와 Esc는 close를 낸다. 뒤 화면을 막고 포커스를 돌려주는 것은 연 쪽이 한다.
  */
 const props = defineProps<{
@@ -20,8 +27,17 @@ const props = defineProps<{
   location: Location
   verdict: Schemas['CarriageVerdict']
   route: Schemas['TripSummary']['route'] | null
+  fields?: ConditionField[]
+  conditions?: ItemConditions | null
 }>()
-const emit = defineEmits<{ close: [] }>()
+const emit = defineEmits<{ close: []; edit: [] }>()
+
+const needed = computed(() =>
+  props.fields?.length
+    ? [...props.fields.map((field) => CONDITION_LABELS[field]), '수량'].join(' · ')
+    : null,
+)
+const editLabel = computed(() => conditionButtonLabel(props.fields ?? [], props.conditions ?? null))
 
 const reasons = computed(() => carriageReasonRows(props.verdict))
 const sources = computed(() => carriageSources(props.verdict))
@@ -68,6 +84,10 @@ onMounted(() => panel.value?.querySelector('button')?.focus())
               <dt class="text-muted">검사 범위</dt>
               <dd class="text-ink">내가 운반하는 짐</dd>
             </div>
+            <div v-if="needed" class="flex justify-between gap-4">
+              <dt class="shrink-0 text-muted">필요 정보</dt>
+              <dd class="text-right break-keep text-ink">{{ needed }}</dd>
+            </div>
           </dl>
         </section>
         <section class="flex flex-col gap-3">
@@ -100,6 +120,7 @@ onMounted(() => panel.value?.querySelector('button')?.focus())
             국내선·국제선 공통 규정만 확인해요. 항공사·경유지·세관 기준은 포함하지 않아요.
           </p>
         </section>
+        <Button v-if="editLabel" @click="emit('edit')">{{ editLabel }}</Button>
       </div>
     </div>
   </div>
