@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { setBetaConsent } from '@/utils/betaEvents'
+import { stopBetaEverywhere } from '@/utils/betaEvents'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import { ApiError, api, call } from '@/api/client'
@@ -121,7 +121,7 @@ async function withdraw() {
       return
     }
   }
-  setBetaConsent(false)
+  stopBetaEverywhere()
   // 만들기 초안과 방별 방장 정보처럼 이 브라우저에 남은 것도 지운다.
   try {
     window.sessionStorage.clear()

@@ -2,7 +2,7 @@
 import { computed, ref, useTemplateRef } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ApiError, api, call } from '@/api/client'
-import { betaAvailable, betaConsent, setBetaConsent } from '@/utils/betaEvents'
+import { betaAvailable, betaConsent, setBetaConsent, stopBetaEverywhere } from '@/utils/betaEvents'
 import SwitchRow from '@/components/molecules/switch-row/SwitchRow.vue'
 import MenuRow from '@/components/molecules/menu-row/MenuRow.vue'
 import PageHeader from '@/components/molecules/page-header/PageHeader.vue'
@@ -54,7 +54,7 @@ async function logout() {
   } catch {
     // 저장소를 막은 브라우저에는 지울 것도 없다.
   }
-  setBetaConsent(false)
+  stopBetaEverywhere()
   toast.show('로그아웃했어요.')
   await router.replace({ name: 'entry' })
 }

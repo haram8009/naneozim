@@ -230,8 +230,92 @@ try {
     await silent(label + ' 뒤')
   }
 
+  // 두 탭에서 따로 동의한 뒤 한 탭에서 로그인을 끝낸다(#686). 저장소와 알림은 Chrome의 것을 그대로 쓴다.
+  const single = received.length
+  let tabRequests = 0
+  async function agreeTab(target) {
+    const tab = await target.newPage()
+    tab.setDefaultTimeout(15000)
+    tab.sent = 0
+    tab.on('request', (r) => {
+      if (new URL(r.url()).hostname !== HOST) return
+      tab.sent++
+      tabRequests++
+    })
+    await tab.goto('/account')
+    await tab.getByRole('switch', { name: '이용 분석 참여 (선택)' }).click()
+    // 저장이 막히면 새로고침할 때 동의가 사라지므로 화면 안에서 옮긴다.
+    await tab.evaluate(async (path) => {
+      const { default: router } = await import('/src/router/index.ts')
+      await router.push(path)
+    }, ROOM + '/my-items')
+    return tab
+  }
+  /** 이 탭에서 옷을 체크해 저장하고 분석 요청이 정한 수만 나가는지 본다. */
+  async function tabSends(tab, count, label) {
+    const before = tab.sent
+    const saved = tab.waitForResponse((r) => r.url().endsWith('/check') && r.ok())
+    await tab.getByRole('checkbox', { name: '옷', exact: true }).press('Space')
+    await saved
+    await quiet()
+    assert.equal(tab.sent - before, count, label)
+  }
+  async function logOut(tab) {
+    await tab.goto('/account')
+    await tab.getByRole('button', { name: '로그아웃', exact: true }).click()
+    await tab.waitForURL((url) => url.pathname !== '/account')
+  }
+  async function withdraw(tab) {
+    await tab.goto('/account/withdraw')
+    await tab.getByText('되돌릴 수 없다는 것을 확인했어요').click()
+    await tab.getByRole('button', { name: '탈퇴하기', exact: true }).click()
+    await tab.getByText('탈퇴했어요').first().waitFor()
+  }
+  const lifecycle = (state) => async (tab) => {
+    const cdp = await tab.context().newCDPSession(tab)
+    await cdp.send('Page.setWebLifecycleState', { state })
+  }
+  /** 분석이 쓰는 값만 막는다. 모두 막으면 가짜 응답(MSW)도 뜨지 않는다. */
+  const blockStorage = () => {
+    for (const name of ['getItem', 'setItem', 'removeItem']) {
+      const original = Storage.prototype[name]
+      Storage.prototype[name] = function (key, ...rest) {
+        if (key.startsWith('beta-')) throw new DOMException('막힘', 'SecurityError')
+        return original.call(this, key, ...rest)
+      }
+    }
+  }
+  await Promise.all(
+    [
+      { label: '로그아웃' },
+      { label: '탈퇴', end: withdraw },
+      { label: '멈춘 탭', leave: lifecycle('frozen'), comeBack: lifecycle('active') },
+      {
+        label: '다른 주소에 갔다가 돌아온 탭',
+        leave: (tab) => tab.goto('about:blank'),
+        comeBack: (tab) => tab.goBack(),
+      },
+      { label: '저장이 막힌 브라우저', init: blockStorage },
+    ].map(async ({ label, end = logOut, init, leave, comeBack }) => {
+      const target = await browser.newContext({ baseURL: 'http://127.0.0.1:' + PORT })
+      if (init) await target.addInitScript(init)
+      const mine = await agreeTab(target)
+      const other = await agreeTab(target)
+      await tabSends(other, 1, label + ': 로그아웃 전')
+      await leave?.(other)
+      await end(mine)
+      await comeBack?.(other)
+      await tabSends(other, 0, label + ': 다른 탭')
+      await tabSends(await agreeTab(target), 1, label + ': 새로 동의한 탭')
+      await tabSends(other, 0, label + ': 새 동의 뒤 다른 탭')
+      await target.close()
+      console.log(`두 탭 · ${label}: 다른 탭 0건, 새로 동의한 탭 1건`)
+    }),
+  )
+  assert.equal(received.length - single, tabRequests)
+
   assert.deepEqual([...outside], [HOST])
-  const sent = received.map(({ raw }) => JSON.parse(raw))
+  const sent = received.slice(0, single).map(({ raw }) => JSON.parse(raw))
   assert.equal(new Set(sent.map((e) => e.properties.distinct_id)).size, 1)
   for (const { method, url, headers, raw } of received) {
     assert.deepEqual([method, url], ['POST', '/i/v0/e/'])
@@ -258,7 +342,7 @@ try {
     deletedPer100: 50,
   })
   const counts = {}
-  for (const name of names()) counts[name] = (counts[name] ?? 0) + 1
+  for (const name of names().slice(0, single)) counts[name] = (counts[name] ?? 0) + 1
   console.log('사건별 건수', counts)
   console.log('집계', { averageSeconds, ...rates })
   console.log('보낸 헤더', Object.keys(received[0].headers).join(', '))

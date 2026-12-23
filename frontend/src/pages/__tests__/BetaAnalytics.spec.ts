@@ -204,6 +204,26 @@ it.each(['동의 전', '철회', '로그아웃', '탈퇴'])(
   },
 )
 
+it.each([
+  { state: '철회', left: 1 },
+  { state: '로그아웃', left: 0 },
+  { state: '탈퇴', left: 0 },
+])('두 탭이 동의한 뒤 한 탭에서 $state하면 다른 탭은 $left건을 보낸다', async ({ state, left }) => {
+  const events = collectEvents(false)
+  const path = '/src/utils/betaEvents.ts?other=' + state
+  const other = (await import(/* @vite-ignore */ path)) as typeof import('@/utils/betaEvents')
+  other.configureBeta('phc_fixture')
+  other.setBetaConsent(true)
+  await agreeThen(state, events)
+  await settle()
+  expect(other.betaConsent.value).toBe(left === 1)
+  events.length = 0
+  other.trackBeta({ name: 'login_start' })
+  await settle()
+  expect(events).toHaveLength(left)
+  other.setBetaConsent(false)
+})
+
 it('로그인에서 돌아온 첫 진입만 한 번 세고 로그아웃한 뒤에는 잇지 않는다', async () => {
   const events = collectEvents()
   server.use(http.get('*/beta-key.txt', () => HttpResponse.text('phc_fixture')))
