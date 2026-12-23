@@ -949,7 +949,18 @@ describe('S24 품목 사전 검색', () => {
       http.get('*/api/catalog/items', ({ request }) => {
         const q = new URL(request.url).searchParams.get('q')
         return HttpResponse.json({
-          items: q === '배터리팩' ? [battery] : [],
+          items:
+            q === '배터리팩'
+              ? [
+                  {
+                    catalogItemId: 2302,
+                    name: '배터리팩 케이스',
+                    unitWeightG: 50,
+                    matchedAlias: null,
+                  },
+                  battery,
+                ]
+              : [],
         } satisfies Schemas['CatalogSearchResponse'])
       }),
     )
@@ -961,6 +972,10 @@ describe('S24 품목 사전 검색', () => {
     expect(dialog(w).text()).toContain('품목을 찾고 있어요')
     await shown(w, '별칭 · 배터리팩')
     expect(dialog(w).text()).toContain('200 g')
+    const radios = dialog(w).findAll<HTMLInputElement>('input[type="radio"]')
+    expect(radios.map((r) => r.element.checked)).toEqual([true, false])
+    await radios[1]!.setValue()
+    expect(radios.map((r) => r.element.checked)).toEqual([false, true])
     expect(dialog(w).find('input[type="checkbox"]').exists()).toBe(false)
     await press(w, '이 품목으로 확인')
     await shown(w, '위탁 (넣을 수 없음)')
@@ -976,6 +991,48 @@ describe('S24 품목 사전 검색', () => {
     await vi.waitFor(() => expect(bodies).toHaveLength(1))
     expect(bodies[0]).toMatchObject({ name: '내 배터리 10000mAh', catalogItemId: 2301 })
     expect(names).toEqual([])
+  })
+
+  it('잘못된 검색어에는 서버 안내를 그대로 보여 주고 로그인하지 않는다', async () => {
+    preferences(false)
+    vi.mocked(goToLogin).mockClear()
+    server.use(
+      http.get('*/api/catalog/items', () =>
+        HttpResponse.json(
+          { code: 'INVALID_INPUT', message: '검색어를 확인해 주세요.' },
+          { status: 400 },
+        ),
+      ),
+    )
+    const w = await open()
+    await enterName(w, '드론')
+    await shown(w, '품목 선택')
+    await press(w, '품목 선택')
+    await query(w).setValue('드론')
+    await shown(w, '검색어를 확인해 주세요.')
+    expect(dialog(w).text()).toContain('다시 시도')
+    expect(goToLogin).not.toHaveBeenCalled()
+  })
+
+  it('검색 도중 인증이 만료되면 현재 경로를 유지해 로그인으로 이동한다', async () => {
+    preferences(false)
+    vi.mocked(goToLogin).mockClear()
+    server.use(
+      http.get('*/api/catalog/items', () =>
+        HttpResponse.json(
+          { code: 'UNAUTHENTICATED', message: '로그인이 필요해요.' },
+          { status: 401 },
+        ),
+      ),
+    )
+    const path = '/trips/tokyoTrip_42/my-items/new?from=items'
+    const w = await open(path)
+    await enterName(w, '드론')
+    await shown(w, '품목 선택')
+    await press(w, '품목 선택')
+    await query(w).setValue('드론')
+    await vi.waitFor(() => expect(goToLogin).toHaveBeenCalledWith(path))
+    expect(goToLogin).toHaveBeenCalledTimes(1)
   })
 
   it('서버가 AI를 꺼도 빈 결과의 검색어를 고치고 실패한 검색을 재시도한다', async () => {
