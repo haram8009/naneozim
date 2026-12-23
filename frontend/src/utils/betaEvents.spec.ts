@@ -1,10 +1,26 @@
 import { afterEach, expect, it, vi } from 'vitest'
-import { configureBeta, setBetaConsent, trackBeta, trackPacking } from './betaEvents'
+import {
+  betaConsent,
+  configureBeta,
+  initBeta,
+  setBetaConsent,
+  trackBeta,
+  trackPacking,
+} from './betaEvents'
 
 afterEach(() => {
   setBetaConsent(false)
   configureBeta('')
   vi.unstubAllGlobals()
+})
+
+it('초기화 중 철회하면 뒤늦게 읽은 동의 기록을 복원하지 않는다', async () => {
+  vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(new Response('phc_fixture')))
+  const pending = initBeta()
+  setBetaConsent(false)
+  sessionStorage.setItem('beta-session', 'phc_fixture:' + crypto.randomUUID())
+  await pending
+  expect(betaConsent.value).toBe(false)
 })
 
 it('거부와 철회 뒤에는 보내지 않고 동의한 행동만 한 번 보내며 원문과 주소를 버린다', () => {

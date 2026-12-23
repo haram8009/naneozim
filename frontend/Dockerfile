@@ -26,5 +26,5 @@ RUN sed -i '1i load_module modules/ngx_http_js_module.so;' /etc/nginx/nginx.conf
 COPY frontend/nginx.conf /etc/nginx/conf.d/default.conf
 COPY frontend/nginx/invite-og.js /etc/nginx/njs/invite-og.js
 COPY --from=build /repo/frontend/dist /usr/share/nginx/html
-RUN printf '%s\n' '#!/bin/sh' 'printf "%s" "$POSTHOG_KEY" > /usr/share/nginx/html/beta-key.txt' > /docker-entrypoint.d/40-beta.sh && chmod +x /docker-entrypoint.d/40-beta.sh
+COPY --chmod=755 frontend/nginx/40-beta.sh /docker-entrypoint.d/40-beta.sh
 EXPOSE 80

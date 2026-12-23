@@ -23,8 +23,18 @@
 - 배포 전에는 `POSTHOG_KEY`를 비워 둔다. 운영에 켜기 전에 처리방침에 수탁자·이전·보관·삭제 절차를 반영하고 안내한다. 테스트는 미국 프로젝트의 공개 수집 키만 검증 환경에 설정한다. 개인 API 키는 넣지 않는다. 운영과 같은 키는 검증 배포가 거부한다.
 - 내 계정에서 이용 분석을 켜고 끈다. 동의한 탭에서만 가명과 사건명, 품목 작성 시간(초)을 보내며 철회·로그아웃·탈퇴하면 식별 상태를 지운다. 정산 조회와 지출·의견 저장은 현재 페이지 실행 중 방 또는 멱등키별로 중복을 제외한다. 이 키들은 보내지 않는다.
 - 후속 화면은 `trackPacking(event, operation)`을 쓴다. operation은 재시도 시 유지하는 로컬 키다. S27은 자동 조회·노출·직접 선택을 각각 suggestion_requested·suggestion_shown·suggestion_chosen으로 나누고, `useRecommendations.decide(rows)` 성공 시 SAVE가 있으면 suggestion_saved를 보낸다. 후보 저장률은 선택과 저장 수를 비교한다.
-- 품목 작성 성공 시 item_added의 durationSeconds에 작성 초를, 사진 적용 성공 시 photo_applied의 checkedCount에 실제 체크 성공 수를 넣는다. 사진당 평균과 작성 시간은 해당 값이 있는 사건만 집계한다. 수정·삭제율은 item_edited·item_deleted 건수를 추가 건수와 비교한다.
 - 현재 분배·사진 화면은 연결 전이다. 실행 가능·미리보기·적용·재배정과 사진 적용은 실제 결과가 있을 때 연결한다. 사진당 성공 수와 역할·그룹별 지표는 수집하지 않으며 0으로 해석하지 않는다.
+
+### 동의 표본 집계식
+
+같은 프로젝트에서 같은 기간(시작 포함, 끝 제외)에 동의 후 보낸 사건만 쓴다. `N(e)`는 중복을 걸러 보낸 사건 e의 건수다. 분모가 0이거나 화면 연결 전이면 미판정이다. 평균은 숫자 값이 있는 사건만 쓰고 0은 포함한다.
+
+| 지표 | 식 |
+|---|---|
+| 평균 작성 시간(초) | `AVG(item_added.durationSeconds)` |
+| 후보 저장률(%) | `100 × N(match_saved) / N(match_chosen)` |
+| 적용한 사진당 성공 체크 수 | `AVG(photo_applied.checkedCount)` |
+| 추가 100건당 수정·삭제 건수 | 각각 `100 × N(item_edited) / N(item_added)`, `100 × N(item_deleted) / N(item_added)`. 반복 수정이 있으면 100을 넘을 수 있다 |
 
 ## 판정과 회귀 예시
 

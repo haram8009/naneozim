@@ -1,9 +1,6 @@
 import { ref } from 'vue'
 
 const events = [
-  'visit',
-  'install_help',
-  'standalone_open',
   'suggestion_requested',
   'suggestion_chosen',
   'invite_view',
@@ -66,12 +63,14 @@ export function setBetaConsent(allow: boolean) {
 
 export async function initBeta() {
   try {
+    const { signal } = controller
     const response = await fetch('/beta-key.txt', {
       cache: 'no-store',
       referrerPolicy: 'no-referrer',
     })
     if (!response.ok) return
     configureBeta((await response.text()).trim())
+    if (signal.aborted) return
     const [savedProject, saved] = (sessionStorage.getItem(keyName) ?? '').split(':')
     if (project && project === savedProject && saved && /^[a-f0-9-]{36}$/.test(saved)) {
       actor = saved
