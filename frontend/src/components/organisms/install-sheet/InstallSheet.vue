@@ -9,7 +9,7 @@ import { useCopyLink } from '@/composables/useCopyLink'
  * 홈 화면 추가 안내(Figma 07 1471:58025). `kakaotalk`이면 홈 화면에 추가할 수 없어 외부 브라우저로
  * 열도록 안내하고 여행방 링크를 복사한다(10 1471:58186). 뒤 화면 inert는 연 쪽이 한다.
  */
-const props = defineProps<{ tripId: string; kakaotalk?: boolean }>()
+const props = defineProps<{ tripId?: string; kakaotalk?: boolean }>()
 const emit = defineEmits<{ close: [] }>()
 const router = useRouter()
 const copyLink = useCopyLink()
@@ -17,9 +17,11 @@ const copyLink = useCopyLink()
 const title = useTemplateRef<InstanceType<typeof SheetTitle>>('title')
 onMounted(() => (title.value?.$el as HTMLElement | undefined)?.focus())
 
-/** 초대 링크가 아니라 이 여행방의 주소다. 열면 로그인한 뒤 같은 방으로 온다. 못 복사했으면 다시 누르게 열어 둔다. */
+/** 첫 방문에서는 사이트 주소를, 여행방에서는 그 방의 주소를 복사한다. */
 async function copyTripLink() {
-  const { href } = router.resolve({ name: 'trip-home', params: { tripId: props.tripId } })
+  const { href } = router.resolve(
+    props.tripId ? { name: 'trip-home', params: { tripId: props.tripId } } : { name: 'entry' },
+  )
   if (await copyLink(new URL(href, window.location.origin).href)) emit('close')
 }
 </script>
@@ -41,7 +43,9 @@ async function copyTripLink() {
     </SheetDescription>
     <SheetFooter class="gap-2.5 pt-7">
       <Button variant="secondary" class="w-34 shrink-0" @click="emit('close')">나중에</Button>
-      <Button v-if="kakaotalk" class="flex-1" @click="copyTripLink">여행방 링크 복사</Button>
+      <Button v-if="kakaotalk" class="flex-1" @click="copyTripLink">{{
+        tripId ? '여행방 링크 복사' : '사이트 링크 복사'
+      }}</Button>
       <Button
         v-else
         class="flex-1"

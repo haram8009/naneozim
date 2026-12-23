@@ -55,6 +55,16 @@ function link(w: VueWrapper, text: string) {
 }
 
 describe('베타 첫 방문', () => {
+  it('첫 방문에서 설치 방법을 보고 소개로 돌아온다', async () => {
+    loggedOut()
+    const { w } = await open('/')
+    await link(w, '홈 화면에 추가하기').trigger('click')
+    await vi.waitFor(() => expect(w.get('h1').text()).toBe('홈 화면에 추가'))
+    expect(w.text()).not.toContain('여행방으로')
+    await w.get('footer button').trigger('click')
+    await vi.waitFor(() => expect(w.text()).toContain('여행방 만들기'))
+  })
+
   it('소개에서 여행방 만들기를 누르면 만들기 처음 화면을 연다', async () => {
     loggedOut()
     const { router, w } = await open('/')

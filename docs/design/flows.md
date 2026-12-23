@@ -17,6 +17,7 @@
 - 사이트 주소 열기(로그인, 참여한 방 있음) `[시스템]` → [여행방 홈](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1127-6040) `[확정]` · 방이 없으면 [여행방 만들기 · 처음 진입](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-5481) `[확정]` (S3)
 - 사이트 주소 열기(로그인 안 함) `[시스템]` → [첫 방문 소개](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1407-7614) `[확정]` → (여행방 만들기) [여행방 만들기 · 처음 진입](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-5481) `[확정]` → (값 입력 후 만들기) 카카오 로그인 `[시스템 화면]` → (로그인 성공) 여행방 만들기 · 기본(넣은 값 그대로) → (만들기 다시 누름) 여행방 홈 · 방장 혼자 (S1 · S3)
 - 사이트 주소 열기(내 정보를 못 불러옴) `[시스템]` → [접속 오류](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1397-8081) `[확정]` → (다시 시도) 사이트 주소 열기 (S3) · (의견 보내기) [의견 보내기](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1414-31421) `[확정]`
+- 첫 방문 소개 → (홈 화면에 추가하기) 설치 방법 → (소개로 돌아가기) 첫 방문 소개. 카카오톡에서는 외부 브라우저 안내에서 사이트 주소를 복사한다 (#790)
 - 홈 화면 아이콘으로 열기(로그인 안 함) `[시스템]` → 첫 방문 소개 → (로그인) 카카오 로그인 `[시스템 화면]` → 마지막으로 연 여행방 홈. [로그인]은 홈 화면에서 열었을 때만 보인다 (#348)
 - 비로그인 첫 방문 소개·여행방 만들기 입력·참여 가능한 초대 미리보기 → 로그인이 잘 안 되시나요? → 로그인 도움말 [확정] → 닫기 → 원래 화면과 입력 유지 (#691)
 - 카카오 로그인을 취소하면 입력이 채워진 여행방 만들기 화면으로 돌아온다 (S3)
