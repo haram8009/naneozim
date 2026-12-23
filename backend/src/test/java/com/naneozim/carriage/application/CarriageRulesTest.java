@@ -79,7 +79,10 @@ class CarriageRulesTest {
     String name = "규칙" + UUID.randomUUID().toString().substring(0, 8);
     long item =
         jdbc.queryForObject(
-            "insert into catalog_item (name, default_weight_g) values (?, 10) returning id",
+            """
+            insert into catalog_item (name, default_weight_g, purpose_tag)
+            values (?, 10, '테스트') returning id
+            """,
             Long.class,
             name);
     jdbc.update("insert into catalog_alias (alias, catalog_item_id) values (?, ?)", name, item);

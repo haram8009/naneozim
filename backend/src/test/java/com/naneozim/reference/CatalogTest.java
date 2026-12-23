@@ -20,6 +20,33 @@ class CatalogTest {
   @Autowired JdbcTemplate jdbc;
 
   @Test
+  void 모든_사전_품목에_용도_태그가_있다() {
+    List<String> tags = jdbc.queryForList("select purpose_tag from catalog_item", String.class);
+
+    assertThat(tags).hasSize(105).allSatisfy(tag -> assertThat(tag).isNotBlank());
+    assertThat(tags.stream().distinct()).hasSize(47);
+  }
+
+  @Test
+  void 기본_추천_사전전용_품목의_별칭도_같은_용도_태그를_가리킨다() {
+    assertThat(purposeTag("배터리팩")).isEqualTo("충전·전원");
+    assertThat(purposeTag("백팩")).isEqualTo("추가 수납");
+    assertThat(purposeTag("수영모")).isEqualTo("수영장 이용");
+    assertThat(purposeTag("수영복")).isEqualTo("물놀이");
+  }
+
+  private String purposeTag(String alias) {
+    return jdbc.queryForObject(
+        """
+        select c.purpose_tag from catalog_item c
+        join catalog_alias a on a.catalog_item_id = c.id
+        where a.alias = ?
+        """,
+        String.class,
+        alias);
+  }
+
+  @Test
   void 띄어쓰기가_달라도_같은_품목을_찾는다() {
     Optional<CatalogMatch> spaced = catalog.match(" 보조 배터리 ");
     Optional<CatalogMatch> joined = catalog.match("보조배터리");
