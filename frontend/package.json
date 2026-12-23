@@ -5,6 +5,8 @@
   "packageManager": "pnpm@10.18.3",
   "type": "module",
   "scripts": {
+    "verify:name": "node scripts/verify-name.mjs",
+    "verify:photo": "node scripts/verify-photo.mjs",
     "postinstall": "run-s api:generate",
     "dev": "run-s api:generate && vite",
     "dev:mock": "run-s api:generate && vite --mode mock",
@@ -54,6 +56,7 @@
     "npm-run-all2": "^9.0.3",
     "openapi-typescript": "^7.13.0",
     "oxlint": "~1.82.0",
+    "playwright-core": "1.66.1",
     "prettier": "3.9.6",
     "storybook": "^11.0.3",
     "tailwindcss": "^4.3.5",
