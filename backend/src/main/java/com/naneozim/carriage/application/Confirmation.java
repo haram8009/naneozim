@@ -58,16 +58,22 @@ public class Confirmation {
   /** 새 담당자의 멤버 행은 공용 짐보다 먼저 쓰기 잠금을 잡았다. 변경을 반영한 뒤 같은 트랜잭션에서 검사한다. */
   @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)
   public void recheck(SharedItemAssigned event) {
+    recheckMember(event.tripId(), event.memberId());
+  }
+
+  void recheckMember(long tripId, long memberId) {
+    // 이전 규칙으로 확정 중이라도 잠금을 기다린 뒤 최신 확정 여부를 본다.
     jdbc.sql(
-            "select user_id from member where id = :id and confirmed_at is not null and left_at is null")
-        .param("id", event.memberId())
+            "select case when confirmed_at is not null then user_id end from member where id = :id and trip_id = :trip and left_at is null for no key update")
+        .param("trip", tripId)
+        .param("id", memberId)
         .query(Long.class)
         .optional()
-        .filter(user -> check.check(event.tripId(), user).confirmedAt() == null)
+        .filter(user -> check.check(tripId, user).confirmedAt() == null)
         .ifPresent(
             user ->
                 jdbc.sql("update member set confirmed_at = null where id = :id")
-                    .param("id", event.memberId())
+                    .param("id", memberId)
                     .update());
   }
 

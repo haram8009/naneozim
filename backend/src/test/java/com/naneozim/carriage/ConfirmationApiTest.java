@@ -63,6 +63,31 @@ class ConfirmationApiTest {
     haram = Sessions.login(mvc, kakao);
   }
 
+  @Autowired com.naneozim.carriage.application.RuleRefresh refresh;
+
+  @Test
+  @org.springframework.transaction.annotation.Transactional
+  void 규칙이_달라지면_공유_화면의_확정도_풀린다() throws Exception {
+    baggage("{\"noFlight\":false,\"cabinAllowanceG\":7000,\"checkedAllowanceG\":15000}");
+    long battery = item("보조배터리", 1, 200, "CABIN");
+    approve().andExpect(status().isOk());
+    refresh.refresh();
+    String sql = "select confirmed_at is not null from member where id=?";
+    assertThat(jdbc.queryForObject(sql, Boolean.class, me)).isTrue();
+    jdbc.update(
+        "update carriage_rule set note='변경된 안내' where location='CABIN' and catalog_item_id=(select catalog_item_id from item where id=?)",
+        battery);
+    refresh.refresh();
+    assertThat(jdbc.queryForObject(sql, Boolean.class, me)).isFalse();
+  }
+
+  @Test
+  void 미탑승자는_기내_짐의_무게를_생략한다() throws Exception {
+    baggage("{\"noFlight\":true}");
+    item("개인 짐", 1, null, "CABIN");
+    confirm().andExpect(status().isOk());
+  }
+
   @Test
   @DisplayName("NT21 기내·위탁 짐에 무게가 없으면 확정할 수 없고, 몸에 지닌 짐이면 확정된다")
   void 무게_없는_짐은_확정을_막는다() throws Exception {
