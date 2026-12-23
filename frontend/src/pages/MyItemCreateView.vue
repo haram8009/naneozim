@@ -18,7 +18,7 @@ import { useItemFormCarriage } from '@/composables/useCarriagePreview'
 import { useMyItems } from '@/composables/useMyItems'
 import { useTripErrorHandler } from '@/composables/useTripErrorHandler'
 import { emptyItemForm, isValidItemForm } from '@/utils/itemForm'
-import { gramsFromKgInput } from '@/utils/format'
+import { gramsFromInput } from '@/utils/format'
 
 type CreateItemRequest = components['schemas']['CreateItemRequest']
 
@@ -57,8 +57,8 @@ const personal = computed(() => form.value.category === 'PERSONAL')
 const sending = ref(false)
 
 const body = computed<CreateItemRequest>(() => {
-  const { name, quantity, weightKg, category, location } = form.value
-  const weightG = gramsFromKgInput(weightKg)
+  const { name, quantity, weightText, category, location } = form.value
+  const weightG = gramsFromInput(weightText)
   return {
     category,
     name: name.trim(),

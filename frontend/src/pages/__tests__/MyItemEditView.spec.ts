@@ -121,7 +121,7 @@ describe('내 짐 수정', () => {
     await flushPromises()
     expect(field(wrapper, '무엇을 챙기나요?').element.value).toBe('보조배터리 10000mAh')
     expect(stepperValue(wrapper)).toBe('1')
-    expect(field(wrapper, '무게 (1개) kg').element.value).toBe('0.2')
+    expect(field(wrapper, '무게 (1개) g').element.value).toBe('200')
     expect(wrapper.text()).not.toContain('어떤 짐인가요?')
     expect(radio(wrapper, '기내').element.checked).toBe(true)
   })
@@ -140,17 +140,17 @@ describe('내 짐 수정', () => {
   it('무게 칸을 비우고 저장하면 무게를 보내지 않는다', async () => {
     const bodies = capturePatch()
     const { wrapper } = await open()
-    await field(wrapper, '무게 (1개) kg').setValue('')
+    await field(wrapper, '무게 (1개) g').setValue('')
     await setStepper(wrapper, 2)
     await button(wrapper, '저장').trigger('click')
     await flushPromises()
     expect(bodies).toEqual([{ version: 0, quantity: 2 }])
   })
 
-  it('kg로 넣은 무게를 그램으로 보낸다', async () => {
+  it('넣은 무게를 그램 그대로 보낸다', async () => {
     const bodies = capturePatch()
     const { wrapper } = await open()
-    await field(wrapper, '무게 (1개) kg').setValue('0.35')
+    await field(wrapper, '무게 (1개) g').setValue('350')
     await button(wrapper, '저장').trigger('click')
     await flushPromises()
     expect(bodies).toEqual([{ version: 0, weightG: 350 }])
@@ -161,7 +161,7 @@ describe('내 짐 수정', () => {
     await field(wrapper, '무엇을 챙기나요?').setValue('  ')
     expect(button(wrapper, '저장').attributes('disabled')).toBeDefined()
     await field(wrapper, '무엇을 챙기나요?').setValue('보조배터리')
-    await field(wrapper, '무게 (1개) kg').setValue('-1')
+    await field(wrapper, '무게 (1개) g').setValue('-1')
     expect(button(wrapper, '저장').attributes('disabled')).toBeDefined()
   })
 
@@ -535,7 +535,7 @@ describe('내 짐 수정 · 예상 무게와 반입 안내', () => {
     const { wrapper } = await open()
     expect(wrapper.text()).toContain('예상')
     await field(wrapper, '무엇을 챙기나요?').setValue('운동화')
-    await vi.waitFor(() => expect(field(wrapper, '무게 (1개) kg').element.value).toBe('0.5'))
+    await vi.waitFor(() => expect(field(wrapper, '무게 (1개) g').element.value).toBe('500'))
     await button(wrapper, '저장').trigger('click')
     await flushPromises()
     expect(bodies).toEqual([{ version: 0, name: '운동화' }])
@@ -546,7 +546,7 @@ describe('내 짐 수정 · 예상 무게와 반입 안내', () => {
     const bodies = capturePatch()
     const { wrapper } = await open()
     await field(wrapper, '무엇을 챙기나요?').setValue('드론 배터리')
-    await vi.waitFor(() => expect(field(wrapper, '무게 (1개) kg').element.value).toBe(''))
+    await vi.waitFor(() => expect(field(wrapper, '무게 (1개) g').element.value).toBe(''))
     await button(wrapper, '저장').trigger('click')
     await flushPromises()
     expect(bodies).toEqual([{ version: 0, name: '드론 배터리' }])
@@ -559,14 +559,14 @@ describe('내 짐 수정 · 예상 무게와 반입 안내', () => {
     const queries = capturePreview()
     const bodies = capturePatch()
     const { wrapper } = await open()
-    expect(field(wrapper, '무게 (1개) kg').element.value).toBe('0.3')
+    expect(field(wrapper, '무게 (1개) g').element.value).toBe('300')
     expect(wrapper.text()).not.toContain('예상')
-    await field(wrapper, '무게 (1개) kg').setValue('')
+    await field(wrapper, '무게 (1개) g').setValue('')
     await setStepper(wrapper, 2)
     await vi.waitFor(() => expect(queries[queries.length - 1]).toMatchObject({ quantity: '2' }))
     await new Promise((resolve) => setTimeout(resolve, 50))
     await flushPromises()
-    expect(field(wrapper, '무게 (1개) kg').element.value).toBe('')
+    expect(field(wrapper, '무게 (1개) g').element.value).toBe('')
     await button(wrapper, '저장').trigger('click')
     await flushPromises()
     expect(bodies).toEqual([{ version: 0, quantity: 2 }])
@@ -589,7 +589,7 @@ describe('내 짐 수정 · 예상 무게와 반입 안내', () => {
       }),
     )
     // 예상 무게인 짐이라 고른 품목의 예상 무게를 채우고 보내지 않는다(log 12/22 N05).
-    await vi.waitFor(() => expect(field(wrapper, '무게 (1개) kg').element.value).toBe('0.2'))
+    await vi.waitFor(() => expect(field(wrapper, '무게 (1개) g').element.value).toBe('200'))
     expect(wrapper.text()).toContain('예상')
     await button(wrapper, '저장').trigger('click')
     await flushPromises()
@@ -675,7 +675,7 @@ describe('내 짐 수정 · 예상 무게와 반입 안내', () => {
     await vi.waitFor(() =>
       expect(queries[queries.length - 1]).toMatchObject({ name: '보조배터리' }),
     )
-    await vi.waitFor(() => expect(field(wrapper, '무게 (1개) kg').element.value).toBe('0.2'))
+    await vi.waitFor(() => expect(field(wrapper, '무게 (1개) g').element.value).toBe('200'))
     expect(field(wrapper, '무엇을 챙기나요?').element.value).toBe('배터리')
     // 이미 저장된 품목이라 바꾼 칸만 보낸다.
     await setStepper(wrapper, 2)

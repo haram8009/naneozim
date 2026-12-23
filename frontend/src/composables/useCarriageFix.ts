@@ -2,7 +2,7 @@ import { nextTick, ref, type Ref } from 'vue'
 import type { components } from '@/api/schema'
 import type { Location } from '@/utils/carriage'
 import { carriageFix, type CarriageFix } from '@/utils/carriageFix'
-import { gramsFromKgInput } from '@/utils/format'
+import { gramsFromInput } from '@/utils/format'
 import type { ItemFormValue } from '@/utils/itemForm'
 import type { MyItems } from './useMyItems'
 
@@ -39,9 +39,9 @@ export function useCarriageFix({
     return { bag: { ...bag, cabinTotalG: bag.cabinTotalG - own }, baggage }
   }
   function find() {
-    const { location, quantity, weightKg } = form.value
+    const { location, quantity, weightText } = form.value
     if (!judged.value || !location) return null
-    const weightG = gramsFromKgInput(weightKg)
+    const weightG = gramsFromInput(weightText)
     return carriageFix({ ...judged.value, location, quantity, weightG, bags: bagsWithoutItem() })
   }
 

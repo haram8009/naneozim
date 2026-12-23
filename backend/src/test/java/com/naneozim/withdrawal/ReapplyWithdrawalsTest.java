@@ -100,6 +100,8 @@ class ReapplyWithdrawalsTest {
     ok(scene.spend(minji, asMember, 90_000, m, m, scene.memberId(haram, asMember)));
     ok(scene.feedback(minji));
     ok(scene.feedback(haram));
+    ok(scene.saveFavorite(minji));
+    ok(scene.saveFavorite(haram));
     ok(scene.leave(minji, left));
     return new Rooms(haram, minji, List.of(asMember, asHost, alone, left));
   }
@@ -162,6 +164,7 @@ class ReapplyWithdrawalsTest {
             """
             select (select count(*) from app_user where id = %1$d)
                  + (select count(*) from feedback where user_id = %1$d)
+                 + (select count(*) from favorite_item where user_id = %1$d)
                  + (select count(*) from spring_session where principal_name = 'LoginUser[userId=%1$d]')
             """
                 .formatted(minji)),
@@ -170,6 +173,7 @@ class ReapplyWithdrawalsTest {
             """
             select (select count(*) from app_user where id = %1$d),
                    (select count(*) from feedback where user_id = %1$d),
+                   (select count(*) from favorite_item where user_id = %1$d),
                    (select count(*) from spring_session where principal_name = 'LoginUser[userId=%1$d]')
             """
                 .formatted(rooms.haram().userId())));
