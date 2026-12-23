@@ -118,19 +118,13 @@ class CatalogEvalRun {
 
   private Outcome ask(Case c) {
     Recording recording = new Recording(client);
-    CallRateLimiter unlimited =
-        new CallRateLimiter() {
-          @Override
-          boolean tryAcquire(String purpose, long userId) {
-            return true;
-          }
-        };
     CatalogSuggestions suggestions =
         new CatalogSuggestions(
             mock(Membership.class),
             catalog,
             store,
-            new ModelCaller(recording, unlimited, json, new SimpleMeterRegistry()),
+            new ModelCaller(
+                recording, json, new SimpleMeterRegistry(), (id, attempt, req, send) -> send.get()),
             new SimpleMeterRegistry(),
             true);
     CatalogSuggestions.Result result = suggestions.suggest(0L, EVAL_USER, c.input(), true);

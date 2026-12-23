@@ -13,7 +13,21 @@ import org.springframework.test.context.TestExecutionListeners;
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)
 // 어드민 키는 늘 비운다: 개발자 환경 변수에 있어도 실제 카카오 연결을 끊지 않는다
-@SpringBootTest(properties = "kakao.admin-key=")
+@SpringBootTest(
+    properties = {
+      "kakao.admin-key=",
+      "openai.model=fake",
+      "openai.api-key=",
+      "ai.direct-only=false",
+      "ai.priced-model=fake",
+      "ai.krw-per-usd=1000",
+      "ai.input-usd=1",
+      "ai.output-usd=2",
+      "ai.max-input-tokens=10000",
+      "ai.text-enabled=true",
+      "ai.photo-enabled=true",
+      "ai.destination-enabled=true"
+    })
 @AutoConfigureMockMvc
 @Import({
   TestcontainersConfiguration.class,
