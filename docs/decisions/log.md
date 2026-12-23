@@ -587,6 +587,7 @@ naneozim에서 정한 것을 날짜순으로 모은 곳이다. **제품·화면 
 | 검증 서버의 AI (#333) | 검증에서만 여행지 추천과 이름 매칭을 켠다. 운영과 다른 키를 쓰고 GMS와 OpenAI 직접 호출을 모두 받는다. 월 3만 원 상한은 검증 DB에서 따로 센다. 운영은 처리방침을 공지할 때까지 그대로 끈다. 이유: 운영에서 켜기 전에 실제 응답으로 시험할 곳이 필요하고, 검증에는 합성 데이터만 있다 | [베타 검증 서버 격리](../../infra/README.md#베타-검증-서버-격리-333), `infra/docker-compose.staging.yml` |
 | 작업 전 이슈 할당 강제 (#522) | 작업을 시작하기 전에 이슈에 나를 할당하고 브랜치를 연결한다. 다른 사람이나 내 다른 worktree가 잡고 있으면 멈춘다. 연결하지 않은 브랜치에서는 hook이 Claude의 `frontend/`·`backend/` 편집과 커밋을 막는다. PR 작성자가 할당자인지 보는 CI 검사는 넣지 않고, 새는 경우가 있으면 더한다. 이유: 열린 이슈 62개 중 60개에 할당자가 없어 같은 일을 두 번 하는 경우가 생겼다 | [컨벤션](../plan/conventions.md) 1장, [하네스](../plan/agent-harness.md), 루트 `CLAUDE.md`, `.claude/hooks/claim_issue.py` |
 | AI 전송 설정 화면 (S23, #437) | 내 계정의 'AI 전송 설정' 줄로 연다. 짐 이름과 사진을 스위치 하나씩으로 두고, 고르지 않은 항목은 꺼진 모습에 '아직 선택하지 않았어요.'를 붙인다. 켤 때 안내를 따로 띄우지 않고 무엇을 보내는지는 줄 설명에 둔다. Figma를 읽지 못한 채 정해 대조가 남았다([결정 대기](open.md)) | [화면설계서](../design/figma-map.md), [api.md](../plan/api.md) |
+| AI를 쓸 수 없는 이유 (S23, #515) | `suggestCatalogItems` 응답에 선택 필드 `unavailableReason`(`DECLINED`·`DISABLED`·`DAILY_LIMIT`·`BUDGET`·`TIMEOUT`·`ERROR`)을 더하고 `status`의 뜻은 그대로 둔다. 분당 횟수 제한은 잠시 뒤 풀려 `ERROR`에 넣는다. 이유: 화면이 하루 한도를 거절·장애와 나눠 알려야 한다 | [openapi.yaml](../../backend/openapi.yaml) `AiUnavailableReason`, [api.md](../plan/api.md#이름-매칭-ain-1218-이후), [기술 계약](../plan/smart-packing/architecture.md) |
 
 ## 기술 결정 (ADR)
 
