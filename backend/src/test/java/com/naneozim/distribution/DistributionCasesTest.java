@@ -25,6 +25,60 @@ class DistributionCasesTest {
     return ALL;
   }
 
+  @Test
+  void C02_이미_맡은_삼각대를_포함한_무게에_수건만_더하면_기존_초과만_남는다() {
+    Member sion = PROPOSAL.left();
+    Member haram = new Member("하람", 15500, 15000);
+    int towel = PROPOSAL.secondWeight();
+    assertThat(excess(haram, haram.before())).isEqualTo(500);
+    assertThat(excess(sion, sion.before() + towel) + excess(haram, haram.before())).isEqualTo(500);
+    assertThat(excess(haram, haram.before() + towel)).isEqualTo(1300);
+  }
+
+  @Test
+  void C06_초과가_없는_위치_조합은_시온_기내와_하람_위탁뿐이다() {
+    record Slot(String name, int remaining) {}
+    List<Slot> slots =
+        List.of(
+            new Slot("시온 기내", 1000),
+            new Slot("시온 위탁", 500),
+            new Slot("하람 기내", 200),
+            new Slot("하람 위탁", 1500));
+    List<List<String>> fits = new ArrayList<>();
+    for (Slot boardGame : slots) {
+      for (Slot mat : slots) {
+        if (boardGame.remaining() >= 900
+            && mat.remaining() >= 1200 + (boardGame == mat ? 900 : 0)) {
+          fits.add(List.of(boardGame.name(), mat.name()));
+        }
+      }
+    }
+    assertThat(fits).containsExactly(List.of("시온 기내", "하람 위탁"));
+  }
+
+  @Test
+  void C07_미확인_손소독제를_빼면_수건을_시온이_맡을_때_최소_여유가_더_크다() {
+    int sion = 2000 + 1800;
+    int haram = 2000 + 1000;
+    int towel = PROPOSAL.secondWeight();
+    assertThat(Math.min(sion - towel, haram)).isEqualTo(3000);
+    assertThat(Math.min(sion, haram - towel)).isEqualTo(2200);
+  }
+
+  @Test
+  void C08_C09_개인_보조배터리와_공용_한_개를_합쳐_두_개를_넘는_사람은_후보에서_빠진다() {
+    assertThat(batteryCandidates(2, 0)).containsExactly("하람");
+    assertThat(batteryCandidates(2, 2)).isEmpty();
+  }
+
+  private List<String> batteryCandidates(int sion, int haram) {
+    record Owner(String name, int count) {}
+    return List.of(new Owner("시온", sion), new Owner("하람", haram)).stream()
+        .filter(owner -> owner.count() + 1 <= 2)
+        .map(Owner::name)
+        .toList();
+  }
+
   @ParameterizedTest
   @MethodSource("scenarios")
   void 기준_답안은_후보를_역순으로_확인해도_유일하다(Scenario scenario) {

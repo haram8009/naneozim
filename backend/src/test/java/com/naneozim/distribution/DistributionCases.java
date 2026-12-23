@@ -31,6 +31,13 @@ final class DistributionCases {
       List.of(
           PROPOSAL,
           new Scenario(
+              "C10 항공편 없이 삼각대와 공용 수건을 나눈다",
+              new Member("시온", 8000, null),
+              new Member("하람", 9000, null),
+              1500,
+              800,
+              new Result("시온", "하람", 9500, 9800, 0)),
+          new Scenario(
               "S20 위탁 여유 2kg과 1kg",
               new Member("하람", 13000, 15000),
               new Member("민지", 14000, 15000),
