@@ -2,7 +2,8 @@ import { trackBeta } from '@/utils/betaEvents'
 import { computed, onScopeDispose, ref, watch, type Ref } from 'vue'
 import { ApiError, api, call } from '@/api/client'
 import type { components } from '@/api/schema'
-import { carriageNotice } from '@/utils/carriage'
+import { carriageNotice, LOCATIONS, verdictText } from '@/utils/carriage'
+import { blocked } from '@/utils/carriageFix'
 import { gramsFromInput, gInput } from '@/utils/format'
 import type { ItemFormValue } from '@/utils/itemForm'
 import { useTripErrorHandler } from './useTripErrorHandler'
@@ -32,6 +33,8 @@ export function useCarriagePreview(
   query: () => { name: string; quantity: number; excludeItemId?: number },
 ) {
   const preview = ref<CarriagePreview | null>(null)
+  /** `preview`가 지금 입력(이름·수량)으로 받은 것인지. 다시 받는 동안에는 false다. */
+  const fresh = ref(false)
   const handleError = useTripErrorHandler()
   let latest = 0
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -61,7 +64,9 @@ export function useCarriagePreview(
           },
         }),
       )
-      if (request === latest) preview.value = response
+      if (request !== latest) return
+      preview.value = response
+      fresh.value = true
     } catch (error) {
       if (request !== latest) return
       preview.value = null
@@ -85,12 +90,13 @@ export function useCarriagePreview(
     () => {
       // 요청 내용이 바뀌면 이미 보낸 요청은 무효다. 타이머를 기다리는 동안 도착한 앞 응답도 버린다.
       latest += 1
+      fresh.value = false
       clearTimeout(timer)
       timer = setTimeout(load, PREVIEW_DELAY_MS)
     },
     { immediate: true },
   )
-  return { preview }
+  return { preview, fresh }
 }
 
 /**
@@ -128,7 +134,7 @@ export function useItemFormCarriage(
   const picked = ref<CatalogCandidate | null>(null)
   const catalogOff = ref(false)
   watch(tripId, () => (catalogOff.value = false))
-  const { preview } = useCarriagePreview(tripId, () => ({
+  const { preview, fresh } = useCarriagePreview(tripId, () => ({
     name: chosen.value?.name ?? form.value.name,
     quantity: form.value.quantity,
     excludeItemId: excludeItemId?.(),
@@ -248,41 +254,55 @@ export function useItemFormCarriage(
   const catalogItemId = computed(() => picked.value?.catalogItemId)
   // 사전에 없다고 판정받은 이름. 고른 품목을 잊어 미리보기를 다시 받는 동안에도 이름 확인을 그대로 둔다.
   const unmatchedName = ref<string | null>(null)
-  const checked = ref<{ name: string; matched: boolean } | null>(null)
+  const looked = ref<{ name: string; matched: boolean } | null>(null)
   watch(preview, (next) => {
     if (!next || chosen.value) return
     const name = form.value.name.trim()
-    checked.value = { name, matched: next.catalogMatched }
+    looked.value = { name, matched: next.catalogMatched }
     unmatchedName.value = !next.catalogMatched && next.carriage ? name : null
   })
   /** 지금 이름이 사전에 있는지. 고른 품목이 있으면 true, 아직 모르면 null. 항공편이 없어도 안다. */
   const matched = computed(() => {
     if (chosen.value) return true
-    return checked.value?.name === form.value.name.trim() ? checked.value.matched : null
+    return looked.value?.name === form.value.name.trim() ? looked.value.matched : null
   })
   const nameCheck = computed<'unmatched' | 'chosen' | null>(() => {
     if (chosen.value) return 'chosen'
     return unmatchedName.value === form.value.name.trim() ? 'unmatched' : null
   })
+  const checkedName = computed(() => chosen.value?.name ?? form.value.name.trim())
+  /** 판정한 품목 이름과 고른 위치의 판정. 반입 규정 상세가 쓴다. 위치를 고르지 않았거나 항공편 없음이면 null. */
+  const checked = computed(() => {
+    const { location } = form.value
+    const carriage = preview.value?.carriage
+    if (!location || !carriage) return null
+    return { name: checkedName.value, location, verdict: carriage[location] }
+  })
+  /** 지금 입력으로 받은 세 위치의 판정. 저장할 때 여는 시트가 쓴다. 다시 받는 중이거나 항공편 없음이면 null. */
+  const judged = computed(() => {
+    const carriage = preview.value?.carriage
+    return fresh.value && carriage ? { name: checkedName.value, carriage } : null
+  })
   /** 고른 위치의 반입 안내. 위치를 고르지 않았거나 항공편 없음이면 null. */
   const notice = computed(() => {
     const { location } = form.value
-    const carriage = preview.value?.carriage
-    const verdict = location && carriage ? carriage[location] : null
+    const verdict = checked.value?.verdict ?? null
     // 고른 품목이 금지면 위치 아래 빨간 한 줄, 조건부 허용은 노란 상자 그대로(log 12/22).
     // 이름 확인이 보이면 같은 뜻의 회색 줄은 뺀다.
-    if (location && chosen.value && verdict?.result === 'FORBIDDEN')
-      return { kind: 'blocked', text: BLOCKED_TEXT[location] } as const
+    if (location && chosen.value && verdict?.result === 'FORBIDDEN') {
+      // 위치 때문이 아닌 금지는 내 짐 줄과 같은 문구로 알린다(log 12/23 '내 짐 줄의 금지 문구').
+      const code = verdict.reasons[0]?.code
+      const other = code === 'PROHIBITED' || code === 'QUANTITY_EXCEEDED'
+      const text = other ? verdictText(verdict, location) : BLOCKED_TEXT[location]
+      return { kind: 'blocked', text } as const
+    }
     const next = carriageNotice(verdict)
     return next?.kind === 'unknown' && nameCheck.value ? null : next
   })
-  /** 지금 판정에서 넣을 수 없는 위치. */
+  /** 지금 판정에서 넣을 수 없는 위치. 수량만 넘친 위치는 줄이면 되므로 뺀다(저장할 때 여는 시트와 같은 기준). */
   const blockedLocations = computed(() => {
     const carriage = preview.value?.carriage
-    if (!carriage) return []
-    return (['CABIN', 'CHECKED', 'ON_BODY'] as const).filter(
-      (location) => carriage[location].result === 'FORBIDDEN',
-    )
+    return carriage ? LOCATIONS.filter((location) => blocked(carriage[location])) : []
   })
   /**
    * 세 위치의 판정에 더 확인할 것이 없는지. 확인 필요와 조건부 허용은 남은 확인이 있어 빼고, 어디에도 넣을 수 없는
@@ -305,6 +325,8 @@ export function useItemFormCarriage(
     weightBody,
     estimated,
     notice,
+    checked,
+    judged,
     chosen,
     nameCheck,
     choose,

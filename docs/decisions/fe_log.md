@@ -91,3 +91,4 @@
 | 항목 | 결정 | 반영한 곳 |
 |---|---|---|
 | 선택 분석 (#345) | 탭의 sessionStorage에 동의한 프로젝트와 임의 가명만 둔다. SDK 없이 허용한 사건만 전송하고 재시도하지 않는다. Compose가 실행 시 공개 프로젝트 키를 주며 빈 값이면 기능을 끈다 | `frontend/src/utils/betaEvents.ts`, [이벤트 계약](../plan/beta-analytics.md) |
+| 반입 규정 상세의 여는 방식 (R06, #268) | 라우트를 만들지 않고 짐 추가·수정 위에 덮는 전체 화면으로 연다. 뒤로 가기는 화면을 떠나지 않고 상세만 닫는다. 이유: 라우트로 옮기면 입력하던 내용이 사라진다 | `frontend/src/composables/useCarriageDetail.ts` |

@@ -256,6 +256,24 @@ describe('짐 추가 · 이름 자동 분석', () => {
     expect(bodies[0]).not.toHaveProperty('weightG')
   })
 
+  it('고른 품목을 넣을 수 없는 위치면 추가할 때 반입 시트로 먼저 묻는다', async () => {
+    always({})
+    const bodies = capturePost()
+    const w = await open()
+    await enterName(w, '배터리')
+    await vi.waitFor(() => expect(button(w, '비슷한 품목 찾기')).toBeDefined())
+    await press(w, '비슷한 품목 찾기')
+    await press(w, '이 품목으로 확인')
+    await vi.waitFor(() => expect(weight(w).element.value).toBe('200'))
+    await field(w, '위탁 (넣을 수 없음)').setValue(true)
+    await shown(w, '위탁에는 넣을 수 없어요')
+    await press(w, '추가')
+    expect(bodies).toEqual([])
+    expect(dialog(w).text()).toContain('보조배터리는 위탁할 수 없어요')
+    await press(w, '기내로 변경')
+    expect(bodies).toEqual([expect.objectContaining({ name: '배터리', location: 'CABIN' })])
+  })
+
   it('후보를 고르고 바로 추가해도 앞 이름의 AI 무게를 보내지 않는다', async () => {
     always({})
     const bodies = capturePost()

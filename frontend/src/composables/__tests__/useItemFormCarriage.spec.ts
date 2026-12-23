@@ -31,6 +31,32 @@ describe('useItemFormCarriage', () => {
     expect(catalogOff.value).toBe(false)
     scope.stop()
   })
+
+  it('고른 품목이 수량을 넘으면 위치가 아니라 줄일 개수를 알린다', async () => {
+    server.use(
+      http.get('*/api/trips/:tripId/me/carriage-preview', () =>
+        HttpResponse.json(mockCarriagePreview('보조배터리', 3)),
+      ),
+    )
+    const form = ref<ItemFormValue>({
+      name: '배터리',
+      quantity: 2,
+      weightText: '',
+      category: 'PERSONAL',
+      location: 'CABIN',
+    })
+    const scope = effectScope()
+    const { choose, notice, blockedLocations } = scope.run(() =>
+      useItemFormCarriage(ref('okinawaTrip_7'), form),
+    )!
+    choose({ catalogItemId: 2301, name: '보조배터리' }, false)
+    await vi.waitFor(() =>
+      expect(notice.value).toEqual({ kind: 'blocked', text: '수량을 1개 줄여 주세요' }),
+    )
+    // 수량은 줄이면 되므로 위치를 막힌 것으로 보이지 않는다. 위탁은 수량과 관계없이 금지다.
+    expect(blockedLocations.value).toEqual(['CHECKED'])
+    scope.stop()
+  })
 })
 
 describe('useItemFormCarriage · 예상 무게의 우선순위', () => {

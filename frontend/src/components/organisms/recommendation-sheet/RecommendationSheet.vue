@@ -7,10 +7,14 @@ import { Sheet, SheetTitle } from '@/components/molecules/sheet'
 import { formatKg, LOCATION_LABELS } from '@/utils/format'
 
 type Rows = components['schemas']['ItemRecommendationRequest']['rows']
-const props = defineProps<{ items: components['schemas']['ItemRecommendation'][]; busy: boolean }>()
+const props = defineProps<{
+  items: components['schemas']['ItemRecommendation'][]
+  busy: boolean
+  startExpanded?: boolean
+}>()
 const emit = defineEmits<{ decide: [rows: Rows] }>()
 const multiple = computed(() => props.items.length > 1)
-const expanded = ref(false)
+const expanded = ref(props.startExpanded && multiple.value)
 const selected = ref(new Set<number>())
 const title = useTemplateRef<InstanceType<typeof SheetTitle>>('title')
 function focusTitle() {

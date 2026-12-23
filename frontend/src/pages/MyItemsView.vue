@@ -109,7 +109,10 @@ const issues = computed(() => {
   const response = myItems.value
   if (!response) return new Map<number, ItemIssue | null>()
   return new Map<number, ItemIssue | null>(
-    response.items.map((entry) => [entry.item.id, itemIssue(entry, response.confirmBlockers)]),
+    response.items.map((entry) => [
+      entry.item.id,
+      itemIssue(entry, response.confirmBlockers, response),
+    ]),
   )
 })
 
@@ -349,6 +352,20 @@ const sections = computed<
         추가
       </RouterLink>
     </header>
+    <div
+      v-if="myItems && !targets && ai.failed.value"
+      class="flex items-center justify-between gap-2 text-14 text-ink"
+    >
+      <p role="alert">사진 설정을 불러오지 못했어요.</p>
+      <Button
+        variant="secondary"
+        size="md"
+        class="shrink-0 px-3"
+        :disabled="ai.loading.value"
+        @click="ai.load()"
+        >다시 불러오기</Button
+      >
+    </div>
     <template v-if="myItems && !targets">
       <section aria-labelledby="packing-progress" class="flex flex-col gap-2">
         <p id="packing-progress" class="text-14 text-muted">
@@ -421,6 +438,7 @@ const sections = computed<
     :trip-id="tripId"
     :items="items.filter((item) => item.category === 'PERSONAL')"
     :ai="ai"
+    @applied="reload"
     @close="closePhoto"
   />
   <ConfirmIssuesSheet
