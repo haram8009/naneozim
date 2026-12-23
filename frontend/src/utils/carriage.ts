@@ -4,7 +4,7 @@ import { formatKg, LOCATION_LABELS } from './format'
 type Schemas = components['schemas']
 type Item = Schemas['ItemResponse']
 type ConfirmIssue = Schemas['ConfirmIssue']
-type Location = NonNullable<Item['location']>
+export type Location = NonNullable<Item['location']>
 
 /**
  * 짐 줄의 보조 글씨 자리에 대신 보이는 문제. 빨강은 막히거나 금지일 때, 주황은 확인할 때.
@@ -39,6 +39,30 @@ function canMoveTo(
   return bag.cabinTotalG + item.weightG * item.quantity <= limitG
 }
 
+/** 금지 문구. 첫 번째 사유를 따른다(log 12/23 '내 짐 줄의 금지 문구'). */
+function forbiddenText({ reasons: [reason] }: Schemas['CarriageVerdict'], location: Location) {
+  if (reason?.code === 'PROHIBITED') return '비행기에 실을 수 없어요'
+  if (reason?.code === 'QUANTITY_EXCEEDED') {
+    const over = (reason.totalQuantity ?? 0) - (reason.maxQuantity ?? 0)
+    return `수량을 ${over}개 줄여 주세요`
+  }
+  return `${LOCATION_LABELS[location]}에 넣을 수 없어요`
+}
+
+/** 반입 규정 상세의 판정 한 줄. 정보를 넣으면 풀리는 확인 필요는 '추가 정보 필요'(Figma 1471:54605). */
+export function verdictText(verdict: Schemas['CarriageVerdict'], location: Location): string {
+  switch (verdict.result) {
+    case 'FORBIDDEN':
+      return forbiddenText(verdict, location)
+    case 'LIMITED':
+      return '조건이 있어요'
+    case 'NEEDS_REVIEW':
+      return verdict.reasons[0]?.code === 'CONDITION_REQUIRED' ? '추가 정보 필요' : '확인 필요'
+    default:
+      return '넣을 수 있어요'
+  }
+}
+
 /**
  * 짐 하나의 문제(log 12/13 '내 짐 줄의 문제 문구', '위치를 고르지 않은 위험 품목').
  * 확정을 막는 것을 먼저 보이고, 그다음 지금 위치의 반입 판정을 본다.
@@ -56,16 +80,12 @@ export function itemIssue(
   if (blocked('LOCATION_REQUIRED')) return { text: '어디에 넣을지 골라 주세요', tone: 'danger' }
   if (blocked('WEIGHT_MISSING')) return { text: '무게를 넣어 주세요', tone: 'danger' }
   if (!carriage || !item.location) return null
-  const { result, reasons } = carriage[item.location]
-  switch (result) {
+  const verdict = carriage[item.location]
+  switch (verdict.result) {
     case 'FORBIDDEN': {
-      const [reason] = reasons
-      if (reason?.code === 'PROHIBITED') return { text: '비행기에 실을 수 없어요', tone: 'danger' }
-      if (reason?.code === 'QUANTITY_EXCEEDED') {
-        const over = (reason.totalQuantity ?? 0) - (reason.maxQuantity ?? 0)
-        return { text: `수량을 ${over}개 줄여 주세요`, tone: 'danger' }
-      }
-      const text = `${LOCATION_LABELS[item.location]}에 넣을 수 없어요`
+      const text = forbiddenText(verdict, item.location)
+      const code = verdict.reasons[0]?.code
+      if (code === 'PROHIBITED' || code === 'QUANTITY_EXCEEDED') return { text, tone: 'danger' }
       // 바로 고칠 곳은 기내 → 몸에 지님 차례로 옮겨도 되는 첫 위치. 없으면 버튼 없이.
       const fixTo = FIX_ORDER.find((location) => canMoveTo(location, entry, bags))
       return fixTo ? { text, tone: 'danger', fixTo } : { text, tone: 'danger' }
