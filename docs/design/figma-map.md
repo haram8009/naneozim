@@ -2,6 +2,26 @@
 
 Figma UXUI 파일에서 어떤 화면이 어디에 있는지와 작업 규칙만 담는다. **무엇을 정했는지는 [결정 기록](../decisions/log.md), 정하지 않은 것은 [결정 대기](../decisions/open.md)에 있다.** 화면 상태의 원본은 Figma 프레임 이름 앞의 접두어(`[확정]` 등)이고, 이 문서는 그것을 찾아가는 지도다. 2026-12-03 이전의 분석·작업 일지는 [archive](../archive/2026-11-30-uiux-revision-plan.md)에 있다.
 
+## 열린 이슈 보완 화면 · [확정]
+
+[내 정보 · 베타 · 짐 관리 · 자동 분배](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-57707)에서 왼쪽부터 한 줄에 6개씩 본다. 01~36번 모두 `[확정]`이다. 아래 스마트 짐 관리 74개와 합쳐 두 묶음의 확정 화면은 총 110개다. [화면별 사용자 흐름](full-user-flows.md#열린-이슈-보완-흐름--확정)을 함께 본다. 처리방침 화면은 목차와 발췌 예시이며 게시용 전문은 별도로 확인한다.
+
+| 이슈 | 화면 |
+| --- | --- |
+| [#496](https://github.com/haram8009/naneozim/issues/496) | [01 내 정보](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-57708) · [02 여행방 메뉴](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-57762) · [03 내 계정 설정](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-57843) · [04 서비스 안내](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-57900) |
+| [#502](https://github.com/haram8009/naneozim/issues/502) | [05 처리방침 변경 이력](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-57941) · [06 탈퇴 완료 상세](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-57983) |
+| [#348](https://github.com/haram8009/naneozim/issues/348) | [07 홈 화면 추가 안내](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58025) · [08 iPhone 설치](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58108) · [09 Android 설치](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58147) · [10 카카오톡 외부 브라우저](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58186) · [11 오프라인 복귀](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58269) |
+| [#345](https://github.com/haram8009/naneozim/issues/345) | [12 이용 분석 선택 동의](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58284) · [13 이용 분석 철회](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58328) |
+| [#502](https://github.com/haram8009/naneozim/issues/502) | [14 이전 처리방침 12월 22일 발췌](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58368) · [15 처리방침 12월 23일 발췌](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58409) · [16 처리방침 상세 목차](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58450) |
+| [#437](https://github.com/haram8009/naneozim/issues/437) | [17 전송 거절 후 직접 입력](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58517) · [18 AI 일시 중단](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58583) |
+| [#440](https://github.com/haram8009/naneozim/issues/440) | [19 품목 선택 진입](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58691) |
+| [#443](https://github.com/haram8009/naneozim/issues/443) | [20 와인 용기 확인 2단계](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58760) · [21 보관 위치와 수량 수정](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58860) |
+| [#446](https://github.com/haram8009/naneozim/issues/446) | [22 주의 확인 후 확정](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58905) · [23 재검사 후 반입 불가](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58968) · [24 확정 후 주의 표시](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-59030) |
+| [#455](https://github.com/haram8009/naneozim/issues/455) | [25 지난 여행에서 직접 저장](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-59080) · [26 선택 유지와 저장 재시도](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-59145) |
+| [#452](https://github.com/haram8009/naneozim/issues/452) | [27 같은 짐 별도 등록](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-59210) |
+| [#461](https://github.com/haram8009/naneozim/issues/461) | [28 사진 반영 가능 항목 없음](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-59340) · [29 사진 반영 권한 변경](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-59395) · [30 반영 도중 삭제·수정 충돌](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-59501) |
+| [#271](https://github.com/haram8009/naneozim/issues/271) | [31 참여자 변경으로 미리보기 무효](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-59556) · [32 미리보기 만료](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-59620) · [33 분배 적용 중 중복 요청 방지](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-59683) · [34 분배 후 확정 차단](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-59722) · [35 분배 후 주의 재확인](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-59761) · [36 분배 후 확정 유지](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-59800) |
+
 ## 스마트 짐 관리 · [확정]
 
 [개별 프레임 74개와 동작](../product/smart-packing/figma-screens.md) · [제품 정책 대조](../product/smart-packing/figma-review.md)
@@ -416,9 +436,10 @@ Screens · 작업 중 페이지의 F01 사진 체크 18개, F02 자주 챙기는
 
 | 화면 | 노드 | 내용 |
 |---|---|---|
-| [`[확정]` 메뉴](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1399-7722) | 1399:7722 | 홈의 초대 옆 메뉴 → 내 계정, 내 여행, 방 설정, 멤버 관리, 서비스 안내 순 |
+| [`[확정]` 메뉴](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1399-7722) | 1399:7722 | 이전 메뉴 구성. 현재 진입 경로는 [#496의 01~04번](#열린-이슈-보완-화면--확정)을 따른다. 여행방 메뉴에는 방 설정만 둔다. |
 | [`[확정]` 메뉴 · 멤버](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1399-7939) | 1399:7939 | 같은 다섯 항목. 방 정보와 멤버 관리는 멤버 화면으로 연결 |
 | [`[확정]` 내 계정](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1393-7169) | 1393:7169 | 프로필, 개인정보 처리방침, 로그아웃, 회색 회원 탈퇴. 앱에서는 프로필을 숨긴다(log 12/22). 회원 탈퇴는 [탈퇴 확인](#회원-탈퇴-417-1222)으로 간다 |
+| [`[확정]` AI 전송 설정](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1471-53897) | 1471:53897 | 앱에서는 내 계정의 'AI 전송 설정' 줄로 연다. 짐 이름과 사진을 스위치로 따로 켜고 끈다. 앱의 문구와 배치는 이 프레임과 아직 대조하지 않았다([결정 대기](../decisions/open.md)) |
 | [`[확정]` 내 여행](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1394-7190) | 1394:7190 | 진행 중인 여행('n일차'), 다가오는 여행('D-n'), 지난 여행('종료')을 홈의 여행 요약 카드로 표시. 아래에 고정한 '+ 새 여행방 만들기'. 방을 나가거나 내보내져 `/trips`로 오면 뒤로가 없고 머리글은 [내 계정이 있는 것](#회원-탈퇴-417-1222)을 쓴다. 여기서 연 만들기 화면에는 뒤로가 있다(log 12/22) |
 | [`[확정]` 방 정보 · 방장](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1399-7814) | 1399:7814 | 방 설정에서 진입. 여행명 우측 끝 연필 → 여행 정보 수정(1436:7606. Figma의 프로토타입 연결은 원본 468:6362에 남아 있다). 제목 아래 대표 이미지, 국내·국제 구분, 일정 |
 | [`[확정]` 방 정보 · 멤버](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1399-7864) | 1399:7864 | 조회만 가능. 두 역할 모두 멤버 정보와 방장 전용 문구 없음 |
