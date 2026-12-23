@@ -138,6 +138,7 @@ class WithdrawApiTest {
       assertThat(scene.count("item where assignee_member_id = ?", member)).isZero();
       assertThat(scene.count("required_item_state where member_id = ?", member)).isZero();
       assertThat(scene.count("member_baggage where member_id = ?", member)).isZero();
+      assertThat(scene.count("item_create_request where member_id = ?", member)).isZero();
       assertThat(jdbc.queryForMap("select * from member where id = ?", member))
           .containsEntry("name", "탈퇴한 멤버")
           .containsEntry("user_id", null)

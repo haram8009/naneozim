@@ -30,12 +30,13 @@ class CarriageRulesTest {
   void 예시_짐을_규칙대로_판정한다() {
     Map<ItemLocation, Verdict> battery = judge("보조배터리", Route.INTERNATIONAL, 1);
     assertThat(battery.get(ItemLocation.CHECKED).result()).isEqualTo(CarriageResult.FORBIDDEN);
-    assertThat(battery.get(ItemLocation.CABIN).result()).isEqualTo(CarriageResult.LIMITED);
+    // 용량을 입력하기 전에는 확인 필요다(S25)
+    assertThat(battery.get(ItemLocation.CABIN).result()).isEqualTo(CarriageResult.NEEDS_REVIEW);
     assertThat(battery.get(ItemLocation.CABIN).sourceUrl()).startsWith("https://");
     assertThat(judge("보조배터리", Route.INTERNATIONAL, 3).get(ItemLocation.CABIN).result())
         .isEqualTo(CarriageResult.FORBIDDEN);
     Verdict tool = judge("공구", Route.INTERNATIONAL, 1).get(ItemLocation.CABIN);
-    assertThat(tool.result()).isEqualTo(CarriageResult.LIMITED);
+    assertThat(tool.result()).isEqualTo(CarriageResult.NEEDS_REVIEW);
     assertThat(tool.note()).contains("10cm", "6cm");
     Map<ItemLocation, Verdict> shampoo = judge("샴푸", Route.INTERNATIONAL, 1);
     assertThat(shampoo.get(ItemLocation.CABIN).result()).isEqualTo(CarriageResult.NEEDS_REVIEW);

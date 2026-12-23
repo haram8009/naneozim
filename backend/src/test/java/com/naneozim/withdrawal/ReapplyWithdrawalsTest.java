@@ -152,6 +152,14 @@ class ReapplyWithdrawalsTest {
             join member m on m.id = b.member_id where m.trip_id in (%s) order by m.id
             """
                 .formatted(in)),
+        "item_create_request",
+        rows(
+            """
+            select m.name, count(*) from item_create_request q
+            join member m on m.id = q.member_id where m.trip_id in (%s)
+            group by m.id, m.name order by m.id
+            """
+                .formatted(in)),
         "expense",
         rows(
             """

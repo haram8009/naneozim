@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { countFromInput, decimalFromInput } from '../itemConditions'
+import { conditionSteps, countFromInput, decimalFromInput } from '../itemConditions'
 
 describe('추가 조건 입력값 (#443)', () => {
   it.each([
@@ -24,5 +24,15 @@ describe('추가 조건 입력값 (#443)', () => {
     ['1.5', null],
   ])('용기 용량 %j는 %j로 읽는다', (text, value) => {
     expect(countFromInput(text, 100000)).toBe(value)
+  })
+
+  it('물을 조건을 순서대로 묶고 공구의 날 길이를 두 번 묻지 않는다', () => {
+    expect(conditionSteps(['BLADE_LENGTH_CM', 'CONTAINER_ML', 'BATTERY_WH', 'AEROSOL'])).toEqual([
+      'battery',
+      'liquid',
+      'blade',
+    ])
+    expect(conditionSteps(['TOOL_TYPE', 'BLADE_LENGTH_CM'])).toEqual(['tool'])
+    expect(conditionSteps([])).toEqual([])
   })
 })

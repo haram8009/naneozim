@@ -1,5 +1,5 @@
 /**
- * 짐별 추가 조건(S25). 백엔드 명세 `ItemConditions`와 같은 모양이다.
+ * 짐별 추가 조건(S25). 백엔드 명세 `ItemConditions`·`ConditionField`와 같은 모양이다.
  * 명세가 main에 들어오면(#442) 생성 타입으로 바꾼다.
  */
 export interface ItemConditions {
@@ -11,6 +11,21 @@ export interface ItemConditions {
   bladeLengthCm?: number | null
   toolType?: 'DRIVER' | 'OTHER' | null
   toolLengthCm?: number | null
+}
+export type ConditionField =
+  'BATTERY_WH' | 'AEROSOL' | 'CONTAINER_ML' | 'TOOL_TYPE' | 'BLADE_LENGTH_CM' | 'TOOL_LENGTH_CM'
+export type ConditionStep = 'battery' | 'liquid' | 'tool' | 'blade'
+
+/** 물을 조건을 시트의 단계로 묶는다. 공구의 날 길이는 공구 단계에서 함께 받아 두 번 묻지 않는다. */
+export function conditionSteps(fields: ConditionField[]): ConditionStep[] {
+  const has = (...some: ConditionField[]) => some.some((field) => fields.includes(field))
+  const tool = has('TOOL_TYPE', 'TOOL_LENGTH_CM')
+  const steps: ConditionStep[] = []
+  if (has('BATTERY_WH')) steps.push('battery')
+  if (has('AEROSOL', 'CONTAINER_ML')) steps.push('liquid')
+  if (tool) steps.push('tool')
+  else if (has('BLADE_LENGTH_CM')) steps.push('blade')
+  return steps
 }
 
 /** 세 자리마다 넣은 쉼표만 뺀다. '3,7'처럼 소수점 대신 쓴 쉼표는 남겨 틀린 값으로 본다. */

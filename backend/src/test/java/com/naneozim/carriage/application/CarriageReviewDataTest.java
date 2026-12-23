@@ -73,12 +73,12 @@ class CarriageReviewDataTest {
     "핫팩, DOMESTIC, NEEDS_REVIEW, NEEDS_REVIEW, NEEDS_REVIEW",
     "고데기, DOMESTIC, NEEDS_REVIEW, NEEDS_REVIEW, NEEDS_REVIEW",
     "휴대용 버너, INTERNATIONAL, NEEDS_REVIEW, NEEDS_REVIEW, NEEDS_REVIEW",
-    "보조배터리, DOMESTIC, LIMITED, FORBIDDEN, LIMITED",
+    "보조배터리, DOMESTIC, NEEDS_REVIEW, FORBIDDEN, NEEDS_REVIEW",
     "전자담배, INTERNATIONAL, LIMITED, FORBIDDEN, LIMITED",
     "라이터, INTERNATIONAL, LIMITED, FORBIDDEN, LIMITED",
     "부탄가스, DOMESTIC, FORBIDDEN, FORBIDDEN, FORBIDDEN",
-    "공구, INTERNATIONAL, LIMITED, ALLOWED, LIMITED",
-    "가위, INTERNATIONAL, LIMITED, ALLOWED, LIMITED",
+    "공구, INTERNATIONAL, NEEDS_REVIEW, ALLOWED, NEEDS_REVIEW",
+    "가위, INTERNATIONAL, NEEDS_REVIEW, ALLOWED, NEEDS_REVIEW",
     "칼, DOMESTIC, FORBIDDEN, ALLOWED, FORBIDDEN"
   })
   void 검토한_대로_판정한다(
@@ -138,7 +138,8 @@ class CarriageReviewDataTest {
     List<CarriageReason> reasons = judge(name, route).get(location).reasons();
     assertThat(reasons)
         .extracting(CarriageReason::code)
-        .containsExactly(Verdict.CarriageReasonCode.CONDITION_REQUIRED);
+        .containsExactly(
+            Verdict.CarriageReasonCode.CONDITION_REQUIRED, Verdict.CarriageReasonCode.OUT_OF_SCOPE);
     return reasons.getFirst().note();
   }
 

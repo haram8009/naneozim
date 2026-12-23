@@ -21,7 +21,9 @@ final class ErrorCodes {
               EXPENSE_VERSION_CONFLICT,
               PURCHASE_EXPENSE_EXISTS,
               DISTRIBUTION_CONFLICT,
-              CONFIRMATION_BLOCKED ->
+              CONFIRMATION_BLOCKED,
+              CARRIAGE_PROHIBITED,
+              IDEMPOTENCY_KEY_REUSED ->
           HttpStatus.CONFLICT;
       case DISTRIBUTION_EXPIRED -> HttpStatus.GONE;
       case INTERNAL_ERROR -> HttpStatus.INTERNAL_SERVER_ERROR;
@@ -45,6 +47,8 @@ final class ErrorCodes {
       case CONFIRMATION_BLOCKED -> "확정하기 전에 고칠 짐이 있어요.";
       case DISTRIBUTION_CONFLICT -> "분배할 짐이나 조건이 바뀌었어요. 다시 계산해 주세요.";
       case DISTRIBUTION_EXPIRED -> "분배안이 만료됐어요. 다시 계산해 주세요.";
+      case CARRIAGE_PROHIBITED -> "비행기에 실을 수 없는 짐이에요.";
+      case IDEMPOTENCY_KEY_REUSED -> "이미 처리한 요청이에요. 다시 시도해 주세요.";
       case NOT_FOUND -> "요청 주소를 다시 확인해 주세요.";
       case INTERNAL_ERROR -> "잠시 후 다시 시도해 주세요.";
     };

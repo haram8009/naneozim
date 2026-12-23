@@ -56,6 +56,8 @@ public class RetentionCleanup {
         logFailure("trip", e);
       }
     }
+    // 방을 지운 뒤에 봐야 이번에 지운 방의 것도 함께 지운다
+    attempt("create-requests", records::deleteOrphanCreateRequests, 0);
     // 방을 지운 뒤에 봐야 이번에 마지막 방이 없어진 계정도 함께 지운다
     int deletedUsers = attempt("users", () -> records.deleteUnusedUsers(now.toOffsetDateTime()), 0);
     int deletedGenerated =
