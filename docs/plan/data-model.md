@@ -42,7 +42,7 @@ erDiagram
 
 ### `ai_preference` (S23)
 
-`user_id`(app_user FK, 탈퇴 시 삭제)와 `channel`(TEXT, PHOTO)이 복합 PK다. `enabled`는 허용 여부, `notice_version`은 선택 당시 안내 버전이다. 현재 버전의 행이 없으면 미선택이다.
+`user_id`(app_user FK, 탈퇴 시 삭제)와 `channel`(TEXT, PHOTO)이 복합 PK다. `enabled`는 허용 여부, `notice_version`은 선택 당시 안내 버전이고 `changed_at`은 마지막 설정 저장 시각이다. 현재 버전의 행이 없으면 미선택이다.
 
 ### `app_user`
 | 컬럼 | 타입 | 제약 |

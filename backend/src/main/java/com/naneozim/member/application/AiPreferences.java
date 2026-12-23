@@ -30,7 +30,7 @@ public class AiPreferences {
 
   @Transactional
   public AiPreferencesResponse update(long userId, String channel, boolean enabled, int version) {
-    accounts.lock(userId);
+    accounts.lockForUpdate(userId);
     if (!("TEXT".equals(channel) && version == CURRENT.text()
         || "PHOTO".equals(channel) && version == CURRENT.photo())) {
       throw ApiException.of(ErrorCode.INVALID_INPUT);
@@ -38,11 +38,11 @@ public class AiPreferences {
     int changed =
         jdbc.sql(
                 """
- INSERT INTO ai_preference(user_id,channel,enabled,notice_version) VALUES (?,?,?,?)
- ON CONFLICT (user_id,channel) DO UPDATE
- SET enabled=excluded.enabled, notice_version=excluded.notice_version
- WHERE ai_preference.notice_version <= excluded.notice_version
- """)
+               INSERT INTO ai_preference(user_id,channel,enabled,notice_version) VALUES (?,?,?,?)
+               ON CONFLICT (user_id,channel) DO UPDATE
+               SET enabled=excluded.enabled, notice_version=excluded.notice_version, changed_at=clock_timestamp()
+               WHERE ai_preference.notice_version <= excluded.notice_version
+               """)
             .params(userId, channel, enabled, version)
             .update();
     if (changed == 0) throw ApiException.of(ErrorCode.INVALID_INPUT);
@@ -52,10 +52,10 @@ public class AiPreferences {
   private AiPreferencesResponse read(long userId) {
     return jdbc.sql(
             """
- SELECT bool_or(enabled) FILTER (WHERE channel='TEXT' AND notice_version=?) AS text_enabled,
+               SELECT bool_or(enabled) FILTER (WHERE channel='TEXT' AND notice_version=?) AS text_enabled,
         bool_or(enabled) FILTER (WHERE channel='PHOTO' AND notice_version=?) AS photo_acknowledged
- FROM ai_preference WHERE user_id=?
- """)
+               FROM ai_preference WHERE user_id=?
+               """)
         .params(CURRENT.text(), CURRENT.photo(), userId)
         .query(
             (rs, n) ->
