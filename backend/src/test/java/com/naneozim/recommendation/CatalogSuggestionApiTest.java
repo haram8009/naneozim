@@ -2,6 +2,7 @@ package com.naneozim.recommendation;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -386,6 +387,21 @@ class CatalogSuggestionApiTest {
                     || v.contains("010")
                     || v.equals(String.valueOf(tripId))
                     || v.equals(TripFixtures.publicId(tripId)));
+  }
+
+  @Test
+  void AI_전송을_거절한_계정은_지금처럼_OFF다() throws Exception {
+    mvc.perform(
+            patch("/me/ai-preferences")
+                .cookie(haram)
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"channel\":\"TEXT\",\"enabled\":false,\"noticeVersion\":1}"))
+        .andExpect(status().isOk());
+
+    suggest(haram, "가상짐", true).andExpect(jsonPath("$.status").value("OFF"));
+
+    assertThat(fake.calls()).isEmpty();
   }
 
   @Test

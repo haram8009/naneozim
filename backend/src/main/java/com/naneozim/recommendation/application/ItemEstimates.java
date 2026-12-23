@@ -144,7 +144,8 @@ class ItemEstimates {
     if (answer instanceof Failure<ItemEstimateAnswer> failure) {
       ItemAnalysisStatus status =
           switch (failure.reason()) {
-            case OFF, DECLINED, BUDGET -> ItemAnalysisStatus.OFF;
+            case OFF, BUDGET -> ItemAnalysisStatus.OFF;
+            case DECLINED -> ItemAnalysisStatus.CONSENT_REQUIRED;
             case DAILY_LIMIT -> ItemAnalysisStatus.LIMITED;
             default -> ItemAnalysisStatus.FAILED;
           };

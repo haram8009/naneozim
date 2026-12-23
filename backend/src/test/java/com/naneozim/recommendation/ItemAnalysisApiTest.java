@@ -18,14 +18,21 @@ import com.naneozim.recommendation.infra.ResponsesRequest;
 import com.naneozim.support.Concurrent;
 import com.naneozim.support.FakeResponsesClient;
 import com.naneozim.support.IntegrationTest;
+import com.naneozim.support.LockWaits;
 import com.naneozim.support.Sessions;
 import com.naneozim.support.TripFixtures;
 import jakarta.servlet.http.Cookie;
+import java.sql.Connection;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
+import javax.sql.DataSource;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -51,6 +58,7 @@ class ItemAnalysisApiTest {
   @Autowired MockMvc mvc;
   @Autowired JdbcTemplate jdbc;
   @Autowired FakeResponsesClient fake;
+  @Autowired DataSource dataSource;
 
   TripFixtures fixtures;
   long trip;
@@ -94,7 +102,8 @@ class ItemAnalysisApiTest {
         .andExpect(jsonPath("$.rows[1].catalogItem.name").value("보조배터리"))
         .andExpect(jsonPath("$.rows[1].candidates").isEmpty())
         .andExpect(jsonPath("$.rows[1].unitWeightG").value(200))
-        .andExpect(jsonPath("$.rows[1].weightSource").value("CATALOG"));
+        .andExpect(jsonPath("$.rows[1].weightSource").value("CATALOG"))
+        .andExpect(jsonPath("$.rows[2].availability.CABIN.reasons").isEmpty());
 
     assertThat(fake.calls()).isEmpty();
     assertThat(dailyCalls()).isZero();
@@ -114,7 +123,8 @@ class ItemAnalysisApiTest {
         .andExpect(jsonPath("$.rows[0].weightSource").value("AI"))
         .andExpect(jsonPath("$.rows[0].keepsDetail").value(false))
         .andExpect(jsonPath("$.rows[0].availability.CABIN.result").value("NEEDS_REVIEW"))
-        .andExpect(jsonPath("$.rows[0].availability.CHECKED.result").value("NEEDS_REVIEW"));
+        .andExpect(jsonPath("$.rows[0].availability.CHECKED.result").value("NEEDS_REVIEW"))
+        .andExpect(jsonPath("$.rows[0].availability.CABIN.reasons[*].code", contains("UNMATCHED")));
 
     assertThat(fake.calls()).hasSize(1);
     assertThat(fake.calls().getFirst().timeout()).isEqualTo(Duration.ofSeconds(6));
@@ -281,6 +291,33 @@ class ItemAnalysisApiTest {
     create(haram, "가상짐").andExpect(status().isCreated());
   }
 
+  /** 동의를 본 뒤 보내기 직전에 거절한 경우. 보내기 직전의 재확인(AiBudget)이 막는다. */
+  @Test
+  void 분석하는_사이_거절하면_보내지_않고_CONSENT_REQUIRED다() throws Exception {
+    ExecutorService pool = Executors.newSingleThreadExecutor();
+    try (Connection refusing = dataSource.getConnection()) {
+      refusing.setAutoCommit(false);
+      try {
+        LockWaits.run(
+            refusing, "select id from app_user where id = " + userId + " for no key update");
+        LockWaits.run(
+            refusing, "update ai_preference set enabled = false where user_id = " + userId);
+        Future<String> analysis = pool.submit(() -> body(analyze(haram, row("a", "가상짐", 1))));
+        LockWaits.await(jdbc, 1);
+        refusing.commit();
+
+        assertThat(JsonPath.<String>read(analysis.get(20, TimeUnit.SECONDS), "$.rows[0].status"))
+            .isEqualTo("CONSENT_REQUIRED");
+      } finally {
+        refusing.rollback();
+      }
+    } finally {
+      pool.shutdownNow();
+    }
+    assertThat(fake.calls()).isEmpty();
+    assertThat(dailyCalls()).isZero();
+  }
+
   @Test
   void AI를_꺼_뒀거나_월_한도에_닿으면_보내지_않고_OFF다() throws Exception {
     fake.setEnabled(false);
@@ -367,7 +404,82 @@ class ItemAnalysisApiTest {
             });
   }
 
+  @Test
+  void 겹치는_일괄을_동시에_보내면_겹친_이름은_한_번만_보낸다() throws Exception {
+    fake.respondBy(
+        request ->
+            rows(
+                request
+                    .input()
+                    .lines()
+                    .filter(line -> line.matches("\\d+\\) .*"))
+                    .map(line -> answer(Integer.parseInt(line.split("\\)")[0]), "300"))
+                    .toArray(String[]::new)));
+    fake.holdUntilCalls(2);
+
+    List<String> bodies =
+        Concurrent.atOnce(
+            List.<Callable<String>>of(
+                () -> body(analyze(haram, row("a", "가상가", 1), row("b", "가상나", 1))),
+                () -> body(analyze(haram, row("a", "가상나", 1), row("b", "가상다", 1)))));
+
+    assertThat(bodies)
+        .allSatisfy(
+            json ->
+                assertThat(JsonPath.<List<String>>read(json, "$.rows[*].status"))
+                    .containsExactly("READY", "READY"));
+    assertThat(
+            fake.calls().stream()
+                .flatMap(call -> call.request().input().lines())
+                .filter(line -> line.endsWith(") 가상나")))
+        .hasSize(1);
+    assertThat(fake.calls()).hasSize(2);
+  }
+
+  @Test
+  void 앞_요청이_실패하면_기다리던_요청도_제한_시간을_채우지_않고_FAILED다() throws Exception {
+    fake.failWith(ModelFailure.TIMEOUT);
+    fake.holdUntilCalls(2); // 5초 뒤에 실패한다. 일괄이 기다리는 시간은 15초다
+    Callable<String> batch = () -> body(analyze(haram, row("a", "가상짐", 1), row("b", "상의", 1)));
+    long start = System.nanoTime();
+
+    List<String> bodies = Concurrent.atOnce(List.of(batch, batch));
+
+    assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(10));
+    assertThat(fake.calls()).hasSize(1);
+    assertThat(bodies)
+        .allSatisfy(
+            json ->
+                assertThat(JsonPath.<List<String>>read(json, "$.rows[*].status"))
+                    .containsExactly("FAILED", "MATCHED"));
+  }
+
   // 반입 판정
+
+  @Test
+  void 다른_멤버의_비공개_짐은_판정에_드러나지_않고_그_ID를_빼_달라고_해도_없는_ID와_같다() throws Exception {
+    create(haram, "보조배터리").andExpect(status().isCreated());
+    String before = body(analyze(haram, row("a", "보조배터리", 1)));
+    long kakao = KAKAO.incrementAndGet();
+    fixtures.member(trip, fixtures.user(kakao), "민지", Instant.now());
+    Cookie minji = Sessions.login(mvc, kakao);
+    long hers =
+        ((Number)
+                JsonPath.read(
+                    body(create(minji, "보조배터리").andExpect(jsonPath("$.visible").value(false))),
+                    "$.id"))
+            .longValue();
+    jdbc.update("update item set quantity = 2 where id = ?", hers);
+
+    assertThat(JsonPath.<String>read(before, "$.rows[0].availability.CABIN.result"))
+        .isEqualTo("LIMITED");
+    assertThat(body(analyze(haram, row("a", "보조배터리", 1)))).isEqualTo(before);
+    String excluding =
+        "{\"clientRowId\":\"a\",\"name\":\"보조배터리\",\"quantity\":1,\"excludeItemId\":%d}";
+    assertThat(body(analyze(haram, excluding.formatted(hers))))
+        .isEqualTo(body(analyze(haram, excluding.formatted(Long.MAX_VALUE))))
+        .isEqualTo(before);
+  }
 
   @Test
   void 같은_품목은_내_짐과_이_요청의_다른_줄까지_합쳐_판정하고_고치는_짐은_뺀다() throws Exception {
