@@ -221,7 +221,7 @@ function keep() {
     이름 칸을 떠나는 순간 아래 칸이 움직이면 누르던 칸을 놓친다. 상태 줄 자리는 늘 두고(1453:8118과 8161의 무게 칸 위치가
     같다), 보이던 이름 확인도 분석하는 동안 남긴다.
   -->
-  <div ref="root" tabindex="-1" class="mt-2 flex flex-col gap-2">
+  <div ref="root" tabindex="-1" class="flex flex-col gap-2">
     <div class="flex min-h-5 items-center justify-between gap-3">
       <p v-if="line" class="text-12" :class="line.class">{{ line.text }}</p>
       <button
