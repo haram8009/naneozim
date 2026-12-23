@@ -22,7 +22,7 @@ import { useToastStore } from '@/stores/useToastStore'
 type Member = components['schemas']['HomeMember']
 
 /**
- * 멤버 관리(Figma 방장 1397:8126, 멤버 1397:8198, #417). 메뉴의 '멤버 관리'로 연다.
+ * 멤버 관리(Figma 방장 1397:8126, 멤버 1397:8198, #417). 방 정보의 '멤버 관리'로 연다(#496).
  * 홈 응답을 5초마다 다시 불러 멤버와 방장을 보인다. 방문 기록은 남기지 않는다(홈에서만).
  * 방장은 모든 멤버 줄을, 멤버는 내 줄만 누를 수 있다. 누르면 멤버 할 일 시트(1304:5691)가 뜬다.
  * 방장은 '방장 넘기기'(HostTransferView)로 다른 멤버에게 넘긴다. 누구나 '방 나가기'로 나가고, 나가면 내 여행으로 간다.
@@ -232,7 +232,7 @@ async function leave(nextHostMemberId: number | null) {
 
 <template>
   <div :inert="sheet !== null || leaving">
-    <PageHeader title="멤버 관리" center :back="{ name: 'trip-menu', params: { tripId } }" />
+    <PageHeader title="멤버 관리" center :back="{ name: 'trip-info', params: { tripId } }" />
     <main v-if="home && me" class="pb-6">
       <h2 class="px-5 pt-5 pb-1.5 text-14 font-bold text-muted">
         멤버 {{ home.members.length }}/{{ MEMBER_LIMIT }}

@@ -56,63 +56,114 @@ const arrive = (name: string, title: string) =>
     expect(wrapper!.get('h1').text()).toBe(title)
   })
 
-describe('메뉴', () => {
-  it("홈의 '초대' 옆 '메뉴'로 열고, 뒤로 가면 홈으로 돌아온다", async () => {
+const dialog = () => wrapper!.find('[role="dialog"]')
+const asRole = (isHost: boolean) =>
+  tripResponds((home) => {
+    home.me = { memberId: isHost ? 1 : 2, isHost }
+  })
+
+describe('여행방 메뉴 시트', () => {
+  it("홈의 '메뉴'로 홈 위에 열고 방 설정 한 줄만 보인다", async () => {
     const w = await open(HOME)
     await link(w, '메뉴').trigger('click')
-    await arrive('trip-menu', '메뉴')
-    expect(document.title).toContain('메뉴')
-    await w.get('a[aria-label="뒤로"]').trigger('click')
-    await arrive('trip-home', '여행방 홈')
-  })
-
-  it('메뉴 여섯 줄을 정한 차례로 보인다', async () => {
-    const w = await open()
-    expect(
-      w
-        .get('main')
-        .findAll('a')
-        .map((a) => a.text()),
-    ).toEqual(['내 계정', '내 여행', '방 설정', '멤버 관리', '서비스 안내BETA', '의견 보내기'])
-  })
-
-  it.each([
-    ['내 계정', 'my-account', '내 계정'],
-    ['내 여행', 'my-trips', '내 여행'],
-    ['방 설정', 'trip-info', '방 정보'],
-    ['멤버 관리', 'member-manage', '멤버 관리'],
-  ])("'%s'에서 뒤로 가면 메뉴로 돌아온다", async (row, name, title) => {
-    const w = await open()
-    await link(w, row).trigger('click')
-    await arrive(name, title)
-    await w.get('a[aria-label="뒤로"]').trigger('click')
-    await arrive('trip-menu', '메뉴')
+    await vi.waitFor(() => expect(dialog().exists()).toBe(true))
     expect(router.currentRoute.value.fullPath).toBe(`${HOME}/menu`)
+    expect(w.get('h1').text()).toBe('여행방 홈')
+    expect(
+      dialog()
+        .findAll('a, button')
+        .map((e) => e.text()),
+    ).toEqual(['방 설정', '취소'])
+    expect(document.activeElement?.textContent?.trim()).toBe('방 설정')
+    // 뒤의 홈과 아래 탭은 막는다. 탭은 여행방에 머문다.
+    expect(w.get('main').attributes('inert')).toBe('true')
+    const nav = w.get('nav[aria-label="여행방 메뉴"]')
+    expect(nav.attributes('inert')).toBeDefined()
+    expect(nav.get('[aria-current="page"]').text()).toBe('여행방')
+  })
+
+  it.each(['취소', 'Esc'])("'%s'로 닫으면 홈으로 돌아가 '메뉴'로 포커스가 온다", async (how) => {
+    const w = await open(HOME, createWebHistory())
+    await link(w, '메뉴').trigger('click')
+    await vi.waitFor(() => expect(dialog().exists()).toBe(true))
+    if (how === 'Esc') await dialog().trigger('keydown', { key: 'Escape' })
+    else await dialog().get('button').trigger('click')
+    await vi.waitFor(() => expect(dialog().exists()).toBe(false))
+    expect(router.currentRoute.value.fullPath).toBe(HOME)
+    expect(w.get('main').attributes('inert')).not.toBe('true')
+    await vi.waitFor(() => expect(document.activeElement?.textContent?.trim()).toBe('메뉴'))
+  })
+
+  it('취소를 잇달아 눌러도 한 번만 뒤로 간다', async () => {
+    const w = await open(HOME, createWebHistory())
+    await link(w, '메뉴').trigger('click')
+    await vi.waitFor(() => expect(dialog().exists()).toBe(true))
+    const go = vi.spyOn(window.history, 'go')
+    const cancel = dialog().get('button')
+    await Promise.all([cancel.trigger('click'), cancel.trigger('click')])
+    await vi.waitFor(() => expect(dialog().exists()).toBe(false))
+    expect(go).toHaveBeenCalledTimes(1)
+    go.mockRestore()
+  })
+
+  it('메뉴 주소를 바로 열었어도 닫으면 홈이 남는다', async () => {
+    await open()
+    await dialog().get('button').trigger('click')
+    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe(HOME))
+  })
+
+  it('방 설정에서 브라우저 뒤로 가면 시트가 아니라 홈으로 돌아온다', async () => {
+    const w = await open(HOME, createWebHistory())
+    await link(w, '메뉴').trigger('click')
+    await vi.waitFor(() => expect(dialog().exists()).toBe(true))
+    await link(w, '방 설정').trigger('click')
+    await arrive('trip-info', '방 정보')
+    router.back()
+    await arrive('trip-home', '여행방 홈')
+    expect(dialog().exists()).toBe(false)
+    await vi.waitFor(() => expect(document.activeElement?.textContent?.trim()).toBe('메뉴'))
   })
 
   it.each(['/manage', '/manage/host', '/manage/guide'])(
     '없앤 관리 주소 %s를 열면 메뉴로 간다',
     async (old) => {
-      const w = await open(HOME + old)
+      await open(HOME + old)
       expect(router.currentRoute.value.fullPath).toBe(`${HOME}/menu`)
-      expect(w.get('h1').text()).toBe('메뉴')
+      expect(dialog().text()).toContain('방 설정')
     },
   )
 })
 
-describe('메뉴의 포커스', () => {
+describe('멤버 관리로 가는 길', () => {
   it.each([
-    ['내 계정', 'my-account', '내 계정'],
-    ['내 여행', 'my-trips', '내 여행'],
-    ['방 설정', 'trip-info', '방 정보'],
-    ['멤버 관리', 'member-manage', '멤버 관리'],
-  ])("'%s'에서 브라우저 뒤로 돌아오면 누른 줄로 포커스가 온다", async (row, name, title) => {
-    const w = await open(undefined, createWebHistory())
-    await link(w, row).trigger('click')
-    await arrive(name, title)
+    ['방장', true],
+    ['멤버', false],
+  ])('%s도 홈 → 메뉴 → 방 설정 → 멤버 관리에서 방 나가기까지 닿는다', async (_role, isHost) => {
+    asRole(isHost)
+    const w = await open(HOME)
+    await link(w, '메뉴').trigger('click')
+    await vi.waitFor(() => expect(dialog().exists()).toBe(true))
+    await link(w, '방 설정').trigger('click')
+    await arrive('trip-info', '방 정보')
+    await vi.waitFor(() => expect(link(w, '멤버 관리')).toBeDefined())
+    await link(w, '멤버 관리').trigger('click')
+    await arrive('member-manage', '멤버 관리')
+    await vi.waitFor(() => expect(w.get('main').text()).toContain('방 나가기'))
+    // 방장 전용 줄은 그대로 방장에게만 보인다.
+    expect(w.get('main').text().includes('방장 넘기기')).toBe(isHost)
+    await w.get('a[aria-label="뒤로"]').trigger('click')
+    await arrive('trip-info', '방 정보')
+    await w.get('a[aria-label="뒤로"]').trigger('click')
+    await arrive('trip-home', '여행방 홈')
+  })
+
+  it('멤버 관리에서 브라우저 뒤로 돌아오면 누른 줄로 포커스가 온다', async () => {
+    const w = await open(`${HOME}/menu/info`, createWebHistory())
+    await link(w, '멤버 관리').trigger('click')
+    await arrive('member-manage', '멤버 관리')
     router.back()
-    await arrive('trip-menu', '메뉴')
-    await vi.waitFor(() => expect(document.activeElement?.textContent?.trim()).toBe(row))
+    await arrive('trip-info', '방 정보')
+    await vi.waitFor(() => expect(document.activeElement?.textContent?.trim()).toBe('멤버 관리'))
   })
 })
 

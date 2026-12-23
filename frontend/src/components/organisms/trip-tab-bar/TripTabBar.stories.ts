@@ -24,3 +24,4 @@ type Story = StoryObj<typeof meta>
 export const Home: Story = { decorators: [at('/trips/tokyoTrip_42')] }
 export const MyItems: Story = { decorators: [at('/trips/tokyoTrip_42/my-items')] }
 export const Expenses: Story = { decorators: [at('/trips/tokyoTrip_42/expenses')] }
+export const MyInfo: Story = { decorators: [at('/trips/tokyoTrip_42/my-info')] }
