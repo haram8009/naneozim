@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -120,6 +121,43 @@ class RecommendationExclusionApiTest {
   }
 
   @Test
+  @DisplayName("저장한 짐의 이름이나 품목을 고쳐 제외된 짐과 같아지면 그 짐의 제외만 풀린다")
+  void 고쳐서_제외된_짐과_같아지면_제외가_풀린다() throws Exception {
+    unsave(me, save(me, "보조배터리"));
+    unsave(me, save(me, "머그"));
+    unsave(me, save(me, "수제 엽서"));
+    long favorite = save(me, "컵");
+
+    update(favorite, "{\"version\":0,\"name\":\"머 그\"}").andExpect(status().isOk());
+    assertThat(names(me)).containsExactly("수제 엽서", "보조배터리");
+
+    long powerBank =
+        jdbc.queryForObject("select id from catalog_item where name = '보조배터리'", Long.class);
+    update(favorite, "{\"version\":1,\"catalogItemId\":" + powerBank + "}")
+        .andExpect(status().isOk());
+    assertThat(names(me)).containsExactly("수제 엽서");
+  }
+
+  @Test
+  void 같은_짐으로_남거나_실패한_수정은_제외를_건드리지_않는다() throws Exception {
+    long favorite = save(me, "컵");
+    save(me, "수제 엽서");
+    exclude("n:컵", "컵");
+    exclude("n:머그", "머그");
+    exclude("n:수제엽서", "수제 엽서");
+    List<String> before = names(me);
+
+    update(favorite, "{\"version\":0,\"name\":\"컵\"}").andExpect(status().isOk());
+    update(favorite, "{\"version\":0,\"quantity\":2}").andExpect(status().isOk());
+    update(favorite, "{\"version\":0,\"name\":\"머그\"}").andExpect(status().isConflict());
+    update(favorite, "{\"version\":1,\"name\":\"머그\",\"catalogItemId\":987654321}")
+        .andExpect(status().isBadRequest());
+    update(favorite, "{\"version\":1,\"name\":\"수제엽서\"}").andExpect(status().isBadRequest());
+
+    assertThat(names(me)).isEqualTo(before).hasSize(3);
+  }
+
+  @Test
   void 이미_제외한_짐을_저장_목록에서_지워도_제외는_하나다() throws Exception {
     long favorite = save(me, "머그");
     exclude("n:머그", "머그");
@@ -153,6 +191,15 @@ class RecommendationExclusionApiTest {
         .contains("ITEM_NOT_FOUND");
     save(other, "표식 짐");
     unsave(other, favorite).andExpect(status().isNotFound());
+    long theirs = save(other, "컵");
+    unsave(other, save(other, "표식 짐"));
+    mvc.perform(
+            patch(FavoriteItemApiTest.PATH + "/{id}", theirs)
+                .cookie(other)
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"version\":0,\"name\":\"표식 짐\"}"))
+        .andExpect(status().isOk());
 
     assertThat(names(me)).containsExactly("표식 짐");
     assertThat(names(other)).isEmpty();
@@ -247,6 +294,15 @@ class RecommendationExclusionApiTest {
 
   private ResultActions unsave(Cookie who, long id) throws Exception {
     return mvc.perform(delete(FavoriteItemApiTest.PATH + "/{id}", id).cookie(who).with(csrf()));
+  }
+
+  private ResultActions update(long id, String body) throws Exception {
+    return mvc.perform(
+        patch(FavoriteItemApiTest.PATH + "/{id}", id)
+            .cookie(me)
+            .with(csrf())
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(body));
   }
 
   private ResultActions send(Cookie who, String path, String body) throws Exception {

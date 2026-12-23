@@ -103,14 +103,11 @@ public class FavoriteItems {
             .param("key", key)
             .query((rs, i) -> item(rs))
             .single();
-    jdbc.sql("delete from recommendation_exclusion where user_id = :user and identity_key = :key")
-        .param("user", userId)
-        .param("key", key)
-        .update();
+    clearExclusion(userId, key);
     return new Saved(item, created == 1);
   }
 
-  /** 짐 수정(ItemUpdater)과 같은 순서로 본다: 없는 짐 404, 없는 품목 400, version 409. */
+  /** 짐 수정(ItemUpdater)과 같은 순서로 본다: 없는 짐 404, 없는 품목 400, version 409. 다른 짐이 되면 그 짐의 제외를 푼다. */
   @Transactional
   public FavoriteItem update(
       long userId, long id, FavoriteChange in, Function<FavoriteItem, Record> view) {
@@ -146,6 +143,9 @@ public class FavoriteItems {
         .param("id", id)
         .param("user", userId)
         .update();
+    if (!key.equals(FavoriteKey.of(now.catalogItemId(), now.name()))) {
+      clearExclusion(userId, key);
+    }
     return find(userId, id);
   }
 
@@ -205,6 +205,14 @@ public class FavoriteItems {
         estimated,
         in.changesLocation() ? in.location() : now.location(),
         now.version());
+  }
+
+  /** 저장 목록에 직접 둔 짐은 추천에서 뺀 것이 아니다(F-02-08). */
+  private void clearExclusion(long userId, String key) {
+    jdbc.sql("delete from recommendation_exclusion where user_id = :user and identity_key = :key")
+        .param("user", userId)
+        .param("key", key)
+        .update();
   }
 
   private void requireNoOther(long userId, long id, String key) {

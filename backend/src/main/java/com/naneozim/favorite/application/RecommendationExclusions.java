@@ -36,7 +36,7 @@ public class RecommendationExclusions {
         .list();
   }
 
-  /** 저장 목록에는 넣지 않는다. 다음 추천 때 여행 수를 다시 세어 기준을 넘으면 추천한다. */
+  /** 저장 목록에는 넣지 않는다. 다음 추천 때 여행 수를 다시 세어 기준 이상이면 추천한다. */
   @Transactional
   public void release(long userId, long id) {
     accounts.lockForUpdate(userId);

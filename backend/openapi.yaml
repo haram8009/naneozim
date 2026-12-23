@@ -173,7 +173,7 @@ paths:
     patch:
       tags: [Favorite]
       operationId: updateFavoriteItem
-      description: 저장한 기본값만 바꾼다. 이미 여행에 넣은 짐은 바뀌지 않는다. 남의 것은 없는 ID와 같은 404 `ITEM_NOT_FOUND`
+      description: 저장한 기본값만 바꾼다. 이미 여행에 넣은 짐은 바뀌지 않는다. 이름이나 품목을 바꿔 추천에서 뺀 짐과 같은 짐이 되면 추천 제외가 풀린다. 남의 것은 없는 ID와 같은 404 `ITEM_NOT_FOUND`
       requestBody:
         required: true
         content: { application/json: { schema: { $ref: '#/components/schemas/UpdateFavoriteItemRequest' } } }
