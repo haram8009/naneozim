@@ -30,10 +30,13 @@ it.each(['unmatched', 'chosen'] as const)(
     const w = mount(ItemNameCheck, {
       props: { tripId: 'okinawaTrip_7', name: '배터리', state, chosen },
       global: { plugins: [createPinia(), createAppRouter(createMemoryHistory())] },
+      attachTo: document.body,
     })
     wrapper = w
+    w.get('button').element.focus()
     await w.get('button').trigger('click')
     await vi.waitFor(() => expect(w.text()).toContain('AI 전송 설정'))
+    expect(document.activeElement).toBe(w.get('button').element)
     expect(w.text()).not.toContain('비슷한 품목을 찾지 못했어요')
     if (chosen) expect(w.text()).toContain('보조배터리로 확인했어요')
 

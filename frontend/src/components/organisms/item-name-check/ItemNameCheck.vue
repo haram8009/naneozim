@@ -108,6 +108,7 @@ async function run() {
   if (name !== props.name || tripId !== props.tripId) return
   if (!loaded) {
     outcome.value = 'preferencesFailed'
+    keepFocus()
     return
   }
   if (outcome.value === 'preferencesFailed') outcome.value = null
