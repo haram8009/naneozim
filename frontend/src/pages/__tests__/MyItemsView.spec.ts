@@ -1601,6 +1601,8 @@ it('응답이 없으면 같은 요청을 보내고 부분 성공 뒤에는 실�
   await w.findAll('input[type=number]')[1]!.setValue('2')
   await w.findAll('[aria-label="매칭 대상"]')[1]!.setValue(['new'])
   await button(w, '보관 위치 선택').trigger('click')
+  expect(w.get<HTMLSelectElement>('[aria-label="전체 보관 위치"]').element.value).toBe('CHECKED')
+  expect(w.get<HTMLSelectElement>('[aria-label="양말 보관 위치"]').element.value).toBe('CHECKED')
   await w.get('[aria-label="전체 보관 위치"]').setValue('CABIN')
   const location = w.get('[aria-label="양말 보관 위치"]')
   expect((location.element as HTMLSelectElement).value).toBe('CABIN')

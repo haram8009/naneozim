@@ -12,9 +12,20 @@ export interface ItemFormValue {
   location: Item['location']
 }
 
-/** 짐 추가의 처음 값이자 짐 수정이 응답을 받기 전의 값. 수량 1, 개인, 위치는 고르지 않음. */
+/** 위탁 허용량을 0으로 설정한 여행에서만 기내를 먼저 고른다(NT68). */
+export function defaultLocation(baggage?: components['schemas']['BaggageResponse'] | null) {
+  return !baggage?.noFlight && baggage?.checkedAllowanceG === 0 ? 'CABIN' : 'CHECKED'
+}
+
+/** 새 짐은 수량 1, 개인, 위탁으로 시작한다. 수정할 때는 저장된 위치(미정 포함)를 쓴다. */
 export function emptyItemForm(): ItemFormValue {
-  return { name: '', quantity: 1, weightText: '', category: 'PERSONAL', location: null }
+  return {
+    name: '',
+    quantity: 1,
+    weightText: '',
+    category: 'PERSONAL',
+    location: defaultLocation(),
+  }
 }
 
 /** 짐 이름이 앞뒤 공백을 뺀 1~20자인지. */
