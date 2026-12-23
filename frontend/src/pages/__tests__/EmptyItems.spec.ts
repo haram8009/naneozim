@@ -17,7 +17,10 @@ const MINE = '/trips/tokyoTrip_42/my-items'
 const CONFIRM_ANYWAY = '가져갈 짐이 없으면 이대로 확정해도 돼요.'
 
 let wrapper: VueWrapper | undefined
-afterEach(() => wrapper?.unmount())
+afterEach(() => {
+  wrapper?.unmount()
+  vi.useRealTimers()
+})
 
 async function open(path: string) {
   const router = createAppRouter(createMemoryHistory())
@@ -28,8 +31,8 @@ async function open(path: string) {
   return { router, wrapper }
 }
 
-function homeHas(count: number) {
-  const home: Home = mockTripHome('tokyoTrip_42')
+function homeHas(count: number, tripId = 'tokyoTrip_42') {
+  const home: Home = mockTripHome(tripId)
   home.sharedItems = home.sharedItems.filter((item) => !item.checked).slice(0, count)
   home.sharedProgress = { checkedCount: 0, totalCount: count }
   server.use(http.get('*/api/trips/:tripId', () => HttpResponse.json(home)))
@@ -68,8 +71,26 @@ describe('공용 짐이 없는 홈', () => {
   })
 })
 
+it('자동 분배를 보는 사이 공용 짐이 모두 지워지면 닫을 때 화면 제목으로 포커스를 옮긴다', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  const { wrapper } = await open('/trips/autoTrip_271')
+  await button(wrapper, '자동 분배하기')!.trigger('click')
+  await vi.waitFor(() => expect(wrapper.find('[role="dialog"]').exists()).toBe(true))
+
+  homeHas(0, 'autoTrip_271')
+  await vi.advanceTimersByTimeAsync(5000)
+  await vi.waitFor(() => expect(wrapper.text()).toContain('아직 공용 짐이 없어요'))
+  const dialog = wrapper.get('[role="dialog"]')
+  await dialog
+    .findAll('button')
+    .find((b) => /^(취소|닫기|직접 정하기)$/.test(b.text()))!
+    .trigger('click')
+  await flushPromises()
+  expect(document.activeElement?.textContent).toBe('여행방 홈')
+})
+
 describe('짐이 없는 내 짐', () => {
-  it('안내와 첫 짐 추가를 보이고 누르면 추가 화면으로 간다', async () => {
+  it('NT35 안내와 첫 짐 추가를 보이고 누르면 추가 화면으로 간다', async () => {
     mineHas(0)
     const { router, wrapper } = await open(MINE)
     expect(wrapper.text()).toContain('아직 짐이 없어요')
@@ -97,7 +118,10 @@ describe('짐이 없는 내 짐', () => {
   })
 
   it.each<[string, Partial<MyItems>]>([
-    ['허용량을 넣지 않았으면', { baggage: null }],
+    [
+      '허용량을 넣지 않았으면',
+      { baggage: null, confirmBlockers: [{ type: 'BAGGAGE_MISSING', itemId: null }] },
+    ],
     ['이미 확정했으면', { confirmedAt: '2026-12-24T09:00:00Z' }],
   ])('%s 확정해도 된다고 하지 않는다', async (_, change) => {
     mineHas(0, change)
