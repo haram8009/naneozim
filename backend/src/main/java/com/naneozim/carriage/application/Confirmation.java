@@ -4,6 +4,7 @@ import com.naneozim.carriage.application.MyBagCheck.Issue;
 import com.naneozim.carriage.application.MyBagCheck.Result;
 import com.naneozim.common.error.ApiException;
 import com.naneozim.common.error.ErrorCode;
+import com.naneozim.item.application.SharedItemAssigned;
 import com.naneozim.member.application.Membership;
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -11,15 +12,10 @@ import java.util.function.Function;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.event.TransactionPhase;
+import org.springframework.transaction.event.TransactionalEventListener;
 
-/**
- * 목록 확정과 취소(GLOSSARY Confirmation, S19). 확정은 막는 것만 다시 검사하고, 경고가 있어도 확정한다(NT22). 허용량 저장과 같은 멤버 행 잠금을
- * 먼저 잡아, 검사하지 않은 허용량으로 확정이 남지 않게 한다(BaggageService).
- *
- * <p>내 짐 조회와 달리 READ COMMITTED로 둔다. 내 가방을 바꾸는 쓰기는 확정을 풀며(PackingDefaults.release) 같은 멤버 행의 잠금을
- * 기다린다. 확정을 풀지 않는 변경(담당 배정, 필수 짐 이름)은 확정 뒤에 온 것과 같이 다룬다(S19, NT24). REPEATABLE READ로 쓰면 잠금을 기다리는 사이
- * 멤버 행이 커밋됐을 때 직렬화 오류가 난다(#154).
- */
+/** 확정과 취소는 같은 멤버 행에서 직렬화한다. 잠금을 얻은 뒤 현재 운반자의 짐과 규칙으로 다시 검사한다. */
 @Service
 public class Confirmation {
 
@@ -36,7 +32,10 @@ public class Confirmation {
   /** 확정한 시각. 이미 확정이면 그 시각. 막는 것이 있으면 409 CONFIRMATION_BLOCKED, latest는 view로 만든 막는 것 목록. */
   @Transactional
   public OffsetDateTime confirm(
-      long tripId, long userId, Function<List<Issue>, List<? extends Record>> view) {
+      long tripId,
+      long userId,
+      String warningVersion,
+      Function<List<Issue>, List<? extends Record>> view) {
     long me = lockMember(tripId, userId);
     Result result = check.check(tripId, userId);
     if (result.confirmedAt() != null) {
@@ -45,10 +44,31 @@ public class Confirmation {
     if (!result.blockers().isEmpty()) {
       throw ApiException.conflict(ErrorCode.CONFIRMATION_BLOCKED, view.apply(result.blockers()));
     }
-    return jdbc.sql("update member set confirmed_at = now() where id = :me returning confirmed_at")
+    if (!result.warnings().isEmpty() && !result.warningVersion().equals(warningVersion)) {
+      throw ApiException.conflict(ErrorCode.CONFIRMATION_BLOCKED, view.apply(result.warnings()));
+    }
+    return jdbc.sql(
+            "update member set confirmed_at = now(), confirmation_warning = :warning where id = :me returning confirmed_at")
+        .param("warning", result.warningVersion())
         .param("me", me)
         .query(OffsetDateTime.class)
         .single();
+  }
+
+  /** 새 담당자의 멤버 행은 공용 짐보다 먼저 쓰기 잠금을 잡았다. 변경을 반영한 뒤 같은 트랜잭션에서 검사한다. */
+  @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)
+  public void recheck(SharedItemAssigned event) {
+    jdbc.sql(
+            "select user_id from member where id = :id and confirmed_at is not null and left_at is null")
+        .param("id", event.memberId())
+        .query(Long.class)
+        .optional()
+        .filter(user -> check.check(event.tripId(), user).confirmedAt() == null)
+        .ifPresent(
+            user ->
+                jdbc.sql("update member set confirmed_at = null where id = :id")
+                    .param("id", event.memberId())
+                    .update());
   }
 
   /** 확정이 아니어도 그대로 끝난다. */

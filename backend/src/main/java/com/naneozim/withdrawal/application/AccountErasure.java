@@ -124,7 +124,7 @@ class AccountErasure {
             """
             update member
             set user_id = null, name = '탈퇴한 멤버', withdrawn_at = clock_timestamp(),
-                confirmed_at = null, last_opened_at = null, initial_items_chosen_at = null
+                confirmed_at = null, confirmation_warning = null, last_opened_at = null, initial_items_chosen_at = null
             where id in (:members)
             """)
         .param("members", members)

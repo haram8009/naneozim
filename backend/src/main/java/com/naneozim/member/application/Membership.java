@@ -62,6 +62,15 @@ public class Membership {
     return members.lockActiveAll(tripId, ids).contains(writer);
   }
 
+  public boolean lockForPacking(long tripId, long writer, Collection<Long> memberIds) {
+    List<Long> ids =
+        Stream.concat(Stream.of(writer), memberIds.stream())
+            .filter(Objects::nonNull)
+            .distinct()
+            .toList();
+    return members.lockForPacking(tripId, ids).contains(writer);
+  }
+
   public boolean isActiveMember(long memberId, long tripId) {
     return members.existsByIdAndTripIdAndLeftAtIsNull(memberId, tripId);
   }

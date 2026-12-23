@@ -108,6 +108,7 @@ public class ItemService {
           }
           case REQUIRED -> createRequired(tripId, me, name, catalogId, values);
         };
+    defaults.assigned(tripId, in.assigneeMemberId());
     item.knowCatalogItemName(match.map(CatalogMatch::name).orElse(null));
     if (in.catalogItemId() != null) {
       choices.countAfterCommit("create");
@@ -189,7 +190,7 @@ public class ItemService {
         .query(Long.class)
         .single();
     List<Long> others = assignee == null ? List.of() : List.of(assignee);
-    if (!membership.lockWriterAndMembers(tripId, me, others)) {
+    if (!membership.lockForPacking(tripId, me, others)) {
       throw ApiException.of(ErrorCode.TRIP_NOT_FOUND);
     }
   }

@@ -354,7 +354,7 @@ describe('내 짐 추가 · 예상 무게와 반입 안내', () => {
     expect(wrapper.text()).toContain('합계 600 g')
   })
 
-  it('NT26 금지된 위치를 고르면 서버 문구 상자와 기준일·출처 줄을 보인다', async () => {
+  it('NT26 금지된 위치를 고르면 서버 문구 상자와 기준일·관련 규정 보기를 보인다', async () => {
     const { wrapper } = await open()
     await field(wrapper, '무엇을 챙기나요?').setValue('보조배터리')
     await vi.waitFor(() => expect(field(wrapper, '무게 (1개) g').element.value).toBe('200'))
@@ -362,11 +362,9 @@ describe('내 짐 추가 · 예상 무게와 반입 안내', () => {
     await radio(wrapper, '위탁').setValue(true)
     const box = notice(wrapper)
     expect(box.text()).toContain('위탁 수하물에 넣을 수 없어요')
-    expect(box.text()).toContain('기준 2026-12-23 · 출처 (새 탭) · 최종 확인은 항공사에서')
-    const source = box.get('a')
-    expect(source.text()).toBe('출처 (새 탭)')
-    expect(source.attributes('href')).toContain('korea.kr')
-    expect(source.attributes('target')).toBe('_blank')
+    expect(box.text().replace(/\s+/g, ' ')).toContain(
+      '기준 2026-12-23 · 관련 규정 보기 · 최종 확인은 항공사에서',
+    )
   })
 
   it('NT28 규칙에 없는 이름은 회색 한 줄 대신 이름 칸 아래에 확인 필요를 보인다', async () => {
@@ -503,6 +501,7 @@ describe('내 짐 추가 · 이름 확인', () => {
     expect(wrapper.text()).toContain('예상')
     expect(document.activeElement?.textContent?.trim()).toBe('바꾸기')
     await press(wrapper, '추가')
+    await press(wrapper, '나중에 수정')
     expect(bodies[0]).toEqual({
       category: 'PERSONAL',
       name: '배터리',
@@ -531,6 +530,7 @@ describe('내 짐 추가 · 이름 확인', () => {
     await vi.waitFor(() => expect(notice(wrapper).text()).toContain('위탁 수하물에 넣을 수 없어요'))
     expect(wrapper.text()).not.toContain('확인 필요')
     await press(wrapper, '추가')
+    await press(wrapper, '나중에 수정')
     expect(bodies[0]).toEqual({
       category: 'PERSONAL',
       name: '보조배터리',
@@ -572,16 +572,29 @@ describe('내 짐 추가 · 이름 확인', () => {
     expect(field(wrapper, '무엇을 챙기나요?').element.value).toBe('샤오미 배터리 20000mAh')
   })
 
-  it.each([['NONE'], ['FAILED']] as const)(
-    'NT106 %s면 후보 없음을 보이고 그대로 두기로 확인 필요로 돌아간다',
-    async (status) => {
+  it('NT106 FAILED면 분석하지 못했다고 알리고 그대로 추가할 수 있다', async () => {
+    captureSuggest({ status: 'FAILED', candidates: [], keepsDetail: false })
+    const bodies = capturePost()
+    const { wrapper } = await open()
+    await unmatched(wrapper, '드론')
+    await press(wrapper, '비슷한 품목 찾기')
+    expect(dialog(wrapper).exists()).toBe(false)
+    expect(wrapper.text()).toContain('분석하지 못했어요')
+    await press(wrapper, '추가')
+    await vi.waitFor(() => expect(bodies).toHaveLength(1))
+    expect(bodies[0]).not.toHaveProperty('catalogItemId')
+  })
+
+  it.each([['NONE', '비슷한 품목을 찾지 못했어요.']] as const)(
+    'NT106 %s면 "%s"를 보이고 그대로 두기로 확인 필요로 돌아간다',
+    async (status, message) => {
       captureSuggest({ status, candidates: [], keepsDetail: false })
       const bodies = capturePost()
       const { wrapper } = await open()
       await unmatched(wrapper, '드론')
       await press(wrapper, '비슷한 품목 찾기')
       expect(dialog(wrapper).exists()).toBe(false)
-      expect(wrapper.text()).toContain('비슷한 품목을 찾지 못했어요.')
+      expect(wrapper.text()).toContain(message)
       await press(wrapper, '그대로 두기')
       expect(wrapper.text()).toContain('이름만으로는 반입 규칙을 확인할 수 없어요.')
       await press(wrapper, '추가')
