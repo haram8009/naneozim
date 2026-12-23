@@ -161,7 +161,7 @@ describe('NT53 개인정보 처리방침', () => {
     const { router, w } = await open('/privacy')
     expect(router.currentRoute.value.path).toBe('/privacy')
     expect(w.get('h1').text()).toBe('개인정보 처리방침')
-    expect(w.text()).toContain('시행일: 2026년 12월 24일')
+    expect(w.text()).toContain('시행일: 2026년 12월 31일')
     expect(w.text()).not.toMatch(/준비 중|미정|\[(미국|국가|연락처|공개일)\]/)
   })
 
@@ -177,14 +177,18 @@ describe('NT53 개인정보 처리방침', () => {
     loggedOut()
     const { w } = await open('/privacy')
     const outside = w.findAll('section').find((s) => s.find('h2').text().startsWith('4.'))!
-    expect(outside.findAll('h3').map((h) => h.text())).toEqual(['Oracle Cloud', 'OpenAI'])
+    expect(outside.findAll('h3').map((h) => h.text())).toEqual([
+      'Oracle Cloud',
+      'OpenAI',
+      'PostHog',
+    ])
     expect(outside.text()).toContain('최대 30일')
     expect(outside.text()).toContain('OpenAI OpCo, LLC')
     expect(link(w, 'privacy@openai.com').attributes('href')).toBe('mailto:privacy@openai.com')
     expect(outside.text()).toContain('‘다음’을 누르지 않으면 여행지를 보내지 않아요')
     // 전에 GMS를 거쳐 보낸 기간은 숨기지 않는다
     expect(outside.text()).toContain(
-      '2026년 12월 23일부터 24일에 이 문안으로 바꾸기 전까지는 SSAFY GMS를 거쳐',
+      '2026년 12월 23일부터 24일에 문안을 다시 고치기 전까지는 SSAFY GMS를 거쳐',
     )
     expect(w.text()).not.toContain('지금은 AI로 보내는 정보가 없어요')
     const ai = w.findAll('section').find((s) => s.find('h2').text().startsWith('5.'))!
@@ -259,6 +263,7 @@ describe('NT53 개인정보 처리방침', () => {
     const { router, w } = await open('/privacy', createWebHistory())
     const changes = w.findAll('section').find((s) => s.find('h2').text().startsWith('10.'))!
     expect(changes.findAll('h3').map((h) => h.text())).toEqual([
+      '2026년 12월 31일부터 적용하는 내용',
       '2026년 12월 24일에 다시 바뀐 내용',
       '2026년 12월 24일에 바뀐 내용',
       '2026년 12월 23일에 바뀐 내용',
@@ -278,6 +283,44 @@ describe('NT53 개인정보 처리방침', () => {
       expect(router.currentRoute.value.path).toBe('/privacy')
       expect(document.activeElement?.textContent?.trim()).toBe('2026년 12월 23일 적용')
     })
+  })
+
+  it('이용 분석은 시행일 전에 보내지 않고, 동의한 탭에서만 보낸다고 알린다', async () => {
+    loggedOut()
+    const { w } = await open('/privacy')
+    const section = (n: string) =>
+      w
+        .findAll('section')
+        .find((s) => s.find('h2').text().startsWith(n))!
+        .text()
+    expect(w.text()).toContain('시행일 전에는 이용 분석 기록을 보내지 않고')
+    expect(section('1.')).toContain('동의한 탭에서만')
+    expect(section('1.')).toContain('제15조 제1항 제1호')
+    expect(section('3.')).toContain('이용 분석 기록: PostHog가 받은 날부터 6개월')
+    expect(section('4.')).toContain('제28조의8 제1항 제1호')
+    // utils/betaEvents.ts의 send가 보내는 값이다. 그쪽이 바뀌면 문안도 고친다.
+    for (const sent of [
+      '초대, 로그인, 여행방 만들기와 참여, 짐 추천과 품목 찾기, 짐 추가·수정·삭제·체크·확정, 담당과 자동 분배, 수하물, 지출과 정산, 의견 보내기, 사진으로 짐 확인',
+      '무작위 가명 번호',
+      '짐을 작성한 시간(초)',
+      '사진으로 체크한 짐 수',
+      '모의 테스트인지',
+      '앱 버전',
+    ])
+      expect(section('4.')).toContain(sent)
+    expect(section('4.')).toContain('1번의 정보 중 이용 분석을 뺀 모든 정보')
+    expect(section('4.')).toContain('동의한 탭을 복제했다면')
+    expect(section('6.')).toContain('한 사람의 기록만 골라 지우기 어려워요')
+    expect(section('8.')).toContain('이용 분석에 동의하면')
+  })
+
+  it('이용 분석을 더하기 전 문안을 이전 버전으로 연다', async () => {
+    loggedOut()
+    const { w } = await open('/privacy/2026-12-24-2')
+    await vi.waitFor(() => expect(w.text()).toContain('시행일: 2026년 12월 24일'))
+    expect(w.text()).toContain('새 처리방침을 시행하기 전까지예요')
+    expect(w.findAll('h3').map((h) => h.text())).toContain('OpenAI')
+    expect(w.text()).not.toContain('PostHog')
   })
 
   it('GMS를 거치던 12월 24일 문안을 이전 버전으로 연다', async () => {
