@@ -82,18 +82,13 @@ const initialPath = '*/api/trips/:tripId/me/initial-items'
 describe('S28 처음 짐 고르기', () => {
   it('홈에서 중복이 제거된 후보 중 처음 여섯 개만 담고 전체보기에서 더 고른다', async () => {
     const saved = Array.from({ length: 7 }, (_, i) => candidate(i + 1))
+    const other = { ...candidate(8), favoriteId: null, catalogItemId: 1 }
     const calls = serve({
       ...mockInitialItems,
       candidates: [
         ...saved,
-        {
-          ...candidate(8),
-          source: 'SUGGESTED',
-          favoriteId: null,
-          catalogItemId: 1,
-          selected: false,
-        },
-        { ...candidate(9), source: 'DEFAULT', favoriteId: null, name: '기본', catalogItemId: 2 },
+        { ...other, source: 'SUGGESTED', selected: false },
+        { ...other, source: 'DEFAULT', name: '기본', catalogItemId: 2 },
       ],
     })
     const { router, w } = await mountApp()
@@ -105,6 +100,11 @@ describe('S28 처음 짐 고르기', () => {
     expect(box(w, '저장 7').element.checked).toBe(false)
     expect(w.find('a[href$="/menu/favorites"]').exists()).toBe(true)
     await box(w, '저장 7').setValue(true)
+    await button(w, '접기')!.trigger('click')
+    await button(w, '전체 해제')!.trigger('click')
+    await button(w, '전체보기')!.trigger('click')
+    expect(box(w, '저장 7').element.checked).toBe(false)
+    await button(w, '전체 선택')!.trigger('click')
     await button(w, '선택한 짐으로 설정')!.trigger('click')
     await vi.waitFor(() => expect(calls.posts).toHaveLength(1))
     expect(calls.posts[0]?.catalogItemIds).toEqual([2])
@@ -128,7 +128,8 @@ describe('S28 처음 짐 고르기', () => {
       ),
       http.post('*/api/trips/:tripId/items/batch', async ({ request }) => {
         batches.push(await request.json())
-        return HttpResponse.json({ rows: [{ ...result, result: 'CREATED', itemId: 31 }] })
+        const created = { ...result, result: 'CREATED', itemId: 31, findings: ['INVALID_LOCATION'] }
+        return HttpResponse.json({ rows: [created] })
       }),
     )
     await button(w, '선택한 짐으로 설정')!.trigger('click')
@@ -138,6 +139,7 @@ describe('S28 처음 짐 고르기', () => {
     await box(w, '저장 1').setValue(true)
     await button(w, '선택한 짐 추가')!.trigger('click')
     await vi.waitFor(() => expect(batches).toHaveLength(1))
+    await vi.waitFor(() => expect(w.text()).toContain('위치를 바꿔 주세요'))
     expect(calls.get).toBe(1)
   })
 })

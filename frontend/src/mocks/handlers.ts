@@ -32,7 +32,6 @@ export const mockPackingSuggestion = {
   ],
 } satisfies components['schemas']['PackingSuggestionResponse']
 
-/** 6월 오키나와 3박의 고를 개인 짐(Figma 참여 직후 1314:5713). 추천 짐, 기본 짐 순서. */
 export const mockSavedCandidate = (id: number): components['schemas']['InitialCandidate'] => ({
   source: 'FAVORITE',
   favoriteId: id,
@@ -45,6 +44,7 @@ export const mockSavedCandidate = (id: number): components['schemas']['InitialCa
   carriageCaution: false,
 })
 
+/** 6월 오키나와 3박의 고를 개인 짐(Figma 참여 직후 1314:5713). 추천 짐, 기본 짐 순서. */
 export const mockInitialItems = {
   pending: true,
   items: [

@@ -41,9 +41,10 @@ const sections = computed(() => {
       source,
       label,
       shown,
-      count: shown.filter((r) => r.selected).length,
+      list,
+      count: list.filter((r) => r.selected).length,
       total: list.length,
-      clear: shown.some((r) => r.selected),
+      clear: list.some((r) => r.selected),
     }
   }
   return [
@@ -90,13 +91,13 @@ function submit() {
         class="border-b border-line py-1"
       >
         <summary class="min-h-12 cursor-pointer py-3 font-bold text-ink">
-          {{ g.label }} · {{ g.count }}/{{ g.shown.length }} 선택
+          {{ g.label }} · {{ g.count }}/{{ g.total }} 선택
         </summary>
         <div class="flex flex-wrap items-center gap-3 text-14 font-bold text-brand">
           <button
             class="min-h-11"
             :aria-label="g.label + (g.clear ? ' 전체 해제' : ' 전체 선택')"
-            @click="g.shown.forEach((r) => toggle(r, !g.clear && !r.alreadyAdded))"
+            @click="g.list.forEach((r) => toggle(r, !g.clear && !r.alreadyAdded))"
           >
             {{ g.clear ? '전체 해제' : '전체 선택' }}
           </button>
@@ -127,7 +128,7 @@ function submit() {
               <button
                 v-if="r.favoriteId && r.selected"
                 class="size-11 text-14 font-bold text-brand"
-                :aria-label="r.name + ' 수정'"
+                :aria-label="r.name + (editing === r ? ' 완료' : ' 수정')"
                 @click="editing = editing === r ? undefined : r"
               >
                 {{ editing === r ? '완료' : '수정' }}
@@ -155,7 +156,7 @@ function submit() {
     <p v-if="favorites.length > 50" role="alert">자주 챙기는 짐은 50개까지 선택할 수 있어요.</p>
     <p v-if="!picker.notices" class="pt-2 text-14 text-ink-2">총 {{ chosen.length }}종을 담아요.</p>
     <SheetFooter class="gap-2 pt-3">
-      <Button v-if="picker.notices" variant="secondary" :disabled="busy" @click="emit('close')"
+      <Button v-if="picker.notices" class="flex-1" :disabled="busy" @click="emit('close')"
         >닫기</Button
       >
       <Button v-if="picker.refresh" class="flex-1" :disabled="busy" @click="picker.refresh()"

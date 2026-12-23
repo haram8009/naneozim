@@ -104,23 +104,24 @@ export function useInitialItems(tripId: Ref<string>, destination?: () => string 
     const sentIn = room
     const moved = () => sentIn !== room
     try {
-      const retry = !!picker.value?.notices
       const path = { tripId: tripId.value }
-      const response = await call(
-        retry
-          ? api.POST('/trips/{tripId}/items/batch', {
+      const response = picker.value?.notices
+        ? await call(
+            api.POST('/trips/{tripId}/items/batch', {
               params: { path, header: { 'Idempotency-Key': batchKey } },
               body: { rows: favorites },
-            })
-          : api.POST('/trips/{tripId}/me/initial-items', {
-              params: { path },
+            }),
+          )
+        : await call(
+            api.POST('/trips/{tripId}/me/initial-items', {
+              params: { path: { tripId: tripId.value } },
               body: {
                 catalogItemIds,
                 ...(favorites.length && { favorites }),
                 ...(manuallySelectedCatalogItemIds.length && { manuallySelectedCatalogItemIds }),
               },
             }),
-      )
+          )
       if (moved()) return false
       if (
         items.value.some((item) => item.recommended && catalogItemIds.includes(item.catalogItemId))
@@ -135,19 +136,17 @@ export function useInitialItems(tripId: Ref<string>, destination?: () => string 
       if (issues?.length && picker.value) {
         const { tripId: id, candidates } = picker.value
         const retryIds = new Set<number>()
-        const notices = issues.map(({ clientRowId, result, code }) => {
+        const notices = issues.map(({ clientRowId, result, code, findings }) => {
           const item = candidates.find((c) => String(c.favoriteId) === clientRowId)
           const name = (item?.name ?? '짐') + ' · '
+          if (findings?.includes('INVALID_LOCATION'))
+            return name + '반입할 수 없는 위치예요. 내 짐에서 위치를 바꿔 주세요.'
           if (result === 'CREATED') return name + '내 짐에서 위치와 반입 조건을 확인해 주세요.'
           if (code === 'ITEM_NOT_FOUND') return name + '저장 목록에 없어요.'
           if (code === 'CARRIAGE_PROHIBITED') return name + '반입할 수 없어요.'
           retryIds.add(Number(clientRowId))
-          return (
-            name +
-            (result === 'SKIPPED'
-              ? '이미 선택을 마쳤어요. 등록 상태를 확인해 주세요.'
-              : '다시 추가해 주세요.')
-          )
+          if (result === 'SKIPPED') return name + '이미 선택을 마쳤어요. 등록 상태를 확인해 주세요.'
+          return name + '다시 추가해 주세요.'
         })
         batchKey = newIdempotencyKey()
         async function refresh() {
@@ -157,18 +156,10 @@ export function useInitialItems(tripId: Ref<string>, destination?: () => string 
               api.GET('/trips/{tripId}/me/initial-items', { params: { path: { tripId: id } } }),
             )
             if (moved()) return
-            const available =
-              fresh.candidates?.filter(
-                (c) => c.favoriteId !== null && retryIds.has(c.favoriteId),
-              ) ?? []
-            const candidates = available.map((c) => {
+            const candidates = (fresh.candidates ?? []).flatMap((c) => {
+              if (!c.favoriteId || !retryIds.has(c.favoriteId)) return []
               const draft = favorites.find((f) => f.favoriteId === c.favoriteId)
-              return {
-                ...c,
-                quantity: draft?.quantity ?? c.quantity,
-                location: draft ? (draft.location ?? null) : c.location,
-                selected: false,
-              }
+              return [{ ...c, ...draft, selected: false }]
             })
             picker.value = { tripId: id, notices, candidates }
           } catch (error) {
