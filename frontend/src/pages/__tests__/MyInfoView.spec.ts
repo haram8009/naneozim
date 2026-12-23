@@ -53,7 +53,132 @@ const arrive = (name: string, title: string) =>
 const ROWS = [
   ['내 계정', 'my-account'],
   ['내 여행', 'my-trips'],
+  ['자주 챙기는 짐', 'favorite-items'],
 ] as const
+
+describe('자주 챙기는 짐 (#452)', () => {
+  const url = '*/api/me/favorite-items'
+  const path = HOME + '/menu/favorites'
+  const item = {
+    id: 8,
+    name: '우산',
+    quantity: 2,
+    weightG: 200,
+    weightEstimated: true,
+    location: 'CABIN',
+    catalogItem: null,
+    version: 3,
+  } satisfies components['schemas']['FavoriteItemResponse']
+
+  it('처음 목록을 받기 전에는 추가를 잠근다', async () => {
+    let release!: () => void
+    const pending = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const result = pending.then(() => HttpResponse.json({ items: [item] }))
+    server.use(http.get(url, () => result))
+    const w = await open(path)
+    const button = w.get<HTMLButtonElement>('[aria-label="짐 추가"]')
+    release()
+    expect(button.element.disabled).toBe(true)
+    await vi.waitFor(() => expect(button.element.disabled).toBe(false))
+  })
+
+  it('키보드가 올라오면 저장 폼을 보이는 높이에 맞춘다', async () => {
+    const screen = Object.assign(new EventTarget(), { height: 320, offsetTop: 0 })
+    vi.stubGlobal('visualViewport', screen)
+    try {
+      const w = await open(path)
+      await vi.waitFor(() => expect(w.text()).toContain('저장한 짐이 없어요'))
+      await w.get('[aria-label="짐 추가"]').trigger('click')
+      screen.dispatchEvent(new Event('resize'))
+      await flushPromises()
+      expect(w.get<HTMLFormElement>('form').element.style.maxHeight).toBe('320px')
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('조회 실패 뒤 재시도할 때 로그인이 풀렸으면 목록 주소를 들고 로그인으로 간다', async () => {
+    const fail = (status: number, code: components['schemas']['ErrorCode']) =>
+      http.get(url, () => HttpResponse.json({ code, message: '다시 시도해 주세요.' }, { status }))
+    server.use(fail(500, 'INTERNAL_ERROR'))
+    const w = await open(path)
+    await vi.waitFor(() => expect(w.text()).toContain('다시 불러오기'))
+    server.use(fail(401, 'UNAUTHENTICATED'))
+    await w.get('main button').trigger('click')
+    await vi.waitFor(() => expect(goToLogin).toHaveBeenCalledWith(path))
+  })
+
+  it('같은 짐을 다시 저장해도 원래 수량을 유지한다', async () => {
+    server.use(
+      http.get(url, () => HttpResponse.json({ items: [item] })),
+      http.post(url, () =>
+        HttpResponse.json({ rows: [{ clientRowId: '1', result: 'ALREADY_SAVED', item }] }),
+      ),
+    )
+    const w = await open(path)
+    await vi.waitFor(() => expect(w.text()).toContain('우산'))
+    await w.get('[aria-label="짐 추가"]').trigger('click')
+    await w.get('input').setValue('우산')
+    await w.get('form').trigger('submit')
+    await vi.waitFor(() => expect(w.text()).toContain('이미 자주 챙기는 짐에 있어요.'))
+    expect(w.findAll('li')).toHaveLength(1)
+    expect(w.get('li').text()).toContain('2개')
+  })
+
+  it('비어 있을 때 직접 저장하면 무게를 g으로 보내고 두 번 누르더라도 한 번만 요청한다', async () => {
+    const requests: unknown[] = []
+    server.use(
+      http.get(url, () => HttpResponse.json({ items: [] })),
+      http.post(url, async ({ request }) => {
+        requests.push(await request.json())
+        return HttpResponse.json({ rows: [{ clientRowId: '1', result: 'CREATED', item }] })
+      }),
+    )
+    const w = await open(path)
+    await vi.waitFor(() => expect(w.text()).toContain('저장한 짐이 없어요'))
+    await w.get('[aria-label="짐 추가"]').trigger('click')
+    await w.get('input').setValue(' 우산 ')
+    await w.get('[inputmode="numeric"]').setValue('200')
+    await Promise.all([w.get('form').trigger('submit'), w.get('form').trigger('submit')])
+    await vi.waitFor(() => expect(w.text()).toContain('우산'))
+    expect(requests).toEqual([
+      { rows: [{ clientRowId: '1', name: '우산', quantity: 1, weightG: 200 }] },
+    ])
+  })
+
+  it('수정 충돌 시 최신 값으로 다시 채우고 새 버전으로 수량만 보낸다', async () => {
+    const requests: unknown[] = []
+    const latest = { ...item, version: 4, name: '접이식 우산' }
+    server.use(
+      http.get(url, () => HttpResponse.json({ items: [item] })),
+      http.patch(url + '/8', async ({ request }) => {
+        requests.push(await request.json())
+        if (requests.length === 1)
+          return HttpResponse.json(
+            { code: 'ITEM_VERSION_CONFLICT', message: '다른 기기에서 먼저 바꿨어요.', latest },
+            { status: 409 },
+          )
+        return HttpResponse.json({ ...latest, quantity: 3, version: 5 })
+      }),
+    )
+    const w = await open(path)
+    await vi.waitFor(() => expect(w.text()).toContain('예상 200 g'))
+    await w.get('[aria-label="우산 수정"]').trigger('click')
+    await w.get('input').setValue('양산')
+    await w.get('form').trigger('submit')
+    await vi.waitFor(() => expect(w.get<HTMLInputElement>('input').element.value).toBe(latest.name))
+    expect(w.text()).toContain('다른 기기에서 먼저 바꿨어요.')
+    await w.get('[aria-label="하나 늘리기"]').trigger('click')
+    await w.get('form').trigger('submit')
+    await vi.waitFor(() => expect(w.get('li').text()).toContain('3개'))
+    expect(requests).toEqual([
+      { name: '양산', version: 3 },
+      { quantity: 3, version: 4 },
+    ])
+  })
+})
 
 describe('내 정보 (#496, Figma 1471:57708)', () => {
   it('맨 오른쪽 탭으로 열고 그 탭을 현재 화면으로 표시한다', async () => {
@@ -66,14 +191,14 @@ describe('내 정보 (#496, Figma 1471:57708)', () => {
     expect(w.get('nav [aria-current="page"]').text()).toBe('내 정보')
   })
 
-  it('줄을 정한 차례로 보이고, 갈 곳이 없는 자주 챙기는 짐은 숨긴다', async () => {
+  it('내 여행 다음에 자주 챙기는 짐을 보인다', async () => {
     const w = await open()
     expect(
       w
         .get('main')
         .findAll('a')
         .map((a) => a.text()),
-    ).toEqual(['내 계정', '내 여행', '서비스 안내', '의견 보내기'])
+    ).toEqual(['내 계정', '내 여행', '자주 챙기는 짐', '서비스 안내', '의견 보내기'])
   })
 
   it.each(ROWS)("'%s'에서 뒤로 가면 내 정보로 돌아온다", async (row, name) => {
