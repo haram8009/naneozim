@@ -104,7 +104,18 @@ class SheetExportTest {
   }
 
   @ParameterizedTest
-  @ValueSource(strings = {"", "  ", " =IMPORTDATA()", "\t+1", "\n-1", "@SUM()", "사진 인식 원문과 개인 품목명"})
+  @ValueSource(
+      strings = {
+        "",
+        "  ",
+        " =IMPORTDATA()",
+        "\t+1",
+        "\n-1",
+        "@SUM()",
+        "사진 인식 원문과 개인 품목명",
+        "사진 인식 원문과 개인 품목명\n",
+        "\t사진 인식 원문과 개인 품목명"
+      })
   void 빈_요약이나_수식이나_원문은_승인할_수_없다(String unsafe) {
     assertThatThrownBy(() -> approve(unsafe)).isInstanceOf(DataIntegrityViolationException.class);
     assertThat(status()).isEqualTo("PENDING");

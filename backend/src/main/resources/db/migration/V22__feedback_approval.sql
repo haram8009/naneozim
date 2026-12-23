@@ -7,5 +7,6 @@ ALTER TABLE feedback
         OR (sync_status IN ('APPROVED', 'SENT')
             AND approved_summary IS NOT NULL
             AND approved_summary !~ '^[[:space:]]*($|[=+@-])'
-            AND btrim(approved_summary) <> text)
+            AND regexp_replace(approved_summary, '[[:space:]]+', '', 'g')
+                <> regexp_replace(text, '[[:space:]]+', '', 'g'))
     );
