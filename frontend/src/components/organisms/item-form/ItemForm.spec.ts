@@ -8,18 +8,22 @@ const HINT = 'g 단위 숫자만 넣어 주세요'
 let wrapper: VueWrapper | undefined
 afterEach(() => wrapper?.unmount())
 
-function open(shared = false) {
+function open(shared = false, nameHint?: string[]) {
   const w = mount(ItemForm, {
     props: {
       modelValue: { ...emptyItemForm(), name: '카메라', quantity: 2 },
       'onUpdate:modelValue': (modelValue) => w.setProps({ modelValue }),
       categories: [],
       shared,
+      nameHint,
     },
   })
   wrapper = w
-  const label = w.findAll('label').find((l) => l.text().startsWith('무게'))!
-  return { w, weight: w.get<HTMLInputElement>(`#${label.attributes('for')}`) }
+  const field = (text: string) => {
+    const label = w.findAll('label').find((l) => l.text().startsWith(text))!
+    return w.get<HTMLInputElement>(`#${label.attributes('for')}`)
+  }
+  return { w, weight: field('무게'), name: field('무엇을') }
 }
 
 describe('짐 무게 칸의 안내', () => {
@@ -37,7 +41,7 @@ describe('짐 무게 칸의 안내', () => {
 
   it('안내가 뜰 때 낭독기가 읽도록 알림 자리를 미리 둔다', async () => {
     const { w, weight } = open()
-    const live = w.get('[aria-live="polite"]')
+    const live = w.findAll('[aria-live="polite"]')[1]!
     expect(live.text()).toBe('')
     await weight.setValue('1.5')
     expect(live.text()).toBe(HINT)
@@ -65,5 +69,42 @@ describe('짐 무게 칸의 안내', () => {
     expect(w.text()).not.toContain(HINT)
     expect(weight.attributes('aria-invalid')).toBeUndefined()
     expect(weight.attributes('aria-describedby')).toBeUndefined()
+  })
+})
+
+describe('짐 이름 칸의 안내', () => {
+  const NAME_HINT = '이름을 1~20자로 적어 주세요'
+
+  it.each([false, true])(
+    'EX-3-02 공백만 적으면 이유를 칸의 설명으로 알리고, 고치거나 비우면 사라진다 (공용 짐 %s)',
+    async (shared) => {
+      const { w, name } = open(shared)
+      const live = w.get('[aria-live="polite"]')
+      expect(live.text()).toBe('')
+      await name.setValue('   ')
+      expect(live.text()).toBe(NAME_HINT)
+      expect(name.attributes('aria-invalid')).toBe('true')
+      expect(name.attributes('aria-describedby')).toBe(live.get('p').attributes('id'))
+
+      await name.setValue('수건')
+      expect(live.text()).toBe('')
+      expect(name.attributes('aria-invalid')).toBeUndefined()
+      expect(name.attributes('aria-describedby')).toBeUndefined()
+
+      await name.setValue('   ')
+      await name.setValue('')
+      expect(live.text()).toBe('')
+    },
+  )
+
+  it('필수 짐의 이름 안내는 잘못된 동안 이유로 바뀌고 고치면 돌아온다', async () => {
+    const { w, name } = open(false, ['이름을 바꾸면 모두의 목록에서 바뀌어요.'])
+    await name.setValue('   ')
+    expect(w.text()).not.toContain('모두의 목록에서')
+    const reason = w.findAll('p').find((p) => p.text() === NAME_HINT)!
+    expect(name.attributes('aria-describedby')).toBe(reason.attributes('id'))
+    await name.setValue('여권')
+    const hint = w.findAll('p').find((p) => p.text().includes('모두의 목록에서'))!
+    expect(name.attributes('aria-describedby')).toBe(hint.attributes('id'))
   })
 })

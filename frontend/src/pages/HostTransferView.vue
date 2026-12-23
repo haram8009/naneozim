@@ -11,11 +11,11 @@ import { useTripHome } from '@/composables/useTripHome'
 import { useToastStore } from '@/stores/useToastStore'
 
 /**
- * 방장 넘기기(Figma 1304:6003)와 확인 시트(1304:6040). 멤버 관리의 '방장 넘기기' 줄로 연다(S22).
- * 고르는 화면이라 다시 불러오지 않는다(fe_log 12/13). 방장이 아니면 멤버 관리로 돌려보낸다.
- * 넘길 멤버가 없을 때도(혼자 남은 방장) 멤버 관리로 보낸다. 멤버 관리도 그때는 이 줄을 보이지 않는다.
+ * 방장 넘기기(Figma 1304:6003)와 확인 시트(1304:6040). 방 정보의 '방장 넘기기' 줄로 연다(S22).
+ * 고르는 화면이라 다시 불러오지 않는다(fe_log 12/13). 방장이 아니면 방 정보로 돌려보낸다.
+ * 넘길 멤버가 없을 때도(혼자 남은 방장) 방 정보로 보낸다. 방 정보도 그때는 이 줄을 보이지 않는다.
  * 넘기면 토스트를 띄우고 홈으로 간다(시안 B안). 이미 방장이 아니거나(403) 고른 멤버가 나갔으면(400)
- * 서버 문구를 띄우고 멤버 관리로 가서 지금 권한을 보인다.
+ * 서버 문구를 띄우고 방 정보로 가서 지금 권한을 보인다.
  */
 const BACK_ON: ReadonlySet<string> = new Set(['FORBIDDEN', 'INVALID_INPUT'])
 
@@ -25,11 +25,10 @@ const toast = useToastStore()
 const handleError = useTripErrorHandler()
 const tripId = computed(() => String(route.params.tripId))
 const { home } = useTripHome(tripId)
-const manage = computed(() => ({ name: 'member-manage', params: { tripId: tripId.value } }))
+const info = computed(() => ({ name: 'trip-info', params: { tripId: tripId.value } }))
 
 watch(home, (current) => {
-  if (current && (!current.me.isHost || current.members.length < 2))
-    void router.replace(manage.value)
+  if (current && (!current.me.isHost || current.members.length < 2)) void router.replace(info.value)
 })
 
 const candidates = computed(() =>
@@ -70,7 +69,7 @@ async function transfer() {
     confirming.value = false
     if (!(error instanceof ApiError) || !BACK_ON.has(error.code)) return handleError(error)
     toast.show(error.message)
-    return void router.replace(manage.value)
+    return void router.replace(info.value)
   }
   // 성공하면 홈으로 옮길 때까지 버튼을 꺼 둔다. 두 번째 넘기기는 403이라 엉뚱한 토스트가 뜬다.
   toast.show(`이제 ${next.name} 님이 방장이에요.`)
@@ -80,7 +79,7 @@ async function transfer() {
 
 <template>
   <div class="flex min-h-dvh flex-col" :inert="confirming">
-    <PageHeader title="방장 넘기기" :back="manage" />
+    <PageHeader title="방장 넘기기" :back="info" />
     <template v-if="home?.me.isHost">
       <main class="flex flex-1 flex-col gap-4 px-5 pt-2">
         <p id="host-transfer-guide" class="text-16 text-ink-2">

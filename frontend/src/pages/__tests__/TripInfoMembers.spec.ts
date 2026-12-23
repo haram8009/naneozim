@@ -24,7 +24,7 @@ afterEach(() => {
 
 let router: ReturnType<typeof createAppRouter>
 
-async function open(path = '/trips/tokyoTrip_42/menu/members') {
+async function open(path = '/trips/tokyoTrip_42/menu/info') {
   router = createAppRouter(createMemoryHistory())
   wrapper = mount(App, { global: { plugins: [createPinia(), router] }, attachTo: document.body })
   await router.push(path)
@@ -113,7 +113,7 @@ function recordRemove(status = 204, error?: { code: ErrorCode; message: string }
   return sent
 }
 
-describe('멤버 관리', () => {
+describe('방 정보의 멤버 관리', () => {
   it('방장에게는 모든 멤버 줄을 누를 수 있게 보인다', async () => {
     const w = await open()
     expect(w.text()).toContain('멤버 4/6')
@@ -376,7 +376,7 @@ describe('멤버 관리', () => {
       await dialogButton(w, '내보내기').trigger('click')
       await dialogButton(w, '내보내기').trigger('click')
       await flushPromises()
-      expect(goToLogin).toHaveBeenCalledWith('/trips/tokyoTrip_42/menu/members')
+      expect(goToLogin).toHaveBeenCalledWith('/trips/tokyoTrip_42/menu/info')
     })
   })
 

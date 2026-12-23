@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { conditionSteps, countFromInput, decimalFromInput } from '../itemConditions'
+import {
+  conditionSteps,
+  conditionSummary,
+  countFromInput,
+  decimalFromInput,
+} from '../itemConditions'
 
 describe('추가 조건 입력값 (#443)', () => {
   it.each([
@@ -34,5 +39,18 @@ describe('추가 조건 입력값 (#443)', () => {
     ])
     expect(conditionSteps(['TOOL_TYPE', 'BLADE_LENGTH_CM'])).toEqual(['tool'])
     expect(conditionSteps([])).toEqual([])
+  })
+})
+
+describe('conditionSummary', () => {
+  it('묻는 조건만 단위와 함께 한 줄로 보인다', () => {
+    const all = { batteryMah: 20000, batteryVoltage: 3.7, aerosol: true, containerMl: 1500 }
+    expect(conditionSummary(['BATTERY_WH'], all)).toBe('20,000 mAh · 3.7 V')
+    expect(conditionSummary(['AEROSOL', 'CONTAINER_ML'], all)).toBe('스프레이 · 1,500 mL')
+    expect(conditionSummary(['BATTERY_WH'], { ...all, batteryWh: 99.99 })).toBe('99.99 Wh')
+    expect(conditionSummary(['TOOL_TYPE'], { toolType: 'DRIVER', bladeLengthCm: 6 })).toBe(
+      '드라이버 · 날 길이 6 cm',
+    )
+    expect(conditionSummary(['BATTERY_WH'], null)).toBe('')
   })
 })
