@@ -51,8 +51,7 @@ const photoDescription = computed(() => {
           <section>
             <h2 class="text-20 font-bold text-ink">AI에 보낼 정보</h2>
             <p class="mt-1 text-14 break-keep text-muted">
-              여기서 허용한 정보는 SSAFY GMS를 거쳐 OpenAI로 보내요. 여행지별 짐 추천은 이 설정과
-              별개예요.
+              여기서 허용한 정보는 OpenAI로 보내요. 여행지별 짐 추천은 이 설정과 별개예요.
               {{ on.text && on.photo ? '모두 꺼도' : '꺼도' }} 짐은 직접 입력할 수 있어요.
             </p>
             <div class="mt-3 divide-y divide-line border-b border-line">

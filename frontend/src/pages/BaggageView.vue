@@ -35,15 +35,16 @@ const request = computed(() => (form.value ? baggageRequest(form.value) : null))
 
 async function save() {
   if (!request.value) return
+  const id = tripId.value
   saving.value = true
   try {
     await call(
       api.PUT('/trips/{tripId}/me/baggage', {
-        params: { path: { tripId: tripId.value } },
+        params: { path: { tripId: id } },
         body: request.value,
       }),
     )
-    trackBeta({ name: 'baggage_saved' })
+    trackBeta({ name: 'baggage_saved', tripId: id })
     await router.replace({ name: 'my-items', params: { tripId: tripId.value } })
   } catch (error) {
     handleError(error)

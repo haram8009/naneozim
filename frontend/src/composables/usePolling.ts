@@ -1,7 +1,17 @@
-import { onScopeDispose } from 'vue'
+import {
+  hasInjectionContext,
+  inject,
+  onScopeDispose,
+  watch,
+  type InjectionKey,
+  type Ref,
+} from 'vue'
 
 /** 화면이 보이는 동안 다시 부르는 간격(ADR 0005). */
 export const POLL_INTERVAL_MS = 5000
+
+/** 참이면 화면이 연결 안내에 덮여 있다(#730). 그동안은 부르지 않고, 걷히면 바로 한 번 부른다. */
+export const pollingPausedKey: InjectionKey<Ref<boolean>> = Symbol('pollingPaused')
 
 /**
  * 화면이 보이는 동안 load를 5초마다 부른다(ADR 0005). 탭이 숨으면 멈추고, 다시 보이면 바로 한 번
@@ -17,6 +27,7 @@ export function usePolling(
     busy = () => false,
   }: { intervalMs?: number; busy?: () => boolean } = {},
 ) {
+  const paused = hasInjectionContext() ? inject(pollingPausedKey, null) : null
   let timer: ReturnType<typeof setInterval> | undefined
   /** 끝나지 않은 조회 수. 탭 복귀 조회는 앞 조회와 겹칠 수 있다. */
   let pending = 0
@@ -38,15 +49,20 @@ export function usePolling(
   function start() {
     stop()
     timer = setInterval(() => {
-      if (pending === 0 && !busy()) run()
+      if (pending === 0 && !busy() && !paused?.value) run()
     }, intervalMs)
   }
   function onVisibilityChange() {
     if (document.visibilityState === 'hidden') return stop()
-    run()
+    if (!paused?.value) run()
     start()
   }
 
+  if (paused) {
+    watch(paused, (now) => {
+      if (!now && document.visibilityState !== 'hidden') run()
+    })
+  }
   document.addEventListener('visibilitychange', onVisibilityChange)
   if (document.visibilityState !== 'hidden') start()
   onScopeDispose(() => {

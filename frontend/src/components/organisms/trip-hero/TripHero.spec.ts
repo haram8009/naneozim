@@ -17,6 +17,7 @@ function badge(dDay: number, startDate: string, endDate: string) {
     startDate,
     endDate,
     dDay,
+    betaCohort: 'REAL',
   } satisfies components['schemas']['TripSummary']
   return mount(TripHero, { props: { trip, memberCount: 2 } }).text()
 }

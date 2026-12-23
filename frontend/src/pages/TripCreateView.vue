@@ -247,8 +247,12 @@ async function load(retry: boolean) {
   }
 }
 
+/** 만드는 방의 분류. 일반 방은 서버가 REAL로 둔다(log 12/22 '여행방 실제·모의 분류'). */
+const newCohort = () => (inDemo() ? 'DEMO' : 'REAL')
+
 function show(status: SuggestionStatus, items: SuggestedItem[]) {
-  if (items.some((item) => item.recommended)) trackBeta({ name: 'suggestion_shown' })
+  if (items.some((item) => item.recommended))
+    trackBeta({ name: 'suggestion_shown', cohort: newCohort() })
   shown.value = { status, items }
   checkedIds.value = new Set(items.filter((i) => !i.recommended).map((i) => i.catalogItemId))
   phase.value = 'list'
@@ -291,6 +295,7 @@ const defaultIds = () =>
 /** 고른 짐으로 만든다. null이면 `initialItems` 없이 기본 목록 전부다(제안을 하나도 받지 못한 경우). */
 async function create(catalogItemIds: number[] | null) {
   if (!submitted || sending.value) return
+  const cohort = newCohort()
   sending.value = true
   try {
     const { tripId } = await call(
@@ -301,17 +306,17 @@ async function create(catalogItemIds: number[] | null) {
           coverId: submitted.coverId,
           ...(catalogItemIds && { initialItems: { catalogItemIds } }),
           // 모의 시작 경로로 온 방만 DEMO다. 일반 방은 보내지 않고 서버가 REAL로 둔다(log 12/22)
-          ...(inDemo() && { betaCohort: 'DEMO' as const }),
+          ...(cohort === 'DEMO' && { betaCohort: cohort }),
         },
       }),
     )
-    trackBeta({ name: 'trip_saved' })
+    trackBeta({ name: 'trip_saved', cohort })
     if (
       shown.value?.items.some(
         (item) => item.recommended && catalogItemIds?.includes(item.catalogItemId),
       )
     )
-      trackBeta({ name: 'suggestion_saved' })
+      trackBeta({ name: 'suggestion_saved', cohort })
     storeDraft(null)
     endDemo()
     // 방장도 방을 만든 직후 홈에서 개인 짐을 고른다(log 12/21)

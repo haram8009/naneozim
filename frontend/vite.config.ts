@@ -42,6 +42,11 @@ export default defineConfig(({ mode }) => ({
           : (loadEnv(mode, process.cwd()).VITE_API_MOCKING ?? 'false'),
     ),
   },
+  build: {
+    // WebKit은 미리 받기(modulepreload)에 실패한 파일을 새로고침해도 다시 받지 않아, 끊긴 채 누른 화면이
+    // 다시 연결된 뒤에도 열리지 않는다(#730). 화면 파일이 딸린 파일을 조금 늦게 받는 대신 끈다.
+    modulePreload: false,
+  },
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),

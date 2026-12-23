@@ -52,8 +52,8 @@ export function useInviteShare(tripId: MaybeRefOrGetter<string>) {
 
   async function send(trip: Trip) {
     let url = inviteUrl.value
+    const id = toValue(tripId)
     if (url === null) {
-      const id = toValue(tripId)
       try {
         url = await fetchUrl(id)
       } catch (error) {
@@ -61,7 +61,7 @@ export function useInviteShare(tripId: MaybeRefOrGetter<string>) {
       }
       if (id === toValue(tripId)) inviteUrl.value = url
     }
-    trackBeta({ name: 'invite_share' })
+    trackBeta({ name: 'invite_share', tripId: id })
     if (typeof navigator.share === 'function') {
       const text = `${trip.destination} 여행 · ${formatTripDates(trip.startDate, trip.endDate)}`
       try {

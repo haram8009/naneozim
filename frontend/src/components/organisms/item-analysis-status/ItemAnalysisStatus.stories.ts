@@ -5,7 +5,7 @@ import ItemAnalysisStatus from './ItemAnalysisStatus.vue'
 const meta = {
   title: 'Organisms/ItemAnalysisStatus',
   component: ItemAnalysisStatus,
-  args: { name: '배터리', phase: 'IDLE', result: null, nameCheck: null },
+  args: { tripId: 'tokyoTrip_42', name: '배터리', phase: 'IDLE', result: null, nameCheck: null },
 } satisfies Meta<typeof ItemAnalysisStatus>
 
 export default meta

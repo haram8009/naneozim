@@ -1,6 +1,7 @@
 import { onScopeDispose, ref, watch, type Ref } from 'vue'
 import { api, call } from '@/api/client'
 import type { components } from '@/api/schema'
+import { rememberRoom } from '@/utils/betaEvents'
 import { usePolling } from './usePolling'
 import { useTripErrorHandler } from './useTripErrorHandler'
 import { useTripOffline } from './useTripOffline'
@@ -40,6 +41,7 @@ export function useTripHome(
     const params = { path: { tripId: id } }
     try {
       const response = await call(api.GET('/trips/{tripId}', { params }))
+      rememberRoom(id, response.trip.betaCohort)
       if (request !== latest || id !== tripId.value) return
       home.value = response
       // 실제로 홈을 열 때만 기록한다. 응답을 기다리지 않고 기록 실패는 조용히 넘긴다(#153).

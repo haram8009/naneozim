@@ -81,6 +81,73 @@ class BetaCohortApiTest {
   }
 
   @Test
+  void 방_멤버의_조회와_참여_응답은_실제_모의_미분류를_구분한다() throws Exception {
+    Cookie host = login();
+    long real = created(create(host, null));
+    long demo = created(create(host, "\"DEMO\""));
+    long unclassified = created(create(host, null));
+    // 분류가 생기기 전(V16)에 만든 방
+    jdbc.update("update trip set beta_cohort = null where id = ?", unclassified);
+
+    for (long trip : new long[] {real, demo, unclassified}) {
+      String expected = trip == real ? "REAL" : trip == demo ? "DEMO" : null;
+      Cookie guest = login();
+      join(trip, guest).andExpect(jsonPath("$.betaCohort").value(expected));
+      // 이미 멤버면 200으로 같은 분류를 받는다
+      requestJoin(trip, guest)
+          .andExpect(status().isOk())
+          .andExpect(jsonPath("$.betaCohort").value(expected));
+      String path = "/trips/" + TripFixtures.publicId(trip);
+      for (Cookie person : new Cookie[] {host, guest}) {
+        mvc.perform(get(path).cookie(person))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.trip.betaCohort").value(expected));
+        mvc.perform(get(path + "/me/items").cookie(person))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.betaCohort").value(expected));
+      }
+      mvc.perform(get("/me/trips").cookie(guest))
+          .andExpect(status().isOk())
+          .andExpect(jsonPath("$.trips[0].trip.betaCohort").value(expected));
+    }
+  }
+
+  @Test
+  void 방_멤버가_아니면_분류를_볼_수_없다() throws Exception {
+    long demo = created(create(login(), "\"DEMO\""));
+    String path = "/trips/" + TripFixtures.publicId(demo);
+    String invite = "/invites/" + token(demo);
+    Cookie stranger = login();
+    Cookie left = login();
+    join(demo, left);
+    mvc.perform(
+            post(path + "/me/leave")
+                .cookie(left)
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"nextHostMemberId\":null}"))
+        .andExpect(status().isNoContent());
+
+    for (Cookie person : new Cookie[] {stranger, left}) {
+      for (String hidden : new String[] {path, path + "/me/items"}) {
+        hides(mvc.perform(get(hidden).cookie(person)).andExpect(status().isNotFound()));
+      }
+      hides(mvc.perform(get("/me/trips").cookie(person)).andExpect(status().isOk()));
+      hides(mvc.perform(get(invite).cookie(person)).andExpect(status().isOk()));
+      hides(mvc.perform(get(invite + "/members").cookie(person)).andExpect(status().isOk()));
+    }
+    hides(mvc.perform(get(invite)).andExpect(status().isOk()));
+    for (String hidden : new String[] {path, path + "/me/items", "/me/trips"}) {
+      hides(mvc.perform(get(hidden)).andExpect(status().isUnauthorized()));
+    }
+  }
+
+  private static void hides(ResultActions result) throws Exception {
+    assertThat(result.andReturn().getResponse().getContentAsString())
+        .doesNotContain("betaCohort", "DEMO");
+  }
+
+  @Test
   void 정하지_않은_분류는_받지_않고_방을_만들지_않는다() throws Exception {
     Cookie haram = login();
     long before = jdbc.queryForObject("select count(*) from trip", Long.class);
@@ -159,17 +226,21 @@ class BetaCohortApiTest {
     }
   }
 
-  private void join(long trip, Cookie guest) throws Exception {
-    String token =
-        jdbc.queryForObject("select token from invite where trip_id = ?", String.class, trip);
+  private ResultActions join(long trip, Cookie guest) throws Exception {
+    return requestJoin(trip, guest).andExpect(status().isCreated());
+  }
 
-    mvc.perform(
-            post("/invites/{token}/join", token)
-                .cookie(guest)
-                .with(csrf())
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"name\":\"민지\"}"))
-        .andExpect(status().isCreated());
+  private ResultActions requestJoin(long trip, Cookie guest) throws Exception {
+    return mvc.perform(
+        post("/invites/{token}/join", token(trip))
+            .cookie(guest)
+            .with(csrf())
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"name\":\"민지\"}"));
+  }
+
+  private String token(long trip) {
+    return jdbc.queryForObject("select token from invite where trip_id = ?", String.class, trip);
   }
 
   private ResultActions create(Cookie person, String betaCohort) throws Exception {
