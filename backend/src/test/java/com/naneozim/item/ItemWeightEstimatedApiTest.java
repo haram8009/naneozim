@@ -1,6 +1,7 @@
 package com.naneozim.item;
 
 import static com.naneozim.support.TripFixtures.publicId;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -11,7 +12,9 @@ import com.jayway.jsonpath.JsonPath;
 import com.naneozim.support.IntegrationTest;
 import com.naneozim.support.Sessions;
 import com.naneozim.support.TripFixtures;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -30,13 +33,18 @@ class ItemWeightEstimatedApiTest {
 
   long trip;
   long kakao;
+  long kakaoMinji;
+  long haram;
+  long minji;
 
   @BeforeEach
   void setUp() {
     TripFixtures fixtures = new TripFixtures(jdbc);
     trip = fixtures.trip();
     kakao = 5_350_000 + trip * 10 + 1;
-    fixtures.member(trip, fixtures.user(kakao), "하람", null);
+    kakaoMinji = kakao + 1;
+    haram = fixtures.member(trip, fixtures.user(kakao), "하람", null);
+    minji = fixtures.member(trip, fixtures.user(kakaoMinji), "민지", null);
   }
 
   @ParameterizedTest
@@ -96,6 +104,28 @@ class ItemWeightEstimatedApiTest {
         .andExpect(jsonPath("$.weightEstimated").value(false));
   }
 
+  @Test
+  @DisplayName("NT15 필수 짐의 예상 무게는 내 값에만 저장되고 다른 멤버가 직접 넣은 무게는 남는다")
+  void 필수_짐의_예상_무게는_내_값만_바꾼다() throws Exception {
+    long id = create("{\"category\":\"REQUIRED\",\"name\":\"가상짐\"}");
+    update(kakaoMinji, id, "{\"version\":0,\"weightG\":45}").andExpect(status().isOk());
+
+    update(id, "{\"version\":0,\"weightG\":187,\"weightEstimated\":true}")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.version").value(0));
+    assertThat(weights(id)).containsExactly(haram + " 187 true", minji + " 45 false");
+
+    update(kakaoMinji, id, "{\"version\":0,\"name\":\"카메라\"}").andExpect(status().isOk());
+    assertThat(weights(id)).containsExactly(haram + " 500 true", minji + " 45 false");
+  }
+
+  private List<String> weights(long id) {
+    return jdbc.query(
+        "select member_id, weight_g, weight_estimated from required_item_state where item_id = ? order by member_id",
+        (rs, i) -> rs.getLong(1) + " " + rs.getInt(2) + " " + rs.getBoolean(3),
+        id);
+  }
+
   private long estimated(String category) throws Exception {
     return id(
         add("{\"category\":\""
@@ -125,9 +155,13 @@ class ItemWeightEstimatedApiTest {
   }
 
   private ResultActions update(long id, String body) throws Exception {
+    return update(kakao, id, body);
+  }
+
+  private ResultActions update(long user, long id, String body) throws Exception {
     return mvc.perform(
         patch("/trips/{t}/items/{id}", publicId(trip), id)
-            .cookie(Sessions.login(mvc, kakao))
+            .cookie(Sessions.login(mvc, user))
             .with(csrf())
             .contentType(MediaType.APPLICATION_JSON)
             .content(body));
