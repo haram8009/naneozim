@@ -157,6 +157,15 @@ class ItemValidationApiTest {
         .andExpect(jsonPath("$.rows[2].findings", empty()))
         .andExpect(jsonPath("$.rows[3].findings", contains("CONDITION_NOT_MET")))
         .andExpect(jsonPath("$.rows[3].savable").value(false));
+    add(haram, spray("PERSONAL", "선크림", 1, 500));
+    mvc.perform(
+            post("/trips/{t}/items", publicId(trip))
+                .cookie(haram)
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(spray("PERSONAL", "선크림", 1, 501)))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("CARRIAGE_PROHIBITED"));
   }
 
   @Test
