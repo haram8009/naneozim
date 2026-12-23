@@ -29,7 +29,7 @@ flowchart TD
 
 | 담당 | 요청 | 입력 → 결과 |
 |---|---|---|
-| S23 | GET, PATCH /me/ai-preferences | 채널별 선택과 안내 버전 → textEnabled, photoAcknowledged, noticeVersion. 실제 사진 전송에는 건별 확인도 필요하다 |
+| S23 | GET, PATCH /me/ai-preferences | PATCH는 channel(TEXT 또는 PHOTO), enabled, noticeVersion 정수 → textEnabled, photoAcknowledged, noticeVersion {text, photo}. 미선택은 null, 거절은 false, 허용은 true. 사진 전송에는 건별 확인도 필요하다 |
 | S24 | GET /catalog/items, POST T/item-analyses | 검색 q 또는 rows(name, clientRowId, location?, quantity) → row별 catalogItemId?, candidates, unitWeightG?, weightSource, conditions[], availability. 여행이 없는 관리 화면은 사전 검색만 수행한다 |
 | S25 | POST T/item-validations | 입력 행과 편집 대상 itemId? → findings[], allowedLocations, requiredFields, ruleVersion. 미리보기 결과는 저장 권한이 아니다 |
 | S25·26 | 기존 POST T/items, PATCH T/items/{itemId}, GET T/me/carriage-preview, POST T/me/confirmation 확장 | 이름·수량·위치·무게·조건·선택 품목·버전 → 저장 결과와 최신 판정. 확정에는 확인한 경고 및 버전을 보낸다 |
@@ -74,7 +74,7 @@ flowchart TD
 | item / required_item_state | 기존 quantity·weight_g·location·checked·version 유지. weight_source, registration_source, 조건 입력과 검증 시점·규칙 버전을 추가한다. 필수 짐은 멤버별 값을 격리한다. CABIN, CHECKED, ON_BODY와 null 유지. 별도 준비 수량 없음 |
 | catalog_item / catalog_alias / carriage_rule | 기존 #267의 검토 상태와 위치·노선·한도·출처를 재사용한다. 조건 정의와 유효 기간·검토일·버전을 확장한다. 한 규칙의 적용 기간 중복을 검사한다 |
 | 분석 캐시 | 기존 catalog_suggestion은 후보 ID만 저장한다. 일반 품목으로 검토된 키·모델·지시문·사전 버전별 추정치를 별도 관리한다. 개인 이름은 공통 캐시에서 제외한다. 판정은 캐시하지 않는다 |
-| 추천 집계 | userId, tripId, identityKey 유일. 표준 ID 우선, 없으면 사용자 범위의 정규화 이름. 등록 출처와 유효 행 존재를 분리해 마지막 삭제·이름 변경·재연결 시 이전 키와 새 키를 다시 계산한다. 같은 여행 중복 병합은 집계에만 적용한다 |
+| 추천 집계 | 서버에 저장된 여행방 분류로 실제 방만 집계한다. 모의 방은 반복·종료 추천과 노출·완료 이력 생성에서 제외한다. userId, tripId, identityKey 유일. 표준 ID 우선, 없으면 사용자 범위의 정규화 이름. 등록 출처와 유효 행 존재를 분리해 마지막 삭제·이름 변경·재연결 시 이전 키와 새 키를 다시 계산한다. 같은 여행 중복 병합은 집계에만 적용한다 |
 | 저장 목록과 제외 | 계정·키 유일. 가장 늦은 등록 시각과 동률 시 큰 행 ID를 기본값으로 복사한다. 수량·위치·무게·추가 정보만 재사용하고 체크·판정은 버린다. 저장 삭제와 자동 제외를 원자 처리한다 |
 | 노출·종료 처리 | 계정·방·키별 즉시 노출/무시/보류, 계정·방별 종료 처리 유일. 경합 시 조건부 기록으로 한 번 표시한다. 종료 처리 실패는 재시도 가능하게 한다 |
 | 동의·사용량 | 계정·채널·안내 버전과 변경 시각, KST 일자별 사용량 및 월 비용 예약·정산을 분리한다. 오래된 안내 버전이면 외부 호출을 막는다 |

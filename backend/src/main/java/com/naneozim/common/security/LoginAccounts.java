@@ -32,6 +32,11 @@ public class LoginAccounts {
     find("select id from app_user where id = :id for share", userId);
   }
 
+  /** 같은 사용자의 설정 변경을 순서대로 처리해 앞서 저장한 다른 항목도 응답에 포함한다. */
+  public void lockForUpdate(long userId) {
+    find("select id from app_user where id = :id for no key update", userId);
+  }
+
   private void find(String sql, long userId) {
     jdbc.sql(sql)
         .param("id", userId)

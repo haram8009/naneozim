@@ -12,8 +12,10 @@ COPY backend/openapi.yaml /repo/backend/openapi.yaml
 COPY frontend/package.json frontend/pnpm-lock.yaml frontend/pnpm-workspace.yaml ./
 RUN pnpm fetch
 COPY frontend/ ./
+# 의견에 함께 보내는 앱 버전(커밋 SHA, frontend-deploy가 넘긴다)
+ARG APP_VERSION=dev
 # install의 postinstall이 api:generate를 돌린다. production 모드라 가짜 응답(MSW)은 꺼진다
-RUN pnpm install --offline --frozen-lockfile && pnpm build-only
+RUN pnpm install --offline --frozen-lockfile && VITE_APP_VERSION=$APP_VERSION pnpm build-only
 
 # 2) 실행: 정적 파일만 Nginx로
 FROM nginx:1.29-alpine

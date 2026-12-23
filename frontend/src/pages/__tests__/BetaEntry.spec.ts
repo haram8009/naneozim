@@ -181,7 +181,7 @@ describe('NT53 개인정보 처리방침', () => {
     const { router, w } = await open('/privacy')
     expect(router.currentRoute.value.path).toBe('/privacy')
     expect(w.get('h1').text()).toBe('개인정보 처리방침')
-    expect(w.text()).toContain('시행일: 2026년 12월 31일')
+    expect(w.text()).toContain('시행일: 2026년 12월 23일')
     expect(w.text()).not.toMatch(/준비 중|미정|\[(미국|국가|연락처|공개일)\]/)
   })
 
@@ -204,13 +204,13 @@ describe('NT53 개인정보 처리방침', () => {
     )
   })
 
-  it('바뀌기 7일 전에 의견을 저장하는 항목과 기간을 미리 알린다', async () => {
+  it('의견을 보낼 때 저장하는 항목과 보관 기간을 알리고, 예고는 지운다', async () => {
     loggedOut()
     const { w } = await open('/privacy')
-    const notice = w.findAll('section').find((s) => s.find('h2').text().startsWith('12월 29일'))!
-    expect(notice.text()).toContain('의견의 종류와 내용, 보던 화면 이름, 앱 버전, 보낸 시각')
-    expect(notice.text()).toContain('첫 베타 평가를 마친 날부터 90일')
-    expect(notice.text()).toContain('보내지 않아도 나너짐을 쓸 수 있어요')
+    expect(w.text()).toContain('의견의 종류와 내용, 보던 화면 이름, 앱 버전, 보낸 시각')
+    expect(w.text()).toContain('의견: 첫 베타 평가를 마친 날부터 90일')
+    expect(w.text()).not.toContain('12월 29일부터 바뀌어요')
+    expect(w.text()).not.toContain('시행 7일 전에')
   })
 
   it('회원 탈퇴로 지우는 것과 남는 것을 본문에 적고 예고는 뺀다', async () => {
@@ -228,7 +228,8 @@ describe('NT53 개인정보 처리방침', () => {
     const remove = section('6.')!.text()
     expect(remove).toContain("앱의 '내 계정 → 회원 탈퇴'에서 바로 지울 수 있어요")
     expect(remove).toContain('카카오에도 나너짐과의 연결을 끊어 달라고')
-    expect(remove).toContain("이름은 '탈퇴한 멤버'로 바꿔요")
+    expect(remove).toContain("회원 탈퇴를 했으면 '탈퇴한 멤버'로")
+    expect(remove).toContain("기록만 지웠으면 '나간 멤버'로 보여요")
   })
 
   it('바로 열었으면 뒤로가 사이트 입구로 간다', async () => {

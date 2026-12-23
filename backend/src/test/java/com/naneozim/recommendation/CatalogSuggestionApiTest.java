@@ -91,6 +91,10 @@ class CatalogSuggestionApiTest {
     return meters.counter("naneozim.ai.catalog.reused").count();
   }
 
+  private int savedRows() {
+    return jdbc.queryForObject("select count(*) from catalog_suggestion", Integer.class);
+  }
+
   private void respondIds(long... ids) {
     StringBuilder json = new StringBuilder("{\"ids\":[");
     for (int i = 0; i < ids.length; i++) {
@@ -198,8 +202,8 @@ class CatalogSuggestionApiTest {
 
   @Test
   void 품목_사전이_바뀌면_저장된_결과를_쓰지_않고_다시_찾는다() throws Exception {
-    respondIds();
-    suggest(haram, "배터리", true).andExpect(jsonPath("$.status").value("NONE"));
+    respondIds(powerBank);
+    suggest(haram, "배터리", true).andExpect(jsonPath("$.status").value("READY"));
 
     // 품목 수는 그대로이고 표준명만 바뀐다
     jdbc.update("update catalog_item set name = '여분 배터리' where id = ?", camera);
@@ -215,11 +219,41 @@ class CatalogSuggestionApiTest {
   }
 
   @Test
-  void 후보_없음도_저장해_다시_쓴다() throws Exception {
+  @DisplayName("NT107 후보가 없던 이름은 저장하지 않아 다시 찾으면 모델을 다시 부른다")
+  void 후보가_없던_이름을_다시_찾으면_후보가_나올_수_있다() throws Exception {
     respondIds();
     suggest(haram, "배터리", true).andExpect(jsonPath("$.status").value("NONE"));
-    suggest(haram, "배터리", true).andExpect(jsonPath("$.status").value("NONE"));
-    assertThat(fake.calls()).hasSize(1);
+    assertThat(savedRows()).isZero();
+
+    respondIds(powerBank);
+    suggest(member("민지"), "배터리", true)
+        .andExpect(jsonPath("$.status").value("READY"))
+        .andExpect(jsonPath("$.candidates[*].name").value(Matchers.contains("보조배터리")));
+    assertThat(fake.calls()).hasSize(2);
+  }
+
+  @Test
+  void 예전에_저장된_빈_결과는_쓰지_않고_새_후보로_바꾼다() throws Exception {
+    respondIds(powerBank);
+    suggest(haram, "배터리", true).andExpect(jsonPath("$.status").value("READY"));
+    // 빈 답도 저장하던 때의 행. 곧 지워질 만큼 오래됐다
+    jdbc.update(
+        "update catalog_suggestion set catalog_item_ids = '{}', created_at = now() - interval '89 days'");
+
+    respondIds(camera);
+    suggest(haram, "배터리", true)
+        .andExpect(jsonPath("$.status").value("READY"))
+        .andExpect(jsonPath("$.candidates[*].name").value(Matchers.contains("카메라")));
+    suggest(haram, "배터리", true).andExpect(jsonPath("$.status").value("READY"));
+
+    assertThat(fake.calls()).as("바꾼 뒤에는 저장된 결과를 쓴다").hasSize(2);
+    assertThat(savedRows()).isEqualTo(1);
+    assertThat(
+            jdbc.queryForObject(
+                "select created_at > now() - interval '1 day' from catalog_suggestion",
+                Boolean.class))
+        .as("보관 기간도 새로 센다")
+        .isTrue();
   }
 
   @Test
@@ -237,8 +271,7 @@ class CatalogSuggestionApiTest {
             .toList();
 
     assertThat(Concurrent.atOnce(requests)).containsOnly(200);
-    assertThat(jdbc.queryForObject("select count(*) from catalog_suggestion", Integer.class))
-        .isEqualTo(1);
+    assertThat(savedRows()).isEqualTo(1);
   }
 
   @Test

@@ -1,6 +1,6 @@
 # 개발 계획 · 스마트 짐 관리
 
-[마일스톤 10](https://github.com/haram8009/naneozim/milestone/10) · [제품 정책](../../product/smart-packing/README.md) · [설계](architecture.md) · [이슈 및 요구사항 연결](issues.md)
+[마일스톤 10](https://github.com/haram8009/naneozim/milestone/10) · [제품 정책](../../product/smart-packing/README.md) · [설계](architecture.md) · [이슈 및 요구사항 연결](issues.md) · [기존 이슈 영향 분석](legacy-issues.md)
 
 ## 범위와 순서
 

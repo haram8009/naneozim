@@ -11,6 +11,10 @@
 _English_: `User` (테이블 `app_user`)
 _Avoid_: 회원('회원 탈퇴'는 예외), 계정
 
+**AI 전송 설정**:
+사용자가 텍스트 자동 분석과 사진 전송 안내에 각각 내린 선택. 현재 안내에서 미선택은 null, 거절은 false, 허용은 true다. 사진은 매번 보내기 전에 확인한다.
+_English_: `AiPreferences` (테이블 `ai_preference`), 텍스트 선택 `textEnabled`, 사진 선택 `photoAcknowledged`, 항목별 안내 버전 `noticeVersion`
+
 **멤버**:
 한 **여행방**에 참여한 **사용자**. 방 안에서만 쓰는 이름을 직접 정하며, 같은 방의 다른 멤버와 이름이 겹칠 수 없다. **방장**도 멤버다.
 _English_: `Member`

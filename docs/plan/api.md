@@ -86,6 +86,8 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 | `GET /auth/kakao/callback` | 카카오 | 세션을 만들고 302로 `redirect`. 로그인을 취소하면 로그인 없이 `redirect`(미리보기)로 | 실패 시 302 `/?loginError` | | S3, NT10 |
 | `POST /auth/logout` | 로그인 | → 204. 이 브라우저의 세션만 끝내고 CSRF 토큰을 새로 준다. 다른 기기와 카카오 로그인은 그대로다 | 401 | | #425 |
 | `GET /me` | 로그인 | → `{ lastTripId \| null }`. 나가지 않았고 닫히지 않은 방 중 `last_opened_at`이 가장 늦은 방. 연 적이 없는(`NULL`) 방은 뒤, 그끼리는 나중에 참여한 방 먼저 | 401 `UNAUTHENTICATED` | | S3, NT75 |
+| `GET /me/ai-preferences` | 로그인 | → 현재 안내 기준 textEnabled, photoAcknowledged, noticeVersion {text, photo}. 선택 기록이 없거나 해당 안내가 바뀌면 그 선택만 null | 401 | | S23 |
+| `PATCH /me/ai-preferences` | 로그인 | channel(TEXT 또는 PHOTO), enabled(boolean), noticeVersion(해당 항목의 정수) → GET과 같음 | 400 INVALID_INPUT(안내 버전 불일치 포함), 401, 403 | 계정 행 잠금 후 항목별 upsert | S23 |
 | `GET /me/trips` | 로그인 | → `{ trips: [{ trip: TripSummary, memberCount, isHost }] }`. `isHost`는 내가 그 방의 방장인지다. 나가지 않았고 닫히지 않은 방, 출발일이 빠른 순. 진행 중·다가오는·지난 여행은 화면이 날짜로 나눈다 | 401 | | S3, #425 |
 | `POST /trips` | 로그인 | `{ destination, route, startDate, endDate, hostName, betaCohort? }` → 201 `{ tripId }`. 한 트랜잭션에서 trip(방장 NULL) → 방장 member → `host_member_id`, 초대, 기본 목록(노선 기준: 공용 짐, 필수 짐과 방장의 값, 방장의 개인 짐), `last_opened_at` | 400 `INVALID_INPUT` | 멱등키 없음. 프론트가 요청 중 버튼을 잠근다 | S1, S5, NT01~03, NT14, NT54. `betaCohort`(`REAL`·`DEMO`, 없으면 `REAL`)는 베타 집계용이고 조회 응답에는 없다(#338) |
 | `POST /trips/{t}/visits` | 멤버 | → 204. `last_opened_at = now` | 404 `TRIP_NOT_FOUND` | | S3, NT75 |
@@ -195,7 +197,7 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 
 ### 회원 탈퇴 (#417)
 
-모두 구현했다. 화면(#472)은 처리방침 예고(#471) 뒤 7일이 지난 2026-12-31에 공개한다. 지우는 범위와 잠금 순서는 [탈퇴 정책](withdrawal.md)을 따른다.
+모두 구현했다. 화면(#472)은 2026-12-23에 공개했다. 지우는 범위와 잠금 순서는 [탈퇴 정책](withdrawal.md)을 따른다.
 
 | 메서드·경로 | 누가 | 요청 → 응답 | 오류 | 동시성 | 근거 |
 |---|---|---|---|---|---|
@@ -231,7 +233,7 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 - **고른 품목의 저장:** 후보를 고르고 이름은 그대로 저장하면 짐 추가·수정에 `catalogItemId`를 함께 보낸다. 서버는 그 품목으로 반입 판정을 하고, 그 필드가 붙은 추가와, 그 필드로 품목이 바뀐 수정을 세어 선택률(÷ `READY` 응답 수)을 본다. 같은 품목을 다시 보낸 수정은 세지 않는다(log 12/22).
 - **고른 품목으로 저장한 짐:** `Item`에 `catalogItem { catalogItemId, name } | null`(짐의 품목과 표준명)이 있다. 이름과 맞춘 품목이든 고른 품목이든 같다. 짐 수정 화면은 표준명이 짐 이름과 다르고 이름만으로는 품목을 찾지 못하면(별칭으로 찾는 이름은 제외) 그 품목을 고른 상태로 열어 표준명으로 반입을 미리 본다. 바꾸지 않은 품목은 저장에 다시 보내지 않는다(log 12/22).
 - **실패를 드러내지 않는다:** 화면은 `READY`·`MATCHED`가 아니면 모두 '비슷한 품목을 찾지 못했어요'와 '확인 필요' 유지로 보인다. `OFF`면 버튼을 숨긴다. 저장·확정은 막지 않는다.
-- **다시 쓰기와 횟수:** `READY`·`NONE`만 `catalog_suggestion`에 저장한다. 저장된 결과로 답하면 모델을 부르지 않고 횟수에도 넣지 않는다. 횟수는 계정당 분당 5회이고 `POST /packing-suggestions`와 따로 센다.
+- **다시 쓰기와 횟수:** `READY`만 `catalog_suggestion`에 저장한다. `NONE`은 저장하지 않아 다시 찾으면 모델을 다시 부르고 횟수에 넣는다. 저장된 결과로 답하면 모델을 부르지 않고 횟수에도 넣지 않는다. 횟수는 계정당 분당 5회이고 `POST /packing-suggestions`와 따로 센다.
 - **로그:** 이름·응답 본문·키는 남기지 않고 상태, 지연, 토큰 수만 남긴다.
 
 ### 의견 (베타 W4, 12/18 이후)

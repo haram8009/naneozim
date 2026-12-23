@@ -72,6 +72,8 @@ jobs:
           context: .
           file: frontend/Dockerfile
           push: true
+          build-args: |
+            APP_VERSION=${{ env.SHA }}
           tags: |
             ${{ env.IMAGE }}:latest
             ${{ env.IMAGE }}:${{ env.SHA }}

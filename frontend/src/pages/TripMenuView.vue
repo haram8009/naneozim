@@ -2,6 +2,7 @@
 import { computed, useTemplateRef } from 'vue'
 import { useRoute } from 'vue-router'
 import bagIcon from '@/assets/icons/bag.svg'
+import editIcon from '@/assets/icons/edit.svg'
 import pinIcon from '@/assets/icons/pin.svg'
 import settingsIcon from '@/assets/icons/settings.svg'
 import userIcon from '@/assets/icons/user.svg'
@@ -26,6 +27,7 @@ useReturnFocus(useTemplateRef<Row>('trips'), { name: 'my-trips', params: params.
 useReturnFocus(useTemplateRef<Row>('info'), { name: 'trip-info', params: params.value })
 useReturnFocus(useTemplateRef<Row>('members'), { name: 'member-manage', params: params.value })
 useReturnFocus(useTemplateRef<Row>('guide'), { name: 'trip-guide', params: params.value })
+useReturnFocus(useTemplateRef<Row>('feedback'), { name: 'feedback' })
 </script>
 
 <template>
@@ -48,6 +50,9 @@ useReturnFocus(useTemplateRef<Row>('guide'), { name: 'trip-guide', params: param
       <MenuRow ref="guide" :icon="bagIcon" :to="{ name: 'trip-guide', params }" chevron>
         서비스 안내<Tag>BETA</Tag>
       </MenuRow>
+      <MenuRow ref="feedback" :icon="editIcon" :to="{ name: 'feedback' }" chevron
+        >의견 보내기</MenuRow
+      >
     </main>
   </div>
 </template>
