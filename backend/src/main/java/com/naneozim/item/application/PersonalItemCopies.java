@@ -68,8 +68,8 @@ public class PersonalItemCopies {
    * 한 줄의 결과.
    *
    * @param itemId 만들지 못했으면 null
-   * @param rejected 이 값으로 만들 수 없는 이유. 만들었거나 저장하다 실패했으면 null
-   * @param replayed 같은 키로 이미 만든 짐이라 이번에는 만들지 않았다
+   * @param rejected 이 값으로 만들 수 없는 이유. 그 밖에는 null
+   * @param replayed 이미 끝난 요청이라 이번에는 만들지 않았다. itemId가 null이면 그때도 만들지 않은 줄이다
    */
   public record Copied(Long itemId, ErrorCode rejected, boolean replayed) {}
 
@@ -101,11 +101,10 @@ public class PersonalItemCopies {
             connection -> add(connection, tripId, userId, memberId, key, request, source));
   }
 
-  /** 새로 만들지 않고 그 키로 만들었던 결과만. 없으면 저장하지 못한 것과 같다. */
+  /** 새로 만들지 않고 그 키로 만들었던 결과만. 만든 적이 없으면 itemId가 null이다. */
   @Transactional(propagation = Propagation.MANDATORY)
   public Copied previous(long memberId, UUID key, Record request) {
-    Optional<Long> done = requests.find(memberId, key, request);
-    return new Copied(done.orElse(null), null, done.isPresent());
+    return new Copied(requests.find(memberId, key, request).orElse(null), null, true);
   }
 
   private Copied add(

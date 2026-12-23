@@ -225,8 +225,8 @@ class InitialFavoritesApiTest {
     assertThat(body(choose(mine, favorites(row("a", card, ""))))).isEqualTo(first);
     choose(mine, favorites(row("a", tripod, ""), row("b", tripod, "")))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.rows[0].result").value("FAILED"))
-        .andExpect(jsonPath("$.rows[1].result").value("FAILED"));
+        .andExpect(jsonPath("$.rows[0].result").value("SKIPPED"))
+        .andExpect(jsonPath("$.rows[1].result").value("SKIPPED"));
     choose(mine, "{\"catalogItemIds\":[],\"favorites\":null}").andExpect(status().isNoContent());
     assertThat(items()).isOne();
   }
@@ -263,6 +263,45 @@ class InitialFavoritesApiTest {
     }
     assertThat(items()).isZero();
     initial(mine).andExpect(jsonPath("$.pending").value(true));
+  }
+
+  @Test
+  void 처음에_저장하지_못한_행도_다시_보내면_만들지_않고_SKIPPED다() throws Exception {
+    long broken = favorite(mine, "깨진 후보", "");
+    // DB 제약이 한 행만 거절하는 상황. 다른 테스트의 짐에는 걸리지 않는 이름이다
+    jdbc.execute(
+        "alter table item add constraint test_initial_ck check (name <> '깨진 후보') not valid");
+    try {
+      choose(mine, favorites(row("a", broken, "")))
+          .andExpect(status().isOk())
+          .andExpect(jsonPath("$.rows[0].result").value("FAILED"));
+    } finally {
+      jdbc.execute("alter table item drop constraint test_initial_ck");
+    }
+    choose(mine, favorites(row("a", broken, "")))
+        .andExpect(jsonPath("$.rows[0].result").value("SKIPPED"))
+        .andExpect(jsonPath("$.rows[0].itemId").isEmpty());
+    assertThat(items()).isZero();
+  }
+
+  @Test
+  void 저장한_짐을_빈_배열로_보내면_200이고_행이_없다() throws Exception {
+    choose(mine, favorites())
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.rows.length()").value(0));
+  }
+
+  @Test
+  @DisplayName("저장 목록에서 지워 추천에서 뺀 짐도 여행지 추천과 기본 짐 후보에는 남는다")
+  void 추천_제외는_처음_고르기_후보에_적용하지_않는다() throws Exception {
+    for (String name : List.of("수영복", "상의")) {
+      long id = favorite(mine, name, "");
+      mvc.perform(delete("/me/favorite-items/{id}", id).cookie(mine).with(csrf()))
+          .andExpect(status().isNoContent());
+    }
+    List<Map<String, Object>> candidates = candidates(body(initial(mine)));
+    assertThat(named(candidates, "수영복")).containsEntry("source", "SUGGESTED");
+    assertThat(named(candidates, "상의")).containsEntry("source", "DEFAULT");
   }
 
   @Test

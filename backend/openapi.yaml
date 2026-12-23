@@ -219,7 +219,7 @@ paths:
     get:
       tags: [Favorite]
       operationId: getRecommendationExclusions
-      description: 내 계정에서 자동 추천하지 않는 짐(S28). '다시 추천하지 않기'를 고른 짐과 자주 챙기는 짐에서 지운 짐이다. 최근에 뺀 것부터
+      description: 내 계정에서 반복 추천과 여행 종료 추천을 하지 않는 짐(S28). 처음 짐 고르기 후보에는 쓰지 않는다. '다시 추천하지 않기'를 고른 짐과 자주 챙기는 짐에서 지운 짐이다. 최근에 뺀 것부터
       responses:
         '200':
           description: 추천에서 뺀 짐. 없으면 빈 배열
@@ -824,8 +824,8 @@ paths:
       operationId: chooseMyInitialItems
       description: |
         고른 짐만 내 개인 짐(비공개·체크 안 됨)으로 만든다. 이미 골랐으면 아무것도 바꾸지 않고 204.
-        `favorites`를 보내면(빈 배열도) 204 대신 200과 그 행의 결과를 준다(S28). 만들지 못한 행이 있어도 나머지는 만들고 고르기를 마친다. 만들지 못한 행은 `POST /trips/{tripId}/items/batch`로 다시 보낸다.
-        이미 골랐으면 처음 요청에서 만든 행만 그 결과를 다시 주고, 나머지 행은 만들지 않고 `FAILED`다.
+        `favorites`를 보내면(빈 배열도) 204 대신 200과 그 행의 결과를 준다(S28). 만들지 못한 행이 있어도 나머지는 만들고 고르기를 마친다. `REJECTED`와 `FAILED` 행은 `POST /trips/{tripId}/items/batch`로 다시 보낸다.
+        이미 골랐으면 처음 요청에서 만든 행만 그 결과를 다시 주고, 나머지 행은 만들지 않고 `SKIPPED`다. 다른 기기에서 먼저 골랐을 수 있으니 바로 다시 보내지 않고, `candidates`를 다시 읽어 `alreadyAdded`를 보고 고르게 한다.
       requestBody:
         required: true
         content: { application/json: { schema: { $ref: '#/components/schemas/ChooseInitialItemsRequest' } } }
@@ -1533,7 +1533,7 @@ components:
       required: [clientRowId, result, itemId, code, findings]
       properties:
         clientRowId: { type: string }
-        result: { type: string, enum: [CREATED, REJECTED, FAILED], description: 'CREATED 만듦 · REJECTED 이 값으로는 만들 수 없음(`code`에 이유) · FAILED 저장하지 못함. 다시 보낼 수 있다' }
+        result: { type: string, enum: [CREATED, REJECTED, FAILED, SKIPPED], description: 'CREATED 만듦 · REJECTED 이 값으로는 만들 수 없음(`code`에 이유) · FAILED 저장하지 못함. 다시 보낼 수 있다 · SKIPPED 처음 짐을 이미 골라 만들지 않음(`chooseMyInitialItems`에서만)' }
         itemId: { type: integer, format: int64, nullable: true, description: 만든 짐. CREATED가 아니면 null }
         code:
           type: string
@@ -1853,7 +1853,7 @@ components:
           type: array
           description: |
             자주 챙기는 짐 → 여행지 추천 → 기본 짐 순서로 같은 품목은 한 번만 담은 목록(S28). 앞선 출처만 남긴다. 저장한 짐은 여행 수가 많은 것, 최근에 쓴 것, 이름 순서다.
-            다 골랐으면 자주 챙기는 짐만 준다. `items`는 이 필드를 모르는 화면을 위해 중복을 빼지 않고 그대로 둔다. 서버는 늘 보낸다
+            다 골랐으면 자주 챙기는 짐만 준다. 추천 제외는 반복·종료 추천에만 쓰므로 여기서는 빼지 않는다. `items`는 이 필드를 모르는 화면을 위해 중복을 빼지 않고 그대로 둔다. 서버는 늘 보낸다
           items: { $ref: '#/components/schemas/InitialCandidate' }
     InitialCandidate:
       type: object
