@@ -18,6 +18,7 @@
 ```mermaid
 erDiagram
   app_user ||--o{ member : "참여"
+  app_user ||--o{ favorite_item : "자주 챙기는 짐"
   trip ||--o{ member : ""
   trip |o--o| member : "host_member_id"
   trip ||--o{ invite : ""
@@ -37,6 +38,7 @@ erDiagram
   catalog_item ||--o{ carriage_review : ""
   catalog_item ||--o{ packing_template : ""
   catalog_item |o--o{ item : "품목 연결"
+  catalog_item |o--o{ favorite_item : "품목 연결"
 ```
 
 ## 사람과 여행방
@@ -164,6 +166,26 @@ erDiagram
 - **행이 생기는 때는 두 가지뿐이다.** 필수 짐이 추가되면 나가지 않은 모든 멤버에게 그 짐의 행이 생긴다. 멤버가 처음 참여하면 그 멤버에게 모든 필수 짐의 행이 생긴다. 둘 다 `INSERT … ON CONFLICT DO NOTHING`이라 이미 있는 행과 체크는 덮어쓰지 않는다. 다시 참여한 멤버의 행은 그대로 남고, 나가 있던 동안 추가된 필수 짐의 행만 새로 생긴다.
 - 새 행의 기본값은 수량 1, 품목의 예상 무게, 위치는 위탁(위탁 허용량이 0이면 기내), 체크 안 함이다. 위험 품목이면 위치를 비워 둔다(직접 골라야 확정).
 - 같은 품목의 개인 짐이 있어도 합치지 않는다.
+
+### `favorite_item` (S28)
+
+자주 챙기는 짐. 계정에 저장하는 기본값이고 `item`과 이어지지 않는다. 고치거나 지워도 여행방의 짐은 그대로다.
+
+| 컬럼 | 타입 | 제약 |
+|---|---|---|
+| id | bigint | PK |
+| user_id | bigint | NOT NULL, FK `app_user`. 계정을 지우면 함께 지운다 |
+| name | varchar(20) | NOT NULL, 앞뒤 공백을 지운 1~20자 |
+| catalog_item_id | bigint | FK `catalog_item`. 이름과 맞춘 품목이나 고른 품목. 없으면 NULL |
+| identity_key | text | NOT NULL, `(user_id, identity_key)` UNIQUE. 품목이 있으면 `C:<품목 ID>`, 없으면 `N:<정규화한 이름>` |
+| quantity | integer | NOT NULL, 1 이상 |
+| weight_g | integer | 0 이상(1개당). NULL이면 무게 미입력 |
+| weight_estimated | boolean | NOT NULL. 품목의 예상 무게로 채웠으면 true |
+| location | varchar(20) | `CABIN` / `CHECKED` / `ON_BODY`. NULL이면 기본 위치를 정하지 않음 |
+| version | bigint | NOT NULL, 수정 충돌 검사 |
+| created_at, updated_at | timestamptz | NOT NULL |
+
+추천 제외(S27)와 조건 입력 값(S25)은 아직 없다. 제외는 같은 키(`identity_key`)를 쓰는 새 테이블로, 조건은 NULL을 허용하는 새 컬럼으로 더할 수 있다.
 
 ### 짐 분류
 - `item.category`는 추가할 때 정한다. 수정 요청에서 분류가 다르면 거부하며 `item`과 멤버별 `required_item_state`를 그대로 둔다.

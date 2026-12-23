@@ -47,7 +47,7 @@ delete from member_baggage where member_id in (select member_id from gone);
 delete from spring_session
 where principal_name in (select 'LoginUser[userId=' || user_id || ']' from gone);
 
--- 의견은 FK로 함께 지워진다. 출력의 'DELETE n'이 다시 지운 계정 수다(백업 뒤에 가입한 계정은 세지 않는다)
+-- 의견과 자주 챙기는 짐은 FK로 함께 지워진다. 출력의 'DELETE n'이 다시 지운 계정 수다(백업 뒤에 가입한 계정은 세지 않는다)
 delete from app_user where id in (select user_id from gone);
 
 -- 되살린 DB는 백업 때의 번호부터 다시 매긴다. 같은 번호를 받은 새 사용자가 나중 복원에서 옛 탈퇴 기록으로

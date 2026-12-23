@@ -346,6 +346,7 @@ class WithdrawRaceApiTest {
               () -> scene.addPersonal(minji, trip, "새 책"),
               () -> scene.addItem(minji, trip, "{\"category\":\"REQUIRED\",\"name\":\"비자\"}"),
               () -> scene.saveBaggage(minji, trip),
+              () -> scene.saveFavorite(minji),
               () -> changeQuantity(minji, trip, book),
               () -> scene.check(minji, trip, hat),
               () -> changeQuantity(minji, trip, passport),
@@ -356,6 +357,7 @@ class WithdrawRaceApiTest {
       assertThat(scene.count("item where owner_member_id = ?", member)).isZero();
       assertThat(scene.count("required_item_state where member_id = ?", member)).isZero();
       assertThat(scene.count("member_baggage where member_id = ?", member)).isZero();
+      assertThat(scene.count("favorite_item where user_id = ?", minji.userId())).isZero();
       // 겹친 요청이 끝나며 세션을 저장해도 지운 세션이 되살아나지 않는다
       assertThat(
               scene.count(
