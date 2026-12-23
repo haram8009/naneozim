@@ -6,6 +6,7 @@ import com.naneozim.carriage.application.CarriageRules.Rule;
 import com.naneozim.item.domain.ItemLocation;
 import com.naneozim.support.IntegrationTest;
 import com.naneozim.trip.domain.Route;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -86,6 +87,41 @@ class CarriageRulesTest {
 
     assertThat(verdict(item, Route.DOMESTIC)).isEqualTo(CarriageResult.FORBIDDEN);
     assertThat(verdict(item, Route.INTERNATIONAL)).isEqualTo(CarriageResult.ALLOWED);
+  }
+
+  @Test
+  void 수량_초과와_조건_누락이_겹치면_각각의_근거를_남긴다() {
+    Rule limit =
+        new Rule(
+            ItemLocation.CABIN,
+            CarriageResult.LIMITED,
+            2,
+            false,
+            "수량",
+            "https://example.com/count",
+            LocalDate.of(2026, 12, 1));
+    Rule volume =
+        new Rule(
+            ItemLocation.CHECKED,
+            CarriageResult.ALLOWED,
+            null,
+            true,
+            "용량",
+            "https://example.com/volume",
+            LocalDate.of(2026, 12, 2));
+    var rules = Map.of(limit.location(), limit, volume.location(), volume);
+    var verdicts = CarriageRules.judge(1L, rules, 3);
+    Verdict checked = verdicts.get(ItemLocation.CHECKED);
+    assertThat(checked.result()).isEqualTo(CarriageResult.FORBIDDEN);
+    assertThat(checked.sourceUrl()).isEqualTo(limit.sourceUrl());
+    assertThat(checked.reasons())
+        .extracting(Verdict.CarriageReason::sourceUrl)
+        .containsExactly(limit.sourceUrl(), volume.sourceUrl());
+    assertThat(verdicts.get(ItemLocation.ON_BODY).reasons())
+        .extracting(Verdict.CarriageReason::code)
+        .containsExactly(
+            Verdict.CarriageReasonCode.QUANTITY_EXCEEDED, Verdict.CarriageReasonCode.UNREVIEWED);
+    assertThat(CarriageRules.judge(1L, rules, 2).get(ItemLocation.CABIN).reasons()).isEmpty();
   }
 
   private CarriageResult verdict(long item, Route route) {

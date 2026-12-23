@@ -84,9 +84,18 @@ export const mockInitialItems = {
 /** 개발 서버에서 방을 만들거나 참여하면 개인 짐을 아직 고르지 않은 상태가 되고, 고르면 끝난다. */
 let initialItemsPending = false
 
+/** AI 전송 설정(#437). 처음에는 둘 다 고르지 않았고, 새로고침할 때까지 바꾼 값을 기억한다. */
+const mockAiPreferences: components['schemas']['AiPreferencesResponse'] = {
+  textEnabled: null,
+  photoAcknowledged: null,
+  noticeVersion: { text: 1, photo: 1 },
+}
+let aiPreferences = mockAiPreferences
+
 /** 테스트마다 가짜 서버의 상태를 처음으로 돌린다(테스트 설정이 부른다). */
 export function resetMockState() {
   initialItemsPending = false
+  aiPreferences = mockAiPreferences
 }
 
 export const mockMe = { lastTripId: null } satisfies components['schemas']['MeResponse']
@@ -198,9 +207,9 @@ export function mockTripHome(tripId: string) {
 
 /** 세 위치 모두 실을 수 있는 반입 판정. 화면은 아직 판정을 그리지 않는다(S10·S19). */
 const allowedEverywhere: components['schemas']['CarriageByLocation'] = {
-  CABIN: { result: 'ALLOWED', note: null, sourceUrl: null, effectiveDate: null },
-  CHECKED: { result: 'ALLOWED', note: null, sourceUrl: null, effectiveDate: null },
-  ON_BODY: { result: 'ALLOWED', note: null, sourceUrl: null, effectiveDate: null },
+  CABIN: { result: 'ALLOWED', note: null, sourceUrl: null, effectiveDate: null, reasons: [] },
+  CHECKED: { result: 'ALLOWED', note: null, sourceUrl: null, effectiveDate: null, reasons: [] },
+  ON_BODY: { result: 'ALLOWED', note: null, sourceUrl: null, effectiveDate: null, reasons: [] },
 }
 
 /** 내 짐 한 줄. 공용 짐은 내가 가져가는 것(시온, 1)만 온다. */
@@ -407,7 +416,8 @@ export function mockCarriagePreview(name: string) {
       'https://www.jejuair.net/ko/customerServiceCenter/noticeDetail.do?billboardNo=0000000704',
     effectiveDate: '2026-12-12',
   }
-  const limited = {
+  const limited: components['schemas']['CarriageVerdict'] = {
+    reasons: [],
     result: 'LIMITED',
     note: '1인 2개, 160Wh 이하. 기내에서 충전·사용 금지',
     ...source,
@@ -420,7 +430,20 @@ export function mockCarriagePreview(name: string) {
       carriage: {
         CABIN: limited,
         ON_BODY: limited,
-        CHECKED: { result: 'FORBIDDEN', note: '위탁 수하물에 넣을 수 없어요', ...source },
+        CHECKED: {
+          result: 'FORBIDDEN',
+          note: '위탁 수하물에 넣을 수 없어요',
+          ...source,
+          reasons: [
+            {
+              code: 'INVALID_LOCATION',
+              note: '위탁 수하물에 넣을 수 없어요',
+              ...source,
+              totalQuantity: null,
+              maxQuantity: null,
+            },
+          ],
+        },
       },
     } satisfies components['schemas']['CarriagePreviewResponse']
   }
@@ -429,12 +452,24 @@ export function mockCarriagePreview(name: string) {
   const known =
     name in homeEstimated ||
     ['옷', '세면', '충전기', '운동화', '카메라'].some((word) => name.includes(word))
-  const verdict = {
+  const verdict: components['schemas']['CarriageVerdict'] = {
     result: known ? 'NOT_REQUIRED' : 'NEEDS_REVIEW',
     note: null,
     sourceUrl: null,
     effectiveDate: null,
-  } as const
+    reasons: known
+      ? []
+      : [
+          {
+            code: 'UNMATCHED',
+            note: null,
+            sourceUrl: null,
+            effectiveDate: null,
+            totalQuantity: null,
+            maxQuantity: null,
+          },
+        ],
+  }
   return {
     catalogMatched: known,
     estimatedWeightG: known ? (homeEstimated[name] ?? 500) : null,
@@ -446,6 +481,16 @@ export function mockCarriagePreview(name: string) {
 export const handlers = [
   http.get('*/api/me', () => HttpResponse.json(mockMe)),
   http.delete('*/api/me', () => new HttpResponse(null, { status: 204 })),
+  http.get('*/api/me/ai-preferences', () => HttpResponse.json(aiPreferences)),
+  http.patch('*/api/me/ai-preferences', async ({ request }) => {
+    const { channel, enabled } =
+      (await request.json()) as components['schemas']['UpdateAiPreferencesRequest']
+    aiPreferences = {
+      ...aiPreferences,
+      ...(channel === 'TEXT' ? { textEnabled: enabled } : { photoAcknowledged: enabled }),
+    }
+    return HttpResponse.json(aiPreferences)
+  }),
   http.get('*/api/me/trips', () => HttpResponse.json(mockMyTrips)),
   http.post('*/api/auth/logout', () => new HttpResponse(null, { status: 204 })),
   // 이름 입력: 이미 참여한 사람은 홈 예시의 앞 세 명.

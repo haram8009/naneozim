@@ -16,6 +16,10 @@ const route = useRoute()
 const router = useRouter()
 const toast = useToastStore()
 const handleError = useTripErrorHandler()
+const aiSettings = route.params.tripId
+  ? { name: 'my-ai-settings', params: { tripId: String(route.params.tripId) } }
+  : { name: 'ai-settings' }
+useReturnFocus(useTemplateRef<{ $el: HTMLElement }>('ai'), aiSettings)
 useReturnFocus(useTemplateRef<{ $el: HTMLElement }>('privacy'), { name: 'privacy' })
 useReturnFocus(useTemplateRef<{ $el: HTMLElement }>('withdraw'), { name: 'withdraw' })
 
@@ -57,6 +61,7 @@ async function logout() {
   <div>
     <PageHeader title="내 계정" center :back="back" />
     <main class="border-t border-line pb-6">
+      <MenuRow ref="ai" :to="aiSettings" chevron>AI 전송 설정</MenuRow>
       <MenuRow ref="privacy" :to="{ name: 'privacy' }" chevron>개인정보 처리방침</MenuRow>
       <MenuRow
         button
