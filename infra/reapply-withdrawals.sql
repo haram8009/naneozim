@@ -23,7 +23,7 @@ where assignee_member_id in (select member_id from gone);
 update member m
 set user_id = null, name = '탈퇴한 멤버', withdrawn_at = now() + g.ord * interval '1 microsecond',
     left_at = coalesce(m.left_at, now()),
-    confirmed_at = null, last_opened_at = null, initial_items_chosen_at = null
+    confirmed_at = null, confirmation_warning = null, last_opened_at = null, initial_items_chosen_at = null
 from gone g
 where m.id = g.member_id;
 

@@ -4,7 +4,7 @@ import { formatKg, LOCATION_LABELS } from './format'
 type Schemas = components['schemas']
 type Item = Schemas['ItemResponse']
 type ConfirmIssue = Schemas['ConfirmIssue']
-type Location = NonNullable<Item['location']>
+export type Location = NonNullable<Item['location']>
 
 /**
  * 짐 줄의 보조 글씨 자리에 대신 보이는 문제. 빨강은 막히거나 금지일 때, 주황은 확인할 때.
@@ -16,29 +16,83 @@ export interface ItemIssue {
   fixTo?: Location
 }
 
-const LOCATIONS = ['CABIN', 'CHECKED', 'ON_BODY'] as const
-const FIX_ORDER = ['CABIN', 'ON_BODY'] as const
+export const LOCATIONS = ['CABIN', 'CHECKED', 'ON_BODY'] as const
+export const FIX_ORDER = ['CABIN', 'ON_BODY'] as const
+
+/** 옮긴 뒤 무게를 셈할 가방 합계와 허용량 */
+export type Bags = Pick<Schemas['MyItemsResponse'], 'bag' | 'baggage'>
+
+/**
+ * 바로 옮겨도 되는 위치인지(log 12/23 "'기내로' 버튼의 조건"). 허용이나 조건부 허용이어야 하고,
+ * 기내는 옮긴 뒤 무게가 허용량 안이어야 한다. 무게나 허용량을 모르면 안 된다고 본다.
+ */
+export function canMoveTo(
+  location: (typeof FIX_ORDER)[number],
+  {
+    item,
+    carriage,
+  }: Pick<Schemas['MyItem'], 'carriage'> & {
+    item: Pick<Item, 'weightG' | 'quantity'>
+  },
+  bags: Bags | null,
+) {
+  const result = carriage?.[location].result
+  if (result !== 'ALLOWED' && result !== 'LIMITED') return false
+  if (location === 'ON_BODY') return true
+  const limitG = bags?.baggage?.cabinAllowanceG ?? null
+  if (!bags || item.weightG === null || limitG === null) return false
+  return bags.bag.cabinTotalG + item.weightG * item.quantity <= limitG
+}
+
+/** 금지 문구. 첫 번째 사유를 따른다(log 12/23 '내 짐 줄의 금지 문구'). */
+function forbiddenText({ reasons: [reason] }: Schemas['CarriageVerdict'], location: Location) {
+  if (reason?.code === 'PROHIBITED') return '비행기에 실을 수 없어요'
+  if (reason?.code === 'QUANTITY_EXCEEDED') {
+    const over = (reason.totalQuantity ?? 0) - (reason.maxQuantity ?? 0)
+    return `수량을 ${over}개 줄여 주세요`
+  }
+  return `${LOCATION_LABELS[location]}에 넣을 수 없어요`
+}
+
+/** 반입 규정 상세의 판정 한 줄. 정보를 넣으면 풀리는 확인 필요는 '추가 정보 필요'(Figma 1471:54605). */
+export function verdictText(verdict: Schemas['CarriageVerdict'], location: Location): string {
+  switch (verdict.result) {
+    case 'FORBIDDEN':
+      return forbiddenText(verdict, location)
+    case 'LIMITED':
+      return '조건이 있어요'
+    case 'NEEDS_REVIEW':
+      return verdict.reasons[0]?.code === 'CONDITION_REQUIRED' ? '추가 정보 필요' : '확인 필요'
+    default:
+      return '넣을 수 있어요'
+  }
+}
 
 /**
  * 짐 하나의 문제(log 12/13 '내 짐 줄의 문제 문구', '위치를 고르지 않은 위험 품목').
  * 확정을 막는 것을 먼저 보이고, 그다음 지금 위치의 반입 판정을 본다.
  * 막는 것은 서버가 준 `confirmBlockers`를 따른다(항공편 없음이면 위치를 고르지 않아도 막지 않는다).
+ * 금지 문구는 첫 번째 사유를 따른다(log 12/23 '내 짐 줄의 금지 문구').
  */
-export function itemIssue(entry: Schemas['MyItem'], blockers: ConfirmIssue[]): ItemIssue | null {
+export function itemIssue(
+  entry: Schemas['MyItem'],
+  blockers: ConfirmIssue[],
+  bags: Bags,
+): ItemIssue | null {
   const { item, carriage } = entry
   const blocked = (type: ConfirmIssue['type']) =>
     blockers.some((issue) => issue.type === type && issue.itemId === item.id)
   if (blocked('LOCATION_REQUIRED')) return { text: '어디에 넣을지 골라 주세요', tone: 'danger' }
   if (blocked('WEIGHT_MISSING')) return { text: '무게를 넣어 주세요', tone: 'danger' }
   if (!carriage || !item.location) return null
-  switch (carriage[item.location].result) {
+  const verdict = carriage[item.location]
+  switch (verdict.result) {
     case 'FORBIDDEN': {
-      if (LOCATIONS.every((location) => carriage[location].result === 'FORBIDDEN')) {
-        return { text: '비행기에 실을 수 없어요', tone: 'danger' }
-      }
-      const text = `${LOCATION_LABELS[item.location]}에 넣을 수 없어요`
-      // 바로 고칠 곳은 기내 → 몸에 지님 차례로 금지가 아닌 첫 위치(log 12/13). 없으면 버튼 없이.
-      const fixTo = FIX_ORDER.find((location) => carriage[location].result !== 'FORBIDDEN')
+      const text = forbiddenText(verdict, item.location)
+      const code = verdict.reasons[0]?.code
+      if (code === 'PROHIBITED' || code === 'QUANTITY_EXCEEDED') return { text, tone: 'danger' }
+      // 바로 고칠 곳은 기내 → 몸에 지님 차례로 옮겨도 되는 첫 위치. 없으면 버튼 없이.
+      const fixTo = FIX_ORDER.find((location) => canMoveTo(location, entry, bags))
       return fixTo ? { text, tone: 'danger', fixTo } : { text, tone: 'danger' }
     }
     case 'LIMITED':
@@ -130,15 +184,15 @@ export function confirmWarningRows(response: Schemas['MyItemsResponse']): Confir
     const entry = response.items.find(({ item }) => item.id === warning.itemId)
     if (!entry) return []
     // 줄 문구('위탁에 넣을 수 없어요')를 쓰되, 줄에서 판정이 안 나와도 서버가 준 경고는 빼지 않는다.
-    const reason = itemIssue(entry, [])?.text ?? WARNING_REASONS[warning.type]
+    const reason = itemIssue(entry, [], response)?.text ?? WARNING_REASONS[warning.type]
     if (!reason) return []
     return [{ key: `item-${entry.item.id}`, name: entry.item.name, reason }]
   })
 }
 
-/** 짐 추가·수정에서 고른 위치의 반입 안내. `rule`은 노란 상자와 기준일·출처 줄, `unknown`은 회색 한 줄. */
+/** 짐 추가·수정에서 고른 위치의 반입 안내. `rule`은 노란 상자와 기준일 줄, `unknown`은 회색 한 줄. */
 export type CarriageNotice =
-  | { kind: 'rule'; note: string; effectiveDate: string | null; sourceUrl: string | null }
+  | { kind: 'rule'; note: string; effectiveDate: string | null }
   | { kind: 'unknown' }
   /** 이름 확인으로 고른 품목이 이 위치에 금지일 때 위치 칸 바로 아래 빨간 한 줄(log 12/22, Figma 1314:8051) */
   | { kind: 'blocked'; text: string }
@@ -149,8 +203,8 @@ export type CarriageNotice =
  */
 export function carriageNotice(verdict: Schemas['CarriageVerdict'] | null): CarriageNotice | null {
   if (!verdict || verdict.result === 'ALLOWED' || verdict.result === 'NOT_REQUIRED') return null
-  const { note, effectiveDate, sourceUrl } = verdict
-  if (note) return { kind: 'rule', note, effectiveDate, sourceUrl }
+  const { note, effectiveDate } = verdict
+  if (note) return { kind: 'rule', note, effectiveDate }
   return verdict.result === 'NEEDS_REVIEW' ? { kind: 'unknown' } : null
 }
 

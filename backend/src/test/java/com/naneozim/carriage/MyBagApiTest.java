@@ -68,19 +68,19 @@ class MyBagApiTest {
   }
 
   @Test
-  @DisplayName("NT22 지금 위치의 판정이 금지·확인 필요인 짐은 경고다")
-  void 반입_판정이_경고가_된다() throws Exception {
+  @DisplayName("NT22 금지와 필수 조건 누락은 확정을 막는다")
+  void 금지와_조건_누락은_차단이다() throws Exception {
     baggage("{\"noFlight\":false,\"cabinAllowanceG\":7000,\"checkedAllowanceG\":15000}");
     long battery = item("보조배터리", 1, 200, "CHECKED");
     long shampoo = item("샴푸", 1, 300, "CABIN");
 
     myItems()
-        .andExpect(jsonPath("$.confirmBlockers").isEmpty())
+        .andExpect(jsonPath("$.confirmWarnings").isEmpty())
         .andExpect(
-            jsonPath("$.confirmWarnings[*].type")
-                .value(Matchers.contains("CARRIAGE_FORBIDDEN", "CARRIAGE_NEEDS_REVIEW")))
+            jsonPath("$.confirmBlockers[*].type")
+                .value(Matchers.contains("CARRIAGE_FORBIDDEN", "CARRIAGE_LIMITED")))
         .andExpect(
-            jsonPath("$.confirmWarnings[*].itemId")
+            jsonPath("$.confirmBlockers[*].itemId")
                 .value(Matchers.contains((int) battery, (int) shampoo)));
   }
 
