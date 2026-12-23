@@ -39,6 +39,9 @@ const {
   phase,
   result: analysis,
   off,
+  consent,
+  deciding,
+  decide,
   run,
   finishName,
   cancel,
@@ -52,14 +55,19 @@ const {
   choose,
   catalogItemId,
   verified,
+  matched,
   blockedLocations,
-} = useItemFormCarriage(tripId, form, { aiWeightG: () => analysis.value?.unitWeightG ?? null })
+} = useItemFormCarriage(tripId, form, {
+  aiWeightG: () => (analysis.value?.weightSource === 'AI' ? analysis.value.unitWeightG : null),
+})
 const itemForm = useTemplateRef('item-form')
 const weightMissing = computed(() => form.value.weightText.trim() === '')
 const analyzing = computed(() => phase.value === 'ANALYZING')
 const failed = computed(() => phase.value === 'FAILED' || phase.value === 'LIMITED')
 /** 전송을 거절해 자동 분석이 꺼져 있는지 */
-const declined = ref(false)
+const declined = computed(
+  () => phase.value === 'CONSENT_REQUIRED' && consent.value === false && !matched.value,
+)
 const submitLabel = computed(() =>
   failed.value ? '미확인으로 저장' : declined.value ? '직접 등록하기' : '추가',
 )
@@ -128,15 +136,19 @@ async function create() {
     >
       <template #name>
         <!-- 결과 문구가 처음 뜰 때도 낭독기가 읽도록 상태 자리는 늘 두고 안쪽만 바꾼다(CarriageNotice와 같다). -->
-        <div role="status" class="not-empty:mt-3">
+        <div role="status">
           <ItemAnalysisStatus
             v-model:open="checkingName"
-            v-model:declined="declined"
             :name="form.name"
             :phase="phase"
             :result="analysis"
             :name-check="nameCheck"
             :chosen="chosen"
+            :matched="matched"
+            :consent="consent"
+            :deciding="deciding"
+            :decide="decide"
+            :declined="declined"
             :off="off"
             :weight-missing="weightMissing"
             :verified="verified"

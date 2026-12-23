@@ -123,7 +123,7 @@ export function useItemFormCarriage(
   const estimatedG = ref<number | null>(null)
   const source = ref<'CATALOG' | 'AI' | 'SAVED'>('CATALOG')
   let savedWeight: { name: string; weightG: number | null } | null = null
-  const chosen = ref<CatalogCandidate | null>(null)
+  const chosen = ref<(CatalogCandidate & { unitWeightG?: number }) | null>(null)
   /** 이름 확인에서 고른 품목. 이름을 표준명으로 바꿔도 남아 저장 요청에 보낸다(log 12/22 N05). */
   const picked = ref<CatalogCandidate | null>(null)
   const catalogOff = ref(false)
@@ -140,6 +140,9 @@ export function useItemFormCarriage(
   function bestEstimate() {
     const catalogG = preview.value?.estimatedWeightG ?? null
     if (catalogG !== null) return { weightG: catalogG, from: 'CATALOG' } as const
+    // 고른 품목으로 미리보기를 다시 받는 동안에는 후보와 함께 온 그 품목의 무게를 쓴다. 앞 이름의 AI 무게는 쓰지 않는다.
+    if (chosen.value?.unitWeightG !== undefined)
+      return { weightG: chosen.value.unitWeightG, from: 'CATALOG' } as const
     const aiG = aiWeightG()
     if (aiG !== null) return { weightG: aiG, from: 'AI' } as const
     if (savedWeight && savedWeight.name === form.value.name.trim())
@@ -214,12 +217,19 @@ export function useItemFormCarriage(
    * 이름을 바꾸는 데 동의했으면 표준명으로 바꾸고, 아니면 원문을 두고 고른 품목으로 미리 본다.
    * null('잘 모르겠어요')이면 고른 품목을 잊는다.
    */
-  function choose(candidate: CatalogCandidate | null, rename: boolean) {
+  function choose(
+    candidate: (CatalogCandidate & { unitWeightG?: number }) | null,
+    rename: boolean,
+  ) {
     if (candidate) trackBeta({ name: 'match_chosen' })
     saved = null
     picked.value = candidate
     if (candidate && rename) form.value.name = candidate.name
-    else chosen.value = candidate
+    else {
+      const before = chosen.value
+      chosen.value = candidate
+      if (candidate || before) fill()
+    }
   }
   /**
    * 짐 수정이 불러온 짐의 이름과 품목을 넘긴다. 폼을 채운 뒤 부른다. 표준명이 이름과 같으면 고른 상태로 열 일이 없다.
@@ -233,9 +243,17 @@ export function useItemFormCarriage(
   const catalogItemId = computed(() => picked.value?.catalogItemId)
   // 사전에 없다고 판정받은 이름. 고른 품목을 잊어 미리보기를 다시 받는 동안에도 이름 확인을 그대로 둔다.
   const unmatchedName = ref<string | null>(null)
+  const checked = ref<{ name: string; matched: boolean } | null>(null)
   watch(preview, (next) => {
-    if (next && !chosen.value)
-      unmatchedName.value = !next.catalogMatched && next.carriage ? form.value.name.trim() : null
+    if (!next || chosen.value) return
+    const name = form.value.name.trim()
+    checked.value = { name, matched: next.catalogMatched }
+    unmatchedName.value = !next.catalogMatched && next.carriage ? name : null
+  })
+  /** 지금 이름이 사전에 있는지. 고른 품목이 있으면 true, 아직 모르면 null. 항공편이 없어도 안다. */
+  const matched = computed(() => {
+    if (chosen.value) return true
+    return checked.value?.name === form.value.name.trim() ? checked.value.matched : null
   })
   const nameCheck = computed<'unmatched' | 'chosen' | null>(() => {
     if (chosen.value) return 'chosen'
@@ -262,21 +280,22 @@ export function useItemFormCarriage(
     )
   })
   /**
-   * 세 위치의 판정에 더 확인할 것이 없는지. 확인 필요와 조건부 허용은 남은 확인이 있어 뺀다.
-   * 미확인을 반입 허용으로 보이지 않게 한다(정책 3-B). 항공편이 없으면 검사하지 않아 false다.
+   * 세 위치의 판정에 더 확인할 것이 없는지. 확인 필요와 조건부 허용은 남은 확인이 있어 빼고, 어디에도 넣을 수 없는
+   * 품목도 뺀다. 미확인과 금지를 반입 허용으로 보이지 않게 한다(정책 3-B). 항공편이 없으면 검사하지 않아 false다.
    */
   const verified = computed(() => {
     const carriage = preview.value?.carriage
+    if (!carriage) return false
+    const results = [carriage.CABIN, carriage.CHECKED, carriage.ON_BODY].map(({ result }) => result)
     return (
-      !!carriage &&
-      [carriage.CABIN, carriage.CHECKED, carriage.ON_BODY].every(
-        ({ result }) => result !== 'NEEDS_REVIEW' && result !== 'LIMITED',
-      )
+      results.every((result) => result !== 'NEEDS_REVIEW' && result !== 'LIMITED') &&
+      results.some((result) => result !== 'FORBIDDEN')
     )
   })
   return {
     blockedLocations,
     verified,
+    matched,
     loadWeight,
     weightBody,
     estimated,

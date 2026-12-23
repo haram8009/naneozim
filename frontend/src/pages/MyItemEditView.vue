@@ -52,6 +52,9 @@ const {
   phase,
   result: analysis,
   off,
+  consent,
+  deciding,
+  decide,
   run,
   finishName,
   cancel,
@@ -75,11 +78,12 @@ const {
   restore,
   catalogItemId,
   verified,
+  matched,
   blockedLocations,
 } = useItemFormCarriage(tripId, form, {
   excludeItemId: () => item.value?.id,
   fillEmpty: () => item.value?.weightEstimated === true,
-  aiWeightG: () => analysis.value?.unitWeightG ?? null,
+  aiWeightG: () => (analysis.value?.weightSource === 'AI' ? analysis.value.unitWeightG : null),
 })
 const itemForm = useTemplateRef('item-form')
 /** 저장하면 무게가 비는지. 직접 넣은 무게가 있던 짐은 칸을 비워도 서버가 그 무게를 둔다. */
@@ -90,7 +94,9 @@ const weightMissing = computed(
 )
 const analyzing = computed(() => phase.value === 'ANALYZING')
 const failed = computed(() => phase.value === 'FAILED' || phase.value === 'LIMITED')
-const declined = ref(false)
+const declined = computed(
+  () => phase.value === 'CONSENT_REQUIRED' && consent.value === false && !matched.value,
+)
 
 // 시트가 닫히면 포커스를 짐 삭제 버튼으로 돌려준다.
 watch(confirmingDelete, (open) => {
@@ -138,10 +144,13 @@ const changes = computed<Omit<UpdateItemRequest, 'version'>>(() => {
   const before = item.value
   if (!before) return {}
   const { name, quantity, location } = form.value
+  // 이름이나 품목을 바꾸면 서버가 예상 무게를 새로 정하거나 비운다. 숫자가 같아도 지금 무게를 함께 보낸다.
+  const replaced =
+    before.weightEstimated && (name.trim() !== before.name || catalogItemId.value !== undefined)
   return {
     ...(name.trim() !== before.name && { name: name.trim() }),
     ...(quantity !== before.quantity && { quantity }),
-    ...(weightBody.value.weightG !== before.weightG && weightBody.value),
+    ...((weightBody.value.weightG !== before.weightG || replaced) && weightBody.value),
     ...(location !== before.location && location !== null && { location }),
     ...(before.category === 'PERSONAL' &&
       visible.value !== (before.visible ?? false) && { visible: visible.value }),
@@ -238,15 +247,19 @@ const deleteBody = computed(() =>
     >
       <template #name>
         <!-- 결과 문구가 처음 뜰 때도 낭독기가 읽도록 상태 자리는 늘 두고 안쪽만 바꾼다(CarriageNotice와 같다). -->
-        <div role="status" class="not-empty:mt-3">
+        <div role="status">
           <ItemAnalysisStatus
             v-model:open="checkingName"
-            v-model:declined="declined"
             :name="form.name"
             :phase="phase"
             :result="analysis"
             :name-check="nameCheck"
             :chosen="chosen"
+            :matched="matched"
+            :consent="consent"
+            :deciding="deciding"
+            :decide="decide"
+            :declined="declined"
             :off="off"
             :weight-missing="weightMissing"
             :verified="verified"

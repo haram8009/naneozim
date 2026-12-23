@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope, nextTick, ref, type EffectScope } from 'vue'
 import { http, HttpResponse } from 'msw'
 import { ApiError } from '@/api/client'
@@ -10,6 +10,24 @@ type Request = components['schemas']['ItemAnalysesRequest']
 
 const handleError = vi.fn<(error: unknown) => void>()
 vi.mock('../useTripErrorHandler', () => ({ useTripErrorHandler: () => handleError }))
+
+/** 짐 이름 전송 선택을 정하고, 선택을 받은 횟수를 센다. */
+function preferences(textEnabled: boolean | null, extra: object = {}) {
+  const count = { value: 0 }
+  server.use(
+    http.get('*/api/me/ai-preferences', () => {
+      count.value += 1
+      return HttpResponse.json({
+        textEnabled,
+        photoAcknowledged: null,
+        noticeVersion: { text: 2, photo: 1 },
+        ...extra,
+      })
+    }),
+  )
+  return count
+}
+beforeEach(() => preferences(true))
 
 let scope: EffectScope | undefined
 afterEach(() => {
@@ -209,13 +227,25 @@ describe('useItemAnalysis', () => {
     expect(a.off.value).toBe(false)
   })
 
-  it.each([
-    [400, 'INVALID_INPUT'],
-    [500, 'INTERNAL_ERROR'],
-  ])('%i 오류는 토스트 없이 실패로 두어 다시 시도하게 한다', async (status, code) => {
+  it('EX-3-02 서버가 이름을 거부하면 실패로 두고 서버 문구로 고치라고 알린다', async () => {
     server.use(
       http.post('*/api/trips/:tripId/item-analyses', () =>
-        HttpResponse.json({ code, message: '오류' }, { status }),
+        HttpResponse.json(
+          { code: 'INVALID_INPUT', message: '입력값을 확인해 주세요.' },
+          { status: 400 },
+        ),
+      ),
+    )
+    const a = start('배터리')
+    a.finishName()
+    await vi.waitFor(() => expect(a.phase.value).toBe('FAILED'))
+    expect(handleError).toHaveBeenCalledOnce()
+  })
+
+  it('서버 오류는 토스트 없이 실패로 두어 다시 시도하게 한다', async () => {
+    server.use(
+      http.post('*/api/trips/:tripId/item-analyses', () =>
+        HttpResponse.json({ code: 'INTERNAL_ERROR', message: '오류' }, { status: 500 }),
       ),
     )
     const a = start('배터리')
@@ -252,6 +282,73 @@ describe('useItemAnalysis', () => {
     a.finishName()
     await vi.waitFor(() => expect(handleError).toHaveBeenCalledOnce())
     expect(handleError.mock.calls[0]![0]).toBeInstanceOf(ApiError)
+  })
+
+  it.each([[null], [false]])(
+    '전송을 허용하지 않은 계정(%s)이면 분석을 부르지 않는다',
+    async (textEnabled) => {
+      const loads = preferences(textEnabled)
+      const { sent } = hold()
+      const a = start('배터리')
+      a.finishName()
+      await vi.waitFor(() => expect(a.phase.value).toBe('CONSENT_REQUIRED'))
+      expect(a.consent.value).toBe(textEnabled)
+      a.name.value = '드론'
+      a.finishName()
+      await vi.waitFor(() => expect(a.phase.value).toBe('CONSENT_REQUIRED'))
+      expect(sent).toEqual([])
+      expect(loads.value).toBe(1)
+    },
+  )
+
+  it('선택을 불러오는 사이 이름을 고쳐도 선택은 한 번만 받고 마지막 이름만 보낸다', async () => {
+    const loads = preferences(true)
+    const { sent } = hold()
+    const a = start('배터리')
+    a.finishName()
+    a.name.value = '드론'
+    a.finishName()
+    await vi.waitFor(() => expect(sent).toHaveLength(1))
+    await settle()
+    expect(sent.map(({ rows }) => rows[0]!.name)).toEqual(['드론'])
+    expect(loads.value).toBe(1)
+  })
+
+  it('선택을 불러오지 못하면 분석을 부르지 않고 실패로 두며, 다시 누르면 다시 받는다', async () => {
+    server.use(
+      http.get('*/api/me/ai-preferences', () =>
+        HttpResponse.json({ code: 'INTERNAL_ERROR', message: '오류' }, { status: 500 }),
+      ),
+    )
+    const { sent } = hold()
+    const a = start('배터리')
+    a.finishName()
+    await vi.waitFor(() => expect(a.phase.value).toBe('FAILED'))
+    expect(sent).toEqual([])
+    preferences(true)
+    void a.run()
+    await vi.waitFor(() => expect(sent).toHaveLength(1))
+  })
+
+  it('다른 기기에서 허용을 거뒀으면 선택을 다시 받는다', async () => {
+    const { answers } = hold()
+    const a = start('배터리')
+    a.finishName()
+    await vi.waitFor(() => expect(answers).toHaveLength(1))
+    preferences(false)
+    answers[0]!({ status: 'CONSENT_REQUIRED' })
+    await vi.waitFor(() => expect(a.phase.value).toBe('CONSENT_REQUIRED'))
+    expect(a.consent.value).toBe(false)
+  })
+
+  it('서버가 전송을 꺼 두었으면(#545) 동의를 묻지 않고 꺼짐으로 둔다', async () => {
+    preferences(null, { available: { text: false, photo: false } })
+    const { sent } = hold()
+    const a = start('배터리')
+    a.finishName()
+    await vi.waitFor(() => expect(a.phase.value).toBe('OFF'))
+    expect(a.off.value).toBe(true)
+    expect(sent).toEqual([])
   })
 
   it('화면을 떠나면 늦은 응답과 오류를 버린다', async () => {

@@ -134,7 +134,7 @@ defineExpose({ focusWeight: () => weightField.value?.querySelector('input')?.foc
     <div class="flex flex-col">
       <ChipGroup v-model="form.location" legend="어디에 넣나요?">
         <Chip v-for="location in locations" :key="location.value" :value="location.value">
-          <span v-if="props.blockedLocations?.includes(location.value)" class="opacity-60"
+          <span v-if="props.blockedLocations?.includes(location.value)" class="opacity-80"
             >{{ location.label }}<span class="sr-only"> (넣을 수 없음)</span></span
           >
           <template v-else>{{ location.label }}</template>

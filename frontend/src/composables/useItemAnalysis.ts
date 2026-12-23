@@ -1,6 +1,7 @@
-import { onScopeDispose, ref, watch, type Ref } from 'vue'
+import { computed, onScopeDispose, ref, watch, type Ref } from 'vue'
 import { ApiError, api, call } from '@/api/client'
 import type { components } from '@/api/schema'
+import { useAiPreferences } from './useAiPreferences'
 import { useTripErrorHandler } from './useTripErrorHandler'
 
 export type ItemAnalysis = components['schemas']['ItemAnalysis']
@@ -16,8 +17,10 @@ const ROW_ID = 'item'
  * - 이름이나 방이 바뀌거나 취소하면 `version`을 올려, 그 전에 보낸 요청의 응답을 모두 버린다. A→B→A도 앞 A의 응답을 쓰지 않는다.
  * - 같은 이름은 분석 중이든 끝났든(취소·실패 포함) 저절로 다시 묻지 않는다. 다시 묻는 것은 사용자가 누를 때(`run`)만이다.
  * - 짐 수정에서 저장된 이름(`savedName`) 그대로면 저절로 묻지 않는다.
+ * - 짐 이름 전송을 지금 안내로 허용한 계정만 묻는다. 고르지 않았거나(`consent` null) 거절했으면(false) 보내지 않고
+ *   `CONSENT_REQUIRED`로 둔다. 선택은 한 번 받아 두고, 서버가 허용이 풀렸다고 알리면 다시 받는다. 받지 못하면 `FAILED`다.
  * AI를 쓰지 못해도 서버는 200과 상태를 준다. 그 밖의 오류는 `FAILED`로 두고, 로그인 끊김과 멤버가 아닌
- * 여행방만 여행방 화면 규칙대로 처리한다. 외부 전송을 허용했는지는 서버가 보고 `CONSENT_REQUIRED`로 알린다.
+ * 여행방은 여행방 화면 규칙대로, 이름을 거부하면(400) 서버 문구를 토스트로 알린다.
  * 결과의 무게는 여기서 칸에 채우지 않는다. 무게 칸은 useItemFormCarriage만 다룬다.
  */
 export function useItemAnalysis(
@@ -30,6 +33,20 @@ export function useItemAnalysis(
   /** 서버가 분석을 꺼 두었는지. 이름을 고쳐도 기억하고 다른 방으로 가면 잊는다. */
   const off = ref(false)
   const handleError = useTripErrorHandler()
+  const { preferences, saving, load, choose } = useAiPreferences()
+  /** 짐 이름 전송 선택. 아직 받지 않았으면 undefined, 고르지 않았으면 null. */
+  const consent = computed(() => preferences.value?.textEnabled)
+  // 이름을 고쳐 다시 물어도 선택은 한 번만 받는다. 뒤의 요청은 앞 응답을 함께 기다린다.
+  let loading: Promise<boolean> | null = null
+  function loadConsent() {
+    loading ??= load().finally(() => (loading = null))
+    return loading
+  }
+  /** 서버가 짐 이름 전송을 꺼 두었는지. `available`은 #545가 더하는 필드라, 없으면 분석 응답의 `OFF`로만 안다. */
+  function sendingOff() {
+    const { available } = preferences.value as { available?: { text: boolean } }
+    return available?.text === false
+  }
   let version = 0
 
   function reset(next: AnalysisPhase) {
@@ -52,7 +69,22 @@ export function useItemAnalysis(
     if (phase.value === 'ANALYZING' || trimmed.length < 1 || trimmed.length > 20) return
     reset('ANALYZING')
     const request = version
+    const stale = () => request !== version
     try {
+      if (!preferences.value && !(await loadConsent())) {
+        if (!stale()) phase.value = 'FAILED'
+        return
+      }
+      if (stale()) return
+      if (sendingOff()) {
+        off.value = true
+        phase.value = 'OFF'
+        return
+      }
+      if (consent.value !== true) {
+        phase.value = 'CONSENT_REQUIRED'
+        return
+      }
       const { rows } = await call(
         api.POST('/trips/{tripId}/item-analyses', {
           params: { path: { tripId: tripId.value } },
@@ -68,17 +100,22 @@ export function useItemAnalysis(
           },
         }),
       )
-      if (request !== version) return
+      if (stale()) return
       const row = rows.find(({ clientRowId }) => clientRowId === ROW_ID)
+      if (row?.status === 'CONSENT_REQUIRED') {
+        await loadConsent()
+        if (stale()) return
+      }
       result.value = row ?? null
       phase.value = row?.status ?? 'FAILED'
       if (row) off.value = row.status === 'OFF'
     } catch (error) {
-      if (request !== version) return
+      if (stale()) return
       phase.value = 'FAILED'
       if (
         !(error instanceof ApiError) ||
         error.code === 'UNAUTHENTICATED' ||
+        error.code === 'INVALID_INPUT' ||
         error.code === 'TRIP_NOT_FOUND'
       )
         handleError(error)
@@ -95,5 +132,10 @@ export function useItemAnalysis(
     if (phase.value === 'ANALYZING') reset('CANCELLED')
   }
 
-  return { phase, result, off, run, finishName, cancel }
+  /** 전송을 허용하거나 거절해 계정에 저장한다. 저장했는지를 돌려준다. 이미 그 선택이면 보내지 않는다. */
+  async function decide(enabled: boolean) {
+    return consent.value === enabled || (await choose('TEXT', enabled))
+  }
+
+  return { phase, result, off, consent, deciding: saving, decide, run, finishName, cancel }
 }

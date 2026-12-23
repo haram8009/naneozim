@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia } from 'pinia'
 import { createMemoryHistory } from 'vue-router'
@@ -8,11 +8,15 @@ import type { components } from '@/api/schema'
 import { mockCarriagePreview, mockItemAnalysis, mockMyItems } from '@/mocks/handlers'
 import { server } from '@/mocks/server'
 import { createAppRouter } from '@/router'
+import { goToLogin } from '@/router/goToLogin'
 import { setStepper } from '@/__tests__/stepper'
 
 type Schemas = components['schemas']
+vi.mock('@/router/goToLogin', () => ({ goToLogin: vi.fn<(path: string) => void>() }))
 type Row = Schemas['ItemAnalysis']
 
+// 전송은 허용해 둔다. 안내는 아래 '전송 안내' 묶음에서 선택을 바꿔 본다.
+beforeEach(() => void preferences(true))
 let wrapper: VueWrapper | undefined
 afterEach(() => wrapper?.unmount())
 
@@ -251,6 +255,72 @@ describe('짐 추가 · 이름 자동 분석', () => {
     expect(bodies[0]).not.toHaveProperty('weightG')
   })
 
+  it('후보를 고르고 바로 추가해도 앞 이름의 AI 무게를 보내지 않는다', async () => {
+    always({})
+    const bodies = capturePost()
+    const w = await open()
+    await enterName(w, '배터리')
+    await vi.waitFor(() => expect(weight(w).element.value).toBe('180'))
+    await vi.waitFor(() => expect(button(w, '비슷한 품목 찾기')).toBeDefined())
+    await press(w, '비슷한 품목 찾기')
+    await press(w, '이 품목으로 확인')
+    expect(weight(w).element.value).toBe('200')
+    await press(w, '추가')
+    expect(bodies).toEqual([
+      { category: 'PERSONAL', name: '배터리', quantity: 1, catalogItemId: 2301 },
+    ])
+  })
+
+  it('사전 무게를 미리보기보다 먼저 받아도 AI 무게로 보내지 않는다', async () => {
+    server.use(
+      http.get('*/api/trips/:tripId/me/carriage-preview', () =>
+        HttpResponse.json({ code: 'INTERNAL_ERROR', message: '오류' }, { status: 500 }),
+      ),
+    )
+    const names = always({})
+    const bodies = capturePost()
+    const w = await open()
+    await enterName(w, '카메라')
+    await vi.waitFor(() => expect(names).toHaveLength(1))
+    await vi.waitFor(() => expect(disabled(w, '추가')).toBeUndefined())
+    await press(w, '추가')
+    expect(bodies).toEqual([{ category: 'PERSONAL', name: '카메라', quantity: 1 }])
+  })
+
+  it('이름 칸에 있다가 찾기를 눌러도 칸을 떠나며 사라지지 않고, 분석한 뒤 후보를 연다', async () => {
+    const names = always({})
+    const w = await open()
+    await nameField(w).setValue('배터리')
+    nameField(w).element.focus()
+    await vi.waitFor(() => expect(button(w, '비슷한 품목 찾기')).toBeDefined())
+    // 누르기 시작할 때 포커스를 옮기지 않아야 이름 칸의 blur가 이 버튼을 먼저 지우지 않는다.
+    const moved = button(w, '비슷한 품목 찾기')!.element.dispatchEvent(
+      new MouseEvent('mousedown', { bubbles: true, cancelable: true }),
+    )
+    expect(moved).toBe(false)
+    await press(w, '비슷한 품목 찾기')
+    await vi.waitFor(() => expect(dialog(w).exists()).toBe(true))
+    expect(names).toHaveLength(1)
+  })
+
+  it('모든 위치에 넣을 수 없는 품목은 확인 완료로 보이지 않는다', async () => {
+    const all = mockCarriagePreview('보조배터리').carriage!.CHECKED
+    server.use(
+      http.get('*/api/trips/:tripId/me/carriage-preview', () =>
+        HttpResponse.json({
+          ...mockCarriagePreview('카메라'),
+          carriage: { CABIN: all, CHECKED: all, ON_BODY: all },
+        } satisfies Schemas['CarriagePreviewResponse']),
+      ),
+    )
+    always({})
+    const w = await open()
+    await enterName(w, '카메라')
+    await vi.waitFor(() => expect(weight(w).element.value).toBe('500'))
+    await vi.waitFor(() => expect(disabled(w, '추가')).toBeUndefined())
+    expect(w.text()).not.toContain('반입 조건 확인 완료')
+  })
+
   it('NT105 이름에 숫자가 있으면 원문을 그대로 보내고 이름 바꾸기를 묻지 않는다', async () => {
     const names = always({})
     const w = await open()
@@ -363,14 +433,13 @@ describe('짐 추가 · 이름 자동 분석', () => {
 })
 
 describe('짐 추가 · 자동 분석의 전송 안내', () => {
-  const NEEDS = { ...NOTHING, status: 'CONSENT_REQUIRED' } satisfies Partial<Row>
   const TITLE = '물품명을 자동으로 분석할까요?'
   const noticeShown = (w: VueWrapper) =>
     vi.waitFor(() => expect(dialog(w).find('h2').text()).toBe(TITLE))
 
   it('고르지 않은 계정이면 사전에 없을 때 안내하고, 허용하면 저장한 뒤 다시 분석한다', async () => {
     const choices = preferences(null)
-    const names = always(NEEDS)
+    const names = always({})
     const w = await open()
     await enterName(w, '배터리')
     await noticeShown(w)
@@ -379,17 +448,17 @@ describe('짐 추가 · 자동 분석의 전송 안내', () => {
         .findAll('dl > div')
         .map((r) => r.text()),
     ).toEqual(['보내는 정보입력한 물품명', '받는 곳OpenAI'])
-    expect(names).toHaveLength(1)
-    always({})
+    expect(names).toEqual([])
     await press(w, '허용하기')
     await vi.waitFor(() => expect(weight(w).element.value).toBe('180'))
+    expect(names).toEqual(['배터리'])
     expect(choices).toEqual([{ channel: 'TEXT', enabled: true, noticeVersion: 4 }])
     expect(dialog(w).exists()).toBe(false)
   })
 
   it('허용하지 않으면 거절을 저장하고 자동 분석 꺼짐을 보이며 직접 등록할 수 있다', async () => {
     const choices = preferences(null)
-    always(NEEDS)
+    always({})
     const bodies = capturePost()
     const w = await open()
     await enterName(w, '배터리')
@@ -404,7 +473,7 @@ describe('짐 추가 · 자동 분석의 전송 안내', () => {
 
   it('이미 거절한 계정에는 저절로 안내하지 않고, 찾기를 직접 누르면 다시 안내한다', async () => {
     const choices = preferences(false)
-    always(NEEDS)
+    always({})
     const w = await open()
     await enterName(w, '배터리')
     await shown(w, '자동 분석 꺼짐')
@@ -417,25 +486,77 @@ describe('짐 추가 · 자동 분석의 전송 안내', () => {
     expect(choices).toEqual([])
   })
 
+  it('찾기를 눌러 연 안내에서 허용하면 분석한 뒤 후보를 바로 연다', async () => {
+    preferences(false)
+    always({})
+    const w = await open()
+    await enterName(w, '배터리')
+    await vi.waitFor(() => expect(button(w, '비슷한 품목 찾기')).toBeDefined())
+    await press(w, '비슷한 품목 찾기')
+    await noticeShown(w)
+    await press(w, '허용하기')
+    await vi.waitFor(() => expect(dialog(w).find('h2').text()).toBe('어떤 배터리인가요?'))
+  })
+
+  it('선택을 불러오지 못하면 이름을 보내지 않고 실패로 알린다. 다시 시도하면 안내한다', async () => {
+    const names = always({})
+    server.use(
+      http.get('*/api/me/ai-preferences', () =>
+        HttpResponse.json({ code: 'INTERNAL_ERROR', message: '오류' }, { status: 500 }),
+      ),
+    )
+    const w = await open()
+    await enterName(w, '배터리')
+    await shown(w, '분석하지 못했어요')
+    expect(disabled(w, '미확인으로 저장')).toBeUndefined()
+    preferences(null)
+    await press(w, '다시 시도')
+    await noticeShown(w)
+    expect(names).toEqual([])
+  })
+
+  it('저절로 뜬 안내를 닫으면 쓰던 칸으로 포커스를 돌려준다', async () => {
+    preferences(null)
+    const w = await open()
+    await enterName(w, '배터리')
+    weight(w).element.focus()
+    await noticeShown(w)
+    await dialog(w).trigger('keydown', { key: 'Escape' })
+    await flushPromises()
+    expect(document.activeElement).toBe(weight(w).element)
+  })
+
+  it('사전에 있는 이름은 고르지 않은 계정에도 묻지 않고 확인 완료를 보인다', async () => {
+    preferences(null)
+    const names = always({})
+    const w = await open()
+    await enterName(w, '카메라')
+    await shown(w, '반입 조건 확인 완료')
+    expect(dialog(w).exists()).toBe(false)
+    expect(names).toEqual([])
+    expect(disabled(w, '추가')).toBeUndefined()
+  })
+
   it('고르지 않고 닫으면 저장하지 않고, 다음 이름에서 저절로 다시 묻지 않는다', async () => {
     const choices = preferences(null)
-    const names = always(NEEDS)
+    const names = always({})
     const w = await open()
     await enterName(w, '배터리')
     await noticeShown(w)
     await dialog(w).trigger('keydown', { key: 'Escape' })
     expect(dialog(w).exists()).toBe(false)
     await enterName(w, '드론')
-    await vi.waitFor(() => expect(names).toHaveLength(2))
+    await vi.waitFor(() => expect(button(w, '비슷한 품목 찾기')).toBeDefined())
     await new Promise((r) => setTimeout(r, 30))
     expect(dialog(w).exists()).toBe(false)
     expect(choices).toEqual([])
+    expect(names).toEqual([])
     expect(disabled(w, '추가')).toBeUndefined()
   })
 
   it('허용을 저장하지 못하면 안내를 남기고 다시 분석하지 않는다', async () => {
     preferences(null)
-    const names = always(NEEDS)
+    const names = always({})
     server.use(http.patch('*/api/me/ai-preferences', () => HttpResponse.error()))
     const w = await open()
     await enterName(w, '배터리')
@@ -443,18 +564,7 @@ describe('짐 추가 · 자동 분석의 전송 안내', () => {
     await press(w, '허용하기')
     await shown(w, '잠시 후 다시 시도해 주세요.')
     expect(dialog(w).find('h2').text()).toBe(TITLE)
-    expect(names).toHaveLength(1)
-  })
-
-  it('선택을 불러오지 못해도 안내 없이 직접 등록할 수 있다', async () => {
-    const names = always(NEEDS)
-    server.use(http.get('*/api/me/ai-preferences', () => HttpResponse.error()))
-    const w = await open()
-    await enterName(w, '배터리')
-    await vi.waitFor(() => expect(names).toHaveLength(1))
-    await shown(w, '이름만으로는 반입 규칙을 확인할 수 없어요.')
-    expect(dialog(w).exists()).toBe(false)
-    expect(disabled(w, '추가')).toBeUndefined()
+    expect(names).toEqual([])
   })
 
   it('선택을 불러오는 사이 이름을 고치면 안내하지 않는다', async () => {
@@ -469,7 +579,7 @@ describe('짐 추가 · 자동 분석의 전송 안내', () => {
         })
       }),
     )
-    always(NEEDS)
+    always({})
     const w = await open()
     await enterName(w, '배터리')
     await vi.waitFor(() => expect(answer).toBeDefined())
@@ -491,15 +601,40 @@ describe('짐 추가 · 자동 분석의 전송 안내', () => {
         })
       }),
     )
-    const names = always(NEEDS)
     const w = await open()
     await enterName(w, '배터리')
     await vi.waitFor(() => expect(answer).toBeDefined())
     await enterName(w, '배터리팩')
-    await vi.waitFor(() => expect(names).toHaveLength(2))
     await new Promise((r) => setTimeout(r, 30))
     answer!()
     await noticeShown(w)
+  })
+})
+
+describe('짐 추가 · 자동 분석의 여행방 오류', () => {
+  function analysisFails(status: number, code: Schemas['ErrorCode'], message: string) {
+    server.use(
+      http.post('*/api/trips/:tripId/item-analyses', () =>
+        HttpResponse.json({ code, message }, { status }),
+      ),
+    )
+  }
+
+  it('로그인이 끊겼으면 이 화면으로 돌아오게 로그인으로 보낸다', async () => {
+    analysisFails(401, 'UNAUTHENTICATED', '로그인이 필요해요.')
+    const w = await open()
+    await enterName(w, '배터리')
+    await vi.waitFor(() =>
+      expect(goToLogin).toHaveBeenCalledWith('/trips/tokyoTrip_42/my-items/new'),
+    )
+  })
+
+  it('NT08 멤버가 아닌 여행방이면 토스트를 띄우고 내 여행으로 보낸다', async () => {
+    analysisFails(404, 'TRIP_NOT_FOUND', '여행방을 찾을 수 없어요.')
+    const w = await open()
+    await enterName(w, '배터리')
+    await vi.waitFor(() => expect(w.vm.$route.name).toBe('trips'))
+    expect(w.text()).toContain('여행방을 찾을 수 없어요.')
   })
 })
 
@@ -538,6 +673,41 @@ describe('짐 수정 · 이름 자동 분석', () => {
     await vi.waitFor(() => expect(weight(w).element.value).toBe('180'))
     await press(w, '저장')
     expect(bodies).toEqual([{ version: 0, name: '배터리', weightG: 180, weightEstimated: true }])
+  })
+
+  it('AI 무게가 저장돼 있던 예상 무게와 같아도 이름을 바꿨으면 함께 보낸다', async () => {
+    const response = mockMyItems()
+    Object.assign(response.items[5]!.item, { weightG: 180, weightEstimated: true })
+    always({})
+    const bodies: Schemas['UpdateItemRequest'][] = []
+    server.use(
+      http.get('*/api/trips/:tripId/me/items', () => HttpResponse.json(response)),
+      http.patch('*/api/trips/:tripId/items/:itemId', async ({ request }) => {
+        bodies.push((await request.json()) as Schemas['UpdateItemRequest'])
+        return HttpResponse.json(response.items[5]!.item)
+      }),
+    )
+    const w = await open(PATH)
+    await enterName(w, '배터리')
+    await vi.waitFor(() => expect(weight(w).element.value).toBe('180'))
+    await press(w, '저장')
+    expect(bodies).toEqual([{ version: 0, name: '배터리', weightG: 180, weightEstimated: true }])
+  })
+
+  it('[바꾸기]로 다시 찾아 후보가 없으면 알리고, 그대로 두면 고른 품목을 남긴다', async () => {
+    const response = mockMyItems()
+    Object.assign(response.items[5]!.item, {
+      name: '배터리',
+      catalogItem: { catalogItemId: 2301, name: '보조배터리' },
+    })
+    server.use(http.get('*/api/trips/:tripId/me/items', () => HttpResponse.json(response)))
+    always({ ...NOTHING, status: 'NONE' })
+    const w = await open(PATH)
+    await shown(w, '보조배터리로 확인했어요')
+    await press(w, '바꾸기')
+    await shown(w, '비슷한 품목을 찾지 못했어요.')
+    await press(w, '그대로 두기')
+    expect(w.text()).toContain('보조배터리로 확인했어요')
   })
 
   it('실패하면 미확인으로 저장한다', async () => {
