@@ -69,6 +69,10 @@ curl -s -b jar -c jar -H "X-XSRF-TOKEN: $XSRF" -H 'Content-Type: application/jso
 
 다른 사람으로 로그인하려면 다른 쿠키 파일과 다른 코드(예: `code=1002`)를 쓴다.
 
+## 운영 SQL
+
+`ops/`에는 개인정보 삭제 요청을 처리할 때 운영자가 psql로 돌리는 스크립트가 있다. 순서와 쓰는 법은 [처리 안내](../docs/plan/privacy-beta.md#삭제-요청-처리-순서)와 각 파일의 머리말에 있고, `ErasureScriptsTest`가 같은 방식으로 돌려 확인한다.
+
 ## 코드를 쓸 때
 
 규칙은 [`CLAUDE.md`](CLAUDE.md)에 모아 두었다. 사람과 에이전트가 같이 따른다. 원본은 [협업 컨벤션](../docs/plan/conventions.md), [API 설계](../docs/plan/api.md), [데이터 모델](../docs/plan/data-model.md), [ADR](../docs/decisions/adr/).
