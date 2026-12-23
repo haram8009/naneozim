@@ -8,6 +8,7 @@ import { Sheet, SheetTitle } from '@/components/molecules/sheet'
 import type { useAiPreferences } from '@/composables/useAiPreferences'
 import { useTripErrorHandler } from '@/composables/useTripErrorHandler'
 import { LOCATION_LABELS } from '@/utils/format'
+import DailyLimitSheet from '../daily-limit-sheet/DailyLimitSheet.vue'
 import RecommendationSheet from '../recommendation-sheet/RecommendationSheet.vue'
 import { finding, labels, useScan } from './useScan'
 import { draft, reviewRows, targetKey } from './photo'
@@ -18,7 +19,7 @@ const props = defineProps<{
   items: components['schemas']['ItemResponse'][]
   ai: ReturnType<typeof useAiPreferences>
 }>()
-const emit = defineEmits<{ close: []; applied: [] }>()
+const emit = defineEmits<{ close: []; applied: []; manual: [] }>()
 const title = useTemplateRef<InstanceType<typeof SheetTitle>>('title')
 onMounted(() => title.value?.$el.focus())
 const camera = useTemplateRef('camera')
@@ -35,6 +36,10 @@ const { signal, preview, busy, error, clear, pick, select, getPhoto } = usePhoto
 function cancelPick() {
   if (!rows.value && !preview.value) emit('close')
 }
+/** 하루 횟수를 다 썼다. 자정까지 같은 사진도 보낼 수 없어 사진 시트 대신 한도 시트를 보인다. */
+const limit = ref(false)
+/** 월 한도에 닿았거나 기능이 꺼졌다. 다시 눌러도 같으니 분석 버튼을 숨긴다. */
+const stopped = ref(false)
 const analysisId = ref('')
 const { plan, batch, additions, failed, counts, cleared, phase, begin, submit, recommendations } =
   useScan(
@@ -59,6 +64,9 @@ function restart() {
     void decide(suggestions.value.map(({ itemId }) => ({ itemId, action: 'DISMISS' })))
   rows.value = null
   phase.value = 'review'
+}
+async function allow() {
+  if (await props.ai.choose('PHOTO', true)) error.value = ''
 }
 async function analyze() {
   const photo = getPhoto()
@@ -89,7 +97,16 @@ async function analyze() {
       }),
     )
     if (signal.aborted) return
-    if (result.unavailableReason || (!result.analysisId && result.rows.length))
+    const reason = result.unavailableReason
+    if (reason === 'DAILY_LIMIT') limit.value = true
+    else if (reason === 'BUDGET' || reason === 'DISABLED') {
+      stopped.value = true
+      error.value = '지금은 사진 확인을 쓸 수 없어요. 내 짐에서 직접 추가해 주세요.'
+    } else if (reason === 'DECLINED') {
+      // 그사이 다른 기기에서 거절했다. 새 선택을 받아 [사진 보내기 허용]으로 다시 묻는다.
+      await props.ai.load()
+      error.value = '사진 전송이 꺼져 있어요.'
+    } else if (reason || (!result.analysisId && result.rows.length))
       error.value = '지금은 사진을 분석할 수 없어요. 잠시 후 다시 시도해 주세요.'
     else if (!result.rows.length)
       error.value = '짐을 찾지 못했어요. 다시 찍거나 내 짐에서 직접 추가해 주세요.'
@@ -116,6 +133,12 @@ async function analyze() {
     :busy="suggesting"
     @vue:mounted="shown"
     @decide="decide"
+  />
+  <DailyLimitSheet
+    v-else-if="limit"
+    channel="PHOTO"
+    @close="emit('close')"
+    @manual="emit('manual')"
   />
   <Sheet v-else @close="phase !== 'pending' && emit('close')">
     <SheetTitle ref="title" tabindex="-1">{{
@@ -335,14 +358,10 @@ async function analyze() {
           />
           <p>사진 한 장만 AI에 보내요. 분석 후 삭제해요. 얼굴과 개인정보는 가려 주세요.</p>
           <p v-if="!allowed">허용하면 AI 전송 설정이 켜져요. 보낼 때마다 다시 확인해요.</p>
-          <Button
-            v-if="!allowed"
-            class="shrink-0"
-            :disabled="ai.saving.value"
-            @click="ai.choose('PHOTO', true)"
+          <Button v-if="!allowed" class="shrink-0" :disabled="ai.saving.value" @click="allow"
             >사진 보내기 허용</Button
           >
-          <Button v-else class="shrink-0" @click="analyze">{{
+          <Button v-else-if="!stopped" class="shrink-0" @click="analyze">{{
             error ? '다시 시도' : '이 사진 분석하기'
           }}</Button>
         </template>
