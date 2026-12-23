@@ -525,7 +525,7 @@ describe('짐 추가 · 자동 분석의 전송 안내', () => {
       dialog(w)
         .findAll('dl > div')
         .map((r) => r.text()),
-    ).toEqual(['보내는 정보입력한 물품명', '받는 곳OpenAI'])
+    ).toEqual(['보내는 정보입력한 물품명', '받는 곳SSAFY GMS를 거쳐 OpenAI'])
     expect(names).toEqual([])
     await press(w, '허용하기')
     await vi.waitFor(() => expect(weight(w).element.value).toBe('180'))

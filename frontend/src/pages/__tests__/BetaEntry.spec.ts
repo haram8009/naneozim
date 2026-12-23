@@ -173,13 +173,22 @@ describe('NT53 개인정보 처리방침', () => {
     expect(w.text()).toContain('요청받은 날부터 10일 안에 결과를 알려 드려요')
   })
 
-  it('지금 맡기는 업체와 연락처만 적고, AI로 보내는 정보가 없다고 알린다', async () => {
+  it('AI 중계 업체와 처리 업체, 전송 항목과 거부 방법을 알린다', async () => {
     loggedOut()
     const { w } = await open('/privacy')
     const outside = w.findAll('section').find((s) => s.find('h2').text().startsWith('4.'))!
-    expect(outside.findAll('h3').map((h) => h.text())).toEqual(['Oracle Cloud'])
-    expect(w.text()).not.toMatch(/GMS|OpenAI/)
-    expect(w.text()).toContain('지금은 AI로 보내는 정보가 없어요')
+    expect(outside.findAll('h3').map((h) => h.text())).toEqual([
+      'Oracle Cloud',
+      'SSAFY GMS와 OpenAI',
+    ])
+    expect(outside.text()).toContain('최대 30일')
+    expect(w.text()).not.toContain('지금은 AI로 보내는 정보가 없어요')
+    const ai = w.findAll('section').find((s) => s.find('h2').text().startsWith('5.'))!
+    expect(ai.text()).toContain('여행지, 국내선·국제선 여부, 출발 월')
+    expect(ai.text()).toContain('내 계정 → AI 전송 설정')
+    expect(ai.text()).toContain('매번 전송을 확인한 사진 한 장')
+    expect(ai.text()).toContain('사진을 파일로 보관하지 않아요')
+    expect(w.text()).toContain('2026년 12월 23일에 AI 기능을 켰어요')
     expect(link(w, '문의 양식').attributes('href')).toBe(
       'https://www.oracle.com/kr/legal/data-privacy-inquiry-form/',
     )
