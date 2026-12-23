@@ -105,6 +105,7 @@ describe('참여 직후 개인 짐 시트', () => {
     await vi.waitFor(() => expect(w.text()).toContain('자주 챙기는 짐 2개'))
     await button(w, '확인하기')!.trigger('click')
     expect(sheet(w).text()).toContain('2개 · 0.3 kg · 기내')
+    expect(sheet(w).text()).toContain('고르지 않은 짐은 이번 여행에서 다시 추천하지 않아요.')
     await box(w, '상의').setValue(true)
     await button(w, '선택한 짐 저장')!.trigger('click')
     await vi.waitFor(() =>

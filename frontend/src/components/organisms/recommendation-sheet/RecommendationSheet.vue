@@ -67,7 +67,7 @@ function submit(action: Rows[number]['action']) {
         </div>
       </div>
       <p v-if="multiple" class="text-14 text-muted">
-        고르지 않은 짐은 여행이 끝날 때 다시 물어봐요.
+        고르지 않은 짐은 이번 여행에서 다시 추천하지 않아요.
       </p>
     </fieldset>
     <div class="mt-3 flex gap-2">
