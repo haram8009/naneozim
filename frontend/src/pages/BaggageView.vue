@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { trackBeta } from '@/utils/betaEvents'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api, call } from '@/api/client'
@@ -42,6 +43,7 @@ async function save() {
         body: request.value,
       }),
     )
+    trackBeta({ name: 'baggage_saved' })
     await router.replace({ name: 'my-items', params: { tripId: tripId.value } })
   } catch (error) {
     handleError(error)

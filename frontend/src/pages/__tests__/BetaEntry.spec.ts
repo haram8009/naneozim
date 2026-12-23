@@ -89,12 +89,12 @@ describe('베타 첫 방문', () => {
     await vi.waitFor(() => link(w, '서비스 안내'))
     const before = window.history.length
     await link(w, '서비스 안내').trigger('click')
-    await vi.waitFor(() => expect(w.text()).toContain('메뉴로 돌아가기'))
+    await vi.waitFor(() => expect(w.text()).toContain('내 정보로 돌아가기'))
     expect(w.text()).not.toContain('동의하는 것으로 봐요')
     expect(link(w, '개인정보 처리방침').attributes('href')).toBe('/privacy')
     await w
       .findAll('button')
-      .find((b) => b.text() === '메뉴로 돌아가기')!
+      .find((b) => b.text() === '내 정보로 돌아가기')!
       .trigger('click')
     await vi.waitFor(() => {
       expect(router.currentRoute.value.path).toBe(myInfo)
