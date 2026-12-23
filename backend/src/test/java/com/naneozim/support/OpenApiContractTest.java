@@ -207,7 +207,7 @@ class OpenApiContractTest {
     }
 
     // 409 본문: 짐 충돌(Item), 지출 충돌(Expense), 확정 막힘(ConfirmIssue[]), latest 없는 409
-    // 200 본문: ItemResponse의 null 필드
+    // 200 본문: SavedItemResponse의 null 필드
     @PatchMapping("/trips/1/items/2")
     ResponseEntity<Object> updateItem(@RequestParam String as) {
       Map<String, Object> item = item();
@@ -224,6 +224,7 @@ class OpenApiContractTest {
           return conflict(as);
         }
       }
+      item.put("findings", null);
       return ResponseEntity.ok(item);
     }
 
@@ -290,6 +291,7 @@ class OpenApiContractTest {
       item.put("needsPurchase", false);
       item.put("assigneeMemberId", 7);
       item.put("catalogItem", Map.of("catalogItemId", 3, "name", "멀티탭"));
+      item.put("conditions", Map.of());
       item.put(
           "purchaseExpense",
           Map.of(

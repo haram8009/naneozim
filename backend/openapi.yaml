@@ -2152,7 +2152,7 @@ components:
       type: object
       description: 짐(`Item`). 분류마다 쓰지 않는 필드는 null. 필수 짐은 보는 사람 자신의 값
       required: [id, category, name, quantity, weightG, weightEstimated, location, checked, version,
-                 visible, needsPurchase, assigneeMemberId, purchaseExpense, catalogItem]
+                 visible, needsPurchase, assigneeMemberId, purchaseExpense, catalogItem, conditions]
       properties:
         id: { type: integer, format: int64 }
         category: { $ref: '#/components/schemas/ItemCategory' }
@@ -2186,6 +2186,7 @@ components:
       allOf:
         - $ref: '#/components/schemas/ItemResponse'
         - type: object
+          required: [findings]
           properties:
             findings:
               type: array
