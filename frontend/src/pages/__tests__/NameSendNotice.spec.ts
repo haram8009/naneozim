@@ -9,6 +9,7 @@ import { mockCatalogSuggestion } from '@/mocks/handlers'
 import { server } from '@/mocks/server'
 import { createAppRouter } from '@/router'
 
+type Preferences = components['schemas']['AiPreferencesResponse']
 type UpdateRequest = components['schemas']['UpdateAiPreferencesRequest']
 
 let wrapper: VueWrapper | undefined
@@ -18,7 +19,7 @@ afterEach(() => wrapper?.unmount())
 function serve(textEnabled: boolean | null, ai = { on: true }) {
   const choices: UpdateRequest[] = []
   const names: string[] = []
-  const saved = () => ({
+  const saved = (): Preferences => ({
     textEnabled,
     photoAcknowledged: null,
     noticeVersion: { text: 4, photo: 1 },
@@ -155,6 +156,17 @@ describe('짐 이름 전송 안내', () => {
     },
   )
 
+  it('설정을 불러오지 못한 뒤 다시 눌러 꺼진 것을 알면 찾지 못했다는 말을 지운다', async () => {
+    serve(null, { on: false })
+    server.use(http.get('*/api/me/ai-preferences', () => HttpResponse.error(), { once: true }))
+    const w = await search()
+    await vi.waitFor(() => expect(w.text()).toContain('비슷한 품목을 찾지 못했어요.'))
+    await button(w, FIND)!.trigger('click')
+    await vi.waitFor(() => expect(w.text()).not.toContain('비슷한 품목을 찾지 못했어요.'))
+    expect(w.text()).toContain('이름만으로는 반입 규칙을 확인할 수 없어요.')
+    expect(button(w, FIND)).toBeUndefined()
+  })
+
   it('안내를 보는 사이 AI가 꺼져 허용이 거절되면 안내를 닫고 찾기를 숨긴다', async () => {
     const ai = { on: true }
     const { names } = serve(null, ai)
@@ -193,7 +205,7 @@ describe('짐 이름 전송 안내', () => {
           photoAcknowledged: null,
           noticeVersion: { text: 4, photo: 1 },
           available: { text: true, photo: true },
-        })
+        } satisfies Preferences)
       }),
     )
     const w = await search()

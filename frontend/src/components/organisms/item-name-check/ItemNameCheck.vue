@@ -81,6 +81,7 @@ const textAvailable = () => preferences.value?.available?.text === true
 
 function turnOff() {
   off.value = true
+  notFound.value = false
   keepFocus()
 }
 

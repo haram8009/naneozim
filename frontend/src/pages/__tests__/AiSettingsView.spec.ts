@@ -89,13 +89,31 @@ describe('AI 전송 설정', () => {
     expect(w.get('main').text()).not.toContain('사진')
   })
 
-  it('둘 다 꺼 두었으면 스위치 대신 보내는 정보가 없다고 알린다', async () => {
+  it('둘 다 꺼 두었으면 스위치 대신 보내지 않는다고 알린다', async () => {
     serve(preferences(true, null, 1, { text: false, photo: false }))
     const w = await open()
     await vi.waitFor(() =>
-      expect(w.get('main').text()).toContain('지금은 AI로 보내는 정보가 없어요.'),
+      expect(w.get('main').text()).toContain('지금은 짐 이름과 사진을 AI로 보내지 않아요.'),
     )
     expect(switches(w)).toHaveLength(0)
+  })
+
+  it('화면을 연 뒤 서버에서 꺼 허용이 거절되면 그 스위치를 숨긴다', async () => {
+    serve(preferences(null, null))
+    const w = await open()
+    await ready(w)
+    server.use(
+      http.get('*/api/me/ai-preferences', () =>
+        HttpResponse.json(preferences(null, null, 1, { text: false, photo: true })),
+      ),
+      http.patch(
+        '*/api/me/ai-preferences',
+        failure(400, 'INVALID_INPUT', '입력한 내용을 다시 확인해 주세요.'),
+      ),
+    )
+    await switches(w)[0]!.trigger('click')
+    await vi.waitFor(() => expect(switches(w)).toHaveLength(1))
+    expect(switches(w)[0]!.text()).toContain('사진 보내기')
   })
 
   it('거절한 항목과 허용한 항목을 따로 보인다', async () => {
