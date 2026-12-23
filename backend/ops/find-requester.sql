@@ -1,6 +1,7 @@
--- 삭제 요청의 본인 확인(privacy-beta.md 본인 확인). 회신 메일로 보낸 6자리 확인 번호를 여행지로 적은 방을
+-- 삭제 요청의 본인 확인(privacy-beta.md 본인 확인). 회신 메일로 보낸 6자리 확인 번호를 방장 이름에 적은 방을
 -- 요청자가 만들면, 그 방의 방장과 같은 계정이 요청한 방에서 어느 멤버인지 찾는다.
--- 숫자만 대조하고, 3일 안에 만들었고 멤버가 요청자 혼자인 방만 인정한다.
+-- 숫자만 대조하고, 3일 안에 만들었고 멤버가 요청자 혼자인 방만 인정한다. 방장이 남의 이름을 번호로
+-- 고치고 방을 넘긴 뒤 자기 행을 지워 달라고 할 수 있어, 방장이 그 방을 만든 사람인지도 본다(만들 때 함께 참여한다). 여행지는 AI로 전송되므로 번호를 적게 하지 않는다(#692).
 --
 --   psql "$DB" -v ON_ERROR_STOP=1 --single-transaction \
 --     -c "set local naneozim.check_code = '<확인 번호>'" \
@@ -20,10 +21,11 @@ SELECT m.id                  AS member_id,
   JOIN member h ON h.id = c.host_member_id
   JOIN member m ON m.user_id = h.user_id
   JOIN trip t   ON t.id = m.trip_id
- WHERE regexp_replace(c.destination, '[^0-9]', '', 'g')
+ WHERE regexp_replace(h.name, '[^0-9]', '', 'g')
          = regexp_replace(current_setting('naneozim.check_code'), '[^0-9]', '', 'g')
    AND regexp_replace(current_setting('naneozim.check_code'), '[^0-9]', '', 'g') <> ''
    AND c.created_at > now() - interval '3 days'
+   AND h.joined_at < c.created_at + interval '2 seconds'
    AND (SELECT count(*) FROM member cm WHERE cm.trip_id = c.id) = 1
    AND t.public_id = current_setting('naneozim.trip_public_id')
    AND c.id <> t.id;
