@@ -1,5 +1,7 @@
 package com.naneozim.recommendation.application;
 
+import com.naneozim.common.error.ApiException;
+import com.naneozim.common.security.LoginAccounts;
 import com.naneozim.member.application.AiPreferences;
 import com.naneozim.recommendation.application.ItemEstimateAnswer.Row;
 import com.naneozim.recommendation.application.ModelResult.Failure;
@@ -22,6 +24,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * 사전에 없는 이름들의 후보와 예상 무게(S24). 최근 결과 → 분석 중인 같은 이름 → 외부 AI 순서로 찾고, 남은 이름만 모아 한 번 보낸다. 실패해도 던지지 않고
@@ -41,6 +44,8 @@ class ItemEstimates {
   private final AiPreferences preferences;
   private final RecentEstimates recent;
   private final ModelCaller model;
+  private final LoginAccounts accounts;
+  private final TransactionTemplate tx;
   private final MeterRegistry meters;
   private final ConcurrentMap<Key, CompletableFuture<ItemEstimate>> running =
       new ConcurrentHashMap<>();
@@ -50,11 +55,15 @@ class ItemEstimates {
       AiPreferences preferences,
       RecentEstimates recent,
       ModelCaller model,
+      LoginAccounts accounts,
+      TransactionTemplate tx,
       MeterRegistry meters) {
     this.catalog = catalog;
     this.preferences = preferences;
     this.recent = recent;
     this.model = model;
+    this.accounts = accounts;
+    this.tx = tx;
     this.meters = meters;
   }
 
@@ -154,16 +163,42 @@ class ItemEstimates {
     List<Row> rows = ((Success<ItemEstimateAnswer>) answer).value().rows();
     Set<Long> known = entries.stream().map(CatalogEntry::id).collect(Collectors.toSet());
     Map<String, ItemEstimate> found = new HashMap<>();
+    Map<Key, ItemEstimate> reusable = new LinkedHashMap<>();
     for (int i = 0; i < keys.size(); i++) {
       Key key = keys.get(i);
       ItemEstimate estimate = read(rows, i + 1, known);
       // 답이 실행마다 흔들려, 후보가 없던 답을 다시 쓰면 맞는 품목이 있는 이름도 계속 비어 보인다(#485)
       if (!estimate.ids().isEmpty()) {
-        recent.save(key, estimate);
+        reusable.put(key, estimate);
       }
       found.put(key.nameKey(), estimate);
     }
+    save(userId, reusable);
     return found;
+  }
+
+  /**
+   * 답을 기다리는 사이 탈퇴했으면 저장하지 않는다. 계정을 잠근 채 저장하므로 탈퇴가 먼저면 계정이 없고, 저장이 먼저면 탈퇴가 커밋한 뒤 {@link #forget}이
+   * 지운다.
+   */
+  private void save(long userId, Map<Key, ItemEstimate> estimates) {
+    if (estimates.isEmpty()) {
+      return;
+    }
+    try {
+      tx.executeWithoutResult(
+          status -> {
+            accounts.lock(userId);
+            estimates.forEach(recent::save);
+          });
+    } catch (ApiException e) {
+      // 계정이 없다. 이 요청은 뒤의 멤버 확인에서 404가 된다
+    }
+  }
+
+  /** 탈퇴를 커밋한 뒤 부른다. */
+  void forget(long userId) {
+    recent.forget(userId);
   }
 
   /** 그 번호의 답이 꼭 하나여야 쓴다. 목록 밖·중복 품목과 넷째부터, 말이 안 되는 무게는 버린다. */

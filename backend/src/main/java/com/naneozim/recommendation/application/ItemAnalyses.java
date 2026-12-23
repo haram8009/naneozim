@@ -125,6 +125,11 @@ public class ItemAnalyses {
     return results;
   }
 
+  /** 이 계정의 최근 분석 결과를 서버 메모리에서 지운다. 탈퇴를 커밋한 뒤 부른다. */
+  public void forget(long userId) {
+    estimates.forget(userId);
+  }
+
   private static Result result(
       String clientRowId,
       Name name,

@@ -6,7 +6,9 @@ import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.TimeUnit;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 /**
@@ -51,7 +53,14 @@ class RecentEstimates {
     entries.put(key, new Entry(estimate, clock.instant().plus(TTL)));
   }
 
-  private void dropExpired() {
+  /** 탈퇴한 계정의 결과를 모두 지운다. */
+  synchronized void forget(long userId) {
+    entries.keySet().removeIf(key -> key.userId() == userId);
+  }
+
+  /** 찾고 저장할 때뿐 아니라 1분마다 지워, 요청이 없어도 1시간을 넘겨 남지 않게 한다. */
+  @Scheduled(fixedDelay = 1, timeUnit = TimeUnit.MINUTES)
+  synchronized void dropExpired() {
     Instant now = clock.instant();
     var oldest = entries.values().iterator();
     while (oldest.hasNext() && !oldest.next().expiresAt().isAfter(now)) {
