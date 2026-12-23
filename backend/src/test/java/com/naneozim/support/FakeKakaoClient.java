@@ -30,9 +30,12 @@ public class FakeKakaoClient implements KakaoClient {
   }
 
   @Override
-  public long fetchUserId(String code) {
+  public Profile fetchProfile(String code) {
+    if ("with-email".equals(code)) {
+      return new Profile(1001, "traveler@example.com");
+    }
     try {
-      return Long.parseLong(code);
+      return new Profile(Long.parseLong(code), null);
     } catch (NumberFormatException e) {
       throw new KakaoLoginException("가짜 카카오 실패: " + code, e);
     }

@@ -7,7 +7,7 @@ describe('API 모킹', () => {
   it('로그인한 사용자의 최근 여행방을 계약 형식으로 반환한다', async () => {
     const response = await fetch('http://localhost/api/me')
     expect(response.status).toBe(200)
-    expect(await response.json()).toEqual({ lastTripId: null })
+    expect(await response.json()).toEqual({ lastTripId: null, email: null })
   })
 
   it('테스트마다 비로그인 응답으로 바꿀 수 있다', async () => {

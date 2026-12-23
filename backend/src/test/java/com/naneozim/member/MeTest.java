@@ -58,7 +58,7 @@ class MeTest {
     me(7502)
         .andExpect(status().isOk())
         // 키를 빼지 않고 null로 보낸다(명세 required, nullable)
-        .andExpect(content().json("{\"lastTripId\":null}", JsonCompareMode.STRICT));
+        .andExpect(content().json("{\"lastTripId\":null,\"email\":null}", JsonCompareMode.STRICT));
   }
 
   @Test

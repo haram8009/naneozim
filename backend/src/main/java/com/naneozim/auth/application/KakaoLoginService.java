@@ -23,6 +23,8 @@ public class KakaoLoginService {
 
   /** 인가 코드로 로그인한다. 카카오가 실패하면 KakaoLoginException. */
   public LoginUser login(String code) {
-    return users.findOrCreate(kakao.fetchUserId(code));
+    KakaoClient.Profile profile = kakao.fetchProfile(code);
+    LoginUser user = users.findOrCreate(profile.id());
+    return new LoginUser(user.userId(), profile.email());
   }
 }

@@ -19,7 +19,7 @@ afterEach(() => {
 
 describe('call', () => {
   it('정상 응답이면 본문을 돌려준다', async () => {
-    await expect(call(api.GET('/me'))).resolves.toEqual({ lastTripId: null })
+    await expect(call(api.GET('/me'))).resolves.toEqual({ lastTripId: null, email: null })
   })
 
   it('오류 응답이면 상태·code·message를 담은 ApiError를 던진다', async () => {

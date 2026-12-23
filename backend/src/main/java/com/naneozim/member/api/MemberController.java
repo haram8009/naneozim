@@ -22,10 +22,10 @@ public class MemberController {
     this.visits = visits;
   }
 
-  /** 사이트를 열면 보낼 방(S3, NT75). */
+  /** 사이트를 열면 보낼 방과 본인의 카카오계정 이메일(S3, NT75). */
   @GetMapping("/me")
   MeResponse getMe(@AuthenticationPrincipal LoginUser user) {
-    return new MeResponse(me.lastTripId(user.userId()).orElse(null));
+    return new MeResponse(me.lastTripId(user.userId()).orElse(null), user.email());
   }
 
   /** 방에 들어갈 때 한 번. GET은 기록하지 않는다(log 마지막으로 연 방 기록). */

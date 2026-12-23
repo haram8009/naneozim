@@ -41,7 +41,7 @@ type Item = components['schemas']['ItemResponse']
 /**
  * 여행방 홈(Figma 1127:6040). 불러오는 동안은 비워 둔다(log 12/10).
  * 공용 짐의 점선 +와 담당자를 누르면 담당자 선택 시트(1127:6500)가 열린다.
- * 앱 바의 '초대'와, 나 혼자인 방의 '동행자 초대하기'(1122:6615)로 초대 링크를 보낸다(S2).
+ * 인원에 관계없이 앱 바의 '초대'로 초대 링크를 보낸다(S2).
  * 맨 위 방 카드를 누르면 방 정보로 간다(#626). 멤버 관리와 방 나가기도 거기에 있다.
  * 맨 아래 '여행 금액'(등록된 지출 합계, S3·S11)을 누르면 경비 화면으로 간다.
  */
@@ -365,9 +365,6 @@ async function assign(memberId: number | null) {
           @check="toggle"
         />
         <Button ref="distribute" variant="secondary" @click="calculate">자동 분배하기</Button>
-        <Button v-if="home.members.length === 1" class="w-full" @click="invite">
-          동행자 초대하기
-        </Button>
       </div>
       <MemberCardsSection
         :members="home.members"

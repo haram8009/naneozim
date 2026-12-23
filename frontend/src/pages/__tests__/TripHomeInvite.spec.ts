@@ -66,10 +66,11 @@ describe('여행방 홈 초대', () => {
     expect(button(w, '동행자 초대하기')).toBeUndefined()
   })
 
-  it('나 혼자인 방이면 동행자 초대하기를 둔다', async () => {
+  it('나 혼자인 방도 앱 바에만 초대 버튼을 둔다', async () => {
     aloneHome()
     const w = await open()
-    expect(button(w, '동행자 초대하기')).toBeDefined()
+    expect(w.get('header button').text()).toBe('초대')
+    expect(button(w, '동행자 초대하기')).toBeUndefined()
   })
 
   it('NT05 공유 창이 없는 브라우저에서는 링크를 복사하고 링크를 복사했어요를 띄운다', async () => {
@@ -80,10 +81,10 @@ describe('여행방 홈 초대', () => {
     expect(document.body.textContent).toContain('링크를 복사했어요')
   })
 
-  it('NT05 동행자 초대하기로도 링크를 복사한다', async () => {
+  it('NT05 나 혼자인 방에서도 앱 바의 초대로 링크를 복사한다', async () => {
     aloneHome()
     const w = await open()
-    await button(w, '동행자 초대하기')!.trigger('click')
+    await w.get('header button').trigger('click')
     await flushPromises()
     expect(writeText).toHaveBeenCalledWith(INVITE_URL)
   })

@@ -77,7 +77,7 @@ Acceptance Criteria:
 - [ ] (보류, 2026-12-07) 방장이 링크를 재발급하면 이전 링크로는 새로 참여할 수 없다. 이미 참여한 멤버는 영향받지 않는다
 - [ ] 링크에는 만료가 없다. 없는 토큰, 폐기된 토큰, 닫힌 여행방의 링크를 열면 모두 같은 화면에 "열 수 없는 초대 링크예요. 방장에게 새 링크를 요청하세요."가 표시된다. API는 셋을 구분하지 않고 404를 돌려준다. 새 링크를 요청하는 버튼은 두지 않는다. 아래 '메인 화면으로 가기' 버튼을 누르면 여행방 만들기 처음 화면으로 간다
 
-**화면**: [여행방 홈 · 방장 혼자('동행자 초대하기')](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-6615) · [초대 미리보기 · 열 수 없는 링크](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1408-7590)
+**화면**: [여행방 홈 · 방장 혼자(앱에서는 상단 '초대'만 표시)](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-6615) · [초대 미리보기 · 열 수 없는 링크](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1408-7590)
 
 Priority: P0 | Effort: M | Dependencies: S1, SP1
 
@@ -153,6 +153,7 @@ Priority: P0 | Effort: M | Dependencies: S3, S6
 **사용자로서, 앱에서 바로 탈퇴하고 싶다. 그래야 내 기록을 직접 지우고, 남은 사람의 정산은 그대로 둘 수 있다.**
 
 Acceptance Criteria:
+- [x] 여행방 안팎에서 내 계정을 열면 로그인한 카카오계정의 이메일이 보인다. 제공하지 않았으면 그 사실을 안내한다. 개인정보 처리방침은 서비스 안내에서 연다
 - [x] 내 계정에서 회원 탈퇴를 열 수 있다. 참여 중인 여행방이 없어도 같다
 - [x] 탈퇴하기 전에 나갈 방 수, 방장이 바뀌는 방, 닫히는 방, 남는 지출을 해당하는 것만 보이고, 되돌릴 수 없다는 확인을 받는다
 - [x] 확인하면 모든 방에 S22의 나가기 규칙을 적용한다. 방장인 방은 남은 멤버 중 무작위 한 명이 방장이 되고, 혼자 남은 방은 닫힌다
