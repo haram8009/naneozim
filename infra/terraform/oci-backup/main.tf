@@ -47,12 +47,13 @@ resource "oci_objectstorage_object_lifecycle_policy" "postgres_backup" {
   namespace = oci_objectstorage_bucket.postgres_backup.namespace
   bucket    = oci_objectstorage_bucket.postgres_backup.name
 
+  # 지운 기록이 백업에서도 5일 안에 사라지게 한다(#501). 만든 시각을 UTC 날짜로 올림해 세고 규칙은 하루에 한 번 돌아, 3일이면 늦어도 5일 안에 지워진다
   rules {
     action      = "DELETE"
     is_enabled  = true
-    name        = "expire-postgres-after-7-days"
+    name        = "expire-postgres-after-3-days"
     target      = "objects"
-    time_amount = 7
+    time_amount = 3
     time_unit   = "DAYS"
 
     object_name_filter {
