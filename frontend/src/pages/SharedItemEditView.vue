@@ -44,6 +44,7 @@ const { target, tripId, isCurrent } = useItemEditTarget()
 const { home } = useTripHome(tripId)
 /** 연 목록. 내 짐에서 열었으면 내 짐으로, 아니면 홈으로 돌아간다(log 12/10 '내 짐의 공용 짐 줄'). */
 const list = computed(() => ({
+  state: { reviewResult: !!router.options.history.state.reviewItem },
   name: route.query.from === 'my-items' ? 'my-items' : 'trip-home',
   params: { tripId: tripId.value },
 }))
@@ -57,7 +58,7 @@ const form = ref<ItemFormValue>({
   location: null,
 })
 // 예상 무게는 내 짐 수정과 같은 규칙이다. 공용 짐에는 반입 안내를 두지 않는다(Figma 1122:7344).
-const { estimatedG, estimated } = useItemFormCarriage(tripId, form, {
+const { loadWeight, estimated } = useItemFormCarriage(tripId, form, {
   excludeItemId: () => item.value?.id,
   fillEmpty: () => item.value?.weightEstimated === true,
 })
@@ -133,7 +134,7 @@ watch(confirmingDelete, (open) => {
 
 function fill(next: Item) {
   item.value = next
-  estimatedG.value = next.weightEstimated ? next.weightG : null
+  loadWeight(next)
   form.value = {
     name: next.name,
     quantity: next.quantity,

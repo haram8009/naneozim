@@ -63,12 +63,14 @@ class RestrictedItemApiTest {
 
   @ParameterizedTest
   @ValueSource(strings = {"세면도구", "치약", "고데기"})
-  void 규칙만_있는_품목은_위탁에_들어가고_위치를_묻지_않는다(String name) throws Exception {
+  void 규칙만_있는_품목도_기본_위탁에서_미정으로_바꾸면_확정을_막는다(String name) throws Exception {
     baggage(FLIGHT.formatted(15000));
     add(name).andExpect(jsonPath("$.location").value("CHECKED"));
     jdbc.update("update item set location = null where trip_id = ?", trip);
 
-    myItems().andExpect(jsonPath("$.confirmBlockers").isEmpty());
+    myItems()
+        .andExpect(
+            jsonPath("$.confirmBlockers[*].type").value(Matchers.contains("LOCATION_REQUIRED")));
     preview(name).andExpect(jsonPath("$.restricted").value(false));
   }
 
@@ -109,12 +111,13 @@ class RestrictedItemApiTest {
 
   @ParameterizedTest
   @ValueSource(booleans = {true, false})
-  void 사전에_없는_짐은_위치가_비어도_위치를_묻지_않는다(boolean noFlight) throws Exception {
+  void 사전에_없는_짐도_탑승자만_위치를_지정한다(boolean noFlight) throws Exception {
     baggage(noFlight ? "{\"noFlight\":true}" : FLIGHT.formatted(15000));
     add("요가매트");
     jdbc.update("update item set location = null where trip_id = ?", trip);
 
-    myItems().andExpect(jsonPath("$.confirmBlockers").isEmpty());
+    if (noFlight) myItems().andExpect(jsonPath("$.confirmBlockers").isEmpty());
+    else myItems().andExpect(jsonPath("$.confirmBlockers[0].type").value("LOCATION_REQUIRED"));
   }
 
   @Test
@@ -128,18 +131,17 @@ class RestrictedItemApiTest {
   }
 
   @Test
-  @DisplayName("위탁 허용량이 0이면 기내로 들어간 국제선 액체류를 경고하고, 미리보기와 확정이 같은 사유를 준다")
-  void 위탁이_없으면_기내_액체류를_경고한다() throws Exception {
+  @DisplayName("위탁 허용량이 0이면 기내로 들어간 국제선 액체류의 용량 누락을 막고, 미리보기와 확정이 같은 사유를 준다")
+  void 위탁이_없으면_기내_액체류의_용량_누락을_막는다() throws Exception {
     baggage(FLIGHT.formatted(0));
     add("세면도구").andExpect(jsonPath("$.location").value("CABIN"));
     add("상의").andExpect(jsonPath("$.location").value("CABIN"));
 
     String mine =
         myItems()
-            .andExpect(jsonPath("$.confirmBlockers").isEmpty())
+            .andExpect(jsonPath("$.confirmWarnings").isEmpty())
             .andExpect(
-                jsonPath("$.confirmWarnings[*].type")
-                    .value(Matchers.contains("CARRIAGE_NEEDS_REVIEW")))
+                jsonPath("$.confirmBlockers[*].type").value(Matchers.contains("CARRIAGE_LIMITED")))
             .andReturn()
             .getResponse()
             .getContentAsString();

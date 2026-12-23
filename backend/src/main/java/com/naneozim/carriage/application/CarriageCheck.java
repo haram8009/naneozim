@@ -148,7 +148,7 @@ public class CarriageCheck {
     return totals;
   }
 
-  private Route route(long tripId) {
+  Route route(long tripId) {
     return trips.findById(tripId).orElseThrow().getRoute();
   }
 }

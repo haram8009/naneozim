@@ -119,6 +119,22 @@ class ItemRecommendationsTest {
     act("").andExpect(status().isOk()).andExpect(jsonPath("$.items").isEmpty());
   }
 
+  @Test
+  void 특수_공백이_있는_짐도_저장하거나_제외하면_추천하지_않는다() throws Exception {
+    for (int i = 0; i < 3; i++) {
+      room("REAL");
+      jdbc.update("update item set name=? where trip_id=?", "내\u00a0소품", trip);
+    }
+    mvc.perform(get(url).cookie(session)).andExpect(jsonPath("$.items.length()").value(1));
+    favorite().andExpect(jsonPath("$.rows[0].result").value("CREATED"));
+    act("").andExpect(jsonPath("$.items").isEmpty());
+    jdbc.update("delete from favorite_item where user_id=?", user);
+    jdbc.update(
+        "insert into recommendation_exclusion(user_id,identity_key,name) values(?,'n:내소품','내 소품')",
+        user);
+    act("").andExpect(jsonPath("$.items").isEmpty());
+  }
+
   private ResultActions favorite() throws Exception {
     return mvc.perform(
         post("/me/favorite-items")

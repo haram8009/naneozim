@@ -144,6 +144,10 @@ _Avoid_: 내 짐(본인 화면에서 공용·필수 짐까지 포함하는 뜻�
 _English_: `FavoriteItem` (테이블 `favorite_item`, 같은 짐인지 가르는 키 `identityKey`)
 _Avoid_: 즐겨찾기, 늘 챙기는 짐(기본 목록의 옛 이름), 저장한 물품
 
+**추천 제외**:
+**사용자**가 어느 여행에서도 자동으로 추천받지 않기로 한 짐. '다시 추천하지 않기'를 고르거나 **자주 챙기는 짐**에서 지우면 생기고, 해제하거나 다시 저장하면 풀린다.
+_English_: `RecommendationExclusion` (테이블 `recommendation_exclusion`)
+
 **공개 짐**:
 본인이 공개로 고른 **개인 짐**. 다른 **멤버**에게 이름과 무게가 보인다.
 _English_: `visible = true`
@@ -257,7 +261,7 @@ _English_: `NEEDS_REVIEW`
 _Avoid_: 통과, 알 수 없음
 
 **비슷한 품목 찾기**:
-**확인 필요**인 짐 이름에 대해 사용자가 누를 때만 AI가 **품목** 사전 안의 후보를 0~3개 고르는 것. 판정은 하지 않고, 고른 품목으로 기존 반입 검사를 다시 한다([AI 짐 추천 설계](docs/plan/ai-packing.md) 5장).
+**확인 필요**인 짐 이름에 대해 AI가 **품목** 사전 안에서 고른 후보 0~3개를 사용자가 열어 고르는 것. 내 짐 추가·수정에서는 이름 입력을 마치면 후보를 미리 받아 두고, 누를 때만 연다. 판정은 하지 않고, 고른 품목으로 기존 반입 검사를 다시 한다([AI 짐 추천 설계](docs/plan/ai-packing.md) 5장).
 _English_: `CatalogSuggestion` (후보 `CatalogCandidate`, 이름별 결과 저장 `catalog_suggestion`, 표준명으로 바꾸면 수치가 사라지는지 `keepsDetail`)
 _Avoid_: 자동 매칭, AI 판정
 
@@ -337,7 +341,7 @@ _Avoid_: 이체, 결제, 송금 요청
 ## 의견
 
 **의견**:
-베타 사용자가 앱에서 보내는 오류·불편·제안·긍정의 글. 보낸 화면과 앱 버전을 함께 저장하고, 운영자가 시트에서 본다.
+베타 사용자가 앱에서 보내는 오류·불편·제안·긍정의 글. 보낸 화면과 앱 버전을 함께 저장한다. 시트에는 운영자가 승인한 비식별 요약(`approved_summary`)과 의견 ID만 보낸다.
 _English_: `Feedback` (분류 `FeedbackCategory`: `BUG` / `INCONVENIENCE` / `SUGGESTION` / `PRAISE`)
 _Avoid_: 문의, 리뷰, 신고
 

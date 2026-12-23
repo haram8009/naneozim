@@ -14,7 +14,6 @@ const rule = {
   kind: 'rule',
   note: '위탁 수하물에 넣을 수 없어요',
   effectiveDate: '2026-12-23',
-  sourceUrl: 'https://www.korea.kr/news/policyNewsView.do?newsId=148962298',
 } as const
 
 /** 규칙 있음: 위탁 금지(1386:7143) */
@@ -33,9 +32,9 @@ export const RuleLong: Story = {
 /** 규칙에 없는 이름(확인 필요) */
 export const Unknown: Story = { args: { notice: { kind: 'unknown' } } }
 
-/** 규칙 있음: 기준일·출처가 없으면 '최종 확인은 항공사에서'만 남는다 */
-export const RuleWithoutSource: Story = {
-  args: { notice: { ...rule, effectiveDate: null, sourceUrl: null } },
+/** 규칙 있음: 기준일이 없으면 날짜만 뺀다 */
+export const RuleWithoutDate: Story = {
+  args: { notice: { ...rule, effectiveDate: null } },
 }
 
 /** 안내 없음: 낭독기용 자리만 비어 있다 */

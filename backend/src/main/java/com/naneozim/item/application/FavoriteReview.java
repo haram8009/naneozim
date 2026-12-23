@@ -8,10 +8,12 @@ import com.naneozim.item.api.FavoriteCandidatesResponse;
 import com.naneozim.item.api.FavoriteReviewRequest;
 import com.naneozim.item.api.FavoriteReviewRequest.Action;
 import com.naneozim.member.application.Membership;
+import java.time.InstantSource;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -24,16 +26,19 @@ public class FavoriteReview {
   private final LoginAccounts accounts;
   private final JdbcClient jdbc;
   private final LocalDate launch;
+  private final InstantSource clock;
 
   FavoriteReview(
       Membership membership,
       LoginAccounts accounts,
       JdbcClient jdbc,
+      Optional<InstantSource> clock,
       @Value("${packing.favorites.launch:2026-12-23}") LocalDate launch) {
     this.membership = membership;
     this.accounts = accounts;
     this.jdbc = jdbc;
     this.launch = launch;
+    this.clock = clock.orElseGet(InstantSource::system);
   }
 
   private record State(boolean manual, boolean eligible, boolean done) {}
@@ -51,7 +56,7 @@ public class FavoriteReview {
    where m.id=:member and m.left_at is null and t.closed_at is null
    """
                 + (lock ? " for update of m" : ""))
-        .param("today", LocalDate.now(ZoneId.of("Asia/Seoul")))
+        .param("today", LocalDate.ofInstant(clock.instant(), ZoneId.of("Asia/Seoul")))
         .param("launch", launch)
         .param("member", member)
         .query((r, n) -> new State(r.getBoolean(1), r.getBoolean(2), r.getBoolean(3)))
@@ -119,8 +124,7 @@ public class FavoriteReview {
     return jdbc.sql(
             """
    with mine as (
-     select i.*, t.beta_cohort, coalesce('c:'||i.catalog_item_id,
-       'n:'||lower(regexp_replace(normalize(i.name),'[[:space:]]+','','g'))) as k
+     select i.*, t.beta_cohort, favorite_key(i.catalog_item_id, i.name) as k
      from member m join trip t on t.id=m.trip_id join item i on i.owner_member_id=m.id
      where m.user_id=:user and m.left_at is null and t.closed_at is null
    ), totals as (

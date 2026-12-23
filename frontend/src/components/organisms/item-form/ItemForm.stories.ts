@@ -60,7 +60,6 @@ export const EstimatedWithNotice: Story = {
         kind: 'rule',
         note: '위탁 수하물에 넣을 수 없어요',
         effectiveDate: '2026-12-23',
-        sourceUrl: 'https://www.korea.kr/news/policyNewsView.do?newsId=148962298',
       } as const,
     }),
     template: `<div class="p-5"><ItemForm v-bind="args" v-model="form">
@@ -74,6 +73,34 @@ export const NoLocation: Story = {
   args: {
     modelValue: { ...personal, weightText: '', location: null },
     categories: ['PERSONAL', 'REQUIRED'],
+  },
+}
+
+/** 이름을 분석하는 중(Figma 1453:8161): 무게 칸에 '확인 중…' */
+export const Analyzing: Story = {
+  args: {
+    modelValue: { ...personal, weightText: '', location: null },
+    categories: ['PERSONAL', 'REQUIRED'],
+    analyzing: true,
+  },
+}
+
+/** 분석 실패(1453:8340): 이름 칸 빨간 테두리 */
+export const NameInvalid: Story = {
+  args: {
+    modelValue: { ...personal, weightText: '', location: null },
+    categories: ['PERSONAL', 'REQUIRED'],
+    nameInvalid: true,
+  },
+}
+
+/** 넣을 수 없는 위치(1453:8293): 고를 수는 있고 흐린 글자로 나눠 보인다 */
+export const BlockedLocation: Story = {
+  args: {
+    modelValue: personal,
+    categories: ['PERSONAL', 'REQUIRED'],
+    weightEstimated: true,
+    blockedLocations: ['CHECKED'],
   },
 }
 
