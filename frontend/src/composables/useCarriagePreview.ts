@@ -121,7 +121,7 @@ export function useItemFormCarriage(
     fillEmpty?: () => boolean
     /** 자동 분석(S24)이 준 1개 무게. 아직 없거나 모르면 null. */
     aiWeightG?: () => number | null
-    analysis?: () => components['schemas']['ItemAnalysis'] | null
+    analysis?: () => (components['schemas']['ItemAnalysis'] & { quantity: number }) | null
   } = {},
 ) {
   const { excludeItemId, fillEmpty = () => true, aiWeightG = () => null } = options
@@ -132,51 +132,39 @@ export function useItemFormCarriage(
   const chosen = ref<(CatalogCandidate & { unitWeightG?: number }) | null>(null)
   /** 이름 확인에서 고른 품목. 이름을 표준명으로 바꿔도 남아 저장 요청에 보낸다(log 12/22 N05). */
   const picked = ref<CatalogCandidate | null>(null)
-  const { preview: rawPreview, fresh } = useCarriagePreview(tripId, () => ({
+  const { preview: rawPreview, fresh: rawFresh } = useCarriagePreview(tripId, () => ({
     name: chosen.value?.name ?? form.value.name,
     quantity: form.value.quantity,
     excludeItemId: excludeItemId?.(),
   }))
-  /** 추가 조건(S25). 반입 판정은 미리보기 대신 이것의 `carriage`를 쓴다. */
-  // 분석 결과는 이름이 바뀌면 즉시 지워진다. 직접 선택하거나 거절한 품목을 자동으로 다시 적용하지 않는다.
+  // 직접 선택하거나 거절한 품목을 자동으로 다시 적용하지 않는다.
   const dismissed = ref(false)
   const suggestion = computed(() => {
+    if (dismissed.value || chosen.value || picked.value) return null
     const row = options.analysis?.()
-    if (
-      dismissed.value ||
-      chosen.value ||
-      picked.value ||
-      row?.catalogItem ||
-      !row?.cautionItem ||
-      !row.availability
-    )
-      return null
-    return { item: row.cautionItem, carriage: row.availability }
+    return row?.availability && !row.catalogItem ? row : null
   })
-  const caution = computed(() => suggestion.value?.item ?? null)
-  const preview = computed<CarriagePreview | null>(() =>
-    suggestion.value
-      ? {
-          catalogMatched: false,
-          restricted: true,
-          estimatedWeightG: suggestion.value.item.unitWeightG,
-          carriage: suggestion.value.carriage,
-        }
-      : rawPreview.value,
-  )
+  const caution = computed(() => suggestion.value?.cautionItem ?? null)
+  const preview = computed<CarriagePreview | null>(() => {
+    const row = suggestion.value
+    if (!row?.cautionItem) return rawPreview.value
+    return {
+      catalogMatched: false,
+      restricted: true,
+      estimatedWeightG: row.cautionItem.unitWeightG,
+      carriage: row.quantity === form.value.quantity ? row.availability : null,
+    }
+  })
   const catalogItemId = computed(() => picked.value?.catalogItemId ?? caution.value?.catalogItemId)
-  const conditions = useItemConditions(
-    tripId,
-    preview,
-    computed(() => !!caution.value || fresh.value),
-    () => ({
-      name: form.value.name,
-      catalogItemId: chosen.value?.catalogItemId ?? catalogItemId.value,
-      caution: !!caution.value,
-      quantity: form.value.quantity,
-      excludeItemId: excludeItemId?.(),
-    }),
-  )
+  const fresh = computed(() => !!caution.value || rawFresh.value)
+  /** 추가 조건(S25). 반입 판정은 미리보기 대신 이것의 `carriage`를 쓴다. */
+  const conditions = useItemConditions(tripId, preview, fresh, () => ({
+    name: form.value.name,
+    catalogItemId: chosen.value?.catalogItemId ?? catalogItemId.value,
+    caution: !!caution.value,
+    quantity: form.value.quantity,
+    excludeItemId: excludeItemId?.(),
+  }))
   const estimated = computed(
     () => estimatedG.value !== null && gramsFromInput(form.value.weightText) === estimatedG.value,
   )
@@ -305,9 +293,9 @@ export function useItemFormCarriage(
     looked.value = { name, matched: next.catalogMatched }
     unmatchedName.value = !next.catalogMatched && next.carriage ? name : null
   })
-  /** 이름 또는 적용 중인 품목으로 확인했는지. 아직 모르면 null. */
+  /** 지금 이름이 사전에 있는지. 고른 품목이 있으면 true, 아직 모르면 null. 항공편이 없어도 안다. */
   const matched = computed(() => {
-    if (chosen.value || caution.value) return true
+    if (chosen.value) return true
     return looked.value?.name === form.value.name.trim() ? looked.value.matched : null
   })
   const nameCheck = computed<'unmatched' | 'chosen' | null>(() => {

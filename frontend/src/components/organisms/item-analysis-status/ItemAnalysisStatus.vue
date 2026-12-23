@@ -72,6 +72,7 @@ const sheet = ref<Sheet | null>(null)
 const catalog = useTemplateRef<HTMLButtonElement>('catalog')
 const canSearch = computed(
   () =>
+    !props.caution &&
     props.phase !== 'ANALYZING' &&
     (props.matched === false || !!props.chosen) &&
     !props.result?.candidates.length,
@@ -252,6 +253,10 @@ const check = computed(() => {
     props.phase === 'NONE' || (props.phase === 'READY' && !props.result?.candidates.length)
   return (missed.value || none) && !kept.value ? 'notFound' : 'unmatched'
 })
+function dismissCaution() {
+  emit('dismissCaution')
+  focusStatus()
+}
 function keep() {
   kept.value = true
   missed.value = false
@@ -298,7 +303,7 @@ function keep() {
     <!-- 누르기 시작할 때 포커스를 옮기지 않는다. 옮기면 이름 칸의 blur로 분석이 시작돼 버튼이 click 전에 사라진다. -->
     <p v-if="caution" class="text-14 break-keep text-warn-ink">
       {{ caution.name }} 기준으로 반입 조건을 확인해요.
-      <button type="button" class="-my-3.5 py-3.5 text-brand" @click="emit('dismissCaution')">
+      <button type="button" class="-my-3.5 py-3.5 text-brand" @click="dismissCaution">
         다른 물건이에요
       </button>
     </p>

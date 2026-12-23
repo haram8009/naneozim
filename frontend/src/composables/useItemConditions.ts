@@ -64,13 +64,11 @@ export function useItemConditions(
   })
   const conditions = computed(() => answers.get(name.value) ?? kept.value)
   const needed = computed(() => {
+    // 주의 품목은 수량이 바뀌어 분석 당시 판정을 쓸 수 없는 때에도 다시 검사한다.
+    if (query().caution) return true
     const carriage = preview.value?.carriage
     if (!carriage) return false
-    return (
-      !!query().caution ||
-      conditions.value !== null ||
-      LOCATIONS.some((location) => needsInfo(carriage[location]))
-    )
+    return conditions.value !== null || LOCATIONS.some((location) => needsInfo(carriage[location]))
   })
   const row = computed<Schemas['ItemValidationRow']>(() => {
     const { catalogItemId, quantity, excludeItemId } = query()

@@ -29,7 +29,7 @@ export function useItemAnalysis(
   { savedName }: { savedName?: () => string | undefined } = {},
 ) {
   const phase = ref<AnalysisPhase>('IDLE')
-  const result = ref<ItemAnalysis | null>(null)
+  const result = ref<(ItemAnalysis & { quantity: number }) | null>(null)
   /** 서버가 분석을 꺼 두었는지. 이름을 고쳐도 기억하고 다른 방으로 가면 잊는다. */
   const off = ref(false)
   const handleError = useTripErrorHandler()
@@ -109,7 +109,7 @@ export function useItemAnalysis(
           return
         }
       }
-      result.value = row ?? null
+      result.value = row ? { ...row, quantity } : null
       phase.value = row?.status ?? 'FAILED'
       if (row) off.value = row.status === 'OFF'
     } catch (error) {
