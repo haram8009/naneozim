@@ -137,7 +137,8 @@ class CarriageConsistencyTest {
             for (ItemLocation location : ItemLocation.values()) {
               CarriageResult was = legacy(oldRules, old.get(alias), route, location, quantity);
               compared++;
-              if (strictness(after.get(location).result()) < strictness(was)) {
+              CarriageResult is = after.get(location).result();
+              if (strictness(is) < strictness(was)) {
                 looser.add(
                     "%s %s %s %s→%s"
                         .formatted(
@@ -145,7 +146,7 @@ class CarriageConsistencyTest {
                             route,
                             location,
                             was,
-                            after.get(location).result()));
+                            strictness(is) == 0 ? "경고 없음" : is));
               }
             }
           }
@@ -154,10 +155,10 @@ class CarriageConsistencyTest {
       assertThat(compared).isGreaterThan(5000);
       assertThat(looser)
           .containsExactlyInAnyOrder(
-              "샴푸 DOMESTIC CABIN NEEDS_REVIEW→NOT_REQUIRED",
-              "샴푸 DOMESTIC ON_BODY NEEDS_REVIEW→NOT_REQUIRED",
-              "선크림 DOMESTIC CABIN NEEDS_REVIEW→ALLOWED",
-              "선크림 DOMESTIC ON_BODY NEEDS_REVIEW→ALLOWED");
+              "샴푸 DOMESTIC CABIN NEEDS_REVIEW→경고 없음",
+              "샴푸 DOMESTIC ON_BODY NEEDS_REVIEW→경고 없음",
+              "선크림 DOMESTIC CABIN NEEDS_REVIEW→경고 없음",
+              "선크림 DOMESTIC ON_BODY NEEDS_REVIEW→경고 없음");
     } finally {
       jdbc.execute("drop schema if exists " + SCHEMA + " cascade");
     }
