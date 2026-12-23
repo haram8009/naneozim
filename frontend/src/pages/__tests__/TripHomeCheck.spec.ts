@@ -6,7 +6,7 @@ import { http, HttpResponse } from 'msw'
 import type { components } from '@/api/schema'
 import App from '@/App.vue'
 import { createAppRouter } from '@/router'
-import { mockMyItems, mockTripHome } from '@/mocks/handlers'
+import { demo, mockMyItems, mockTripHome } from '@/mocks/handlers'
 import { server } from '@/mocks/server'
 import { goToLogin } from '@/router/goToLogin'
 
@@ -221,6 +221,7 @@ it.each([409, 410])('%i이면 이전 안을 버리고 다시 계산한다', asyn
   server.use(http.post(path, () => HttpResponse.json(error, { status })))
   await distribute()
   expect(dialog()).toContain('멀티탭')
+  expect(dialog()).not.toContain('구급상자를 확인')
   expect(dialog()).toContain('5 kg → 5.4 kg')
   await click('이대로 나누기')
   expect(dialog()).not.toContain('이대로 나누기')
@@ -260,13 +261,13 @@ it.each(['차단', '주의', '유지'])(
   },
 )
 it('다른 멤버의 가방 여유가 바뀌면 미리보기를 버린다', async () => {
-  const home: components['schemas']['TripHomeResponse'] = mockTripHome('autoTrip_271')
-  home.members.forEach((m) => (m.confirmed = true))
-  home.me = { memberId: 2, isHost: false }
-  server.use(http.get('*/api/trips/:tripId', () => HttpResponse.json(home)))
+  demo.me = { memberId: 2, isHost: false }
   await distribute()
-  expect(dialog()).not.toContain('여권')
-  home.members[0]!.bagRemainingPercent = 20
+  expect(dialog()).toContain('구급상자를 확인')
+  expect(dialog()).not.toContain('멀티탭을 확인')
+  const changed = structuredClone(demo)
+  changed.members[0]!.bagRemainingPercent = 20
+  server.use(http.get('*/api/trips/:tripId', () => HttpResponse.json(changed)))
   document.dispatchEvent(new Event('visibilitychange'))
   await flushPromises()
   expect(dialog()).toContain('다시 계산')

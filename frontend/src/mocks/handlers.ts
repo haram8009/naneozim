@@ -123,6 +123,8 @@ let aiPreferences = mockAiPreferences
 
 /** 테스트마다 가짜 서버의 상태를 처음으로 돌린다(테스트 설정이 부른다). */
 export function resetMockState() {
+  const { me, sharedItems } = mockTripHome(demo.trip.id)
+  Object.assign(demo, { me, sharedItems })
   initialItemsPending = false
   aiPreferences = mockAiPreferences
 }
@@ -500,7 +502,7 @@ export function mockCarriagePreview(name: string, total = 1) {
   } satisfies components['schemas']['CarriagePreviewResponse']
 }
 
-const demo = mockTripHome('autoTrip_271')
+export const demo: components['schemas']['TripHomeResponse'] = mockTripHome('autoTrip_271')
 demo.members.forEach((m) => (m.confirmed = true))
 export const handlers = [
   http.get('*/api/trips/:tripId/me/favorite-candidates', () =>
@@ -618,6 +620,7 @@ export const handlers = [
     return new HttpResponse(null, { status: 204 })
   }),
   http.post('*/api/trips/:tripId/distribution/preview', () => {
+    const name = demo.me.memberId === 1 ? '멀티탭을' : '구급상자를'
     const bag = { cabinTotalG: 5000, checkedTotalG: 9000, cabinOverG: 0, checkedOverG: 0 }
     return HttpResponse.json({
       status: 'OPTIMAL',
@@ -641,17 +644,15 @@ export const handlers = [
       overG: { before: 0, after: 0 },
       blockers: [],
       excluded: [],
-      myWarnings: [],
+      myWarnings: [name + ' 확인해 주세요.'],
     } satisfies components['schemas']['DistributionPreview'])
   }),
   http.post('*/api/trips/:tripId/distribution/apply', async ({ request, params }) => {
     const { previewId } =
       (await request.json()) as components['schemas']['ApplyDistributionRequest']
+    const error = { code: 'INVALID_INPUT', message: '요청을 확인해 주세요.' }
     if (!previewId || !request.headers.get('Idempotency-Key'))
-      return HttpResponse.json(
-        { code: 'INVALID_INPUT', message: '요청을 확인해 주세요.' },
-        { status: 400 },
-      )
+      return HttpResponse.json(error, { status: 400 })
     if (params.tripId === demo.trip.id) {
       demo.sharedItems[0]!.assigneeMemberId = 1
       Object.assign(demo.sharedItems[1]!, { assigneeMemberId: 2, location: 'CHECKED' })
