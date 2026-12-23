@@ -679,7 +679,7 @@ describe('내 짐 수정 · 예상 무게와 반입 안내', () => {
     // 이미 저장된 품목이라 바꾼 칸만 보낸다.
     await setStepper(wrapper, 2)
     await vi.waitFor(() =>
-      expect(queries.at(-1)).toEqual({
+      expect(queries[queries.length - 1]).toEqual({
         name: '보조배터리',
         quantity: '2',
         excludeItemId: '201',
