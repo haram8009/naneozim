@@ -11,14 +11,16 @@ sys.path.insert(0, str(Path(__file__).parent))
 import migration_recheck as mr  # noqa: E402
 
 MIGRATION = {"filename": f"{mr.DIRECTORY}/V28__a.sql"}
-CHECKED = [("Detect core changes", "completed", "success"), ("Migration order", "completed", "success")]
+CHANGES = ("Detect core changes", "completed", "success")
+CHECKED = [CHANGES, ("Migration order", "completed", "success")]
+SKIPPED = [CHANGES, ("Migration order", "completed", "skipped")]
 
 
 class FakeGitHub:
     """PR 번호 → 파일, 실행 목록. 실행은 (id, 상태, 작업들)이고, 여러 번 물으면 다음 모습으로 넘어간다."""
 
     def __init__(self, pulls: dict[int, dict]) -> None:
-        self.pulls, self.reruns, self.refuse, self.waited = pulls, [], 0, 0
+        self.pulls, self.reruns, self.refuse, self.waited, self.asked = pulls, [], 0, 0, 0
 
     def get(self, path: str) -> list[dict]:
         parts = path.split("?")[0].split("/")
@@ -28,7 +30,9 @@ class FakeGitHub:
             return self.pulls[int(parts[1])]["files"]
         if parts[0] == "pulls":
             n = int(parts[1])
-            return [{"state": self.pulls[n].get("state", "open"), "head": {"sha": f"{n:040d}"}}]
+            self.asked += 1
+            sha = "f" * 40 if self.asked == self.pulls[n].get("pushed_at") else f"{n:040d}"
+            return [{"state": self.pulls[n].get("state", "open"), "head": {"sha": sha}}]
         if path.startswith("actions/workflows/ci-required.yml/runs?"):
             n = int(path.split("head_sha=")[1].split("&")[0])
             return [{"workflow_runs": [{"id": i, "status": s} for i, s, _ in self.view(n)]}]
@@ -53,7 +57,7 @@ class FakeGitHub:
         self.waited += 1
 
 
-def pull(*views: list, files: list | None = None, **extra: str) -> dict:
+def pull(*views: list, files: list | None = None, **extra: object) -> dict:
     return {"files": files or [MIGRATION], "views": list(views), **extra}
 
 
@@ -74,13 +78,17 @@ class RecheckTest(unittest.TestCase):
     def test_통과한_PR은_CI_Required만_다시_돌린다(self) -> None:
         self.assertEqual(self.recheck({7: pull([run(1, "completed", DONE)])}), ([12], []))
 
-    def test_마이그레이션을_바꾸지_않은_PR은_건드리지_않는다(self) -> None:
-        other = pull([run(1, "completed", DONE)], files=[{"filename": "README.md"}])
-        self.assertEqual(self.recheck({7: other}), ([], []))
+    def test_번호_비교를_건너뛴_PR은_마이그레이션이_없으니_건드리지_않는다(self) -> None:
+        self.assertEqual(self.recheck({7: pull([run(1, "completed", DONE, jobs=SKIPPED)])}), ([], []))
 
-    def test_마이그레이션_폴더_밖으로_옮긴_PR도_다시_돌린다(self) -> None:
-        moved = pull([run(1, "completed", DONE)], files=[{"filename": "x.sql", "previous_filename": MIGRATION["filename"]}])
-        self.assertEqual(self.recheck({7: moved}), ([12], []))
+    def test_PR의_base_기준_파일이_아니라_main과_비교한_CI로_고른다(self) -> None:
+        """다른 PR 위에 쌓은 PR은 자기 파일 목록에 앞 PR의 마이그레이션이 없다."""
+        stacked = pull([run(1, "completed", DONE)], files=[{"filename": "README.md"}])
+        self.assertEqual(self.recheck({7: stacked}), ([12], []))
+
+    def test_다시_돌리기_직전에_새_push가_오면_옛_실행으로_새_CI를_밀어내지_않는다(self) -> None:
+        views = [run(1, "completed", DONE)], [run(1, "completed", DONE), run(2, "in_progress", None)]
+        self.assertEqual(self.recheck({7: pull(*views, pushed_at=2)}), ([], []))
 
     def test_실행이_여러_개면_가장_새_실행만_다시_돌린다(self) -> None:
         self.assertEqual(self.recheck({7: pull([run(1, "completed", DONE), run(3, "completed", DONE)])}), ([32], []))
@@ -105,6 +113,12 @@ class RecheckTest(unittest.TestCase):
         reruns, failed = self.recheck({7: pull([run(1, "completed", DONE, jobs=CHECKED[:1])])})
         self.assertEqual(reruns, [])
         self.assertIn("#7", failed[0])
+
+    def test_이_검사가_없던_때의_실행도_마이그레이션이_없으면_둔다(self) -> None:
+        old = run(1, "completed", DONE, jobs=CHECKED[:1])
+        self.assertEqual(self.recheck({7: pull([old], files=[{"filename": "README.md"}])}), ([], []))
+        moved = [{"filename": "x.sql", "previous_filename": MIGRATION["filename"]}]
+        self.assertEqual(len(self.recheck({7: pull([old], files=moved)})[1]), 1)
 
     def test_GitHub가_잠깐_거절하면_다시_시도한다(self) -> None:
         self.assertEqual(self.recheck({7: pull([run(1, "completed", DONE)])}, refuse=2), ([12], []))

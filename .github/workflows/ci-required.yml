@@ -35,18 +35,11 @@ jobs:
           frontend=false
           backend=false
           terraform=false
-          migration=false
           changed_paths="$RUNNER_TEMP/ci-changed-paths"
           # Check both names on a rename so moving a core file out still requires CI.
           git diff --no-renames --name-only -z "$BASE_SHA...$HEAD_SHA" > "$changed_paths"
 
           while IFS= read -r -d '' path; do
-            case "$path" in
-              backend/src/main/resources/db/migration/*|infra/tests/migration*|infra/tests/test_migration*|\
-              .github/workflows/ci-required.yml|.github/workflows/migration-recheck.yml)
-                migration=true
-                ;;
-            esac
             case "$path" in
               *.md) ;;
               .github/workflows/ci-required.yml)
@@ -74,6 +67,15 @@ jobs:
                 ;;
             esac
           done < "$changed_paths"
+
+          # Compare with main, not the PR base: a stacked PR also carries its parent's migrations,
+          # and GitHub retargets it to main without a new run. A git error also selects the check.
+          migration=true
+          if git diff --no-renames --quiet "origin/main...$HEAD_SHA" -- \
+            backend/src/main/resources/db/migration ':(glob)infra/tests/*migration*' \
+            .github/workflows/ci-required.yml .github/workflows/migration-recheck.yml; then
+            migration=false
+          fi
 
           printf 'frontend=%s\nbackend=%s\nterraform=%s\nmigration=%s\n' \
             "$frontend" "$backend" "$terraform" "$migration" >> "$GITHUB_OUTPUT"

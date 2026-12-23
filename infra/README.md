@@ -155,10 +155,10 @@ docker compose logs tunnel | grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' | 
 운영 DB에 적용된 번호보다 낮은 번호가 들어오면 Flyway가 거부해 새 백엔드가 뜨지 못한다. 테스트는 빈 DB에 처음부터 적용하므로 이를 잡지 못한다. 그래서 [`migration_order.py`](tests/migration_order.py)가 `origin/main`을 새로 받아 PR의 파일과 비교하고, 틀리면 바꿀 이름을 알린다. DB와 Gradle은 쓰지 않는다.
 
 - **막는 것:** `main`의 가장 큰 번호보다 작거나 겹치는 번호, `main`에 있는 파일의 수정·삭제·이름 변경, `V<번호>__<설명>.sql`이 아닌 이름.
-- **보는 때:** 마이그레이션을 바꾼 PR에서 처음에 한 번(`Migration order`), `CI Required`의 끝에서 한 번 더 본다. `main`의 마이그레이션이 바뀌면 [`migration-recheck`](../.github/workflows/migration-recheck.yml)이 마이그레이션을 바꾼 열린 PR의 `CI Required`만 다시 돌린다. 초안과 fork의 PR도 돌린다.
+- **보는 때:** 마이그레이션을 바꾼 PR(다른 PR 위에 쌓은 PR은 앞 PR의 마이그레이션도 친다)에서 처음에 한 번(`Migration order`), `CI Required`의 끝에서 한 번 더 본다. `main`의 마이그레이션이 바뀌면 [`migration-recheck`](../.github/workflows/migration-recheck.yml)이 마이그레이션을 바꾼 열린 PR의 `CI Required`만 다시 돌린다. 초안과 fork의 PR도 돌린다.
 - **예외:** `main`에 있는 파일을 꼭 고치거나 지우거나 이름을 바꿔야 하면(되돌리는 PR도 같다) 같은 PR에서 [`migration-exceptions.txt`](tests/migration-exceptions.txt)에 파일 이름, 이슈 번호, 이유를 한 줄 더한다. 그 PR에서만 통한다. 운영에 적용된 적이 없는지 먼저 본다. 번호 순서와 겹침에는 예외가 없다.
 - **`migration-recheck`가 실패하면:** 로그에 나온 PR은 예전 성공이 남아 있을 수 있으니 최신 `main`을 합쳐 push하기 전에는 머지하지 않는다.
-- **남는 틈:** `main`에 들어온 뒤 다시 돌리기가 시작될 때까지는 예전 성공이 보인다. 마이그레이션이 있는 PR을 잇달아 머지할 때는 `migration-recheck`가 끝나고 `CI Required`가 다시 통과한 것을 본 뒤 머지한다.
+- **남는 틈:** `main`에 들어온 뒤 다시 돌리기가 시작될 때까지는 예전 성공이 보인다. 마이그레이션이 있는 PR을 잇달아 머지할 때는 `migration-recheck`가 끝나고 `CI Required`가 다시 통과한 것을 본 뒤 머지한다. 머지 커밋 메시지에 `[skip ci]`가 있으면 `migration-recheck`가 돌지 않는다.
 
 ### 스키마 변경과 복구
 

@@ -59,8 +59,15 @@ def settle(get: Get, rerun: Callable[[int], None], number: int) -> str:
         return ""  # 새 main을 받기 전에 비교했을 수 있다. 끝나야 다시 돌릴 수 있다
     if required["conclusion"] != "success":
         return "이미 실패해 막혀 있다"
+    # ci-required.yml이 main과 비교해 고른 결과를 쓴다. PR의 파일 목록은 다른 PR 위에 쌓은 PR에서 앞 PR의 것이 빠진다
+    if CHECK in jobs and jobs[CHECK]["conclusion"] == "skipped":
+        return "마이그레이션을 바꾸지 않았다"
     if CHECK not in jobs:
+        if not changes_migration(get, number):
+            return "마이그레이션을 바꾸지 않았다"
         raise LookupError("번호 비교가 없던 때의 CI라 다시 돌려도 보지 않는다. 최신 main을 합쳐 push한다")
+    if get(f"pulls/{number}")[0]["head"]["sha"] != pull["head"]["sha"]:
+        return ""  # 옛 실행을 다시 돌리면 concurrency가 새 push의 CI를 취소한다
     rerun(required["id"])
     return "CI Required를 다시 돌린다"
 
@@ -71,16 +78,11 @@ def recheck(get: Get, rerun: Callable[[int], None], wait: Callable[[], None], ro
     pulls = [pull["number"] for page in get("pulls?state=open&per_page=100") for pull in as_list(page)]
     waiting = {number: "CI Required가 끝나지 않았다" for number in pulls}
     failed = []
-    checked = set()
     for turn in range(rounds):
         if turn:
             wait()
         for number in list(waiting):
             try:
-                if number not in checked and not changes_migration(get, number):
-                    del waiting[number]
-                    continue
-                checked.add(number)
                 done = settle(get, rerun, number)
             except LookupError as error:
                 failed.append(f"#{number}: {error}")
