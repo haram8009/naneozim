@@ -8,6 +8,8 @@ import App from '@/App.vue'
 import { createAppRouter } from '@/router'
 import { demo, mockMyItems, mockTripHome } from '@/mocks/handlers'
 import { server } from '@/mocks/server'
+import { deferred } from '@/__tests__/deferred'
+import { collectEvents } from '@/__tests__/collectEvents'
 import { configureBeta, setBetaConsent } from '@/utils/betaEvents'
 import { goToLogin } from '@/router/goToLogin'
 
@@ -209,20 +211,23 @@ async function distribute() {
 }
 const dialog = () => wrapper!.get('[role="dialog"]').text()
 
-function collectEvents(allow = true, payloads: unknown[] = []) {
-  configureBeta('phc_fixture')
-  setBetaConsent(allow)
-  const events: string[] = []
+it('적용 중 화면을 떠나도 성공 응답은 한 번 센다', async () => {
+  const events = collectEvents()
+  const pending = deferred()
   server.use(
-    http.post('https://us.i.posthog.com/i/v0/e/', async ({ request }) => {
-      const body = (await request.json()) as { event: string; properties: object }
-      events.push(body.event)
-      payloads.push(body)
-      return new HttpResponse(null, { status: 204 })
+    http.post(path, async ({ request }) => {
+      const { previewId } = (await request.json()) as { previewId: string }
+      await pending.promise
+      return HttpResponse.json({ previewId, appliedItemIds: [1] })
     }),
   )
-  return events
-}
+  await distribute()
+  await click('이대로 나누기')
+  wrapper!.unmount()
+  wrapper = undefined
+  pending.resolve()
+  await vi.waitFor(() => expect(events.slice(2)).toEqual(['distribution_applied']))
+})
 
 it('동의가 늦게 복원되면 현재 실행 가능한 상태만 기록한다', async () => {
   const events = collectEvents(false)
@@ -280,7 +285,7 @@ it.each([true, false])(
           setBetaConsent(false)
           setBetaConsent(true)
         }
-        return HttpResponse.json({ previewId: 'ok', appliedItemIds: [1] })
+        return HttpResponse.json({ previewId: crypto.randomUUID(), appliedItemIds: [1] })
       }),
     )
     await distribute()
@@ -293,7 +298,17 @@ it('시간 초과는 유효한 미리보기로 세지 않는다', async () => {
   const events = collectEvents()
   server.use(
     http.post('*/api/trips/:tripId/distribution/preview', () =>
-      HttpResponse.json({ status: 'TIMEOUT', blockers: [], assignments: [], totals: [] }),
+      HttpResponse.json<components['schemas']['DistributionPreview']>({
+        status: 'TIMEOUT',
+        previewId: null,
+        expiresAt: null,
+        overG: null,
+        excluded: [],
+        myWarnings: [],
+        blockers: [],
+        assignments: [],
+        totals: [],
+      }),
     ),
   )
   await distribute()
@@ -342,7 +357,7 @@ it.each(['차단', '주의', '유지'])(
         keys.push(request.headers.get('Idempotency-Key')!)
         return keys.length === 1
           ? HttpResponse.error()
-          : HttpResponse.json({ previewId: 'ok', appliedItemIds: [1, 2] })
+          : HttpResponse.json({ previewId: crypto.randomUUID(), appliedItemIds: [1, 2] })
       }),
       http.get('*/api/trips/:tripId/me/items', () => HttpResponse.json(me)),
     )

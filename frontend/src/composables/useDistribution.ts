@@ -126,8 +126,8 @@ export function useDistribution(home: Ref<TripHome | null>, reload: () => Promis
       const body = { previewId: plan.previewId }
       const current = distributionSession()
       const receipt = await call(api.POST('/trips/{tripId}/distribution/apply', { params, body }))
-      if (request !== sequence) return
       if (current()) recordApplication(path.tripId, receipt.previewId, receipt.appliedItemIds)
+      if (request !== sequence) return
       preview.value = undefined
       void reload()
       const me = await call(api.GET('/trips/{tripId}/me/items', { params: { path } }))
