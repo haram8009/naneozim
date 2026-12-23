@@ -2,9 +2,17 @@
 const DIGITS_WITH_FINAL = new Set(['0', '1', '3', '6', '7', '8'])
 const LETTERS_WITH_FINAL = new Set(['l', 'm', 'n', 'r'])
 
+/** 이름 끝의 이모지와 괄호 속 덧붙임. 읽지 않거나 앞말에 맞추므로 조사를 고를 때 건너뛴다. '여권🛂을', '충전기(검정)를' */
+const UNREAD_TAIL =
+  /(?:\([^()]*\)|\p{Extended_Pictographic}|\p{Emoji_Modifier}|\u200d|\ufe0f|\s)+$/u
+
+/** 조사를 고를 때 보는 마지막 글자. 없으면 빈 문자열이다. */
+function lastLetter(word: string): string {
+  return word.replace(UNREAD_TAIL, '').slice(-1)
+}
+
 function endsWithFinalConsonant(word: string): boolean {
-  const trimmed = word.trim()
-  const last = trimmed.charAt(trimmed.length - 1)
+  const last = lastLetter(word)
   const code = last.charCodeAt(0) - 0xac00
   if (code >= 0 && code < 11172) return code % 28 !== 0
   if (/\d/.test(last)) return DIGITS_WITH_FINAL.has(last)
@@ -14,6 +22,11 @@ function endsWithFinalConsonant(word: string): boolean {
 /** 짐 이름 뒤에 을/를을 붙인다. '여권을 지울까요?', '보조배터리 10000mAh를 지울까요?' */
 export function withObjectParticle(word: string): string {
   return `${word}${endsWithFinalConsonant(word) ? '을' : '를'}`
+}
+
+/** 작은따옴표로 묶은 이름 뒤에 을/를을 붙인다. 조사는 따옴표가 아니라 이름에 맞춘다. "'여권'을" */
+export function withQuotedObject(word: string): string {
+  return `'${word}'${endsWithFinalConsonant(word) ? '을' : '를'}`
 }
 
 /** 이름 뒤에 이/가를 붙인다. '하람 님이', '탈퇴한 멤버가', '탈퇴한 멤버 1이' */
@@ -41,8 +54,7 @@ const DIGITS_WITH_RIEUL = new Set(['1', '7', '8'])
 const LETTERS_WITH_RIEUL = new Set(['l', 'r'])
 
 function endsWithRieul(word: string): boolean {
-  const trimmed = word.trim()
-  const last = trimmed.charAt(trimmed.length - 1)
+  const last = lastLetter(word)
   const code = last.charCodeAt(0) - 0xac00
   if (code >= 0 && code < 11172) return code % 28 === 8
   if (/\d/.test(last)) return DIGITS_WITH_RIEUL.has(last)
