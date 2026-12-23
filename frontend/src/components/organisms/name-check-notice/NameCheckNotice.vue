@@ -21,6 +21,7 @@ withDefaults(
   defineProps<{
     state: 'unmatched' | 'notFound' | 'failed' | 'chosen'
     chosenName?: string
+    preferencesFailed?: boolean
     searchable?: boolean
     busy?: boolean
   }>(),
@@ -36,6 +37,9 @@ const MESSAGES = {
 
 <template>
   <div :tabindex="searchable ? undefined : -1">
+    <p v-if="state === 'chosen' && preferencesFailed" class="text-12 text-danger">
+      AI 전송 설정을 불러오지 못했어요.
+    </p>
     <p v-if="state === 'chosen'" class="text-12 text-muted">
       {{ withDirection(chosenName) }} 확인했어요
       <template v-if="searchable">
@@ -51,11 +55,17 @@ const MESSAGES = {
       </template>
     </p>
     <div v-else-if="state === 'failed'" class="flex items-center justify-between gap-3 text-12">
-      <p class="text-danger">분석하지 못했어요</p>
+      <p class="break-keep text-danger">
+        {{
+          preferencesFailed
+            ? 'AI 전송 설정을 확인할 수 없어 분석하지 못했어요.'
+            : '분석하지 못했어요'
+        }}
+      </p>
       <button
         v-if="searchable"
         type="button"
-        class="-my-3.5 flex items-center gap-1 py-3.5 font-bold text-brand aria-disabled:opacity-50"
+        class="-my-3.5 flex shrink-0 items-center gap-1 py-3.5 font-bold text-brand aria-disabled:opacity-50"
         :aria-disabled="busy"
         @click="busy || emit('search')"
       >

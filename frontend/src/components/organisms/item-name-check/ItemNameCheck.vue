@@ -47,7 +47,7 @@ const { searching, result, found, search } = useCatalogSuggestion(
 )
 const { preferences, loading, saving, load, choose } = useAiPreferences()
 /** 찾은 결과를 알릴 문구. 찾기 전이거나 [그대로 두기]를 눌렀으면 null이다. */
-const outcome = ref<'notFound' | 'failed' | null>(null)
+const outcome = ref<'notFound' | 'failed' | 'preferencesFailed' | null>(null)
 const sheet = ref(false)
 const notice = ref(false)
 const limit = ref(false)
@@ -86,7 +86,10 @@ watch(
 )
 onBeforeUnmount(() => (open.value = false))
 
-const shown = computed(() => (props.state === 'chosen' ? 'chosen' : (outcome.value ?? 'unmatched')))
+const shown = computed(() => {
+  if (props.state === 'chosen') return 'chosen'
+  return outcome.value === 'preferencesFailed' ? 'failed' : (outcome.value ?? 'unmatched')
+})
 
 // 서버가 먼저 배포되지 않아 값이 없을 때도 꺼짐으로 본다. 모르면서 동의를 받지 않는다.
 const textAvailable = () => preferences.value?.available?.text === true
@@ -103,8 +106,12 @@ async function run() {
   const { name, tripId } = props
   const loaded = await load()
   if (name !== props.name || tripId !== props.tripId) return
-  if (!loaded) outcome.value = 'failed'
-  else if (!textAvailable()) turnOff()
+  if (!loaded) {
+    outcome.value = 'preferencesFailed'
+    return
+  }
+  if (outcome.value === 'preferencesFailed') outcome.value = null
+  if (!textAvailable()) turnOff()
   else if (preferences.value?.textEnabled) await find()
   else notice.value = true
 }
@@ -181,6 +188,7 @@ function confirm({ candidate, rename }: { candidate: CatalogCandidate | null; re
   <NameCheckNotice
     ref="status"
     :state="shown"
+    :preferences-failed="outcome === 'preferencesFailed'"
     :chosen-name="chosen?.name"
     :searchable="!off"
     :busy="searching || loading"
