@@ -49,7 +49,7 @@
 
 선행·관련 #334 #335 #336 · I1 · #14 · A 2 / B 0.5인일
 
-파일 `router/enterSite.ts` · `pages/PrivacyView.vue` · `+pages/IntroView.vue` · `+pages/EntryErrorView.vue` · `pages/TripManageView.vue` · `+pages/__tests__/BetaEntry.spec.ts`
+파일 `router/enterSite.ts` · `pages/PrivacyView.vue` · `+pages/IntroView.vue` · `+pages/EntryErrorView.vue` · `pages/TripMenuView.vue` · `+pages/__tests__/BetaEntry.spec.ts`
 
 - [ ] 초대는 소개를 건너뛰고 로그인 전 삭제 연락처를 연다 — `expect(router.currentRoute.value.path).toBe('/privacy')`
 - [ ] `pnpm test BetaEntry.spec.ts`로 첫 결과를 기록한다.
@@ -111,7 +111,7 @@
 
 - [ ] assertThat(response.status()).isEqualTo(CatalogSuggestionStatus.OFF) — `assertThat(response.status()).isEqualTo("OFF")`
 - [ ] `./gradlew test --tests '*CatalogSuggestionApiTest'`로 첫 결과를 기록한다.
-- [ ] #324 병합분을 재사용하고 N04에서 20건을 독립 실행한다. READY 상위 3개 14/15 이상, 정답 없는 5건 전부 빈 후보. 실패 응답을 정답으로 치지 않는다. 원문 없는 지연·비용 기록과 독립 중단을 확인한다.
+- [ ] #324 병합분을 재사용하고 N04에서 20건을 독립 실행한다. 이름마다 10번 불러 [채점 기준](ai-catalog-eval.md#채점)을 넘는다. 실패 응답을 정답으로 치지 않는다. 원문 없는 지연·비용 기록과 독립 중단을 확인한다.
 - [ ] 같은 검사 통과와 위 인수 조건을 확인하고 결과를 이슈 초안에 붙인다.
 - [ ] 변경 파일만 검토·커밋한다. `git commit -m "feat: 후보 품질과 중단 확인"`
 

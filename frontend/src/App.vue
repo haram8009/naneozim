@@ -20,5 +20,8 @@ const viewKey = computed(() =>
   <RouterView v-else v-slot="{ Component }">
     <component :is="Component" :key="viewKey" />
   </RouterView>
-  <AppToast :message="toast.message" :above-tab-bar="route.meta.tabBar === true" />
+  <AppToast
+    :message="toast.message"
+    :above-tab-bar="Boolean(route.meta.tabBar || route.meta.toastAboveAction)"
+  />
 </template>

@@ -181,7 +181,7 @@ async function cancelConfirm() {
 
 /**
  * '기내로'. 짐이 먼저 바뀌었거나 사라졌으면 서버 문구를 띄우고 다시 불러 최신 줄을 보인다.
- * 그 밖의 오류는 로그인·입구로 떠날 수 있어 다시 부르지 않는다. 다시 부를 때까지 버튼을 잠근다.
+ * 그 밖의 오류는 로그인·내 여행으로 떠날 수 있어 다시 부르지 않는다. 다시 부를 때까지 버튼을 잠근다.
  */
 async function move(item: Item, location: NonNullable<Item['location']>) {
   if (movingId.value !== null) return

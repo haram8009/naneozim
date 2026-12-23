@@ -6,12 +6,15 @@ import {
 } from 'vue-router'
 import { pageTitle } from '@/composables/useDocumentTitle'
 import { useToastStore } from '@/stores/useToastStore'
+import { endDemo, startDemo } from '@/utils/betaDemo'
 import { enterSite } from './enterSite'
 
 declare module 'vue-router' {
   interface RouteMeta {
     /** 아래 탭이 있는 화면. 토스트를 탭 위로 올린다. */
     tabBar?: boolean
+    /** 아래에 고정 버튼이 있고 그 버튼을 토스트와 함께 쓰는 화면. 토스트를 버튼 위로 올린다(#430). */
+    toastAboveAction?: boolean
     /** 방이나 짐이 달라지면 편집 폼을 새로 연다(#149). */
     itemEditor?: boolean
     /** 탭 제목의 화면 이름. 없으면 서비스 이름만 단다(log 12/15 '탭 제목'). */
@@ -28,6 +31,9 @@ const TRIP = '/trips/:tripId([A-Za-z0-9_-]{12})'
  */
 const onlyThroughEntry: NavigationGuardWithThis<undefined> = (to, from) =>
   to.redirectedFrom || from.matched.length > 0 ? true : { name: 'entry' }
+
+/** 모의 선택을 남기는 화면. 입구는 로그인 실패(`?loginError`)를 만들기로 돌릴 때만 흐름이다. */
+const DEMO_FLOW = new Set<unknown>(['beta-demo', 'trip-create'])
 
 export function createAppRouter(history: RouterHistory) {
   const router = createRouter({
@@ -48,7 +54,7 @@ export function createAppRouter(history: RouterHistory) {
         component: () => import('@/pages/IntroView.vue'),
       },
       {
-        path: `${TRIP}/manage/guide`,
+        path: `${TRIP}/menu/guide`,
         name: 'trip-guide',
         meta: { title: '서비스 안내' },
         component: () => import('@/pages/IntroView.vue'),
@@ -59,6 +65,23 @@ export function createAppRouter(history: RouterHistory) {
         beforeEnter: onlyThroughEntry,
         meta: { title: '연결 확인' },
         component: () => import('@/pages/EntryErrorView.vue'),
+      },
+      {
+        // 모의 시작 경로. 화면 없이 모의 선택을 남기고 만들기로 보낸다(#339).
+        path: '/beta/demo',
+        name: 'beta-demo',
+        component: { render: () => null },
+        beforeEnter: () => {
+          startDemo()
+          return { name: 'trip-create' }
+        },
+      },
+      {
+        // 방에 묶이지 않은 내 여행. 방을 나가거나 내보내진 사람이 온다(#430). 방 안에서는 my-trips로 연다.
+        path: '/trips',
+        name: 'trips',
+        meta: { title: '내 여행', toastAboveAction: true },
+        component: () => import('@/pages/MyTripsView.vue'),
       },
       {
         path: '/trips/new',
@@ -92,13 +115,48 @@ export function createAppRouter(history: RouterHistory) {
         ],
       },
       {
-        path: `${TRIP}/manage`,
-        name: 'trip-manage',
-        meta: { title: '여행방 관리' },
-        component: () => import('@/pages/TripManageView.vue'),
+        path: `${TRIP}/menu`,
+        name: 'trip-menu',
+        meta: { title: '메뉴' },
+        component: () => import('@/pages/TripMenuView.vue'),
       },
       {
-        path: `${TRIP}/manage/host`,
+        // 없앤 여행방 관리 화면(#417). 열어 둔 탭이나 저장한 주소는 메뉴로 보낸다.
+        path: `${TRIP}/manage/:rest(.*)*`,
+        redirect: (to) => ({ name: 'trip-menu', params: { tripId: to.params.tripId } }),
+      },
+      {
+        path: `${TRIP}/menu/account`,
+        name: 'my-account',
+        meta: { title: '내 계정' },
+        component: () => import('@/pages/MyAccountView.vue'),
+      },
+      {
+        path: `${TRIP}/menu/trips`,
+        name: 'my-trips',
+        meta: { title: '내 여행', toastAboveAction: true },
+        component: () => import('@/pages/MyTripsView.vue'),
+      },
+      {
+        path: `${TRIP}/menu/info`,
+        name: 'trip-info',
+        meta: { title: '방 정보' },
+        component: () => import('@/pages/TripInfoView.vue'),
+      },
+      {
+        path: `${TRIP}/menu/info/edit`,
+        name: 'trip-edit',
+        meta: { title: '여행 정보 수정', toastAboveAction: true },
+        component: () => import('@/pages/TripEditView.vue'),
+      },
+      {
+        path: `${TRIP}/menu/members`,
+        name: 'member-manage',
+        meta: { title: '멤버 관리' },
+        component: () => import('@/pages/MemberManageView.vue'),
+      },
+      {
+        path: `${TRIP}/menu/members/host`,
         name: 'host-transfer',
         meta: { title: '방장 넘기기' },
         component: () => import('@/pages/HostTransferView.vue'),
@@ -165,6 +223,12 @@ export function createAppRouter(history: RouterHistory) {
         },
       },
     ],
+  })
+  // 만들기 흐름(모의 시작 경로 · 만들기 · 로그인 실패로 거치는 입구)을 떠나면 모의 선택을 지운다(#339, log 12/22).
+  // 카카오 로그인에서 돌아온 첫 이동도 여기를 지난다. 취소는 만들기로, 실패는 `/?loginError`로 와서 남는다.
+  router.beforeEach((to) => {
+    const loginFailed = to.name === 'entry' && 'loginError' in to.query
+    if (!loginFailed && !DEMO_FLOW.has(to.name)) endDemo()
   })
   // 화면마다 탭 제목을 바꾼다. 불러온 값으로 정하는 제목은 화면이 useDocumentTitle로 덮는다.
   router.afterEach((to, _from, failure) => {

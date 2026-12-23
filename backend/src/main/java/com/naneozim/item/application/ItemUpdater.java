@@ -39,6 +39,7 @@ public class ItemUpdater {
   private final PackingDefaults defaults;
   private final PurchaseExpenses purchases;
   private final CatalogChoices choices;
+  private final ItemLocks locks;
 
   ItemUpdater(
       ItemRepository items,
@@ -49,7 +50,8 @@ public class ItemUpdater {
       JdbcClient jdbc,
       PackingDefaults defaults,
       PurchaseExpenses purchases,
-      CatalogChoices choices) {
+      CatalogChoices choices,
+      ItemLocks locks) {
     this.items = items;
     this.states = states;
     this.requiredStates = requiredStates;
@@ -59,6 +61,7 @@ public class ItemUpdater {
     this.defaults = defaults;
     this.purchases = purchases;
     this.choices = choices;
+    this.locks = locks;
   }
 
   @Transactional
@@ -72,16 +75,14 @@ public class ItemUpdater {
       // 필수 짐 이름이나 고른 품목이 바뀌면 모든 값 행의 예상 무게가 바뀐다. 참여 중인 멤버도 새 무게를 받도록 trip 행부터 잠근다.
       requiredStates.lockTrip(tripId);
     }
-    // FOR NO KEY UPDATE는 값 행 INSERT의 FK 검사(KEY SHARE)를 막지 않는다
-    jdbc.sql("select id from item where id = :id and trip_id = :tripId for no key update")
-        .param("id", itemId)
-        .param("tripId", tripId)
-        .query(Long.class)
-        .optional();
+    locks.lock(tripId, itemId, me, in.assigneeMemberId());
     Item item =
         items
             .findVisible(itemId, tripId, me)
             .orElseThrow(() -> ApiException.of(ErrorCode.ITEM_NOT_FOUND));
+    if (!(item instanceof SharedItem)) {
+      defaults.lockActive(me);
+    }
     validate(item.getCategory(), in);
     if (choosing && chosen.isEmpty()) {
       throw CatalogChoices.unknown();
@@ -172,7 +173,10 @@ public class ItemUpdater {
     }
     Optional<CatalogMatch> match = chosen.isPresent() ? chosen : catalog.match(name);
     Integer estimate = match.map(CatalogMatch::defaultWeightG).orElse(null);
-    item.rename(name, match.map(CatalogMatch::catalogItemId).orElse(null));
+    item.rename(
+        name,
+        match.map(CatalogMatch::catalogItemId).orElse(null),
+        match.map(CatalogMatch::name).orElse(null));
     if (item instanceof SharedItem shared) {
       shared.changeValues(shared.getValues().withEstimate(estimate));
     } else if (item instanceof PersonalItem personal) {

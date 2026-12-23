@@ -131,7 +131,7 @@ class OpenApiContractTest {
 
   @Test
   void nullable_allOf_필드가_null이면_통과한다() {
-    // location: 위험 품목의 위치 미선택, purchaseExpense: 구매 지출이 없는 공용 짐
+    // location: 위험 품목의 위치 미선택, purchaseExpense: 구매 지출이 없는 공용 짐, catalogItem: 품목이 없는 짐
     passes(patch("/trips/1/items/2").param("as", "null-location-expense"));
     // 409의 latest 안(allOf로 합친 응답 안)에서도 같다
     passes(post("/trips/1/items/2/check").param("as", "item-with-nulls"));
@@ -215,6 +215,7 @@ class OpenApiContractTest {
         case "null-location-expense" -> {
           item.put("location", null);
           item.put("purchaseExpense", null);
+          item.put("catalogItem", null);
         }
         case "null-name" -> item.put("name", null);
         case "bad-location" -> item.put("location", "POCKET");
@@ -288,6 +289,7 @@ class OpenApiContractTest {
       item.put("visible", null);
       item.put("needsPurchase", false);
       item.put("assigneeMemberId", 7);
+      item.put("catalogItem", Map.of("catalogItemId", 3, "name", "멀티탭"));
       item.put(
           "purchaseExpense",
           Map.of(
@@ -296,6 +298,8 @@ class OpenApiContractTest {
               "payerName",
               "민지",
               "payerLeft",
+              false,
+              "payerWithdrawn",
               false,
               "amountWon",
               12000,

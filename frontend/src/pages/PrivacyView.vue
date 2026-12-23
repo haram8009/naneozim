@@ -24,6 +24,45 @@ function back() {
       <p class="text-muted">시행일: 2026년 12월 22일</p>
     </div>
     <section class="flex flex-col gap-3">
+      <h2 class="text-16 font-bold text-ink">12월 29일부터 바뀌어요</h2>
+      <p>
+        앱에서 의견을 보낼 수 있게 돼요. 의견을 보낼 때만 저장하고, 보내지 않아도 나너짐을 쓸 수
+        있어요.
+      </p>
+      <ul class="flex list-disc flex-col gap-1.5 pl-5">
+        <li>
+          저장하는 정보: 의견의 종류와 내용, 보던 화면 이름, 앱 버전, 보낸 시각. 누가 보냈는지 알 수
+          있게 계정 번호와 연결해요.
+        </li>
+        <li>
+          쓰는 곳: 오류를 고치고 서비스를 개선하는 데 써요(개인정보 보호법 제15조 제1항 제6호).
+        </li>
+        <li>
+          보관 기간: 첫 베타 평가를 마친 날부터 90일. 운영자가 직접 지워요. 그 전에 계정 번호가
+          지워지면 의견도 함께 지워요.
+        </li>
+      </ul>
+    </section>
+    <section class="flex flex-col gap-3">
+      <h2 class="text-16 font-bold text-ink">12월 31일부터 바뀌어요</h2>
+      <p>앱에서 바로 회원 탈퇴를 할 수 있게 돼요. 지금처럼 메일로도 삭제를 요청할 수 있어요.</p>
+      <ul class="flex list-disc flex-col gap-1.5 pl-5">
+        <li>
+          바로 지우는 정보: 계정과 카카오 사용자 번호, 표시 이름, 개인 짐, 필수 짐 체크, 수하물,
+          보낸 의견, 모든 기기의 로그인 상태.
+        </li>
+        <li>
+          남는 정보: 함께 쓴 지출과 공용 짐은 이름 없이 '탈퇴한 멤버'의 기록으로 여행방과 함께
+          남아요. 짐 이름이나 지출 제목에 직접 쓴 이름은 지워지지 않으니 메일로 요청해 주세요.
+        </li>
+        <li>카카오: 탈퇴할 때 카카오에도 나너짐과의 연결을 끊어 달라고 요청해요.</li>
+        <li>
+          백업: 백업 파일에는 최대 7일 남았다가 지워져요. 탈퇴한 계정의 내부 번호는 30일 동안 따로
+          남겨, 백업을 되살렸을 때 다시 지우는 데만 써요.
+        </li>
+      </ul>
+    </section>
+    <section class="flex flex-col gap-3">
       <h2 class="text-16 font-bold text-ink">1. 무엇을, 왜 저장하나요?</h2>
       <ul class="flex list-disc flex-col gap-1.5 pl-5">
         <li>

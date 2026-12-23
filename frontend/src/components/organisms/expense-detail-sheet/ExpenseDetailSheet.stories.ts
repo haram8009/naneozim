@@ -22,7 +22,7 @@ const expense = {
 const meta = {
   title: 'Organisms/ExpenseDetailSheet',
   component: ExpenseDetailSheet,
-  args: { members: home.members.map((m) => ({ ...m, left: false })), expense },
+  args: { members: home.members.map((m) => ({ ...m, left: false, withdrawn: false })), expense },
 } satisfies Meta<typeof ExpenseDetailSheet>
 
 export default meta
@@ -49,14 +49,14 @@ export const Busy: Story = {
 /** 나간 준호가 낸 지출을 방장이 고친다. 준호를 남긴 채 다른 사람을 넣고 뺄 수 있고, 준호는 뺄 수만 있다(S22, log 12/21) */
 export const LeftMemberEditable: Story = {
   args: {
-    members: home.members.map((m) => ({ ...m, left: m.memberId === 4 })),
+    members: home.members.map((m) => ({ ...m, left: m.memberId === 4, withdrawn: false })),
     expense: { ...expense, payerMemberId: 4, shareMemberIds: [1, 2, 4] },
   },
 }
 
 export const LeftMember: Story = {
   args: {
-    members: home.members.map((m) => ({ ...m, left: m.memberId === 1 })),
+    members: home.members.map((m) => ({ ...m, left: m.memberId === 1, withdrawn: false })),
     expense: { ...expense, canEdit: false },
   },
 }

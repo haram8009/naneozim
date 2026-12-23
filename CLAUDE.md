@@ -9,7 +9,7 @@
 - 결정이 바뀌면 log의 옛 줄 끝에 `→ MM/DD에 바뀜`을 붙이고 새 줄을 쓴다. 취소선으로 옛 결정을 문서 곳곳에 남기지 않는다.
 - 정하지 못한 것은 [docs/decisions/open.md](docs/decisions/open.md)에 두고, 정하면 지우고 log로 옮긴다.
 - 되돌리기 어려운 기술 결정은 `docs/decisions/adr/`에 ADR로 쓰고, log의 ADR 표에 한 줄 추가한다.
-- Figma 화면을 만들거나 상태(`[확정]`·`[대기]` …)를 바꾸면 [docs/design/figma-map.md](docs/design/figma-map.md)를 고친다. 이 문서는 지금 상태만 담고 작업 일지는 쓰지 않는다.
+- **Figma에서 화면을 추가·수정·이동·삭제하거나 화면 상태와 프로토타입 연결을 바꾸면, 같은 작업에서 [화면설계서](docs/design/figma-map.md)도 반드시 갱신한다.** 개별 프레임 링크, 상태(`[확정]`·`[대기]` 등), 화면에 표시되는 내용과 동작을 Figma와 맞춘다. 사용자 경로가 바뀌면 관련 흐름 문서도 함께 갱신한다. 화면설계서에는 현재 설계를 적는다.
 - `/impeccable critique` 기록은 `.impeccable/critique/`에 생기면 `docs/design/critique/`에 복사해 커밋한다. `.impeccable/`의 나머지(mocks, questions)는 작업용이라 커밋하지 않는다.
 - 끝난 작업 기록과 백업은 고치지 않고 `docs/archive/`로 옮긴다.
 - 새 문서는 docs/의 기존 폴더에 두고 [docs/README.md](docs/README.md) 표에 추가한다.

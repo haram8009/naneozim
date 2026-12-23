@@ -6,6 +6,7 @@
 
 | 알고 싶은 것 | 문서 |
 |---|---|
+| 스마트 짐 관리 v1.1 (개발 전) | [PRD](product/smart-packing/README.md) · [스토리·일정](plan/smart-packing/README.md) · [GitHub 추적](plan/smart-packing/issues.md) · [기존 이슈 영향 분석](plan/smart-packing/legacy-issues.md) |
 | 무엇을 왜 만드나, 누가 쓰나 | [PRODUCT.md](../PRODUCT.md) |
 | 용어 (공용 짐, 구매 지출, 반입 검사 …) | [GLOSSARY.md](../GLOSSARY.md) |
 | 완성본 베타 기획·실행 순서 | [기획](product/beta-plan.md) · [일정과 공개 체크리스트](plan/beta-roadmap.md) · [실행 작업표](plan/beta-wbs.md) · [개발 진행판](https://github.com/haram8009/naneozim/issues/359) |
@@ -27,6 +28,7 @@
 | 브랜치, 커밋, PR, API·코드 규칙 | [plan/conventions.md](plan/conventions.md) |
 | 에이전트로 이슈 작업하기 (하네스, 백엔드·프론트) | 설계 [plan/agent-harness.md](plan/agent-harness.md) · 쓰는 법 [backend/README.md](../backend/README.md), [frontend/README.md](../frontend/README.md) |
 | 베타 개인정보 처리 항목·보관 기준과 삭제 요청 절차 | [plan/privacy-beta.md](plan/privacy-beta.md) |
+| 회원 탈퇴 때 지우는 것과 구현 (서버 구현, 화면은 #472) | [plan/withdrawal.md](plan/withdrawal.md) |
 | 테이블, 제약, ERD | [plan/data-model.md](plan/data-model.md) |
 | API 엔드포인트, 권한, 오류 코드 | [plan/api.md](plan/api.md) |
 | API 계약 (OpenAPI 명세) | [backend/openapi.yaml](../backend/openapi.yaml) |
@@ -35,7 +37,7 @@
 | 정한 것 (프론트 개발 환경·빌드·CI) | [decisions/fe_log.md](decisions/fe_log.md) |
 | **아직 정하지 않은 것** | [decisions/open.md](decisions/open.md) |
 | 되돌리기 어려운 기술 결정 | [decisions/adr/](decisions/adr/) |
-| Figma 화면 위치, 상태 표시, 작업 규칙 | [design/figma-map.md](design/figma-map.md) |
+| 화면별 Figma 프레임·상태·표시와 동작 | [화면 설계 목록](design/figma-map.md) |
 | 12/18 화면 흐름과 빈 단계 | [design/flows.md](design/flows.md) |
 | 12/18 이후를 포함한 전체 사용자 흐름과 Figma 작업 목록 | [design/full-user-flows.md](design/full-user-flows.md) |
 | 제품 전체 목표 흐름 발표용 SVG | [여행방과 참여](design/product-flows/room.svg) · [짐 목록과 수하물](design/product-flows/packing.svg) · [공용 짐 분배와 출발 준비](design/product-flows/departure.svg) · [구매 지출과 정산](design/product-flows/expenses.svg) |

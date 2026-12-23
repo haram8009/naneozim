@@ -38,7 +38,7 @@ public class MemberRename {
     List<Member> active = members.findByTripIdAndLeftAtIsNullOrderByJoinedAtAscIdAsc(tripId);
     Member caller =
         active.stream()
-            .filter(m -> m.getUserId() == userId)
+            .filter(m -> m.belongsTo(userId))
             .findFirst()
             .orElseThrow(() -> ApiException.of(ErrorCode.TRIP_NOT_FOUND));
     Member target =

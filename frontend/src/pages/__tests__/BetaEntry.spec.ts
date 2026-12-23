@@ -83,21 +83,21 @@ describe('베타 첫 방문', () => {
     expect(router.currentRoute.value.fullPath).toBe('/trips/tokyoTrip_42')
   })
 
-  it('서비스 안내에서 돌아가면 기록을 쌓지 않고 관리의 같은 줄로 포커스가 돌아온다', async () => {
-    const manage = '/trips/tokyoTrip_42/manage'
-    const { router, w } = await open(manage, createWebHistory())
+  it('서비스 안내에서 돌아가면 기록을 쌓지 않고 메뉴의 같은 줄로 포커스가 돌아온다', async () => {
+    const menu = '/trips/tokyoTrip_42/menu'
+    const { router, w } = await open(menu, createWebHistory())
     await vi.waitFor(() => link(w, '서비스 안내BETA'))
     const before = window.history.length
     await link(w, '서비스 안내BETA').trigger('click')
-    await vi.waitFor(() => expect(w.text()).toContain('관리로 돌아가기'))
+    await vi.waitFor(() => expect(w.text()).toContain('메뉴로 돌아가기'))
     expect(w.text()).not.toContain('동의하는 것으로 봐요')
     expect(link(w, '개인정보 처리방침').attributes('href')).toBe('/privacy')
     await w
       .findAll('button')
-      .find((b) => b.text() === '관리로 돌아가기')!
+      .find((b) => b.text() === '메뉴로 돌아가기')!
       .trigger('click')
     await vi.waitFor(() => {
-      expect(router.currentRoute.value.path).toBe(manage)
+      expect(router.currentRoute.value.path).toBe(menu)
       expect(document.activeElement?.textContent?.trim()).toBe('서비스 안내BETA')
     })
     expect(window.history.length).toBe(before + 1)
@@ -204,6 +204,29 @@ describe('NT53 개인정보 처리방침', () => {
     )
   })
 
+  it('바뀌기 7일 전에 의견을 저장하는 항목과 기간을 미리 알린다', async () => {
+    loggedOut()
+    const { w } = await open('/privacy')
+    const notice = w.findAll('section').find((s) => s.find('h2').text().startsWith('12월 29일'))!
+    expect(notice.text()).toContain('의견의 종류와 내용, 보던 화면 이름, 앱 버전, 보낸 시각')
+    expect(notice.text()).toContain('첫 베타 평가를 마친 날부터 90일')
+    expect(notice.text()).toContain('보내지 않아도 나너짐을 쓸 수 있어요')
+  })
+
+  it('바뀌기 7일 전에 회원 탈퇴로 지우는 것과 남는 것을 미리 알린다', async () => {
+    loggedOut()
+    const { w } = await open('/privacy')
+    const notice = w.findAll('section').find((s) => s.find('h2').text().startsWith('12월 31일'))!
+    expect(notice.text()).toContain('앱에서 바로 회원 탈퇴를 할 수 있게 돼요')
+    expect(notice.text()).toContain('계정과 카카오 사용자 번호')
+    expect(notice.text()).toContain('모든 기기의 로그인 상태')
+    expect(notice.text()).toContain('직접 쓴 이름은 지워지지 않으니')
+    expect(notice.text()).toContain('최대 7일 남았다가')
+    expect(notice.text()).toContain("이름 없이 '탈퇴한 멤버'의 기록으로")
+    expect(notice.text()).toContain('카카오에도 나너짐과의 연결을 끊어 달라고')
+    expect(notice.text()).toContain('탈퇴한 계정의 내부 번호는 30일 동안')
+  })
+
   it('바로 열었으면 뒤로가 사이트 입구로 간다', async () => {
     loggedOut()
     const { router, w } = await open('/privacy')
@@ -211,7 +234,7 @@ describe('NT53 개인정보 처리방침', () => {
     await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/intro'))
   })
 
-  it.each(['/intro', '/invites/abc', '/trips/tokyoTrip_42/manage'])(
+  it.each(['/intro', '/invites/abc', '/trips/tokyoTrip_42/menu/account'])(
     '%s에서 열고 뒤로 가면 원래 화면의 같은 링크로 포커스가 돌아온다',
     async (path) => {
       loggedOut()

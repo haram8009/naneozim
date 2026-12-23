@@ -388,7 +388,7 @@ describe('참여 직후 개인 짐 시트', () => {
     await vi.waitFor(() => expect(goToLogin).toHaveBeenCalledWith('/trips/tokyoTrip_42'))
   })
 
-  it('고르는 사이 방에서 빠졌으면 문구를 띄우고 입구로 보낸다', async () => {
+  it('고르는 사이 방에서 빠졌으면 문구를 띄우고 내 여행으로 보낸다', async () => {
     serve()
     server.use(
       http.post('*/api/trips/:tripId/me/initial-items', () =>
@@ -403,6 +403,6 @@ describe('참여 직후 개인 짐 시트', () => {
     await vi.waitFor(() => expect(sheet(w).exists()).toBe(true))
     await button(w, '선택한 짐으로 설정')!.trigger('click')
     await vi.waitFor(() => expect(w.get('[role="status"]').text()).toBe('여행방을 찾을 수 없어요.'))
-    await vi.waitFor(() => expect(router.currentRoute.value.name).not.toBe('trip-home'))
+    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('trips'))
   })
 })

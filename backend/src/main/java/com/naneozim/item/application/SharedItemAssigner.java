@@ -27,18 +27,21 @@ public class SharedItemAssigner {
   private final JdbcClient jdbc;
   private final PackingDefaults defaults;
   private final PurchaseExpenses purchases;
+  private final ItemLocks locks;
 
   SharedItemAssigner(
       ItemRepository items,
       Membership membership,
       JdbcClient jdbc,
       PackingDefaults defaults,
-      PurchaseExpenses purchases) {
+      PurchaseExpenses purchases,
+      ItemLocks locks) {
     this.items = items;
     this.membership = membership;
     this.jdbc = jdbc;
     this.defaults = defaults;
     this.purchases = purchases;
+    this.locks = locks;
   }
 
   /** 누구나 누구든 담당자로 정하거나(null이면 미정) 바꾼다. 지금 담당자와 같은 사람이면 version과 관계없이 그대로 돌려준다. */
@@ -51,7 +54,12 @@ public class SharedItemAssigner {
       long version,
       Function<OwnItem, ? extends Record> view) {
     long me = membership.requireMemberId(tripId, userId);
-    if (!(lock(tripId, itemId, me) instanceof SharedItem item)) {
+    locks.lock(tripId, itemId, me, assignee);
+    Item found =
+        items
+            .findVisible(itemId, tripId, me)
+            .orElseThrow(() -> ApiException.of(ErrorCode.ITEM_NOT_FOUND));
+    if (!(found instanceof SharedItem item)) {
       throw ApiException.withMessage(ErrorCode.INVALID_INPUT, "공용 짐에서만 할 수 있어요.");
     }
     if (Objects.equals(assignee, item.getAssigneeMemberId())) {
@@ -68,7 +76,7 @@ public class SharedItemAssigner {
 
   /**
    * 공용 짐 체크. 담당자만 체크하고, 미정인 짐을 체크하면 체크한 사람이 담당자가 된다(log 12/03 담당 없는 공용 짐의 체크). 미정인 짐의 체크 해제는 바꾸지
-   * 않는다. 체크 주소는 ItemChecker 하나이고, 그 트랜잭션에서 짐 행을 잠근 뒤 부른다(잠금은 assign과 같은 행 하나).
+   * 않는다. 체크 주소는 ItemChecker 하나이고, 그 트랜잭션에서 부른 사람과 짐 행을 잠근 뒤 부른다(ItemLocks).
    */
   @Transactional(propagation = Propagation.MANDATORY)
   OwnItem checkLocked(
@@ -85,10 +93,6 @@ public class SharedItemAssigner {
     if (assignee == null) {
       if (!checked) {
         return own(item, me);
-      }
-      // 체크한 사람이 담당자가 되니, 그 사람의 나가기와 겹치지 않게 멤버 행을 잠근다(#173)
-      if (!membership.lockActiveMember(me, item.getTripId())) {
-        throw ApiException.of(ErrorCode.TRIP_NOT_FOUND);
       }
       item.assign(me, defaults.location(me, item.getCatalogItemId()));
     } else if (assignee != me) {
@@ -136,18 +140,6 @@ public class SharedItemAssigner {
     }
     int coda = (last - '가') % 28;
     return coda == 0 || coda == 8 ? "로" : "으로";
-  }
-
-  /** 짐 행을 잠그고 부른 사람이 볼 수 있는 짐을 읽는다. 동시에 온 요청은 앞 요청이 커밋한 뒤의 version을 본다. */
-  private Item lock(long tripId, long itemId, long me) {
-    jdbc.sql("select id from item where id = :id and trip_id = :tripId for no key update")
-        .param("id", itemId)
-        .param("tripId", tripId)
-        .query(Long.class)
-        .optional();
-    return items
-        .findVisible(itemId, tripId, me)
-        .orElseThrow(() -> ApiException.of(ErrorCode.ITEM_NOT_FOUND));
   }
 
   /** 담당자가 부른 사람 자신이면 '먼저 정해졌다'가 맞지 않으니 이름 없는 message를 쓴다. */

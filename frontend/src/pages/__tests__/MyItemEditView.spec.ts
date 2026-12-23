@@ -559,7 +559,7 @@ describe('내 짐 수정 · 예상 무게와 반입 안내', () => {
     expect(bodies).toEqual([{ version: 0, quantity: 2 }])
   })
 
-  it('NT105 사전에 없는 이름으로 고치면 고른 품목으로 미리 보고 이름은 그대로 저장한다', async () => {
+  it('NT105 사전에 없는 이름으로 고치면 고른 품목으로 미리 보고 이름은 그대로 두고 그 품목으로 저장한다', async () => {
     const queries = capturePreview()
     const bodies = capturePatch()
     const { wrapper } = await open()
@@ -575,10 +575,219 @@ describe('내 짐 수정 · 예상 무게와 반입 안내', () => {
         excludeItemId: '201',
       }),
     )
+    // 예상 무게인 짐이라 고른 품목의 예상 무게를 채우고 보내지 않는다(log 12/22 N05).
+    await vi.waitFor(() => expect(field(wrapper, '무게 (1개) kg').element.value).toBe('0.2'))
+    expect(wrapper.text()).toContain('예상')
     await button(wrapper, '저장').trigger('click')
     await flushPromises()
-    expect(bodies[0]).toMatchObject({ name: '배터리' })
+    expect(bodies[0]).toMatchObject({ name: '배터리', catalogItemId: 2301 })
     expect(bodies[0]).not.toHaveProperty('weightG')
+  })
+
+  /** 이름을 '배터리'로 고치고 이름 확인에서 보조배터리(2301)를 고른다. */
+  async function pickBattery(wrapper: VueWrapper) {
+    await field(wrapper, '무엇을 챙기나요?').setValue('배터리')
+    await vi.waitFor(() => expect(wrapper.text()).toContain('확인 필요'))
+    await button(wrapper, '비슷한 품목 찾기').trigger('click')
+    await flushPromises()
+    await button(wrapper, '이 품목으로 확인').trigger('click')
+    await vi.waitFor(() => expect(wrapper.text()).toContain('보조배터리로 확인했어요'))
+  }
+
+  it('NT105 고른 뒤 이름을 다른 이름으로 고치면 고른 품목 없이 저장한다', async () => {
+    const bodies = capturePatch()
+    const { wrapper } = await open()
+    await pickBattery(wrapper)
+    await field(wrapper, '무엇을 챙기나요?').setValue('배터리팩')
+    await vi.waitFor(() => expect(wrapper.text()).toContain('확인 필요'))
+    await button(wrapper, '저장').trigger('click')
+    await flushPromises()
+    expect(bodies[0]).toMatchObject({ name: '배터리팩' })
+    expect(bodies[0]).not.toHaveProperty('catalogItemId')
+  })
+
+  it('고른 품목을 서버가 거부하면 문구를 토스트로 띄우고 고친 값을 그대로 둔다', async () => {
+    itemFails('patch', 400, 'INVALID_INPUT', '입력값을 확인해 주세요.')
+    const { router, wrapper } = await open()
+    await pickBattery(wrapper)
+    await button(wrapper, '저장').trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain('입력값을 확인해 주세요.')
+    expect(field(wrapper, '무엇을 챙기나요?').element.value).toBe('배터리')
+    expect(wrapper.text()).toContain('보조배터리로 확인했어요')
+    expect(router.currentRoute.value.fullPath).toBe('/trips/tokyoTrip_42/my-items/201')
+  })
+
+  it('충돌해 최신 값으로 다시 채우면 이름이 같아도 고른 품목을 잊는다', async () => {
+    // 다른 멤버가 품목을 고르지 않고 같은 이름으로 고친 짐.
+    const latest = {
+      ...mockMyItems().items[5]!.item,
+      name: '배터리',
+      catalogItem: null,
+      version: 3,
+    }
+    itemFails('patch', 409, 'ITEM_VERSION_CONFLICT', '다른 멤버가 먼저 바꿨어요.', latest)
+    const { wrapper } = await open()
+    await pickBattery(wrapper)
+    await button(wrapper, '저장').trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain('다른 멤버가 먼저 바꿨어요.')
+    expect(wrapper.text()).not.toContain('보조배터리로 확인했어요')
+    const bodies = capturePatch()
+    await setStepper(wrapper, 2)
+    await button(wrapper, '저장').trigger('click')
+    await flushPromises()
+    expect(bodies).toEqual([{ version: 3, quantity: 2 }])
+  })
+
+  /** 201을 이름 확인에서 보조배터리(2301)를 골라 '배터리'로 저장한 짐으로 바꾼다. 무게는 그 품목의 예상 무게다. */
+  function savedWithPick() {
+    const response = mockMyItems()
+    Object.assign(response.items[5]!.item, {
+      name: '배터리',
+      catalogItem: { catalogItemId: 2301, name: '보조배터리' },
+      weightG: 200,
+      weightEstimated: true,
+    })
+    server.use(http.get('*/api/trips/:tripId/me/items', () => HttpResponse.json(response)))
+  }
+
+  it('NT105 고른 품목으로 저장한 짐을 열면 그 품목으로 확인한 상태로 연다', async () => {
+    savedWithPick()
+    const queries = capturePreview()
+    const bodies = capturePatch()
+    const { wrapper } = await open()
+    await vi.waitFor(() => expect(wrapper.text()).toContain('보조배터리로 확인했어요'))
+    expect(wrapper.text()).not.toContain('확인 필요')
+    await vi.waitFor(() =>
+      expect(queries[queries.length - 1]).toMatchObject({ name: '보조배터리' }),
+    )
+    await vi.waitFor(() => expect(field(wrapper, '무게 (1개) kg').element.value).toBe('0.2'))
+    expect(field(wrapper, '무엇을 챙기나요?').element.value).toBe('배터리')
+    // 이미 저장된 품목이라 바꾼 칸만 보낸다.
+    await setStepper(wrapper, 2)
+    await button(wrapper, '저장').trigger('click')
+    await flushPromises()
+    expect(bodies).toEqual([{ version: 0, quantity: 2 }])
+  })
+
+  it('NT105 이름만으로 품목을 찾는 짐은 표준명이 달라도 고른 상태로 열지 않는다', async () => {
+    const queries = capturePreview()
+    const { wrapper } = await open()
+    await vi.waitFor(() => expect(queries.length).toBeGreaterThan(0))
+    await flushPromises()
+    expect(wrapper.text()).not.toContain('보조배터리로 확인했어요')
+    expect(queries.every((q) => q.name === '보조배터리 10000mAh')).toBe(true)
+  })
+
+  it('NT105 고른 품목으로 저장한 짐의 이름을 고치면 그 품목을 잊는다', async () => {
+    savedWithPick()
+    capturePreview()
+    const bodies = capturePatch()
+    const { wrapper } = await open()
+    await vi.waitFor(() => expect(wrapper.text()).toContain('보조배터리로 확인했어요'))
+    await field(wrapper, '무엇을 챙기나요?').setValue('배터리팩')
+    await vi.waitFor(() => expect(wrapper.text()).toContain('확인 필요'))
+    expect(wrapper.text()).not.toContain('보조배터리로 확인했어요')
+    await button(wrapper, '저장').trigger('click')
+    await flushPromises()
+    expect(bodies[0]).toMatchObject({ name: '배터리팩' })
+    expect(bodies[0]).not.toHaveProperty('catalogItemId')
+  })
+
+  it('NT105 충돌의 최신 짐에 고른 품목이 있으면 그 품목으로 확인한 상태로 다시 채운다', async () => {
+    const latest = {
+      ...mockMyItems().items[5]!.item,
+      name: '배터리',
+      catalogItem: { catalogItemId: 2301, name: '보조배터리' },
+      version: 3,
+    }
+    itemFails('patch', 409, 'ITEM_VERSION_CONFLICT', '다른 멤버가 먼저 바꿨어요.', latest)
+    const { wrapper } = await open()
+    await setStepper(wrapper, 2)
+    await button(wrapper, '저장').trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain('다른 멤버가 먼저 바꿨어요.')
+    expect(field(wrapper, '무엇을 챙기나요?').element.value).toBe('배터리')
+    await vi.waitFor(() => expect(wrapper.text()).toContain('보조배터리로 확인했어요'))
+    expect(wrapper.text()).not.toContain('확인 필요')
+  })
+
+  it('NT105 미리보기 조건이 그대로인 충돌에서도 최신 짐의 고른 품목으로 다시 채운다', async () => {
+    const response = mockMyItems()
+    Object.assign(response.items[5]!.item, { name: '배터리', catalogItem: null })
+    server.use(http.get('*/api/trips/:tripId/me/items', () => HttpResponse.json(response)))
+    const latest = {
+      ...response.items[5]!.item,
+      catalogItem: { catalogItemId: 2301, name: '보조배터리' },
+      version: 3,
+    }
+    itemFails('patch', 409, 'ITEM_VERSION_CONFLICT', '다른 멤버가 먼저 바꿨어요.', latest)
+    const { wrapper } = await open()
+    await vi.waitFor(() => expect(wrapper.text()).toContain('확인 필요'))
+    await radio(wrapper, '위탁').setValue(true)
+    await button(wrapper, '저장').trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain('다른 멤버가 먼저 바꿨어요.')
+    await vi.waitFor(() => expect(wrapper.text()).toContain('보조배터리로 확인했어요'))
+  })
+
+  it('NT105 고친 이름을 저장된 이름으로 되돌리면 저장된 품목으로 다시 보인다', async () => {
+    savedWithPick()
+    capturePreview()
+    const { wrapper } = await open()
+    await vi.waitFor(() => expect(wrapper.text()).toContain('보조배터리로 확인했어요'))
+    await field(wrapper, '무엇을 챙기나요?').setValue('배터리팩')
+    await vi.waitFor(() => expect(wrapper.text()).toContain('확인 필요'))
+    await field(wrapper, '무엇을 챙기나요?').setValue('배터리')
+    await vi.waitFor(() => expect(wrapper.text()).toContain('보조배터리로 확인했어요'))
+  })
+
+  it('NT105 고른 품목으로 저장한 짐을 열고 바꾸기를 누르면 바로 찾아 후보를 보인다', async () => {
+    savedWithPick()
+    const { wrapper } = await open()
+    await vi.waitFor(() => expect(wrapper.text()).toContain('보조배터리로 확인했어요'))
+    await button(wrapper, '바꾸기').trigger('click')
+    await vi.waitFor(() => expect(wrapper.find('[role="dialog"]').exists()).toBe(true))
+    expect(wrapper.get('[role="dialog"]').text()).toContain('보조배터리')
+  })
+
+  it('NT105 항공편이 없는 방에서는 고른 품목으로 저장한 짐도 이름 확인 없이 연다', async () => {
+    savedWithPick()
+    const queries: string[] = []
+    server.use(
+      http.get('*/api/trips/:tripId/me/carriage-preview', ({ request }) => {
+        queries.push(new URL(request.url).searchParams.get('name') ?? '')
+        return HttpResponse.json({
+          catalogMatched: false,
+          estimatedWeightG: null,
+          restricted: false,
+          carriage: null,
+        } satisfies components['schemas']['CarriagePreviewResponse'])
+      }),
+    )
+    const { wrapper } = await open()
+    await vi.waitFor(() => expect(queries.length).toBeGreaterThan(0))
+    await new Promise((resolve) => setTimeout(resolve, 400))
+    await flushPromises()
+    expect(wrapper.text()).not.toContain('보조배터리로 확인했어요')
+    expect(queries.every((name) => name === '배터리')).toBe(true)
+  })
+
+  it('NT105 이름 바꾸기에 동의하면 표준명과 고른 품목을 함께 저장한다', async () => {
+    const bodies = capturePatch()
+    const { wrapper } = await open()
+    await field(wrapper, '무엇을 챙기나요?').setValue('배터리')
+    await vi.waitFor(() => expect(wrapper.text()).toContain('확인 필요'))
+    await button(wrapper, '비슷한 품목 찾기').trigger('click')
+    await flushPromises()
+    await wrapper.get('[role="dialog"] input[type="checkbox"]').setValue(true)
+    await button(wrapper, '이 품목으로 확인').trigger('click')
+    await flushPromises()
+    expect(field(wrapper, '무엇을 챙기나요?').element.value).toBe('보조배터리')
+    await button(wrapper, '저장').trigger('click')
+    await flushPromises()
+    expect(bodies).toEqual([{ version: 0, name: '보조배터리', catalogItemId: 2301 }])
   })
 
   it('기능이 꺼진 뒤 이름을 고쳐도 찾기 링크를 다시 보이지 않는다', async () => {

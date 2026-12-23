@@ -201,7 +201,7 @@ describe('여행방 홈 초대', () => {
     close()
   })
 
-  it('없는 여행방이면 서버 문구를 띄우고 사이트 입구로 간다', async () => {
+  it('없는 여행방이면 서버 문구를 띄우고 내 여행으로 간다', async () => {
     const notFound = () =>
       HttpResponse.json(
         { code: 'TRIP_NOT_FOUND', message: '여행방을 찾을 수 없어요.' },
@@ -213,7 +213,7 @@ describe('여행방 홈 초대', () => {
     await button(w, '초대')!.trigger('click')
     await flushPromises()
     expect(document.body.textContent).toContain('여행방을 찾을 수 없어요.')
-    await vi.waitFor(() => expect(router.currentRoute.value.name).not.toBe('trip-home'))
+    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('trips'))
     expect(writeText).not.toHaveBeenCalled()
   })
   it('링크를 다시 받는 동안 또 누르면 한 번만 부르고 한 번만 복사한다', async () => {
