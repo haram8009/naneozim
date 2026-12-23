@@ -143,6 +143,18 @@ describe('생성·참여 뒤 설치 안내', () => {
     )
   })
 
+  it('도착하자마자 연결이 끊겼으면 다시 연 홈에서 안내하고 표시를 끈다', async () => {
+    device(IPHONE)
+    server.use(http.get('*/api/trips/:tripId', () => HttpResponse.error(), { once: true }))
+    const { router, w } = await mountApp()
+    await arrive(router)
+    await vi.waitFor(() => expect(w.text()).toContain('인터넷 연결을 확인해 주세요'))
+    expect(sheet(w).exists()).toBe(false)
+    await button(w, '다시 시도').trigger('click')
+    await vi.waitFor(() => expect(sheet(w).text()).toContain('홈 화면에서 바로 열까요?'))
+    expect(window.history.state.pickInitialItems).toBe(false)
+  })
+
   it('안내를 여는 동안 뒤 화면과 아래 탭을 막는다', async () => {
     device(IPHONE)
     const { w } = await arriveHome()
@@ -214,7 +226,7 @@ describe('카카오톡에서 연 설치 안내', () => {
     expect(router.currentRoute.value.fullPath).toBe(HOME)
   })
 
-  it('복사하지 못하면 알린다', async () => {
+  it('복사하지 못하면 알리고, 다시 누를 수 있게 열어 둔다', async () => {
     device(KAKAO)
     writeText.mockRejectedValue(new DOMException('막힘', 'NotAllowedError'))
     const { w } = await arriveHome()
@@ -222,6 +234,7 @@ describe('카카오톡에서 연 설치 안내', () => {
     await button(w, '여행방 링크 복사').trigger('click')
     await flushPromises()
     expect(w.get('[role="status"]').text()).toBe('링크를 복사하지 못했어요. 다시 시도해 주세요.')
+    expect(sheet(w).exists()).toBe(true)
   })
 
   it('닫으면 같은 방에 남고 다시 안내하지 않는다', async () => {

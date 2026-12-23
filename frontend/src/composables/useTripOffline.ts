@@ -8,7 +8,7 @@ const key: InjectionKey<(error: ApiError) => void> = Symbol('tripOffline')
 /**
  * 아래 탭이 있는 레이아웃(TripLayout)이 부른다. `offline`이 참이면 화면 대신 연결 안내를 그린다(#348).
  * `retry`는 화면을 다시 그려 처음부터 부르게 한다. 또 실패하면 눌린 것을 토스트로 알린다.
- * 기기가 다시 연결되거나 다른 화면으로 옮기면 저절로 다시 부른다.
+ * 기기가 다시 연결되거나, 앱으로 돌아오거나, 다른 화면으로 옮기면 저절로 다시 부른다(ADR 0005).
  */
 export function provideTripOffline() {
   const offline = ref(false)
@@ -28,9 +28,15 @@ export function provideTripOffline() {
       retried = false
     },
   )
-  const onOnline = () => (offline.value = false)
-  window.addEventListener('online', onOnline)
-  onScopeDispose(() => window.removeEventListener('online', onOnline))
+  const reopen = () => {
+    if (document.visibilityState !== 'hidden') offline.value = false
+  }
+  window.addEventListener('online', reopen)
+  document.addEventListener('visibilitychange', reopen)
+  onScopeDispose(() => {
+    window.removeEventListener('online', reopen)
+    document.removeEventListener('visibilitychange', reopen)
+  })
 
   function retry() {
     retried = true

@@ -55,9 +55,19 @@ const arrived = ref<string | null>(null)
 if (router.options.history.state.pickInitialItems) {
   const id = tripId.value
   void initial.check().then(() => (arrived.value = id))
-  // 한 번만 묻는다. 같은 기록으로 돌아오거나 새로 고쳐도 다시 묻지 않게 표시를 끈다.
+  // 한 번만 묻는다. 같은 기록으로 돌아오거나 새로 고쳐도 다시 묻지 않게 표시를 끈다. 연결이 끊겨 홈을 못 열었으면
+  // 다시 연 홈이 이어서 묻도록 홈이 보인 뒤에 끈다.
   // 브라우저 기록은 state를 덮어쓰기만 하므로 키를 지우지 않고 false로 바꾼다.
-  void router.replace({ path: route.fullPath, state: { pickInitialItems: false }, force: true })
+  watch(
+    home,
+    () =>
+      void router.replace({
+        path: route.fullPath,
+        state: { pickInitialItems: false },
+        force: true,
+      }),
+    { once: true },
+  )
 }
 const pageTitle = useTemplateRef('page-title')
 /** 다른 시트가 이어서 뜨면 그 시트가 포커스를 갖는다. */

@@ -17,11 +17,10 @@ const copyLink = useCopyLink()
 const title = useTemplateRef<InstanceType<typeof SheetTitle>>('title')
 onMounted(() => (title.value?.$el as HTMLElement | undefined)?.focus())
 
-/** 초대 링크가 아니라 이 여행방의 주소다. 열면 로그인한 뒤 같은 방으로 온다. */
-function copyTripLink() {
+/** 초대 링크가 아니라 이 여행방의 주소다. 열면 로그인한 뒤 같은 방으로 온다. 못 복사했으면 다시 누르게 열어 둔다. */
+async function copyTripLink() {
   const { href } = router.resolve({ name: 'trip-home', params: { tripId: props.tripId } })
-  void copyLink(new URL(href, window.location.origin).href)
-  emit('close')
+  if (await copyLink(new URL(href, window.location.origin).href)) emit('close')
 }
 </script>
 
