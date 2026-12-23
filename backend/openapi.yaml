@@ -134,6 +134,7 @@ paths:
         한 건이든 여러 건이든 `rows`로 저장한다. 한 트랜잭션이라 한 행이라도 입력이 틀리면 400이고 아무것도 저장하지 않는다.
         같은 짐은 계정에 하나만 둔다. 품목이 같으면 이름이 달라도 같은 짐이고, 맞는 품목이 없으면 띄어쓰기와 영문 대소문자를 뺀 이름이 같을 때 같은 짐이다.
         이미 있으면 저장된 값을 바꾸지 않고 그 짐을 `ALREADY_SAVED`로 준다. 그래서 같은 요청을 다시 보내도 된다.
+        추천에서 뺀 짐을 저장하면 `ALREADY_SAVED`여도 추천 제외가 풀린다.
       requestBody:
         required: true
         content:
@@ -172,7 +173,7 @@ paths:
     patch:
       tags: [Favorite]
       operationId: updateFavoriteItem
-      description: 저장한 기본값만 바꾼다. 이미 여행에 넣은 짐은 바뀌지 않는다. 남의 것은 없는 ID와 같은 404 `ITEM_NOT_FOUND`
+      description: 저장한 기본값만 바꾼다. 이미 여행에 넣은 짐은 바뀌지 않는다. 이름이나 품목을 바꿔 추천에서 뺀 짐과 같은 짐이 되면 추천 제외가 풀린다. 남의 것은 없는 ID와 같은 404 `ITEM_NOT_FOUND`
       requestBody:
         required: true
         content: { application/json: { schema: { $ref: '#/components/schemas/UpdateFavoriteItemRequest' } } }
@@ -205,9 +206,41 @@ paths:
     delete:
       tags: [Favorite]
       operationId: deleteFavoriteItem
-      description: 저장 목록에서만 지운다. 이미 여행에 넣은 짐은 그대로다. 남의 것은 없는 ID와 같은 404 `ITEM_NOT_FOUND`
+      description: 저장 목록에서 지우고 추천 제외 목록에 넣는다. 이미 여행에 넣은 짐은 그대로다. 남의 것은 없는 ID와 같은 404 `ITEM_NOT_FOUND`
       responses:
         '204': { description: 지움 }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /me/recommendation-exclusions:
+    get:
+      tags: [Favorite]
+      operationId: getRecommendationExclusions
+      description: 내 계정에서 자동 추천하지 않는 짐(S28). '다시 추천하지 않기'를 고른 짐과 자주 챙기는 짐에서 지운 짐이다. 최근에 뺀 것부터
+      responses:
+        '200':
+          description: 추천에서 뺀 짐. 없으면 빈 배열
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecommendationExclusionsResponse' }
+              examples:
+                excluded:
+                  value:
+                    items:
+                      - { id: 8, name: 수제 엽서 }
+                      - { id: 5, name: 보조 배터리 }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /me/recommendation-exclusions/{id}:
+    parameters:
+      - { name: id, in: path, required: true, description: 추천 제외의 ID. 짐이나 품목의 ID가 아니다, schema: { type: integer, format: int64 } }
+    delete:
+      tags: [Favorite]
+      operationId: deleteRecommendationExclusion
+      description: 추천 제외를 푼다. 자주 챙기는 짐에 저장하지는 않는다. 남의 것은 없는 ID와 같은 404 `ITEM_NOT_FOUND`
+      responses:
+        '204': { description: 해제함 }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -422,7 +455,6 @@ paths:
     parameters: [ { $ref: '#/components/parameters/TripId' } ]
     post:
       tags: [Item]
-      x-not-implemented: true
       operationId: confirmScan
       description: 사진 검토 결과를 반영한다. 통신 재시도는 같은 요청을 보내며 실패 행만 새 requestId로 재시도한다.
       requestBody:
@@ -666,14 +698,20 @@ paths:
     post:
       tags: [Carriage]
       operationId: confirmMyItems
+      requestBody:
+        description: 내 짐에서 확인한 경고가 있으면 그 버전을 보낸다
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ConfirmationRequest' }
       responses:
+        '400': { $ref: '#/components/responses/BadRequest' }
         '200':
           description: 확정함. 이미 확정이면 그대로
           content: { application/json: { schema: { $ref: '#/components/schemas/ConfirmationResponse' } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
-          description: '`CONFIRMATION_BLOCKED`. `latest`에 막는 것'
+          description: '`CONFIRMATION_BLOCKED`. `latest`에 막는 것 또는 재확인이 필요한 경고'
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ConfirmationBlockedResponse' }
@@ -1236,6 +1274,18 @@ components:
           required: [latest]
           properties:
             latest: { $ref: '#/components/schemas/FavoriteItemResponse' }
+    RecommendationExclusionResponse:
+      type: object
+      description: 추천 제외(`RecommendationExclusion`) 한 건
+      required: [id, name]
+      properties:
+        id: { type: integer, format: int64, description: 해제할 때 쓰는 추천 제외의 ID }
+        name: { type: string, description: 추천에서 뺄 때의 짐 이름 }
+    RecommendationExclusionsResponse:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/RecommendationExclusionResponse' } }
     MeResponse:
       type: object
       required: [lastTripId]
@@ -1796,6 +1846,7 @@ components:
         bag: { $ref: '#/components/schemas/BagSummary' }
         confirmedAt: { type: string, format: date-time, nullable: true }
         confirmBlockers: { type: array, items: { $ref: '#/components/schemas/ConfirmIssue' } }
+        warningVersion: { type: string, description: 현재 경고와 근거를 식별하는 값 }
         confirmWarnings: { type: array, items: { $ref: '#/components/schemas/ConfirmIssue' } }
     MyItem:
       type: object
@@ -1861,6 +1912,11 @@ components:
         checkedTotalG: { type: integer, format: int32 }
         cabinOverG: { type: integer, format: int32 }
         checkedOverG: { type: integer, format: int32 }
+    ConfirmationRequest:
+      type: object
+      required: [warningVersion]
+      properties:
+        warningVersion: { type: string }
     ConfirmationResponse:
       type: object
       required: [confirmedAt]

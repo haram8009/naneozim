@@ -501,6 +501,7 @@ describe('내 짐 추가 · 이름 확인', () => {
     expect(wrapper.text()).toContain('예상')
     expect(document.activeElement?.textContent?.trim()).toBe('바꾸기')
     await press(wrapper, '추가')
+    await press(wrapper, '나중에 수정')
     expect(bodies[0]).toEqual({
       category: 'PERSONAL',
       name: '배터리',
@@ -529,6 +530,7 @@ describe('내 짐 추가 · 이름 확인', () => {
     await vi.waitFor(() => expect(notice(wrapper).text()).toContain('위탁 수하물에 넣을 수 없어요'))
     expect(wrapper.text()).not.toContain('확인 필요')
     await press(wrapper, '추가')
+    await press(wrapper, '나중에 수정')
     expect(bodies[0]).toEqual({
       category: 'PERSONAL',
       name: '보조배터리',

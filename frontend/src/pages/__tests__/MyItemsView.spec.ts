@@ -1171,3 +1171,87 @@ async function analyzePhoto(beforeSend?: () => void) {
   await button(w, '이 사진 분석하기').trigger('click')
   return { wrapper: w, router }
 }
+
+it('사진에서 미확인 행을 빼고 체크만 적용하면 위치를 묻지 않는다', async () => {
+  const { wrapper: w } = await analyzePhoto()
+  await vi.waitFor(() => expect(w.text()).toContain('제외 1건'))
+  await button(w, '1건 적용').trigger('click')
+  await vi.waitFor(() => expect(w.text()).toContain('체크 완료 1건'))
+  await button(w, '완료').trigger('click')
+  expect(w.text()).not.toContain('적용 결과')
+})
+
+it('응답이 없으면 같은 요청을 보내고 부분 성공 뒤에는 실패 행만 새로 보낸다', async () => {
+  type Request = components['schemas']['ScanConfirmRequest']
+  const sent: Request[] = []
+  server.use(
+    http.post('*/api/trips/:tripId/items/scan-confirm', async ({ request }) => {
+      const body = (await request.json()) as Request
+      sent.push(body)
+      if (sent.length === 1) return HttpResponse.error()
+      return HttpResponse.json({
+        rows: body.rows.map(({ clientRowId, action }) => ({
+          clientRowId,
+          result: action === 'CHECK' ? 'CHECKED' : sent.length === 2 ? 'FAILED' : 'CREATED',
+          itemId: null,
+          findings: [],
+        })),
+        confirmed: false,
+        confirmationCleared: sent.length === 3,
+      } satisfies components['schemas']['ScanConfirmResponse'])
+    }),
+  )
+  const { wrapper: w } = await analyzePhoto()
+  await vi.waitFor(() => expect(w.text()).toContain('인식 결과 검토'))
+  await w.findAll('input[type=number]')[1]!.setValue('2')
+  await w.findAll('[aria-label="매칭 대상"]')[1]!.setValue(['new'])
+  await button(w, '보관 위치 선택').trigger('click')
+  await w.get('[aria-label="전체 보관 위치"]').setValue('CABIN')
+  const location = w.get('[aria-label="양말 보관 위치"]')
+  expect((location.element as HTMLSelectElement).value).toBe('CABIN')
+  await location.setValue('ON_BODY')
+  await button(w, '2건 적용').trigger('click')
+  await vi.waitFor(() => expect(w.text()).toContain('같은 요청 다시 시도'))
+  await button(w, '같은 요청 다시 시도').trigger('click')
+  await vi.waitFor(() => expect(w.text()).toContain('실패 1건'))
+  expect(sent[1]).toEqual(sent[0])
+  expect(sent[0]!.rows[1]).toMatchObject({ name: '양말', quantity: 2, location: 'ON_BODY' })
+  server.use(
+    http.post('*/api/trips/:tripId/me/item-recommendations', () =>
+      HttpResponse.json({
+        items: [1, 2].map((itemId) => ({
+          itemId,
+          name: '후보' + itemId,
+          quantity: 1,
+          location: null,
+          weightG: null,
+          tripCount: 3,
+        })),
+      } satisfies components['schemas']['ItemRecommendationsResponse']),
+    ),
+  )
+  await button(w, '실패한 짐만 다시 시도').trigger('click')
+  await vi.waitFor(() => expect(w.text()).toContain('목록 확정이 해제됐어요.'))
+  await vi.waitFor(() => expect(w.text()).toContain('자주 챙기는 짐 2개 확인하기'))
+  expect(w.text()).toContain('체크 완료 1건')
+  await button(w, '자주 챙기는 짐 2개 확인하기').trigger('click')
+  expect(w.text()).toContain('선택한 짐 저장')
+  expect(sent[2]!.requestId).not.toBe(sent[0]!.requestId)
+  expect(sent[2]!.rows).toEqual([sent[0]!.rows[1]])
+})
+
+it('사진 적용 중 권한을 잃으면 성공 화면 없이 내 여행으로 보낸다', async () => {
+  server.use(
+    http.post('*/api/trips/:tripId/items/scan-confirm', () =>
+      HttpResponse.json(
+        { code: 'TRIP_NOT_FOUND', message: '접근할 수 없어요.' } satisfies ErrorResponse,
+        { status: 404 },
+      ),
+    ),
+  )
+  const { wrapper: w, router } = await analyzePhoto()
+  await vi.waitFor(() => expect(w.text()).toContain('제외 1건'))
+  await button(w, '1건 적용').trigger('click')
+  await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('trips'))
+  expect(w.text()).not.toContain('적용 결과')
+})

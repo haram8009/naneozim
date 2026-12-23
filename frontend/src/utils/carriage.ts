@@ -16,27 +16,32 @@ export interface ItemIssue {
   fixTo?: Location
 }
 
-const LOCATIONS = ['CABIN', 'CHECKED', 'ON_BODY'] as const
-const FIX_ORDER = ['CABIN', 'ON_BODY'] as const
+export const LOCATIONS = ['CABIN', 'CHECKED', 'ON_BODY'] as const
+export const FIX_ORDER = ['CABIN', 'ON_BODY'] as const
 
 /** 옮긴 뒤 무게를 셈할 가방 합계와 허용량 */
-type Bags = Pick<Schemas['MyItemsResponse'], 'bag' | 'baggage'>
+export type Bags = Pick<Schemas['MyItemsResponse'], 'bag' | 'baggage'>
 
 /**
  * 바로 옮겨도 되는 위치인지(log 12/23 "'기내로' 버튼의 조건"). 허용이나 조건부 허용이어야 하고,
  * 기내는 옮긴 뒤 무게가 허용량 안이어야 한다. 무게나 허용량을 모르면 안 된다고 본다.
  */
-function canMoveTo(
+export function canMoveTo(
   location: (typeof FIX_ORDER)[number],
-  { item, carriage }: Schemas['MyItem'],
-  { bag, baggage }: Bags,
+  {
+    item,
+    carriage,
+  }: Pick<Schemas['MyItem'], 'carriage'> & {
+    item: Pick<Item, 'weightG' | 'quantity'>
+  },
+  bags: Bags | null,
 ) {
   const result = carriage?.[location].result
   if (result !== 'ALLOWED' && result !== 'LIMITED') return false
   if (location === 'ON_BODY') return true
-  const limitG = baggage?.cabinAllowanceG ?? null
-  if (item.weightG === null || limitG === null) return false
-  return bag.cabinTotalG + item.weightG * item.quantity <= limitG
+  const limitG = bags?.baggage?.cabinAllowanceG ?? null
+  if (!bags || item.weightG === null || limitG === null) return false
+  return bags.bag.cabinTotalG + item.weightG * item.quantity <= limitG
 }
 
 /** 금지 문구. 첫 번째 사유를 따른다(log 12/23 '내 짐 줄의 금지 문구'). */

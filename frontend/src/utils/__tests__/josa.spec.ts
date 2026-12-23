@@ -5,6 +5,7 @@ import {
   withObjectParticle,
   withReason,
   withSubjectParticle,
+  withTopicParticle,
 } from '../josa'
 
 describe('withObjectParticle', () => {
@@ -22,6 +23,13 @@ describe('withObjectParticle', () => {
     expect(withObjectParticle('USB-C 케이블')).toBe('USB-C 케이블을')
     expect(withObjectParticle('충전기 USB')).toBe('충전기 USB를')
     expect(withObjectParticle('HDMI 케이블 1m')).toBe('HDMI 케이블 1m을')
+  })
+})
+
+describe('withTopicParticle', () => {
+  it('받침이 있으면 은, 없으면 는을 붙인다', () => {
+    expect(withTopicParticle('폭죽')).toBe('폭죽은')
+    expect(withTopicParticle('보조배터리')).toBe('보조배터리는')
   })
 })
 
