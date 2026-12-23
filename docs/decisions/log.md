@@ -574,6 +574,7 @@ naneozim에서 정한 것을 날짜순으로 모은 곳이다. **제품·화면 
 | 위치별 판정 사유의 계약 (#267 R01) | 위치별 판정에 선택 필드 `reasons[]`를 더하고 기존 필드와 `result`의 뜻은 그대로 둔다. 서버가 보내는 R05에서 필수로 바꾼다. 사유 코드는 새 판정표(3-B)의 이름 `PROHIBITED`·`INVALID_LOCATION`·`QUANTITY_EXCEEDED`·`CONDITION_REQUIRED`를 쓰고, 직접 확인(`REVIEW_REQUIRED`)은 까닭별로 `UNMATCHED`·`UNREVIEWED`·`OUT_OF_SCOPE`·`REVIEW_OVERDUE`로 나눈다. 문구·출처·기준일과 수량은 판정이 아니라 사유마다 둔다. 이유: 위탁 금지와 수량 초과가 겹치면 근거가 된 규칙이 서로 다르다 | [openapi.yaml](../../backend/openapi.yaml) `CarriageReason`, [api.md](../plan/api.md), [설계 검토](../plan/ai-packing-review.md) 3장, [GLOSSARY](../../GLOSSARY.md), [결정 대기](open.md) |
 | 조건부 허용의 자리 (#267, S25 #442) | 입력으로 확인할 수 없는 조건(전자담배 '기내에서 충전·사용 금지')은 조건부 허용(`LIMITED`)으로 두고 저장·확정을 막지 않는 경고로 보인다. 입력으로 확인하는 조건(가위 '날 길이 6cm 이하', 보조배터리 용량)은 정보가 없으면 `CONDITION_REQUIRED`다. 조건 입력은 S25에서 생기므로 그때 바꾸고, R05는 기존 경고를 그대로 둔다 | [판정표 3-B](../product/smart-packing/README.md), [api.md](../plan/api.md) |
 | 사유가 여럿일 때 판정의 근거 (#267 R05) | 판정의 기존 `note`·`sourceUrl`·`effectiveDate`에는 첫 번째 사유(먼저 안내할 것)의 근거를 담는다. 사유가 없으면 지금처럼 그 위치 규칙의 근거다. 순서는 이미 정한 안내 순서([설계](../plan/smart-packing/architecture.md))를 따른다 | [openapi.yaml](../../backend/openapi.yaml) `CarriageVerdict`, [api.md](../plan/api.md) |
+| 검증 서버 주소와 이미지 (#333) | `naneozim-stage.duckdns.org`를 운영과 같은 서버로 연결하고 Caddy가 8001로 넘긴다. 이미지는 손으로 돌리는 `staging-images` 워크플로가 `staging-<커밋 SHA>` 태그로 올리고 서버에는 접속하지 않는다. 이유: 쿠키는 포트나 경로로 나뉘지 않아 주소가 달라야 로그인이 섞이지 않는다 | [베타 검증 서버 격리](../../infra/README.md#베타-검증-서버-격리-333) |
 
 ## 기술 결정 (ADR)
 
