@@ -2,6 +2,14 @@
 
 Figma UXUI 파일에서 어떤 화면이 어디에 있는지와 작업 규칙만 담는다. **무엇을 정했는지는 [결정 기록](../decisions/log.md), 정하지 않은 것은 [결정 대기](../decisions/open.md)에 있다.** 화면 상태의 원본은 Figma 프레임 이름 앞의 접두어(`[확정]` 등)이고, 이 문서는 그것을 찾아가는 지도다. 2026-12-03 이전의 분석·작업 일지는 [archive](../archive/2026-11-30-uiux-revision-plan.md)에 있다.
 
+## 품목 사전 검색 · #625 [대기]
+
+[19 품목 선택 진입](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1471-58691) 다음 화면이다. 열린 이슈 섹션 오른쪽에 390×844 프레임 다섯 개를 배치했다. 검색창과 하단 버튼은 고정하고 결과 목록을 스크롤한다. [HTML 시안](prototypes/catalog-search.html)에서 상태를 전환해 볼 수 있다.
+
+- [입력](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1574-7199) · [검색 중](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1574-7244) — 이름 또는 별칭을 입력한다. 빈 검색어는 조회하지 않는다.
+- [결과](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1574-7145) — 표준명, 일치한 별칭이 있으면 그 별칭, 1개당 예상 무게를 표시한다. 후보 시트처럼 첫 항목을 선택해 두고 이름 변경은 기본으로 끈다. 원래 이름에 숫자가 있으면 이름 변경을 숨긴다.
+- [없음](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1574-7289) — '검색어 수정'을 누르면 기존 값을 유지하고 검색창으로 돌아간다. [실패](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1574-7337) — 다시 시도하면 같은 검색어로 조회한다. 결과가 있을 때만 확인할 수 있다.
+
 ## 열린 이슈 보완 화면 · [확정]
 
 [내 정보 · 베타 · 짐 관리 · 자동 분배](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-57707)에서 왼쪽부터 한 줄에 6개씩 본다. 01~36번 모두 `[확정]`이다. 아래 스마트 짐 관리 74개와 합쳐 두 묶음의 확정 화면은 총 110개다. [화면별 사용자 흐름](full-user-flows.md#열린-이슈-보완-흐름--확정)을 함께 본다. 처리방침 화면은 목차와 발췌 예시이며 게시용 전문은 별도로 확인한다.
