@@ -56,9 +56,12 @@ public record DistributionPreviews(
         else cabin += weights.get(a.itemId());
       }
       long base = p.allowance().noFlight() ? p.totalG() : p.cabinG() + p.checkedG();
-      totals.add(new Total(p.id(), base, base + cabin + checked));
-      before += over(p, 0, 0);
-      long excess = over(p, cabin, checked);
+      BagSummary bagBefore = summary(p, p.cabinG(), p.checkedG());
+      BagSummary bagAfter = summary(p, p.cabinG() + cabin, p.checkedG() + checked);
+      totals.add(new Total(p.id(), base, base + cabin + checked, bagBefore, bagAfter));
+      if (bagBefore == null) continue;
+      before += bagBefore.overG();
+      long excess = bagAfter.overG();
       after += excess;
       if (p.id() == me && excess > 0) warnings.add("분배 후 내 수하물이 허용량을 " + excess + "g 초과해요.");
     }
@@ -74,10 +77,13 @@ public record DistributionPreviews(
         warnings);
   }
 
-  private static long over(Person p, long cabin, long checked) {
-    if (p.allowance().noFlight()) return 0;
-    return Math.max(0, p.cabinG() + cabin - p.allowance().cabinAllowanceG())
-        + Math.max(0, p.checkedG() + checked - p.allowance().checkedAllowanceG());
+  private static BagSummary summary(Person p, long cabin, long checked) {
+    if (p.allowance().noFlight()) return null;
+    return new BagSummary(
+        Math.toIntExact(cabin),
+        Math.toIntExact(checked),
+        Math.toIntExact(Math.max(0, cabin - p.allowance().cabinAllowanceG())),
+        Math.toIntExact(Math.max(0, checked - p.allowance().checkedAllowanceG())));
   }
 
   private static List<Map<String, Object>> blockers(Snapshot input) {
