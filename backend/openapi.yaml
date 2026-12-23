@@ -1513,7 +1513,10 @@ components:
           nullable: true
           description: null을 보내면 위치를 정하지 않는다
           allOf: [ { $ref: '#/components/schemas/ItemLocation' } ]
-        conditions: { $ref: '#/components/schemas/ItemConditions' }
+        conditions:
+          nullable: true
+          description: 추가 조건(S25). null이면 보내지 않은 것과 같다
+          allOf: [ { $ref: '#/components/schemas/ItemConditions' } ]
     FavoriteCopiesResponse:
       type: object
       required: [rows]

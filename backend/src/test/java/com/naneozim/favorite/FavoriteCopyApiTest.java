@@ -95,7 +95,7 @@ class FavoriteCopyApiTest {
                         "b",
                         battery,
                         ",\"quantity\":3,\"location\":\"CABIN\",\"conditions\":{\"batteryWh\":37}"),
-                    row("c", card, ",\"location\":null"))
+                    row("c", card, ",\"location\":null,\"conditions\":null"))
                 .andExpect(status().isOk()));
 
     assertThat(results(body)).containsExactly("CREATED", "CREATED", "CREATED");
@@ -168,6 +168,18 @@ class FavoriteCopyApiTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.rows[0].result").value("CREATED"))
         .andExpect(jsonPath("$.rows[0].findings[0]").value("INVALID_LOCATION"));
+  }
+
+  @Test
+  void 항공편이_없으면_만들고_사유는_null이다() throws Exception {
+    jdbc.update(
+        "update member_baggage set no_flight = true, cabin_allowance_g = null,"
+            + " checked_allowance_g = null where member_id = ?",
+        me);
+    long battery = favorite(mine, "보조배터리", ",\"location\":\"CHECKED\"");
+    String body = content(add(mine, key, row("a", battery, "")).andExpect(status().isOk()));
+    assertThat(results(body)).containsExactly("CREATED");
+    assertThat((Object) JsonPath.read(body, "$.rows[0].findings")).isNull();
   }
 
   @Test

@@ -141,7 +141,7 @@ _Avoid_: 내 짐(본인 화면에서 공용·필수 짐까지 포함하는 뜻�
 
 **자주 챙기는 짐**:
 **사용자**가 다음 여행에도 쓰려고 계정에 저장한 짐의 기본값(이름, 수량, 무게, **위치**). 여행에 넣으면 복사되고, 그 뒤에는 어느 쪽을 고치거나 지워도 다른 쪽이 바뀌지 않는다. 같은 **품목**은 하나만 둔다.
-_English_: `FavoriteItem` (테이블 `favorite_item`, 같은 짐인지 가르는 키 `identityKey`)
+_English_: `FavoriteItem` (테이블 `favorite_item`, 같은 짐인지 가르는 키 `identityKey`). 여행에 넣는 한 줄과 그 결과는 `FavoriteCopyRow`·`FavoriteCopyResult`
 _Avoid_: 즐겨찾기, 늘 챙기는 짐(기본 목록의 옛 이름), 저장한 물품
 
 **추천 제외**:
