@@ -169,10 +169,10 @@ function save(choice?: string) {
           class="flex min-h-16 items-center gap-1 border-b border-line py-1.5"
         >
           <div class="min-w-0 flex-1">
-            <strong class="mr-2 break-all">{{ entry.row.name }}</strong>
-            <span class="inline-block text-14 text-ink-2">{{
-              entry.row.quantity === null ? '수량 확인' : entry.row.quantity + '개'
-            }}</span>
+            <strong class="break-all">{{ entry.row.name }}</strong>
+            <span v-if="entry.row.quantity !== null" class="ml-2 inline-block text-14 text-ink-2"
+              >{{ entry.row.quantity }}개</span
+            >
             <p v-if="detail(entry)" class="mt-0.5 text-14 text-muted">{{ detail(entry) }}</p>
           </div>
           <button
@@ -246,7 +246,7 @@ function save(choice?: string) {
       <SheetTitle ref="title" tabindex="-1">{{
         adding ? '빠진 물품 추가' : '인식한 짐 수정'
       }}</SheetTitle>
-      <div class="mt-5 flex min-h-0 flex-col gap-5 overflow-y-auto overscroll-contain">
+      <div class="-mx-5 mt-5 flex min-h-0 flex-col gap-5 overflow-y-auto overscroll-contain px-5">
         <label class="text-14 font-bold text-ink-2"
           >무엇을 챙기나요?
           <input
@@ -264,7 +264,7 @@ function save(choice?: string) {
           inline
           :label="adding ? '인식 수량' : '사진에서 확인한 수량'"
         />
-        <fieldset v-if="!adding || candidates.length">
+        <fieldset v-if="!adding || candidates.length" class="min-w-0 break-words">
           <legend class="text-14 font-bold text-ink-2">어떤 짐으로 등록할까요?</legend>
           <label
             v-for="item in candidates"
