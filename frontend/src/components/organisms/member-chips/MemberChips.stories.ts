@@ -72,3 +72,13 @@ export const LastShareMember = story({
   members: four,
   modelValue: [2],
 })
+
+/** 탈퇴한 멤버: '나감' 없이 두 칸을 쓴다(Figma 1447:9120) */
+export const WithdrawnMember = story({
+  legend: '나눌 사람',
+  summary: '4명, 1명당 7,500원',
+  members: four.map((m) =>
+    m.memberId === 2 ? { ...m, name: '탈퇴한 멤버', left: true, withdrawn: true } : m,
+  ),
+  modelValue: [1, 2, 3, 4],
+})

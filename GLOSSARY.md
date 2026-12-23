@@ -319,3 +319,6 @@ _Avoid_: 이체, 결제, 송금 요청
 베타 사용자가 앱에서 보내는 오류·불편·제안·긍정의 글. 보낸 화면과 앱 버전을 함께 저장하고, 운영자가 시트에서 본다.
 _English_: `Feedback` (분류 `FeedbackCategory`: `BUG` / `INCONVENIENCE` / `SUGGESTION` / `PRAISE`)
 _Avoid_: 문의, 리뷰, 신고
+
+**AI 사용량**: 사용자별 KST 일일 외부 호출 횟수와 서비스 전체 월 비용(미정산 예약 포함).
+_English_: `ai_daily` (`day_kst`, `calls`), `ai_month` (`month_start`, `won`)

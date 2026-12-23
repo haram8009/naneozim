@@ -66,14 +66,14 @@ describe('메뉴', () => {
     await arrive('trip-home', '여행방 홈')
   })
 
-  it('메뉴 다섯 줄을 정한 차례로 보인다', async () => {
+  it('메뉴 여섯 줄을 정한 차례로 보인다', async () => {
     const w = await open()
     expect(
       w
         .get('main')
         .findAll('a')
         .map((a) => a.text()),
-    ).toEqual(['내 계정', '내 여행', '방 설정', '멤버 관리', '서비스 안내BETA'])
+    ).toEqual(['내 계정', '내 여행', '방 설정', '멤버 관리', '서비스 안내BETA', '의견 보내기'])
   })
 
   it.each([
@@ -135,6 +135,25 @@ describe('방 정보', () => {
       expect(main.text()).toContain('12월 3일 – 12월 6일 · 3박 4일')
       expect(main.text()).not.toContain('시온')
       expect(main.text()).not.toContain('방장')
+    },
+  )
+
+  it.each([true, false])(
+    '보는 동안 방장이 바뀌면 수정 연필을 지금 역할대로 보인다 (방장이 됨 %s)',
+    async (becomesHost) => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      tripResponds((home) => {
+        home.me = { memberId: 1, isHost: !becomesHost }
+      })
+      const w = await open(`${HOME}/menu/info`)
+      const pencil = () => w.find('a[aria-label="여행 정보 수정"]').exists()
+      expect(pencil()).toBe(!becomesHost)
+      tripResponds((home) => {
+        home.me = { memberId: 1, isHost: becomesHost }
+      })
+      await vi.advanceTimersByTimeAsync(5000)
+      await flushPromises()
+      expect(pencil()).toBe(becomesHost)
     },
   )
 

@@ -387,4 +387,38 @@ class CatalogSuggestionApiTest {
                     || v.equals(String.valueOf(tripId))
                     || v.equals(TripFixtures.publicId(tripId)));
   }
+
+  @Test
+  void 월한도와_AI_OFF에서도_직접_등록한다() throws Exception {
+    jdbc.update(
+        "insert into ai_month values(date_trunc('month',now() at time zone 'Asia/Seoul'),30000) on conflict(month_start) do update set won=30000");
+    try {
+      for (boolean enabled : List.of(true, false)) {
+        fake.setEnabled(enabled);
+        for (int i = 0; i < 6; i++)
+          suggest(haram, "가상짐", true).andExpect(jsonPath("$.status").value("OFF"));
+        mvc.perform(
+                post("/trips/{t}/items", TripFixtures.publicId(tripId))
+                    .cookie(haram)
+                    .with(csrf())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"category\":\"PERSONAL\",\"name\":\"가상짐\"}"))
+            .andExpect(status().isCreated());
+      }
+      assertThat(fake.calls()).isEmpty();
+    } finally {
+      jdbc.update("delete from ai_month");
+    }
+  }
+
+  @Test
+  void 동시_중복_요청은_한_번만_보낸다() throws Exception {
+    Callable<ResultActions> alias =
+        () -> suggest(haram, "배터리 팩", true).andExpect(jsonPath("$.status").value("MATCHED"));
+    Concurrent.atOnce(List.of(alias, alias, alias));
+    fake.holdUntilCalls(2);
+    Callable<ResultActions> call = () -> suggest(haram, "가상짐", true);
+    Concurrent.atOnce(List.of(call, call));
+    assertThat(fake.calls()).hasSize(1);
+  }
 }

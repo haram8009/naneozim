@@ -184,6 +184,66 @@ describe('지출 상세', () => {
     expect(chosen(w, 1)).toContain('준호 나감')
   })
 
+  /** 준호(4)가 탈퇴한 경비. */
+  function withdrawnExpenses() {
+    const base = mockExpenses()
+    return {
+      ...base,
+      members: base.members.map((m) =>
+        m.memberId === 4 ? { ...m, name: '탈퇴한 멤버', left: true, withdrawn: true } : m,
+      ),
+    }
+  }
+
+  it("NT113 결제한 사람이 탈퇴했으면 목록과 상세에 '나감' 없이 '탈퇴한 멤버'로 보인다", async () => {
+    const base = withdrawnExpenses()
+    const { w } = await open((id) => ({ ...mockExpense(id)!, payerMemberId: 4 }), undefined, {
+      ...base,
+      items: base.items.map((e) => (e.title === '숙소 3박' ? { ...e, payerMemberId: 4 } : e)),
+    })
+    expect(row(w, '숙소 3박').text()).toContain('탈퇴한 멤버결제 · 4명')
+    await row(w, '숙소 3박').trigger('click')
+    await flushPromises()
+    expect(chosen(w, 0)).toEqual(['탈퇴한 멤버'])
+    expect(chosen(w, 1)).toContain('탈퇴한 멤버')
+    expect(w.text()).not.toContain('나감')
+  })
+
+  it.each([
+    ['탈퇴했으면', 4, '탈퇴한 멤버가 등록한 지출이에요. 고치거나 지우려면 방장에게 말해 주세요.'],
+    [
+      '나가서 지출에 이름이 없으면',
+      99,
+      '나간 멤버가 등록한 지출이에요. 고치거나 지우려면 방장에게 말해 주세요.',
+    ],
+  ])('등록한 사람이 %s 방장에게만 말하라고 안내한다', async (_name, registeredBy, notice) => {
+    const base = withdrawnExpenses()
+    // 여러 명이 탈퇴했어도 이 안내에는 번호를 붙이지 않는다.
+    base.members[3]!.name = '탈퇴한 멤버 1'
+    const { w } = await open(
+      (id) => ({ ...mockExpense(id)!, registeredByMemberId: registeredBy, canEdit: false }),
+      undefined,
+      base,
+    )
+    await row(w, '숙소 3박').trigger('click')
+    await flushPromises()
+    expect(w.get('[data-readonly-notice]').text()).toBe(notice)
+  })
+
+  it('수정 중 새로 넣은 분담자가 탈퇴하면 이름에 맞는 조사로 알린다', async () => {
+    const { w, next } = await open((id) => ({ ...mockExpense(id)!, shareMemberIds: [1, 2, 3] }))
+    await row(w, '숙소 3박').trigger('click')
+    await flushPromises()
+    await dialog(w, '지출 상세')!
+      .findAll('fieldset')[1]!
+      .get<HTMLInputElement>('input[value="4"]')
+      .setValue(true)
+    next(withdrawnExpenses())
+    document.dispatchEvent(new Event('visibilitychange'))
+    await flushPromises()
+    expect(w.text()).toContain('탈퇴한 멤버가 나갔어요. 나눌 사람에서 빼 주세요.')
+  })
+
   it('제목만 고치면 나간 결제자와 분담자를 다시 보내지 않는다', async () => {
     const sent = updateIs()
     const w = await openWithLeftMember(true)

@@ -1,5 +1,7 @@
 # 3-C 화면 대조 · 정책 확정
 
+2026-12-23 추가 자료로 [신규 시안 56개와 확정 정책의 차이](figma-screens.md)를 정리했다. 아래 대조와 보완 목록은 이전 기준 커밋 당시의 기록이다. 신규 시안에는 확정 접두어가 없다.
+
 [나너짐 UXUI](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI) 작업 페이지와 [프레임 매핑](https://github.com/haram8009/naneozim/blob/867e93e/docs/design/figma-map.md) 기준. 상태는 매핑 문서 기준이다. 제품 정책은 [3-C 결정](README.md)을 따른다. 피그마 원본 상태는 변경하지 않았다.
 
 | 화면 | 상태와 확인 경로 | 신규 정책과의 접점 |

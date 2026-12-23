@@ -114,6 +114,20 @@ describe('내 여행', () => {
     expect(w.text()).toContain('새 여행방 만들기')
   })
 
+  it.each([[[]], [mockMyTrips.trips]])(
+    '방 밖에서 열면 여행이 있든 없든 머리글에서 내 계정을 연다',
+    async (trips) => {
+      tripsRespond(trips)
+      const w = await open('/trips')
+      await w
+        .get('header')
+        .findAll('a')
+        .find((a) => a.text() === '내 계정')!
+        .trigger('click')
+      await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('account'))
+    },
+  )
+
   it('보는 동안 5초마다 다시 불러온다', async () => {
     const w = await open()
     tripsRespond(mockMyTrips.trips.slice(0, 1))

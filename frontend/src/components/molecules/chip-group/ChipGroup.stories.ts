@@ -65,3 +65,20 @@ export const GridMultiLastOne = gridStory([2])
 
 /** 읽기 전용 하나 고름: 지출 상세 · 읽기 전용(1122:9954)의 '누가 냈나요?'. 고른 사람 칩 하나만 둔다 */
 export const GridSingleReadonly = gridStory(1, true, 1)
+
+/** 글자 길이만큼의 폭(의견 보내기 1414:31421의 종류) */
+export const Wrap: Story = {
+  args: { legend: '어떤 의견인가요?', modelValue: '불편' },
+  render: (args) => ({
+    components: { ChipGroup, Chip },
+    setup: () => ({
+      args,
+      value: ref(args.modelValue),
+      labels: ['오류', '불편', '제안', '좋았던 점'],
+    }),
+    template: `
+      <div class="p-5"><ChipGroup v-model="value" :legend="args.legend" layout="wrap">
+        <Chip v-for="label in labels" :key="label" :value="label">{{ label }}</Chip>
+      </ChipGroup></div>`,
+  }),
+}

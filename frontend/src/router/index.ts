@@ -32,6 +32,10 @@ const TRIP = '/trips/:tripId([A-Za-z0-9_-]{12})'
 const onlyThroughEntry: NavigationGuardWithThis<undefined> = (to, from) =>
   to.redirectedFrom || from.matched.length > 0 ? true : { name: 'entry' }
 
+/** 탈퇴를 마친 사람만 보는 화면. 새로고침이나 뒤로·앞으로 오면 입구부터 다시 고른다. */
+const onlyAfterWithdrawal: NavigationGuardWithThis<undefined> = (_to, from) =>
+  from.name === 'withdraw' ? true : { name: 'entry' }
+
 /** 모의 선택을 남기는 화면. 입구는 로그인 실패(`?loginError`)를 만들기로 돌릴 때만 흐름이다. */
 const DEMO_FLOW = new Set<unknown>(['beta-demo', 'trip-create'])
 
@@ -82,6 +86,26 @@ export function createAppRouter(history: RouterHistory) {
         name: 'trips',
         meta: { title: '내 여행', toastAboveAction: true },
         component: () => import('@/pages/MyTripsView.vue'),
+      },
+      {
+        // 방에 묶이지 않은 내 계정. 참여 중인 여행방이 없어도 탈퇴할 수 있게 한다(#472). 방 안에서는 my-account로 연다.
+        path: '/account',
+        name: 'account',
+        meta: { title: '내 계정' },
+        component: () => import('@/pages/MyAccountView.vue'),
+      },
+      {
+        path: '/account/withdraw',
+        name: 'withdraw',
+        meta: { title: '회원 탈퇴', toastAboveAction: true },
+        component: () => import('@/pages/WithdrawView.vue'),
+      },
+      {
+        path: '/account/withdrawn',
+        name: 'withdrawn',
+        beforeEnter: onlyAfterWithdrawal,
+        meta: { title: '탈퇴 완료' },
+        component: () => import('@/pages/WithdrawnView.vue'),
       },
       {
         path: '/trips/new',
@@ -207,6 +231,12 @@ export function createAppRouter(history: RouterHistory) {
         name: 'invite-name',
         meta: { title: '이름 입력' },
         component: () => import('@/pages/InviteNameView.vue'),
+      },
+      {
+        path: '/feedback',
+        name: 'feedback',
+        meta: { title: '의견 보내기' },
+        component: () => import('@/pages/FeedbackView.vue'),
       },
       {
         path: '/privacy',

@@ -1,10 +1,14 @@
 <script setup lang="ts">
+import { useTemplateRef } from 'vue'
 import { RouterLink } from 'vue-router'
 import { buttonVariants } from '@/components/atoms/button'
 import BrandHeader from '@/components/molecules/brand-header/BrandHeader.vue'
 import PrivacyLink from '@/components/molecules/privacy-link/PrivacyLink.vue'
+import { useReturnFocus } from '@/composables/useReturnFocus'
 
 /** 사이트 입구에서 내 정보를 못 불러왔을 때(log 12/22). '다시 시도'는 입구로 가서 보낼 곳을 다시 고른다. */
+const feedbackLink = useTemplateRef<{ $el: HTMLElement }>('feedback')
+useReturnFocus(feedbackLink, { name: 'feedback' })
 </script>
 
 <template>
@@ -23,7 +27,12 @@ import PrivacyLink from '@/components/molecules/privacy-link/PrivacyLink.vue'
       >
         다시 시도
       </RouterLink>
-      <p class="text-center"><PrivacyLink /></p>
+      <p class="flex justify-center gap-4 text-14 text-muted">
+        <RouterLink ref="feedback" :to="{ name: 'feedback' }" class="py-3 underline"
+          >의견 보내기</RouterLink
+        >
+        <PrivacyLink />
+      </p>
     </footer>
   </div>
 </template>
