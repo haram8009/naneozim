@@ -46,7 +46,7 @@ IntelliJ는 실행 설정의 Environment variables 옆 'Paths to ".env" files'�
 
 외부 호출은 기본 OFF다. 로컬에서는 `OPENAI_API_KEY`와 `PACKING_MODEL`에 맞춰 아래 Spring 환경 변수를 설정한다. 운영 Compose의 변수명은 [운영 예시](../infra/.env.example)를 따른다.
 
-- `AI_PRICEDMODEL`은 PACKING_MODEL과 같아야 한다. `AI_INPUTUSD`, `AI_OUTPUTUSD`는 이미지 포함 백만 토큰당 상한 단가(USD), `AI_KRWPERUSD`는 적용 환율, `AI_MAXINPUTTOKENS`는 이미지·스키마 포함 모델의 최대 입력 토큰 수다. 평균 사용량으로 설정하면 예약이 부족해질 수 있다. 모델·요금 변경 시 먼저 끄고 상한을 다시 검증한다.
+- `AI_PRICEDMODEL`은 PACKING_MODEL과 같아야 한다. `AI_INPUTUSD`, `AI_OUTPUTUSD`는 이미지 포함 백만 토큰당 상한 단가(USD), `AI_KRWPERUSD`는 적용 환율, `AI_MAXINPUTTOKENS`는 이미지·스키마 포함 모델의 최대 입력 토큰 수다. 평균 사용량으로 설정하면 예약이 부족해질 수 있다. 사진은 이 값으로 예약하고, 글자만 보내는 호출은 보낸 글의 UTF-8 바이트 수(스키마는 두 배)에 1,000을 더해 예약하되 이 값을 넘지 않는다. 모델·요금 변경 시 먼저 끄고 상한을 다시 검증한다.
 - `AI_TEXTENABLED`, `AI_PHOTOENABLED`, `AI_DESTINATIONENABLED` 중 필요한 항목만 true로 켠다. 운영은 처리방침과 사전 공지 확인 후 OpenAI 직접 주소만 쓴다. 설정 변경 후 재시작한다.
 
 세션 쿠키 `SESSION`과 CSRF 쿠키 `XSRF-TOKEN`은 `Secure`라서 HTTPS나 `localhost`에서만 브라우저가 저장한다.
