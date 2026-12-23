@@ -29,8 +29,17 @@ public class ModelCaller {
 
   private static final Logger log = LoggerFactory.getLogger(ModelCaller.class);
 
+  interface Dispatch {
+    ResponsesOutcome send(
+        long user,
+        Attempt attempt,
+        ResponsesRequest request,
+        java.util.function.Supplier<ResponsesOutcome> call);
+  }
+
+  private final Dispatch dispatch;
   private final ResponsesClient client;
-  private final CallRateLimiter limiter;
+
   static final String CALLS = "naneozim.ai.model.calls";
   static final String LATENCY = "naneozim.ai.model.latency";
   static final String TOKENS = "naneozim.ai.model.tokens";
@@ -38,10 +47,11 @@ public class ModelCaller {
   private final JsonMapper json;
   private final MeterRegistry meters;
 
-  ModelCaller(
-      ResponsesClient client, CallRateLimiter limiter, JsonMapper json, MeterRegistry meters) {
+  ModelCaller(ResponsesClient client, JsonMapper json, MeterRegistry meters, Dispatch dispatch) {
+
+    this.dispatch = dispatch;
     this.client = client;
-    this.limiter = limiter;
+
     this.json = json;
     this.meters = meters;
   }
@@ -65,16 +75,14 @@ public class ModelCaller {
       countCall(schema, "SKIPPED", ModelFailure.OFF.name());
       return new Failure<>(ModelFailure.OFF);
     }
-    if (!limiter.tryAcquire(schema, userId)) {
-      countCall(schema, "SKIPPED", ModelFailure.RATE_LIMITED.name());
-      log.info(
-          "model call skipped schema={} reason={}",
-          request.schemaName(),
-          ModelFailure.RATE_LIMITED);
-      return new Failure<>(ModelFailure.RATE_LIMITED);
-    }
     long start = System.nanoTime();
-    ResponsesOutcome outcome = client.send(request, attempt.timeout());
+    ResponsesOutcome outcome =
+        dispatch.send(userId, attempt, request, () -> client.send(request, attempt.timeout()));
+    if (outcome instanceof Failed f
+        && (f.failure() == ModelFailure.OFF || f.failure() == ModelFailure.RATE_LIMITED)) {
+      countCall(schema, "SKIPPED", f.failure().name());
+      return new Failure<>(f.failure());
+    }
     long latencyMs = (System.nanoTime() - start) / 1_000_000;
     ModelResult<T> result =
         switch (outcome) {

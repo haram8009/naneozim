@@ -7,6 +7,7 @@ import { Chip, ChipGroup } from '@/components/molecules/chip-group'
  * 지출의 사람 칩 줄(log 12/07 '경비 칩'). 값이 숫자 하나면 결제자(single), 배열이면 나눌 사람(multi).
  * 칩은 네 칸 같은 폭이고 넘치는 인원은 다음 줄로 간다(log 12/13 '360px').
  * 나눌 사람은 1명 이상 남아야 해서 마지막 한 명은 뺄 수 없다(S11).
+ * 나갔거나 탈퇴한 멤버는 고른 지출에만 보인다. 탈퇴한 멤버에는 '나감'을 달지 않는다(1447:9120).
  * 읽기 전용 결제자는 고른 사람만 보인다(Figma 지출 상세 · 읽기 전용 1122:9954).
  */
 const props = defineProps<{
@@ -15,6 +16,7 @@ const props = defineProps<{
   summary?: string
   members: (Pick<components['schemas']['ExpenseMember'], 'memberId' | 'name'> & {
     left?: boolean
+    withdrawn?: boolean
   })[]
   readonly?: boolean
 }>()
@@ -48,7 +50,7 @@ const shown = computed(() => {
       :value="member.memberId"
       :class="{ 'col-span-2': member.left }"
     >
-      <span v-if="member.left" class="flex items-center gap-1">
+      <span v-if="member.left && !member.withdrawn" class="flex items-center gap-1">
         <span class="truncate">{{ member.name }}</span
         >{{ ' ' }}<span class="shrink-0">나감</span>
       </span>

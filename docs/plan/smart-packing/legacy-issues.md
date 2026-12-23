@@ -107,7 +107,7 @@ GitHub 이슈 191건에서 최초 신규 등록 [#434](https://github.com/haram8
 
 기존 150건의 합계에서 제외했다. 아래 날짜 의존성과 변경 이력은 구현 시 함께 확인한다.
 
-- [#472](https://github.com/haram8009/naneozim/issues/472)는 열려 있다. [#471](https://github.com/haram8009/naneozim/issues/471)의 탈퇴 예고와 PR 492의 12월 31일 전 병합 금지를 유지한다. 탈퇴 예고를 자동 분석·사진 전송 안내로 갈음하지 않는다. [#437](https://github.com/haram8009/naneozim/issues/437)·[#452](https://github.com/haram8009/naneozim/issues/452)에서 내 계정 진입점을 공유한다.
+- [#472](https://github.com/haram8009/naneozim/issues/472)는 PR 492로 2026-12-23에 공개했다. [#471](https://github.com/haram8009/naneozim/issues/471)의 탈퇴 예고를 자동 분석·사진 전송 안내로 갈음하지 않는다. [#437](https://github.com/haram8009/naneozim/issues/437)·[#452](https://github.com/haram8009/naneozim/issues/452)에서 내 계정 진입점을 공유한다.
 - [#468](https://github.com/haram8009/naneozim/issues/468)·[#469](https://github.com/haram8009/naneozim/issues/469)·[#470](https://github.com/haram8009/naneozim/issues/470)·[#483](https://github.com/haram8009/naneozim/issues/483)은 닫혔다. [#436](https://github.com/haram8009/naneozim/issues/436)·[#451](https://github.com/haram8009/naneozim/issues/451)·[#454](https://github.com/haram8009/naneozim/issues/454)에서 탈퇴 시 계정 설정·저장 목록·제외·집계 삭제를 검증하고 30일간 남기는 탈퇴 계정 번호와 구별한다.
 - [#463](https://github.com/haram8009/naneozim/issues/463)·[#467](https://github.com/haram8009/naneozim/issues/467)·[#484](https://github.com/haram8009/naneozim/issues/484)는 닫혔다. [#445](https://github.com/haram8009/naneozim/issues/445)·[#460](https://github.com/haram8009/naneozim/issues/460)에서 회원 탈퇴·방 나가기와 쓰기가 겹칠 때 권한을 다시 확인하고 잠금 순서를 유지한다.
 - [#465](https://github.com/haram8009/naneozim/issues/465)·[#473](https://github.com/haram8009/naneozim/issues/473)은 닫혔다. 여행 수정의 응답 순서 테스트는 유지하며 지출 쓰기 수정은 추가 변경이 없다.

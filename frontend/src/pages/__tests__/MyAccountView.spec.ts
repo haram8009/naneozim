@@ -18,10 +18,10 @@ afterEach(() => {
   window.sessionStorage.clear()
 })
 
-async function open() {
+async function open(path = PATH) {
   router = createAppRouter(createMemoryHistory())
   wrapper = mount(App, { global: { plugins: [createPinia(), router] }, attachTo: document.body })
-  await router.push(PATH)
+  await router.push(path)
   await router.isReady()
   await flushPromises()
   return wrapper
@@ -50,7 +50,22 @@ function logoutResponds(respond: () => HttpResponse<ErrorResponse | null> | Resp
 const logoutRow = (w: VueWrapper) => w.findAll('button').find((b) => b.text() === '로그아웃')!
 
 describe('내 계정', () => {
-  it('개인정보 처리방침과 로그아웃만 보인다', async () => {
+  it.each([PATH, '/account'])("%s의 '회원 탈퇴'로 탈퇴 확인을 연다", async (path) => {
+    const w = await open(path)
+    await w
+      .findAll('a')
+      .find((a) => a.text() === '회원 탈퇴')!
+      .trigger('click')
+    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('withdraw'))
+  })
+
+  it('방 밖에서 연 내 계정의 뒤로는 내 여행으로 간다', async () => {
+    const w = await open('/account')
+    await w.get('[aria-label="뒤로"]').trigger('click')
+    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('trips'))
+  })
+
+  it('개인정보 처리방침, 로그아웃, 회원 탈퇴가 보인다', async () => {
     const w = await open()
     expect(w.get('h1').text()).toBe('내 계정')
     expect(
@@ -58,7 +73,7 @@ describe('내 계정', () => {
         .get('main')
         .findAll('a, button')
         .map((row) => row.text()),
-    ).toEqual(['개인정보 처리방침', '로그아웃'])
+    ).toEqual(['개인정보 처리방침', '로그아웃', '회원 탈퇴'])
   })
 
   it.each([

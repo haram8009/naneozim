@@ -30,19 +30,54 @@ describe('personOf', () => {
   ]
 
   it('멤버 목록 순서로 이름과 색 번호를 찾는다', () => {
-    expect(personOf(members, 7)).toEqual({ name: '시온', colorIndex: 0, left: false })
+    expect(personOf(members, 7)).toEqual({
+      name: '시온',
+      colorIndex: 0,
+      left: false,
+      withdrawn: false,
+    })
   })
 
   it('나간 멤버는 회색이고 left로 알린다', () => {
-    expect(personOf(members, 9)).toEqual({ name: '하람', colorIndex: 5, left: true })
+    expect(personOf(members, 9)).toEqual({
+      name: '하람',
+      colorIndex: 5,
+      left: true,
+      withdrawn: false,
+    })
   })
 
   it('나간 멤버 뒤의 멤버는 홈처럼 나가지 않은 멤버 순서로 색을 정한다', () => {
     const withLeft = [...members, { memberId: 11, name: '민지', left: false }]
-    expect(personOf(withLeft, 11)).toEqual({ name: '민지', colorIndex: 1, left: false })
+    expect(personOf(withLeft, 11)).toEqual({
+      name: '민지',
+      colorIndex: 1,
+      left: false,
+      withdrawn: false,
+    })
+  })
+
+  it("탈퇴한 멤버는 '나감'을 달지 않고, 남은 멤버와 서로가 쓰지 않는 색이다", () => {
+    const withWithdrawn = [
+      { memberId: 7, name: '시온', left: false, withdrawn: false },
+      { memberId: 9, name: '탈퇴한 멤버 1', left: true, withdrawn: true },
+      { memberId: 10, name: '탈퇴한 멤버 2', left: true, withdrawn: true },
+      { memberId: 11, name: '준호', left: false, withdrawn: false },
+    ]
+    expect(withWithdrawn.map((m) => personOf(withWithdrawn, m.memberId))).toEqual([
+      { name: '시온', colorIndex: 0, left: false, withdrawn: false },
+      { name: '탈퇴한 멤버 1', colorIndex: 2, left: false, withdrawn: true },
+      { name: '탈퇴한 멤버 2', colorIndex: 3, left: false, withdrawn: true },
+      { name: '준호', colorIndex: 1, left: false, withdrawn: false },
+    ])
   })
 
   it('목록에 없는 멤버는 회색으로 보인다', () => {
-    expect(personOf(members, 3)).toEqual({ name: '나간 멤버', colorIndex: 5, left: false })
+    expect(personOf(members, 3)).toEqual({
+      name: '나간 멤버',
+      colorIndex: 5,
+      left: false,
+      withdrawn: false,
+    })
   })
 })

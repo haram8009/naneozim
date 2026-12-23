@@ -69,7 +69,21 @@ public class CatalogSuggestions {
     return result;
   }
 
+  private record Lookup(long user, String key) {}
+
+  private final java.util.Set<Lookup> running = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
   private Result find(long userId, String name) {
+    var key = new Lookup(userId, CatalogNames.normalize(NameScrubber.scrub(name)));
+    if (!running.add(key)) return lookup(userId, name, false);
+    try {
+      return lookup(userId, name, true);
+    } finally {
+      running.remove(key);
+    }
+  }
+
+  private Result lookup(long userId, String name, boolean mayCall) {
     boolean keepsDetail = NameScrubber.hasDetail(name);
     if (!enabled || !model.isEnabled()) {
       return empty(CatalogSuggestionStatus.OFF, keepsDetail);
@@ -96,6 +110,7 @@ public class CatalogSuggestions {
       meters.counter(REUSED).increment();
       return found(saved.get(), byId, keepsDetail);
     }
+    if (!mayCall) return empty(CatalogSuggestionStatus.FAILED, keepsDetail);
     ModelResult<CatalogAnswer> answer =
         model.call(
             userId,
@@ -108,6 +123,9 @@ public class CatalogSuggestions {
                 CatalogPrompt.REASONING_EFFORT),
             CatalogAnswer.class,
             Attempt.NAME_MATCH);
+    if (answer instanceof ModelResult.Failure<?> f
+        && f.reason() == com.naneozim.recommendation.infra.ModelFailure.OFF)
+      return empty(CatalogSuggestionStatus.OFF, keepsDetail);
     if (!(answer instanceof Success<CatalogAnswer> success) || success.value().ids() == null) {
       return empty(CatalogSuggestionStatus.FAILED, keepsDetail);
     }
