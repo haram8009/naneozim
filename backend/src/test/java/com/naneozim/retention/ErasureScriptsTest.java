@@ -193,6 +193,19 @@ class ErasureScriptsTest {
     assertThat(find("482913", TripFixtures.publicId(room.tripId()))).isEmpty();
   }
 
+  // 방을 만든 사람의 행이 개인 삭제로 지워지면 이름이 번호로 바뀐 채 방장을 넘겨받은 멤버만 남는다(#692)
+  @Test
+  void 만든_사람이_지워지고_넘겨받은_방장만_남은_방은_인정하지_않는다() {
+    Room room = room();
+    long check = fixtures.trip();
+    jdbc.update(
+        "update trip set created_at = created_at - interval '1 minute' where id = ?", check);
+    long heir = fixtures.member(check, room.leaverUserId(), "확인 482913", Instant.now());
+    jdbc.update("update trip set host_member_id = ? where id = ?", heir, check);
+
+    assertThat(find("482913", TripFixtures.publicId(room.tripId()))).isEmpty();
+  }
+
   // 여행지는 AI로 전송되므로 확인 번호를 받지 않는다(#692)
   @Test
   void 여행지에_적은_확인_번호는_인정하지_않는다() {
