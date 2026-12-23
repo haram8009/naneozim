@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { trackBeta } from '@/utils/betaEvents'
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ApiError, api, call, itemConflictLatest } from '@/api/client'
@@ -16,7 +17,7 @@ import { useMyItems } from '@/composables/useMyItems'
 import { useTripErrorHandler } from '@/composables/useTripErrorHandler'
 import { useToastStore } from '@/stores/useToastStore'
 import { emptyItemForm, isValidItemForm } from '@/utils/itemForm'
-import { gramsFromKgInput, kgInput } from '@/utils/format'
+import { gramsFromInput, gInput } from '@/utils/format'
 import { withObjectParticle } from '@/utils/josa'
 
 type Item = components['schemas']['ItemResponse']
@@ -73,7 +74,7 @@ function fill(next: Item) {
   form.value = {
     name: next.name,
     quantity: next.quantity,
-    weightKg: kgInput(next.weightG),
+    weightText: gInput(next.weightG),
     category: next.category,
     location: next.location,
   }
@@ -105,8 +106,8 @@ watch(myItems, (response) => {
 const changes = computed<Omit<UpdateItemRequest, 'version'>>(() => {
   const before = item.value
   if (!before) return {}
-  const { name, quantity, weightKg, location } = form.value
-  const weightG = gramsFromKgInput(weightKg)
+  const { name, quantity, weightText, location } = form.value
+  const weightG = gramsFromInput(weightText)
   return {
     ...(name.trim() !== before.name && { name: name.trim() }),
     ...(quantity !== before.quantity && { quantity }),
@@ -145,6 +146,8 @@ async function save() {
         body: { version: item.value.version, ...changes.value },
       }),
     )
+    trackBeta({ name: 'item_edited' })
+    if (catalogItemId.value !== undefined) trackBeta({ name: 'match_saved' })
     await backToList()
   } catch (error) {
     handleItemError(error)
@@ -162,6 +165,7 @@ async function remove() {
         params: { path: target },
       }),
     )
+    trackBeta({ name: 'item_deleted' })
     await backToList()
   } catch (error) {
     confirmingDelete.value = false

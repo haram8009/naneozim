@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { trackBeta } from '@/utils/betaEvents'
 import { computed, nextTick, ref, useId, useTemplateRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ApiError, api, call, itemConflictLatest } from '@/api/client'
@@ -16,7 +17,7 @@ import { useTripErrorHandler } from '@/composables/useTripErrorHandler'
 import { useToastStore } from '@/stores/useToastStore'
 import { assigneeOptions } from '@/utils/assignee'
 import { isValidItemForm } from '@/utils/itemForm'
-import { gramsFromKgInput, kgInput } from '@/utils/format'
+import { gramsFromInput, gInput } from '@/utils/format'
 import { newIdempotencyKey, type ExpenseFields } from '@/utils/expense'
 import { withCopula, withObjectParticle } from '@/utils/josa'
 import { formatWon } from '@/utils/settlement'
@@ -51,7 +52,7 @@ const item = ref<Item | null>(null)
 const form = ref<ItemFormValue>({
   name: '',
   quantity: 1,
-  weightKg: '',
+  weightText: '',
   category: 'SHARED',
   location: null,
 })
@@ -136,7 +137,7 @@ function fill(next: Item) {
   form.value = {
     name: next.name,
     quantity: next.quantity,
-    weightKg: kgInput(next.weightG),
+    weightText: gInput(next.weightG),
     category: 'SHARED',
     location: next.location,
   }
@@ -172,8 +173,8 @@ watch(home, (response) => {
 const changes = computed<Omit<UpdateItemRequest, 'version'>>(() => {
   const before = item.value
   if (!before) return {}
-  const { name, weightKg, location } = form.value
-  const weightG = gramsFromKgInput(weightKg)
+  const { name, weightText, location } = form.value
+  const weightG = gramsFromInput(weightText)
   return {
     ...(name.trim() !== before.name && { name: name.trim() }),
     ...(weightG !== null && weightG !== before.weightG && !estimated.value && { weightG }),
@@ -233,11 +234,11 @@ async function reloadItem({ keepForm = false } = {}): Promise<boolean> {
  */
 function refill(next: Item) {
   const edited = changes.value
-  const { name, weightKg, location } = form.value
+  const { name, weightText, location } = form.value
   const chosen = assigneeId.value
   fill(next)
   if ('name' in edited) form.value.name = name
-  if ('weightG' in edited) form.value.weightKg = weightKg
+  if ('weightG' in edited) form.value.weightText = weightText
   if ('location' in edited) form.value.location = location
   if ('assigneeMemberId' in edited) assigneeId.value = chosen
 }
@@ -276,6 +277,7 @@ async function submitPurchase(fields: ExpenseFields) {
         },
       }),
     )
+    trackBeta({ name: 'expense_saved' }, key)
     if (!isCurrent()) return
     if (!(await reloadItem({ keepForm: true })) && isCurrent() && item.value) {
       // 다시 부르지 못했으면 등록 응답으로 지출 있음을 보인다. version은 옛 값이라 다음 저장은 서버가 확인한다.
@@ -336,6 +338,7 @@ async function save() {
         body: { version: item.value.version, ...changes.value },
       }),
     )
+    trackBeta({ name: 'item_edited' })
     await backToList()
   } catch (error) {
     // 다시 불러오는 동안에도 저장하기를 잠가 둔다.
@@ -354,6 +357,7 @@ async function remove() {
         params: { path: target },
       }),
     )
+    trackBeta({ name: 'item_deleted' })
     await backToList()
   } catch (error) {
     confirmingDelete.value = false

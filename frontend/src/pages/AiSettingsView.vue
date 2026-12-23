@@ -8,6 +8,7 @@ import { useAiPreferences } from '@/composables/useAiPreferences'
 
 /**
  * AI 전송 설정(Figma 1471:53897, S23 #437). 내 계정에서 연다. 짐 이름과 사진을 따로 허용하거나 거절한다.
+ * 서버에서 꺼 둔 항목은 보이지 않고, 둘 다 꺼져 있으면 보내지 않는다고 알린다(#528).
  * 고르지 않은 항목은 꺼진 모습에 '아직 선택하지 않았어요.'를 붙인다. 무엇을 보내는지는 줄 설명에 둔다.
  * 문구와 배치는 Figma와 아직 대조하지 못했다(open.md '화면').
  */
@@ -21,6 +22,8 @@ const back = computed(() =>
 const { preferences, loading, failed, saving, load, choose } = useAiPreferences()
 void load()
 
+// 서버가 먼저 배포되지 않아 값이 없으면 꺼짐으로 본다.
+const on = computed(() => preferences.value?.available ?? { text: false, photo: false })
 const textDescription = computed(() => {
   const chosen = preferences.value?.textEnabled
   if (chosen) return '짐 이름을 AI에 보내 비슷한 품목을 찾아요.'
@@ -41,9 +44,19 @@ const photoDescription = computed(() => {
     <main class="flex flex-col gap-3 px-5 pt-3.5 pb-safe-7">
       <template v-if="preferences">
         <p class="text-14 break-keep text-muted">
-          짐 이름과 사진을 AI에 보낼지 따로 정해요. 모두 꺼도 짐은 직접 입력할 수 있어요.
+          <template v-if="on.text && on.photo">
+            짐 이름과 사진을 AI에 보낼지 따로 정해요. 모두 꺼도 짐은 직접 입력할 수 있어요.
+          </template>
+          <template v-else-if="on.text || on.photo">
+            AI에 보낼지 정해요. 꺼도 짐은 직접 입력할 수 있어요.
+          </template>
+          <template v-else>
+            지금은 짐 이름과 사진을 AI로 보내지 않아요. AI 기능을 켜게 되면 여기에서 보낼지 정할 수
+            있어요.
+          </template>
         </p>
         <SwitchRow
+          v-if="on.text"
           label="짐 이름 보내기"
           :description="textDescription"
           :model-value="preferences.textEnabled === true"
@@ -51,6 +64,7 @@ const photoDescription = computed(() => {
           @update:model-value="choose('TEXT', $event)"
         />
         <SwitchRow
+          v-if="on.photo"
           label="사진 보내기"
           :description="photoDescription"
           :model-value="preferences.photoAcknowledged === true"

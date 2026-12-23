@@ -3,6 +3,7 @@ import { api, call } from '@/api/client'
 import type { components } from '@/api/schema'
 import { usePolling } from './usePolling'
 import { useTripErrorHandler } from './useTripErrorHandler'
+import { useTripOffline } from './useTripOffline'
 
 export type Expenses = components['schemas']['ExpenseListResponse']
 type Member = components['schemas']['ExpenseMember']
@@ -19,6 +20,7 @@ export function useExpenses(tripId: Ref<string>) {
   /** 보는 멤버. 지출 추가의 기본 결제자다. */
   const me = ref<number | null>(null)
   const handleError = useTripErrorHandler()
+  const showOffline = useTripOffline()
 
   const getExpenses = (trip: string) =>
     call(api.GET('/trips/{tripId}/expenses', { params: { path: { tripId: trip } } }))
@@ -53,7 +55,9 @@ export function useExpenses(tripId: Ref<string>) {
       expenses.value = response
       members.value = response.members
     } catch (error) {
-      if (current()) handleError(error)
+      if (!current()) return
+      if (expenses.value === null && showOffline(error)) return
+      handleError(error)
     }
   }
 

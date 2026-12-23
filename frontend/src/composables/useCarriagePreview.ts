@@ -1,8 +1,9 @@
+import { trackBeta } from '@/utils/betaEvents'
 import { computed, onScopeDispose, ref, watch, type Ref } from 'vue'
 import { ApiError, api, call } from '@/api/client'
 import type { components } from '@/api/schema'
 import { carriageNotice } from '@/utils/carriage'
-import { gramsFromKgInput, kgInput } from '@/utils/format'
+import { gramsFromInput, gInput } from '@/utils/format'
 import type { ItemFormValue } from '@/utils/itemForm'
 import { useTripErrorHandler } from './useTripErrorHandler'
 
@@ -124,13 +125,13 @@ export function useItemFormCarriage(
     excludeItemId: excludeItemId?.(),
   }))
   const estimated = computed(
-    () => estimatedG.value !== null && gramsFromKgInput(form.value.weightKg) === estimatedG.value,
+    () => estimatedG.value !== null && gramsFromInput(form.value.weightText) === estimatedG.value,
   )
   function fill(next: CarriagePreview) {
-    const empty = form.value.weightKg.trim() === ''
+    const empty = form.value.weightText.trim() === ''
     if (empty ? !fillEmpty() : !estimated.value) return
     estimatedG.value = next.estimatedWeightG
-    form.value.weightKg = kgInput(next.estimatedWeightG)
+    form.value.weightText = gInput(next.estimatedWeightG)
   }
   /**
    * 짐 수정에서 저장된 짐의 이름과 품목. 이름 칸이 저장된 이름이고, 그 이름만으로는 품목을 찾지 못하고, 항공편이 있으면
@@ -156,7 +157,7 @@ export function useItemFormCarriage(
     (empty) => {
       if (!empty || !estimated.value) return
       estimatedG.value = null
-      form.value.weightKg = ''
+      form.value.weightText = ''
     },
   )
   // 이름이 바뀌면 고른 품목을 잊는다. 고른 품목과 같은 이름이면 미리보기를 다시 받지 않으므로 지금 판정으로 무게를 채운다.
@@ -174,6 +175,7 @@ export function useItemFormCarriage(
    * null('잘 모르겠어요')이면 고른 품목을 잊는다.
    */
   function choose(candidate: CatalogCandidate | null, rename: boolean) {
+    if (candidate) trackBeta({ name: 'match_chosen' })
     saved = null
     picked.value = candidate
     if (candidate && rename) form.value.name = candidate.name

@@ -39,8 +39,8 @@ class OpenAiResponsesClient implements ResponsesClient, AutoCloseable {
 
   private static final Logger log = LoggerFactory.getLogger(OpenAiResponsesClient.class);
 
-  // 호출마다 거는 시간 제한(4초·6초·8초)이 넘으면 끊지만, 끊기지 않은 연결이 남지 않도록 가장 긴 제한으로 한 번 더 막는다
-  static final Duration MAX_WAIT = Duration.ofSeconds(8);
+  // 호출마다 거는 시간 제한(4~20초)이 넘으면 끊지만, 끊기지 않은 연결이 남지 않도록 가장 긴 제한으로 한 번 더 막는다
+  static final Duration MAX_WAIT = Duration.ofSeconds(20);
 
   private final OpenAiProperties properties;
   private final RestClient http;
@@ -168,7 +168,16 @@ class OpenAiResponsesClient implements ResponsesClient, AutoCloseable {
     Map<String, Object> body = new LinkedHashMap<>();
     body.put("model", properties.model());
     body.put("instructions", request.instructions());
-    body.put("input", request.input());
+    body.put(
+        "input",
+        request.schemaName().equals("photo_items")
+            ? List.of(
+                Map.of(
+                    "role",
+                    "user",
+                    "content",
+                    List.of(Map.of("type", "input_image", "image_url", request.input()))))
+            : request.input());
     body.put("reasoning", Map.of("effort", request.reasoningEffort()));
     body.put("text", Map.of("format", format));
     body.put("store", false);

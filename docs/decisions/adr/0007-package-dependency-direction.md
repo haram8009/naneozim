@@ -5,7 +5,7 @@
 그래서 다음처럼 정한다.
 
 - 패키지를 넘는 엔티티 참조는 ID로만 한다. JPA 연관관계는 패키지 안에서만 쓴다.
-- 의존은 아래 방향으로만 한다: `withdrawal` → `onboarding`·`view` → `recommendation` → `settlement` → `expense` → `carriage` → `item` → `baggage` → `invite` → `member` → `trip` → `reference`. `auth`는 `member`만 본다.
+- 의존은 아래 방향으로만 한다: `withdrawal` → `onboarding`·`view` → `recommendation` → `settlement` → `expense` → `carriage` → `favorite` → `item` → `baggage` → `invite` → `member` → `trip` → `reference`. `auth`는 `member`만 본다.
 - 여행방 만들기와 참여는 맨 위 `onboarding`의 서비스가 아래 패키지를 차례로 불러 한 트랜잭션에서 처리한다.
 - item이 구매 지출이 있는지 알아야 하는 곳은 item에 인터페이스(포트)를 두고 expense가 구현한다.
 - 회원 탈퇴는 `onboarding` 위의 `withdrawal`이 맡는다(#470). 나가기 규칙(`onboarding`의 `TripLeave`)과 카카오 연결 해제(`auth`)를 부르고, 여러 패키지의 개인 기록은 `retention`처럼 SQL로 한 트랜잭션에서 지운다. 아무도 `withdrawal`을 부르지 않는다.
