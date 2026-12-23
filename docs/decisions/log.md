@@ -571,6 +571,7 @@ naneozim에서 정한 것을 날짜순으로 모은 곳이다. **제품·화면 
 | AI 전송 설정 (S23) | 계정별 텍스트와 사진을 각각 미선택·거절·허용으로 저장한다. 전송 범위가 바뀐 항목만 다시 묻고 사진 전송은 매번 확인한다. | [API](../plan/api.md), [데이터 모델](../plan/data-model.md), [S23](../plan/smart-packing/architecture.md), [OpenAPI](../../backend/openapi.yaml) |
 | AI 비용 예약 (#436) | 80%에서 경보를 남기고, 과금이 불분명한 호출은 예약액을 유지한다. 기존 수동 검색은 저장된 선택이 없는 경우에만 건별 동의를 쓴다. | [기술 계약](../plan/smart-packing/architecture.md), [운영 설정](../../backend/README.md) |
 | 실제·모의 여행 추천 분리 (#337·#448·#454) | 실제 여행만 반복 등록 횟수에 포함한다. 모의 방에서는 반복·종료 추천 및 해당 노출·완료 이력을 만들지 않는다. | [명세](../product/smart-packing/spec.md) · [검증](../product/smart-packing/acceptance-map.md) |
+| 검증 서버 주소와 이미지 (#333) | `naneozim-stage.duckdns.org`를 운영과 같은 서버로 연결하고 Caddy가 8001로 넘긴다. 이미지는 손으로 돌리는 `staging-images` 워크플로가 `staging-<커밋 SHA>` 태그로 올리고 서버에는 접속하지 않는다. 이유: 쿠키는 포트나 경로로 나뉘지 않아 주소가 달라야 로그인이 섞이지 않는다 | [베타 검증 서버 격리](../../infra/README.md#베타-검증-서버-격리-333) |
 
 ## 기술 결정 (ADR)
 
