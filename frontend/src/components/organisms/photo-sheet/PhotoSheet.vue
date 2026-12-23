@@ -3,6 +3,9 @@ import { computed, watch, onMounted, ref, useTemplateRef } from 'vue'
 import { RouterLink } from 'vue-router'
 import { api, call } from '@/api/client'
 import type { components } from '@/api/schema'
+import PageHeader from '@/components/molecules/page-header/PageHeader.vue'
+import AppIcon from '@/components/atoms/app-icon/AppIcon.vue'
+import refresh from '@/assets/icons/refresh.svg'
 import { Button } from '@/components/atoms/button'
 import { Sheet, SheetTitle } from '@/components/molecules/sheet'
 import type { useAiPreferences } from '@/composables/useAiPreferences'
@@ -12,7 +15,8 @@ import AnalysisNoticeSheet from '../analysis-notice-sheet/AnalysisNoticeSheet.vu
 import PhotoUnavailableSheet from '../photo-unavailable-sheet/PhotoUnavailableSheet.vue'
 import RecommendationSheet from '../recommendation-sheet/RecommendationSheet.vue'
 import { finding, labels, useScan } from './useScan'
-import { draft, reviewRows, targetKey } from './photo'
+import PhotoReview from './PhotoReview.vue'
+import { draft, reviewRows } from './photo'
 import { usePhotoInput } from './usePhotoInput'
 
 const props = defineProps<{
@@ -23,6 +27,8 @@ const props = defineProps<{
 const emit = defineEmits<{ close: []; applied: [] }>()
 const title = useTemplateRef<InstanceType<typeof SheetTitle>>('title')
 onMounted(() => title.value?.$el.focus())
+const page = useTemplateRef('page')
+const problem = ref<'empty' | 'failed' | null>(null)
 const camera = useTemplateRef('camera')
 const gallery = useTemplateRef('gallery')
 const handleError = useTripErrorHandler()
@@ -51,7 +57,29 @@ const offer = ref(false)
 watch(suggestions, (items) => {
   if (!items.length) offer.value = false
 })
-watch([phase, offer, allowed], () => title.value?.$el.focus(), { flush: 'post' })
+watch(
+  [phase, offer, allowed, preview, problem, busy],
+  () => {
+    if (title.value) title.value.$el.focus()
+    else page.value?.focus()
+  },
+  { flush: 'post' },
+)
+const creates = computed(() => plan.value.filter((t) => t.input.action === 'CREATE').length)
+const checks = computed(
+  () =>
+    plan.value.filter(
+      ({ input }) =>
+        input.action === 'CHECK' &&
+        props.items.some((item) => item.id === input.itemId && !item.checked),
+    ).length,
+)
+function change(row: ReturnType<typeof draft>) {
+  if (!rows.value) return
+  const index = rows.value.findIndex((r) => r.key === row.key)
+  if (index === -1) rows.value.push(row)
+  else rows.value[index] = row
+}
 const locations = { NONE: '미정', ...LOCATION_LABELS }
 function setAll(event: Event) {
   const value = (event.target as HTMLSelectElement).value as keyof typeof locations
@@ -66,10 +94,15 @@ function restart() {
 async function decline() {
   if (await props.ai.choose('PHOTO', false)) emit('close')
 }
+function retake() {
+  problem.value = null
+  pick(camera.value)
+}
 async function analyze() {
   const photo = getPhoto()
   if (!photo || busy.value || !allowed.value) return
-  busy.value = '사진을 분석하고 있어요.'
+  problem.value = null
+  busy.value = '사진 속 짐을 찾고 있어요'
   error.value = ''
   try {
     const loaded = await props.ai.load()
@@ -103,10 +136,8 @@ async function analyze() {
       // 그사이 다른 기기에서 거절했다. 새 선택을 받으면 전송 안내로 다시 묻는다.
       await props.ai.load()
       if (allowed.value) error.value = 'AI 전송 설정을 확인해 주세요.'
-    } else if (reason || (!result.analysisId && result.rows.length))
-      error.value = '지금은 사진을 분석할 수 없어요. 잠시 후 다시 시도해 주세요.'
-    else if (!result.rows.length)
-      error.value = '짐을 찾지 못했어요. 다시 찍거나 내 짐에서 직접 추가해 주세요.'
+    } else if (reason || (!result.analysisId && result.rows.length)) problem.value = 'failed'
+    else if (!result.rows.length) problem.value = 'empty'
     else {
       analysisId.value = result.analysisId!
       rows.value = result.rows.map(draft)
@@ -115,7 +146,7 @@ async function analyze() {
   } catch (e) {
     if (!signal.aborted) {
       handleError(e)
-      error.value = '사진 분석에 실패했어요.'
+      problem.value = 'failed'
     }
   } finally {
     busy.value = ''
@@ -140,243 +171,262 @@ async function analyze() {
     @decline="decline"
     @close="emit('close')"
   />
-  <Sheet v-else @close="phase !== 'pending' && emit('close')">
-    <SheetTitle ref="title" tabindex="-1">{{
-      phase === 'result'
-        ? '적용 결과'
-        : phase === 'locations'
-          ? '신규 짐 보관 위치'
-          : phase !== 'review'
-            ? '내 짐 적용'
-            : rows
-              ? '인식 결과 검토'
-              : preview
-                ? '사진 미리보기'
-                : '사진 선택'
-    }}</SheetTitle>
-    <div class="flex min-h-0 flex-col gap-3 overflow-y-auto py-3 text-14 text-ink-2">
-      <input
-        ref="camera"
-        hidden
-        type="file"
-        capture="environment"
-        accept="image/jpeg,image/png"
-        aria-label="사진 촬영"
-        @change="select"
-        @cancel="cancel"
-      />
-      <input
-        ref="gallery"
-        hidden
-        type="file"
-        accept="image/jpeg,image/png"
-        aria-label="갤러리"
-        @change="select"
-        @cancel="cancel"
-      />
-      <template v-if="phase === 'locations'">
-        <p>새 짐이 등록되면 목록 확정이 해제돼요.</p>
-        <label
-          >전체 보관 위치
-          <select class="h-11 w-full bg-surface" aria-label="전체 보관 위치" @change="setAll">
-            <option v-for="(label, key) in locations" :key="key" :value="key">{{ label }}</option>
-          </select>
-        </label>
-        <label v-for="{ input, name } in additions" :key="input.clientRowId"
-          >{{ name }} · {{ input.quantity }}개
-          <select
-            v-model="input.location"
-            class="h-11 w-full bg-surface"
-            :aria-label="name + ' 보관 위치'"
-          >
-            <option
-              v-for="(label, key) in locations"
-              :key="key"
-              :value="key === 'NONE' ? null : key"
-            >
-              {{ label }}
-            </option>
-          </select>
-        </label>
-        <Button class="shrink-0" @click="submit">{{ batch.length }}건 적용</Button>
-        <Button variant="ghost" class="shrink-0" @click="phase = 'review'">검토로 돌아가기</Button>
-      </template>
-      <p v-else-if="phase === 'pending'" role="status">내 짐에 적용하고 있어요.</p>
-      <template v-else-if="phase === 'retry'">
-        <p role="alert">적용 결과를 받지 못했어요.</p>
-        <Button @click="submit">같은 요청 다시 시도</Button>
-      </template>
-      <template v-else-if="phase === 'result'">
-        <p v-if="cleared">목록 확정이 해제됐어요.</p>
-        <strong role="status">{{
-          counts.map((c) => c.label + ' ' + c.count + '건').join(' · ')
-        }}</strong>
-        <div v-for="{ input, name, outcome } in batch" :key="input.clientRowId">
-          {{ name }} · {{ outcome && labels[outcome.result] }}
-          <p v-if="outcome?.result === 'HELD'">내 짐이 바뀌었어요. 목록에서 다시 확인해 주세요.</p>
-          <p v-if="outcome?.result === 'REJECTED'">이름·수량과 반입 규정을 확인해 주세요.</p>
-          <details
-            v-if="
-              outcome &&
-              (outcome.findings.length || (outcome.result === 'CREATED' && outcome.itemId !== null))
-            "
-          >
-            <summary class="min-h-11">추가 정보</summary>
-            {{ outcome.findings.map(finding).join(' · ') }}
-            <RouterLink
-              v-if="outcome.result === 'CREATED' && outcome.itemId !== null"
-              class="flex min-h-11 items-center font-bold underline"
-              :to="{ name: 'my-item-edit', params: { tripId, itemId: outcome.itemId } }"
-              >{{ name }} 정보 수정</RouterLink
-            >
-          </details>
-        </div>
-        <Button
-          v-if="suggestions.length"
-          class="shrink-0"
-          :disabled="suggesting"
-          @click="offer = true"
-          >자주 챙기는 짐 {{ suggestions.length }}개 확인하기</Button
-        >
-        <Button v-if="failed.length" class="shrink-0" :disabled="suggesting" @click="submit"
-          >실패한 짐만 다시 시도</Button
-        >
-        <Button variant="secondary" class="shrink-0" :disabled="suggesting" @click="restart"
-          >다른 사진</Button
-        >
-      </template>
-      <template v-else-if="phase === 'expired'">
-        <p role="alert">적용할 수 없어요. 사진을 다시 분석해 주세요.</p>
-        <Button @click="restart">다른 사진</Button>
-      </template>
-      <p v-else-if="busy" role="status">{{ busy }}</p>
-      <template v-else>
-        <p v-if="error" role="alert">{{ error }}</p>
-        <template v-if="rows">
-          <p role="status">
-            확인 필요 {{ results.filter((r) => r.status === '확인 필요').length }}건 · 제외
-            {{ results.filter((r) => ['확인 필요', '건너뜀'].includes(r.status)).length }}건
-          </p>
-          <p v-if="plan.length > 100">한 번에 100건까지 적용할 수 있어요.</p>
+  <template v-else>
+    <input
+      ref="camera"
+      hidden
+      type="file"
+      capture="environment"
+      accept="image/jpeg,image/png"
+      aria-label="사진 촬영"
+      @change="select"
+      @cancel="cancel"
+    />
+    <input
+      ref="gallery"
+      hidden
+      type="file"
+      accept="image/jpeg,image/png"
+      aria-label="갤러리"
+      @change="select"
+      @cancel="cancel"
+    />
+    <template v-if="preview">
+      <div
+        ref="page"
+        role="dialog"
+        aria-modal="true"
+        :aria-label="busy ? '사진 분석 중' : '사진 확인'"
+        :inert="!!problem"
+        tabindex="-1"
+        @keydown.esc="emit('close')"
+        class="fixed inset-0 z-10 mx-auto flex max-w-app flex-col bg-paper outline-none"
+      >
+        <PageHeader close :title="busy ? '사진 분석 중' : '사진 확인'" @back="emit('close')" />
+        <div class="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-5 pt-11.5">
           <div
-            v-for="({ row, status, candidates, selected, mismatch }, i) in results"
-            :key="row.key"
-            class="flex flex-col gap-2 rounded-md bg-surface p-3"
+            class="relative aspect-175/207 photo-frame shrink-0 overflow-hidden rounded-lg bg-surface"
           >
-            <div class="flex items-center justify-between">
-              <strong>{{ status }}</strong>
-              <Button size="md" class="px-3" variant="ghost" @click="rows.splice(i, 1)"
-                >삭제</Button
+            <img :src="preview" alt="분석할 사진" class="size-full object-contain" />
+            <div aria-hidden="true" class="pointer-events-none absolute inset-5 text-paper">
+              <span class="absolute top-0 left-0 size-6 rounded-tl-sm border-t-3 border-l-3" />
+              <span class="absolute top-0 right-0 size-6 rounded-tr-sm border-t-3 border-r-3" />
+              <span class="absolute bottom-0 left-0 size-6 rounded-bl-sm border-b-3 border-l-3" />
+              <span class="absolute right-0 bottom-0 size-6 rounded-br-sm border-r-3 border-b-3" />
+            </div>
+            <div
+              v-if="busy"
+              aria-hidden="true"
+              class="scan absolute inset-x-4 top-3/7 h-0.75 rounded-pill bg-brand"
+            />
+          </div>
+          <h2 role="status" class="mt-7 text-18 font-bold">{{ busy || '사진 미리보기' }}</h2>
+          <p class="mt-2 text-14 text-muted">분석을 마치거나 취소하면 사진을 삭제해요.</p>
+          <p v-if="error" role="alert" class="mt-2 text-14 text-danger">{{ error }}</p>
+          <p v-if="cameraHelp" role="alert" class="mt-2 text-14 text-muted">
+            브라우저 설정에서 카메라 권한을 허용하거나 갤러리에서 사진을 골라 주세요.
+          </p>
+          <div v-if="!busy" class="mt-auto flex gap-2.5 pt-5">
+            <Button variant="secondary" class="flex-1 shrink-0" @click="pick(camera)"
+              >다시 촬영하기</Button
+            >
+            <Button variant="secondary" class="flex-1 shrink-0" @click="pick(gallery)"
+              >다른 사진 선택</Button
+            >
+          </div>
+        </div>
+        <footer class="flex shrink-0 flex-col px-5 pt-9.5 pb-safe-9">
+          <Button v-if="busy" variant="secondary" @click="emit('close')">분석 취소</Button>
+          <Button v-else @click="analyze">이 사진으로 짐 확인하기</Button>
+        </footer>
+      </div>
+      <Sheet v-if="problem" class="pb-safe-9" @close="problem = null">
+        <div
+          aria-hidden="true"
+          class="mx-auto -mt-4 mb-6 h-1 w-10 shrink-0 rounded-pill bg-line-strong"
+        />
+        <div role="alert">
+          <SheetTitle ref="title" tabindex="-1">{{
+            problem === 'empty' ? '짐을 찾지 못했어요' : '사진을 분석하지 못했어요'
+          }}</SheetTitle>
+          <p class="mt-3 text-16 text-ink-2">
+            {{
+              problem === 'empty'
+                ? '물건이 겹치지 않게 놓고 다시 촬영해 주세요.'
+                : '연결 상태를 확인한 뒤 다시 시도해 주세요.'
+            }}
+          </p>
+        </div>
+        <div class="mt-9 flex gap-2.5">
+          <template v-if="problem === 'empty'">
+            <RouterLink
+              class="flex h-13.5 flex-2 items-center justify-center rounded-md bg-surface font-bold"
+              :to="{ name: 'my-item-create', params: { tripId } }"
+              >직접 등록</RouterLink
+            >
+            <Button class="flex-3" @click="retake">다시 촬영</Button>
+          </template>
+          <template v-else>
+            <Button variant="secondary" class="flex-2" @click="problem = null">취소</Button>
+            <Button class="flex flex-3 items-center justify-center gap-1" @click="analyze"
+              ><AppIcon :src="refresh" class="size-5" />다시 시도</Button
+            >
+          </template>
+        </div>
+      </Sheet>
+    </template>
+    <PhotoReview
+      v-else-if="rows && phase === 'review'"
+      :results="results"
+      :items="items"
+      :total="plan.length"
+      :checks="checks"
+      :creates="creates"
+      :disabled="suggesting || !!busy"
+      @apply="begin(analysisId)"
+      @change="change"
+      @remove="(key) => (rows = rows!.filter((r) => r.key !== key))"
+      @close="emit('close')"
+      @camera="pick(camera)"
+      @gallery="pick(gallery)"
+    >
+      <p v-if="error" role="alert">{{ error }}</p>
+      <p v-if="cameraHelp" role="alert">
+        브라우저 설정에서 카메라 권한을 허용하거나 갤러리에서 사진을 골라 주세요.
+      </p>
+      <p v-if="busy" role="status">{{ busy }}</p>
+    </PhotoReview>
+    <Sheet v-else @close="phase !== 'pending' && emit('close')">
+      <SheetTitle ref="title" tabindex="-1">{{
+        phase === 'result'
+          ? '적용 결과'
+          : phase === 'locations'
+            ? '신규 짐 보관 위치'
+            : phase !== 'review'
+              ? '내 짐 적용'
+              : '사진 선택'
+      }}</SheetTitle>
+      <div class="flex min-h-0 flex-col gap-3 overflow-y-auto py-3 text-14 text-ink-2">
+        <template v-if="phase === 'locations'">
+          <p>새 짐이 등록되면 목록 확정이 해제돼요.</p>
+          <label
+            >전체 보관 위치
+            <select class="h-11 w-full bg-surface" aria-label="전체 보관 위치" @change="setAll">
+              <option v-for="(label, key) in locations" :key="key" :value="key">{{ label }}</option>
+            </select>
+          </label>
+          <label v-for="{ input, name } in additions" :key="input.clientRowId"
+            >{{ name }} · {{ input.quantity }}개
+            <select
+              v-model="input.location"
+              class="h-11 w-full bg-surface"
+              :aria-label="name + ' 보관 위치'"
+            >
+              <option
+                v-for="(label, key) in locations"
+                :key="key"
+                :value="key === 'NONE' ? null : key"
               >
-            </div>
-            <div class="flex gap-2">
-              <input
-                v-model="row.name"
-                aria-label="인식 이름"
-                class="h-11 min-w-0 flex-1 rounded-md bg-paper px-3"
-                maxlength="20"
-                placeholder="짐 이름"
-                @input="row.targets = []"
-              />
-              <input
-                v-model.number="row.quantity"
-                aria-label="인식 수량"
-                class="h-11 w-20 rounded-md bg-paper px-3"
-                type="number"
-                min="1"
-                max="2147483647"
-                placeholder="수량"
-                @input="row.targets = []"
-              />
-            </div>
-            <p
+                {{ label }}
+              </option>
+            </select>
+          </label>
+          <Button class="shrink-0" @click="submit">{{ batch.length }}건 적용</Button>
+          <Button variant="ghost" class="shrink-0" @click="phase = 'review'"
+            >검토로 돌아가기</Button
+          >
+        </template>
+        <p v-else-if="phase === 'pending'" role="status">내 짐에 적용하고 있어요.</p>
+        <template v-else-if="phase === 'retry'">
+          <p role="alert">적용 결과를 받지 못했어요.</p>
+          <Button @click="submit">같은 요청 다시 시도</Button>
+        </template>
+        <template v-else-if="phase === 'result'">
+          <p v-if="cleared">목록 확정이 해제됐어요.</p>
+          <strong role="status">{{
+            counts.map((c) => c.label + ' ' + c.count + '건').join(' · ')
+          }}</strong>
+          <div v-for="{ input, name, outcome } in batch" :key="input.clientRowId">
+            {{ name }} · {{ outcome && labels[outcome.result] }}
+            <p v-if="outcome?.result === 'HELD'">
+              내 짐이 바뀌었어요. 목록에서 다시 확인해 주세요.
+            </p>
+            <p v-if="outcome?.result === 'REJECTED'">이름·수량과 반입 규정을 확인해 주세요.</p>
+            <details
               v-if="
-                !row.quantity ||
-                row.quantity < 1 ||
-                !Number.isInteger(row.quantity) ||
-                row.quantity > 2147483647
+                outcome &&
+                (outcome.findings.length ||
+                  (outcome.result === 'CREATED' && outcome.itemId !== null))
               "
             >
-              수량을 입력해 주세요.
-            </p>
-            <template v-if="mismatch">
-              <p>{{ mismatch.name }} · 등록 {{ mismatch.quantity }}개, 인식 {{ row.quantity }}개</p>
-              <div class="flex gap-2">
-                <Button size="md" class="flex-1" @click="row.targets = [targetKey(mismatch)]"
-                  >{{ mismatch.quantity }}개 모두 체크</Button
-                >
-                <Button size="md" variant="ghost" class="flex-1" @click="row.targets = ['skip']"
-                  >건너뛰기</Button
-                >
-              </div>
-            </template>
-            <p v-for="item in selected" :key="item.id">
-              {{ item.name }} · {{ item.quantity }}개 {{ item.checked ? '· 이미 체크' : '' }}
-            </p>
-            <details>
-              <summary class="flex min-h-11 items-center font-bold">
-                {{ status === '확인 필요' ? '매칭 대상 선택' : '매칭 변경' }} · 후보
-                {{ candidates.length }}개
-              </summary>
-              <p>기존 짐은 여러 개 고를 수 있어요. 등록 수량은 바뀌지 않아요.</p>
-              <select
-                v-model="row.targets"
-                multiple
-                aria-label="매칭 대상"
-                class="min-h-11 w-full rounded-md bg-paper p-2"
+              <summary class="min-h-11">추가 정보</summary>
+              {{ outcome.findings.map(finding).join(' · ') }}
+              <RouterLink
+                v-if="outcome.result === 'CREATED' && outcome.itemId !== null"
+                class="flex min-h-11 items-center font-bold underline"
+                :to="{ name: 'my-item-edit', params: { tripId, itemId: outcome.itemId } }"
+                >{{ name }} 정보 수정</RouterLink
               >
-                <option value="new">신규 짐으로 등록 예정</option>
-                <option v-for="item in items" :key="item.id" :value="targetKey(item)">
-                  {{ candidates.includes(item) ? '후보 · ' : '' }}{{ item.name }} ·
-                  {{ item.quantity }}개 (#{{ item.id }})
-                </option>
-              </select>
             </details>
           </div>
           <Button
+            v-if="suggestions.length"
             class="shrink-0"
-            variant="secondary"
-            @click="rows.push(draft({ name: '', quantity: 1, uncertain: false, candidates: [] }))"
-            >누락된 짐 추가</Button
+            :disabled="suggesting"
+            @click="offer = true"
+            >자주 챙기는 짐 {{ suggestions.length }}개 확인하기</Button
           >
-          <Button
-            class="shrink-0"
-            :disabled="suggesting || !plan.length || plan.length > 100"
-            @click="begin(analysisId)"
-            >{{
-              plan.some((t) => t.input.action === 'CREATE')
-                ? '보관 위치 선택'
-                : plan.length + '건 적용'
-            }}</Button
+          <Button v-if="failed.length" class="shrink-0" :disabled="suggesting" @click="submit"
+            >실패한 짐만 다시 시도</Button
+          >
+          <Button variant="secondary" class="shrink-0" :disabled="suggesting" @click="restart"
+            >다른 사진</Button
           >
         </template>
-        <template v-else-if="preview">
-          <img
-            :src="preview"
-            alt="분석할 사진"
-            class="max-h-72 shrink-0 rounded-md object-contain"
-          />
-          <p>사진 한 장만 AI에 보내요. 분석 후 삭제해요. 얼굴과 개인정보는 가려 주세요.</p>
-          <Button class="shrink-0" @click="analyze">{{
-            error ? '다시 시도' : '이 사진 분석하기'
-          }}</Button>
+        <template v-else-if="phase === 'expired'">
+          <p role="alert">적용할 수 없어요. 사진을 다시 분석해 주세요.</p>
+          <Button @click="restart">다른 사진</Button>
         </template>
-        <p v-else-if="!cameraHelp">
-          카메라 권한이 없으면 브라우저 설정에서 허용하거나 갤러리에서 골라 주세요.
-        </p>
-        <p v-if="cameraHelp" role="alert">
-          브라우저 설정에서 카메라 권한을 허용하거나 갤러리에서 사진을 골라 주세요.
-        </p>
-        <div class="flex gap-2">
-          <Button class="flex-1" variant="secondary" @click="pick(camera)">{{
-            preview || rows ? '다시 촬영' : '사진 촬영'
-          }}</Button>
-          <Button class="flex-1" variant="secondary" @click="pick(gallery)">갤러리에서 선택</Button>
-        </div>
-      </template>
-    </div>
-    <Button v-if="phase !== 'pending'" class="shrink-0" variant="ghost" @click="emit('close')">{{
-      phase === 'result' ? '완료' : rows ? '검토 종료' : '취소'
-    }}</Button>
-  </Sheet>
+        <p v-else-if="busy" role="status">{{ busy }}</p>
+        <template v-else>
+          <p v-if="error" role="alert">{{ error }}</p>
+          <p v-if="!cameraHelp">
+            카메라 권한이 없으면 브라우저 설정에서 허용하거나 갤러리에서 골라 주세요.
+          </p>
+          <p v-if="cameraHelp" role="alert">
+            브라우저 설정에서 카메라 권한을 허용하거나 갤러리에서 사진을 골라 주세요.
+          </p>
+          <div class="flex gap-2">
+            <Button class="flex-1" variant="secondary" @click="pick(camera)">사진 촬영</Button>
+            <Button class="flex-1" variant="secondary" @click="pick(gallery)"
+              >갤러리에서 선택</Button
+            >
+          </div>
+        </template>
+      </div>
+      <Button v-if="phase !== 'pending'" class="shrink-0" variant="ghost" @click="emit('close')">{{
+        phase === 'result' ? '완료' : '취소'
+      }}</Button>
+    </Sheet>
+  </template>
 </template>
+
+<style scoped>
+.photo-frame {
+  /* 390×844에서는 350×414, 짧은 화면에서는 두 줄의 버튼을 위한 공간을 둔다. */
+  max-height: clamp(12rem, 100dvh - 25rem - env(safe-area-inset-bottom), 50dvh);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .scan {
+    animation: scan 1.7s ease-in-out infinite alternate;
+  }
+}
+@keyframes scan {
+  from {
+    top: 6%;
+  }
+  to {
+    top: 94%;
+  }
+}
+</style>
