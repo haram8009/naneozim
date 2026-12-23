@@ -4,6 +4,7 @@ import { createPinia } from 'pinia'
 import { createMemoryHistory } from 'vue-router'
 import { delay, http, HttpResponse } from 'msw'
 import type { components } from '@/api/schema'
+import { configureBeta, setBetaConsent, trackBeta } from '@/utils/betaEvents'
 import App from '@/App.vue'
 import { server } from '@/mocks/server'
 import { createAppRouter } from '@/router'
@@ -14,6 +15,8 @@ const PATH = '/trips/tokyoTrip_42/menu/account'
 let wrapper: VueWrapper | undefined
 let router: ReturnType<typeof createAppRouter>
 afterEach(() => {
+  setBetaConsent(false)
+  configureBeta('')
   wrapper?.unmount()
   window.sessionStorage.clear()
 })
@@ -50,6 +53,30 @@ function logoutResponds(respond: () => HttpResponse<ErrorResponse | null> | Resp
 const logoutRow = (w: VueWrapper) => w.findAll('button').find((b) => b.text() === '로그아웃')!
 
 describe('내 계정', () => {
+  it('분석 스위치를 켠 동안에만 허용한 요청 한 건을 보낸다', async () => {
+    const requests: string[] = []
+    server.use(
+      http.post('https://us.i.posthog.com/i/v0/e/', async ({ request }) => {
+        requests.push(await request.text())
+        return new HttpResponse(null, { status: 204 })
+      }),
+    )
+    configureBeta('phc_fixture')
+    const w = await open('/account')
+    const toggle = w.get('[role="switch"]')
+    expect(toggle.attributes('aria-checked')).toBe('false')
+    trackBeta({ name: 'invite_view' })
+    await toggle.trigger('click')
+    trackBeta({ name: 'match_chosen' })
+    await vi.waitFor(() => expect(requests).toHaveLength(1))
+    await toggle.trigger('click')
+    trackBeta({ name: 'feedback_saved' })
+    await flushPromises()
+    expect(requests).toHaveLength(1)
+    expect(JSON.parse(requests[0]!)).toMatchObject({ event: 'match_chosen' })
+    expect(sessionStorage.getItem('beta-session')).toBeNull()
+  })
+
   it.each([PATH, '/account'])("%s의 '회원 탈퇴'로 탈퇴 확인을 연다", async (path) => {
     const w = await open(path)
     await w

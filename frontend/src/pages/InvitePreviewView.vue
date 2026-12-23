@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { trackBeta } from '@/utils/betaEvents'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ApiError, api, call } from '@/api/client'
@@ -56,6 +57,7 @@ async function load(
       })
       return
     }
+    trackBeta({ name: 'invite_view' })
     preview.value = found
   } catch (error) {
     if (stale) return

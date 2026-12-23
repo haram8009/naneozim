@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { trackBeta } from '@/utils/betaEvents'
 import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api, ApiError, call } from '@/api/client'
@@ -49,6 +50,13 @@ const handleError = useTripErrorHandler()
 const toast = useToastStore()
 
 const settlement = computed(() => expenses.value?.settlement ?? null)
+watch(
+  settlement,
+  (value) => {
+    if (value) trackBeta({ name: 'settlement_view' }, tripId.value)
+  },
+  { immediate: true },
+)
 /** 내 차액. 정산 멤버에 내가 없으면(지출이 없는 방 등) 주고받을 돈이 없다. */
 const myBalanceWon = computed(
   () => settlement.value?.members.find((member) => member.memberId === me.value)?.balanceWon ?? 0,
@@ -123,6 +131,7 @@ async function add(fields: ExpenseFields) {
         body: fields,
       }),
     )
+    trackBeta({ name: 'expense_saved' }, key)
     await reload()
     await closeAdd()
   } catch (error) {

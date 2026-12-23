@@ -39,8 +39,8 @@ class OpenAiResponsesClient implements ResponsesClient, AutoCloseable {
 
   private static final Logger log = LoggerFactory.getLogger(OpenAiResponsesClient.class);
 
-  // 호출마다 거는 시간 제한(4초·6초·8초)이 넘으면 끊지만, 끊기지 않은 연결이 남지 않도록 가장 긴 제한으로 한 번 더 막는다
-  static final Duration MAX_WAIT = Duration.ofSeconds(8);
+  // 호출마다 거는 시간 제한(4~20초)이 넘으면 끊지만, 끊기지 않은 연결이 남지 않도록 가장 긴 제한으로 한 번 더 막는다
+  static final Duration MAX_WAIT = Duration.ofSeconds(20);
 
   private final OpenAiProperties properties;
   private final RestClient http;

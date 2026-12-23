@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { startItemTimer } from '@/utils/betaEvents'
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api, call } from '@/api/client'
@@ -22,6 +23,7 @@ type CreateItemRequest = components['schemas']['CreateItemRequest']
  * 무게와 위치를 비우면 서버가 채운다. 이름을 넣으면 예상 무게를 채워 '예상'을 붙이고, 예상 무게는 보내지 않는다. 준비 방법은 '이미 있어요'로 열고, '새로 사야 해요'일 때만 표시를 보낸다(S21).
  * 가져갈 사람은 '아직 미정'을 고른 채 열고, 그대로 추가하면 담당자 없이 만든다(log 12/11 '공용 짐 추가 · 처음 고른 담당자').
  */
+const recordAdded = startItemTimer()
 const route = useRoute()
 const router = useRouter()
 const handleError = useTripErrorHandler()
@@ -75,6 +77,7 @@ async function create() {
         body: body.value,
       }),
     )
+    recordAdded()
     await router.replace({ name: 'trip-home', params: { tripId: tripId.value } })
   } catch (error) {
     handleError(error)
