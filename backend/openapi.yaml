@@ -517,7 +517,7 @@ paths:
     get:
       tags: [Recommendation]
       operationId: getFavoriteCandidates
-      description: 한국 시간 종료 다음 날부터 지난 여행의 내 개인 짐을 조회한다. pending이고 후보가 없으면 SKIP으로 완료한다
+      description: 한국 시간 종료 다음 날부터 지난 여행의 내 개인 짐을 조회한다. pending이 참이고 후보가 없으면 클라이언트가 별도 요청으로 SKIP을 보내 완료한다
       parameters:
         - { in: query, name: manual, schema: { type: boolean, default: false }, description: 직접 저장은 출시 전 여행과 보류·제외 품목도 포함한다 }
       responses:

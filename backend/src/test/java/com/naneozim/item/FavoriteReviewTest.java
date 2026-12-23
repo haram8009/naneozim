@@ -71,6 +71,42 @@ class FavoriteReviewTest {
   }
 
   @Test
+  void 로그인하지_않으면_조회와_완료를_거절한다() throws Exception {
+    mvc.perform(get(url + "candidates")).andExpect(status().isUnauthorized());
+    mvc.perform(post(url + "review").with(csrf())).andExpect(status().isUnauthorized());
+  }
+
+  @Test
+  void 다른_계정의_짐과_완료는_보이지_않고_탈퇴와_폐쇄_후에는_접근하지_못한다() throws Exception {
+    var fixtures = new TripFixtures(db);
+    long kakao = 981000000L + trip;
+    long second = fixtures.member(trip, fixtures.user(kakao), "수빈", null);
+    Cookie other = Sessions.login(mvc, kakao);
+    db.update("update member set joined_at=now()-interval '4 days' where id=?", second);
+    long privateItem = add("비공개 짐");
+    Cookie first = session;
+    session = other;
+    list().andExpect(jsonPath("$.items").isEmpty());
+    submit("MANUAL", "{\"itemId\":" + privateItem + ",\"version\":0}")
+        .andExpect(status().isBadRequest());
+    submit("SKIP", "").andExpect(status().isNoContent());
+    fixtures.withdraw(second, Instant.now());
+    assertThat(
+            db.queryForObject(
+                "select favorite_reviewed from member where id=?", Boolean.class, second))
+        .isFalse();
+    mvc.perform(get(url + "candidates").cookie(other)).andExpect(status().isNotFound());
+    submit("SKIP", "").andExpect(status().isNotFound());
+    session = first;
+    list()
+        .andExpect(jsonPath("$.pending").value(true))
+        .andExpect(jsonPath("$.items[0].itemId").value(privateItem));
+    db.update("update trip set closed_at=now() where id=?", trip);
+    mvc.perform(get(url + "candidates").cookie(session)).andExpect(status().isNotFound());
+    submit("SKIP", "").andExpect(status().isNotFound());
+  }
+
+  @Test
   void 오늘과_모의_방은_제외하고_어제_끝난_실제_여행만_건너뛴다() throws Exception {
     end("REAL", today);
     list().andExpect(jsonPath("$.pending").value(false));
@@ -99,6 +135,45 @@ class FavoriteReviewTest {
                 "select count(*) from favorite_item where user_id=?", Integer.class, user))
         .isOne();
     list().andExpect(jsonPath("$.pending").value(false));
+  }
+
+  @Test
+  void 세_여행에서_등록한_짐과_체크한_짐을_먼저_보이고_제외한_짐은_직접_저장한다() throws Exception {
+    long originalTrip = trip, originalMember = member;
+    var fixtures = new TripFixtures(db);
+    for (int i = 0; i < 2; i++) {
+      trip = fixtures.trip();
+      member = fixtures.member(trip, user, "하람", null);
+      db.update("update trip set beta_cohort='REAL' where id=?", trip);
+      add("필통");
+    }
+    trip = originalTrip;
+    member = originalMember;
+    add("필통");
+    long latest = add("필 통");
+    long checked = add("힙색");
+    db.update("update item set checked=true where id=?", checked);
+    add("가방");
+    long excluded = add("우산");
+    db.update(
+        "insert into recommendation_exclusion(user_id,identity_key,name) values(?,'n:우산','우산')",
+        user);
+    list()
+        .andExpect(jsonPath("$.items.length()").value(3))
+        .andExpect(jsonPath("$.items[0].itemId").value(latest))
+        .andExpect(jsonPath("$.items[0].tripCount").value(3))
+        .andExpect(jsonPath("$.items[1].itemId").value(checked))
+        .andExpect(jsonPath("$.items[2].name").value("가방"));
+    String row = "{\"itemId\":" + excluded + ",\"version\":0}";
+    submit("SAVE", row).andExpect(status().isBadRequest());
+    submit("MANUAL", row).andExpect(status().isNoContent());
+    assertThat(
+            db.queryForObject(
+                "select count(*) from recommendation_exclusion where user_id=?",
+                Integer.class,
+                user))
+        .isZero();
+    list().andExpect(jsonPath("$.pending").value(true));
   }
 
   @Test
