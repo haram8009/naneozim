@@ -138,8 +138,19 @@ PYLOCK
 fi
 case "$*" in
   *"config --format json") HOME="$real_home" exec "$real" "$@" ;;
-  *" -p naneozim-staging -f docker-compose.staging.yml up -d "*) echo "$*" >> calls ;;
-  "ps -a "*naneozim-staging*) cat owner ;;
+  *" up -d "*)
+    # 검사 직후 설정을 교체해도 두 번의 up은 모두 검증한 값으로 실행해야 한다.
+    args=()
+    for arg in "$@"; do
+      [[ $arg != up ]] || break
+      args+=("$arg")
+    done
+    HOME="$real_home" "$real" "${args[@]}" config --format json |
+      python3 -c 'import json,sys; assert json.load(sys.stdin)["services"]["backend"]["environment"]["SHEETS_ID"] == "stage-fixture"' || exit 2
+    echo "$*" >> calls ;;
+  "ps -a "*naneozim-staging*)
+    [[ ! -e .env.staging ]] || sed -i 's/^SHEETS_ID=.*/SHEETS_ID=live-fixture/' .env.staging
+    cat owner ;;
   *" -p naneozim-staging -f - down") cat >/dev/null; echo "$*" >> calls ;;
   *) exit 2 ;;
 esac
@@ -152,7 +163,12 @@ MOCK
 chmod +x "$work/bin/"*
 export PATH="$work/bin:$PATH" HOME="$work"
 echo '{"status":"UP"}' > "$stage/health"
-run_stage() { python3 deploy/staging.py "$1" "$prod" "$stage"; }
+run_stage() {
+  if [[ $1 == up ]]; then
+    { cat "$work/valid"; echo 'SHEETS_ID=stage-fixture'; } > "$stage/.env.staging"
+  fi
+  python3 deploy/staging.py "$1" "$prod" "$stage"
+}
 echo "$prod" > "$stage/owner"
 if run_stage up; then echo 'accepted foreign owner' >&2; exit 1; fi
 [[ ! -e "$stage/calls" ]]

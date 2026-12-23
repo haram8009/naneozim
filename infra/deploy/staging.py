@@ -86,6 +86,17 @@ def render(directory, staging):
     return json.loads(compose(directory, staging, "config", "--format", "json", capture=True))
 
 
+def start_validated(directory, rendered):
+    # 웹후크 조회 후 파일을 다시 읽으면 검사하지 않은 전송 대상이 적용될 수 있다.
+    # 검증한 설정은 표준 입력으로만 넘기고, 이미 해석한 값의 재치환을 막는다.
+    manifest = json.dumps(rendered).replace("$", "$$").encode()
+    env = {"PATH": os.environ["PATH"], "HOME": os.environ["HOME"], "COMPOSE_DISABLE_ENV_FILE": "1"}
+    for args in (["--wait", "--wait-timeout", "180", "--pull", "always", "db", "backend", "frontend"],
+                 ["--no-deps", "--force-recreate", "nginx"]):
+        subprocess.run(["docker", "compose", "-p", PROJECT, "-f", "-", "up", "-d", *args],
+                       input=manifest, cwd=directory, env=env, check=True)
+
+
 def validate(prod, stage, directory):
     live = prod["services"]
     test = stage["services"]
@@ -221,9 +232,7 @@ def launch(action, prod, stage):
     print("Staging isolation verified.", flush=True)
     if action == "up":
         check_ownership(stage)
-        compose(stage, True, "up", "-d", "--wait", "--wait-timeout", "180", "--pull", "always",
-                "db", "backend", "frontend")
-        compose(stage, True, "up", "-d", "--no-deps", "--force-recreate", "nginx")
+        start_validated(stage, rendered)
         health = subprocess.check_output([
             "curl", "-q", "--noproxy", "*", "--fail", "--silent", "--retry", "5",
             # nginx가 막 뜬 때는 거절이 아니라 연결이 끊긴다(curl 52·56)
