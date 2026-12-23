@@ -201,11 +201,18 @@ export function useItemFormCarriage(
     if (chosen.value) return 'chosen'
     return unmatchedName.value === form.value.name.trim() ? 'unmatched' : null
   })
+  /** 판정한 품목 이름과 고른 위치의 판정. 반입 규정 상세가 쓴다. 위치를 고르지 않았거나 항공편 없음이면 null. */
+  const checked = computed(() => {
+    const { location } = form.value
+    const carriage = preview.value?.carriage
+    if (!location || !carriage) return null
+    const name = chosen.value?.name ?? form.value.name.trim()
+    return { name, location, verdict: carriage[location] }
+  })
   /** 고른 위치의 반입 안내. 위치를 고르지 않았거나 항공편 없음이면 null. */
   const notice = computed(() => {
     const { location } = form.value
-    const carriage = preview.value?.carriage
-    const verdict = location && carriage ? carriage[location] : null
+    const verdict = checked.value?.verdict ?? null
     // 고른 품목이 금지면 위치 아래 빨간 한 줄, 조건부 허용은 노란 상자 그대로(log 12/22).
     // 이름 확인이 보이면 같은 뜻의 회색 줄은 뺀다.
     if (location && chosen.value && verdict?.result === 'FORBIDDEN')
@@ -217,6 +224,7 @@ export function useItemFormCarriage(
     estimatedG,
     estimated,
     notice,
+    checked,
     chosen,
     nameCheck,
     choose,

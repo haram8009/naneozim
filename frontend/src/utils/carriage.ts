@@ -185,9 +185,9 @@ export function confirmWarningRows(response: Schemas['MyItemsResponse']): Confir
   })
 }
 
-/** 짐 추가·수정에서 고른 위치의 반입 안내. `rule`은 노란 상자와 기준일·출처 줄, `unknown`은 회색 한 줄. */
+/** 짐 추가·수정에서 고른 위치의 반입 안내. `rule`은 노란 상자와 기준일 줄, `unknown`은 회색 한 줄. */
 export type CarriageNotice =
-  | { kind: 'rule'; note: string; effectiveDate: string | null; sourceUrl: string | null }
+  | { kind: 'rule'; note: string; effectiveDate: string | null }
   | { kind: 'unknown' }
   /** 이름 확인으로 고른 품목이 이 위치에 금지일 때 위치 칸 바로 아래 빨간 한 줄(log 12/22, Figma 1314:8051) */
   | { kind: 'blocked'; text: string }
@@ -198,8 +198,8 @@ export type CarriageNotice =
  */
 export function carriageNotice(verdict: Schemas['CarriageVerdict'] | null): CarriageNotice | null {
   if (!verdict || verdict.result === 'ALLOWED' || verdict.result === 'NOT_REQUIRED') return null
-  const { note, effectiveDate, sourceUrl } = verdict
-  if (note) return { kind: 'rule', note, effectiveDate, sourceUrl }
+  const { note, effectiveDate } = verdict
+  if (note) return { kind: 'rule', note, effectiveDate }
   return verdict.result === 'NEEDS_REVIEW' ? { kind: 'unknown' } : null
 }
 

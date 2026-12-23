@@ -333,13 +333,12 @@ describe('carriageNotice', () => {
     reasons: [],
   })
 
-  it('규칙 문구가 있는 금지·조건부 허용·확인 필요는 상자로 문구와 기준일·출처를 준다', () => {
+  it('규칙 문구가 있는 금지·조건부 허용·확인 필요는 상자로 문구와 기준일을 준다', () => {
     for (const result of ['FORBIDDEN', 'LIMITED', 'NEEDS_REVIEW'] as const) {
       expect(carriageNotice(rule(result, '위탁 수하물에 넣을 수 없어요'))).toEqual({
         kind: 'rule',
         note: '위탁 수하물에 넣을 수 없어요',
         effectiveDate: '2026-12-12',
-        sourceUrl: 'https://example.com/rule',
       })
     }
   })
