@@ -24,6 +24,18 @@ OCI 서버(Ampere A1, arm64, Ubuntu) 한 대에 Docker Compose로 Nginx · Sprin
 
 운영 `.env`의 `PUBLIC_ORIGIN`은 `https://naneozim.duckdns.org`이고, 카카오 앱의 REST API 키에 `https://naneozim.duckdns.org/api/auth/kakao/callback`을 등록한다. 주소를 바꿀 때는 DNS와 인증서, 두 설정을 함께 확인한다. 빠른 터널은 테스트용으로 쓸 수 있다. 운영 전환에서 홈과 API HTTP 200, Actuator `UP`, 카카오 로그인 후 기존 여행방 복귀를 확인했다. [도메인 작업 #58](https://github.com/haram8009/naneozim/issues/58)
 
+### 전용 도메인으로 옮길 때 (#347)
+
+도메인 소유권과 비용을 확인하고 구매 승인을 받은 뒤 진행한다. 아래는 전환 절차이며 아직 새 운영 주소로 전환하지 않았다.
+
+1. **검증 환경에서 예행한다.** [베타 검증 서버](#베타-검증-서버-격리-333)의 전용 DB와 카카오 앱에서 합성 계정으로 방 A와 B를 만든다. A의 초대 링크를 보관하고 B를 마지막으로 연다. 주소를 바꿀 때는 같은 환경의 DB와 카카오 앱을 유지한다. 검증과 운영 사이에 초대·계정·세션을 옮기지 않는다.
+2. **이전 주소를 유지한다.** 기존 DNS, Caddy 설정, `PUBLIC_ORIGIN`, 카카오 사이트 도메인과 콜백 등록 상태를 복구용으로 기록한다. 새 DNS와 HTTPS 인증서를 확인하고 같은 카카오 앱에 새 사이트 도메인과 `<새 주소>/api/auth/kakao/callback`을 등록한다. 이전 주소와 인증서, 콜백은 복귀 확인까지 유지한다.
+3. **새 주소를 적용한다.** 해당 환경의 `PUBLIC_ORIGIN`을 새 HTTPS 주소로 바꾸고 해당 환경의 배포 절차로 반영한다. [Compose](docker-compose.yml)는 이 값으로 `KAKAO_REDIRECT_URI`도 만든다. 이전 호스트의 `/invites/{token}`은 목적지를 새 호스트로 고정해 같은 경로로만 보낸다. 로그인 콜백이나 쿠키를 전달하지 않는다.
+4. **초대 복귀를 확인한다.** 새 브라우저 프로필에서 새 주소의 `/api/me`가 401인지 확인한다. 이전 A 초대를 열고 새 주소에서 재인증한다. 마지막으로 연 B 대신 A로 돌아오고 새로 공유한 링크는 호스트만 바뀌었는지 확인한다. 비멤버에게는 참여 전 방 ID가 보이지 않아야 한다. 카카오톡·일반 브라우저·독립 실행별로 시각, 환경, 성공 여부만 남긴다.
+5. **실패하면 복구한다.** HTTPS, 헬스, 로그인, 초대 복귀 중 하나라도 실패하면 전환을 중단한다. 이전 호스트에서 새 주소로 보내는 규칙을 해제하고 기존 DNS·Caddy·카카오 등록과 `PUBLIC_ORIGIN`을 복원해 다시 배포한다. 이전 주소에서 홈 200, `/api/actuator/health`의 UP, 재인증과 A 복귀를 재확인한다. 이미지 복구만으로 DNS와 카카오 콘솔 설정은 돌아오지 않는다.
+
+**12/23 로컬 검증 기록** — 합성 주소 두 개로 `docker compose config`를 실행해 공개 주소별 카카오 콜백을 대조했다. [InviteDomainChangeTest](../backend/src/test/java/com/naneozim/auth/infra/InviteDomainChangeTest.java)에서 이전 초대 경로가 새 호스트에 도착한 시점부터 가짜 카카오로 재인증해 A의 공개 ID를 확인했다. 비멤버에게는 ID가 보이지 않았고 이전 호스트의 절대 URL을 복귀지로 주면 `/`로 돌아왔다. 실제 이전 호스트의 경로 전달, HTTPS와 카카오 콘솔, 기기별 복귀는 전환 때 확인해야 한다.
+
 ## 서버 처음 준비 (사람이 할 일)
 
 1. **폴더와 `.env`:** 배포 사용자의 홈에 `naneozim/`을 만들고, [`.env.example`](.env.example)을 `naneozim/.env`로 복사해 값을 채운다. 비밀번호는 새로 만든다. 호스트 설정(`BACKUP_OCI_*`, 선택 `SSH_*`)도 같은 파일에 넣는다. 호스트 설정과 백업이 이 경로를 쓰므로 Compose 폴더도 `naneozim`으로 둔다(GitHub 변수 `DEPLOY_DIR`를 바꾸지 않는다).
