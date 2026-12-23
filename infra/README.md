@@ -319,11 +319,12 @@ frontend가 떠 있지 않으면 `/`는 502다. `/api`는 그대로 동작한다
 
 ### 3개월 두는 접속 기록
 
-통신비밀보호법 제15조의2와 시행령 제41조 제2항 제2호는 인터넷 로그·접속지 기록을 3개월 이상 보관하게 한다. 나너짐에 적용되는지 확실하지 않아 적용된다고 보고 맞춘다([결정 기록](../docs/decisions/log.md#2026-12-23)). 앞단 Nginx가 접속 시각과 IP만 `access-log` 볼륨의 `access.log`에 따로 적는다. 요청 주소, 브라우저, 계정 번호는 적지 않는다.
+통신비밀보호법 제15조의2와 시행령 제41조 제2항 제2호는 인터넷 로그·접속지 기록을 3개월 이상 보관하게 한다. 나너짐에 적용되는지 확실하지 않아 적용된다고 보고 맞춘다([결정 기록](../docs/decisions/log.md#2026-12-23)). 앞단 Nginx가 접속 시각과 IP만 `access-log` 볼륨의 `access.log`에 따로 적는다. 요청 주소, 브라우저, 계정 번호는 적지 않는다. 전달받은 IP에 다른 글자가 섞였으면 연결한 상대의 IP만 적는다.
 
-- **보관:** 컨테이너를 다시 만들어도 남는다. 로그 정리 타이머가 92일(가장 긴 석 달)이 지난 줄을 매일 지운다. 운영 DB 백업에는 들어가지 않아 서버 디스크를 잃으면 함께 없어진다.
+- **보관:** 컨테이너를 다시 만들어도 남는다. 로그 정리 타이머가 매일 `access-<UTC 시각>.log`로 나누고, 나눈 지 92일(가장 긴 석 달)이 지난 파일을 지운다. 운영 DB 백업에는 들어가지 않아 서버 디스크를 잃으면 함께 없어진다.
 - **볼 수 있는 사람:** 서버 관리자. 법에 따른 요청에 답할 때만 보고, 장애 조사에는 30일 로그를 쓴다.
 - **크기:** 용량 상한이 없다. 한 줄이 약 60바이트다. 요청이 몰리면 디스크 여유 감시가 알린다. `docker compose down -v`는 DB와 함께 이 기록도 지우므로 쓰지 않는다.
+- **적용:** 적는 것은 배포가 시작한다. 나누고 지우는 것은 서버에서 `git pull` 뒤 `sudo infra/host/bootstrap.sh`를 한 번 실행해야 시작한다.
 
 ```bash
 sudo ls -lh "$(docker volume inspect -f '{{.Mountpoint}}' naneozim_access-log)"
@@ -339,7 +340,7 @@ docker compose exec nginx tail -n 1 /var/log/naneozim/access.log   # 시각과 I
 | 외부 저장소 | OCI Object Storage 도쿄(`ap-tokyo-1`)의 비공개 버킷. 네임스페이스와 버킷 이름은 서버 `.env`의 `BACKUP_OCI_NAMESPACE`, `BACKUP_OCI_BUCKET` |
 | 파일 | `naneozim/postgres/naneozim-<UTC 시각>.dump`, PostgreSQL 커스텀 덤프 |
 | 일정 | `naneozim-postgres-backup.timer`, 매일 03:15 UTC(12:15 KST), 중단으로 놓친 실행은 서버 복귀 후 실행 |
-| 보관 | `expire-postgres-after-3-days`가 백업 prefix의 객체를 만료시킨다. OCI는 [만든 시각을 UTC 날짜로 올림해 세고 규칙을 하루에 한 번 돌린다](https://docs.oracle.com/en-us/iaas/Content/Object/Tasks/usinglifecyclepolicies.htm). 그래서 3일로 두면 늦어도 5일 안에 지워진다(#501) |
+| 보관 | `expire-postgres-after-3-days`가 백업 prefix의 객체를 만료시킨다. OCI는 [만든 시각을 UTC 날짜로 올림해 세고 규칙을 하루에 한 번 돌린다](https://docs.oracle.com/en-us/iaas/Content/Object/Tasks/usinglifecyclepolicies.htm). 그래서 3일로 두면 규칙이 제때 돌 때 늦어도 5일 안에 지워진다(#501). 바꾼 값은 Resource Manager 스택에 적용해야 쓰인다 |
 | 업로드 권한 | 운영 인스턴스 한 대로 제한한 `naneozim-backup-instance` Dynamic Group과 `naneozim-postgres-backup` IAM 정책의 `OBJECT_CREATE` 권한 |
 | 실행 파일 | [`host/backup/`](host/backup/)과 [`host/systemd/`](host/systemd/). `bootstrap.sh`가 `~/.local/lib/naneozim-backup/`과 `/etc/systemd/system/`에 둔다 |
 

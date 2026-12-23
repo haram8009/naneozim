@@ -34,6 +34,8 @@ case "$1" in
         && echo ours-access; exit 0 ;;
       inspect) [[ "${*: -1}" == ours-access ]] || exit 9; echo "$ACCESS" ;;
     esac ;;
+  # Nginx는 USR1을 받으면 로그 파일을 새로 연다
+  kill) [[ "$*" == 'kill --signal=USR1 ours' ]] || exit 9; echo reopened >> "$ACCESS/access.log" ;;
 esac
 MOCK
 chmod +x "$work/bin/docker"
@@ -41,14 +43,16 @@ chmod +x "$work/bin/docker"
 exec 7>>"$log"
 mkdir "$work/access"
 access="$work/access/access.log"
-visit() { printf '%s %s, 172.18.0.1\n' "$(day "$1" | cut -c1-19)+00:00" "$2"; }
-{ visit 200 203.0.113.1; visit 92.5 203.0.113.2; visit 91.5 203.0.113.3; visit 40 203.0.113.4; } > "$access"
-exec 8>>"$access"
+cut_on() { echo "$work/access/access-$(day "$1" | cut -c1-19 | tr -d :-).log"; }
+echo today > "$access"
+expired=$(cut_on 92.5); kept=$(cut_on 91.5)
+echo expired > "$expired"; echo kept > "$kept"; echo other > "$work/access/notes.txt"
 prune() { PATH="$work/bin:$PATH" LOG="$log" ACCESS="$work/access" python3 infra/host/log-retention/prune.py; }
 prune
 line after 0 >&7
-visit 0 203.0.113.5 >&8
-[[ $(cut -d' ' -f2 "$access" | tr -d '\n') == '203.0.113.3,203.0.113.4,203.0.113.5,' ]] || fail "access record: $(cat "$access")"
+[[ ! -e "$expired" && -e "$kept" && -e "$work/access/notes.txt" ]] || fail 'access records: wrong files deleted'
+[[ $(cat "$access") == reopened ]] || fail 'access record was not rotated'
+[[ $(cat "$work/access/"access-*.log | sort | xargs) == 'kept today' ]] || fail 'access record lost'
 logs() { python3 -c 'import json,sys; print(" ".join(json.loads(l)["log"].strip() for l in open(sys.argv[1])))' "$1"; }
 [[ $(logs "$log") == 'kept now after' ]] || fail "active log: $(logs "$log")"
 [[ $(logs "$log.1") == 'rotated-kept' ]] || fail "rotated log: $(logs "$log.1")"
@@ -86,9 +90,16 @@ for target in edge front caddy; do
 done
 # 3개월 두는 기록에는 시각과 IP만 있다. 주소, 상태, 브라우저, Referer는 없다
 curl -s -m 3 -o /dev/null -A 'agent-to-omit' -H 'X-Forwarded-For: 203.0.113.9' "http://$(docker port "$name-edge" 80 | head -1)/trips/omit"
+# 위조한 값에 IP가 아닌 글자가 있으면 연결한 상대의 IP만 적는다
+curl -s -m 3 -o /dev/null -H 'X-Forwarded-For: name-to-omit 010-1234' "http://$(docker port "$name-edge" 80 | head -1)/"
 docker exec "$name-edge" cat /var/log/naneozim/access.log > "$work/access.log"
 grep -qE '^[0-9-]{10}T[0-9:]{8}\+00:00 203\.0\.113\.9, [0-9.]+$' "$work/access.log" || fail "access record format: $(tail -1 "$work/access.log")"
 if grep -vqE '^[0-9-]{10}T[0-9:]{8}\+00:00 [0-9a-f.:, ]+$' "$work/access.log"; then fail 'access record has more than time and IP'; fi
+# 파일을 옮기고 USR1을 보내면 새 파일에 이어 적는다
+docker exec "$name-edge" mv /var/log/naneozim/access.log /var/log/naneozim/moved.log
+docker kill --signal=USR1 "$name-edge" >/dev/null; sleep 1
+curl -s -m 3 -o /dev/null "http://$(docker port "$name-edge" 80 | head -1)/"
+[[ $(docker exec "$name-edge" sh -c 'wc -l < /var/log/naneozim/access.log') -eq 1 ]] || fail 'nginx did not reopen the access record'
 # 장애를 찾을 정보는 남는다
 grep -q 'GET /api/invites/\*\*\*/join" 502' "$work/edge.log" || fail 'access log lost the path or status'
 grep -q 'GET /api/auth/kakao/callback" 502' "$work/edge.log" || fail 'callback path missing'
