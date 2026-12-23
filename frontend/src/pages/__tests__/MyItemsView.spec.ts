@@ -1214,43 +1214,50 @@ function photoUnavailable(reason: PhotoReason) {
   )
 }
 
-describe('사진 확인 하루 한도', () => {
-  const limitTitle = '오늘 사진 확인 10회를 모두 사용했어요'
-
-  it('횟수를 다 쓰면 다시 쓸 수 있는 때를 알리고 [닫기]로 내 짐에 돌아간다', async () => {
-    photoUnavailable('DAILY_LIMIT')
-    const { wrapper: w } = await analyzePhoto()
-    await vi.waitFor(() => expect(w.text()).toContain(limitTitle))
+describe.each([
+  ['DAILY_LIMIT', '오늘 사진 10장을 모두 확인했어요', '한국 시간 자정부터 다시 쓸 수 있어요.'],
+  ['BUDGET', '지금은 사진 확인을 쓸 수 없어요', '직접 체크하거나 나중에 다시 시도해 주세요.'],
+  ['DISABLED', '지금은 사진 확인을 쓸 수 없어요', '직접 체크하거나 나중에 다시 시도해 주세요.'],
+] as const)('사진 확인을 쓸 수 없을 때 (%s)', (reason, title, description) => {
+  it.each(['닫기', '직접 체크하기'])('이유를 알리고 [%s]로 내 짐에 돌아간다', async (label) => {
+    photoUnavailable(reason)
+    const { wrapper: w, router } = await analyzePhoto()
+    await vi.waitFor(() => expect(w.text()).toContain(title))
     expect(w.findAll('[role="dialog"]')).toHaveLength(1)
-    expect(w.text()).toContain('한국 시간 자정부터 다시 쓸 수 있어요.')
-    expect(w.text()).not.toContain('잠시 후 다시 시도')
-    expect(document.activeElement?.textContent?.trim()).toBe('직접 입력하기')
-    await button(w, '닫기').trigger('click')
+    expect(w.text()).toContain(description)
+    expect(w.findAll('button').map((b) => b.text())).not.toContain('다시 시도')
+    expect(document.activeElement?.textContent?.trim()).toBe('직접 체크하기')
+    await button(w, label).trigger('click')
     await flushPromises()
     expect(w.find('[role="dialog"]').exists()).toBe(false)
+    expect(router.currentRoute.value.name).toBe('my-items')
     expect(document.activeElement).toBe(w.get('[aria-label="사진으로 확인"]').element)
-  })
-
-  it('[직접 입력하기]는 짐 추가로 간다', async () => {
-    photoUnavailable('DAILY_LIMIT')
-    const { wrapper: w, router } = await analyzePhoto()
-    await vi.waitFor(() => expect(w.text()).toContain(limitTitle))
-    await button(w, '직접 입력하기').trigger('click')
-    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('my-item-create'))
-    expect(router.currentRoute.value.params.tripId).toBe('tokyoTrip_42')
   })
 })
 
-it.each(['BUDGET', 'DISABLED'] as const)(
-  '사진 확인이 멈춰 있으면 다시 시도 대신 직접 추가를 안내한다 (%s)',
-  async (reason) => {
-    photoUnavailable(reason)
-    const { wrapper: w } = await analyzePhoto()
-    await vi.waitFor(() => expect(w.text()).toContain('지금은 사진 확인을 쓸 수 없어요.'))
-    expect(w.text()).toContain('내 짐에서 직접 추가해 주세요.')
-    expect(w.findAll('button').map((b) => b.text())).not.toContain('다시 시도')
-  },
-)
+it('그사이 서버가 사진 확인을 꺼 두었으면 사진을 보내지 않고 알린다', async () => {
+  let sent = 0
+  server.use(
+    http.post('*/api/trips/:tripId/items/recognize', () => {
+      sent++
+      return HttpResponse.error()
+    }),
+  )
+  const { wrapper: w } = await analyzePhoto(() => {
+    server.use(
+      http.get('*/api/me/ai-preferences', () =>
+        HttpResponse.json({
+          textEnabled: null,
+          photoAcknowledged: true,
+          noticeVersion: { text: 1, photo: 1 },
+          available: { text: true, photo: false },
+        } satisfies components['schemas']['AiPreferencesResponse']),
+      ),
+    )
+  })
+  await vi.waitFor(() => expect(w.text()).toContain('지금은 사진 확인을 쓸 수 없어요'))
+  expect(sent).toBe(0)
+})
 
 it('그사이 다른 기기에서 거절했으면 사진 보내기를 다시 묻는다', async () => {
   let declined = false

@@ -496,7 +496,6 @@ const sections = computed<
     :ai="ai"
     @applied="reload"
     @close="closePhoto"
-    @direct="router.push({ name: 'my-item-create', params: { tripId } })"
   />
   <ConfirmIssuesSheet
     v-if="reviewing && myItems"
