@@ -270,20 +270,22 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 
 ### 자주 챙기는 짐 (S28)
 
-화면은 #452다. 처음 짐 고르기에 저장한 짐을 더하는 계약은 [위](#처음-짐-고르기-ait-1218-이후)에 있다. 저장 목록에 추가 조건을 저장하는 것은 #617이다.
+화면은 #452다. 처음 짐 고르기에 저장한 짐을 더하는 계약은 [위](#처음-짐-고르기-ait-1218-이후)에 있다.
 
 | 메서드·경로 | 누가 | 요청 → 응답 | 오류 | 동시성 | 근거 |
 |---|---|---|---|---|---|
 | `GET /me/favorite-items` | 로그인(여행 참여와 관계없음) | → `{ items: FavoriteItem[] }`. 최근에 저장한 것부터 | 401 | | S28, F-02-08 |
-| `POST /me/favorite-items` | 로그인 | `{ rows: [{ clientRowId, name, quantity?, weightG?, location?, catalogItemId? }] }`(1~50건) → 200 `{ rows: [{ clientRowId, result, item }] }`. 보낸 순서대로 `CREATED`나 `ALREADY_SAVED` | 400 `INVALID_INPUT`(한 행이라도 틀리면 모두 저장하지 않음, `clientRowId` 겹침), 401, 403 | 계정 행을 잠그고 `(user_id, identity_key)` UNIQUE. 두 기기에서 동시에 저장해도 한 행만 남고 늦은 쪽은 `ALREADY_SAVED` | AC-2-11, EX-2-02, EX-2-09 |
-| `PATCH /me/favorite-items/{id}` | 본인 | `{ version, name?, quantity?, weightG?, location?, catalogItemId? }` → 200 `FavoriteItem`. `location`은 `null`이면 비운다 | 404 `ITEM_NOT_FOUND`, 409 `ITEM_VERSION_CONFLICT`(+`latest`), 400 `INVALID_INPUT`, 401, 403 | `favorite_item.version`. 바뀐 값이 없으면 200이고 그대로다 | AC-2-11 |
+| `POST /me/favorite-items` | 로그인 | `{ rows: [{ clientRowId, name, quantity?, weightG?, location?, catalogItemId?, conditions? }] }`(1~50건) → 200 `{ rows: [{ clientRowId, result, item }] }`. 보낸 순서대로 `CREATED`나 `ALREADY_SAVED` | 400 `INVALID_INPUT`(한 행이라도 틀리면 모두 저장하지 않음, `clientRowId` 겹침), 401, 403 | 계정 행을 잠그고 `(user_id, identity_key)` UNIQUE. 두 기기에서 동시에 저장해도 한 행만 남고 늦은 쪽은 `ALREADY_SAVED` | AC-2-11, EX-2-02, EX-2-09 |
+| `PATCH /me/favorite-items/{id}` | 본인 | `{ version, name?, quantity?, weightG?, location?, catalogItemId?, conditions? }` → 200 `FavoriteItem`. `location`은 `null`이면 비운다 | 404 `ITEM_NOT_FOUND`, 409 `ITEM_VERSION_CONFLICT`(+`latest`), 400 `INVALID_INPUT`, 401, 403 | `favorite_item.version`. 바뀐 값이 없으면 200이고 그대로다 | AC-2-11 |
 | `DELETE /me/favorite-items/{id}` | 본인 | → 204. 추천 제외 목록에 넣는다. 여행방의 짐은 그대로다 | 404 `ITEM_NOT_FOUND`, 401, 403 | 계정 행을 잠그고 지우기와 제외를 함께 한다 | AC-2-11, AC-2-12, F-02-08 |
 | `GET /me/recommendation-exclusions` | 로그인 | → `{ items: [{ id, name }] }`. 최근에 뺀 것부터. `name`은 뺄 때의 이름 | 401 | | AC-2-13 |
 | `DELETE /me/recommendation-exclusions/{id}` | 본인 | → 204. `id`는 추천 제외의 ID다(짐이나 품목의 ID가 아니다) | 404 `ITEM_NOT_FOUND`, 401, 403 | 계정 행을 잠근다. 이미 푼 것은 404 | AC-2-13 |
 | `POST /trips/{t}/items/batch` | 멤버 | 필수 헤더 `Idempotency-Key`(UUID) + `{ rows: [{ clientRowId, favoriteId, quantity?, location?, conditions? }] }`(1~50건) → 200 `{ rows: [{ clientRowId, result, itemId, code, findings }] }`. 저장한 값에 고친 값을 얹어 내 개인 짐(비공개·체크 안 됨)으로 만든다 | 400 `INVALID_INPUT`(`clientRowId` 겹침, 키 없음), 401, 403, 404 `TRIP_NOT_FOUND`, 409 `IDEMPOTENCY_KEY_REUSED`(만든 행을 다른 내용으로 다시 보냄, 아무것도 만들지 않음) | 계정 → 여행방 → 멤버 순서로 잠근다. 같은 키·같은 행은 한 번만 만든다. 기다리는 동안 나갔으면 404 | F-02-07, AC-2-09·10·12, EX-2-06·07·08 |
 
 - **여행에 다시 추가:** `result`는 `CREATED`, `REJECTED`(`code`가 `ITEM_NOT_FOUND`면 저장 목록에 없음, `CARRIAGE_PROHIBITED`면 어디에도 실을 수 없음), `FAILED`(저장하지 못함)다. 위치가 맞지 않거나 수량을 넘거나 조건을 모르는 짐은 짐 추가처럼 만들고 `findings`로 알린다. 하나라도 만들면 내 확정을 푼다. 이미 등록한 짐이어도 따로 만들며 수량 제한은 모두 합쳐 본다. 만들지 못한 행은 같은 키로 고쳐 다시 보낼 수 있다. 등록 경로는 `FAVORITE`라 반복 추천의 여행 수에 넣지 않는다.
-- **`FavoriteItem`:** `{ id, name, quantity, weightG, weightEstimated, location, catalogItem, version }`. 체크와 반입 판정은 담지 않는다.
+- **`FavoriteItem`:** `{ id, name, quantity, weightG, weightEstimated, location, catalogItem, conditions, version }`. 체크와 반입 판정은 담지 않는다.
+- **추가 조건 저장:** 반복 추천과 지난 여행에서 저장하면 선택한 짐의 추가 조건도 복사한다. 수정에서 `conditions`를 보내면 통째로 바꾸고 `{}`면 비운다. 보내지 않거나 `null`이면 그대로 두되 다른 품목이 되면 비운다.
+- **추가 조건 확인:** 처음 짐 고르기와 `items/batch`는 저장한 조건을 자동으로 복사하지 않는다. 화면은 `favoriteId`로 `GET /me/favorite-items`의 `id`를 찾아 저장한 조건을 보여 준다. 본인이 확인한 값을 `favorites[].conditions` 또는 `rows[].conditions`로 보내면 이 여행의 노선과 규칙으로 다시 검사한다.
 - **같은 짐:** 품목이 같으면 이름이 달라도 같은 짐이다. 품목이 없으면 정규화한 이름으로 본다. 이미 있으면 저장된 값을 바꾸지 않으므로 같은 요청을 다시 보내도 된다.
 - **남의 목록:** 남의 ID는 다른 오류보다 먼저 없는 ID와 같은 404다.
 - **추천 제외:** 반복 추천과 여행 종료 추천에만 쓴다. 처음 짐 고르기의 여행지 추천과 기본 짐 후보에서는 빼지 않는다. '다시 추천하지 않기'를 고르거나 저장 목록에서 지우면 들어간다. 해제하거나 `POST /me/favorite-items`로 다시 저장하면(`ALREADY_SAVED`여도) 풀린다. `PATCH`로 이름이나 품목을 바꿔 제외된 짐과 같은 짐이 되어도 풀린다. 해제만 하면 저장 목록에는 들어가지 않고, 등록한 여행 수가 기준 이상이면 다시 추천한다. 반복 추천을 이미 보인 여행에서는 다시 보이지 않는다.

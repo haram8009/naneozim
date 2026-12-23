@@ -1,6 +1,7 @@
 package com.naneozim.favorite.api;
 
 import com.naneozim.favorite.application.NewFavorite;
+import com.naneozim.item.api.ItemConditions;
 import com.naneozim.item.domain.ItemLocation;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
@@ -19,10 +20,12 @@ record AddFavoriteItemsRequest(
       @Min(1) Integer quantity,
       @Min(0) Integer weightG,
       ItemLocation location,
-      Long catalogItemId) {
+      Long catalogItemId,
+      @Valid ItemConditions conditions) {
 
     NewFavorite toNewFavorite() {
-      return new NewFavorite(name, quantity, weightG, location, catalogItemId);
+      return new NewFavorite(
+          name, quantity, weightG, location, catalogItemId, ItemConditions.values(conditions));
     }
   }
 }

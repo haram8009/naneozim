@@ -1468,6 +1468,10 @@ components:
           nullable: true
           description: 이름과 맞춘 품목이나 고른 품목. 없으면 null
           allOf: [ { $ref: '#/components/schemas/CatalogCandidate' } ]
+        conditions:
+          nullable: true
+          description: 저장한 추가 조건(S25). 아는 조건이 없으면 null. 여행에 넣기 전에 본인에게 보여 주고, 확인한 값을 `FavoriteCopyRow.conditions`로 보낸다. 서버는 늘 보낸다
+          allOf: [ { $ref: '#/components/schemas/ItemConditions' } ]
         version: { type: integer, format: int64 }
     FavoriteItemsResponse:
       type: object
@@ -1489,6 +1493,10 @@ components:
         weightG: { type: integer, format: int32, minimum: 0, description: 1개당 무게. 없으면 품목의 예상 무게 }
         location: { $ref: '#/components/schemas/ItemLocation' }
         catalogItemId: { type: integer, format: int64, description: 고른 품목. 보내면 이름으로 찾지 않고 이 품목으로 정한다. 품목 사전에 없는 ID면 400 }
+        conditions:
+          nullable: true
+          description: 추가 조건(S25). null이면 보내지 않은 것과 같다
+          allOf: [ { $ref: '#/components/schemas/ItemConditions' } ]
     AddFavoriteItemsResponse:
       type: object
       required: [rows]
@@ -1509,7 +1517,7 @@ components:
         rows: { type: array, minItems: 1, maxItems: 50, items: { $ref: '#/components/schemas/FavoriteCopyRow' } }
     FavoriteCopyRow:
       type: object
-      description: 여행에 넣을 자주 챙기는 짐 한 줄. 보내지 않은 값은 저장된 값을 복사한다. 이름·품목·무게는 늘 저장된 값이다
+      description: 여행에 넣을 자주 챙기는 짐 한 줄. 보내지 않은 값은 저장된 값을 복사한다(`conditions`는 빼고). 이름·품목·무게는 늘 저장된 값이다
       required: [clientRowId, favoriteId]
       properties:
         clientRowId: { type: string, minLength: 1, maxLength: 40, description: 결과를 맞춰 볼 행 ID. 한 요청 안에서 겹치면 400 }
@@ -1521,7 +1529,7 @@ components:
           allOf: [ { $ref: '#/components/schemas/ItemLocation' } ]
         conditions:
           nullable: true
-          description: 추가 조건(S25). null이면 보내지 않은 것과 같다
+          description: 본인이 확인한 추가 조건(S25). 저장한 조건은 자동으로 복사하지 않으므로, 쓰려면 `FavoriteItemResponse.conditions`를 확인받아 보낸다. 보내지 않거나 null이면 조건을 모르는 짐으로 만든다
           allOf: [ { $ref: '#/components/schemas/ItemConditions' } ]
     FavoriteCopiesResponse:
       type: object
@@ -1559,6 +1567,10 @@ components:
           description: 보내지 않으면 그대로, null이면 기본 위치를 비운다
           allOf: [ { $ref: '#/components/schemas/ItemLocation' } ]
         catalogItemId: { type: integer, format: int64, description: 고른 품목. 보내지 않으면 name을 바꿀 때만 이름으로 다시 찾는다. 품목 사전에 없는 ID면 400 }
+        conditions:
+          nullable: true
+          description: 추가 조건(S25). 보내면 통째로 바꾸고, 빈 객체면 비운다. 보내지 않거나 null이면 그대로 두되, 이름이나 품목이 바뀌어 다른 품목이 되면 비운다
+          allOf: [ { $ref: '#/components/schemas/ItemConditions' } ]
     FavoriteItemConflictResponse:
       description: 자주 챙기는 짐 충돌 409
       allOf:
