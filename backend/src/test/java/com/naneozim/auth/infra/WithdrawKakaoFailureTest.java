@@ -47,6 +47,10 @@ class WithdrawKakaoFailureTest {
 
   private static final AtomicLong KAKAO_IDS = new AtomicLong(4_750_000_000L);
   private static final String KEY = "synthetic-withdraw-key";
+  // 느린 CI에서도 넘지 않게 넉넉히 둔다. 짧은 시간은 시간 초과를 보는 테스트만 쓴다(#546)
+  private static final Duration TIMEOUT = Duration.ofSeconds(30);
+  // 시간 초과 테스트는 요청이 서버에 닿은 것(calls)도 보므로 그 전에 끊기지 않을 만큼은 둔다
+  private static final Duration SHORT_TIMEOUT = Duration.ofSeconds(2);
 
   @Autowired MockMvc mvc;
   @Autowired JdbcTemplate jdbc;
@@ -86,7 +90,7 @@ class WithdrawKakaoFailureTest {
           }
         });
     server.start();
-    fake.onUnlink(client(KEY)::unlink);
+    fake.onUnlink(client(TIMEOUT)::unlink);
 
     kakaoId = KAKAO_IDS.incrementAndGet();
     session = Sessions.login(mvc, kakaoId);
@@ -120,6 +124,7 @@ class WithdrawKakaoFailureTest {
   @DisplayName("NT115 카카오가 시간 초과면 500이고 아무것도 바뀌지 않는다")
   void 카카오가_답하지_않으면_그대로다() throws Exception {
     stall = true;
+    fake.onUnlink(client(SHORT_TIMEOUT)::unlink);
 
     expectUnchanged(withdraw());
 
@@ -175,11 +180,11 @@ class WithdrawKakaoFailureTest {
     this.body = body;
   }
 
-  private KakaoHttpClient client(String key) {
+  private KakaoHttpClient client(Duration timeout) {
     return new KakaoHttpClient(
-        new KakaoProperties("client", null, "http://localhost/callback", key),
+        new KakaoProperties("client", null, "http://localhost/callback", KEY),
         RestClient.builder(),
         "http://localhost:" + server.getAddress().getPort() + "/v1/user/unlink",
-        Duration.ofMillis(500));
+        timeout);
   }
 }
