@@ -5,7 +5,13 @@ import { createMemoryHistory } from 'vue-router'
 import { http, HttpResponse } from 'msw'
 import App from '@/App.vue'
 import type { components } from '@/api/schema'
-import { mockCarriagePreview, mockItemAnalysis, mockMyItems } from '@/mocks/handlers'
+import {
+  mockCarriagePreview,
+  mockItemAnalysis,
+  mockItemValidation,
+  mockMyItems,
+  mockTripHome,
+} from '@/mocks/handlers'
 import { server } from '@/mocks/server'
 import { createAppRouter } from '@/router'
 import { goToLogin } from '@/router/goToLogin'
@@ -115,6 +121,17 @@ function capturePost() {
     http.post('*/api/trips/:tripId/items', async ({ request }) => {
       bodies.push((await request.json()) as Schemas['CreateItemRequest'])
       return HttpResponse.json(mockMyItems().items[5]!.item, { status: 201 })
+    }),
+  )
+  return bodies
+}
+
+function capturePatch() {
+  const bodies: Schemas['UpdateItemRequest'][] = []
+  server.use(
+    http.patch('*/api/trips/:tripId/items/:itemId', async ({ request }) => {
+      bodies.push((await request.json()) as Schemas['UpdateItemRequest'])
+      return HttpResponse.json(mockMyItems().items[5]!.item)
     }),
   )
   return bodies
@@ -817,15 +834,41 @@ describe('짐 수정 · 이름 자동 분석', () => {
     expect(sent).toMatchObject([{ name: '배터리', excludeItemId: 201 }])
   })
 
+  it('AC-3-14 짐 수정에서 이름을 다시 고치면 앞 이름의 늦은 결과 없이 새 이름만 저장한다', async () => {
+    const { names, answers } = hold()
+    const bodies = capturePatch()
+    const w = await open(PATH)
+    await enterName(w, '배터리')
+    await vi.waitFor(() => expect(answers).toHaveLength(1))
+    await enterName(w, '드론')
+    await vi.waitFor(() => expect(answers).toHaveLength(2))
+    answers[1]!(NOTHING)
+    await shown(w, '비슷한 품목을 찾지 못했어요.')
+    answers[0]!()
+    await new Promise((r) => setTimeout(r, 30))
+    expect(names).toEqual(['배터리', '드론'])
+    expect(weight(w).element.value).toBe('')
+    expect(w.text()).toContain('비슷한 품목을 찾지 못했어요.')
+    await press(w, '저장')
+    expect(bodies).toEqual([{ version: 0, name: '드론' }])
+  })
+
+  it('거절한 계정이 짐 수정에서 이름을 고치면 보내지도 묻지도 않고 새 이름을 저장한다', async () => {
+    preferences(false)
+    const names = always({})
+    const bodies = capturePatch()
+    const w = await open(PATH)
+    await enterName(w, '배터리')
+    await shown(w, '자동 분석 꺼짐')
+    expect(dialog(w).exists()).toBe(false)
+    await press(w, '저장')
+    expect(bodies).toEqual([{ version: 0, name: '배터리' }])
+    expect(names).toEqual([])
+  })
+
   it('고친 이름의 AI 무게를 예상 무게로 저장한다', async () => {
     always({})
-    const bodies: Schemas['UpdateItemRequest'][] = []
-    server.use(
-      http.patch('*/api/trips/:tripId/items/:itemId', async ({ request }) => {
-        bodies.push((await request.json()) as Schemas['UpdateItemRequest'])
-        return HttpResponse.json(mockMyItems().items[5]!.item)
-      }),
-    )
+    const bodies = capturePatch()
     const w = await open(PATH)
     await enterName(w, '배터리')
     await vi.waitFor(() => expect(weight(w).element.value).toBe('180'))
@@ -929,6 +972,60 @@ describe('짐 수정 · 이름 자동 분석', () => {
     await shown(w, '분석하지 못했어요')
     expect(disabled(w, '미확인으로 저장')).toBeUndefined()
     expect(button(w, '저장')).toBeUndefined()
+  })
+})
+
+// 공용 짐 화면에는 자동 분석을 두지 않는다(log 12/23 '이름 자동 분석을 부르는 때').
+describe('공용 짐 · 이름 자동 분석 없음', () => {
+  const sharedName = (w: VueWrapper) => field(w, '무엇을 가져가나요?')
+
+  it.each(['new', '4'])(
+    '사전에 없는 이름을 적어도 보내거나 전송을 묻지 않는다(shared-items/%s)',
+    async (page) => {
+      preferences(null)
+      const names = always({})
+      const previews: (string | null)[] = []
+      server.use(
+        http.get('*/api/trips/:tripId/me/carriage-preview', ({ request }) => {
+          const name = new URL(request.url).searchParams.get('name')!
+          previews.push(name)
+          return HttpResponse.json(mockCarriagePreview(name))
+        }),
+      )
+      const w = await open(`/trips/tokyoTrip_42/shared-items/${page}`)
+      await sharedName(w).setValue('배터리')
+      await sharedName(w).trigger('blur')
+      await vi.waitFor(() => expect(previews).toContain('배터리'))
+      await flushPromises()
+      expect(names).toEqual([])
+      expect(dialog(w).exists()).toBe(false)
+      expect(button(w, '비슷한 품목 찾기')).toBeUndefined()
+    },
+  )
+
+  it('NT29 내가 맡은 공용 짐을 고치면 미리보기와 조건 확인에 그 짐을 빼 달라고 보낸다', async () => {
+    const home = mockTripHome('tokyoTrip_42')
+    const mine = home.sharedItems.find((i) => i.assigneeMemberId === home.me.memberId)!
+    mine.name = '보조배터리'
+    const previews: (string | null)[] = []
+    const validated: Schemas['ItemValidationRow'][] = []
+    server.use(
+      http.get('*/api/trips/:tripId', () => HttpResponse.json(home)),
+      http.get('*/api/trips/:tripId/me/carriage-preview', ({ request }) => {
+        const query = new URL(request.url).searchParams
+        previews.push(query.get('excludeItemId'))
+        return HttpResponse.json(mockCarriagePreview(query.get('name')!, 1, {}))
+      }),
+      http.post('*/api/trips/:tripId/item-validations', async ({ request }) => {
+        const { rows } = (await request.json()) as Schemas['ItemValidationsRequest']
+        validated.push(...rows)
+        return HttpResponse.json({ rows: rows.map(mockItemValidation) })
+      }),
+    )
+    await open(`/trips/tokyoTrip_42/shared-items/${mine.id}`)
+    await vi.waitFor(() => expect(validated).toHaveLength(1))
+    expect(previews).toEqual([String(mine.id)])
+    expect(validated).toMatchObject([{ name: '보조배터리', excludeItemId: mine.id }])
   })
 })
 
