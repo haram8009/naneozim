@@ -392,9 +392,11 @@ class ConfirmationApiTest {
 
   private long item(String name, int quantity, Integer weightG, String location) throws Exception {
     String weight = weightG == null ? "" : ",\"weightG\":" + weightG;
+    // 용량을 모르는 보조배터리는 확정을 막는다(S25)
+    String conditions = name.equals("보조배터리") ? ",\"conditions\":{\"batteryWh\":37}" : "";
     String json =
-        "{\"category\":\"PERSONAL\",\"name\":\"%s\",\"quantity\":%d,\"location\":\"%s\"%s}"
-            .formatted(name, quantity, location, weight);
+        "{\"category\":\"PERSONAL\",\"name\":\"%s\",\"quantity\":%d,\"location\":\"%s\"%s%s}"
+            .formatted(name, quantity, location, weight, conditions);
     String response =
         body(
             mvc.perform(

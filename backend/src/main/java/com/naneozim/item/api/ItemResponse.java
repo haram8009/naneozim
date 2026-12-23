@@ -26,7 +26,8 @@ public record ItemResponse(
     Boolean needsPurchase,
     Long assigneeMemberId,
     PurchaseExpenseSummary purchaseExpense,
-    CatalogCandidate catalogItem) {
+    CatalogCandidate catalogItem,
+    ItemConditions conditions) {
 
   /** 짐의 품목과 표준명(AI·N, log 12/22). 짐 수정 화면이 고른 품목으로 다시 연다. */
   public record CatalogCandidate(long catalogItemId, String name) {}
@@ -72,6 +73,7 @@ public record ItemResponse(
                 own.purchase().canDelete()),
         item.getCatalogItemId() == null
             ? null
-            : new CatalogCandidate(item.getCatalogItemId(), item.getCatalogItemName()));
+            : new CatalogCandidate(item.getCatalogItemId(), item.getCatalogItemName()),
+        ItemConditions.of(v.conditions()));
   }
 }

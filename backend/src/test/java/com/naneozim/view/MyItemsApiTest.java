@@ -104,7 +104,8 @@ class MyItemsApiTest {
         create(
             kakaoHaram,
             """
-            {"category":"PERSONAL","name":"보조배터리","quantity":1,"weightG":500,"location":"CABIN"}
+            {"category":"PERSONAL","name":"보조배터리","quantity":1,"weightG":500,"location":"CABIN",
+             "conditions":{"batteryWh":37}}
             """);
     Cookie session = Sessions.login(mvc, kakaoHaram);
     mvc.perform(

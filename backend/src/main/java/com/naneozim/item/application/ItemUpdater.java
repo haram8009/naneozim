@@ -11,6 +11,7 @@ import com.naneozim.item.domain.PersonalItem;
 import com.naneozim.item.domain.RequiredItemState;
 import com.naneozim.item.domain.RequiredItemStateRepository;
 import com.naneozim.item.domain.SharedItem;
+import com.naneozim.item.domain.WeightOrigin;
 import com.naneozim.member.application.Membership;
 import com.naneozim.reference.application.Catalog;
 import com.naneozim.reference.application.CatalogMatch;
@@ -40,6 +41,7 @@ public class ItemUpdater {
   private final PurchaseExpenses purchases;
   private final CatalogChoices choices;
   private final ItemLocks locks;
+  private final SaveCarriage carriage;
 
   ItemUpdater(
       ItemRepository items,
@@ -51,7 +53,8 @@ public class ItemUpdater {
       PackingDefaults defaults,
       PurchaseExpenses purchases,
       CatalogChoices choices,
-      ItemLocks locks) {
+      ItemLocks locks,
+      SaveCarriage carriage) {
     this.items = items;
     this.states = states;
     this.requiredStates = requiredStates;
@@ -62,6 +65,7 @@ public class ItemUpdater {
     this.purchases = purchases;
     this.choices = choices;
     this.locks = locks;
+    this.carriage = carriage;
   }
 
   @Transactional
@@ -102,12 +106,14 @@ public class ItemUpdater {
     }
     String oldName = item.getName();
     Long oldCatalogId = item.getCatalogItemId();
+    SaveCarriage.Subject before =
+        new SaveCarriage.Subject(oldCatalogId, valuesOf(item, me).conditions());
     if (in.name() != null || chosen.isPresent()) {
       String name = in.name() == null ? item.getName() : ItemService.validName(in.name());
-      rename(item, name, chosen);
+      rename(item, name, chosen, me);
     }
     if (item instanceof SharedItem shared) {
-      shared.changeValues(change(shared.getValues(), in));
+      shared.changeValues(change(shared.getValues(), in, item));
       if (in.needsPurchase() != null) {
         requireNoPurchase(shared, in.needsPurchase(), me);
         shared.changeNeedsPurchase(in.needsPurchase());
@@ -118,21 +124,30 @@ public class ItemUpdater {
         shared.assign(assignee, defaults.location(assignee, shared.getCatalogItemId()));
       }
     } else if (item instanceof PersonalItem personal) {
-      if (changesBag(personal.getValues(), in)
+      PackingValues changed = change(personal.getValues(), in, item);
+      if (changesBag(personal.getValues(), changed)
           || !oldName.equals(item.getName())
           || !Objects.equals(oldCatalogId, item.getCatalogItemId())) {
         defaults.release(me);
       }
-      personal.changeValues(change(personal.getValues(), in));
+      personal.changeValues(changed);
       if (in.visible() != null) {
         personal.changeVisible(in.visible());
       }
     } else {
       RequiredItemState mine = myState(item, me);
-      if (changesBag(mine.getValues(), in)) {
+      PackingValues changed = change(mine.getValues(), in, item);
+      if (changesBag(mine.getValues(), changed)) {
         defaults.release(me);
       }
-      mine.changeValues(change(mine.getValues(), in));
+      mine.changeValues(changed);
+    }
+    // 새로 전면 금지가 되는 수정만 막는다. 이미 금지인 짐의 다른 값은 고칠 수 있다(S25)
+    SaveCarriage.Subject after =
+        new SaveCarriage.Subject(item.getCatalogItemId(), valuesOf(item, me).conditions());
+    if (!before.equals(after)) {
+      Long carrier = item instanceof SharedItem shared ? shared.getAssigneeMemberId() : (Long) me;
+      carriage.requireNotProhibited(tripId, carrier, before, after);
     }
     items.flush();
     if (reassign) defaults.assigned(tripId, in.assigneeMemberId());
@@ -151,49 +166,100 @@ public class ItemUpdater {
     }
   }
 
-  /** 내 수량·무게·위치가 실제로 바뀌는지. 바뀌면 내 확정을 푼다. 공용 짐, 필수 짐 이름, 체크, 공개는 풀지 않는다(S19). */
-  private static boolean changesBag(PackingValues v, ItemChange in) {
-    return (in.quantity() != null && in.quantity() != v.quantity())
-        || (in.weightG() != null && !in.weightG().equals(v.weightG()))
-        || (in.location() != null && in.location() != v.location());
+  /** 내 수량·무게·위치·추가 조건이 실제로 바뀌는지. 바뀌면 내 확정을 푼다. 공용 짐, 필수 짐 이름, 체크, 공개는 풀지 않는다(S19). */
+  private static boolean changesBag(PackingValues before, PackingValues after) {
+    return before.quantity() != after.quantity()
+        || !Objects.equals(before.weightG(), after.weightG())
+        || before.location() != after.location()
+        || !Objects.equals(before.conditions(), after.conditions());
   }
 
-  private static PackingValues change(PackingValues values, ItemChange in) {
-    return values.with(in.quantity(), in.weightG(), in.weightEstimated(), in.location());
+  /** 보낸 값만 바꾼다. item은 이름과 품목을 이미 바꾼 뒤여야 예상 무게의 출처가 맞다. */
+  private PackingValues change(PackingValues values, ItemChange in, Item item) {
+    PackingValues changed = values;
+    if (in.quantity() != null) {
+      changed = changed.withQuantity(in.quantity());
+    }
+    if (in.weightG() != null) {
+      Optional<CatalogMatch> match =
+          Optional.ofNullable(item.getCatalogItemId()).flatMap(catalog::byId);
+      ItemService.Weight weight = ItemService.Weight.of(in.weightG(), in.weightEstimated(), match);
+      changed = changed.withWeight(weight.grams(), weight.origin());
+    }
+    if (in.location() != null) {
+      changed = changed.withLocation(in.location());
+    }
+    if (in.conditions() != null) {
+      changed = changed.withConditions(in.conditions().orNull());
+    }
+    return changed;
   }
 
   /**
    * 이름이 바뀌면 품목을 다시 찾고, 직접 넣지 않은 무게를 새 품목의 예상 무게로 바꾼다. 이름 확인에서 고른 품목이 있으면 이름으로 찾지 않고 그 품목으로 정한다(log
-   * 12/22). 필수 짐은 모든 멤버의 값에 같은 규칙.
+   * 12/22). 다른 물건이 되면 추가 조건을 비운다(S25). 필수 짐은 모든 멤버의 값에 같은 규칙.
    */
-  private void rename(Item item, String name, Optional<CatalogMatch> chosen) {
+  private void rename(Item item, String name, Optional<CatalogMatch> chosen, long me) {
     boolean sameItem =
         chosen.map(c -> Objects.equals(c.catalogItemId(), item.getCatalogItemId())).orElse(true);
     if (name.equals(item.getName()) && sameItem) {
       return;
     }
     Optional<CatalogMatch> match = chosen.isPresent() ? chosen : catalog.match(name);
+    boolean sameCatalog =
+        item.getCatalogItemId() != null
+            && match.filter(m -> item.getCatalogItemId() == m.catalogItemId()).isPresent();
     Integer estimate = match.map(CatalogMatch::defaultWeightG).orElse(null);
     item.rename(
         name,
         match.map(CatalogMatch::catalogItemId).orElse(null),
         match.map(CatalogMatch::name).orElse(null));
     if (item instanceof SharedItem shared) {
-      shared.changeValues(shared.getValues().withEstimate(estimate));
+      shared.changeValues(renamed(shared.getValues(), estimate, sameCatalog));
     } else if (item instanceof PersonalItem personal) {
-      personal.changeValues(personal.getValues().withEstimate(estimate));
+      personal.changeValues(renamed(personal.getValues(), estimate, sameCatalog));
     } else {
       jdbc.sql(
               """
               update required_item_state
-              set weight_g = :weightG, weight_estimated = :estimated, updated_at = now()
-              where item_id = :id and (weight_g is null or weight_estimated)
+              set weight_g = :weightG, weight_estimated = :estimated, weight_source = :source,
+                  updated_at = now()
+              where item_id = :id and member_id <> :me and (weight_g is null or weight_estimated)
               """)
           .param("weightG", estimate, Types.INTEGER)
           .param("estimated", estimate != null)
+          .param("source", estimate == null ? null : WeightOrigin.CATALOG.name(), Types.VARCHAR)
           .param("id", item.getId())
+          .param("me", me)
           .update();
+      if (!sameCatalog) {
+        jdbc.sql(
+                """
+                update required_item_state set conditions = null, updated_at = now()
+                where item_id = :id and member_id <> :me and conditions is not null
+                """)
+            .param("id", item.getId())
+            .param("me", me)
+            .update();
+      }
+      // 내 값은 엔티티로만 바꾼다. SQL로도 바꾸면 요청이 옛 값과 같은 값을 보낼 때 저장되지 않는다
+      RequiredItemState mine = myState(item, me);
+      mine.changeValues(renamed(mine.getValues(), estimate, sameCatalog));
     }
+  }
+
+  private static PackingValues renamed(
+      PackingValues values, Integer estimate, boolean sameCatalog) {
+    PackingValues estimated = values.withEstimate(estimate);
+    return sameCatalog ? estimated : estimated.withConditions(null);
+  }
+
+  private PackingValues valuesOf(Item item, long me) {
+    return switch (item) {
+      case SharedItem shared -> shared.getValues();
+      case PersonalItem personal -> personal.getValues();
+      default -> myState(item, me).getValues();
+    };
   }
 
   private RequiredItemState myState(Item item, long me) {

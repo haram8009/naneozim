@@ -110,6 +110,7 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 
 ```
 { id, category, name, quantity, weightG, weightEstimated, location, checked, version,
+  conditions,        // 추가 조건(S25). 아는 것이 없으면 null
   visible,           // 개인 짐만
   needsPurchase,     // 공용 짐만
   assigneeMemberId } // 공용 짐만
@@ -119,8 +120,8 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 
 | 메서드·경로 | 누가 | 요청 → 응답 | 오류 | 동시성 | 근거 |
 |---|---|---|---|---|---|
-| `POST /trips/{t}/items` | 멤버 | `{ category, name, quantity?, weightG?, weightEstimated?, location?, visible?, needsPurchase?, assigneeMemberId?, catalogItemId? }` → 201 `Item`. 개인 짐은 부른 사람이 주인. `catalogItemId`(이름 확인에서 고른 품목)를 보내면 이름으로 찾지 않고 그 품목으로 정하고 이름은 그대로 둔다(사전에 없는 ID면 400). 필수 짐은 부른 사람의 값 행과 다른 멤버의 기본값 행을 만들고 모두의 확정을 푼다. 무게가 없으면 품목과 맞춰 예상 무게를 채운다 | 400 `INVALID_INPUT` | 멱등키 없음, 버튼 잠금. 잠금을 기다리는 동안 부른 사람이 나갔으면 만들지 않고 404(#467, #484) | S5, S19, NT15, NT25 |
-| `PATCH /trips/{t}/items/{id}` | 공용·필수는 누구나, 개인은 주인만 | `{ version, name?, quantity?, weightG?, weightEstimated?, location?, visible?, needsPurchase?, category?, assigneeMemberId?, catalogItemId? }` → 200 `Item`. `catalogItemId`를 보내면 그 품목으로 정한다. 보내지 않으면 `name`을 바꿀 때만 이름으로 다시 찾는다. 필수 짐의 `name`은 모두에게, 나머지는 부른 사람의 값만 바뀐다. `assigneeMemberId`는 공용 짐만(다른 짐은 `null`이어도 400): 보내지 않으면 그대로, `null`은 미정, ID는 이 방의 활성 멤버(지금 담당자와 같으면 그대로). 담당자가 바뀌면 담당자 정하기처럼 `checked = false`, 위치는 새 담당자의 기본값(보낸 `location`보다 앞선다) | 404 `ITEM_NOT_FOUND`, 409 `ITEM_VERSION_CONFLICT`(+`latest`), 400 `INVALID_INPUT` | `item.version`. 필수 짐의 내 값은 `version`을 올리지 않는다. 기다리는 동안 부른 사람이 나갔으면 404 `TRIP_NOT_FOUND`(#484) | S5, S6, S17, S19, NT15, NT16, NT19, NT23 |
+| `POST /trips/{t}/items` | 멤버 | `{ category, name, quantity?, weightG?, weightEstimated?, location?, visible?, needsPurchase?, assigneeMemberId?, catalogItemId?, conditions? }`, 선택 헤더 `Idempotency-Key`(UUID) → 201 `Item` + `findings`. 같은 키로 이미 만들었으면 200. 개인 짐은 부른 사람이 주인. `catalogItemId`(이름 확인에서 고른 품목)를 보내면 이름으로 찾지 않고 그 품목으로 정하고 이름은 그대로 둔다(사전에 없는 ID면 400). 필수 짐은 부른 사람의 값 행과 다른 멤버의 기본값 행을 만들고 모두의 확정을 푼다. 무게가 없으면 품목과 맞춰 예상 무게를 채운다 | 400 `INVALID_INPUT`, 409 `CARRIAGE_PROHIBITED`(+`latest`: 위치별 판정) · `IDEMPOTENCY_KEY_REUSED`, 404 `ITEM_NOT_FOUND`(그 키로 만든 짐을 지움) | 같은 멤버·같은 키는 한 번만 만든다. 동시에 오면 뒤의 요청이 기다렸다가 200을 받는다. 잠금을 기다리는 동안 부른 사람이 나갔으면 만들지 않고 404(#467, #484) | S5, S19, NT15, NT25 |
+| `PATCH /trips/{t}/items/{id}` | 공용·필수는 누구나, 개인은 주인만 | `{ version, name?, quantity?, weightG?, weightEstimated?, location?, visible?, needsPurchase?, category?, assigneeMemberId?, catalogItemId?, conditions? }` → 200 `Item` + `findings`. `catalogItemId`를 보내면 그 품목으로 정한다. 보내지 않으면 `name`을 바꿀 때만 이름으로 다시 찾는다. 필수 짐의 `name`은 모두에게, 나머지는 부른 사람의 값만 바뀐다. `assigneeMemberId`는 공용 짐만(다른 짐은 `null`이어도 400): 보내지 않으면 그대로, `null`은 미정, ID는 이 방의 활성 멤버(지금 담당자와 같으면 그대로). 담당자가 바뀌면 담당자 정하기처럼 `checked = false`, 위치는 새 담당자의 기본값(보낸 `location`보다 앞선다) | 404 `ITEM_NOT_FOUND`, 409 `ITEM_VERSION_CONFLICT`(+`latest`) · `CARRIAGE_PROHIBITED`(+`latest`: 위치별 판정), 400 `INVALID_INPUT` | `item.version`. 필수 짐의 내 값은 `version`을 올리지 않는다. 기다리는 동안 부른 사람이 나갔으면 404 `TRIP_NOT_FOUND`(#484) | S5, S6, S17, S19, NT15, NT16, NT19, NT23 |
 | `DELETE /trips/{t}/items/{id}` | 공용·필수는 누구나, 개인은 주인만 | → 204. 필수 짐은 모든 멤버의 값 행을 함께 지운다 | 404 | `trip` 행을 먼저 잠근다. 기다리는 동안 부른 사람이 나갔으면 지우지 않고 404(#473) | S5, NT15, NT16 |
 | `POST /trips/{t}/items/scan-confirm` | 분석한 멤버 | 분석 ID·요청 ID와 검토한 행 → 200 행별 결과·확정 여부 | 400(만료·같은 키의 다른 내용), 401, 404 | 본인의 개인 짐만 체크한다. 신규 PHOTO가 성공해야 확정을 해제한다. 실패 행은 새 요청으로 보낸다 | S31 |
 | `POST /trips/{t}/items/{id}/check` | 개인은 주인, 필수는 각자 자기 값 | `{ checked }` → 200 `Item` | 400 `INVALID_INPUT`, 404 | 자기 것만 바꾼다. 개인 짐과 필수 짐의 내 값은 `version`을 올리지 않는다. 기다리는 동안 부른 사람이 나갔으면 404 `TRIP_NOT_FOUND`(#484) | S8 |
@@ -130,8 +131,11 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 - **보는 사람에 따라 빠지는 것:** 다른 멤버의 짐에서 비공개 짐은 쿼리 단계에서 `SUM`만 가져온다(이름·수량·물품별 무게 없음). 합계가 int 범위를 넘으면 int 최댓값으로 자른다. 공개 짐과 필수 짐의 체크 여부는 담지 않는다. 공용 짐의 체크는 모두에게 공개한다.
 - **충돌:** 짐 행마다 `version` 하나. 바뀐 값이 없는 수정은 200이고 `version`이 그대로다. 409를 받으면 프론트는 "다른 멤버가 먼저 바꿨어요" 토스트를 띄우고 `latest`로 폼을 다시 채운다.
 - **분류:** 추가할 때만 정한다. 수정할 때 `category`는 생략하거나 기존 분류와 같은 값만 보낸다. 다르면 400 `INVALID_INPUT`이고 함께 보낸 다른 값도 반영하지 않는다.
-- **확정이 풀리는 경우 (S19):** 본인의 짐·수량·무게·위치 변경과 개인 짐 삭제는 그 사람만. 필수 짐 추가와 국내·국제 변경(`PUT /trips/{t}`)은 모두. 공용 짐 배정으로 새 차단·경고가 생기면 새 담당자의 확정을 푼다. 필수 짐 이름 변경·삭제는 다시 계산한다. 체크와 공개 변경은 풀지 않는다. 규칙 변경은 내 짐 조회와 확정에서 즉시 검사하고 공유 화면용 확정은 매분 변경을 감지해 다시 검사한다.
-- **입력 규칙:** 이름은 앞뒤 공백을 지운 1~20자, 수량 1 이상, 무게 0 이상(g)이고 둘 다 상한은 없다. 품목은 정규화한 이름(NFC, 공백 없이, 영문 소문자)으로 `catalog_alias`에서 찾는다. 이름을 바꾸면 품목을 다시 찾고, 예상 무게는 새 품목의 예상 무게로 바꾼다(맞는 품목이 없으면 비운다). 직접 넣은 무게는 그대로 둔다. 보낸 `weightG`는 직접 넣은 무게로 저장하고, `weightEstimated: true`를 함께 보내면(자동 분석의 AI 무게, S24) 예상 무게로 저장한다. `weightG` 없이 `true`면 400이다. 위험 품목과 맞는 짐은 위치를 넣지 않으면 `null`로 둔다.
+- **확정이 풀리는 경우 (S19):** 본인의 짐·수량·무게·위치·추가 조건 변경과 개인 짐 삭제는 그 사람만. 필수 짐 추가와 국내·국제 변경(`PUT /trips/{t}`)은 모두. 공용 짐 배정으로 새 차단·경고가 생기면 새 담당자의 확정을 푼다. 필수 짐 이름 변경·삭제는 다시 계산한다. 체크와 공개 변경은 풀지 않는다. 규칙 변경은 내 짐 조회와 확정에서 즉시 검사하고 공유 화면용 확정은 매분 변경을 감지해 다시 검사한다.
+- **입력 규칙:** 이름은 앞뒤 공백을 지운 1~20자, 수량 1 이상, 무게 0 이상(g)이고 둘 다 상한은 없다. 품목은 정규화한 이름(NFC, 공백 없이, 영문 소문자)으로 `catalog_alias`에서 찾는다. 이름을 바꾸면 품목을 다시 찾고, 예상 무게는 새 품목의 예상 무게로 바꾼다(맞는 품목이 없으면 비운다). 직접 넣은 무게는 그대로 둔다. 보낸 `weightG`는 직접 넣은 무게로 저장하고, `weightEstimated: true`를 함께 보내면(자동 분석의 AI 무게, S24) 예상 무게로 저장한다. 품목 사전과 맞는 짐이면 보낸 무게 대신 품목의 예상 무게를 저장한다(S25). `weightG` 없이 `true`면 400이다. 위험 품목과 맞는 짐은 위치를 넣지 않으면 `null`로 둔다.
+- **추가 조건 (S25):** `conditions { batteryWh, batteryMah, batteryVoltage, containerMl, aerosol, bladeLengthCm, toolType, toolLengthCm }`는 모두 선택이고 모르면 비운다. 수정에서 보내지 않으면 그대로, 보내면 통째로 바꾸고 `{}`면 비운다. 이름이나 품목을 바꿔 다른 품목이 되면 비운다. 길이·Wh·mAh·V는 0보다 크고 소수 둘째 자리까지, `containerMl`은 1~100,000이다. 필수 짐의 조건은 부른 사람의 값이다.
+- **저장할 때 다시 검사 (S25):** 수량과 관계없이 세 위치가 모두 확실히 금지인 짐은 추가하거나 그렇게 고칠 수 없다(409 `CARRIAGE_PROHIBITED`). 실제로 챙기는 사람이 비행기를 탄다고 정했을 때만 막는다. 이미 저장한 금지 짐의 다른 값, 담당자 정하기, 항공편 없음, 허용량을 정하지 않은 멤버, 담당자가 없는 공용 짐은 막지 않는다. 필수 짐은 부른 사람의 비행 여부로 본다. `version`이 다르면 409 `ITEM_VERSION_CONFLICT`가 먼저다. 그 밖의 사유는 저장하고 `findings`로 준다.
+- **`findings` (S25):** 커밋한 뒤 내 짐 전체로 다시 본 사유 코드다. 정한 위치의 것이고, 위치 미정이면 어느 위치를 골라도 남는 것만 준다. 부른 사람이 챙기지 않는 공용 짐과 항공편 없음이면 `null`이다.
 
 ### 수하물·확정·반입 검사
 
@@ -142,17 +146,18 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 | `POST /trips/{t}/me/confirmation` | 본인 | → 200 `{ confirmedAt }`. 경고가 있으면 `{ warningVersion }`을 보낸다. 차단과 경고를 다시 검사하고 유효한 확정은 시각을 유지한다 | 409 `CONFIRMATION_BLOCKED`(+`latest`: 막는 것 또는 재확인할 경고 `ConfirmIssue[]`) | | S19, NT21, NT27, NT57 |
 | `DELETE /trips/{t}/me/confirmation` | 본인 | → 204 | | | S19 |
 | `GET /trips/{t}/me/carriage-preview?name=&quantity=&excludeItemId=` | 멤버 | → `{ catalogMatched, estimatedWeightG, restricted, carriage { CABIN, CHECKED, ON_BODY } }`. 개수 제한은 내 다른 짐과 합친다. 고치는 중인 짐은 `excludeItemId`로 뺀다 | 400 `INVALID_INPUT`(이름이 없거나 짐 이름 규칙에 맞지 않을 때, 수량이 숫자가 아닐 때) | | S10, S19 |
+| `POST /trips/{t}/item-validations` | 멤버 | `{ rows: [{ clientRowId, name, catalogItemId?, quantity, excludeItemId?, location?, conditions? }] }`(1~20줄) → 200 `{ rows: [{ clientRowId, savable, carriage, findings, allowedLocations, conditionFields, requiredFields, ruleVersion }] }`. 부른 사람이 챙긴다고 보고 저장 전에 확인한다. 보낸 순서대로이고 아무것도 저장하지 않는다. 결과는 저장 권한이 아니며 저장할 때 다시 본다 | 400 `INVALID_INPUT`(줄 수, 이름 규칙, `clientRowId` 1~40자 밖이나 중복, 수량 1 미만, 조건 범위, 사전에 없는 `catalogItemId`), 401, 404 | 내 짐·허용량·규칙을 한 스냅샷에서 읽는다 | S25, NT29 |
 | 홈 `members[]` (덧붙임) | 멤버 | `progress { checkedCount, totalCount }`, `hasUncheckedRequired`, `confirmed`, `bagRemainingPercent \| null` | | | S8, S18, S19 |
 | 다른 멤버의 짐 (덧붙임) | 멤버 | `progress`, `confirmed`, `baggage { noFlight, cabinAllowanceG, checkedAllowanceG }` | | | PRD 7-3, S18 |
 
 - **판정:** `ALLOWED` / `LIMITED` / `FORBIDDEN`(규칙), `NEEDS_REVIEW`(확인 필요), `NOT_REQUIRED`(검사 불필요). 항공편 없음이면 `carriage`는 `null`. 개수 제한이 있는 규칙은 같은 품목 수량 합계가 그 개수를 넘으면 `FORBIDDEN`, 넘지 않으면 `LIMITED`.
 - **위치별 사유 (AI·R):** 위치별 판정에 필수 배열 `reasons`를 보낸다. 사유마다 `{ code, note, sourceUrl, effectiveDate, totalQuantity, maxQuantity }`이고 겹친 사유를 모두 준다. 사유가 없으면 빈 배열이다. `LIMITED`의 조건은 기존 `note`에 있다.
-  - `FORBIDDEN`: `PROHIBITED`(수량·조건과 관계없이 세 위치 모두 금지), `INVALID_LOCATION`(이 위치에서 금지. 두 위치가 함께 금지일 수 있다), `CONDITION_NOT_MET`(입력한 조건이 이 위치의 기준을 벗어남. S25부터), `QUANTITY_EXCEEDED`(수량 초과. 한도가 있는 규칙의 문구와 출처를 쓰고, `totalQuantity`·`maxQuantity`는 이 사유에만 있다. 합산 범위는 규칙이 정하고, 지금 규칙은 위치와 관계없이 같은 품목을 합친다. 금지된 위치도 그 범위에 들면 함께 적는다)
-  - `NEEDS_REVIEW`: `CONDITION_REQUIRED`(필요한 정보 없음), `UNMATCHED`(사전에 없는 이름), `UNREVIEWED`(노선 검토 기록이 없거나 미검토, 적용할 위치 규칙 누락), `OUT_OF_SCOPE`(범위 미상·항공사 전용·수동 확인 필요), `REVIEW_OVERDUE`(한국 날짜 기준 재검토일 다음 날부터). 금지와 겹치면 `result`는 `FORBIDDEN`이고 사유는 함께 준다.
+  - `FORBIDDEN`: `PROHIBITED`(수량·조건과 관계없이 세 위치 모두 금지), `INVALID_LOCATION`(이 위치에서 금지. 두 위치가 함께 금지일 수 있다), `CONDITION_NOT_MET`(입력한 조건이 이 위치의 기준을 벗어남. S25), `QUANTITY_EXCEEDED`(수량 초과. 한도가 있는 규칙의 문구와 출처를 쓰고, `totalQuantity`·`maxQuantity`는 이 사유에만 있다. 합산 범위는 규칙이 정하고, 개수는 위치와 관계없이 같은 품목을 합친다. 손소독제·스프레이의 용량 합계가 넘으면 두 값은 `null`이고 `totalMl`·`maxMl`이 있다. 금지된 위치도 그 범위에 들면 함께 적는다)
+  - `NEEDS_REVIEW`: `CONDITION_REQUIRED`(필요한 정보 없음), `UNMATCHED`(사전에 없는 이름), `UNREVIEWED`(노선 검토 기록이 없거나 미검토, 적용할 위치 규칙 누락), `OUT_OF_SCOPE`(범위 미상·항공사 전용·수동 확인 필요, 100Wh 초과 160Wh 이하 배터리의 항공사 승인), `REVIEW_OVERDUE`(한국 날짜 기준 재검토일 다음 날부터). 금지와 겹치면 `result`는 `FORBIDDEN`이고 사유는 함께 준다.
   - `NOT_REQUIRED`는 해당 노선에 적용 규칙이 없고 기한이 유효한 `EXEMPT`일 때만 준다.
   - 걸린 사유가 없으면 빈 배열이다. `LIMITED`의 조건은 `note`에 있다
   - 판정의 `note`·`sourceUrl`·`effectiveDate`는 첫 번째 사유의 근거다. 사유가 없으면 그 위치 규칙의 근거다
-  - `LIMITED`는 입력으로 확인할 수 없는 조건에만 쓴다. 입력으로 확인하는 조건은 S25부터 정보가 없으면 `CONDITION_REQUIRED`다
+  - `LIMITED`는 입력으로 확인할 수 없는 조건에만 쓴다. 입력으로 확인하는 조건(배터리 용량, 가위·공구 길이, 용기 용량)은 정보가 없으면 `CONDITION_REQUIRED`다
 - **막는 것:** `BAGGAGE_MISSING`, `WEIGHT_MISSING`(기내·위탁 짐, 미탑승 제외), `LOCATION_REQUIRED`(위치 미정, 미탑승 제외), 금지·위치 오류·수량 초과(CARRIAGE_FORBIDDEN), 필수 조건 누락·미충족(CARRIAGE_LIMITED).
 - **경고(확인할 짐 시트):** 차단 조건이 없는 `CARRIAGE_LIMITED`, `CARRIAGE_NEEDS_REVIEW`, `OVERWEIGHT`. `OVERWEIGHT`는 기내·위탁이 둘 다 넘어도 하나다.
 - **계산:** 기내 = 기내 짐 + (위탁 허용량이 0이면 가방 무게), 위탁 = 위탁 짐 + 가방 무게. 몸에 지닌 짐과 무게 없는 짐은 뺀다. 개수 제한은 분류와 관계없이 내 짐의 같은 품목(별칭 포함) 수량을 합친다. 가방 남은 정도는 S18 식대로, 계산할 수 없으면 `null`.
@@ -335,6 +340,7 @@ PRD '반드시 지킬 기준'과 conventions 8장의 머지 전 필수 테스트
 | 지출 중복 등록 없음 | 같은 `Idempotency-Key`로 10번 동시 요청하면 지출 한 건, 모두 같은 ID | NT41 |
 | | 다른 키로 같은 짐의 '샀어요'를 동시에 보내면 한 건 201, 나머지 409 `PURCHASE_EXPENSE_EXISTS` | NT49 |
 | | '새로 사야 해요' 해제와 '샀어요'를 동시에 보내면 하나만 성공 | NT64 |
+| 짐 재전송은 한 번만 | 같은 `Idempotency-Key`로 동시에 추가하면 짐 하나, 모두 같은 ID | S25 |
 
 ## 오류 코드
 
@@ -356,6 +362,8 @@ PRD '반드시 지킬 기준'과 conventions 8장의 머지 전 필수 테스트
 | `EXPENSE_VERSION_CONFLICT` | 409 | 다른 사람이 먼저 수정했어요. |
 | `PURCHASE_EXPENSE_EXISTS` | 409 | 이미 구매 지출이 있어요. 지출을 지우면 바꿀 수 있어요. |
 | `CONFIRMATION_BLOCKED` | 409 | 확정하기 전에 고칠 짐이 있어요. |
+| `CARRIAGE_PROHIBITED` | 409 | 비행기에 실을 수 없는 짐이에요. |
+| `IDEMPOTENCY_KEY_REUSED` | 409 | 이미 처리한 요청이에요. 다시 시도해 주세요. |
 | `NOT_FOUND` | 404·405 | 요청 주소를 다시 확인해 주세요. 없는 주소나 허용하지 않는 메서드 |
 | `INTERNAL_ERROR` | 500 | 잠시 후 다시 시도해 주세요. / 탈퇴하지 못했어요. 잠시 뒤 다시 시도해 주세요. (`DELETE /me`) |
 

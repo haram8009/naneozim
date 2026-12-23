@@ -3,10 +3,13 @@ package com.naneozim.item.application;
 import com.naneozim.common.error.ApiException;
 import com.naneozim.common.error.ErrorCode;
 import com.naneozim.item.domain.PackingValues;
+import com.naneozim.item.domain.RequiredItemState;
+import com.naneozim.item.domain.RequiredItemStateRepository;
 import com.naneozim.member.application.Membership;
 import java.sql.Types;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * 필수 짐의 멤버별 값 행을 만든다. 참여(DefaultItemList)와 같은 trip 행 잠금을 먼저 잡아야 값 행이 빠지지 않는다(log 12/10 필수 짐 값 행과
@@ -17,10 +20,23 @@ class RequiredStates {
 
   private final JdbcClient jdbc;
   private final Membership membership;
+  private final JsonMapper json;
+  private final RequiredItemStateRepository states;
 
-  RequiredStates(JdbcClient jdbc, Membership membership) {
+  RequiredStates(
+      JdbcClient jdbc, Membership membership, JsonMapper json, RequiredItemStateRepository states) {
     this.jdbc = jdbc;
     this.membership = membership;
+    this.json = json;
+    this.states = states;
+  }
+
+  /** 그 멤버의 값. 없으면 404. */
+  PackingValues mine(long itemId, long me) {
+    return states
+        .findById(new RequiredItemState.Key(itemId, me))
+        .map(RequiredItemState::getValues)
+        .orElseThrow(() -> ApiException.of(ErrorCode.ITEM_NOT_FOUND));
   }
 
   void lockTrip(long tripId) {
@@ -41,9 +57,10 @@ class RequiredStates {
     jdbc.sql(
             """
             insert into required_item_state (item_id, member_id, trip_id, quantity, weight_g,
-                                             weight_estimated, location, checked, updated_at)
-            values (:itemId, :memberId, :tripId, :quantity, :weightG, :estimated, :location,
-                    :checked, now())
+                                             weight_estimated, weight_source, location, conditions,
+                                             checked, updated_at)
+            values (:itemId, :memberId, :tripId, :quantity, :weightG, :estimated, :source, :location,
+                    cast(:conditions as jsonb), :checked, now())
             """)
         .param("itemId", itemId)
         .param("memberId", me)
@@ -51,14 +68,23 @@ class RequiredStates {
         .param("quantity", mine.quantity())
         .param("weightG", mine.weightG(), Types.INTEGER)
         .param("estimated", mine.weightEstimated())
+        .param(
+            "source",
+            mine.weightSource() == null ? null : mine.weightSource().name(),
+            Types.VARCHAR)
+        .param(
+            "conditions",
+            mine.conditions() == null ? null : json.writeValueAsString(mine.conditions()),
+            Types.VARCHAR)
         .param("location", mine.location() == null ? null : mine.location().name(), Types.VARCHAR)
         .param("checked", mine.checked())
         .update();
     jdbc.sql(
             """
             insert into required_item_state (item_id, member_id, trip_id, quantity, weight_g,
-                                             weight_estimated, location, checked, updated_at)
+                                             weight_estimated, weight_source, location, checked, updated_at)
             select :itemId, m.id, m.trip_id, 1, c.default_weight_g, c.id is not null,
+                   case when c.id is not null then 'CATALOG' end,
             """
                 + PackingDefaults.locationSql(":catalogId", "m.id")
                 + """
