@@ -59,6 +59,7 @@ function everywhere(same: Schemas['CarriageVerdict']): Schemas['CarriageByLocati
 }
 
 const bags = {
+  confirmWarnings: [],
   baggage: { noFlight: false, cabinAllowanceG: 7000, checkedAllowanceG: 15000, bagWeightG: 0 },
   bag: { cabinTotalG: 600, checkedTotalG: 3500, cabinOverG: 0, checkedOverG: 0 },
 }
@@ -97,8 +98,10 @@ describe('itemIssue', () => {
     })
   })
 
-  it('조건부 허용이면 주황으로 조건이 있다고 한다', () => {
-    expect(itemIssue({ item: item({ location: 'CABIN' }), carriage: battery }, [], bags)).toEqual({
+  it('조건부 허용 경고가 남은 짐은 주황으로 조건이 있다고 한다', () => {
+    const entry = { item: item({ location: 'CABIN' }), carriage: battery }
+    const confirmWarnings: Schemas['ConfirmIssue'][] = [{ type: 'CARRIAGE_LIMITED', itemId: 1 }]
+    expect(itemIssue(entry, [], { ...bags, confirmWarnings })).toEqual({
       text: '조건이 있어요',
       tone: 'warn',
     })
