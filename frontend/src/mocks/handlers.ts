@@ -492,6 +492,19 @@ export const handlers = [
   ),
   http.get('*/api/me', () => HttpResponse.json(mockMe)),
   http.delete('*/api/me', () => new HttpResponse(null, { status: 204 })),
+  http.post('*/api/trips/:tripId/items/scan-confirm', async ({ request }) => {
+    const { rows } = (await request.json()) as components['schemas']['ScanConfirmRequest']
+    return HttpResponse.json({
+      rows: rows.map(({ clientRowId, action, itemId }) => ({
+        clientRowId,
+        result: action === 'CHECK' ? 'CHECKED' : 'CREATED',
+        itemId: itemId ?? 300,
+        findings: [],
+      })),
+      confirmationCleared: false,
+      confirmed: false,
+    } satisfies components['schemas']['ScanConfirmResponse'])
+  }),
   http.post('*/api/trips/:tripId/items/recognize', () =>
     HttpResponse.json({
       analysisId: '12345678-1234-4234-8234-123456789abc',
