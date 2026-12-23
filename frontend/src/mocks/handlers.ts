@@ -123,6 +123,8 @@ let aiPreferences = mockAiPreferences
 
 /** 테스트마다 가짜 서버의 상태를 처음으로 돌린다(테스트 설정이 부른다). */
 export function resetMockState() {
+  const { me, sharedItems } = mockTripHome(demo.trip.id)
+  Object.assign(demo, { me, sharedItems })
   initialItemsPending = false
   aiPreferences = mockAiPreferences
 }
@@ -587,6 +589,8 @@ export function mockCarriagePreview(
   } satisfies components['schemas']['CarriagePreviewResponse']
 }
 
+export const demo: components['schemas']['TripHomeResponse'] = mockTripHome('autoTrip_271')
+demo.members.forEach((m) => (m.confirmed = true))
 export const handlers = [
   http.get('*/api/trips/:tripId/me/favorite-candidates', () =>
     HttpResponse.json({
@@ -702,6 +706,50 @@ export const handlers = [
     initialItemsPending = false
     return new HttpResponse(null, { status: 204 })
   }),
+  http.post('*/api/trips/:tripId/distribution/preview', () => {
+    const name = demo.me.memberId === 1 ? '멀티탭을' : '구급상자를'
+    const bag = { cabinTotalG: 5000, checkedTotalG: 9000, cabinOverG: 0, checkedOverG: 0 }
+    return HttpResponse.json({
+      status: 'OPTIMAL',
+      previewId: crypto.randomUUID(),
+      expiresAt: new Date(Date.now() + 900000).toISOString(),
+      assignments: [
+        { itemId: 1, memberId: 1, location: 'CABIN' },
+        { itemId: 2, memberId: 2, location: 'CHECKED' },
+      ],
+      totals: [1, 2, 3, 4].map((memberId) => {
+        const cabin = memberId === 1 ? 400 : 0
+        const checked = memberId === 2 ? 600 : 0
+        return {
+          memberId,
+          beforeG: 14000,
+          afterG: 14000 + cabin + checked,
+          bagBefore: bag,
+          bagAfter: { ...bag, cabinTotalG: 5000 + cabin, checkedTotalG: 9000 + checked },
+        }
+      }),
+      overG: { before: 0, after: 0 },
+      blockers: [],
+      excluded: [],
+      myWarnings: [name + ' 확인해 주세요.'],
+    } satisfies components['schemas']['DistributionPreview'])
+  }),
+  http.post('*/api/trips/:tripId/distribution/apply', async ({ request, params }) => {
+    const { previewId } =
+      (await request.json()) as components['schemas']['ApplyDistributionRequest']
+    const error = { code: 'INVALID_INPUT', message: '요청을 확인해 주세요.' }
+    if (!previewId || !request.headers.get('Idempotency-Key'))
+      return HttpResponse.json(error, { status: 400 })
+    if (params.tripId === demo.trip.id) {
+      demo.sharedItems[0]!.assigneeMemberId = 1
+      Object.assign(demo.sharedItems[1]!, { assigneeMemberId: 2, location: 'CHECKED' })
+    }
+    return HttpResponse.json({
+      previewId,
+      appliedItemIds: [1, 2],
+    } satisfies components['schemas']['ApplyDistributionResponse'])
+  }),
+  http.get('*/api/trips/autoTrip_271', () => HttpResponse.json(demo)),
   http.get('*/api/trips/:tripId', ({ params }) =>
     HttpResponse.json(mockTripHome(String(params.tripId))),
   ),
@@ -713,6 +761,12 @@ export const handlers = [
     } satisfies components['schemas']['InviteResponse']),
   ),
   http.post('*/api/trips/:tripId/visits', () => new HttpResponse(null, { status: 204 })),
+  http.get('*/api/trips/autoTrip_271/me/items', () => {
+    const me = mockMyItems()
+    if (demo.sharedItems[0]!.assigneeMemberId)
+      me.items.push(myItem(1, 'SHARED', '멀티탭', 400, 'CABIN', false, false))
+    return HttpResponse.json({ ...me, confirmedAt: '2026-12-23T00:00:00Z' })
+  }),
   http.get('*/api/trips/:tripId/me/items', () => HttpResponse.json(mockMyItems())),
   http.get('*/api/trips/:tripId/expenses', () => HttpResponse.json(mockExpenses())),
   // 지출 등록: 보낸 값으로 만든 지출을 돌려준다. 목록은 그대로다.
