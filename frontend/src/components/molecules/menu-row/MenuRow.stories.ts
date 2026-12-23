@@ -93,6 +93,16 @@ export const Roomy: Story = {
   }),
 }
 
+/** 아이콘 없는 큰 줄(서비스 안내 1471:57900). 아래 줄이 글자와 같은 자리에서 시작한다. */
+export const RoomyWithoutIcon: Story = {
+  args: { to: '/', chevron: true, roomy: true },
+  render: (args) => ({
+    components: { MenuRow },
+    setup: () => ({ args }),
+    template: '<MenuRow v-bind="args">나너짐 소개</MenuRow>',
+  }),
+}
+
 /** 누를 수 있지만 덜 쓰는 줄(내 계정 1393:7169의 회원 탈퇴) */
 export const Quiet: Story = {
   args: { button: true, quiet: true },
