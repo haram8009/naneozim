@@ -63,8 +63,10 @@ async function go(path: string) {
 }
 async function press(name: string) {
   const button = () => wrapper.findAll('button').find((b) => b.text() === name)
-  await vi.waitFor(() => expect(button()?.attributes('disabled')).toBeUndefined())
-  await vi.waitFor(() => expect(button()).toBeDefined())
+  await vi.waitFor(() => {
+    expect(button()).toBeDefined()
+    expect(button()!.attributes('disabled')).toBeUndefined()
+  })
   await button()!.trigger('click')
   await flushPromises()
 }
