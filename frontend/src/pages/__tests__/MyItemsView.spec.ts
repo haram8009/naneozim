@@ -1486,16 +1486,28 @@ it('촬영 권한이 있을 때 사진을 고르지 않고 취소하면 내 짐�
   expect(w.find('[role="dialog"]').exists()).toBe(false)
 })
 
-it.each(['input[capture]', 'input[aria-label="갤러리"]'])(
-  '미리보기와 검토 중에 다시 고르다 취소해도 하던 내용을 남긴다 (%s)',
-  async (input) => {
-    const { wrapper: w } = await analyzePhoto(async (view) => {
+it.each([
+  ['input[capture]', 'granted'],
+  ['input[capture]', 'denied'],
+  ['input[aria-label="갤러리"]', 'denied'],
+] as const)(
+  '미리보기와 검토 중에 다시 고르다 취소해도 하던 내용을 남긴다 (%s, %s)',
+  async (input, state) => {
+    cameraPermission(state)
+    async function cancelAgain(view: VueWrapper) {
       await view.get(input).trigger('cancel')
+      await flushPromises()
+      expect(view.text().includes('브라우저 설정')).toBe(
+        input === 'input[capture]' && state === 'denied',
+      )
+    }
+    const { wrapper: w } = await analyzePhoto(async (view) => {
+      await cancelAgain(view)
       expect(view.text()).toContain('사진 미리보기')
     })
     await vi.waitFor(() => expect(w.text()).toContain('인식 결과 검토'))
     await w.get('[aria-label="인식 이름"]').setValue('손수건')
-    await w.get(input).trigger('cancel')
+    await cancelAgain(w)
     expect(w.get<HTMLInputElement>('[aria-label="인식 이름"]').element.value).toBe('손수건')
   },
 )
