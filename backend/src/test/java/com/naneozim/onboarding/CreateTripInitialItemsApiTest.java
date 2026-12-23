@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import com.naneozim.recommendation.application.CurrentTagSet;
 import com.naneozim.recommendation.infra.ModelFailure;
 import com.naneozim.support.FakeResponsesClient;
 import com.naneozim.support.IntegrationTest;
@@ -108,9 +109,9 @@ class CreateTripInitialItemsApiTest {
             jdbc.queryForObject(
                 "select tags::text from destination_profile where destination_key = '오키나와'"
                     + " and route = 'INTERNATIONAL' and start_month = 6 and source = 'SEEDED'"
-                    // 태그 버전을 올리면 버전마다 SEEDED 행이 있다(V14·V15). 지금 읽는 것은 가장 높은 버전이다
-                    + " and tag_version = (select max(tag_version) from destination_profile)",
-                String.class));
+                    + " and tag_version = ?",
+                String.class,
+                CurrentTagSet.VERSION));
     assertThat(fake.calls()).as("미리 만든 여행지는 제안도 방 만들기도 AI를 부르지 않는다").isEmpty();
   }
 
