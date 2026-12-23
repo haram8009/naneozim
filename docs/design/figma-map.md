@@ -2,7 +2,7 @@
 
 Figma UXUI 파일에서 어떤 화면이 어디에 있는지와 작업 규칙만 담는다. **무엇을 정했는지는 [결정 기록](../decisions/log.md), 정하지 않은 것은 [결정 대기](../decisions/open.md)에 있다.** 화면 상태의 원본은 Figma 프레임 이름 앞의 접두어(`[확정]` 등)이고, 이 문서는 그것을 찾아가는 지도다. 2026-12-03 이전의 분석·작업 일지는 [archive](../archive/2026-11-30-uiux-revision-plan.md)에 있다.
 
-## 품목 사전 검색 · #625 [대기]
+## 품목 사전 검색 · #625 [확정]
 
 [19 품목 선택 진입](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1471-58691) 다음 화면이다. 열린 이슈 섹션 오른쪽에 390×844 프레임 다섯 개를 배치했다. 검색창과 하단 버튼은 고정하고 결과 목록을 스크롤한다. [HTML 시안](prototypes/catalog-search.html)에서 상태를 전환해 볼 수 있다.
 
