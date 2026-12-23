@@ -123,6 +123,29 @@ class FavoriteCopyApiTest {
   }
 
   @Test
+  @DisplayName("F-02-07 저장한 조건은 확인한 값을 보냈을 때만 쓰고, 이 여행의 규칙으로 다시 검사한다")
+  void 확인하지_않은_저장_조건은_쓰지_않는다() throws Exception {
+    long battery =
+        favorite(mine, "보조배터리", ",\"location\":\"CABIN\",\"conditions\":{\"batteryWh\":200}");
+
+    String body =
+        content(
+            add(
+                    mine,
+                    key,
+                    row("a", battery, ""),
+                    row("b", battery, ",\"conditions\":{\"batteryWh\":200}"),
+                    row("c", battery, ",\"conditions\":{\"batteryWh\":37}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.rows[0].findings[0]").value("CONDITION_REQUIRED"))
+                .andExpect(jsonPath("$.rows[1].code").value("CARRIAGE_PROHIBITED")));
+
+    assertThat(results(body)).containsExactly("CREATED", "REJECTED", "CREATED");
+    assertThat(item(body, 0)).containsEntry("wh", null);
+    assertThat(item(body, 2)).containsEntry("wh", "37");
+  }
+
+  @Test
   @DisplayName("AC-2-12 저장 목록을 고치거나 지워도 만든 짐은 그대로다")
   void 만든_뒤에는_저장_목록과_이어지지_않는다() throws Exception {
     long card = favorite(mine, "수제 엽서", ",\"quantity\":2");
