@@ -89,6 +89,7 @@ const mockAiPreferences: components['schemas']['AiPreferencesResponse'] = {
   textEnabled: null,
   photoAcknowledged: null,
   noticeVersion: { text: 1, photo: 1 },
+  available: { text: true, photo: true },
 }
 let aiPreferences = mockAiPreferences
 
@@ -550,6 +551,9 @@ export const handlers = [
         ? mockInitialItems
         : ({ pending: false, items: [] } satisfies components['schemas']['InitialItemsResponse']),
     ),
+  ),
+  http.post('*/api/trips/:tripId/me/item-recommendations', () =>
+    HttpResponse.json({ items: [] } satisfies components['schemas']['ItemRecommendationsResponse']),
   ),
   http.post('*/api/trips/:tripId/me/initial-items', () => {
     initialItemsPending = false

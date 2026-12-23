@@ -8,7 +8,7 @@ import { withDirection } from '@/utils/josa'
  * - `unmatched`: 사전에서 찾지 못한 이름(확인 필요 1314:7638). [비슷한 품목 찾기]
  * - `notFound`: 찾아봤지만 후보가 없거나 실패(후보 없음 1314:7715). [비슷한 품목 찾기] [그대로 두기]
  * - `chosen`: 후보를 골라 그 품목으로 미리 본 뒤(고른 뒤 판정 1314:8051). '보조배터리로 확인했어요 · 바꾸기'
- * 서버가 기능을 꺼 두었으면(`searchable` false) 링크 없이 '확인 필요'만 남긴다. 누른 링크가 사라질 때 포커스를
+ * 서버가 기능을 꺼 두었으면(`searchable` false) 링크 없이 '확인 필요'만 남기고, 고른 뒤면 [바꾸기]를 숨긴다. 누른 링크가 사라질 때 포커스를
  * 받을 수 있게 그때만 바깥 상자에 tabindex="-1"을 준다(탭으로는 들르지 않고, 포커스 테두리는 그대로 보인다).
  * `busy`(후보를 기다리는 최대 6초)면 찾기 버튼을 잠가 '찾는 중이에요'로 바꾼다. 누른 버튼에 포커스가 남도록
  * disabled 대신 aria-disabled로 잠근다. 바뀐 글자와 결과 문구는 감싸는 폼이 늘 두는 role="status" 자리에서
@@ -30,15 +30,18 @@ const emit = defineEmits<{ search: []; keep: []; change: [] }>()
 <template>
   <div :tabindex="searchable ? undefined : -1">
     <p v-if="state === 'chosen'" class="text-12 text-muted">
-      {{ withDirection(chosenName) }} 확인했어요 ·
-      <button
-        type="button"
-        aria-label="고른 품목 바꾸기"
-        class="-mx-2 -my-3.5 px-2 py-3.5"
-        @click="emit('change')"
-      >
-        바꾸기
-      </button>
+      {{ withDirection(chosenName) }} 확인했어요
+      <template v-if="searchable">
+        ·
+        <button
+          type="button"
+          aria-label="고른 품목 바꾸기"
+          class="-mx-2 -my-3.5 px-2 py-3.5"
+          @click="emit('change')"
+        >
+          바꾸기
+        </button>
+      </template>
     </p>
     <div v-else class="flex flex-col gap-1">
       <p class="flex items-center gap-1.5 text-14 font-bold text-ink">

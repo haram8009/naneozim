@@ -17,7 +17,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 @EnableConfigurationProperties(AiBudget.Prices.class)
 record AiBudget(
     Prices prices,
-    OpenAiProperties provider,
+    AiSwitch switches,
     TransactionTemplate tx,
     JdbcClient jdbc,
     LoginAccounts accounts,
@@ -68,9 +68,7 @@ record AiBudget(
         isDestination(attempt)
             ? prices.destinationEnabled()
             : isPhoto(attempt) ? prices.photoEnabled() : prices.textEnabled();
-    boolean allowedProvider =
-        !prices.directOnly() || "https://api.openai.com/v1".equals(provider.baseUrl());
-    return enabled && allowedProvider && prices.valid(provider.model());
+    return switches.callable(enabled);
   }
 
   @Override
@@ -83,7 +81,7 @@ record AiBudget(
     Reservation r =
         tx.execute(
             status -> {
-              var held = reserve(user, attempt, destination, photo, max);
+              var held = reserve(user, destination, photo, max);
               if (held.failure() == null && !limiter.tryAcquire(request.schemaName(), user)) {
                 status.setRollbackOnly();
                 return new Reservation(null, ModelFailure.RATE_LIMITED);
@@ -109,23 +107,12 @@ record AiBudget(
     return now.atZone(ZoneId.of("Asia/Seoul")).toLocalDate();
   }
 
-  private Reservation reserve(
-      long user, Attempt attempt, boolean destination, boolean photo, BigDecimal max) {
+  private Reservation reserve(long user, boolean destination, boolean photo, BigDecimal max) {
     if (!destination) {
       accounts.lock(user);
       var choice = preferences.get(user);
       Boolean allowed = photo ? choice.photoAcknowledged() : choice.textEnabled();
-      // 기존 수동 검색은 요청별 externalProcessing 확인을 마쳤다. 이전 버전 선택은 재사용하지 않는다.
-      boolean manual =
-          attempt == Attempt.NAME_MATCH
-              && allowed == null
-              && jdbc.sql("select 1 from ai_preference where user_id=? and channel='TEXT'")
-                  .param(user)
-                  .query(Integer.class)
-                  .optional()
-                  .isEmpty();
-      if (!manual && !Boolean.TRUE.equals(allowed))
-        return new Reservation(null, ModelFailure.DECLINED);
+      if (!Boolean.TRUE.equals(allowed)) return new Reservation(null, ModelFailure.DECLINED);
     }
     LocalDate today = day(Instant.now());
     LocalDate month = today.withDayOfMonth(1);

@@ -127,6 +127,7 @@
 
 - [ ] Oracle 계정의 등록 국가가 한국인지 확인한다. 한국이면 [한국용 계약서](https://www.oracle.com/contracts/docs/cloud_csa_online_v062223_kr_engkor.pdf)(2023-06판)의 계약 상대는 Oracle Korea Ltd다. 이 계약서는 [개인정보 처리 합의서](https://www.oracle.com/contracts/docs/data-processing-agreement-oracle-services-081425.pdf)(2025-08-14판)를 계약에 넣고, 합의서에 처리 목적, 보호조치, 재위탁, 감사, 삭제 조건이 있다([법 제26조](https://www.law.go.kr/법령/개인정보보호법/제26조), [시행령 제29조의10](https://www.law.go.kr/법령/개인정보보호법시행령/제29조의10))
 - [ ] **운영에서 AI를 켜기 전에** 문안 4·5번에 AI 업체와 보내는 정보를 적고 7일 전에 알린다. 2026-12-22에 운영 서버의 키와 모델은 비어 있어 AI로 보내는 정보가 없고, 그래서 문안에 AI 업체를 적지 않았다. OpenAI 직접 호출로 바꾼 뒤에 켠다. 업체별 항목은 [#411](https://github.com/haram8009/naneozim/pull/411)에서 공개했던 OpenAI 문안에서 GMS를 빼고 다시 쓴다
+- [ ] **운영에서 AI를 켤 때** `AiPreferences.CURRENT`의 안내 버전을 올린다. AI가 꺼진 2026-12-23에 받은 짐 이름 허용은 받는 업체를 알리지 않은 버전 1이라 다시 물어야 한다([#528](https://github.com/haram8009/naneozim/issues/528))
 - [ ] 그때 OpenAI 계정에 기본 [최대 30일](https://developers.openai.com/api/docs/guides/your-data)이 적용되는지 확인한다. `store=false`는 이 기간을 줄이지 않는다. 계약 상대는 [OpenAI OpCo, LLC](https://openai.com/policies/data-processing-addendum/)(미국 샌프란시스코)이고, 재위탁 업체의 국가는 확인하지 못했다. 직접 계약하면 [서비스 계약](https://openai.com/policies/services-agreement/) 5.3이 이 부속서를 계약에 넣는다
 - [ ] OpenAI로 바꾸기 전에 GMS로 켜야 하면 GMS도 문안에 적고, 먼저 SSAFY에 기록 보관 기간, 처리 위탁 조건, 외부 서비스에 써도 되는지를 묻는다
 - [ ] AI를 켜면 본인 확인용 방의 여행지(확인 번호)도 처음 짐 고르기에서 AI로 가고 추천 캐시에 남는다. 켜기 전에 확인용 방을 만들 때 처음 짐 고르기를 건너뛰게 안내하거나 번호를 바꾼다

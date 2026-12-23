@@ -10,6 +10,7 @@ import shareIcon from '@/assets/icons/share.svg'
 import AppIcon from '@/components/atoms/app-icon/AppIcon.vue'
 import AssigneeSheet from '@/components/organisms/assignee-sheet/AssigneeSheet.vue'
 import ConfirmSheet from '@/components/molecules/confirm-sheet/ConfirmSheet.vue'
+import RecommendationSheet from '@/components/organisms/recommendation-sheet/RecommendationSheet.vue'
 import InitialItemsSheet from '@/components/organisms/initial-items-sheet/InitialItemsSheet.vue'
 import InstallSheet from '@/components/organisms/install-sheet/InstallSheet.vue'
 import MemberCardsSection from '@/components/organisms/member-cards-section/MemberCardsSection.vue'
@@ -72,6 +73,8 @@ if (router.options.history.state.pickInitialItems) {
     { once: true },
   )
 }
+const { suggestions, busy, decide, pending } = initial.recommendations
+const packingOpen = computed(() => initial.open.value || suggestions.value.length > 0)
 const pageTitle = useTemplateRef('page-title')
 /** 다른 시트가 이어서 뜨면 그 시트가 포커스를 갖는다. */
 function focusTitle() {
@@ -80,14 +83,14 @@ function focusTitle() {
   })
 }
 /** 저절로 뜬 시트라 돌아갈 버튼이 없다. 닫히면(다른 방으로 옮겨 닫혀도) 화면 제목으로 포커스를 돌려준다. */
-watch(initial.open, (now) => {
+watch(packingOpen, (now) => {
   if (!now) focusTitle()
 })
 function closeInitial() {
   initial.close()
 }
-async function chooseInitial(catalogItemIds: number[]) {
-  if (await initial.choose(catalogItemIds)) void reload()
+async function chooseInitial(catalogItemIds: number[], manual?: number[]) {
+  if (await initial.choose(catalogItemIds, manual)) void reload()
 }
 
 function invite() {
@@ -124,7 +127,7 @@ const menuOpen = computed(
   () =>
     route.name === 'trip-menu' &&
     assigning.value === null &&
-    !initial.open.value &&
+    !packingOpen.value &&
     !install.open.value,
 )
 // 방 정보는 메뉴 자리를 바꿔 열어서, 거기서 뒤로 와도 기록에 남은 앞 주소는 메뉴다.
@@ -151,13 +154,14 @@ function closeMenu() {
 
 /** 시트가 열려 뒤의 홈과 아래 탭을 막는다. */
 const covered = computed(
-  () => assigning.value !== null || initial.open.value || menuOpen.value || install.open.value,
+  () => assigning.value !== null || packingOpen.value || menuOpen.value || install.open.value,
 )
 useTabBarInert(() => covered.value)
 
 /** 홈이 보이고 다른 시트가 없을 때 띄운다. 로그인으로 가거나 연결이 끊겨 홈이 없으면 띄우지 않는다. */
+const canOffer = computed(() => !covered.value && !busy.value && !pending.value)
 watch(
-  () => arrived.value === tripId.value && home.value !== null && !covered.value,
+  () => arrived.value === tripId.value && home.value !== null && canOffer.value,
   (ready) => {
     if (!ready) return
     arrived.value = null
@@ -318,6 +322,13 @@ async function assign(memberId: number | null) {
     :busy="sending"
     @confirm="assign(null)"
     @cancel="closeAssign()"
+  />
+  <RecommendationSheet
+    v-if="suggestions.length && !assigning && !install.open.value && !initial.open.value"
+    @vue:mounted="initial.recommendations.shown"
+    :items="suggestions"
+    :busy="busy"
+    @decide="decide"
   />
   <TripMenuSheet v-if="menuOpen" :trip-id="tripId" @close="closeMenu" />
   <InitialItemsSheet
