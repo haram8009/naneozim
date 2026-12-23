@@ -1,5 +1,7 @@
 package com.naneozim.reference.application;
 
+import com.naneozim.common.error.ApiException;
+import com.naneozim.common.error.ErrorCode;
 import com.naneozim.reference.domain.CatalogNames;
 import java.util.List;
 import java.util.Optional;
@@ -10,6 +12,9 @@ import org.springframework.transaction.annotation.Transactional;
 /** 품목 기준 데이터. SQL로 직접 고치므로 캐시하지 않는다(api.md 공통 조회 비용). */
 @Service
 public class Catalog {
+
+  private static final int MAX_QUERY_LENGTH = 20;
+  private static final int MAX_HITS = 10;
 
   private final JdbcClient jdbc;
 
@@ -50,6 +55,47 @@ public class Catalog {
             (rs, i) ->
                 new CatalogMatch(rs.getLong(1), rs.getInt(2), rs.getBoolean(3), rs.getString(4)))
         .optional();
+  }
+
+  /**
+   * 검색어가 이름이나 별칭에 들어 있는 품목(api.md 품목 사전 검색). 사람이 고를 후보라 {@link #match}와 달리 부분만 같아도 찾는다. 표준명도 별칭으로
+   * 들어 있어 별칭만 본다. 검색어의 %와 _가 와일드카드가 되지 않게 LIKE 대신 strpos를 쓴다.
+   */
+  @Transactional(readOnly = true)
+  public List<CatalogHit> search(String query) {
+    String key = CatalogNames.normalize(query);
+    String stripped = query.strip();
+    int length = stripped.codePointCount(0, stripped.length()); // 짐 이름과 같은 방법
+    // PostgreSQL은 NUL이 든 문자열을 받지 않는다
+    if (key.isEmpty() || length > MAX_QUERY_LENGTH || key.indexOf('\0') >= 0) {
+      throw ApiException.of(ErrorCode.INVALID_INPUT);
+    }
+    return jdbc.sql(
+            """
+            with matched as (
+              select c.id, c.name, c.default_weight_g, a.alias,
+                case when a.alias = :key then 0 when strpos(a.alias, :key) = 1 then 1 else 2 end
+                  as step,
+                a.alias = lower(regexp_replace(c.name, '\\s', '', 'g')) as is_name
+              from catalog_alias a
+              join catalog_item c on c.id = a.catalog_item_id
+              where strpos(a.alias, :key) > 0
+            ), best as (
+              select distinct on (id) *
+              from matched
+              order by id, step, is_name desc, alias collate "C"
+            )
+            select id, name, default_weight_g, case when is_name then null else alias end
+            from best
+            order by step, name collate "C"
+            limit :max
+            """)
+        .param("key", key)
+        .param("max", MAX_HITS)
+        .query(
+            (rs, i) ->
+                new CatalogHit(rs.getLong(1), rs.getString(2), rs.getInt(3), rs.getString(4)))
+        .list();
   }
 
   /** 품목 사전 전체(번호 순). 이름 매칭이 후보 목록으로 보낸다. 품목은 마이그레이션으로만 늘어 사람이 검토한 것뿐이다. */
