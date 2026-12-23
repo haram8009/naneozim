@@ -7,6 +7,9 @@ import com.naneozim.feedback.application.SheetExport;
 import com.naneozim.feedback.application.SheetExport.Entry;
 import com.naneozim.support.IntegrationTest;
 import com.naneozim.support.TripFixtures;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -19,6 +22,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -62,6 +66,133 @@ class SheetExportTest {
 
   String status() {
     return jdbc.queryForObject("select sync_status from feedback where id = ?", String.class, id);
+  }
+
+  void erase(long owner, String step, boolean confirmed, boolean dryRun) throws IOException {
+    String sql = Files.readString(Path.of("ops", "erase-feedback.sql"));
+    tx.executeWithoutResult(
+        ignored -> {
+          jdbc.execute("set local lock_timeout = '300ms'");
+          setting("user_id", owner);
+          setting("feedback_id", id);
+          setting("step", step);
+          setting("writes_finished", confirmed);
+          if (!dryRun) setting("dry_run", "off");
+          jdbc.execute(sql);
+        });
+  }
+
+  void setting(String key, Object value) {
+    jdbc.queryForObject(
+        "select set_config(?, ?, true)", String.class, "naneozim." + key, value.toString());
+  }
+
+  @Test
+  void 소유자가_다르거나_확인만_하면_전송_상태가_바뀌지_않는다() {
+    approve(SUMMARY);
+    assertThatThrownBy(() -> erase(user + 1, "stop", false, false))
+        .isInstanceOf(DataAccessException.class)
+        .rootCause()
+        .hasMessageContaining("삭제 대상 불일치");
+    assertThatThrownBy(() -> erase(user, "stop", false, true))
+        .isInstanceOf(DataAccessException.class)
+        .rootCause()
+        .hasMessageContaining("확인만 했다");
+    assertThat(status()).isEqualTo("APPROVED");
+  }
+
+  @Test
+  void 중지한_의견만_승인과_재전송을_막고_다른_의견은_전송한다() throws Exception {
+    long other = submit();
+    jdbc.update(
+        "update feedback set sync_status='APPROVED', approved_summary=? where id=?",
+        SUMMARY,
+        other);
+    erase(user, "stop", false, false);
+    assertThatThrownBy(() -> approve(SUMMARY)).isInstanceOf(DataAccessException.class);
+    FakeSheet sheet = new FakeSheet();
+    assertThat(new SheetExport(jdbc, tx, sheet).exportApproved()).isOne();
+    assertThat(sheet.rows).containsOnlyKeys(other + 1);
+    assertThat(status()).isEqualTo("ERASING");
+  }
+
+  @Test
+  void 외부_쓰기_종료를_확인한_뒤_지우면_재시도해도_복원되지_않는다() throws Exception {
+    approve(SUMMARY);
+    var sheet =
+        new FakeSheet() {
+          Runnable delayed;
+
+          @Override
+          public void writeRaw(long row, Entry entry) {
+            delayed = () -> super.writeRaw(row, entry);
+            throw new IllegalStateException();
+          }
+        };
+    SheetExport export = new SheetExport(jdbc, tx, sheet);
+    assertThatThrownBy(export::exportApproved).isInstanceOf(IllegalStateException.class);
+    assertThatThrownBy(() -> erase(user, "erase", true, false))
+        .rootCause()
+        .hasMessageContaining("전송 중지 필요");
+    erase(user, "stop", false, false);
+    assertThat(export.exportApproved()).isZero();
+    assertThatThrownBy(() -> erase(user, "erase", false, false))
+        .rootCause()
+        .hasMessageContaining("외부 쓰기 종료 확인 필요");
+    assertThat(
+            jdbc.queryForObject(
+                "select approved_summary from feedback where id=?", String.class, id))
+        .isNull();
+    sheet.delayed.run();
+    assertThat(sheet.rows).containsOnlyKeys(id + 1);
+    assertThatThrownBy(() -> erase(user, "erase", true, true))
+        .rootCause()
+        .hasMessageContaining("확인만 했다");
+    assertThat(status()).isEqualTo("ERASING");
+    erase(user, "erase", true, false);
+    sheet.rows.remove(id + 1);
+    assertThat(export.exportApproved()).isZero();
+    assertThat(sheet.rows).isEmpty();
+    assertThat(jdbc.queryForObject("select count(*) from feedback where id=?", Long.class, id))
+        .isZero();
+  }
+
+  @Test
+  void 전송_중_삭제를_요청하면_진행_중인_쓰기_뒤에_중지된다() throws Exception {
+    approve(SUMMARY);
+    var entered = new CountDownLatch(1);
+    var release = new CountDownLatch(1);
+    var sheet =
+        new FakeSheet() {
+          @Override
+          public void writeRaw(long row, Entry entry) {
+            entered.countDown();
+            try {
+              assertThat(release.await(10, TimeUnit.SECONDS)).isTrue();
+            } catch (InterruptedException ex) {
+              throw new AssertionError(ex);
+            }
+            super.writeRaw(row, entry);
+          }
+        };
+    var export = new SheetExport(jdbc, tx, sheet);
+    try (var pool = Executors.newSingleThreadExecutor()) {
+      var first = pool.submit(export::exportApproved);
+      try {
+        assertThat(entered.await(5, TimeUnit.SECONDS)).isTrue();
+        assertThatThrownBy(() -> erase(user, "stop", false, false))
+            .rootCause()
+            .isInstanceOfSatisfying(
+                java.sql.SQLException.class, ex -> assertThat(ex.getSQLState()).isEqualTo("55P03"));
+        release.countDown();
+        assertThat(first.get(5, TimeUnit.SECONDS)).isOne();
+        erase(user, "stop", false, false);
+      } finally {
+        release.countDown();
+      }
+    }
+    assertThat(status()).isEqualTo("ERASING");
+    assertThat(export.exportApproved()).isZero();
   }
 
   static class FakeSheet implements SheetExport.Sheet {
