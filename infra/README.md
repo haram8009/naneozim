@@ -249,6 +249,12 @@ docker compose ps                                              # backend가 heal
 docker compose logs --tail 20 db backend                       # 최근 로그가 그대로 보이는지
 ```
 
+DB는 `log_error_verbosity=terse`로 띄운다. 제약 위반의 `DETAIL`에 멤버 이름 같은 행의 값이 실리기 때문이다([#774](https://github.com/haram8009/naneozim/issues/774)). `ERROR`와 `STATEMENT`(SQL 틀)는 남는다. 손으로 친 SQL은 틀이 아니라 적은 값까지 `STATEMENT`에 남을 수 있다. 이 설정도 위의 `docker compose up -d --no-deps --wait db`로 다시 만들어야 적용된다. `--no-deps` 없이 backend를 올리면 바뀐 db도 함께 다시 만들어진다. 적용한 뒤 확인한다.
+
+```bash
+docker compose exec -T db psql -U naneozim -d naneozim -Atc 'show log_error_verbosity' </dev/null   # terse
+```
+
 다시 만든 컨테이너는 예전 로그 파일을 함께 지운다. 장애를 조사하는 중이면 먼저 `docker compose logs --no-color <서비스> > 파일`로 받아 둔다. backend는 [탈퇴한 계정 번호](#탈퇴한-계정-번호-남기기)도 옮긴다.
 
 ### 로그 보관 기간과 가리는 정보
