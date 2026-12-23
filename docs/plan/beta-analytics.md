@@ -12,7 +12,7 @@
 | invite_view, login_start, login_result, join_saved, trip_saved, invite_share | 미리보기 노출, 인증 출발·귀환, 참여·생성 성공, 공유 시도 |
 | suggestion_shown, suggestion_saved | 목록 표시, 추천을 직접 고른 채 저장 성공. 기본 체크만 저장한 경우 구별 |
 | match_requested, match_chosen, match_saved | 동의 후 직접 요청, 후보 선택, 최종 저장 |
-| item_added, item_edited, self_assigned, item_checked, list_confirmed | 본인이 직접 수행한 변경의 서버 성공. 자동 생성·재전송·폴링 제외 |
+| item_added, item_edited, self_assigned, item_checked, list_confirmed | 본인이 직접 수행한 변경의 서버 성공. 자동 생성·재전송·폴링 제외. item_checked는 체크했을 때만 세고 해제는 세지 않으며, 풀었다가 다시 체크하면 다시 센다 |
 | distribution_ready, distribution_preview, distribution_applied, reassigned | 실행 가능 최초 진입, 유효 미리보기, 적용 성공, 이후 직접 담당 변경 |
 | photo_applied | 분석한 사진의 적용 결과를 받은 뒤 사진마다 한 번. 새로 체크한 짐 수를 함께 보낸다 |
 | baggage_saved, expense_saved, settlement_view, feedback_saved, error_seen | 허용량·지출 저장, 정산 최초 조회, 의견 저장, 허용한 오류 코드만 |
