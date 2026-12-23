@@ -8,18 +8,18 @@ import PrivacyLink from '@/components/molecules/privacy-link/PrivacyLink.vue'
 
 /**
  * 첫 방문 소개(시안 docs/design/prototypes/beta-entry.html A안, log 12/22).
- * 여행방을 만들 때 카카오로 가입하므로 처음 온 사람에게는 처리방침 동의를 함께 알린다(메뉴에서 열면 링크만).
- * 로그인하지 않고 사이트 주소를 열면 보인다. 메뉴의 '서비스 안내'에서도 같은 화면을 열고 메뉴로 돌아간다.
+ * 여행방을 만들 때 카카오로 가입하므로 처음 온 사람에게는 처리방침 동의를 함께 알린다(내 정보에서 열면 링크만).
+ * 로그인하지 않고 사이트 주소를 열면 보인다. 내 정보의 '서비스 안내'에서도 같은 화면을 열고 내 정보로 돌아간다.
  */
 const route = useRoute()
 const router = useRouter()
 const tripId = computed(() => route.params.tripId)
 
-/** 메뉴에서 왔으면 기록을 쌓지 않고 뒤로 간다. 안내 주소를 바로 열었으면 메뉴로 바꿔 연다. */
-function backToMenu() {
-  const menu = { name: 'trip-menu', params: { tripId: tripId.value } }
-  if (router.options.history.state.back === router.resolve(menu).fullPath) router.back()
-  else void router.replace(menu)
+/** 내 정보에서 왔으면 기록을 쌓지 않고 뒤로 간다. 안내 주소를 바로 열었으면 내 정보로 바꿔 연다. */
+function backToMyInfo() {
+  const myInfo = { name: 'my-info', params: { tripId: tripId.value } }
+  if (router.options.history.state.back === router.resolve(myInfo).fullPath) router.back()
+  else void router.replace(myInfo)
 }
 </script>
 
@@ -34,7 +34,7 @@ function backToMenu() {
       <img :src="artwork" alt="" class="h-42 w-full rounded-md object-cover" />
     </main>
     <footer class="sticky bottom-0 flex flex-col gap-2.5 bg-paper px-5 pt-3 pb-safe-7">
-      <Button v-if="tripId" @click="backToMenu">메뉴로 돌아가기</Button>
+      <Button v-if="tripId" @click="backToMyInfo">메뉴로 돌아가기</Button>
       <RouterLink
         v-else
         :to="{ name: 'trip-create' }"
