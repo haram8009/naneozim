@@ -6,7 +6,7 @@
 
 | 알고 싶은 것 | 문서 |
 |---|---|
-| 스마트 짐 관리 화면 시안 v1.1 | [56개 화면과 동작·제품 정책 차이](product/smart-packing/figma-screens.md) |
+| 스마트 짐 관리 확정 화면 v1.1 | [74개 화면과 동작·제품 정책 차이](product/smart-packing/figma-screens.md) |
 | 스마트 짐 관리 v1.1 (개발 전) | [PRD](product/smart-packing/README.md) · [스토리·일정](plan/smart-packing/README.md) · [GitHub 추적](plan/smart-packing/issues.md) · [기존 이슈 영향 분석](plan/smart-packing/legacy-issues.md) |
 | 무엇을 왜 만드나, 누가 쓰나 | [PRODUCT.md](../PRODUCT.md) |
 | 용어 (공용 짐, 구매 지출, 반입 검사 …) | [GLOSSARY.md](../GLOSSARY.md) |
