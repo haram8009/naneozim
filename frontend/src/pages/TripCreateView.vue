@@ -13,11 +13,11 @@ import { useRoute, useRouter } from 'vue-router'
 import { api, ApiError, call } from '@/api/client'
 import type { components } from '@/api/schema'
 import { Field, FieldInput, FieldLabel } from '@/components/molecules/field'
-import { Segment, SegmentOption } from '@/components/molecules/segment'
-import DateRangeField from '@/components/molecules/date-range-field/DateRangeField.vue'
 import { useTripErrorHandler } from '@/composables/useTripErrorHandler'
 import { todayInSeoul } from '@/utils/calendar'
+import { endDemo, inDemo } from '@/utils/betaDemo'
 import { Button } from '@/components/atoms/button'
+import TripInfoFields from '@/components/organisms/trip-info-fields/TripInfoFields.vue'
 import PageHeader from '@/components/molecules/page-header/PageHeader.vue'
 import InitialItemList, {
   type InitialItemSection,
@@ -31,21 +31,25 @@ type ErrorCode = components['schemas']['ErrorCode']
 
 /**
  * 여행방 만들기 · 처음 진입 / 기본(Figma 1122:5481 · 1122:5542). 여행 유형은 12/18에 받지 않는다(log 12/07).
- * '뒤로'는 돌아갈 화면이 없어 그리지 않는다(log 12/11). 빈 칸이 있으면 버튼을 잠근다.
+ * '뒤로'는 내 여행에서 열었을 때만 그린다(log 12/22). 다른 곳에서 열면 돌아갈 화면이 없다. 빈 칸이 있으면 버튼을 잠근다.
  * 멱등키가 없는 만들기라 보내는 동안 버튼을 잠근다(log '여행방 만들기 중복 요청').
  */
 const route = useRoute()
 const router = useRouter()
 const handleError = useTripErrorHandler()
+
+/** 내 여행에서 열었으면 그 주소. 짐 고르기 단계로 가면 기록의 앞 주소가 바뀌므로 처음 열 때 한 번 읽는다. */
+function openedFromTrips() {
+  const { back } = router.options.history.state
+  if (typeof back !== 'string') return undefined
+  return ['my-trips', 'trips'].includes(String(router.resolve(back).name)) ? back : undefined
+}
+const backTo = openedFromTrips()
 const id = useId()
 
 const NAME_MAX = 10
 const DRAFT_KEY = 'naneozim:trip-create-draft'
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
-const routes: { value: Route; label: string }[] = [
-  { value: 'DOMESTIC', label: '국내' },
-  { value: 'INTERNATIONAL', label: '국제' },
-]
 
 function readDraft(): TripDraft | null {
   try {
@@ -93,6 +97,7 @@ const form = reactive(
 // 보내기 직전에 다시 센다. 고른 뒤 자정이 지나면 출발일이 어제가 될 수 있다(NT54).
 const today = ref(todayInSeoul())
 const sending = ref(false)
+const choosingDates = ref(false)
 
 const pastStart = computed(() => form.startDate !== null && form.startDate < today.value)
 const valid = computed(
@@ -278,10 +283,13 @@ async function create(catalogItemIds: number[] | null) {
           ...trimmed(submitted),
           hostName: submitted.hostName.trim(),
           ...(catalogItemIds && { initialItems: { catalogItemIds } }),
+          // 모의 시작 경로로 온 방만 DEMO다. 일반 방은 보내지 않고 서버가 REAL로 둔다(log 12/22)
+          ...(inDemo() && { betaCohort: 'DEMO' as const }),
         },
       }),
     )
     storeDraft(null)
+    endDemo()
     // 방장도 방을 만든 직후 홈에서 개인 짐을 고른다(log 12/21)
     await router.replace({
       name: 'trip-home',
@@ -355,38 +363,23 @@ async function create(catalogItemIds: number[] | null) {
     </footer>
   </div>
   <div v-else class="flex min-h-dvh flex-col">
-    <header class="sticky top-0 z-10 flex h-14 shrink-0 items-center bg-paper justify-center">
+    <PageHeader v-if="backTo" title="새 여행방" center :back="backTo" />
+    <header
+      v-else
+      class="sticky top-0 z-10 flex h-14 shrink-0 items-center bg-paper justify-center"
+    >
       <h1 class="text-20 font-bold text-ink">새 여행방</h1>
     </header>
     <main class="flex flex-1 flex-col gap-6 px-5 pt-2">
-      <Field>
-        <FieldLabel>어디로 가나요?</FieldLabel>
-        <FieldInput
-          v-model="form.destination"
-          maxlength="20"
-          autocomplete="off"
-          placeholder="예: 도쿄, 제주"
-        />
-      </Field>
-
-      <div class="flex flex-col gap-2">
-        <Segment
-          v-model="form.route"
-          legend="국내와 국제 중 어디인가요?"
-          :aria-describedby="`${id}-route-hint`"
-        >
-          <SegmentOption v-for="option in routes" :key="option.value" :value="option.value">
-            {{ option.label }}
-          </SegmentOption>
-        </Segment>
-        <p :id="`${id}-route-hint`" class="text-14 text-muted">짐 목록과 반입 기준이 달라져요.</p>
-      </div>
-
-      <DateRangeField
+      <TripInfoFields
+        v-model:destination="form.destination"
+        v-model:route="form.route"
         v-model:start-date="form.startDate"
         v-model:end-date="form.endDate"
+        v-model:choosing-dates="choosingDates"
         :today="today"
-        :error="pastStart ? '출발일은 오늘이나 이후여야 해요' : undefined"
+        route-hint="짐 목록과 반입 기준이 달라져요."
+        :date-error="pastStart ? '출발일은 오늘이나 이후여야 해요' : undefined"
       />
 
       <Field>
@@ -401,7 +394,9 @@ async function create(catalogItemIds: number[] | null) {
       </Field>
     </main>
     <footer class="sticky bottom-0 bg-paper px-5 pt-3 pb-safe-7">
-      <Button class="w-full" :disabled="!valid || sending" @click="next"> 다음 </Button>
+      <Button class="w-full" :disabled="!valid || choosingDates || sending" @click="next">
+        다음
+      </Button>
     </footer>
   </div>
 </template>

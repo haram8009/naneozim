@@ -1,5 +1,7 @@
 ## Backlog: naneozim 1차 MVP
 
+신규 범위는 [스마트 짐 관리 v1.1](../plan/smart-packing/README.md)에서 관리한다.
+
 **팀**: RAM ON
 **서비스**: naneozim. "나눠, 짐!"과 "나랑 너랑 짐"이라는 뜻을 담았다
 **플랫폼**: 일반 웹앱 (MVP는 앱인토스를 쓰지 않는다)
@@ -56,10 +58,10 @@ Acceptance Criteria:
 - [ ] 다른 멤버의 이름은 받지 않는다. 이름은 각자 참여할 때 입력한다
 - [ ] 방을 만든 사람이 방장이자 첫 멤버가 된다
 - [ ] 방 화면에 D-day가 표시된다
-- [ ] 방장만 여행 정보를 수정할 수 있다. 다른 멤버에게는 수정 버튼이 없고 API도 거부한다. 날짜 규칙은 만들 때와 같다
+- [ ] 방장만 여행 정보를 수정할 수 있다. 다른 멤버에게는 수정 버튼이 없고 API도 거부한다. 날짜 규칙은 만들 때와 같고, 이미 출발한 여행은 출발일을 그대로 두면 고칠 수 있다
 - [ ] 여행 정보를 수정해도 짐 목록은 그대로 두고 기본 짐을 추가하거나 지우지 않는다
 
-**화면**: [여행방 만들기 · 처음 진입](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-5481) · [여행방 만들기 · 기본](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-5542) · [출발일 선택 중](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-5601) · [당일치기](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-5778) · [지난 출발일 오류](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-5800) · [선이 차오르는 중](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-5824) · [종료일 선택 중](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-5947) · [완료](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-6069) · [당일치기 완료](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-6195) · [이후: 여행 유형 있음 처음 진입](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=468-5137) · [기본](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=468-5220) · [여행 정보 수정](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=468-6362) · [다시 고치기](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=471-9682) · [종료일 선택 중](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=471-9809) · [홈 방장 수정 버튼](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=471-9931)
+**화면**: [여행방 만들기 · 처음 진입](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-5481) · [여행방 만들기 · 기본](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-5542) · [출발일 선택 중](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-5601) · [당일치기](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-5778) · [지난 출발일 오류](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-5800) · [선이 차오르는 중](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-5824) · [종료일 선택 중](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-5947) · [완료](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-6069) · [당일치기 완료](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-6195) · [이후: 여행 유형 있음 처음 진입](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=468-5137) · [기본](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=468-5220) · [여행 정보 수정](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1436-7606) · [국내국제 변경](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1436-7679) · [홈 방장 수정 버튼](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=471-9931)
 
 Priority: P0 | Effort: M | Dependencies: SP1
 
@@ -96,7 +98,7 @@ Acceptance Criteria:
 - [ ] 이름 입력 화면에는 이미 참여한 멤버의 이름이 보인다(처음과 이름 중복 오류 모두)
 - [ ] 여행 상세에는 여행 개요, 여행 금액(등록된 지출 합계), 공용 짐, 공용 짐을 얼마나 챙겼는지(챙긴 공용 짐 수 / 전체 공용 짐 수)가 보인다
 - [ ] 이미 참여한 사람이 링크를 열면 이름을 다시 묻지 않고 여행 상세가 열린다
-- [ ] 로그인한 사람이 초대 링크 없이 사이트를 열면, 나가지 않은 방 중 마지막으로 연 여행방의 홈으로 바로 간다. 그런 방이 없으면 여행방 만들기 처음 화면이 열린다. 내 여행 목록 화면은 두지 않는다 (2026-12-07)
+- [ ] 로그인한 사람이 초대 링크 없이 사이트를 열면, 나가지 않은 방 중 마지막으로 연 여행방의 홈으로 바로 간다. 그런 방이 없으면 여행방 만들기 처음 화면이 열린다. 홈의 메뉴 → 내 여행에서 참여 중인 다른 방으로 이동할 수 있다.
 - [ ] 로그인하지 않은 사람이 초대 링크 없이 사이트를 열면 서비스 소개가 열리고 '여행방 만들기'를 누르면 여행방 만들기 처음 화면이 열린다. '만들기'를 누르면 카카오 로그인을 요청하고, 돌아오면 입력한 값이 그대로 있다 (2026-12-22)
 - [ ] 카카오 로그인에 성공하면 입력이 채워진 폼으로 돌아온다. '만들기'를 다시 눌러 방을 만들면 같은 탭에서 다음 만들기 화면은 빈 폼으로 열린다. 로그인을 취소하면 입력이 채워진 폼으로 돌아오고 카카오 로그인 화면이 다시 열리지 않는다. 로그인이나 방 생성에 실패해도 초안은 남는다
 - [ ] 카카오 로그인에 실패하면 "카카오 로그인에 실패했어요. 다시 시도해 주세요."가 표시된다 (2026-12-10)
@@ -119,7 +121,7 @@ Acceptance Criteria:
 - [ ] 내보낸 멤버의 짐과 지출은 S22의 나가기 규칙을 따른다
 - [ ] 내보내면 초대 링크가 재발급되어 이전 링크로 다시 참여할 수 없다
 
-**화면**: [여행방 관리](../design/figma-map.md#여행방-관리-s22s4-1219) (log 12/19 B안)
+**화면**: [메뉴 → 멤버 관리](../design/figma-map.md#메뉴와-하위-화면-417) · [멤버 동작과 확인 시트](../design/figma-map.md#여행방-관리-s22s4-1219)
 
 Priority: P1 | Effort: S | Dependencies: S3, S22
 
@@ -140,9 +142,27 @@ Acceptance Criteria:
 - [ ] 다시 참여하면 개인·필수 짐의 체크는 그대로 이어지고, 목록 확정은 항상 풀린 상태로 시작한다. 나간 동안 추가된 필수 짐은 체크하지 않은 상태로 생기고, 지워지거나 개인으로 바뀐 필수 짐은 돌아오지 않는다 (2026-12-02)
 - [ ] 나간 동안 등록된 지출에는 새 멤버처럼 자동으로 들어가지 않는다. 넣으려면 지출을 고친다 (2026-12-07)
 
-**화면**: [여행방 관리](../design/figma-map.md#여행방-관리-s22s4-1219) (log 12/19 B안)
+**화면**: [메뉴 → 멤버 관리](../design/figma-map.md#메뉴와-하위-화면-417) · [멤버 동작과 확인 시트](../design/figma-map.md#여행방-관리-s22s4-1219)
 
 Priority: P0 | Effort: M | Dependencies: S3, S6
+
+---
+
+#### 계정: 회원 탈퇴 (#417, API 구현, 화면 #472)
+**사용자로서, 앱에서 바로 탈퇴하고 싶다. 그래야 내 기록을 직접 지우고, 남은 사람의 정산은 그대로 둘 수 있다.**
+
+Acceptance Criteria:
+- [ ] 내 계정에서 회원 탈퇴를 열 수 있다. 참여 중인 여행방이 없어도 같다
+- [ ] 탈퇴하기 전에 나갈 방 수, 방장이 바뀌는 방, 닫히는 방, 남는 지출을 해당하는 것만 보이고, 되돌릴 수 없다는 확인을 받는다
+- [ ] 확인하면 모든 방에 S22의 나가기 규칙을 적용한다. 방장인 방은 남은 멤버 중 무작위 한 명이 방장이 되고, 혼자 남은 방은 닫힌다
+- [ ] 계정, 이름, 개인 짐, 필수 짐 값, 수하물, 보낸 의견이 바로 지워지고 모든 기기에서 로그아웃된다. 이미 나간 방의 기록도 같다
+- [ ] 함께 쓴 지출과 정산 금액은 바뀌지 않는다. 이름은 '탈퇴한 멤버'로 보이고, 한 방에 둘 이상이면 탈퇴한 순서로 번호가 붙는다
+- [ ] 카카오 연결 끊기나 처리가 실패하면 아무것도 바뀌지 않고 다시 시도할 수 있다. 완료로 표시하지 않는다
+- [ ] 같은 카카오 계정으로 다시 가입하면 새 계정이다. 옛 초대 링크로 들어와도 새 멤버이고 예전 기록과 이어지지 않는다
+
+**화면**: [내 계정](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1393-7169) · 지우는 범위와 이유는 [탈퇴 정책](../plan/withdrawal.md)
+
+Dependencies: S3, S13, S22
 
 ---
 
@@ -228,7 +248,7 @@ Acceptance Criteria:
 - [ ] 확정 여부는 모두에게 보이고, 위험 물품 검사 결과는 본인에게만 보인다
 - [ ] 확정 뒤 본인이 항목, 수량, 무게, 위치, 허용량을 바꾸거나 '항공편 없음'으로 바꾸거나 취소하면 확정이 풀린다. 체크와 공개 여부 변경으로는 풀리지 않는다
 - [ ] 공용 짐이 배정되거나 해제되거나 무게가 바뀌면 확정은 유지하고, 위험 물품과 무게를 자동으로 다시 계산해 문제가 있으면 담당자의 화면에 표시한다
-- [ ] 다른 멤버가 필수 항목을 추가하면 모두의 확정이 풀린다. 삭제하면 확정은 유지하고 무게와 위험 물품을 다시 계산한다
+- [ ] 다른 멤버가 필수 항목을 추가하거나 방장이 국내·국제를 바꾸면 모두의 확정이 풀린다. 삭제하면 확정은 유지하고 무게와 위험 물품을 다시 계산한다
 
 **화면**: [내 짐 · 종류별('내 가방' 칸·목록 확정)](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1127-4922) · [목록 확정 · 확인할 짐 시트](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1127-5452) · [내 짐 · 확정 후](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1127-5276) · [끄는 중 · 가방별](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1127-5648) · [종류별](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1127-5845) · [수하물 허용량 · 바꾸면 확정 풀림](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-7804)
 

@@ -1,17 +1,14 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, useTemplateRef } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ApiError, api, call } from '@/api/client'
 import type { components } from '@/api/schema'
-import bagIcon from '@/assets/icons/bag.svg'
 import crownIcon from '@/assets/icons/crown.svg'
 import editIcon from '@/assets/icons/edit.svg'
 import leaveIcon from '@/assets/icons/leave.svg'
-import lockIcon from '@/assets/icons/lock.svg'
 import userRemoveIcon from '@/assets/icons/user-remove.svg'
 import Tag from '@/components/atoms/tag/Tag.vue'
 import ConfirmSheet from '@/components/molecules/confirm-sheet/ConfirmSheet.vue'
-import { useReturnFocus } from '@/composables/useReturnFocus'
 import MenuRow from '@/components/molecules/menu-row/MenuRow.vue'
 import PageHeader from '@/components/molecules/page-header/PageHeader.vue'
 import { Sheet, SheetTitle } from '@/components/molecules/sheet'
@@ -25,11 +22,10 @@ import { useToastStore } from '@/stores/useToastStore'
 type Member = components['schemas']['HomeMember']
 
 /**
- * 여행방 관리(Figma 방장 1304:5538, 멤버 1304:5622, log 12/19 B안). 홈 앱 바의 ⚙로 연다.
+ * 멤버 관리(Figma 방장 1397:8126, 멤버 1397:8198, #417). 메뉴의 '멤버 관리'로 연다.
  * 홈 응답을 5초마다 다시 불러 멤버와 방장을 보인다. 방문 기록은 남기지 않는다(홈에서만).
  * 방장은 모든 멤버 줄을, 멤버는 내 줄만 누를 수 있다. 누르면 멤버 할 일 시트(1304:5691)가 뜬다.
- * 방장은 '방장 넘기기'(HostTransferView)로 다른 멤버에게 넘긴다. 누구나 '방 나가기'로 나가고, 나가면 사이트 입구로 간다.
- * 화면이 없는 여행 정보 수정·내 여행·계정 설정은 베타에서 숨기고, 서비스 안내, 개인정보 처리방침, 의견 보내기(#342)를 둔다(log 12/22).
+ * 방장은 '방장 넘기기'(HostTransferView)로 다른 멤버에게 넘긴다. 누구나 '방 나가기'로 나가고, 나가면 내 여행으로 간다.
  */
 /** 한 여행방에 들어올 수 있는 사람 수(S2). */
 const MEMBER_LIMIT = 6
@@ -41,12 +37,6 @@ const router = useRouter()
 const toast = useToastStore()
 const handleError = useTripErrorHandler()
 const tripId = computed(() => String(route.params.tripId))
-const guideRow = useTemplateRef<{ $el: HTMLElement }>('guide')
-const privacyRow = useTemplateRef<{ $el: HTMLElement }>('privacy')
-const feedbackRow = useTemplateRef<{ $el: HTMLElement }>('feedback')
-useReturnFocus(guideRow, { name: 'trip-guide', params: { tripId: tripId.value } })
-useReturnFocus(privacyRow, { name: 'privacy' })
-useReturnFocus(feedbackRow, { name: 'feedback' })
 /** 나가기를 보낸 뒤로는 다시 불러오지 않는다. 나간 방의 조회는 404라 나간 토스트를 덮는다. */
 const departing = ref(false)
 const { home, reload } = useTripHome(tripId, { poll: true, paused: () => departing.value })
@@ -207,7 +197,7 @@ async function closeLeave() {
 }
 
 /**
- * 방을 나가고 토스트를 띄운 뒤 사이트 입구로 간다(이슈 #253). 입구는 나가지 않은 방 중 마지막 방이나 만들기로 보낸다.
+ * 방을 나가고 토스트를 띄운 뒤 내 여행으로 간다(#430).
  * 고른 다음 방장이 먼저 나갔으면(400) 서버 문구를 띄우고 다시 불러와 새로 고르게 한다.
  */
 async function leave(nextHostMemberId: number | null) {
@@ -233,16 +223,16 @@ async function leave(nextHostMemberId: number | null) {
     }
     return handleError(error)
   }
-  // 성공하면 입구로 옮길 때까지 버튼을 꺼 둔다. 두 번째 나가기는 404라 엉뚱한 토스트가 뜬다.
+  // 성공하면 내 여행으로 옮길 때까지 버튼을 꺼 둔다. 두 번째 나가기는 404라 엉뚱한 토스트가 뜬다.
   const { destination } = current.trip
   toast.show(last ? `${destination} 여행방을 닫았어요.` : `${destination} 여행방에서 나왔어요.`)
-  await router.replace({ name: 'entry' })
+  await router.replace({ name: 'trips' })
 }
 </script>
 
 <template>
   <div :inert="sheet !== null || leaving">
-    <PageHeader title="여행방 관리" :back="{ name: 'trip-home', params: { tripId } }" />
+    <PageHeader title="멤버 관리" center :back="{ name: 'trip-menu', params: { tripId } }" />
     <main v-if="home && me" class="pb-6">
       <h2 class="px-5 pt-5 pb-1.5 text-14 font-bold text-muted">
         멤버 {{ home.members.length }}/{{ MEMBER_LIMIT }}
@@ -274,16 +264,6 @@ async function leave(nextHostMemberId: number | null) {
           방장 넘기기
         </MenuRow>
       </template>
-      <div class="h-2 bg-surface" />
-      <MenuRow ref="guide" :icon="bagIcon" :to="{ name: 'trip-guide', params: { tripId } }" chevron>
-        서비스 안내<Tag>BETA</Tag>
-      </MenuRow>
-      <MenuRow ref="privacy" :icon="lockIcon" :to="{ name: 'privacy' }" chevron
-        >개인정보 처리방침</MenuRow
-      >
-      <MenuRow ref="feedback" :icon="editIcon" :to="{ name: 'feedback' }" chevron
-        >의견 보내기</MenuRow
-      >
       <div class="h-2 bg-surface" />
       <MenuRow :icon="leaveIcon" button danger data-leave-row @click="openLeave">
         방 나가기

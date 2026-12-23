@@ -190,12 +190,15 @@ install_backup() {
 }
 
 # 나너짐 컨테이너의 30일 지난 로그를 매일 지우는 타이머(#395). root로 돌므로 스크립트도 root 소유 폴더에 둔다.
+# 같은 타이머가 배포 사용자로 탈퇴한 계정 번호를 파일로 옮긴다(#483).
 install_log_prune() {
   local lib=/usr/local/lib/naneozim-logs unit reload=
   ensure_dir "$lib" 755 root
   put "$here/log-retention/prune.py" "$lib/prune.py" 644 root || true
-  for unit in naneozim-log-prune.service naneozim-log-prune.timer; do
-    if put "$here/systemd/$unit" "/etc/systemd/system/$unit" 644 root; then reload=1; fi
+  put "$here/../deploy/withdrawals.py" "$lib/withdrawals.py" 644 root || true
+  for unit in naneozim-withdrawals.service naneozim-log-prune.service naneozim-log-prune.timer; do
+    sed -e "s|@DEPLOY_USER@|$user|g" -e "s|@DEPLOY_HOME@|$home|g" "$here/systemd/$unit" > "$work/$unit"
+    if put "$work/$unit" "/etc/systemd/system/$unit" 644 root; then reload=1; fi
   done
   if [[ $reload ]]; then systemctl daemon-reload; fi
   enable_now naneozim-log-prune.timer

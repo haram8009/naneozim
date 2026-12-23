@@ -7,8 +7,8 @@ import java.util.List;
 public record ExpenseList(
     List<Row> rows, long tripAmountWon, Settlement settlement, List<MemberName> members) {
 
-  /** 정산에 나오는 멤버의 이름. 나간 멤버도 지출에 나오면 left로 남는다(S22). */
-  public record MemberName(long memberId, String name, boolean left) {}
+  /** 정산에 나오는 멤버의 이름. 나간 멤버도 지출에 나오면 left로 남는다(S22). 탈퇴한 멤버는 left와 withdrawn이 모두 true다. */
+  public record MemberName(long memberId, String name, boolean left, boolean withdrawn) {}
 
   public record Row(
       long id,

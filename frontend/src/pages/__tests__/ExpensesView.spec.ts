@@ -118,7 +118,7 @@ describe('경비', () => {
     expensesAre(base, {
       ...base,
       items: [{ ...base.items[0]!, payerMemberId: 5 }],
-      members: [...base.members, { memberId: 5, name: '서연', left: false }],
+      members: [...base.members, { memberId: 5, name: '서연', left: false, withdrawn: false }],
     })
     const w = (await open()).wrapper
     await vi.advanceTimersByTimeAsync(10000)
@@ -190,7 +190,7 @@ describe('경비', () => {
     expect(rows(w)).toHaveLength(4)
   })
 
-  it('NT08 멤버가 아닌 여행방이면 토스트를 한 번만 띄우고 사이트 입구로 보낸다', async () => {
+  it('NT08 멤버가 아닌 여행방이면 토스트를 한 번만 띄우고 내 여행으로 보낸다', async () => {
     const notFound = () =>
       HttpResponse.json(
         { code: 'TRIP_NOT_FOUND', message: '여행방을 찾을 수 없어요.' } satisfies ErrorResponse,
@@ -203,7 +203,7 @@ describe('경비', () => {
     const { router, wrapper: w } = await open()
     await flushPromises()
     expect(w.findAll('[role="status"]').map((t) => t.text())).toEqual(['여행방을 찾을 수 없어요.'])
-    await vi.waitFor(() => expect(router.currentRoute.value.name).not.toBe('expenses'))
+    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('trips'))
   })
 
   it('NT46 정산을 계산하지 못했어도(settlement null) 여행 금액과 지출 목록은 보인다', async () => {

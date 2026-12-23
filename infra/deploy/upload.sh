@@ -23,7 +23,7 @@ fi
 bash "$stage/infra/deploy/release.sh" "$root" "$stage/infra" "$2" "$3"
 '
 printf -v remote_command 'bash -c %q -- %q %q %q' "$remote_script" "$DEPLOY_DIR" "$service" "$image"
-files=(infra/deploy/release.sh)
+files=(infra/deploy/release.sh infra/deploy/withdrawals.py)
 if [[ "$service" == backend ]]; then
   files+=(infra/docker-compose.yml infra/nginx/default.conf
     infra/docs/index.html infra/docs/swagger-initializer.js backend/openapi.yaml)

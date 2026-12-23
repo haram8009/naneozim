@@ -105,9 +105,9 @@ public class CatalogSuggestions {
                 CatalogPrompt.SCHEMA_NAME,
                 CatalogPrompt.SCHEMA,
                 CatalogPrompt.MAX_OUTPUT_TOKENS,
-                CatalogPrompt.TEMPERATURE),
+                CatalogPrompt.REASONING_EFFORT),
             CatalogAnswer.class,
-            Attempt.FIRST);
+            Attempt.NAME_MATCH);
     if (!(answer instanceof Success<CatalogAnswer> success) || success.value().ids() == null) {
       return empty(CatalogSuggestionStatus.FAILED, keepsDetail);
     }
@@ -119,7 +119,10 @@ public class CatalogSuggestions {
             .distinct()
             .limit(CatalogPrompt.MAX_CANDIDATES)
             .toList();
-    store.save(key, ids);
+    // 답이 실행마다 흔들려, 빈 답을 저장하면 맞는 품목이 있는 이름도 모두에게 계속 비어 보인다
+    if (!ids.isEmpty()) {
+      store.save(key, ids);
+    }
     return found(ids, byId, keepsDetail);
   }
 

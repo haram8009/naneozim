@@ -10,9 +10,11 @@ import com.naneozim.item.domain.PackingValues;
 import com.naneozim.item.domain.PersonalItem;
 import com.naneozim.item.domain.RequiredItem;
 import com.naneozim.item.domain.SharedItem;
+import com.naneozim.member.application.ConfirmationRelease;
 import com.naneozim.member.application.Membership;
 import com.naneozim.reference.application.Catalog;
 import com.naneozim.reference.application.CatalogMatch;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -32,6 +34,7 @@ public class ItemService {
   private final RequiredStates requiredStates;
   private final JdbcClient jdbc;
   private final PackingDefaults defaults;
+  private final ConfirmationRelease confirmations;
   private final PurchaseExpenses purchases;
   private final CatalogChoices choices;
 
@@ -42,6 +45,7 @@ public class ItemService {
       RequiredStates requiredStates,
       JdbcClient jdbc,
       PackingDefaults defaults,
+      ConfirmationRelease confirmations,
       PurchaseExpenses purchases,
       CatalogChoices choices) {
     this.items = items;
@@ -50,6 +54,7 @@ public class ItemService {
     this.requiredStates = requiredStates;
     this.jdbc = jdbc;
     this.defaults = defaults;
+    this.confirmations = confirmations;
     this.purchases = purchases;
     this.choices = choices;
   }
@@ -62,6 +67,9 @@ public class ItemService {
   public OwnItem create(long tripId, long userId, NewItem in) {
     long me = membership.requireMemberId(tripId, userId);
     String name = validName(in.name());
+    if (in.category() == ItemCategory.SHARED) {
+      lockForShared(tripId, me, in.assigneeMemberId());
+    }
     validate(tripId, in);
     // 이름 확인에서 고른 품목이 있으면 이름으로 찾지 않고 그 품목으로 정한다. 이름은 원문 그대로다(log 12/22)
     Optional<CatalogMatch> match =
@@ -95,7 +103,7 @@ public class ItemService {
                 .param("tripId", tripId)
                 .query(Long.class)
                 .single();
-            defaults.release(me);
+            defaults.releaseActive(me);
             yield items.save(new PersonalItem(tripId, me, name, catalogId, values, visible));
           }
           case REQUIRED -> createRequired(tripId, me, name, catalogId, values);
@@ -121,6 +129,10 @@ public class ItemService {
   public void delete(long tripId, long userId, long itemId) {
     long me = membership.requireMemberId(tripId, userId);
     requiredStates.lockTrip(tripId);
+    // 나가기도 trip 행을 잠그니, 기다리는 사이 나갔으면 여기서 보인다. 구매 지출까지 지우므로 다시 본다(#473)
+    if (!membership.isActiveMember(me, tripId)) {
+      throw ApiException.of(ErrorCode.TRIP_NOT_FOUND);
+    }
     // 없는 짐은 구매 지출 권한(403)보다 먼저 404다. 남의 개인 짐은 아래 DELETE가 404로 거른다
     jdbc.sql("select id from item where id = :id and trip_id = :tripId for update")
         .param("id", itemId)
@@ -161,10 +173,25 @@ public class ItemService {
   private Item createRequired(
       long tripId, long me, String name, Long catalogId, PackingValues mine) {
     requiredStates.lockTrip(tripId);
-    defaults.releaseAll(tripId);
+    confirmations.releaseAll(tripId);
     Item item = items.saveAndFlush(new RequiredItem(tripId, name, catalogId));
     requiredStates.create(item.getId(), tripId, me, catalogId, mine);
     return item;
+  }
+
+  /**
+   * 나가기는 trip → member 순서로 잠근다. 멤버 행을 잡은 채 INSERT의 여행방 FK 잠금을 기다리지 않게 먼저 잡는다(#150, #173). 부른 사람과
+   * 담당자를 ID 순서로 잠그고, 기다린 사이 부른 사람이 나갔으면 짐을 만들지 않는다(#470, #484).
+   */
+  private void lockForShared(long tripId, long me, Long assignee) {
+    jdbc.sql("select id from trip where id = :tripId for key share")
+        .param("tripId", tripId)
+        .query(Long.class)
+        .single();
+    List<Long> others = assignee == null ? List.of() : List.of(assignee);
+    if (!membership.lockWriterAndMembers(tripId, me, others)) {
+      throw ApiException.of(ErrorCode.TRIP_NOT_FOUND);
+    }
   }
 
   private void validate(long tripId, NewItem in) {
@@ -177,13 +204,6 @@ public class ItemService {
     }
     boolean badVisible = in.category() == ItemCategory.REQUIRED && in.visible() != null;
     boolean badLocation = shared && in.location() == ItemLocation.ON_BODY;
-    if (in.assigneeMemberId() != null) {
-      // 나가기는 trip → member 순서로 잠근다. 담당 멤버 행을 잡은 채 INSERT의 여행방 FK 잠금을 기다리지 않게 먼저 잡는다(#150, #173)
-      jdbc.sql("select id from trip where id = :tripId for key share")
-          .param("tripId", tripId)
-          .query(Long.class)
-          .single();
-    }
     boolean badAssignee =
         in.assigneeMemberId() != null
             && !membership.lockActiveMember(in.assigneeMemberId(), tripId);

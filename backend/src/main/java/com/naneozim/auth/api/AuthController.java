@@ -5,6 +5,7 @@ import com.naneozim.auth.infra.KakaoLoginException;
 import com.naneozim.common.error.SafeThrowable;
 import com.naneozim.common.security.CsrfTokenRotation;
 import com.naneozim.common.security.LoginUser;
+import com.naneozim.common.security.SignOut;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import java.net.URI;
@@ -21,10 +22,12 @@ import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/** 카카오 로그인(api.md 여행방·초대·참여). state와 돌아갈 주소는 로그인 전 세션에 둔다(PENDING). */
+/** 카카오 로그인과 로그아웃(api.md 여행방·초대·참여). state와 돌아갈 주소는 로그인 전 세션에 둔다(PENDING). */
 @RestController
 public class AuthController {
 
@@ -39,15 +42,18 @@ public class AuthController {
   private final KakaoLoginService kakaoLogin;
   private final HttpServletRequest request;
   private final CsrfTokenRotation csrfTokenRotation;
+  private final SignOut signOut;
   private final SecureRandom random = new SecureRandom();
 
   AuthController(
       KakaoLoginService kakaoLogin,
       HttpServletRequest request,
-      CsrfTokenRotation csrfTokenRotation) {
+      CsrfTokenRotation csrfTokenRotation,
+      SignOut signOut) {
     this.kakaoLogin = kakaoLogin;
     this.request = request;
     this.csrfTokenRotation = csrfTokenRotation;
+    this.signOut = signOut;
   }
 
   @GetMapping("/auth/kakao/login")
@@ -96,6 +102,13 @@ public class AuthController {
     }
     signIn(user);
     return found(redirect);
+  }
+
+  /** 이 브라우저의 세션만 끝낸다(#425). */
+  @PostMapping("/auth/logout")
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  void logout() {
+    signOut.end(request);
   }
 
   /** 세션 고정을 막으려고 세션 ID와 CSRF 토큰을 바꾼 뒤 로그인 정보를 세션에 담는다. */

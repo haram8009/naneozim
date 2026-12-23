@@ -105,6 +105,12 @@ public class InitialPacking {
             : TripRecommendation.without(tripId, replay.status()));
   }
 
+  /** 여행지가 바뀌어 맞지 않는 추천을 지운다. 그 뒤로 참여한 멤버는 기본 짐만 고른다. */
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void forget(long tripId) {
+    recommendations.deleteById(tripId);
+  }
+
   /**
    * 그 방 멤버가 고를 처음 개인 짐(api.md GET /trips/{t}/me/initial-items). 추천 짐, 기본 짐 순서다. 방에 남긴 추천이 READY일 때만
    * 그 태그로 추천 짐을 더하고, 아니거나 남긴 추천이 없는 방(이 기능 전의 방, 옛 방 만들기)이면 기본 짐만이다. 모델은 부르지 않는다.

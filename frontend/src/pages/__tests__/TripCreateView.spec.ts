@@ -8,7 +8,7 @@ import type { components } from '@/api/schema'
 import { createAppRouter } from '@/router'
 import { server } from '@/mocks/server'
 import { goToLogin } from '@/router/goToLogin'
-import { mockPackingSuggestion } from '@/mocks/handlers'
+import { mockMe, mockPackingSuggestion } from '@/mocks/handlers'
 
 type CreateTripRequest = components['schemas']['CreateTripRequest']
 type CreateTripResponse = components['schemas']['CreateTripResponse']
@@ -21,6 +21,7 @@ vi.mock('@/router/goToLogin', () => ({ goToLogin: vi.fn<(path: string) => void>(
 /** 서울 2026-12-03(목) 아침. 날짜만 가짜로 두어 MSW와 화면의 타이머는 그대로 돈다. */
 const setToday = (date: string) => vi.setSystemTime(new Date(`${date}T09:00:00+09:00`))
 const DRAFT_KEY = 'naneozim:trip-create-draft'
+const DEMO_KEY = 'naneozim:beta-demo'
 
 let wrapper: VueWrapper | undefined
 beforeEach(() => {
@@ -31,6 +32,7 @@ afterEach(() => {
   vi.unstubAllEnvs()
   wrapper?.unmount()
   window.sessionStorage.removeItem(DRAFT_KEY)
+  window.sessionStorage.removeItem(DEMO_KEY)
   vi.useRealTimers()
   vi.mocked(goToLogin).mockClear()
 })
@@ -268,6 +270,29 @@ describe('여행방 만들기', () => {
     await confirm(w).trigger('click')
     await flushPromises()
     expect(bodies[0]).toMatchObject({ startDate: '2026-12-05', endDate: '2026-12-05' })
+  })
+
+  it('날짜를 고친 뒤 종료일을 고르기 전에는 다음으로 갈 수 없고, 바깥을 눌러도 달력이 남는다', async () => {
+    const { w } = await open()
+    await fill(w)
+    const calendar = w.get('button[aria-expanded]')
+    await vi.waitFor(() => expect(calendar.attributes('aria-expanded')).toBe('false'))
+    await calendar.trigger('click')
+    await w.get('button[aria-label^="12월 20일"]').trigger('click')
+    await w.get('h1').trigger('pointerdown')
+    expect(calendar.attributes('aria-expanded')).toBe('true')
+    expect(submit(w).attributes('disabled')).toBeDefined()
+    await w.get('button[aria-label^="12월 22일"]').trigger('click')
+    expect(submit(w).attributes('disabled')).toBeUndefined()
+  })
+
+  it('아직 날짜가 없으면 바깥을 눌러 달력을 닫는다', async () => {
+    const { w } = await open()
+    const calendar = w.get('button[aria-expanded]')
+    await calendar.trigger('click')
+    await w.get('button[aria-label^="12월 20일"]').trigger('click')
+    await w.get('h1').trigger('pointerdown')
+    expect(calendar.attributes('aria-expanded')).toBe('false')
   })
 
   it('NT54 고른 출발일이 그사이 어제가 되면 이유를 보이고 보내지 않는다', async () => {
@@ -710,5 +735,131 @@ describe('여행방 만들기 · 처음 짐 고르기', () => {
       expect(w.get('[role="status"]').text()).toBe('페이지를 새로 고친 뒤 다시 시도해 주세요.'),
     )
     expect(router.currentRoute.value.fullPath).toBe('/trips/new')
+  })
+})
+
+describe('여행방 만들기 · 모의 시작 경로 (#339)', () => {
+  /** 짐 제안을 보이고 '선택한 짐으로 설정'으로 만든 뒤 홈에 갈 때까지 기다린다. */
+  async function createFromPicker(
+    w: VueWrapper,
+    router: Awaited<ReturnType<typeof open>>['router'],
+  ) {
+    await vi.waitFor(() => expect(confirm(w).attributes('disabled')).toBeUndefined())
+    await confirm(w).trigger('click')
+    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/trips/newTrip_0007'))
+  }
+
+  it('/beta/demo로 시작하면 만들기 화면을 열고 모의 방(DEMO)으로 만든다', async () => {
+    const bodies = capturePost()
+    const { router, w } = await open('/beta/demo')
+    expect(router.currentRoute.value.name).toBe('trip-create')
+
+    await fill(w)
+    await submit(w).trigger('click')
+    await createFromPicker(w, router)
+
+    expect(bodies).toHaveLength(1)
+    expect(bodies[0]!.betaCohort).toBe('DEMO')
+  })
+
+  it('모의 방을 만든 뒤 같은 탭에서 다시 만들면 일반 방으로 보낸다', async () => {
+    const bodies = capturePost()
+    const { router, w } = await open('/beta/demo')
+    await fill(w)
+    await submit(w).trigger('click')
+    await createFromPicker(w, router)
+
+    await router.push('/trips/new')
+    await flushPromises()
+    await fill(w)
+    await submit(w).trigger('click')
+    await vi.waitFor(() => expect(router.currentRoute.value.query.step).toBe('items'))
+    await vi.waitFor(() => expect(confirm(w).attributes('disabled')).toBeUndefined())
+    await confirm(w).trigger('click')
+    await vi.waitFor(() => expect(bodies).toHaveLength(2))
+
+    expect(bodies[0]!.betaCohort).toBe('DEMO')
+    expect(bodies[1]).not.toHaveProperty('betaCohort')
+    expect(window.sessionStorage.getItem(DEMO_KEY)).toBeNull()
+  })
+
+  it('모의로 시작해 로그인을 다녀오면 입력과 모의 선택을 그대로 두고 DEMO로 만든다', async () => {
+    captureSuggestions(loginRequired)
+    const { w } = await open('/beta/demo')
+    await fill(w)
+    await submit(w).trigger('click')
+    await vi.waitFor(() => expect(goToLogin).toHaveBeenCalledWith('/trips/new'))
+
+    captureSuggestions(() => HttpResponse.json(mockPackingSuggestion))
+    const bodies = capturePost()
+    const { router, w: back } = await open()
+    await submit(back).trigger('click')
+    await createFromPicker(back, router)
+
+    expect(bodies[0]!.betaCohort).toBe('DEMO')
+  })
+
+  it('모의로 시작해 카카오 로그인이 실패해도(?loginError) 입력과 모의 선택을 남겨 DEMO로 만든다', async () => {
+    captureSuggestions(loginRequired)
+    const { w } = await open('/beta/demo')
+    await fill(w)
+    await submit(w).trigger('click')
+    await vi.waitFor(() => expect(goToLogin).toHaveBeenCalledWith('/trips/new'))
+
+    server.use(http.get('*/api/me', loginRequired))
+    const { router, w: back } = await open('/?loginError')
+    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('trip-create'))
+    expect(input(back, '어디로 가나요?').element.value).toBe('  도쿄 ')
+
+    captureSuggestions(() => HttpResponse.json(mockPackingSuggestion))
+    const bodies = capturePost()
+    await submit(back).trigger('click')
+    await createFromPicker(back, router)
+
+    expect(bodies[0]!.betaCohort).toBe('DEMO')
+  })
+
+  it.each([
+    ['초대 미리보기', '/invites/abc'],
+    ['기존 방 홈', '/trips/tokyoTrip_42'],
+    ['처리방침', '/privacy'],
+  ])('만들지 않고 %s(으)로 가면 모의 선택을 지우고, 돌아와 만들면 일반 방이다', async (_, path) => {
+    const bodies = capturePost()
+    const { router, w } = await open('/beta/demo')
+    await router.push(path)
+    await flushPromises()
+    expect(window.sessionStorage.getItem(DEMO_KEY)).toBeNull()
+
+    await router.push('/trips/new')
+    await flushPromises()
+    await fill(w)
+    await submit(w).trigger('click')
+    await createFromPicker(w, router)
+
+    expect(bodies[0]).not.toHaveProperty('betaCohort')
+  })
+
+  it('로그인 실패가 아닌 사이트 주소로 다시 들어와 만들기가 열리면 모의 선택을 지운다', async () => {
+    server.use(http.get('*/api/me', () => HttpResponse.json({ ...mockMe, lastTripId: null })))
+    const { router } = await open('/beta/demo')
+    await router.push('/')
+    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('trip-create'))
+
+    expect(window.sessionStorage.getItem(DEMO_KEY)).toBeNull()
+  })
+
+  it('짐 고르기 단계로 가거나 폼으로 돌아와도 만들기 흐름이라 모의 선택을 남긴다', async () => {
+    const { router, w } = await open('/beta/demo')
+    await toPicker(w)
+    router.back()
+    await vi.waitFor(() => expect(router.currentRoute.value.query.step).toBeUndefined())
+
+    expect(window.sessionStorage.getItem(DEMO_KEY)).toBe('1')
+  })
+
+  it('이미 로그인해 마지막 방이 있어도 /beta/demo는 그 방이 아니라 만들기로 간다', async () => {
+    const { router } = await open('/beta/demo')
+
+    expect(router.currentRoute.value.name).toBe('trip-create')
   })
 })

@@ -10,6 +10,7 @@ import com.naneozim.item.domain.Item;
 import com.naneozim.item.domain.ItemRepository;
 import com.naneozim.item.domain.SharedItem;
 import com.naneozim.member.application.Membership;
+import com.naneozim.member.domain.MemberNames;
 import com.naneozim.trip.domain.Trip;
 import com.naneozim.trip.domain.TripRepository;
 import java.sql.Types;
@@ -63,7 +64,8 @@ public class ExpenseService {
   /**
    * 같은 멱등키는 처음 만든 지출을 돌려준다(NT41). 키가 UNIQUE라 동시에 와도 INSERT … ON CONFLICT DO NOTHING이 먼저 넣은 쪽의 커밋을
    * 기다린 뒤 아무것도 하지 않고, 이어서 그 지출을 읽는다. 다른 방이나 다른 멤버가 쓴 키면 남의 지출을 돌려주지 않고 400이다. 이미 커밋된 키는 멤버를 잠근 뒤 입력
-   * 검사·짐 잠금보다 먼저 재생해서, 그 사이 결제자가 나갔거나 짐이 바뀌어도 200이다(NT97).
+   * 검사·짐 잠금보다 먼저 재생해서, 그 사이 결제자가 나갔거나 짐이 바뀌어도 200이다(NT97). 처음 만드는 키인데 잠금을 기다리는 사이 부른 사람이 나갔으면 없는 방과
+   * 같은 404다(#473).
    *
    * <p>itemId가 있으면 구매 지출(S21). 짐 행을 먼저 잠가 같은 짐의 '샀어요'와 해제가 하나씩 처리된다. 잠근 뒤 같은 키(짐 잠금을 기다리던 동시 요청) →
    * 이미 있는 구매 지출(409 PURCHASE_EXPENSE_EXISTS, NT49) → 짐 version(409, latest는 view로 만든 짐, NT64) 순서로
@@ -73,13 +75,23 @@ public class ExpenseService {
   public Created create(
       long tripId, long userId, UUID key, NewExpense in, Function<OwnItem, Record> view) {
     long me = membership.requireMemberId(tripId, userId);
-    // 넣을 멤버가 그 사이 나가지 못하게 짐 행보다 먼저 잠근다(#281)
-    membership.lockActiveMembers(tripId, requested(in.payerMemberId(), in.shareMemberIds()));
+    // INSERT의 여행방 FK 잠금을 먼저 잡아, 멤버 행을 잡은 채 여행방을 기다리지 않는다. 여행방부터 잠그는 필수 짐 추가와 교착한다(#463)
+    jdbc.sql("select id from trip where id = :tripId for key share")
+        .param("tripId", tripId)
+        .query(Long.class)
+        .single();
+    // 부른 사람과 넣을 멤버가 그 사이 나가지 못하게 짐 행보다 먼저 잠근다(#281, #473)
+    boolean active =
+        membership.lockWriterAndMembers(
+            tripId, me, requested(in.payerMemberId(), in.shareMemberIds()));
     // 이미 처리한 키면 입력을 다시 검사하지 않고 처음 지출을 돌려준다. 그 사이 결제자가 나가도 같다(#285).
     // 잠근 뒤에 찾아야 한다: 잠그기 전에 나간 멤버는 같은 키의 앞 요청이 커밋된 뒤에 나갔으므로 여기서 보인다
     Optional<Long> done = idByKey(key);
     if (done.isPresent()) {
       return replay(tripId, me, done);
+    }
+    if (!active) {
+      throw ApiException.of(ErrorCode.TRIP_NOT_FOUND);
     }
     SharedItem item =
         in.itemId() == null ? null : targets.lock(tripId, me, in.itemId(), in.itemVersion());
@@ -191,16 +203,19 @@ public class ExpenseService {
   private List<ExpenseList.MemberName> settlementMembers(long tripId) {
     return jdbc.sql(
             """
-            select m.id, m.name, m.left_at is not null from member m
+            select m.id, %s, m.left_at is not null, m.withdrawn_at is not null from member m
             where m.trip_id = :tripId
               and (m.left_at is null
                 or m.id in (select payer_member_id from expense where trip_id = :tripId)
                 or m.id in (select member_id from expense_share where trip_id = :tripId))
             order by m.id
-            """)
+            """
+                .formatted(MemberNames.DISPLAY_NAME))
         .param("tripId", tripId)
         .query(
-            (rs, i) -> new ExpenseList.MemberName(rs.getLong(1), rs.getString(2), rs.getBoolean(3)))
+            (rs, i) ->
+                new ExpenseList.MemberName(
+                    rs.getLong(1), rs.getString(2), rs.getBoolean(3), rs.getBoolean(4)))
         .list();
   }
 

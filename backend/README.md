@@ -32,6 +32,7 @@ docker run -d --name naneozim-pg -p 5432:5432 \
 | `KAKAO_CLIENT_ID` | REST API 키 | 없음 |
 | `KAKAO_CLIENT_SECRET` | 카카오 로그인 Client Secret. 콘솔에서 쓰지 않으면 비워 둔다 | 없음 |
 | `KAKAO_REDIRECT_URI` | 콘솔에 등록한 Redirect URI. `<사이트 주소>/api/auth/kakao/callback` | `http://localhost:5173/api/auth/kakao/callback` (Vite 프록시) |
+| `KAKAO_ADMIN_KEY` | 앱 어드민 키. 회원 탈퇴 때 연결을 끊는 데만 쓴다. 비우면 로그인은 그대로 되고 연결 해제만 실패한다. 실제 연결이 끊기므로 로컬에서는 비워 둔다 | 없음 |
 
 ### 로컬 환경 변수
 
@@ -67,6 +68,10 @@ curl -s -b jar -c jar -H "X-XSRF-TOKEN: $XSRF" -H 'Content-Type: application/jso
 ```
 
 다른 사람으로 로그인하려면 다른 쿠키 파일과 다른 코드(예: `code=1002`)를 쓴다.
+
+## 운영 SQL
+
+`ops/`에는 개인정보 삭제 요청을 처리할 때 운영자가 psql로 돌리는 스크립트가 있다. 순서와 쓰는 법은 [처리 안내](../docs/plan/privacy-beta.md#삭제-요청-처리-순서)와 각 파일의 머리말에 있고, `ErasureScriptsTest`가 같은 방식으로 돌려 확인한다.
 
 ## 코드를 쓸 때
 

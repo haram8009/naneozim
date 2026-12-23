@@ -4,7 +4,7 @@ import PageHeader from '@/components/molecules/page-header/PageHeader.vue'
 
 /**
  * 개인정보 처리방침. 로그인 없이 열린다(NT53). 문안의 원본은 docs/plan/privacy-beta.md이고 두 곳을 함께 고친다.
- * 처리하는 정보, 맡기는 업체, 보관 기간이 바뀌면 시행일도 바꾸고 7일 전에 알린다.
+ * 처리하는 정보, 맡기는 업체, 보관 기간이 바뀌면 시행일도 바꾸고 이 화면에서 알린다(log 12/23).
  * 운영에서 AI를 켜기 전에 4·5번에 AI 업체와 보내는 정보를 먼저 적는다(log 12/22 '처리방침의 AI 업체').
  */
 const router = useRouter()
@@ -21,8 +21,27 @@ function back() {
   <main class="flex flex-col gap-7 px-5 pt-3.5 pb-safe-7 text-14 break-keep text-ink-2">
     <div class="flex flex-col gap-1">
       <p>RAMON(이하 '운영자')은 나너짐 베타를 운영하면서 아래와 같이 개인정보를 처리해요.</p>
-      <p class="text-muted">시행일: 2026년 12월 29일</p>
+      <p class="text-muted">시행일: 2026년 12월 23일</p>
     </div>
+    <section class="flex flex-col gap-3">
+      <h2 class="text-16 font-bold text-ink">12월 31일부터 바뀌어요</h2>
+      <p>앱에서 바로 회원 탈퇴를 할 수 있게 돼요. 지금처럼 메일로도 삭제를 요청할 수 있어요.</p>
+      <ul class="flex list-disc flex-col gap-1.5 pl-5">
+        <li>
+          바로 지우는 정보: 계정과 카카오 사용자 번호, 표시 이름, 개인 짐, 필수 짐 체크, 수하물,
+          보낸 의견, 모든 기기의 로그인 상태.
+        </li>
+        <li>
+          남는 정보: 함께 쓴 지출과 공용 짐은 이름 없이 '탈퇴한 멤버'의 기록으로 여행방과 함께
+          남아요. 짐 이름이나 지출 제목에 직접 쓴 이름은 지워지지 않으니 메일로 요청해 주세요.
+        </li>
+        <li>카카오: 탈퇴할 때 카카오에도 나너짐과의 연결을 끊어 달라고 요청해요.</li>
+        <li>
+          백업: 백업 파일에는 최대 7일 남았다가 지워져요. 탈퇴한 계정의 내부 번호는 30일 동안 따로
+          남겨, 백업을 되살렸을 때 다시 지우는 데만 써요.
+        </li>
+      </ul>
+    </section>
     <section class="flex flex-col gap-3">
       <h2 class="text-16 font-bold text-ink">1. 무엇을, 왜 저장하나요?</h2>
       <ul class="flex list-disc flex-col gap-1.5 pl-5">
@@ -162,7 +181,10 @@ function back() {
           >haram8009@gmail.com</a
         >
       </p>
-      <p>내용이 바뀌면 시행 7일 전에 이 화면에서 알려요.</p>
+      <p>
+        내용이 바뀌면 시행일과 함께 이 화면에서 알려요. 의견 보내기는 12월 29일로 예고했지만 12월
+        23일로 앞당겼어요.
+      </p>
     </section>
   </main>
 </template>

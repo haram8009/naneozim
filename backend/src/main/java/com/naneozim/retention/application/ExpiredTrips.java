@@ -10,15 +10,20 @@ import org.springframework.transaction.annotation.Transactional;
 @Component
 class ExpiredTrips {
 
-  /** 이보다 먼저 닫혔거나, 닫히지 않았고 이보다 먼저 마지막으로 쓴 방이 대상이다. */
-  record Cutoff(OffsetDateTime closedBefore, OffsetDateTime usedBefore) {}
+  /**
+   * 이보다 먼저 닫혔거나, 닫히지 않았고 이보다 먼저 마지막으로 쓴 방이 대상이다. 모의 방은 닫혔는지와 관계없이 demoUsedBefore보다 먼저 마지막으로 쓴 방이
+   * 대상이다.
+   */
+  record Cutoff(
+      OffsetDateTime closedBefore, OffsetDateTime usedBefore, OffsetDateTime demoUsedBefore) {}
 
-  // last_opened_at은 홈을 열 때만 바뀐다. 다른 화면만 쓰는 방을 지우지 않게 기록을 고친 때도 함께 본다
-  private static final String EXPIRED =
+  // last_opened_at은 홈을 열 때만 바뀐다. 다른 화면만 쓰는 방을 지우지 않게 기록을 고친 때도 함께 본다.
+  // 닫은 것도 쓴 것으로 센다. 실제 방은 닫히면 30일 기준으로 넘어가므로 모의 방에만 영향이 있다
+  private static final String LAST_USED =
       """
-      (t.closed_at < :closedBefore
-        or (t.closed_at is null and greatest(
+      greatest(
           t.created_at,
+          t.closed_at,
           (select max(greatest(m.joined_at, m.last_opened_at, m.confirmed_at, m.left_at,
                               m.initial_items_chosen_at))
              from member m where m.trip_id = t.id),
@@ -27,8 +32,17 @@ class ExpiredTrips {
           (select max(e.updated_at) from expense e where e.trip_id = t.id),
           (select max(b.updated_at) from member_baggage b
              join member m on m.id = b.member_id where m.trip_id = t.id)
-        ) < :usedBefore))
+      )
       """;
+
+  private static final String EXPIRED =
+      "(t.closed_at < :closedBefore"
+          + " or (t.closed_at is null and "
+          + LAST_USED
+          + " < :usedBefore)"
+          + " or (t.beta_cohort = 'DEMO' and "
+          + LAST_USED
+          + " < :demoUsedBefore))";
 
   // 쓰기 잠금 순서(trip → member → item → expense)대로 모두 잠근다. 새 행은 trip 잠금이 막는다
   private static final List<String> LOCKS =
@@ -66,6 +80,7 @@ class ExpiredTrips {
     return jdbc.sql("select t.id from trip t where " + EXPIRED + " order by t.id")
         .param("closedBefore", cutoff.closedBefore())
         .param("usedBefore", cutoff.usedBefore())
+        .param("demoUsedBefore", cutoff.demoUsedBefore())
         .query(Long.class)
         .list();
   }
@@ -82,6 +97,7 @@ class ExpiredTrips {
             .param("tripId", tripId)
             .param("closedBefore", cutoff.closedBefore())
             .param("usedBefore", cutoff.usedBefore())
+            .param("demoUsedBefore", cutoff.demoUsedBefore())
             .query(Boolean.class)
             .single();
     if (expired) {

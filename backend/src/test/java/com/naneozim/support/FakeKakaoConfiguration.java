@@ -1,6 +1,5 @@
 package com.naneozim.support;
 
-import com.naneozim.auth.infra.KakaoClient;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
@@ -11,7 +10,7 @@ public class FakeKakaoConfiguration {
 
   @Bean
   @Primary
-  KakaoClient fakeKakaoClient() {
+  FakeKakaoClient fakeKakaoClient() {
     return new FakeKakaoClient();
   }
 }

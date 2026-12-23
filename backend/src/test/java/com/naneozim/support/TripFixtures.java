@@ -83,6 +83,20 @@ public final class TripFixtures {
         utc(lastOpenedAt));
   }
 
+  /** 회원 탈퇴가 멤버 행에 남기는 상태(docs/plan/withdrawal.md 1장). 이미 나간 방이면 나간 때는 그대로 둔다. */
+  public void withdraw(long memberId, Instant withdrawnAt) {
+    jdbc.update(
+        """
+        update member set user_id = null, name = '탈퇴한 멤버', withdrawn_at = ?,
+            left_at = coalesce(left_at, ?), confirmed_at = null, last_opened_at = null,
+            initial_items_chosen_at = null
+        where id = ?
+        """,
+        utc(withdrawnAt),
+        utc(withdrawnAt),
+        memberId);
+  }
+
   private static OffsetDateTime utc(Instant instant) {
     return instant == null ? null : instant.atOffset(ZoneOffset.UTC);
   }

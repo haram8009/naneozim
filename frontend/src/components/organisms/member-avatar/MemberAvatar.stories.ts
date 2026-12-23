@@ -21,5 +21,5 @@ export const Member6: Story = { args: { name: '도윤', colorIndex: 5 } }
 /** 담당자 고르기 줄의 큰 아바타 */
 export const Medium: Story = { args: { name: '시온', colorIndex: 0, size: 'md' } }
 
-/** 여행방 관리 멤버 줄의 아바타(1304:5538) */
+/** 멤버 관리 멤버 줄의 아바타(1397:8126) */
 export const Large: Story = { args: { name: '시온', colorIndex: 0, size: 'lg' } }

@@ -1,5 +1,6 @@
 package com.naneozim.member.domain;
 
+import com.naneozim.trip.domain.Trip;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
@@ -23,6 +24,21 @@ public interface MemberRepository extends JpaRepository<Member, Long> {
       order by m.lastOpenedAt desc nulls last, m.joinedAt desc, m.id desc
       """)
   List<String> findOpenTripPublicIdsByLastOpened(long userId, Limit limit);
+
+  /** 사용자가 나가지 않았고 닫히지 않은 방과 나가지 않은 멤버 수, 내가 방장인지. 출발일이 빠른 순이다(GET /me/trips, #425). */
+  @Query(
+      """
+      select new com.naneozim.member.domain.MemberRepository$OpenTrip(
+          t, (select count(o) from Member o where o.tripId = t.id and o.leftAt is null),
+          case when t.hostMemberId = m.id then true else false end)
+      from Member m, Trip t
+      where t.id = m.tripId
+        and m.userId = :userId and m.leftAt is null and t.closedAt is null
+      order by t.startDate, t.endDate, t.id
+      """)
+  List<OpenTrip> findOpenTrips(long userId);
+
+  record OpenTrip(Trip trip, long memberCount, boolean isHost) {}
 
   @Query(
       "select m.id from Member m where m.tripId = :tripId and m.userId = :userId and m.leftAt is null")
@@ -67,7 +83,9 @@ public interface MemberRepository extends JpaRepository<Member, Long> {
       nativeQuery = true)
   Optional<Long> lockActive(long memberId, long tripId);
 
-  /** 나가지 않은 멤버 행들을 ID 순서로 FOR SHARE 잠근다(#281). 지출에 넣을 멤버가 그 사이 나가지 못하게 한다. */
+  /**
+   * 나가지 않은 멤버 행들을 ID 순서로 FOR SHARE 잠근다(#281). 지출·공용 짐을 쓰는 사람(#473, #484)과 넣을 멤버가 그 사이 나가지 못하게 한다.
+   */
   @Query(
       value =
           "select id from member where trip_id = :tripId and id in (:ids) and left_at is null"

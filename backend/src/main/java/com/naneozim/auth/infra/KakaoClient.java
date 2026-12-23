@@ -10,4 +10,9 @@ public interface KakaoClient {
 
   /** 인가 코드를 토큰으로 바꾸고 카카오 사용자 ID를 가져온다. 실패하면 {@link KakaoLoginException}. */
   long fetchUserId(String code);
+
+  /**
+   * 어드민 키로 이 사용자와 앱의 연결을 끊는다(#468). 이미 끊겼거나 없는 계정이면 성공으로 본다. 그 밖에는 {@link KakaoUnlinkException}.
+   */
+  void unlink(long kakaoUserId);
 }

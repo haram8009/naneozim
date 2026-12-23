@@ -66,7 +66,7 @@ public class InvitePreviews {
     if (userId == null) {
       return null;
     }
-    return active.stream().anyMatch(m -> m.getUserId() == userId) ? trip.getPublicId() : null;
+    return active.stream().anyMatch(m -> m.belongsTo(userId)) ? trip.getPublicId() : null;
   }
 
   public record Preview(
