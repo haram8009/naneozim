@@ -85,12 +85,12 @@ describe('연결이 끊긴 여행방', () => {
   })
 
   it('뒤로 가면 앞 화면으로 간다', async () => {
-    const { router, w } = await open(`${HOME}/menu`, createWebHistory())
+    const { router, w } = await open(`${HOME}/menu/info`, createWebHistory())
     disconnect()
     await router.push(HOME)
     await vi.waitFor(() => expect(w.text()).toContain(OFFLINE))
     await w.get('[aria-label="뒤로"]').trigger('click')
-    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe(`${HOME}/menu`))
+    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe(`${HOME}/menu/info`))
   })
 
   it('앞 화면이 없으면 뒤로가 사이트 입구로 간다', async () => {

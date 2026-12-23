@@ -13,6 +13,7 @@ import InitialItemsSheet from '@/components/organisms/initial-items-sheet/Initia
 import InstallSheet from '@/components/organisms/install-sheet/InstallSheet.vue'
 import MemberCardsSection from '@/components/organisms/member-cards-section/MemberCardsSection.vue'
 import SharedItemsSection from '@/components/organisms/shared-items-section/SharedItemsSection.vue'
+import TripMenuSheet from '@/components/organisms/trip-menu-sheet/TripMenuSheet.vue'
 import TripHero from '@/components/organisms/trip-hero/TripHero.vue'
 import { Button } from '@/components/atoms/button'
 import { useInitialItems } from '@/composables/useInitialItems'
@@ -20,6 +21,7 @@ import { useInstallGuide } from '@/composables/useInstallGuide'
 import { useInviteShare } from '@/composables/useInviteShare'
 import { useItemCheck } from '@/composables/useItemCheck'
 import { useNewHost } from '@/composables/useNewHost'
+import { useReturnFocus } from '@/composables/useReturnFocus'
 import { useTripErrorHandler } from '@/composables/useTripErrorHandler'
 import { useTabBarInert } from '@/composables/useTabBarInert'
 import { useTripHome } from '@/composables/useTripHome'
@@ -34,7 +36,7 @@ type Item = components['schemas']['ItemResponse']
  * 여행방 홈(Figma 1127:6040). 불러오는 동안은 비워 둔다(log 12/10).
  * 공용 짐의 점선 +와 담당자를 누르면 담당자 선택 시트(1127:6500)가 열린다.
  * 앱 바의 '초대'와, 나 혼자인 방의 '동행자 초대하기'(1122:6615)로 초대 링크를 보낸다(S2).
- * 앱 바의 '메뉴'(1304:6336)로 메뉴를 연다(#417).
+ * 앱 바의 '메뉴'(1304:6336)로 메뉴 시트를 연다(#496). 시트는 주소(`/menu`)로 열고 닫는다.
  * 맨 아래 '여행 금액'(등록된 지출 합계, S3·S11)을 누르면 경비 화면으로 간다.
  */
 const route = useRoute()
@@ -113,14 +115,48 @@ const sharedProgress = computed(() => {
 /** 담당자를 고르는 짐. 'pick'은 담당자 선택 시트, 'clear'는 담당 비우기 확인 시트. */
 const assigning = ref<{ item: Item; step: 'pick' | 'clear' } | null>(null)
 const sending = ref(false)
-const sheetOpen = computed(
-  () => assigning.value !== null || initial.open.value || install.open.value,
+
+const homeRoute = computed(() => ({ name: 'trip-home', params: { tripId: tripId.value } }))
+const menuLink = useTemplateRef<{ $el: HTMLElement }>('menu-link')
+/** 시트는 한 번에 하나만 띄운다. */
+const menuOpen = computed(
+  () =>
+    route.name === 'trip-menu' &&
+    assigning.value === null &&
+    !initial.open.value &&
+    !install.open.value,
 )
-useTabBarInert(() => sheetOpen.value)
+// 방 정보는 메뉴 자리를 바꿔 열어서, 거기서 뒤로 와도 기록에 남은 앞 주소는 메뉴다.
+useReturnFocus(menuLink, { name: 'trip-menu', params: { tripId: tripId.value } })
+/** 뒤로 가는 동안 다시 눌러도 홈보다 앞 화면으로 넘어가지 않게 한 번만 닫는다. */
+let closing = false
+watch(
+  () => route.name,
+  (now, before) => {
+    closing = false
+    if (before === 'trip-menu' && now === 'trip-home') {
+      // 홈을 불러오기 전이면 '메뉴'가 없어 화면 제목으로 옮긴다.
+      void nextTick(() => (menuLink.value?.$el ?? pageTitle.value)?.focus())
+    }
+  },
+)
+/** 홈에서 열었으면 기록을 쌓지 않고 뒤로 간다. 메뉴 주소를 바로 열었으면 홈으로 바꿔 연다. */
+function closeMenu() {
+  if (closing) return
+  closing = true
+  if (router.options.history.state.back === router.resolve(homeRoute.value).fullPath) router.back()
+  else void router.replace(homeRoute.value)
+}
+
+/** 시트가 열려 뒤의 홈과 아래 탭을 막는다. */
+const covered = computed(
+  () => assigning.value !== null || initial.open.value || menuOpen.value || install.open.value,
+)
+useTabBarInert(() => covered.value)
 
 /** 홈이 보이고 다른 시트가 없을 때 띄운다. 로그인으로 가거나 연결이 끊겨 홈이 없으면 띄우지 않는다. */
 watch(
-  () => arrived.value === tripId.value && home.value !== null && !sheetOpen.value,
+  () => arrived.value === tripId.value && home.value !== null && !covered.value,
   (ready) => {
     if (!ready) return
     arrived.value = null
@@ -202,7 +238,7 @@ async function assign(memberId: number | null) {
 <template>
   <header
     class="sticky top-0 z-10 flex h-14 shrink-0 items-center bg-paper justify-between px-5"
-    :inert="sheetOpen"
+    :inert="covered"
   >
     <p class="flex items-center gap-2 text-20 font-bold text-ink">
       <img :src="brandMark" alt="" width="28" height="28" />
@@ -218,6 +254,7 @@ async function assign(memberId: number | null) {
         초대
       </button>
       <RouterLink
+        ref="menu-link"
         :to="{ name: 'trip-menu', params: { tripId: home.trip.id } }"
         class="flex h-11 min-w-11 items-center justify-center px-2 text-16 font-medium text-ink"
       >
@@ -225,7 +262,7 @@ async function assign(memberId: number | null) {
       </RouterLink>
     </div>
   </header>
-  <main class="flex flex-col gap-7 px-5 pb-6" :inert="sheetOpen">
+  <main class="flex flex-col gap-7 px-5 pb-6" :inert="covered">
     <h1 ref="page-title" tabindex="-1" class="sr-only">여행방 홈</h1>
     <template v-if="home">
       <TripHero :trip="home.trip" :member-count="home.members.length" />
@@ -280,6 +317,7 @@ async function assign(memberId: number | null) {
     @confirm="assign(null)"
     @cancel="closeAssign()"
   />
+  <TripMenuSheet v-if="menuOpen" :trip-id="tripId" @close="closeMenu" />
   <InitialItemsSheet
     v-if="initial.open.value && initial.destination.value"
     :items="initial.items.value"

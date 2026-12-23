@@ -311,7 +311,7 @@ describe('설치 방법', () => {
   it('이미 홈 화면에서 열었으면 서비스 안내에 설치 줄을 두지 않는다', async () => {
     device(ANDROID, { standalone: true })
     const { w } = await open(GUIDE)
-    expect(w.text()).toContain('메뉴로 돌아가기')
+    expect(w.text()).toContain('내 정보로 돌아가기')
     expect(w.text()).not.toContain('홈 화면에 추가')
   })
 

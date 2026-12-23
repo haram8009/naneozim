@@ -45,7 +45,7 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 | 내 여행 (#417) | `GET /me/trips` |
 | 내 계정 (#417) | `POST /auth/logout` |
 | AI 전송 설정 (#437) | `GET /me/ai-preferences`로 채우고 바꾼 항목만 `PATCH /me/ai-preferences`. 안내 버전이 달라 400이면 다시 부른다 |
-| 메뉴 · 방 정보 (#417) | `GET /trips/{t}`. 메뉴는 접근 권한만 확인한다 |
+| 내 정보 · 메뉴 · 방 정보 (#417·#496) | `GET /trips/{t}`. 내 정보는 접근 권한만 확인하고, 메뉴는 홈 위에 뜬다 |
 | 여행 정보 수정 (#432) | `GET /trips/{t}`로 채우고 `PUT /trips/{t}`로 저장 |
 | 공용 짐 추가 | `POST /trips/{t}/items` (`category: SHARED`), 예상 무게는 `GET /trips/{t}/me/carriage-preview` |
 | 담당자 선택 / 담당 비우기 확인 | `POST /trips/{t}/items/{id}/assignee` |

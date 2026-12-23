@@ -8,6 +8,7 @@ describe('탭 제목', () => {
     ['/trips/tokyoTrip_42', '여행방 · 나눠, 짐!'],
     ['/trips/tokyoTrip_42/my-items', '내 짐 · 나눠, 짐!'],
     ['/trips/tokyoTrip_42/expenses', '경비 · 나눠, 짐!'],
+    ['/trips/tokyoTrip_42/my-info', '내 정보 · 나눠, 짐!'],
     ['/trips/tokyoTrip_42/my-items/new', '짐 추가 · 나눠, 짐!'],
     ['/trips/tokyoTrip_42/my-items/baggage', '수하물 허용량 · 나눠, 짐!'],
     ['/trips/tokyoTrip_42/my-items/3', '짐 수정 · 나눠, 짐!'],
