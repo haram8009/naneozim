@@ -83,6 +83,7 @@ jobs:
             ${{ env.IMAGE }}:${{ env.SHA }}
           build-args: |
             APP_VERSION=${{ env.SHA }}
+            GRADLE_PORTAL_MAX_ATTEMPTS=3
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
