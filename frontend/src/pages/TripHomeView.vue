@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { trackBeta } from '@/utils/betaEvents'
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { ApiError, api, call } from '@/api/client'
@@ -9,21 +10,29 @@ import shareIcon from '@/assets/icons/share.svg'
 import AppIcon from '@/components/atoms/app-icon/AppIcon.vue'
 import AssigneeSheet from '@/components/organisms/assignee-sheet/AssigneeSheet.vue'
 import ConfirmSheet from '@/components/molecules/confirm-sheet/ConfirmSheet.vue'
+import RecommendationSheet from '@/components/organisms/recommendation-sheet/RecommendationSheet.vue'
 import InitialItemsSheet from '@/components/organisms/initial-items-sheet/InitialItemsSheet.vue'
+import InstallSheet from '@/components/organisms/install-sheet/InstallSheet.vue'
 import MemberCardsSection from '@/components/organisms/member-cards-section/MemberCardsSection.vue'
 import SharedItemsSection from '@/components/organisms/shared-items-section/SharedItemsSection.vue'
+import TripMenuSheet from '@/components/organisms/trip-menu-sheet/TripMenuSheet.vue'
 import TripHero from '@/components/organisms/trip-hero/TripHero.vue'
 import { Button } from '@/components/atoms/button'
+import Checkbox from '@/components/atoms/checkbox/Checkbox.vue'
+import { Sheet, SheetTitle } from '@/components/molecules/sheet'
+import { useFavoriteReview } from '@/composables/useFavoriteReview'
 import { useInitialItems } from '@/composables/useInitialItems'
+import { useInstallGuide } from '@/composables/useInstallGuide'
 import { useInviteShare } from '@/composables/useInviteShare'
 import { useItemCheck } from '@/composables/useItemCheck'
 import { useNewHost } from '@/composables/useNewHost'
+import { useReturnFocus } from '@/composables/useReturnFocus'
 import { useTripErrorHandler } from '@/composables/useTripErrorHandler'
 import { useTabBarInert } from '@/composables/useTabBarInert'
 import { useTripHome } from '@/composables/useTripHome'
 import { useToastStore } from '@/stores/useToastStore'
 import { assigneeOptions, clearAssigneeBody } from '@/utils/assignee'
-import { LOCATION_LABELS } from '@/utils/format'
+import { LOCATION_LABELS, formatKg } from '@/utils/format'
 import { formatWon } from '@/utils/settlement'
 
 type Item = components['schemas']['ItemResponse']
@@ -32,7 +41,7 @@ type Item = components['schemas']['ItemResponse']
  * 여행방 홈(Figma 1127:6040). 불러오는 동안은 비워 둔다(log 12/10).
  * 공용 짐의 점선 +와 담당자를 누르면 담당자 선택 시트(1127:6500)가 열린다.
  * 앱 바의 '초대'와, 나 혼자인 방의 '동행자 초대하기'(1122:6615)로 초대 링크를 보낸다(S2).
- * 앱 바의 '메뉴'(1304:6336)로 메뉴를 연다(#417).
+ * 앱 바의 '메뉴'(1304:6336)로 메뉴 시트를 연다(#496). 시트는 주소(`/menu`)로 열고 닫는다.
  * 맨 아래 '여행 금액'(등록된 지출 합계, S3·S11)을 누르면 경비 화면으로 간다.
  */
 const route = useRoute()
@@ -47,22 +56,44 @@ const { share } = useInviteShare(tripId)
 /** 참여하거나 방을 만든 직후에만 개인 짐을 묻는다(log 12/21). 그 뒤로는 내 짐에 들어올 때 묻는다. */
 const initial = useInitialItems(tripId, () => home.value?.trip.destination)
 const router = useRouter()
+/** 개인 짐까지 고른 뒤 한 번 띄우는 설치 안내(#348). `arrived`는 막 만들거나 참여했고 물을 짐을 확인한 방이다. */
+const install = useInstallGuide()
+const arrived = ref<string | null>(null)
 if (router.options.history.state.pickInitialItems) {
-  void initial.check()
-  // 한 번만 묻는다. 같은 기록으로 돌아오거나 새로 고쳐도 다시 묻지 않게 표시를 끈다.
+  const id = tripId.value
+  void initial.check().then(() => (arrived.value = id))
+  // 한 번만 묻는다. 같은 기록으로 돌아오거나 새로 고쳐도 다시 묻지 않게 표시를 끈다. 연결이 끊겨 홈을 못 열었으면
+  // 다시 연 홈이 이어서 묻도록 홈이 보인 뒤에 끈다.
   // 브라우저 기록은 state를 덮어쓰기만 하므로 키를 지우지 않고 false로 바꾼다.
-  void router.replace({ path: route.fullPath, state: { pickInitialItems: false }, force: true })
+  watch(
+    home,
+    () =>
+      void router.replace({
+        path: route.fullPath,
+        state: { pickInitialItems: false },
+        force: true,
+      }),
+    { once: true },
+  )
 }
+const { suggestions, busy, decide, pending } = initial.recommendations
+const packingOpen = computed(() => initial.open.value || suggestions.value.length > 0)
 const pageTitle = useTemplateRef('page-title')
+/** 다른 시트가 이어서 뜨면 그 시트가 포커스를 갖는다. */
+function focusTitle() {
+  void nextTick(() => {
+    if (!install.open.value) pageTitle.value?.focus()
+  })
+}
 /** 저절로 뜬 시트라 돌아갈 버튼이 없다. 닫히면(다른 방으로 옮겨 닫혀도) 화면 제목으로 포커스를 돌려준다. */
-watch(initial.open, (now) => {
-  if (!now) void nextTick(() => pageTitle.value?.focus())
+watch(packingOpen, (now) => {
+  if (!now) focusTitle()
 })
 function closeInitial() {
   initial.close()
 }
-async function chooseInitial(catalogItemIds: number[]) {
-  if (await initial.choose(catalogItemIds)) void reload()
+async function chooseInitial(catalogItemIds: number[], manual?: number[]) {
+  if (await initial.choose(catalogItemIds, manual)) void reload()
 }
 
 function invite() {
@@ -91,7 +122,89 @@ const sharedProgress = computed(() => {
 /** 담당자를 고르는 짐. 'pick'은 담당자 선택 시트, 'clear'는 담당 비우기 확인 시트. */
 const assigning = ref<{ item: Item; step: 'pick' | 'clear' } | null>(null)
 const sending = ref(false)
-useTabBarInert(() => assigning.value !== null || initial.open.value)
+
+const homeRoute = computed(() => ({ name: 'trip-home', params: { tripId: tripId.value } }))
+const menuLink = useTemplateRef<{ $el: HTMLElement }>('menu-link')
+/** 시트는 한 번에 하나만 띄운다. */
+const menuOpen = computed(
+  () =>
+    route.name === 'trip-menu' &&
+    assigning.value === null &&
+    !packingOpen.value &&
+    !install.open.value,
+)
+// 방 정보는 메뉴 자리를 바꿔 열어서, 거기서 뒤로 와도 기록에 남은 앞 주소는 메뉴다.
+useReturnFocus(menuLink, { name: 'trip-menu', params: { tripId: tripId.value } })
+/** 뒤로 가는 동안 다시 눌러도 홈보다 앞 화면으로 넘어가지 않게 한 번만 닫는다. */
+let closing = false
+watch(
+  () => route.name,
+  (now, before) => {
+    closing = false
+    if (before === 'trip-menu' && now === 'trip-home') {
+      // 홈을 불러오기 전이면 '메뉴'가 없어 화면 제목으로 옮긴다.
+      void nextTick(() => (menuLink.value?.$el ?? pageTitle.value)?.focus())
+    }
+  },
+)
+/** 홈에서 열었으면 기록을 쌓지 않고 뒤로 간다. 메뉴 주소를 바로 열었으면 홈으로 바꿔 연다. */
+function closeMenu() {
+  if (closing) return
+  closing = true
+  if (router.options.history.state.back === router.resolve(homeRoute.value).fullPath) router.back()
+  else void router.replace(homeRoute.value)
+}
+
+/** 시트가 열려 뒤의 홈과 아래 탭을 막는다. */
+const {
+  open: reviewOpen,
+  manual,
+  manualAvailable,
+  busy: reviewBusy,
+  items: candidates,
+  selected,
+  failure,
+  skipFailed,
+  retryLoad,
+  load,
+  submit,
+} = useFavoriteReview(() => home.value?.trip.id)
+const reviewTitle = useTemplateRef<InstanceType<typeof SheetTitle>>('review-title')
+const directButton = useTemplateRef<InstanceType<typeof Button>>('direct-button')
+const otherSheet = computed(
+  () => assigning.value !== null || packingOpen.value || menuOpen.value || install.open.value,
+)
+const showReview = computed(
+  () => reviewOpen.value && !otherSheet.value && !busy.value && !pending.value,
+)
+const covered = computed(() => otherSheet.value || showReview.value)
+watch(
+  showReview,
+  (visible) => {
+    if (visible) reviewTitle.value?.$el.focus()
+    else if (!otherSheet.value) {
+      if (manual.value && directButton.value) directButton.value.$el.focus()
+      else focusTitle()
+    }
+  },
+  { flush: 'post' },
+)
+useTabBarInert(() => covered.value)
+
+/** 홈이 보이고 다른 시트가 없을 때 띄운다. 로그인으로 가거나 연결이 끊겨 홈이 없으면 띄우지 않는다. */
+const canOffer = computed(() => !covered.value && !busy.value && !pending.value)
+watch(
+  () => arrived.value === tripId.value && home.value !== null && canOffer.value,
+  (ready) => {
+    if (!ready) return
+    arrived.value = null
+    install.offer()
+  },
+)
+function closeInstall() {
+  install.open.value = false
+  focusTitle()
+}
 
 const options = computed(() => {
   if (!home.value || !assigning.value) return []
@@ -146,6 +259,7 @@ async function assign(memberId: number | null) {
         body: { assigneeMemberId: memberId, version: target.item.version },
       }),
     )
+    if (memberId === home.value?.me.memberId) trackBeta({ name: 'self_assigned' })
   } catch (error) {
     // 그 밖의 오류도 시트를 닫는다. 토스트가 시트 아래에 깔리지 않게 한다.
     if (!(error instanceof ApiError) || !RELOAD_ON.has(error.code)) {
@@ -163,7 +277,7 @@ async function assign(memberId: number | null) {
 <template>
   <header
     class="sticky top-0 z-10 flex h-14 shrink-0 items-center bg-paper justify-between px-5"
-    :inert="assigning !== null || initial.open.value"
+    :inert="covered"
   >
     <p class="flex items-center gap-2 text-20 font-bold text-ink">
       <img :src="brandMark" alt="" width="28" height="28" />
@@ -179,6 +293,7 @@ async function assign(memberId: number | null) {
         초대
       </button>
       <RouterLink
+        ref="menu-link"
         :to="{ name: 'trip-menu', params: { tripId: home.trip.id } }"
         class="flex h-11 min-w-11 items-center justify-center px-2 text-16 font-medium text-ink"
       >
@@ -186,10 +301,21 @@ async function assign(memberId: number | null) {
       </RouterLink>
     </div>
   </header>
-  <main class="flex flex-col gap-7 px-5 pb-6" :inert="assigning !== null || initial.open.value">
+  <main class="flex flex-col gap-7 px-5 pb-6" :inert="covered">
     <h1 ref="page-title" tabindex="-1" class="sr-only">여행방 홈</h1>
     <template v-if="home">
       <TripHero :trip="home.trip" :member-count="home.members.length" />
+      <Button v-if="retryLoad" variant="secondary" :disabled="reviewBusy" @click="load(manual)"
+        >저장할 짐 다시 불러오기</Button
+      >
+      <Button
+        v-else-if="manualAvailable"
+        ref="direct-button"
+        variant="secondary"
+        :disabled="reviewBusy"
+        @click="load(true)"
+        >지난 여행에서 직접 저장</Button
+      >
       <div class="flex flex-col gap-3.5">
         <SharedItemsSection
           :items="sharedItems"
@@ -241,6 +367,57 @@ async function assign(memberId: number | null) {
     @confirm="assign(null)"
     @cancel="closeAssign()"
   />
+  <RecommendationSheet
+    v-if="suggestions.length && !assigning && !install.open.value && !initial.open.value"
+    @vue:mounted="initial.recommendations.shown"
+    :items="suggestions"
+    :busy="busy"
+    @decide="decide"
+  />
+  <TripMenuSheet v-if="menuOpen" :trip-id="tripId" @close="closeMenu" />
+  <Sheet v-if="showReview" peek @close="submit(true)">
+    <SheetTitle ref="review-title" tabindex="-1" class="outline-none">
+      {{ manual ? '지난 여행에서 직접 저장' : '다음 여행에도 챙길 짐을 저장할까요?' }}
+    </SheetTitle>
+    <p class="mt-2 text-14 text-muted">선택한 짐을 자주 챙기는 짐에 저장해요.</p>
+    <fieldset :disabled="reviewBusy" class="min-h-0 overflow-y-auto py-3">
+      <div
+        v-for="item in candidates"
+        :key="item.itemId"
+        class="flex min-h-14 items-center gap-3 py-2"
+      >
+        <Checkbox
+          :label="item.name"
+          :checked="selected.has(item.itemId)"
+          @change="$event ? selected.add(item.itemId) : selected.delete(item.itemId)"
+        />
+        <div class="min-w-0 text-16 wrap-break-word text-ink">
+          {{ item.name }} · 여행 {{ item.tripCount }}회
+          <p class="text-14 text-muted">
+            {{
+              [
+                item.quantity + '개',
+                item.weightG === null ? null : formatKg(item.weightG),
+                item.location && LOCATION_LABELS[item.location],
+                item.checked ? '체크 완료' : null,
+              ]
+                .filter(Boolean)
+                .join(' · ')
+            }}
+          </p>
+        </div>
+      </div>
+    </fieldset>
+    <p v-if="failure" role="alert" class="text-14 text-danger">{{ failure }}</p>
+    <div class="mt-3 flex gap-2">
+      <Button variant="secondary" class="flex-1" :disabled="reviewBusy" @click="submit(true)">{{
+        manual ? '닫기' : failure && skipFailed ? '다시 건너뛰기' : '건너뛰기'
+      }}</Button>
+      <Button class="flex-1" :disabled="reviewBusy || !selected.size" @click="submit()">{{
+        failure && !skipFailed ? '다시 시도' : '선택한 짐 저장'
+      }}</Button>
+    </div>
+  </Sheet>
   <InitialItemsSheet
     v-if="initial.open.value && initial.destination.value"
     :items="initial.items.value"
@@ -248,5 +425,11 @@ async function assign(memberId: number | null) {
     :busy="initial.sending.value"
     @choose="chooseInitial"
     @close="closeInitial"
+  />
+  <InstallSheet
+    v-if="install.open.value"
+    :trip-id="tripId"
+    :kakaotalk="install.kakaotalk"
+    @close="closeInstall"
   />
 </template>

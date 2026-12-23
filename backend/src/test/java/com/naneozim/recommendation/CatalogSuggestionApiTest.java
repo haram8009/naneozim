@@ -2,6 +2,7 @@ package com.naneozim.recommendation;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -66,7 +67,11 @@ class CatalogSuggestionApiTest {
 
   private Cookie member(String name) throws Exception {
     long kakao = KAKAO_IDS.incrementAndGet();
-    fixtures.member(tripId, fixtures.user(kakao), name, Instant.now());
+    long user = fixtures.user(kakao);
+    fixtures.member(tripId, user, name, Instant.now());
+    jdbc.update(
+        "insert into ai_preference(user_id, channel, enabled, notice_version) values (?, 'TEXT', true, 1)",
+        user);
     return Sessions.login(mvc, kakao);
   }
 
@@ -389,6 +394,21 @@ class CatalogSuggestionApiTest {
   }
 
   @Test
+  void AI_전송을_거절한_계정은_지금처럼_OFF다() throws Exception {
+    mvc.perform(
+            patch("/me/ai-preferences")
+                .cookie(haram)
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"channel\":\"TEXT\",\"enabled\":false,\"noticeVersion\":1}"))
+        .andExpect(status().isOk());
+
+    suggest(haram, "가상짐", true).andExpect(jsonPath("$.status").value("OFF"));
+
+    assertThat(fake.calls()).isEmpty();
+  }
+
+  @Test
   void 월한도와_AI_OFF에서도_직접_등록한다() throws Exception {
     jdbc.update(
         "insert into ai_month values(date_trunc('month',now() at time zone 'Asia/Seoul'),30000) on conflict(month_start) do update set won=30000");
@@ -459,9 +479,15 @@ class CatalogSuggestionApiTest {
   @Test
   void 전송을_거절했으면_OFF와_DECLINED이고_모델을_부르지_않는다() throws Exception {
     respondIds(powerBank);
-    jdbc.update(
-        "insert into ai_preference(user_id, channel, enabled, notice_version) values (?, 'TEXT', false, 1)",
-        haramId());
+    jdbc.update("update ai_preference set enabled = false where user_id = ?", haramId());
+    expectUnavailable("OFF", "DECLINED");
+    assertThat(fake.calls()).isEmpty();
+  }
+
+  @Test
+  void 전송을_고르지_않았어도_OFF와_DECLINED이고_모델을_부르지_않는다() throws Exception {
+    respondIds(powerBank);
+    jdbc.update("delete from ai_preference where user_id = ?", haramId());
     expectUnavailable("OFF", "DECLINED");
     assertThat(fake.calls()).isEmpty();
   }

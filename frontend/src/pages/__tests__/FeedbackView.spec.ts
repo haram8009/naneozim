@@ -14,7 +14,7 @@ vi.mock('@/router/goToLogin', () => ({ goToLogin: vi.fn<(path: string) => void>(
 type Body = components['schemas']['CreateFeedbackRequest']
 type ErrorCode = components['schemas']['ErrorCode']
 
-const MENU = '/trips/tokyoTrip_42/menu'
+const MY_INFO = '/trips/tokyoTrip_42/my-info'
 const TEXT = '짐을 저장하고 돌아오면 목록이 맨 위로 올라가요.'
 let wrapper: VueWrapper | undefined
 
@@ -25,7 +25,7 @@ afterEach(() => {
 })
 
 /** `from`에서 의견 보내기로 들어온다. */
-async function open(from = MENU) {
+async function open(from = MY_INFO) {
   wrapper?.unmount()
   const router = createAppRouter(createWebHistory())
   wrapper = mount(App, { global: { plugins: [createPinia(), router] }, attachTo: document.body })
@@ -84,12 +84,12 @@ describe('의견 보내기 (#342, Figma 1414:31151)', () => {
     const { router, w } = await open()
     await write(w, 'INCONVENIENCE', `  ${TEXT}  `)
     await button(w, '보내기').trigger('click')
-    await vi.waitFor(() => expect(router.currentRoute.value.path).toBe(MENU))
+    await vi.waitFor(() => expect(router.currentRoute.value.path).toBe(MY_INFO))
     expect(sent).toHaveLength(1)
     expect(sent[0]!.body).toEqual({
       category: 'INCONVENIENCE',
       text: TEXT,
-      screen: 'trip-menu',
+      screen: 'my-info',
       version: 'dev',
     })
     expect(JSON.stringify(sent[0]!.body)).not.toContain('tokyoTrip_42')
@@ -187,7 +187,7 @@ describe('의견 보내기 (#342, Figma 1414:31151)', () => {
       await write(w)
       await button(w, '보내기').trigger('click')
       await w.get('[aria-label="닫기"]').trigger('click')
-      await vi.waitFor(() => expect(router.currentRoute.value.path).toBe(MENU))
+      await vi.waitFor(() => expect(router.currentRoute.value.path).toBe(MY_INFO))
       const back = vi.spyOn(router, 'back')
       const replace = vi.spyOn(router, 'replace')
       answer()
@@ -241,10 +241,10 @@ describe('의견 보내기 (#342, Figma 1414:31151)', () => {
     expect((await open()).w.get('textarea').element.value).toBe(TEXT)
   })
 
-  it('메뉴에서 열고 닫으면 같은 줄로 포커스가 돌아온다', async () => {
+  it('내 정보에서 열고 닫으면 같은 줄로 포커스가 돌아온다', async () => {
     const { router, w } = await open()
     await w.get('[aria-label="닫기"]').trigger('click')
-    await vi.waitFor(() => expect(router.currentRoute.value.path).toBe(MENU))
+    await vi.waitFor(() => expect(router.currentRoute.value.path).toBe(MY_INFO))
     await vi.waitFor(() => expect(document.activeElement?.textContent?.trim()).toBe('의견 보내기'))
   })
 

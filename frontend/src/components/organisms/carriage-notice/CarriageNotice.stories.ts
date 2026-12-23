@@ -13,8 +13,8 @@ type Story = StoryObj<typeof meta>
 const rule = {
   kind: 'rule',
   note: '위탁 수하물에 넣을 수 없어요',
-  effectiveDate: '2026-12-12',
-  sourceUrl: 'https://www.jejuair.net/ko/customerServiceCenter/noticeDetail.do',
+  effectiveDate: '2026-12-23',
+  sourceUrl: 'https://www.korea.kr/news/policyNewsView.do?newsId=148962298',
 } as const
 
 /** 규칙 있음: 위탁 금지(1386:7143) */
@@ -22,7 +22,12 @@ export const Rule: Story = { args: { notice: rule } }
 
 /** 규칙 있음: 조건부 허용의 긴 문구 */
 export const RuleLong: Story = {
-  args: { notice: { ...rule, note: '1인 2개, 160Wh 이하. 기내에서 충전·사용 금지' } },
+  args: {
+    notice: {
+      ...rule,
+      note: '1인 2개, 160Wh 이하. 100Wh 초과는 항공사 승인 필요. 기내에서 충전·사용 금지',
+    },
+  },
 }
 
 /** 규칙에 없는 이름(확인 필요) */

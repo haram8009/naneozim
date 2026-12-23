@@ -89,6 +89,7 @@ const mockAiPreferences: components['schemas']['AiPreferencesResponse'] = {
   textEnabled: null,
   photoAcknowledged: null,
   noticeVersion: { text: 1, photo: 1 },
+  available: { text: true, photo: true },
 }
 let aiPreferences = mockAiPreferences
 
@@ -412,14 +413,13 @@ function mockCatalogItem(name: string, catalogItemId?: number) {
 
 export function mockCarriagePreview(name: string) {
   const source = {
-    sourceUrl:
-      'https://www.jejuair.net/ko/customerServiceCenter/noticeDetail.do?billboardNo=0000000704',
-    effectiveDate: '2026-12-12',
+    sourceUrl: 'https://www.korea.kr/news/policyNewsView.do?newsId=148962298',
+    effectiveDate: '2026-12-23',
   }
   const limited: components['schemas']['CarriageVerdict'] = {
     reasons: [],
     result: 'LIMITED',
-    note: '1인 2개, 160Wh 이하. 기내에서 충전·사용 금지',
+    note: '1인 2개, 160Wh 이하. 100Wh 초과는 항공사 승인 필요. 기내에서 충전·사용 금지',
     ...source,
   } as const
   if (name.includes('보조배터리')) {
@@ -479,8 +479,29 @@ export function mockCarriagePreview(name: string) {
 }
 
 export const handlers = [
+  http.get('*/api/trips/:tripId/me/favorite-candidates', () =>
+    HttpResponse.json({
+      pending: false,
+      manualAvailable: false,
+      items: [],
+    } satisfies components['schemas']['FavoriteCandidatesResponse']),
+  ),
+  http.post(
+    '*/api/trips/:tripId/me/favorite-review',
+    () => new HttpResponse(null, { status: 204 }),
+  ),
   http.get('*/api/me', () => HttpResponse.json(mockMe)),
   http.delete('*/api/me', () => new HttpResponse(null, { status: 204 })),
+  http.post('*/api/trips/:tripId/items/recognize', () =>
+    HttpResponse.json({
+      analysisId: '12345678-1234-4234-8234-123456789abc',
+      unavailableReason: null,
+      rows: [
+        { name: '옷', quantity: 1, uncertain: false, candidates: [{ itemId: 202, version: 0 }] },
+        { name: '양말', quantity: null, uncertain: true, candidates: [] },
+      ],
+    } satisfies components['schemas']['PhotoAnalysisResponse']),
+  ),
   http.get('*/api/me/ai-preferences', () => HttpResponse.json(aiPreferences)),
   http.patch('*/api/me/ai-preferences', async ({ request }) => {
     const { channel, enabled } =
@@ -551,6 +572,9 @@ export const handlers = [
         ? mockInitialItems
         : ({ pending: false, items: [] } satisfies components['schemas']['InitialItemsResponse']),
     ),
+  ),
+  http.post('*/api/trips/:tripId/me/item-recommendations', () =>
+    HttpResponse.json({ items: [] } satisfies components['schemas']['ItemRecommendationsResponse']),
   ),
   http.post('*/api/trips/:tripId/me/initial-items', () => {
     initialItemsPending = false
