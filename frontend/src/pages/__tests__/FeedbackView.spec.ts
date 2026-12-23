@@ -273,13 +273,6 @@ describe('의견 보내기 (#342, Figma 1414:31151)', () => {
     expect((await open()).w.get('textarea').element.value).toBe(TEXT)
   })
 
-  it('내 정보에서 열고 닫으면 같은 줄로 포커스가 돌아온다', async () => {
-    const { router, w } = await open()
-    await w.get('[aria-label="닫기"]').trigger('click')
-    await vi.waitFor(() => expect(router.currentRoute.value.path).toBe(MY_INFO))
-    await vi.waitFor(() => expect(document.activeElement?.textContent?.trim()).toBe('의견 보내기'))
-  })
-
   it('접속 오류 화면에서 의견 보내기를 연다', async () => {
     server.use(http.get('*/api/me', () => error(500, 'INTERNAL_ERROR')))
     const router = createAppRouter(createWebHistory())

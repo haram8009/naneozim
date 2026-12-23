@@ -5,7 +5,7 @@ import { Chip, ChipGroup } from '@/components/molecules/chip-group'
 import { Field, FieldHint, FieldInput, FieldLabel } from '@/components/molecules/field'
 import { Stepper } from '@/components/molecules/stepper'
 import { formatG, gramsFromInput } from '@/utils/format'
-import type { ItemFormValue } from '@/utils/itemForm'
+import { isValidItemName, type ItemFormValue } from '@/utils/itemForm'
 
 /** 화면들이 ItemForm과 함께 가져다 쓰도록 다시 내보낸다. 정의는 utils/itemForm. */
 export type { ItemFormValue }
@@ -59,6 +59,8 @@ watch(
   },
   { immediate: true },
 )
+/** 적은 이름이 공백뿐인지(20자는 칸이 막는다). 아직 비어 있는 칸은 알리지 않는다(log 12/23 '짐 이름 칸의 잘못된 값'). */
+const nameUnusable = computed(() => form.value.name !== '' && !isValidItemName(form.value.name))
 const weightG = computed(() => gramsFromInput(form.value.weightText))
 /** g 정수가 아닌 값을 적었는지. 저장 버튼이 잠기는 이유라 칸 아래에 알린다(log 12/23 '무게 칸의 잘못된 값'). */
 const weightInvalid = computed(() => Number.isNaN(weightG.value))
@@ -83,12 +85,18 @@ defineExpose({ focusWeight: () => weightField.value?.querySelector('input')?.foc
         v-model="form.name"
         maxlength="20"
         autocomplete="off"
-        :aria-invalid="props.nameInvalid || undefined"
+        :aria-invalid="props.nameInvalid || nameUnusable || undefined"
         @blur="emit('nameDone')"
         @keydown.enter="onNameEnter"
       />
+      <!-- 알림 자리는 무게 칸처럼 늘 둔다. -->
+      <div aria-live="polite" class="contents">
+        <FieldHint v-if="nameUnusable" error class="break-keep">
+          이름을 1~20자로 적어 주세요
+        </FieldHint>
+      </div>
       <slot name="name" />
-      <FieldHint v-if="props.nameHint">
+      <FieldHint v-if="props.nameHint && !nameUnusable">
         <template v-for="(line, index) in props.nameHint" :key="line">
           <br v-if="index > 0" />{{ line }}
         </template>
