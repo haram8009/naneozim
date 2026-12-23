@@ -1,5 +1,5 @@
 -- S25: 짐별 추가 조건, 무게 출처, 규칙마다의 조건 기준, 짐 추가의 재전송 보호.
--- 수치와 출처는 docs/plan/ai-carriage-sources.md 7장에서 확인한 것만 넣는다.
+-- 수치와 출처는 docs/plan/ai-carriage-sources.md 8장에 출처가 있는 것만 넣는다.
 
 -- 기존 행과 이전 앱 서버가 만든 행의 출처는 소급하지 않는다(NULL = 모름)
 ALTER TABLE item
