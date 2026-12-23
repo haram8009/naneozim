@@ -8,7 +8,6 @@ import com.naneozim.item.application.OwnItem;
 import com.naneozim.item.domain.ItemLocation;
 import com.naneozim.item.domain.PackingValues;
 import com.naneozim.member.application.Membership;
-import com.naneozim.reference.application.Catalog;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -17,9 +16,6 @@ import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
-import java.util.Set;
-import java.util.stream.Collectors;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -33,7 +29,6 @@ public class MyBagCheck {
   private final BaggageService baggage;
   private final CarriageCheck carriage;
   private final PackedWeights weights;
-  private final Catalog catalog;
   private final JdbcClient jdbc;
 
   MyBagCheck(
@@ -42,14 +37,12 @@ public class MyBagCheck {
       BaggageService baggage,
       CarriageCheck carriage,
       PackedWeights weights,
-      Catalog catalog,
       JdbcClient jdbc) {
     this.myItems = myItems;
     this.membership = membership;
     this.baggage = baggage;
     this.carriage = carriage;
     this.weights = weights;
-    this.catalog = catalog;
     this.jdbc = jdbc;
   }
 
@@ -91,7 +84,7 @@ public class MyBagCheck {
     Map<Long, Map<ItemLocation, Verdict>> verdicts =
         noFlight ? null : carriage.judge(tripId, items);
     Bag bag = bag(values, weights.byMember(tripId).getOrDefault(me, new BagTotals(0, 0)));
-    List<Issue> blockers = blockers(items, values, noFlight ? Set.of() : restricted(items));
+    List<Issue> blockers = blockers(items, values);
     List<Issue> warnings = new ArrayList<>();
     String version =
         classify(me, carriage.route(tripId).name(), items, verdicts, bag, blockers, warnings);
@@ -128,21 +121,20 @@ public class MyBagCheck {
     return (int) Math.min(value, Integer.MAX_VALUE);
   }
 
-  /** 허용량 없음, 기내·위탁 짐의 무게 없음, 위험 품목의 위치 미선택(항공편 없음이면 제외)(api.md 막는 것). */
-  private static List<Issue> blockers(
-      List<OwnItem> items, BaggageValues values, Set<Long> restricted) {
+  /** 허용량 없음, 기내·위탁 짐의 무게 없음, 위치 미선택(항공편 없음이면 제외)(api.md 막는 것). */
+  private static List<Issue> blockers(List<OwnItem> items, BaggageValues values) {
     List<Issue> result = new ArrayList<>();
     if (values == null) {
       result.add(new Issue(IssueType.BAGGAGE_MISSING, null));
     }
+    if (values != null && values.noFlight()) return result;
     for (OwnItem o : items) {
       PackingValues v = o.values();
       boolean inBag = v.location() == ItemLocation.CABIN || v.location() == ItemLocation.CHECKED;
       if (inBag && v.weightG() == null) {
         result.add(new Issue(IssueType.WEIGHT_MISSING, o.item().getId()));
       }
-      Long catalogId = o.item().getCatalogItemId();
-      if (v.location() == null && catalogId != null && restricted.contains(catalogId)) {
+      if (v.location() == null) {
         result.add(new Issue(IssueType.LOCATION_REQUIRED, o.item().getId()));
       }
     }
@@ -209,14 +201,5 @@ public class MyBagCheck {
     } catch (NoSuchAlgorithmException e) {
       throw new IllegalStateException(e);
     }
-  }
-
-  /** 내 짐에 있는 위험 품목의 ID. 기본 위치(PackingDefaults)와 같은 품목 속성을 본다. */
-  private Set<Long> restricted(List<OwnItem> items) {
-    return catalog.restricted(
-        items.stream()
-            .map(o -> o.item().getCatalogItemId())
-            .filter(Objects::nonNull)
-            .collect(Collectors.toSet()));
   }
 }

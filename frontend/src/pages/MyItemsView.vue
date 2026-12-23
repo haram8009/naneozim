@@ -32,6 +32,7 @@ import {
   groupByBag,
   itemIssue,
   type ItemIssue,
+  type ConfirmWarningRow,
 } from '@/utils/carriage'
 import { floorPercent } from '@/utils/format'
 
@@ -120,24 +121,63 @@ const issues = computed(() => {
 const confirming = ref(false)
 const movingId = ref<number | null>(null)
 const reviewing = ref(false)
-const warningRows = computed(() => (myItems.value ? confirmWarningRows(myItems.value) : []))
+const resumed = ref(!!router.options.history.state.reviewResult)
+const reviewRows = computed(() => {
+  const response = myItems.value
+  if (!response) return []
+  const rows = new Map<string, ConfirmWarningRow>()
+  for (const issue of response.confirmBlockers) {
+    const entry = response.items.find(({ item }) => item.id === issue.itemId)
+    if (!entry) continue
+    const key = `item-${entry.item.id}`
+    if (rows.has(key)) continue
+    const verdict = entry.item.location && entry.carriage?.[entry.item.location]
+    const reason = verdict?.reasons.some(({ code }) => code === 'CONDITION_REQUIRED')
+      ? '추가 정보가 필요해요'
+      : (issues.value.get(entry.item.id)?.text ?? '추가 정보가 필요해요')
+    rows.set(key, { key, name: entry.item.name, reason, entry })
+  }
+  for (const row of confirmWarningRows(response)) {
+    const entry = response.items.find(({ item }) => row.key === `item-${item.id}`)
+    if (!rows.has(row.key)) rows.set(row.key, { ...row, entry })
+  }
+  return [...rows.values()]
+})
+
+function editIssue(item: Item) {
+  const params = { tripId: tripId.value, itemId: item.id }
+  const state = { reviewItem: true }
+  void router.push(
+    item.category === 'SHARED'
+      ? { name: 'shared-item-edit', params, query: { from: 'my-items' }, state }
+      : { name: 'my-item-edit', params, state },
+  )
+}
 /** '목록 확정'과 '확정 취소'는 같은 버튼이라 바뀌어도 포커스가 남는다. */
 const confirmButton = useTemplateRef('confirm-button')
+const reviewButton = useTemplateRef('review-button')
 useTabBarInert(
   () => photo.value || reviewing.value || initial.open.value || suggestions.value.length > 0,
 )
 
-/** 시트를 취소하면 포커스를 목록 확정 버튼으로 돌려준다. */
+/** 확정 뒤에는 '확인할 짐 보기'로, 확정 전에는 '목록 확정'으로 돌아간다. */
 function closeReview() {
+  resumed.value = false
   reviewing.value = false
-  void nextTick(() => confirmButton.value?.focus())
+  void nextTick(() => (reviewButton.value ?? confirmButton.value)?.focus())
 }
 
-// 시트가 열린 사이 다시 불러 확인할 짐이 없어졌거나 다른 기기에서 확정했으면 닫는다.
+// 수정 후에는 남은 문제를 다시 읽는다. 모두 해결해도 확정은 직접 누른다.
 watch(myItems, (response) => {
+  if (response && resumed.value && !reviewing.value) {
+    reviewing.value = true
+    void router.replace({ path: route.fullPath, state: { reviewResult: false }, force: true })
+    return
+  }
   if (!reviewing.value || confirming.value) return
-  if (!response || response.confirmedAt || warningRows.value.length === 0) closeReview()
+  if (!response || (!resumed.value && !reviewRows.value.length)) closeReview()
 })
+watch(tripId, closeReview)
 
 /** 막는 것으로 스크롤하고 그 링크에 포커스를 둔다. 짐이면 그 줄, 허용량 없음이면 '허용량 넣기'가 있는 내 가방 칸. */
 function showBlocker(blocker: ConfirmIssue) {
@@ -151,12 +191,12 @@ function showBlocker(blocker: ConfirmIssue) {
 function startConfirm() {
   const response = myItems.value
   if (!response || confirming.value) return
-  const [blocker] = response.confirmBlockers
+  const blocker = response.confirmBlockers.find((issue) => issue.itemId === null)
   if (blocker) {
     toast.show('확정하기 전에 고칠 짐이 있어요.')
     return showBlocker(blocker)
   }
-  if (warningRows.value.length > 0) reviewing.value = true
+  if (response.confirmBlockers.length || response.confirmWarnings.length) reviewing.value = true
   else void confirm()
 }
 
@@ -166,11 +206,18 @@ function startConfirm() {
  * 포커스만 버튼으로 돌려준다(떠나면 버튼이 없어 아무 일도 없다).
  */
 async function confirm() {
+  const response = myItems.value
+  if (!response || response.confirmedAt || confirming.value || response.confirmBlockers.length)
+    return
+  const warningVersion = response.confirmWarnings.length ? response.warningVersion : undefined
   confirming.value = true
   let blocker: ConfirmIssue | undefined
   try {
     await call(
-      api.POST('/trips/{tripId}/me/confirmation', { params: { path: { tripId: tripId.value } } }),
+      api.POST('/trips/{tripId}/me/confirmation', {
+        body: warningVersion ? { warningVersion } : undefined,
+        params: { path: { tripId: tripId.value } },
+      }),
     )
     trackBeta({ name: 'list_confirmed' })
   } catch (error) {
@@ -184,6 +231,7 @@ async function confirm() {
   }
   await reload()
   confirming.value = false
+  resumed.value = false
   reviewing.value = false
   await nextTick()
   if (blocker) showBlocker(blocker)
@@ -424,6 +472,14 @@ const sections = computed<
       </ul>
     </section>
     <Button
+      v-if="myItems?.confirmedAt && reviewRows.length"
+      ref="review-button"
+      variant="secondary"
+      :disabled="confirming"
+      @click="startConfirm"
+      >확인할 짐 보기</Button
+    >
+    <Button
       v-if="myItems"
       ref="confirm-button"
       :variant="myItems.confirmedAt ? 'secondary' : 'primary'"
@@ -442,8 +498,13 @@ const sections = computed<
     @close="closePhoto"
   />
   <ConfirmIssuesSheet
-    v-if="reviewing"
-    :rows="warningRows"
+    v-if="reviewing && myItems"
+    :key="myItems.warningVersion"
+    :rows="reviewRows"
+    :blocked="!!myItems.confirmBlockers.length"
+    :confirmed="!!myItems.confirmedAt"
+    :result="resumed"
+    @edit="editIssue"
     :busy="confirming"
     @confirm="confirm"
     @cancel="closeReview"
