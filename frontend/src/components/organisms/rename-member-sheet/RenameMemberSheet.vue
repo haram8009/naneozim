@@ -66,7 +66,9 @@ function save() {
           :unit="`${trimmed.length}/${NAME_MAX}`"
           @keydown.enter="saveOnEnter"
         />
-        <FieldHint v-if="duplicate" error aria-live="polite">{{ DUPLICATE }}</FieldHint>
+        <div aria-live="polite" class="contents">
+          <FieldHint v-if="duplicate" error>{{ DUPLICATE }}</FieldHint>
+        </div>
       </Field>
     </div>
     <SheetFooter class="mt-6.5">
