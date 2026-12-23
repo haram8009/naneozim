@@ -4,6 +4,7 @@ import com.naneozim.common.error.ApiException;
 import com.naneozim.common.error.ErrorCode;
 import com.naneozim.member.application.Membership;
 import com.naneozim.recommendation.application.ModelResult.Success;
+import com.naneozim.recommendation.infra.ModelFailure;
 import com.naneozim.recommendation.infra.ResponsesRequest;
 import com.naneozim.reference.application.Catalog;
 import com.naneozim.reference.application.CatalogEntry;
@@ -30,8 +31,12 @@ public class CatalogSuggestions {
 
   static final int MAX_NAME_LENGTH = 20;
 
+  /** {@code unavailableReason}은 FAILED·OFF일 때만 있고 그 밖에는 null이다. */
   public record Result(
-      CatalogSuggestionStatus status, List<CatalogEntry> candidates, boolean keepsDetail) {}
+      CatalogSuggestionStatus status,
+      List<CatalogEntry> candidates,
+      boolean keepsDetail,
+      AiUnavailableReason unavailableReason) {}
 
   private final Membership membership;
   private final Catalog catalog;
@@ -86,7 +91,7 @@ public class CatalogSuggestions {
   private Result lookup(long userId, String name, boolean mayCall) {
     boolean keepsDetail = NameScrubber.hasDetail(name);
     if (!enabled || !model.isEnabled()) {
-      return empty(CatalogSuggestionStatus.OFF, keepsDetail);
+      return unavailable(ModelFailure.OFF, keepsDetail);
     }
     List<CatalogEntry> entries = catalog.entries();
     Map<Long, CatalogEntry> byId =
@@ -94,12 +99,12 @@ public class CatalogSuggestions {
     // 그사이 별칭이 생겼을 수 있다
     Optional<CatalogEntry> matched = catalog.match(name).map(m -> byId.get(m.catalogItemId()));
     if (matched.isPresent()) {
-      return new Result(CatalogSuggestionStatus.MATCHED, List.of(matched.get()), keepsDetail);
+      return new Result(CatalogSuggestionStatus.MATCHED, List.of(matched.get()), keepsDetail, null);
     }
     String scrubbed = NameScrubber.scrub(name);
     String nameKey = CatalogNames.normalize(scrubbed);
     if (nameKey.isEmpty()) {
-      return empty(CatalogSuggestionStatus.NONE, keepsDetail);
+      return none(keepsDetail);
     }
     CatalogSuggestionStore.Key key =
         new CatalogSuggestionStore.Key(
@@ -110,7 +115,7 @@ public class CatalogSuggestions {
       meters.counter(REUSED).increment();
       return found(saved.get(), byId, keepsDetail);
     }
-    if (!mayCall) return empty(CatalogSuggestionStatus.FAILED, keepsDetail);
+    if (!mayCall) return unavailable(ModelFailure.OTHER, keepsDetail);
     ModelResult<CatalogAnswer> answer =
         model.call(
             userId,
@@ -123,11 +128,11 @@ public class CatalogSuggestions {
                 CatalogPrompt.REASONING_EFFORT),
             CatalogAnswer.class,
             Attempt.NAME_MATCH);
-    if (answer instanceof ModelResult.Failure<?> f
-        && f.reason() == com.naneozim.recommendation.infra.ModelFailure.OFF)
-      return empty(CatalogSuggestionStatus.OFF, keepsDetail);
+    if (answer instanceof ModelResult.Failure<CatalogAnswer> failure) {
+      return unavailable(failure.reason(), keepsDetail);
+    }
     if (!(answer instanceof Success<CatalogAnswer> success) || success.value().ids() == null) {
-      return empty(CatalogSuggestionStatus.FAILED, keepsDetail);
+      return unavailable(ModelFailure.PARSE_ERROR, keepsDetail);
     }
     // 목록 밖·중복 번호와 넷째부터는 버린다
     List<Long> ids =
@@ -147,11 +152,19 @@ public class CatalogSuggestions {
   private static Result found(List<Long> ids, Map<Long, CatalogEntry> byId, boolean keepsDetail) {
     List<CatalogEntry> candidates = ids.stream().map(byId::get).filter(Objects::nonNull).toList();
     return candidates.isEmpty()
-        ? empty(CatalogSuggestionStatus.NONE, keepsDetail)
-        : new Result(CatalogSuggestionStatus.READY, candidates, keepsDetail);
+        ? none(keepsDetail)
+        : new Result(CatalogSuggestionStatus.READY, candidates, keepsDetail, null);
   }
 
-  private static Result empty(CatalogSuggestionStatus status, boolean keepsDetail) {
-    return new Result(status, List.of(), keepsDetail);
+  private static Result none(boolean keepsDetail) {
+    return new Result(CatalogSuggestionStatus.NONE, List.of(), keepsDetail, null);
+  }
+
+  private static Result unavailable(ModelFailure failure, boolean keepsDetail) {
+    return new Result(
+        failure.isOff() ? CatalogSuggestionStatus.OFF : CatalogSuggestionStatus.FAILED,
+        List.of(),
+        keepsDetail,
+        AiUnavailableReason.of(failure));
   }
 }
