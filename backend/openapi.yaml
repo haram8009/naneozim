@@ -94,7 +94,7 @@ paths:
     patch:
       tags: [Member]
       operationId: updateAiPreferences
-      description: 로그인한 계정의 한 항목만 바꾼다. 현재 안내 버전과 다르면 INVALID_INPUT으로 거절한다.
+      description: 로그인한 계정의 한 항목만 바꾼다. 현재 안내 버전과 다르거나 서버에서 꺼 둔 항목을 허용하면 INVALID_INPUT으로 거절한다. 거절은 꺼 두어도 저장한다.
       requestBody:
         required: true
         content: { application/json: { schema: { $ref: '#/components/schemas/UpdateAiPreferencesRequest' } } }
@@ -971,7 +971,7 @@ components:
     AiPreferencesResponse:
       type: object
       description: null은 현재 안내에 미선택, false는 거절, true는 허용. 사진은 매번 전송 전 확인한다.
-      required: [textEnabled, photoAcknowledged, noticeVersion]
+      required: [textEnabled, photoAcknowledged, noticeVersion, available]
       properties:
         textEnabled: { type: boolean, nullable: true }
         photoAcknowledged: { type: boolean, nullable: true }
@@ -981,6 +981,13 @@ components:
           properties:
             text: { type: integer, format: int32, minimum: 1 }
             photo: { type: integer, format: int32, minimum: 1 }
+        available:
+          type: object
+          description: 서버에서 그 항목의 AI를 켜 두었는지. false면 화면은 동의를 묻지 않는다. 한도는 보지 않는다
+          required: [text, photo]
+          properties:
+            text: { type: boolean }
+            photo: { type: boolean }
     MeResponse:
       type: object
       required: [lastTripId]
@@ -1050,7 +1057,7 @@ components:
       type: string
       enum: [DECLINED, DISABLED, DAILY_LIMIT, BUDGET, TIMEOUT, ERROR]
       description: |
-        AI 결과를 주지 못한 이유(#515). DECLINED 전송을 허용하지 않음(거절했거나 바뀐 안내에 아직 답하지 않음) · DISABLED 기능을 꺼 둠 · DAILY_LIMIT 계정의 하루 횟수를 다 씀(KST 자정에 풀림) ·
+        AI 결과를 주지 못한 이유(#515). DECLINED 전송을 허용하지 않음(거절했거나 지금 안내에 아직 답하지 않음) · DISABLED 기능을 꺼 둠 · DAILY_LIMIT 계정의 하루 횟수를 다 씀(KST 자정에 풀림) ·
         BUDGET 서비스 월 한도에 닿음 · TIMEOUT 시간 초과 · ERROR 그 밖의 외부 오류와 분당 횟수 제한(잠시 뒤 다시 할 수 있음)
     CatalogCandidate:
       type: object
