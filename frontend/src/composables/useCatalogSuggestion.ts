@@ -1,3 +1,4 @@
+import { trackBeta } from '@/utils/betaEvents'
 import { computed, onScopeDispose, ref, watch, type Ref } from 'vue'
 import { ApiError, api, call } from '@/api/client'
 import type { components } from '@/api/schema'
@@ -9,7 +10,7 @@ export type CatalogSuggestion = components['schemas']['CatalogSuggestionResponse
  * 이름 확인(N03)의 '비슷한 품목 찾기'. 사용자가 누를 때만 후보를 요청한다(log 12/21 '이름 매칭 API').
  * 짐 이름 전송을 허용했는지는 부르는 쪽(ItemNameCheck)이 먼저 확인한다(log 12/23 '짐 이름 전송 안내').
  * 서버는 실패해도 200과 status를 준다. 그 밖의 오류(400 INVALID_INPUT, 5xx, 연결 끊김)도 FAILED처럼
- * 후보 없음으로 두고 토스트를 띄우지 않는다. 이 기능은 저장·확정을 막지 않아 사용자가 실패를 알 필요가 없다.
+ * 다루고 토스트를 띄우지 않는다. 이 기능은 저장·확정을 막지 않아 이름 칸 아래 문구로만 알린다(#437).
  * 로그인 끊김과 멤버가 아닌 여행방만 여행방 화면 규칙대로 처리한다.
  * 요청마다 순번을 올리고, 이름이나 방이 바뀌면 받은 후보와 기다리던 응답을 버린다.
  * `off`를 넘기면 꺼짐을 거기에 기억한다. 이 컴포저블을 쓰는 표시가 다시 그려져도 꺼짐을 잊지 않게 할 때 쓴다.
@@ -50,6 +51,7 @@ export function useCatalogSuggestion(
     const trimmed = name().trim()
     if (trimmed.length < 1 || trimmed.length > 20) return null
     const request = ++latest
+    trackBeta({ name: 'match_requested' })
     searching.value = true
     let next: CatalogSuggestion
     try {
@@ -74,7 +76,8 @@ export function useCatalogSuggestion(
     }
     if (request !== latest) return null
     searching.value = false
-    if (next.status === 'OFF') off.value = true
+    // 거절(DECLINED)은 사용자가 다시 허용할 수 있어 링크를 숨기지 않는다.
+    if (next.status === 'OFF' && next.unavailableReason !== 'DECLINED') off.value = true
     result.value = next
     return next
   }

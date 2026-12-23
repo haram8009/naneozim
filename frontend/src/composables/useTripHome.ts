@@ -3,6 +3,7 @@ import { api, call } from '@/api/client'
 import type { components } from '@/api/schema'
 import { usePolling } from './usePolling'
 import { useTripErrorHandler } from './useTripErrorHandler'
+import { useTripOffline } from './useTripOffline'
 
 export type TripHome = components['schemas']['TripHomeResponse']
 
@@ -21,6 +22,7 @@ export function useTripHome(
 ) {
   const home = ref<TripHome | null>(null)
   const handleError = useTripErrorHandler()
+  const showOffline = useTripOffline()
 
   // 다른 방으로 옮기면 앞 방 응답은 버린다. 늦게 와도, 새 방이 실패해도 앞 방을 보이지 않는다.
   // keep이면 보이는 내용을 두고 다시 부른다(담당자를 정한 뒤 등). 실패하면 앞 응답을 그대로 둔다.
@@ -45,7 +47,9 @@ export function useTripHome(
         void call(api.POST('/trips/{tripId}/visits', { params })).catch(() => undefined)
       }
     } catch (error) {
-      if (request === latest && id === tripId.value) handleError(error)
+      if (request !== latest || id !== tripId.value) return
+      if (home.value === null && showOffline(error)) return
+      handleError(error)
     } finally {
       loading -= 1
     }

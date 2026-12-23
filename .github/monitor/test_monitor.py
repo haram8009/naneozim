@@ -36,14 +36,54 @@ class MonitorTest(unittest.TestCase):
         self.assertEqual(m.evaluate(state, 601, {}, 90*m.DAY, None), ({}, [f"🟢 {m.CERT} 복구"]))
 
     @patch("monitor.check_http", return_value=None)
-    @patch("monitor.disk_free", side_effect=m.subprocess.TimeoutExpired("ssh", 25))
+    @patch("monitor.disk_free", return_value=50)
+    @patch("monitor.expiry", return_value=90*m.DAY)
+    @patch.dict(os.environ, DEPLOY_SSH_KEY="fake", DEPLOY_KNOWN_HOSTS="fake", TARGET="test")
+    @patch("monitor.subprocess.run")
+    def test_backup_alert_once_until_successful_run(self, run, *_):
+        def poll(previous, active, result, exited=100, status=0):
+            run.return_value.stdout = (
+                f"LoadState=loaded\nActiveState={active}\nResult={result}\n"
+                f"ExecMainExitTimestampMonotonic={exited}\nExecMainStatus={status}\n"
+            )
+            return m.evaluate(previous, 0, *m.measurements())
+
+        state, alerts = poll({}, "failed", "exit-code", status=1)
+        self.assertEqual(len(alerts), 1)
+        self.assertIn("PostgreSQL 백업", alerts[0])
+        self.assertIn("naneozim-postgres-backup.service", run.call_args.args[0][-1])
+        self.assertEqual(poll(state, "failed", "exit-code", status=1), (state, []))
+        self.assertEqual(poll(state, "activating", "success"), (state, []))
+        self.assertEqual(poll(state, "inactive", "success", exited=0), (state, []))
+        self.assertEqual(poll(state, "inactive", "success", status=1), (state, []))
+        self.assertEqual(poll(state, "inactive", "success"), ({}, ["🟢 PostgreSQL 백업 복구"]))
+        self.assertEqual(poll({}, "inactive", "success"), ({}, []))
+        self.assertEqual(len(poll({}, "failed", "timeout")[1]), 1)
+
+    @patch("monitor.check_http", return_value=None)
+    @patch("monitor.disk_free", return_value=50)
+    @patch("monitor.expiry", return_value=90*m.DAY)
+    @patch.dict(os.environ, DEPLOY_SSH_KEY="fake", DEPLOY_KNOWN_HOSTS="fake", TARGET="test")
+    @patch("monitor.subprocess.run")
+    def test_unavailable_backup_status_preserves_incident_and_hides_output(self, run, *_):
+        previous = {"PostgreSQL 백업": {"since": 0, "sent": True}}
+        for output in ("", "LoadState=not-found\n", "sensitive output"):
+            run.return_value.stdout = output
+            state, alerts = m.evaluate(previous, 600, *m.measurements())
+            self.assertIn("PostgreSQL 백업", state)
+            self.assertEqual(len(alerts), 1)
+            self.assertIn("백업 조회", alerts[0])
+            self.assertNotIn("sensitive", alerts[0])
+
+    @patch("monitor.check_http", return_value=None)
+    @patch("monitor.read_host", side_effect=m.subprocess.TimeoutExpired("ssh", 25))
     @patch("monitor.expiry", side_effect=OSError())
     def test_missing_readings_do_not_clear_incidents(self, *_):
         state, _ = m.evaluate({}, 0, {}, m.DAY, 5)
         state, _ = m.evaluate(state, 600, {}, m.DAY, 5)
         state, alerts = m.evaluate(state, 1200, *m.measurements())
-        self.assertEqual(len(state), 4)
-        self.assertEqual(len(alerts), 2)
+        self.assertEqual(len(state), 5)
+        self.assertEqual(len(alerts), 3)
         self.assertTrue(all("조회" in line for line in alerts))
 
     @patch("monitor.time.sleep")
@@ -75,8 +115,9 @@ class MonitorTest(unittest.TestCase):
             state.write_text.assert_not_called()
         alerts, recovery = [json.loads(c.args[0].data) for c in send.call_args_list]
         self.assertIn("모의 시험", alerts["content"])
-        self.assertEqual(alerts["content"].count("🔴"), 3)
-        self.assertEqual(recovery["content"].count("복구"), 3)
+        self.assertEqual(alerts["content"].count("🔴"), 4)
+        self.assertIn("PostgreSQL 백업", alerts["content"])
+        self.assertEqual(recovery["content"].count("복구"), 4)
         self.assertEqual(alerts["allowed_mentions"]["parse"], [])
 
     @patch.dict(os.environ, WEBHOOK="https://example.invalid/secret")

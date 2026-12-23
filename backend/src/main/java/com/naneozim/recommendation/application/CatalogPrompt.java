@@ -65,7 +65,10 @@ final class CatalogPrompt {
 
   /** 보내는 것은 이름과 `번호. 표준명` 목록뿐이다. */
   static String input(String name, List<CatalogEntry> entries) {
-    String list = entries.stream().map(CatalogPrompt::line).collect(Collectors.joining("\n"));
-    return "이름: " + name + "\n\n목록\n" + list;
+    return "이름: " + name + "\n\n목록\n" + list(entries);
+  }
+
+  static String list(List<CatalogEntry> entries) {
+    return entries.stream().map(CatalogPrompt::line).collect(Collectors.joining("\n"));
   }
 }

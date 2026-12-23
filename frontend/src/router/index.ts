@@ -8,6 +8,7 @@ import { pageTitle } from '@/composables/useDocumentTitle'
 import { useToastStore } from '@/stores/useToastStore'
 import { endDemo, startDemo } from '@/utils/betaDemo'
 import { enterSite } from './enterSite'
+import { oldPrivacyVersions } from '@/pages/privacy-versions'
 
 declare module 'vue-router' {
   interface RouteMeta {
@@ -60,8 +61,14 @@ export function createAppRouter(history: RouterHistory) {
       {
         path: `${TRIP}/menu/guide`,
         name: 'trip-guide',
-        meta: { title: '서비스 안내' },
+        meta: { title: '서비스 안내', toastAboveAction: true },
         component: () => import('@/pages/IntroView.vue'),
+      },
+      {
+        path: `${TRIP}/menu/guide/install`,
+        name: 'install-guide',
+        meta: { title: '홈 화면에 추가' },
+        component: () => import('@/pages/InstallGuideView.vue'),
       },
       {
         path: '/entry-error',
@@ -131,6 +138,13 @@ export function createAppRouter(history: RouterHistory) {
             component: () => import('@/pages/TripHomeView.vue'),
           },
           {
+            // 홈 위에 메뉴 시트를 연 주소(#496). 같은 화면이라 홈을 새로 만들지 않는다.
+            path: 'menu',
+            name: 'trip-menu',
+            meta: { title: '메뉴' },
+            component: () => import('@/pages/TripHomeView.vue'),
+          },
+          {
             path: 'my-items',
             name: 'my-items',
             meta: { title: '내 짐' },
@@ -142,13 +156,13 @@ export function createAppRouter(history: RouterHistory) {
             meta: { title: '경비' },
             component: () => import('@/pages/ExpensesView.vue'),
           },
+          {
+            path: 'my-info',
+            name: 'my-info',
+            meta: { title: '내 정보' },
+            component: () => import('@/pages/MyInfoView.vue'),
+          },
         ],
-      },
-      {
-        path: `${TRIP}/menu`,
-        name: 'trip-menu',
-        meta: { title: '메뉴' },
-        component: () => import('@/pages/TripMenuView.vue'),
       },
       {
         // 없앤 여행방 관리 화면(#417). 열어 둔 탭이나 저장한 주소는 메뉴로 보낸다.
@@ -172,6 +186,12 @@ export function createAppRouter(history: RouterHistory) {
         name: 'my-trips',
         meta: { title: '내 여행', toastAboveAction: true },
         component: () => import('@/pages/MyTripsView.vue'),
+      },
+      {
+        path: `${TRIP}/menu/favorites`,
+        name: 'favorite-items',
+        meta: { title: '자주 챙기는 짐' },
+        component: () => import('@/pages/FavoriteItemsView.vue'),
       },
       {
         path: `${TRIP}/menu/info`,
@@ -255,6 +275,13 @@ export function createAppRouter(history: RouterHistory) {
         name: 'privacy',
         meta: { title: '개인정보 처리방침' },
         component: () => import('@/pages/PrivacyView.vue'),
+      },
+      {
+        path: `/privacy/:version(${oldPrivacyVersions.map((v) => v.version).join('|')})`,
+        name: 'privacy-old',
+        props: true,
+        meta: { title: '이전 개인정보 처리방침' },
+        component: () => import('@/pages/PrivacyOldView.vue'),
       },
       {
         // 없는 주소: 왜 다른 화면에 왔는지 알리고 입구가 다시 고르게 한다(log 12/15).

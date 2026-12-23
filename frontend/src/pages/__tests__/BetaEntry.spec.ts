@@ -83,22 +83,22 @@ describe('베타 첫 방문', () => {
     expect(router.currentRoute.value.fullPath).toBe('/trips/tokyoTrip_42')
   })
 
-  it('서비스 안내에서 돌아가면 기록을 쌓지 않고 메뉴의 같은 줄로 포커스가 돌아온다', async () => {
-    const menu = '/trips/tokyoTrip_42/menu'
-    const { router, w } = await open(menu, createWebHistory())
-    await vi.waitFor(() => link(w, '서비스 안내BETA'))
+  it('서비스 안내에서 돌아가면 기록을 쌓지 않고 내 정보의 같은 줄로 포커스가 돌아온다', async () => {
+    const myInfo = '/trips/tokyoTrip_42/my-info'
+    const { router, w } = await open(myInfo, createWebHistory())
+    await vi.waitFor(() => link(w, '서비스 안내'))
     const before = window.history.length
-    await link(w, '서비스 안내BETA').trigger('click')
-    await vi.waitFor(() => expect(w.text()).toContain('메뉴로 돌아가기'))
+    await link(w, '서비스 안내').trigger('click')
+    await vi.waitFor(() => expect(w.text()).toContain('내 정보로 돌아가기'))
     expect(w.text()).not.toContain('동의하는 것으로 봐요')
     expect(link(w, '개인정보 처리방침').attributes('href')).toBe('/privacy')
     await w
       .findAll('button')
-      .find((b) => b.text() === '메뉴로 돌아가기')!
+      .find((b) => b.text() === '내 정보로 돌아가기')!
       .trigger('click')
     await vi.waitFor(() => {
-      expect(router.currentRoute.value.path).toBe(menu)
-      expect(document.activeElement?.textContent?.trim()).toBe('서비스 안내BETA')
+      expect(router.currentRoute.value.path).toBe(myInfo)
+      expect(document.activeElement?.textContent?.trim()).toBe('서비스 안내')
     })
     expect(window.history.length).toBe(before + 1)
   })
@@ -181,7 +181,7 @@ describe('NT53 개인정보 처리방침', () => {
     const { router, w } = await open('/privacy')
     expect(router.currentRoute.value.path).toBe('/privacy')
     expect(w.get('h1').text()).toBe('개인정보 처리방침')
-    expect(w.text()).toContain('시행일: 2026년 12월 23일')
+    expect(w.text()).toContain('시행일: 2026년 12월 24일')
     expect(w.text()).not.toMatch(/준비 중|미정|\[(미국|국가|연락처|공개일)\]/)
   })
 
@@ -196,7 +196,8 @@ describe('NT53 개인정보 처리방침', () => {
   it('지금 맡기는 업체와 연락처만 적고, AI로 보내는 정보가 없다고 알린다', async () => {
     loggedOut()
     const { w } = await open('/privacy')
-    expect(w.findAll('h3').map((h) => h.text())).toEqual(['Oracle Cloud'])
+    const outside = w.findAll('section').find((s) => s.find('h2').text().startsWith('4.'))!
+    expect(outside.findAll('h3').map((h) => h.text())).toEqual(['Oracle Cloud'])
     expect(w.text()).not.toMatch(/GMS|OpenAI/)
     expect(w.text()).toContain('지금은 AI로 보내는 정보가 없어요')
     expect(link(w, '문의 양식').attributes('href')).toBe(
@@ -218,7 +219,7 @@ describe('NT53 개인정보 처리방침', () => {
     const { w } = await open('/privacy')
     const section = (start: string) =>
       w.findAll('section').find((s) => s.find('h2').text().startsWith(start))
-    expect(section('12월 31일')).toBeUndefined()
+    expect(w.findAll('h2').some((h) => h.text().startsWith('12월'))).toBe(false)
     const keep = section('3.')!.text()
     expect(keep).toContain('표시 이름, 개인 짐, 필수 짐 체크, 수하물은 바로 지워요')
     expect(keep).toContain("공용 짐과 지출은 '탈퇴한 멤버'의 기록으로 방과 함께 남아요")
@@ -230,6 +231,73 @@ describe('NT53 개인정보 처리방침', () => {
     expect(remove).toContain('카카오에도 나너짐과의 연결을 끊어 달라고')
     expect(remove).toContain("회원 탈퇴를 했으면 '탈퇴한 멤버'로")
     expect(remove).toContain("기록만 지웠으면 '나간 멤버'로 보여요")
+  })
+
+  it('접속 기록과 백업의 보관 기간, 남기는 이유, 카카오에 보내는 정보를 알린다', async () => {
+    loggedOut()
+    const { w } = await open('/privacy')
+    const section = (start: string) =>
+      w
+        .findAll('section')
+        .find((s) => s.find('h2').text().startsWith(start))!
+        .text()
+    expect(section('1.')).toContain('이 번호를 카카오에 보내 나너짐과의 연결을 끊어요')
+    expect(section('3.')).toContain('접속 시각과 IP 주소는 따로 나눠 3개월 보관해요')
+    expect(section('3.')).toContain('통신비밀보호법 제15조의2')
+    expect(section('3.')).toContain('백업을 만든 날부터 5일 안에 지워져요')
+    expect(section('4.')).toContain('카카오에는')
+    expect(section('6.')).toContain('다른 멤버가 정산과 여행 준비를 마치는 데 필요해서')
+    expect(section('6.')).toContain('누구인지 짐작할 수 있어요')
+    expect(w.text()).not.toContain('익명')
+  })
+
+  it('해결되지 않을 때 도움받을 기관을 안내한다', async () => {
+    loggedOut()
+    const { w } = await open('/privacy')
+    expect(link(w, '개인정보 분쟁조정위원회').attributes('href')).toBe('https://www.kopico.go.kr')
+    expect(link(w, '개인정보침해 신고센터').attributes('href')).toBe('https://privacy.kisa.or.kr')
+    expect(w.text()).toContain('1833-6972')
+    expect(w.text()).toContain('118')
+  })
+
+  it('바뀐 내용을 전후로 견주고, 이전 버전을 적용 기간과 함께 연다', async () => {
+    loggedOut()
+    const { router, w } = await open('/privacy', createWebHistory())
+    const changes = w.findAll('section').find((s) => s.find('h2').text().startsWith('10.'))!
+    expect(changes.findAll('h3').map((h) => h.text())).toEqual([
+      '2026년 12월 24일에 바뀐 내용',
+      '2026년 12월 23일에 바뀐 내용',
+      '이전 버전',
+    ])
+    expect(changes.text()).toContain('바뀌기 7일 전에 알림')
+    const befores = changes.findAll('dt').filter((d) => d.text() === '전')
+    const afters = changes.findAll('dt').filter((d) => d.text() === '후')
+    expect(befores.length).toBeGreaterThan(0)
+    expect(afters).toHaveLength(befores.length)
+    await link(w, '2026년 12월 23일 적용').trigger('click')
+    await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/privacy/2026-12-23'))
+    await vi.waitFor(() => expect(w.text()).toContain('백업을 만든 날부터 7일이 지나면 지워져요'))
+    expect(w.text()).toContain('이전 처리방침이에요')
+    await w.get('[aria-label="뒤로"]').trigger('click')
+    await vi.waitFor(() => {
+      expect(router.currentRoute.value.path).toBe('/privacy')
+      expect(document.activeElement?.textContent?.trim()).toBe('2026년 12월 23일 적용')
+    })
+  })
+
+  it('이전 버전은 로그인 없이 바로 열리고, 뒤로는 지금 처리방침으로 간다', async () => {
+    loggedOut()
+    const { router, w } = await open('/privacy/2026-12-22')
+    await vi.waitFor(() => expect(w.text()).toContain('시행일: 2026년 12월 22일'))
+    expect(w.text()).toContain('12월 31일부터 바뀌어요')
+    await w.get('[aria-label="뒤로"]').trigger('click')
+    await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/privacy'))
+  })
+
+  it('없는 버전의 주소는 입구로 보낸다', async () => {
+    loggedOut()
+    const { router } = await open('/privacy/2026-01-01')
+    expect(router.currentRoute.value.path).toBe('/intro')
   })
 
   it('바로 열었으면 뒤로가 사이트 입구로 간다', async () => {

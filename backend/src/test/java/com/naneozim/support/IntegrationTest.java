@@ -16,6 +16,7 @@ import org.springframework.test.context.TestExecutionListeners;
 @SpringBootTest(
     properties = {
       "kakao.admin-key=",
+      "naneozim.feedback.discord-enabled=false",
       "openai.model=fake",
       "openai.api-key=",
       "ai.direct-only=false",
@@ -26,6 +27,7 @@ import org.springframework.test.context.TestExecutionListeners;
       "ai.max-input-tokens=10000",
       "ai.text-enabled=true",
       "ai.photo-enabled=true",
+      "packing.rules.refresh-cron=-",
       "ai.destination-enabled=true"
     })
 @AutoConfigureMockMvc

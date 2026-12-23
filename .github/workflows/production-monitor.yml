@@ -54,7 +54,7 @@ jobs:
           path: monitor-state.json
           key: production-monitor-v1-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: production-monitor-v1-
-      - name: 운영 HTTPS, 인증서, 디스크 검사
+      - name: 운영 HTTPS, 인증서, 디스크, PostgreSQL 백업 검사
         if: ${{ !inputs.test_discord }}
         id: check
         env:

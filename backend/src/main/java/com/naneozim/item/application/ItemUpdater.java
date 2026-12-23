@@ -135,6 +135,7 @@ public class ItemUpdater {
       mine.changeValues(change(mine.getValues(), in));
     }
     items.flush();
+    if (reassign) defaults.assigned(tripId, in.assigneeMemberId());
     // 지금과 같은 품목을 다시 보낸 것은 선택으로 세지 않는다
     if (chosen.isPresent() && !Objects.equals(oldCatalogId, item.getCatalogItemId())) {
       choices.countAfterCommit("update");
@@ -158,7 +159,7 @@ public class ItemUpdater {
   }
 
   private static PackingValues change(PackingValues values, ItemChange in) {
-    return values.with(in.quantity(), in.weightG(), in.location());
+    return values.with(in.quantity(), in.weightG(), in.weightEstimated(), in.location());
   }
 
   /**
@@ -228,7 +229,8 @@ public class ItemUpdater {
     }
     boolean badVisible = now == ItemCategory.REQUIRED && in.visible() != null;
     boolean badLocation = now == ItemCategory.SHARED && in.location() == ItemLocation.ON_BODY;
-    if (badVisible || badLocation) {
+    boolean badWeight = in.weightEstimated() && in.weightG() == null;
+    if (badVisible || badLocation || badWeight) {
       throw ApiException.of(ErrorCode.INVALID_INPUT);
     }
   }

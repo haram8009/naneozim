@@ -35,6 +35,11 @@ public class ModelCaller {
         Attempt attempt,
         ResponsesRequest request,
         java.util.function.Supplier<ResponsesOutcome> call);
+
+    /** 이 종류의 호출이 설정에서 켜져 있는지. 계정의 선택과 남은 한도는 보지 않는다. */
+    default boolean isOpen(Attempt attempt) {
+      return true;
+    }
   }
 
   private final Dispatch dispatch;
@@ -59,6 +64,11 @@ public class ModelCaller {
   /** 추천 기능이 켜져 있는지(키와 모델이 있음). 꺼져 있으면 {@link #call}은 OFF로 끝난다. */
   public boolean isEnabled() {
     return client.isEnabled();
+  }
+
+  /** {@link #isEnabled()}에 더해 이 종류의 호출이 설정(기능 플래그·비용표)에서 켜져 있는지. */
+  public boolean isEnabled(Attempt attempt) {
+    return client.isEnabled() && dispatch.isOpen(attempt);
   }
 
   /**

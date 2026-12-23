@@ -48,16 +48,7 @@ class BetaCohortApiTest {
   @Test
   void 초대로_참여한_사람은_방의_분류를_따르고_분류는_바뀌지_않는다() throws Exception {
     long demo = created(create(login(), "\"DEMO\""));
-    String token =
-        jdbc.queryForObject("select token from invite where trip_id = ?", String.class, demo);
-
-    mvc.perform(
-            post("/invites/{token}/join", token)
-                .cookie(login())
-                .with(csrf())
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"name\":\"민지\"}"))
-        .andExpect(status().isCreated());
+    join(demo, login());
 
     assertThat(
             jdbc.queryForObject(
@@ -100,6 +91,85 @@ class BetaCohortApiTest {
           .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
     }
     assertThat(jdbc.queryForObject("select count(*) from trip", Long.class)).isEqualTo(before);
+  }
+
+  @Test
+  void 방장과_초대받은_동행자_모두_실제_세번째_여행에서만_추천을_받는다() throws Exception {
+    Cookie host = login();
+    Cookie guest = login();
+    long first = created(create(host, null));
+    long second = created(create(host, "\"REAL\""));
+    long demo = created(create(host, "\"DEMO\""));
+    long third = created(create(host, null));
+
+    for (long trip : new long[] {first, second, demo, third}) {
+      join(trip, guest);
+      String path = "/trips/" + TripFixtures.publicId(trip);
+      for (Cookie person : new Cookie[] {host, guest}) {
+        mvc.perform(
+                post(path + "/items")
+                    .cookie(person)
+                    .with(csrf())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(
+                        """
+              {"category":"PERSONAL","name":"여행필통","quantity":1}
+              """))
+            .andExpect(status().isCreated());
+        var recommendations =
+            mvc.perform(
+                    post(path + "/me/item-recommendations")
+                        .cookie(person)
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"rows\":[]}"))
+                .andExpect(status().isOk());
+        if (trip == third) {
+          recommendations
+              .andExpect(jsonPath("$.items.length()").value(1))
+              .andExpect(jsonPath("$.items[0].name").value("여행필통"))
+              .andExpect(jsonPath("$.items[0].tripCount").value(3));
+        } else {
+          recommendations.andExpect(jsonPath("$.items").isEmpty());
+        }
+      }
+    }
+
+    assertThat(
+            jdbc.queryForObject(
+                """
+          select count(*) from item_recommendation r join member m on m.id=r.member_id
+          where m.trip_id=?
+          """,
+                Integer.class,
+                demo))
+        .isZero();
+
+    LocalDate end = LocalDate.now(ZoneId.of("Asia/Seoul")).minusDays(1);
+    jdbc.update("update trip set start_date=?, end_date=? where id=?", end.minusDays(2), end, demo);
+    jdbc.update("update member set joined_at=now()-interval '5 days' where trip_id=?", demo);
+    for (Cookie person : new Cookie[] {host, guest}) {
+      mvc.perform(
+              get("/trips/{tripId}/me/favorite-candidates", TripFixtures.publicId(demo))
+                  .cookie(person))
+          .andExpect(status().isOk())
+          .andExpect(jsonPath("$.pending").value(false))
+          .andExpect(jsonPath("$.manualAvailable").value(false))
+          .andExpect(jsonPath("$.items").isEmpty());
+    }
+  }
+
+  private void join(long trip, Cookie guest) throws Exception {
+    String token =
+        jdbc.queryForObject("select token from invite where trip_id = ?", String.class, trip);
+
+    mvc.perform(
+            post("/invites/{token}/join", token)
+                .cookie(guest)
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"민지\"}"))
+        .andExpect(status().isCreated());
   }
 
   private ResultActions create(Cookie person, String betaCohort) throws Exception {

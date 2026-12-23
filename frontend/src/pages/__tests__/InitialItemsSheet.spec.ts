@@ -9,6 +9,7 @@ import { createAppRouter } from '@/router'
 import { mockInitialItems } from '@/mocks/handlers'
 import { server } from '@/mocks/server'
 import { goToLogin } from '@/router/goToLogin'
+import * as events from '@/utils/betaEvents'
 
 type InitialItemsResponse = components['schemas']['InitialItemsResponse']
 type ChooseInitialItemsRequest = components['schemas']['ChooseInitialItemsRequest']
@@ -22,6 +23,7 @@ afterEach(() => {
   wrapper = undefined
   vi.mocked(goToLogin).mockClear()
   vi.unstubAllEnvs()
+  vi.restoreAllMocks()
 })
 
 const RECOMMENDED = mockInitialItems.items.filter((i) => i.recommended)
@@ -77,6 +79,67 @@ async function openSheetAtHome() {
 }
 
 describe('참여 직후 개인 짐 시트', () => {
+  it('직접 다시 체크한 기본 짐만 구분하고 복수 추천 중 고르지 않은 짐은 보류한다', async () => {
+    const calls = serve()
+    const { router, w } = await mountApp()
+    const track = vi.spyOn(events, 'trackPacking')
+    const requests: unknown[] = []
+    const item = {
+      itemId: 7,
+      name: '상의',
+      quantity: 2,
+      weightG: 300,
+      location: 'CABIN',
+      tripCount: 3,
+    } satisfies components['schemas']['ItemRecommendation']
+    server.use(
+      http.post('*/api/trips/:tripId/me/item-recommendations', async ({ request }) => {
+        requests.push(await request.json())
+        if (requests.length === 2)
+          return HttpResponse.json(
+            { code: 'INTERNAL_ERROR', message: '다시 시도해요.' },
+            { status: 500 },
+          )
+        return HttpResponse.json({
+          items: requests.length === 1 ? [item, { ...item, itemId: 8, name: '샌들' }] : [],
+        })
+      }),
+    )
+    await router.push({ path: '/trips/tokyoTrip_42/my-items', state: { suggestItems: true } })
+    await vi.waitFor(() => expect(w.text()).toContain('선택한 짐으로 설정'))
+    expect(requests).toEqual([])
+    await box(w, '상의').setValue(false)
+    await box(w, '상의').setValue(true)
+    await box(w, '샌들').setValue(true)
+    await button(w, '선택한 짐으로 설정')!.trigger('click')
+    await vi.waitFor(() => expect(calls.posts).toHaveLength(1))
+    expect(calls.posts[0]?.manuallySelectedCatalogItemIds).toEqual([idOf('상의')])
+    await vi.waitFor(() => expect(w.text()).toContain('자주 챙기는 짐 2개'))
+    await button(w, '확인하기')!.trigger('click')
+    expect(sheet(w).text()).toContain('2개 · 0.3 kg · 기내')
+    expect(sheet(w).text()).toContain('고르지 않은 짐은 이번 여행에서 다시 추천하지 않아요.')
+    await box(w, '상의').setValue(true)
+    await button(w, '선택한 짐 저장')!.trigger('click')
+    await vi.waitFor(() => expect(w.text()).toContain('다시 시도해요.'))
+    expect(track.mock.calls.map(([event]) => event.name)).toEqual([
+      'suggestion_requested',
+      'suggestion_shown',
+      'suggestion_chosen',
+    ])
+    await button(w, '선택한 짐 저장')!.trigger('click')
+    await vi.waitFor(() => expect(w.text()).toContain('자주 챙기는 짐에 저장했어요.'))
+    expect(track.mock.calls.slice(3).map(([event]) => event.name)).toEqual([
+      'suggestion_chosen',
+      'suggestion_saved',
+    ])
+    expect(new Set(track.mock.calls.map(([, key]) => key)).size).toBe(1)
+    const rows = [
+      { itemId: 7, action: 'SAVE' },
+      { itemId: 8, action: 'LATER' },
+    ]
+    expect(requests).toEqual([{ rows: [] }, { rows }, { rows }])
+  })
+
   it('내 짐에서 다른 방으로 옮기면 앞 방의 시트를 닫고 새 방의 고를 짐을 묻는다', async () => {
     const asked: string[] = []
     server.use(

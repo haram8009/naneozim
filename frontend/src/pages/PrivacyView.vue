@@ -1,13 +1,76 @@
 <script setup lang="ts">
 import { useRouter } from 'vue-router'
 import PageHeader from '@/components/molecules/page-header/PageHeader.vue'
+import OldPrivacyLink from '@/pages/privacy-versions/OldPrivacyLink.vue'
+import { oldPrivacyVersions } from '@/pages/privacy-versions'
 
 /**
  * 개인정보 처리방침. 로그인 없이 열린다(NT53). 문안의 원본은 docs/plan/privacy-beta.md이고 두 곳을 함께 고친다.
- * 처리하는 정보, 맡기는 업체, 보관 기간이 바뀌면 시행일도 바꾸고 이 화면에서 알린다(log 12/23).
+ * 처리하는 정보, 맡기는 업체, 보관 기간이 바뀌면 시행일도 바꾸고, 10번에 전후를 적고, 바꾸기 전 문안을 privacy-versions에 남긴다(#502).
  * 운영에서 AI를 켜기 전에 4·5번에 AI 업체와 보내는 정보를 먼저 적는다(log 12/22 '처리방침의 AI 업체').
  */
 const router = useRouter()
+
+/** 10번에서 전후로 견줄 내용. 최근 것이 먼저다. */
+const changes = [
+  {
+    date: '2026년 12월 24일',
+    items: [
+      {
+        what: '접속 기록 보관',
+        before: '30일',
+        after: '30일. 접속 시각과 IP 주소만 따로 나눠 3개월',
+      },
+      { what: '백업 보관', before: '만든 날부터 7일', after: '만든 날부터 최대 5일' },
+      {
+        what: '카카오와 주고받는 정보',
+        before: '받는 정보와 연결을 끊어 달라고 요청하는 것만 적음',
+        after: '연결을 끊을 때 보내는 정보도 적음',
+      },
+      {
+        what: '회원 탈퇴 뒤에 남는 기록',
+        before: '다른 멤버의 계산이 달라지지 않게 남긴다고만 적음',
+        after: '법적 근거와 기간, 누구인지 짐작할 수 있다는 점도 적음',
+      },
+      { what: '도움받을 기관', before: '없음', after: '분쟁조정위원회와 침해 신고센터 안내' },
+      {
+        what: '바뀐 내용 안내',
+        before: '시행일만 적음',
+        after: '전후 비교와 이전 버전을 함께 공개',
+      },
+    ],
+  },
+  {
+    date: '2026년 12월 23일',
+    items: [
+      {
+        what: '의견 보내기',
+        before: '저장하지 않음(12월 29일부터 저장한다고 예고)',
+        after: '앞당겨 시행. 보낸 의견과 화면 이름, 앱 버전, 시각을 첫 베타 평가 뒤 90일까지 저장',
+      },
+      {
+        what: '회원 탈퇴',
+        before: '메일로만 삭제 요청(12월 31일부터 앱에서 한다고 예고)',
+        after: '앞당겨 시행. 앱에서 바로 탈퇴하고 카카오 연결도 끊음',
+      },
+      {
+        what: '바뀐 내용 안내',
+        before: '바뀌기 7일 전에 알림',
+        after: '시행일과 함께 알림. AI 기능은 그대로 켜기 7일 전에 알림',
+      },
+      {
+        what: '자주 챙기는 짐',
+        before: '저장하지 않음',
+        after: '저장한 짐과 추천에서 뺀 짐 이름을 계정에 연결해 저장',
+      },
+      {
+        what: '모의 테스트 여행방 삭제',
+        before: '운영자가 직접',
+        after: '매일 한 번 자동',
+      },
+    ],
+  },
+]
 
 /** 링크로 왔으면 온 화면으로, 주소로 바로 열었으면 사이트 입구로 간다. */
 function back() {
@@ -21,18 +84,23 @@ function back() {
   <main class="flex flex-col gap-7 px-5 pt-3.5 pb-safe-7 text-14 break-keep text-ink-2">
     <div class="flex flex-col gap-1">
       <p>RAMON(이하 '운영자')은 나너짐 베타를 운영하면서 아래와 같이 개인정보를 처리해요.</p>
-      <p class="text-muted">시행일: 2026년 12월 23일</p>
+      <p class="text-muted">시행일: 2026년 12월 24일. 바뀐 내용은 10번에 있어요.</p>
     </div>
     <section class="flex flex-col gap-3">
       <h2 class="text-16 font-bold text-ink">1. 무엇을, 왜 저장하나요?</h2>
       <ul class="flex list-disc flex-col gap-1.5 pl-5">
         <li>
-          카카오가 발급한 사용자 번호: 같은 계정인지 확인해요. 카카오 이름, 프로필 사진, 이메일은
-          저장하지 않아요.
+          카카오가 발급한 사용자 번호: 로그인할 때 카카오에서 받아, 같은 계정인지 확인해요. 카카오
+          이름, 프로필 사진, 이메일은 저장하지 않아요. 회원 탈퇴를 하면 이 번호를 카카오에 보내
+          나너짐과의 연결을 끊어요.
         </li>
         <li>
           여행방에 입력한 여행지, 일정, 표시 이름, 짐과 수하물, 지출과 분담 내역: 여행 준비와 정산에
           써요.
+        </li>
+        <li>
+          자주 챙기는 짐에 저장한 이름, 수량, 무게, 위치와 추천에서 뺀 짐 이름: 다음 여행의 짐을
+          고르고 추천할 때 써요. 계정에 연결해 저장하고 다른 멤버에게 보이지 않아요.
         </li>
         <li>
           참여, 짐 확정, 나가기를 한 시각과 홈을 마지막으로 연 시각: 여행방 상태를 보여 주고 보관
@@ -69,6 +137,10 @@ function back() {
           남아요. 회원 탈퇴를 하면 표시 이름, 개인 짐, 필수 짐 체크, 수하물은 바로 지워요. 공용 짐과
           지출은 '탈퇴한 멤버'의 기록으로 방과 함께 남아요.
         </li>
+        <li>
+          자주 챙기는 짐: 직접 지우거나 회원 탈퇴를 할 때까지. 추천에서 뺀 짐 이름은 회원 탈퇴를 할
+          때까지. 탈퇴하지 않아도 계정 번호가 지워지면 함께 지워요.
+        </li>
         <li>닫힌 여행방: 닫힌 날부터 30일</li>
         <li>모의 테스트 여행방: 모의 테스트가 끝난 날부터 14일</li>
         <li>
@@ -81,20 +153,26 @@ function back() {
           접속·오류 기록: 30일. 탈퇴한 계정의 내부 번호도 30일 동안 남겨, 백업을 되살렸을 때 다시
           지우는 데만 써요.
         </li>
+        <li>
+          접속 시각과 IP 주소는 따로 나눠 3개월 보관해요. 회원 탈퇴를 해도 이 기간에는 남아요.
+          통신비밀보호법 제15조의2와 같은 법 시행령 제41조에 따른 보관이고, 법에 따른 요청에 답할
+          때만 봐요.
+        </li>
         <li>의견: 첫 베타 평가를 마친 날부터 90일. 그 전에 계정 번호가 지워지면 함께 지워요.</li>
         <li>삭제 요청 메일과 처리 기록: 처리를 마친 날부터 6개월</li>
       </ul>
       <p>
         기간이 지난 여행방(모의 테스트 포함), 계정, 추천 결과, 접속 기록은 매일 한 번 자동으로
-        지워요. 의견과 메일은 운영자가 직접 지워요. 백업 파일에는 남아 있다가 백업을 만든 날부터
-        7일이 지나면 지워져요.
+        지워요. 의견과 메일은 운영자가 직접 지워요. 백업 파일에는 남아 있다가 백업을 만든 날부터 5일
+        안에 지워져요.
       </p>
     </section>
     <section class="flex flex-col gap-3">
       <h2 class="text-16 font-bold text-ink">4. 외부 업체와 해외 보관</h2>
       <p>
         아래 업체에 일을 맡겨요. Oracle Cloud는 해외에서 정보를 처리해요. 다른 회사나 사람에게
-        팔거나 넘기지 않아요.
+        팔거나 넘기지 않아요. 카카오에는 회원 탈퇴를 할 때 연결을 끊으려고, 카카오가 발급한 사용자
+        번호를 보내요.
       </p>
       <h3 class="pt-1 font-bold text-ink">Oracle Cloud</h3>
       <ul class="flex list-disc flex-col gap-1.5 pl-5">
@@ -153,6 +231,11 @@ function back() {
         함께 정산한 지출은 다른 멤버의 계산이 달라지지 않게 금액만 남기고 이름은 지워요. 회원 탈퇴를
         했으면 '탈퇴한 멤버'로, 메일로 여행방 하나의 기록만 지웠으면 '나간 멤버'로 보여요.
       </p>
+      <p>
+        남은 지출과 공용 짐은 다른 멤버가 정산과 여행 준비를 마치는 데 필요해서 여행방이 지워질
+        때까지 보관해요(개인정보 보호법 제15조 제1항 제6호). 이름을 지워도 같은 방 멤버는 금액이나
+        상황으로 누구인지 짐작할 수 있어요. 이 기록도 지우고 싶으면 메일로 알려 주세요.
+      </p>
     </section>
     <section class="flex flex-col gap-3">
       <h2 class="text-16 font-bold text-ink">7. 안전하게 지키는 방법</h2>
@@ -175,10 +258,51 @@ function back() {
           >haram8009@gmail.com</a
         >
       </p>
-      <p>
-        내용이 바뀌면 시행일과 함께 이 화면에서 알려요. 의견 보내기와 회원 탈퇴는 12월 29일과 31일로
-        예고했지만 12월 23일로 앞당겼어요.
-      </p>
+      <p>운영자의 답으로 해결되지 않으면 아래 기관에서 상담하거나 도움을 받을 수 있어요.</p>
+      <ul>
+        <li>
+          <a
+            href="https://www.kopico.go.kr"
+            target="_blank"
+            rel="noopener"
+            class="inline-flex min-h-11 items-center text-brand underline"
+            >개인정보 분쟁조정위원회</a
+          >: 국번 없이 1833-6972
+        </li>
+        <li>
+          <a
+            href="https://privacy.kisa.or.kr"
+            target="_blank"
+            rel="noopener"
+            class="inline-flex min-h-11 items-center text-brand underline"
+            >개인정보침해 신고센터</a
+          >: 국번 없이 118
+        </li>
+      </ul>
+    </section>
+    <section class="flex flex-col gap-3">
+      <h2 class="text-16 font-bold text-ink">10. 바뀐 내용과 이전 버전</h2>
+      <p>내용이 바뀌면 시행일과 바뀐 내용을 이 화면에서 알려요.</p>
+      <template v-for="change in changes" :key="change.date">
+        <h3 class="pt-1 font-bold text-ink">{{ change.date }}에 바뀐 내용</h3>
+        <ul class="flex flex-col gap-3">
+          <li v-for="item in change.items" :key="item.what">
+            <p class="text-ink">{{ item.what }}</p>
+            <dl class="grid grid-cols-[auto_1fr] gap-x-2">
+              <dt class="text-muted">전</dt>
+              <dd>{{ item.before }}</dd>
+              <dt class="text-muted">후</dt>
+              <dd>{{ item.after }}</dd>
+            </dl>
+          </li>
+        </ul>
+      </template>
+      <h3 class="pt-1 font-bold text-ink">이전 버전</h3>
+      <ul>
+        <li v-for="old in oldPrivacyVersions" :key="old.version">
+          <OldPrivacyLink :version="old.version">{{ old.applied }} 적용</OldPrivacyLink>
+        </li>
+      </ul>
     </section>
   </main>
 </template>

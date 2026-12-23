@@ -6,7 +6,7 @@
 
 ## 원칙
 
-- **저장하지 않고 계산한다:** 정산, 진행률, 필수 미체크, 가방 남은 정도, 반입 검사 결과. 볼 때마다 짐·지출·규칙에서 계산한다. 확정에서 저장하는 것은 시각(`member.confirmed_at`)뿐이다.
+- **저장하지 않고 계산한다:** 정산, 진행률, 필수 미체크, 가방 남은 정도, 반입 검사 결과. 볼 때마다 짐·지출·규칙에서 계산한다. 확정 시각과 확인한 경고의 버전을 저장한다.
 - **짐은 테이블 하나:** `item` 한 테이블에 분류를 두고, JPA 단일 테이블 상속으로 `SharedItem` · `RequiredItem` · `PersonalItem`을 나눈다. 필수 짐의 멤버별 값은 `required_item_state`에 둔다([ADR 0001](../decisions/adr/0001-required-item-shared-name-per-member-state.md), [ADR 0006](../decisions/adr/0006-single-item-table.md)).
 - **지우기:** 짐과 지출은 행을 지운다. 멤버는 지우지 않고 `left_at`만 적는다(지출과 정산에 남아야 하므로). 보관 기간이 지난 방은 멤버까지 통째로 지운다([보관 기준](privacy-beta.md#보관-기준과-회신-기한)).
 - **단위:** 무게는 g 정수, 금액은 원 정수(`bigint`), 날짜는 `date`, 시각은 `timestamptz`.
@@ -18,6 +18,7 @@
 ```mermaid
 erDiagram
   app_user ||--o{ member : "참여"
+  app_user ||--o{ favorite_item : "자주 챙기는 짐"
   trip ||--o{ member : ""
   trip |o--o| member : "host_member_id"
   trip ||--o{ invite : ""
@@ -37,6 +38,7 @@ erDiagram
   catalog_item ||--o{ carriage_review : ""
   catalog_item ||--o{ packing_template : ""
   catalog_item |o--o{ item : "품목 연결"
+  catalog_item |o--o{ favorite_item : "품목 연결"
 ```
 
 ## 사람과 여행방
@@ -83,6 +85,7 @@ erDiagram
 | joined_at | timestamptz | NOT NULL |
 | left_at | timestamptz | NULL이 아니면 나간 멤버 |
 | withdrawn_at | timestamptz | NULL이 아니면 탈퇴한 멤버. 회원 탈퇴를 한 때 (#469) |
+| confirmation_warning | varchar(64) | 확정 때 확인한 경고의 버전. 미확정이면 무시 |
 | confirmed_at | timestamptz | NULL이 아니면 목록 확정 |
 | last_opened_at | timestamptz | NULL. 이 멤버가 여행방을 마지막으로 연 때. 사이트를 열면 가장 최근 방으로 보낸다 (S3, 2026-12-07) |
 
@@ -165,6 +168,30 @@ erDiagram
 - 새 행의 기본값은 수량 1, 품목의 예상 무게, 위치는 위탁(위탁 허용량이 0이면 기내), 체크 안 함이다. 위험 품목이면 위치를 비워 둔다(직접 골라야 확정).
 - 같은 품목의 개인 짐이 있어도 합치지 않는다.
 
+### `favorite_item` (S28)
+
+자주 챙기는 짐. 계정에 저장하는 기본값이고 `item`과 이어지지 않는다. 고치거나 지워도 여행방의 짐은 그대로다.
+
+| 컬럼 | 타입 | 제약 |
+|---|---|---|
+| id | bigint | PK |
+| user_id | bigint | NOT NULL, FK `app_user`. 계정을 지우면 함께 지운다 |
+| name | varchar(20) | NOT NULL, 앞뒤 공백을 지운 1~20자 |
+| catalog_item_id | bigint | FK `catalog_item`. 이름과 맞춘 품목이나 고른 품목. 없으면 NULL |
+| identity_key | text | NOT NULL, `(user_id, identity_key)` UNIQUE. 품목이 있으면 `c:<품목 ID>`, 없으면 `n:<정규화한 이름>` |
+| quantity | integer | NOT NULL, 1 이상 |
+| weight_g | integer | 0 이상(1개당). NULL이면 무게 미입력 |
+| weight_estimated | boolean | NOT NULL. 품목의 예상 무게로 채웠으면 true |
+| location | varchar(20) | `CABIN` / `CHECKED` / `ON_BODY`. NULL이면 기본 위치를 정하지 않음 |
+| version | bigint | NOT NULL, 수정 충돌 검사 |
+| created_at, updated_at | timestamptz | NOT NULL |
+
+키는 저장할 때의 품목 사전으로 정한다. 품목이나 별칭을 더하는 마이그레이션은 그 이름의 `n:` 행을 새 품목으로 옮긴다(이미 `c:` 행이 있으면 그대로 둔다). 옮기지 않으면 같은 이름이 두 줄이 될 수 있다. `recommendation_exclusion`의 `n:` 행도 같이 옮긴다. 옮기지 않으면 뺀 짐을 다시 추천하고, 다시 저장해도 옛 제외가 남는다.
+
+이름 키는 NFC로 맞추고 Java의 `[\s\p{Z}]`에 해당하는 문자만 지운 뒤 소문자로 바꾼다. SQL에서는 `favorite_key`가 같은 규칙을 적용한다. V26은 이름이 남아 있는 행의 키를 다시 만든다. 원본 짐이 삭제되거나 버전이 바뀐 노출 이력은 옛 키에서 공백을 정리하므로 이미 지워진 U+0085를 복원할 수 없다.
+
+표는 V22_2(S27)가 만들고 V24가 `version`과 시각을 더했다. 반복 추천의 저장(S27)과 직접 저장(S28)이 같은 표와 키를 쓴다. 추천 제외는 같은 키를 쓰는 `recommendation_exclusion`(`id`, `user_id`, `identity_key`, `name`)에 있다. 저장 목록에서 지우면 같은 키로 넣고, 직접 다시 저장하거나, 다른 저장한 짐을 고쳐 같은 짐이 되거나, 해제하면 지운다. 조건 입력 값(S25)은 아직 없고, NULL을 허용하는 새 컬럼으로 더할 수 있다.
+
 ### 짐 분류
 - `item.category`는 추가할 때 정한다. 수정 요청에서 분류가 다르면 거부하며 `item`과 멤버별 `required_item_state`를 그대로 둔다.
 
@@ -207,8 +234,14 @@ erDiagram
 | screen | varchar(100) | NOT NULL, 1~100자 |
 | version | varchar(40) | NOT NULL, 1~40자 |
 | idempotency_key | uuid | NOT NULL, `(user_id, idempotency_key)` UNIQUE |
-| sync_status | varchar(16) | NOT NULL, 기본 `PENDING`. 보낸 뒤의 값은 #350이 더한다 |
+| p0_alert | varchar(7) | 기본 NULL. 운영자가 긴급으로 판정하면 `PENDING`, Discord 전송 확인 뒤 `SENT`. 의견을 지우면 함께 사라진다 |
+| sync_status | varchar(16) | NOT NULL, 접수 `PENDING`(기본), 운영자 승인 `APPROVED`, 시트에서 ID 확인 또는 저장 성공 `SENT` |
+| approved_summary | varchar(1000) | `PENDING`이면 NULL, 승인 후에는 비식별 요약 필수. 공백뿐인 값, 수식 접두사, 원문 그대로는 거부 |
 | created_at | timestamptz | NOT NULL |
+
+### `feedback_daily_report`
+
+한국 시간으로 일일 보고를 마친 접수일 `day_kst`(date, PK)만 저장한다. 의견·계정 ID와 건수는 저장하지 않는다.
 
 ## 기준 데이터
 
@@ -216,13 +249,13 @@ SQL로 직접 고친다. 처음 데이터는 Flyway로 넣는다.
 
 | 테이블 | 컬럼 | 비고 |
 |---|---|---|
-| `catalog_item` | id, name, default_weight_g | 품목. R03은 검토 정보를 저장하고 기존 반입 판정은 유지한다 |
+| `catalog_item` | id, name, default_weight_g, restricted | 품목. `restricted`는 위험 품목(위치를 직접 골라야 확정)이고 규칙이 있는지와 따로 정한다. 위탁을 금지하는 규칙을 넣는 품목은 true로 둔다. 노선별 검토 상태는 `carriage_review`에서 조회한다 |
 | `catalog_alias` | alias(UNIQUE, 정규화한 이름), catalog_item_id | 짐 이름을 품목과 맞출 때 쓴다. 정규화는 NFC, 공백을 모두 지움, 영문 소문자. 품목 이름도 별칭으로 넣는다 |
 | `carriage_rule` | id, catalog_item_id, route(NULL = 둘 다), location, verdict(`ALLOWED` / `FORBIDDEN` / `LIMITED`), max_quantity, volume_dependent, note, source_url, effective_date, scope, manual_check_required | 적용 범위는 일반 `GENERAL`·특정 항공사 `CARRIER_ONLY`·미상 `UNKNOWN`. 기본값은 미상과 수동 확인 필요. 용량에 따라 달라지는 규칙은 '확인 필요'로 판정한다 |
-| `carriage_review` | catalog_item_id + route (PK), status, reviewed_at, review_due_at, evidence | 국내·국제별 미검토(`UNREVIEWED`), 검사 제외(`EXEMPT`), 규칙 적용(`RULED`). 검토를 마치면 검토일·재검토일·근거가 필요하다 |
+| `carriage_review` | catalog_item_id + route (PK), status, reviewed_at, review_due_at, evidence | 국내·국제별 미검토(`UNREVIEWED`), 검사 제외(`EXEMPT`), 규칙 적용(`RULED`). 검토를 마치면 검토일·재검토일·근거가 필요하다. 지금 품목 104개의 결과는 [반입 규칙 출처 검토](ai-carriage-sources.md#7-반영한-결과-r07) 7장 |
 | `packing_template` | id, route(NULL = 둘 다), lodging_type(NULL = 모두), category, catalog_item_id, base_quantity, per_night_quantity, sort_order | 12/18에는 노선으로만 고른다. 수량은 `base_quantity + per_night_quantity × 박 수`이고, 0이면 그 품목을 만들지 않는다(당일치기) |
 
-**반입 검사 판정**(계산): 짐이 품목과 맞지 않으면 '확인 필요'. 품목에 규칙이 없으면 '검사 불필요'. 규칙이 있으면 위치·노선으로 판정하고, 개수 제한은 같은 품목(별칭 포함)의 수량을 멤버 단위로 합쳐 본다. 항공편 없음인 멤버는 검사하지 않는다.
+**반입 검사 판정**(계산): 해당 노선에서 검토 기한이 유효한 검사 제외 품목만 '검사 불필요'다. 미등록·미검토·적용 범위 불명·수동 확인 대상·기한 경과는 '확인 필요'다. 위치별 규칙은 노선 전용을 공통보다 우선하고, 개수 제한은 같은 품목(별칭 포함)의 수량을 실제 운반자별로 합쳐 본다. 항공편 없음인 멤버는 검사하지 않는다.
 
 ## 세션
 
@@ -235,5 +268,8 @@ Spring Session JDBC의 기본 테이블(`spring_session`, `spring_session_attrib
 | 항공사 선택 (S18) | `airline` 테이블, `member_baggage.airline_id` |
 | 액체 용량 판정 (S10) | 짐에 `volume_ml`, `carriage_rule`에 용량 한도 |
 | 숙소 유형별 목록 (S5) | `trip.lodging_type` 채우기 |
+| 지난 여행 저장 (S29) | `member.favorite_reviewed`는 건너뛰거나 저장한 뒤에만 참이다. 방을 나가거나 계정 연결이 끊기면 초기화한다. 개인 저장 목록은 기존 `favorite_item`을 쓴다. |
+| 반복 추천 (S27) | `item_recommendation`은 멤버·품목마다 한 번 노출하고 같은 요청을 batch로 묶는다. `favorite_item`과 `recommendation_exclusion`은 계정·품목마다 유일하다. 세 표 모두 계정 삭제 시 함께 지운다. |
+| 개인 짐 등록 경로 (S27) | `item.registration_source`는 직접 입력 DIRECT, 여행지 추천 SUGGESTED, 기본 짐 직접 선택 DEFAULT_DIRECT, 자동 선택 DEFAULT_AUTO, 사진 신규 PHOTO, 저장 목록 FAVORITE를 구분한다. 기존 행은 NULL이다. |
 | 여행지 맞춤 초기 짐 (AI·T) | `member.initial_items_chosen_at`(처음 개인 짐을 고른 시각, 기존 멤버는 참여 시각으로 채움), `trip_recommendation`·`destination_profile`·`tag_item`([AI 짐 추천 설계](ai-packing.md#7-여행지-맞춤-초기-짐-추천) 7장) |
 | 이름 매칭 (AI·N) | `catalog_suggestion`: 이름별 후보 저장. 키는 (`name_key` 민감정보를 지우고 정규화한 이름, `catalog_version` 보낸 품목 목록(번호·표준명)의 지문, `prompt_version`), 값은 `catalog_item_ids BIGINT[]`(1~3개. 예전에 저장된 빈 배열은 읽지 않는다)와 `created_at`. 후보가 있는 결과만 저장하고, 품목을 더하거나 빼거나 이름을 바꾸거나 지시문이 바뀌면 키가 달라져 예전 행은 읽지 않는다 |
