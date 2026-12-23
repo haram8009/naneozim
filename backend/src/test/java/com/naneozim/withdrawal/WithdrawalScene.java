@@ -158,6 +158,11 @@ final class WithdrawalScene {
         "{\"category\":\"BUG\",\"text\":\"합성 의견\",\"screen\":\"/trips\",\"version\":\"dev\"}");
   }
 
+  MockHttpServletResponse saveFavorite(Person who) throws Exception {
+    return send(
+        who, post("/me/favorite-items"), "{\"rows\":[{\"clientRowId\":\"a\",\"name\":\"합성 머그\"}]}");
+  }
+
   MockHttpServletResponse spend(Person who, long trip, long won, long payer, long... shares)
       throws Exception {
     return send(
@@ -241,6 +246,7 @@ final class WithdrawalScene {
     queries.put("expense_share", "select * from expense_share where trip_id in (" + in + ")");
     queries.put("app_user", "select * from app_user where id in (" + users + ")");
     queries.put("feedback", "select * from feedback where user_id in (" + users + ")");
+    queries.put("favorite_item", "select * from favorite_item where user_id in (" + users + ")");
     queries.put(
         "spring_session",
         "select primary_id, session_id, principal_name from spring_session where principal_name in ("

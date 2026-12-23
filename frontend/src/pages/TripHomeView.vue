@@ -18,6 +18,9 @@ import SharedItemsSection from '@/components/organisms/shared-items-section/Shar
 import TripMenuSheet from '@/components/organisms/trip-menu-sheet/TripMenuSheet.vue'
 import TripHero from '@/components/organisms/trip-hero/TripHero.vue'
 import { Button } from '@/components/atoms/button'
+import Checkbox from '@/components/atoms/checkbox/Checkbox.vue'
+import { Sheet, SheetTitle } from '@/components/molecules/sheet'
+import { useFavoriteReview } from '@/composables/useFavoriteReview'
 import { useInitialItems } from '@/composables/useInitialItems'
 import { useInstallGuide } from '@/composables/useInstallGuide'
 import { useInviteShare } from '@/composables/useInviteShare'
@@ -29,7 +32,7 @@ import { useTabBarInert } from '@/composables/useTabBarInert'
 import { useTripHome } from '@/composables/useTripHome'
 import { useToastStore } from '@/stores/useToastStore'
 import { assigneeOptions, clearAssigneeBody } from '@/utils/assignee'
-import { LOCATION_LABELS } from '@/utils/format'
+import { LOCATION_LABELS, formatKg } from '@/utils/format'
 import { formatWon } from '@/utils/settlement'
 
 type Item = components['schemas']['ItemResponse']
@@ -153,8 +156,38 @@ function closeMenu() {
 }
 
 /** 시트가 열려 뒤의 홈과 아래 탭을 막는다. */
-const covered = computed(
+const {
+  open: reviewOpen,
+  manual,
+  manualAvailable,
+  busy: reviewBusy,
+  items: candidates,
+  selected,
+  failure,
+  skipFailed,
+  retryLoad,
+  load,
+  submit,
+} = useFavoriteReview(() => home.value?.trip.id)
+const reviewTitle = useTemplateRef<InstanceType<typeof SheetTitle>>('review-title')
+const directButton = useTemplateRef<InstanceType<typeof Button>>('direct-button')
+const otherSheet = computed(
   () => assigning.value !== null || packingOpen.value || menuOpen.value || install.open.value,
+)
+const showReview = computed(
+  () => reviewOpen.value && !otherSheet.value && !busy.value && !pending.value,
+)
+const covered = computed(() => otherSheet.value || showReview.value)
+watch(
+  showReview,
+  (visible) => {
+    if (visible) reviewTitle.value?.$el.focus()
+    else if (!otherSheet.value) {
+      if (manual.value && directButton.value) directButton.value.$el.focus()
+      else focusTitle()
+    }
+  },
+  { flush: 'post' },
 )
 useTabBarInert(() => covered.value)
 
@@ -272,6 +305,17 @@ async function assign(memberId: number | null) {
     <h1 ref="page-title" tabindex="-1" class="sr-only">여행방 홈</h1>
     <template v-if="home">
       <TripHero :trip="home.trip" :member-count="home.members.length" />
+      <Button v-if="retryLoad" variant="secondary" :disabled="reviewBusy" @click="load(manual)"
+        >저장할 짐 다시 불러오기</Button
+      >
+      <Button
+        v-else-if="manualAvailable"
+        ref="direct-button"
+        variant="secondary"
+        :disabled="reviewBusy"
+        @click="load(true)"
+        >지난 여행에서 직접 저장</Button
+      >
       <div class="flex flex-col gap-3.5">
         <SharedItemsSection
           :items="sharedItems"
@@ -331,6 +375,49 @@ async function assign(memberId: number | null) {
     @decide="decide"
   />
   <TripMenuSheet v-if="menuOpen" :trip-id="tripId" @close="closeMenu" />
+  <Sheet v-if="showReview" peek @close="submit(true)">
+    <SheetTitle ref="review-title" tabindex="-1" class="outline-none">
+      {{ manual ? '지난 여행에서 직접 저장' : '다음 여행에도 챙길 짐을 저장할까요?' }}
+    </SheetTitle>
+    <p class="mt-2 text-14 text-muted">선택한 짐을 자주 챙기는 짐에 저장해요.</p>
+    <fieldset :disabled="reviewBusy" class="min-h-0 overflow-y-auto py-3">
+      <div
+        v-for="item in candidates"
+        :key="item.itemId"
+        class="flex min-h-14 items-center gap-3 py-2"
+      >
+        <Checkbox
+          :label="item.name"
+          :checked="selected.has(item.itemId)"
+          @change="$event ? selected.add(item.itemId) : selected.delete(item.itemId)"
+        />
+        <div class="min-w-0 text-16 wrap-break-word text-ink">
+          {{ item.name }} · 여행 {{ item.tripCount }}회
+          <p class="text-14 text-muted">
+            {{
+              [
+                item.quantity + '개',
+                item.weightG === null ? null : formatKg(item.weightG),
+                item.location && LOCATION_LABELS[item.location],
+                item.checked ? '체크 완료' : null,
+              ]
+                .filter(Boolean)
+                .join(' · ')
+            }}
+          </p>
+        </div>
+      </div>
+    </fieldset>
+    <p v-if="failure" role="alert" class="text-14 text-danger">{{ failure }}</p>
+    <div class="mt-3 flex gap-2">
+      <Button variant="secondary" class="flex-1" :disabled="reviewBusy" @click="submit(true)">{{
+        manual ? '닫기' : failure && skipFailed ? '다시 건너뛰기' : '건너뛰기'
+      }}</Button>
+      <Button class="flex-1" :disabled="reviewBusy || !selected.size" @click="submit()">{{
+        failure && !skipFailed ? '다시 시도' : '선택한 짐 저장'
+      }}</Button>
+    </div>
+  </Sheet>
   <InitialItemsSheet
     v-if="initial.open.value && initial.destination.value"
     :items="initial.items.value"

@@ -13,7 +13,7 @@ import { useTripHome } from '@/composables/useTripHome'
 import { useTripErrorHandler } from '@/composables/useTripErrorHandler'
 import { assigneeOptions } from '@/utils/assignee'
 import { isValidItemForm } from '@/utils/itemForm'
-import { gramsFromKgInput } from '@/utils/format'
+import { gramsFromInput } from '@/utils/format'
 import { Button } from '@/components/atoms/button'
 
 type CreateItemRequest = components['schemas']['CreateItemRequest']
@@ -35,7 +35,7 @@ const { home } = useTripHome(tripId)
 const form = ref<ItemFormValue>({
   name: '',
   quantity: 1,
-  weightKg: '',
+  weightText: '',
   category: 'SHARED',
   location: null,
 })
@@ -52,8 +52,8 @@ const options = computed(() => {
 })
 
 const body = computed<CreateItemRequest>(() => {
-  const { name, weightKg, location } = form.value
-  const weightG = gramsFromKgInput(weightKg)
+  const { name, weightText, location } = form.value
+  const weightG = gramsFromInput(weightText)
   return {
     category: 'SHARED',
     name: name.trim(),
