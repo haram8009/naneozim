@@ -73,6 +73,11 @@ tasks.withType<Test> {
 	).withPropertyName("filesReadByTests").withPathSensitivity(PathSensitivity.RELATIVE)
 }
 
+// 테스트 소스에 main이 여럿이라(DistributionSamples 등) 띄울 클래스를 직접 정한다(#675)
+tasks.named<org.springframework.boot.gradle.tasks.run.BootRun>("bootTestRun") {
+	mainClass = "com.naneozim.TestNaneozimApplication"
+}
+
 // 포맷은 도구로만 맞춘다(conventions 7장)
 spotless {
 	java {
