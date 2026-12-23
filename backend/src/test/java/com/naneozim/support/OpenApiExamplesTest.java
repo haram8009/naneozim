@@ -4,8 +4,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.jayway.jsonpath.JsonPath;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 // 명세에 적은 응답 예시가 그 스키마와 맞는지, 반입 판정 예시가 사유 규칙(api.md 위치별 사유)대로인지 본다. 프론트 목이 이 예시를 옮겨 쓴다
 class OpenApiExamplesTest {
@@ -30,6 +33,23 @@ class OpenApiExamplesTest {
     assertThat(JsonPath.<List<String>>read(json, "$.carriage.CHECKED.reasons[*].effectiveDate"))
         .hasSize(2)
         .doesNotContainNull();
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"quantityExceeded", "conditionRequired", "unmatched"})
+  void 수량_합계와_한도는_수량_초과_사유에만_있다(String name) {
+    List<Map<String, Object>> reasons =
+        JsonPath.read(
+            OpenApiContract.example("GET", PREVIEW, 200, name), "$.carriage.*.reasons[*]");
+
+    assertThat(reasons)
+        .isNotEmpty()
+        .allSatisfy(
+            reason -> {
+              boolean exceeded = "QUANTITY_EXCEEDED".equals(reason.get("code"));
+              assertThat(reason.get("totalQuantity") != null).isEqualTo(exceeded);
+              assertThat(reason.get("maxQuantity") != null).isEqualTo(exceeded);
+            });
   }
 
   @Test

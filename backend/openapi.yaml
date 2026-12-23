@@ -1302,7 +1302,7 @@ components:
       description: |
         `FORBIDDEN`의 사유
         - `PROHIBITED`: 수량·조건과 관계없이 세 위치 모두 금지
-        - `INVALID_LOCATION`: 이 위치만 금지. 다른 위치가 허용이라는 뜻은 아니다
+        - `INVALID_LOCATION`: 이 위치에서 금지. `PROHIBITED`가 아닐 때 쓰며, 두 위치가 함께 금지일 수 있다
         - `QUANTITY_EXCEEDED`: 규칙의 합산 범위에 드는 내 짐의 수량 합계가 한도를 넘음. 지금 규칙은 위치와 관계없이 같은 품목을 합친다
 
         `NEEDS_REVIEW`의 사유. `FORBIDDEN`과 겹치면 함께 준다
