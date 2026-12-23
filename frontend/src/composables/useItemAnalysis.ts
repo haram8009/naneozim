@@ -49,7 +49,7 @@ export function useItemAnalysis(
   function reset(next: AnalysisPhase) {
     version += 1
     phase.value = next
-    result.value = null
+    if (next === 'IDLE' || !result.value?.cautionItem) result.value = null
   }
   // 이름을 고친 그 순간에 앞 결과를 무효로 한다. 렌더를 기다리면 그사이 온 응답이 새 이름에 붙는다.
   watch(
@@ -109,7 +109,7 @@ export function useItemAnalysis(
           return
         }
       }
-      result.value = row ? { ...row, quantity } : null
+      if (row) result.value = { ...row, quantity }
       phase.value = row?.status ?? 'FAILED'
       if (row) off.value = row.status === 'OFF'
     } catch (error) {
