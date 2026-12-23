@@ -7,11 +7,13 @@ import type { components } from '@/api/schema'
 import AssigneeField from '@/components/organisms/assignee-field/AssigneeField.vue'
 import ConfirmSheet from '@/components/molecules/confirm-sheet/ConfirmSheet.vue'
 import ExpenseAddSheet from '@/components/organisms/expense-add-sheet/ExpenseAddSheet.vue'
+import CarriageBlockSheet from '@/components/organisms/carriage-block-sheet/CarriageBlockSheet.vue'
 import ItemConditionField from '@/components/organisms/item-condition-field/ItemConditionField.vue'
 import ItemConditionSheet from '@/components/organisms/item-condition-sheet/ItemConditionSheet.vue'
 import ItemForm, { type ItemFormValue } from '@/components/organisms/item-form/ItemForm.vue'
 import NeedsPurchaseField from '@/components/organisms/needs-purchase-field/NeedsPurchaseField.vue'
 import PageHeader from '@/components/molecules/page-header/PageHeader.vue'
+import { useCarriageBlock } from '@/composables/useCarriageBlock'
 import { useConditionSheet } from '@/composables/useConditionSheet'
 import { useItemFormCarriage } from '@/composables/useCarriagePreview'
 import { useItemEditTarget } from '@/composables/useItemEditTarget'
@@ -83,9 +85,20 @@ const saving = ref(false)
 /** 열린 구매 금액 입력의 멱등키. 닫혀 있으면 null. 실패한 뒤 다시 보내도 같은 값을 쓴다(NT49). */
 const purchasing = ref<string | null>(null)
 const sendingPurchase = ref(false)
+const itemForm = useTemplateRef('item-form')
+const { block, showBlock, closeBlock } = useCarriageBlock({ saved: true })
+/** [물품 수정]. 입력을 남기고 이름 칸으로 돌아간다. */
+function editBlocked() {
+  closeBlock()
+  void nextTick(() => itemForm.value?.focusName())
+}
 /** 시트가 열려 있으면 뒤 화면을 inert로 막는다. */
 const sheetOpen = computed(
-  () => confirmingDelete.value || purchasing.value !== null || conditionSheet.value !== null,
+  () =>
+    confirmingDelete.value ||
+    purchasing.value !== null ||
+    conditionSheet.value !== null ||
+    block.value !== null,
 )
 const deleting = ref(false)
 const confirmingDelete = ref(false)
@@ -210,7 +223,7 @@ const changes = computed<Omit<UpdateItemRequest, 'version'>>(() => {
 const valid = computed(() => isValidItemForm(form.value))
 
 async function handleItemError(error: unknown) {
-  if (!isCurrent()) return
+  if (!isCurrent() || showBlock(error, form.value)) return
   const latest = itemConflictLatest(error)
   if (error instanceof ApiError && latest) {
     toast.show(error.message)
@@ -428,7 +441,7 @@ const deleteLockedId = useId()
 <template>
   <PageHeader title="공용 짐 수정" :back="list" :inert="sheetOpen" />
   <main v-if="item" class="flex flex-col gap-6 px-5 pt-4 pb-safe-6" :inert="sheetOpen">
-    <ItemForm v-model="form" :categories="[]" shared :weight-estimated="estimated">
+    <ItemForm ref="item-form" v-model="form" :categories="[]" shared :weight-estimated="estimated">
       <template #location>
         <ItemConditionField
           ref="condition-field"
@@ -477,6 +490,13 @@ const deleteLockedId = useId()
       </p>
     </div>
   </main>
+  <CarriageBlockSheet
+    v-if="block"
+    :trip-id="tripId"
+    :block="block"
+    @edit="editBlocked"
+    @leave="backToList()"
+  />
   <ItemConditionSheet
     v-if="conditionSheet"
     :fields="conditionSheet.fields"

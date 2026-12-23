@@ -4,6 +4,7 @@ import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ApiError, api, call, itemConflictLatest } from '@/api/client'
 import type { components } from '@/api/schema'
+import CarriageBlockSheet from '@/components/organisms/carriage-block-sheet/CarriageBlockSheet.vue'
 import CarriageDetail from '@/components/organisms/carriage-detail/CarriageDetail.vue'
 import CarriageFixSheet from '@/components/organisms/carriage-fix-sheet/CarriageFixSheet.vue'
 import CarriageNotice from '@/components/organisms/carriage-notice/CarriageNotice.vue'
@@ -15,6 +16,7 @@ import ItemAnalysisStatus from '@/components/organisms/item-analysis-status/Item
 import PageHeader from '@/components/molecules/page-header/PageHeader.vue'
 import { Button } from '@/components/atoms/button'
 import VisibilitySwitch from '@/components/organisms/visibility-switch/VisibilitySwitch.vue'
+import { useCarriageBlock } from '@/composables/useCarriageBlock'
 import { useCarriageDetail } from '@/composables/useCarriageDetail'
 import { useCarriageFix } from '@/composables/useCarriageFix'
 import { useItemFormCarriage } from '@/composables/useCarriagePreview'
@@ -89,6 +91,8 @@ const {
   verified,
   matched,
   blockedLocations,
+  quantityHint,
+  hasNewFindings,
   conditions,
 } = useItemFormCarriage(tripId, form, {
   excludeItemId: () => item.value?.id,
@@ -117,12 +121,19 @@ const {
   show: showDetail,
   close: closeDetail,
 } = useCarriageDetail(tripId, () => notice.value !== null, noticeRef)
+const { block, showBlock, closeBlock } = useCarriageBlock({ saved: true })
+/** [물품 수정]. 입력을 남기고 이름 칸으로 돌아간다. */
+function editBlocked() {
+  closeBlock()
+  void nextTick(() => itemForm.value?.focusName())
+}
 const sheetOpen = computed(
   () =>
     confirmingDelete.value ||
     checkingName.value ||
     detailOpen.value ||
     fix.value !== null ||
+    block.value !== null ||
     conditionSheet.value !== null,
 )
 
@@ -196,7 +207,7 @@ const changes = computed<Omit<UpdateItemRequest, 'version'>>(() => {
 const valid = computed(() => isValidItemForm(form.value))
 
 function handleItemError(error: unknown) {
-  if (!isCurrent()) return
+  if (!isCurrent() || showBlock(error, form.value)) return
   const latest = itemConflictLatest(error)
   if (error instanceof ApiError && latest) {
     toast.show(error.message)
@@ -213,7 +224,7 @@ async function save() {
   if (Object.keys(changes.value).length === 0) return backToList()
   saving.value = true
   try {
-    await call(
+    const { findings } = await call(
       api.PATCH('/trips/{tripId}/items/{itemId}', {
         params: { path: target },
         body: { version: item.value.version, ...changes.value },
@@ -221,7 +232,11 @@ async function save() {
     )
     trackBeta({ name: 'item_edited' })
     if (catalogItemId.value !== undefined) trackBeta({ name: 'match_saved' })
-    await backToList()
+    await backToList(
+      hasNewFindings(findings)
+        ? '저장하는 동안 반입 조건이 바뀌었어요. 내 짐에서 확인해 주세요.'
+        : undefined,
+    )
   } catch (error) {
     handleItemError(error)
   } finally {
@@ -246,6 +261,13 @@ const {
   editButton: useTemplateRef('condition-field'),
   saveButton,
 })
+/** 규정 상세의 입력 버튼. 상세가 닫히며 포커스를 돌려준 다음 시트를 연다. */
+async function editFromDetail() {
+  closeDetail()
+  await nextTick()
+  await nextTick()
+  editConditions()
+}
 const {
   fix,
   submit,
@@ -308,6 +330,7 @@ const deleteBody = computed(() =>
       :analyzing="analyzing"
       :name-invalid="failed"
       :blocked-locations="blockedLocations"
+      :quantity-hint="quantityHint"
       @name-done="finishName"
       :name-hint="
         required
@@ -399,11 +422,21 @@ const deleteBody = computed(() =>
     @quantity="changeQuantity"
     @close="closeFix"
   />
+  <CarriageBlockSheet
+    v-if="block"
+    :trip-id="tripId"
+    :block="block"
+    @edit="editBlocked"
+    @leave="backToList()"
+  />
   <CarriageDetail
     v-if="detailOpen && checked"
     v-bind="checked"
     :route="tripRoute"
+    :fields="conditionFields"
+    :conditions="itemConditions"
     @close="closeDetail"
+    @edit="editFromDetail"
   />
   <ConfirmSheet
     v-if="item && confirmingDelete"
