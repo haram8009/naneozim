@@ -43,6 +43,14 @@ dependencies {
 
 tasks.withType<Test> {
 	useJUnitPlatform()
+	// 테스트가 직접 읽는 src 밖의 파일. 등록하지 않으면 이 파일만 고쳤을 때 테스트를 건너뛴다(#508)
+	inputs.files(
+		"openapi.yaml",
+		fileTree("ops"),
+		fileTree("seed") { include("*.json") },
+		"../docs/plan/ai-destinations.md",
+		"../infra/reapply-withdrawals.sql",
+	).withPropertyName("filesReadByTests").withPathSensitivity(PathSensitivity.RELATIVE)
 }
 
 // 포맷은 도구로만 맞춘다(conventions 7장)
