@@ -132,11 +132,9 @@ const reviewRows = computed(() => {
     const key = `item-${entry.item.id}`
     if (rows.has(key)) continue
     const verdict = entry.item.location && entry.carriage?.[entry.item.location]
-    const reason = verdict?.reasons.some(({ code }) => code === 'QUANTITY_EXCEEDED')
-      ? '합산 수량을 초과했어요'
-      : verdict?.reasons.some(({ code }) => code === 'CONDITION_REQUIRED')
-        ? '추가 정보가 필요해요'
-        : (itemIssue(entry, response.confirmBlockers)?.text ?? '추가 정보가 필요해요')
+    const reason = verdict?.reasons.some(({ code }) => code === 'CONDITION_REQUIRED')
+      ? '추가 정보가 필요해요'
+      : (issues.value.get(entry.item.id)?.text ?? '추가 정보가 필요해요')
     rows.set(key, { key, name: entry.item.name, reason, entry })
   }
   for (const row of confirmWarningRows(response)) {
