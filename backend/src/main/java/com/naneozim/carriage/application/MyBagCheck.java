@@ -8,11 +8,14 @@ import com.naneozim.item.application.OwnItem;
 import com.naneozim.item.domain.ItemLocation;
 import com.naneozim.item.domain.PackingValues;
 import com.naneozim.member.application.Membership;
+import com.naneozim.reference.application.Catalog;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,6 +29,7 @@ public class MyBagCheck {
   private final BaggageService baggage;
   private final CarriageCheck carriage;
   private final PackedWeights weights;
+  private final Catalog catalog;
   private final JdbcClient jdbc;
 
   MyBagCheck(
@@ -34,12 +38,14 @@ public class MyBagCheck {
       BaggageService baggage,
       CarriageCheck carriage,
       PackedWeights weights,
+      Catalog catalog,
       JdbcClient jdbc) {
     this.myItems = myItems;
     this.membership = membership;
     this.baggage = baggage;
     this.carriage = carriage;
     this.weights = weights;
+    this.catalog = catalog;
     this.jdbc = jdbc;
   }
 
@@ -86,7 +92,7 @@ public class MyBagCheck {
             .query((rs, i) -> rs.getObject(1, OffsetDateTime.class))
             .list()
             .getFirst();
-    List<Issue> blockers = blockers(items, values, verdicts);
+    List<Issue> blockers = blockers(items, values, noFlight ? Set.of() : restricted(items));
     List<Issue> warnings = warnings(items, verdicts, bag);
     return new Result(items, values, verdicts, bag, blockers, warnings, confirmedAt);
   }
@@ -113,7 +119,7 @@ public class MyBagCheck {
 
   /** 허용량 없음, 기내·위탁 짐의 무게 없음, 위험 품목의 위치 미선택(항공편 없음이면 제외)(api.md 막는 것). */
   private static List<Issue> blockers(
-      List<OwnItem> items, BaggageValues values, Map<Long, Map<ItemLocation, Verdict>> verdicts) {
+      List<OwnItem> items, BaggageValues values, Set<Long> restricted) {
     List<Issue> result = new ArrayList<>();
     if (values == null) {
       result.add(new Issue(IssueType.BAGGAGE_MISSING, null));
@@ -124,7 +130,8 @@ public class MyBagCheck {
       if (inBag && v.weightG() == null) {
         result.add(new Issue(IssueType.WEIGHT_MISSING, o.item().getId()));
       }
-      if (v.location() == null && verdicts != null && restricted(verdicts.get(o.item().getId()))) {
+      Long catalogId = o.item().getCatalogItemId();
+      if (v.location() == null && catalogId != null && restricted.contains(catalogId)) {
         result.add(new Issue(IssueType.LOCATION_REQUIRED, o.item().getId()));
       }
     }
@@ -157,8 +164,12 @@ public class MyBagCheck {
     return result;
   }
 
-  /** 반입 규칙이 있는 품목(위험 품목). 규칙에서 온 판정에만 출처가 있다. */
-  private static boolean restricted(Map<ItemLocation, Verdict> verdicts) {
-    return verdicts.values().stream().map(Verdict::sourceUrl).anyMatch(Objects::nonNull);
+  /** 내 짐에 있는 위험 품목의 ID. 기본 위치(PackingDefaults)와 같은 품목 속성을 본다. */
+  private Set<Long> restricted(List<OwnItem> items) {
+    return catalog.restricted(
+        items.stream()
+            .map(o -> o.item().getCatalogItemId())
+            .filter(Objects::nonNull)
+            .collect(Collectors.toSet()));
   }
 }

@@ -83,12 +83,12 @@ describe('베타 첫 방문', () => {
     expect(router.currentRoute.value.fullPath).toBe('/trips/tokyoTrip_42')
   })
 
-  it('서비스 안내에서 돌아가면 기록을 쌓지 않고 메뉴의 같은 줄로 포커스가 돌아온다', async () => {
-    const menu = '/trips/tokyoTrip_42/menu'
-    const { router, w } = await open(menu, createWebHistory())
-    await vi.waitFor(() => link(w, '서비스 안내BETA'))
+  it('서비스 안내에서 돌아가면 기록을 쌓지 않고 내 정보의 같은 줄로 포커스가 돌아온다', async () => {
+    const myInfo = '/trips/tokyoTrip_42/my-info'
+    const { router, w } = await open(myInfo, createWebHistory())
+    await vi.waitFor(() => link(w, '서비스 안내'))
     const before = window.history.length
-    await link(w, '서비스 안내BETA').trigger('click')
+    await link(w, '서비스 안내').trigger('click')
     await vi.waitFor(() => expect(w.text()).toContain('메뉴로 돌아가기'))
     expect(w.text()).not.toContain('동의하는 것으로 봐요')
     expect(link(w, '개인정보 처리방침').attributes('href')).toBe('/privacy')
@@ -97,8 +97,8 @@ describe('베타 첫 방문', () => {
       .find((b) => b.text() === '메뉴로 돌아가기')!
       .trigger('click')
     await vi.waitFor(() => {
-      expect(router.currentRoute.value.path).toBe(menu)
-      expect(document.activeElement?.textContent?.trim()).toBe('서비스 안내BETA')
+      expect(router.currentRoute.value.path).toBe(myInfo)
+      expect(document.activeElement?.textContent?.trim()).toBe('서비스 안내')
     })
     expect(window.history.length).toBe(before + 1)
   })
