@@ -61,7 +61,14 @@ export function createAppRouter(history: RouterHistory) {
       {
         path: `${TRIP}/menu/guide`,
         name: 'trip-guide',
+        // 토스트는 카카오톡에서 여는 외부 브라우저 안내의 버튼 위로 올린다.
         meta: { title: '서비스 안내', toastAboveAction: true },
+        component: () => import('@/pages/ServiceGuideView.vue'),
+      },
+      {
+        path: `${TRIP}/menu/guide/intro`,
+        name: 'trip-intro',
+        meta: { title: '나너짐 소개' },
         component: () => import('@/pages/IntroView.vue'),
       },
       {
@@ -138,13 +145,6 @@ export function createAppRouter(history: RouterHistory) {
             component: () => import('@/pages/TripHomeView.vue'),
           },
           {
-            // 홈 위에 메뉴 시트를 연 주소(#496). 같은 화면이라 홈을 새로 만들지 않는다.
-            path: 'menu',
-            name: 'trip-menu',
-            meta: { title: '메뉴' },
-            component: () => import('@/pages/TripHomeView.vue'),
-          },
-          {
             path: 'my-items',
             name: 'my-items',
             meta: { title: '내 짐' },
@@ -165,9 +165,18 @@ export function createAppRouter(history: RouterHistory) {
         ],
       },
       {
-        // 없앤 여행방 관리 화면(#417). 열어 둔 탭이나 저장한 주소는 메뉴로 보낸다.
+        // 없앤 메뉴 시트(#626). 시트가 떠 있던 홈으로 보낸다.
+        path: `${TRIP}/menu`,
+        redirect: (to) => ({ name: 'trip-home', params: { tripId: to.params.tripId } }),
+      },
+      {
+        // 없앤 여행방 관리(#417)와 멤버 관리(#626) 화면. 열어 둔 탭이나 저장한 주소는 방 정보로 보낸다.
         path: `${TRIP}/manage/:rest(.*)*`,
-        redirect: (to) => ({ name: 'trip-menu', params: { tripId: to.params.tripId } }),
+        redirect: (to) => ({ name: 'trip-info', params: { tripId: to.params.tripId } }),
+      },
+      {
+        path: `${TRIP}/menu/members`,
+        redirect: (to) => ({ name: 'trip-info', params: { tripId: to.params.tripId } }),
       },
       {
         path: `${TRIP}/menu/account`,
@@ -204,12 +213,6 @@ export function createAppRouter(history: RouterHistory) {
         name: 'trip-edit',
         meta: { title: '여행 정보 수정', toastAboveAction: true },
         component: () => import('@/pages/TripEditView.vue'),
-      },
-      {
-        path: `${TRIP}/menu/members`,
-        name: 'member-manage',
-        meta: { title: '멤버 관리' },
-        component: () => import('@/pages/MemberManageView.vue'),
       },
       {
         path: `${TRIP}/menu/members/host`,

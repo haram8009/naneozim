@@ -69,7 +69,7 @@ async function logout() {
         v-if="betaAvailable"
         class="my-2"
         label="이용 분석 참여 (선택)"
-        description="이 탭에서 서비스 개선을 위해 가명 번호와 이용한 기능, 짐 작성 시간을 미국 PostHog로 보내요. 꺼도 모든 기능을 쓸 수 있고, 끄면 바로 전송을 멈춰요."
+        description="이 탭에서 서비스 개선을 위해 가명 번호와 이용한 기능, 짐 작성 시간, 사진으로 체크한 짐 수를 미국 PostHog로 보내요. 꺼도 모든 기능을 쓸 수 있고, 끄면 바로 전송을 멈춰요."
         :model-value="betaConsent"
         @update:model-value="setBetaConsent"
       />

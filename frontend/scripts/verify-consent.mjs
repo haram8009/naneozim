@@ -52,6 +52,7 @@ try {
 
   await p.goto(mine)
   await button('사진으로 확인').click()
+  await change(button('허용하기'), false, true)
   await p.getByText(/카메라 권한이 없으면/).waitFor()
   async function choose(label) {
     const [chooser] = await Promise.all([p.waitForEvent('filechooser'), button(label).click()])
@@ -69,7 +70,6 @@ try {
     mimeType: 'image/png',
     buffer: Buffer.from(photo, 'base64'),
   })
-  await change(button('사진 보내기 허용'), false, true)
   await button('이 사진 분석하기').waitFor()
   await button('취소').click()
   await p.getByRole('dialog').waitFor({ state: 'hidden' })

@@ -49,7 +49,7 @@ const arrive = (name: string, title: string) =>
     expect(wrapper!.get('h1').text()).toBe(title)
   })
 
-/** 줄 이름과 가는 화면. 서비스 안내는 머리글이 달라 따로 본다. */
+/** 줄 이름과 가는 화면. 서비스 안내는 뒤로가 버튼이라 ServiceGuideView에서 본다. */
 const ROWS = [
   ['내 계정', 'my-account'],
   ['내 여행', 'my-trips'],
@@ -264,7 +264,7 @@ describe('내 정보 (#496, Figma 1471:57708)', () => {
         .get('main')
         .findAll('a')
         .map((a) => a.text()),
-    ).toEqual(['내 계정', '내 여행', '자주 챙기는 짐', '서비스 안내', '의견 보내기'])
+    ).toEqual(['내 계정', '내 여행', '자주 챙기는 짐', '서비스 안내'])
   })
 
   it.each(ROWS)("'%s'에서 뒤로 가면 내 정보로 돌아온다", async (row, name) => {

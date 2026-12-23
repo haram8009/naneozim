@@ -56,6 +56,43 @@ async function openExcluded(w: VueWrapper, shown: string) {
   await vi.waitFor(() => expect(w.text()).toContain(shown))
 }
 
+describe('자주 챙기는 짐 무게 (#610)', () => {
+  it.each([
+    ['짐 추가', '1.5', '1500'],
+    ['삼각대 수정', '1,200', ''],
+  ] as const)(
+    '%s에서 잘못된 무게를 알리고 고치거나 비우면 안내를 지운다',
+    async (action, bad, good) => {
+      const w = await open(['삼각대'])
+      await w.get(`[aria-label="${action}"]`).trigger('click')
+      const dialog = w.get('[role="dialog"]')
+      if (action === '짐 추가') await dialog.get('input[maxlength="20"]').setValue('수건')
+      const weight = dialog.get('input[placeholder="직접 입력"]')
+      const save = button(w, '저장하기')
+      const unit = weight.attributes('aria-describedby')
+      const message = 'g 단위 숫자만 넣어 주세요'
+      const live = dialog.get('[aria-live="polite"]:not(output)')
+      expect(live.text()).toBe('')
+      expect(dialog.text()).not.toContain(message)
+      expect(save.attributes('disabled')).toBeUndefined()
+
+      await weight.setValue(bad)
+      expect(live.text()).toBe(message)
+      expect(weight.attributes('aria-invalid')).toBe('true')
+      const hint = dialog.findAll('p').find((p) => p.text() === message)!
+      expect(weight.attributes('aria-describedby')?.split(' ')).toContain(hint.attributes('id'))
+      expect(save.attributes('disabled')).toBeDefined()
+
+      await weight.setValue(good)
+      expect(live.text()).toBe('')
+      expect(dialog.text()).not.toContain(message)
+      expect(weight.attributes('aria-invalid')).toBeUndefined()
+      expect(weight.attributes('aria-describedby')).toBe(unit)
+      expect(save.attributes('disabled')).toBeUndefined()
+    },
+  )
+})
+
 describe('자주 챙기는 짐 삭제 (#452, Figma 1453:9834)', () => {
   it('지우기 전에 여행 짐은 남고 추천이 멈춘다고 알리고, 취소하면 지우지 않는다', async () => {
     const removed = vi.fn<() => void>()

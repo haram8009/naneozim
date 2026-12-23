@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isValidItemForm } from '../itemForm'
+import { isValidItemForm, isValidItemName } from '../itemForm'
 
 const valid = { name: '카메라', quantity: 1, weightText: '' } as const
 
@@ -12,6 +12,11 @@ describe('isValidItemForm', () => {
   it('앞뒤 공백을 뺀 이름이 비었거나 20자를 넘으면 틀리다', () => {
     expect(isValidItemForm({ ...valid, name: '   ' })).toBe(false)
     expect(isValidItemForm({ ...valid, name: '가'.repeat(21) })).toBe(false)
+  })
+
+  it('이름은 앞뒤 공백을 빼고 센다', () => {
+    expect(isValidItemName(` ${'가'.repeat(20)} `)).toBe(true)
+    expect(isValidItemName(' ')).toBe(false)
   })
 
   it('수량이 1보다 작거나 정수가 아니면 틀리다', () => {

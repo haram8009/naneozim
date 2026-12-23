@@ -1,7 +1,9 @@
 package com.naneozim.item.application;
 
 import com.naneozim.item.domain.ConditionValues;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 
 /** 저장할 때의 반입 검사(S25). item이 carriage를 모르도록 포트로 두고 carriage가 구현한다(ADR 0007). */
 public interface SaveCarriage {
@@ -16,5 +18,10 @@ public interface SaveCarriage {
   void requireNotProhibited(long tripId, Long carrierMemberId, Subject before, Subject after);
 
   /** 저장이 끝난 짐의 최신 사유 코드(openapi SavedItemResponse.findings). 내가 챙기지 않거나 검사하지 않는 짐이면 null. */
-  List<String> findings(long tripId, long userId, long itemId);
+  default List<String> findings(long tripId, long userId, long itemId) {
+    return findings(tripId, userId, List.of(itemId)).get(itemId);
+  }
+
+  /** 여러 짐의 사유를 한 번에. 사유를 주지 않는 짐은 담지 않는다. */
+  Map<Long, List<String>> findings(long tripId, long userId, Collection<Long> itemIds);
 }

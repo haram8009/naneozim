@@ -17,6 +17,12 @@ export function emptyItemForm(): ItemFormValue {
   return { name: '', quantity: 1, weightText: '', category: 'PERSONAL', location: null }
 }
 
+/** 짐 이름이 앞뒤 공백을 뺀 1~20자인지. */
+export function isValidItemName(name: string): boolean {
+  const { length } = name.trim()
+  return length >= 1 && length <= 20
+}
+
 /**
  * 짐 추가·수정 칸을 보낼 수 있는지. 서버 규칙과 같다(api.md 짐 '입력 규칙'):
  * 이름은 앞뒤 공백을 뺀 1~20자, 수량은 1 이상 정수, 무게는 비었거나 0 이상 정수(g).
@@ -26,10 +32,8 @@ export function isValidItemForm(form: {
   quantity: number
   weightText: string
 }): boolean {
-  const length = form.name.trim().length
   return (
-    length >= 1 &&
-    length <= 20 &&
+    isValidItemName(form.name) &&
     Number.isInteger(form.quantity) &&
     form.quantity >= 1 &&
     !Number.isNaN(gramsFromInput(form.weightText))

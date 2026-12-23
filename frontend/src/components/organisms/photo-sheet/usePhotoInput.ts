@@ -24,7 +24,11 @@ export function usePhotoInput(onCancel: () => void, onReady: () => void) {
   let image: Blob | undefined
   const busy = ref('')
   const error = ref('')
+  const cameraHelp = ref(false)
+  let selection = 0
   function clear() {
+    selection++
+    cameraHelp.value = false
     if (preview.value) URL.revokeObjectURL(preview.value)
     preview.value = ''
     image = undefined
@@ -34,17 +38,36 @@ export function usePhotoInput(onCancel: () => void, onReady: () => void) {
     clear()
   })
   function pick(input: HTMLInputElement | null) {
+    selection++
+    cameraHelp.value = false
     try {
       input?.click()
     } catch {
-      error.value = '카메라 권한을 확인하거나 갤러리에서 골라 주세요.'
+      if (input?.hasAttribute('capture')) cameraHelp.value = true
+      else error.value = '갤러리를 열지 못했어요. 다시 시도해 주세요.'
     }
+  }
+  // 촬영을 거절해도 브라우저는 취소나 빈 파일 목록을 보낼 수 있다.
+  async function cancel(event: Event) {
+    const input = event.target as HTMLInputElement
+    const current = ++selection
+    if (!input.hasAttribute('capture')) return onCancel()
+    let granted = false
+    try {
+      const permission = await navigator.permissions?.query({ name: 'camera' })
+      granted = permission?.state === 'granted'
+    } catch {
+      // 카메라 권한 조회를 지원하지 않아도 갤러리는 쓸 수 있다.
+    }
+    if (signal.aborted || current !== selection) return
+    if (granted) onCancel()
+    else cameraHelp.value = true
   }
   async function select(event: Event) {
     const input = event.target as HTMLInputElement
     const file = input.files?.[0]
     input.value = ''
-    if (!file) return onCancel()
+    if (!file) return cancel(event)
     clear()
     error.value = ''
     busy.value = '사진을 준비하고 있어요.'
@@ -60,5 +83,16 @@ export function usePhotoInput(onCancel: () => void, onReady: () => void) {
       busy.value = ''
     }
   }
-  return { signal, preview, busy, error, clear, pick, select, getPhoto: () => image }
+  return {
+    signal,
+    preview,
+    busy,
+    error,
+    cameraHelp,
+    clear,
+    pick,
+    cancel,
+    select,
+    getPhoto: () => image,
+  }
 }

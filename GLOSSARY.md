@@ -141,11 +141,11 @@ _Avoid_: 내 짐(본인 화면에서 공용·필수 짐까지 포함하는 뜻�
 
 **자주 챙기는 짐**:
 **사용자**가 다음 여행에도 쓰려고 계정에 저장한 짐의 기본값(이름, 수량, 무게, **위치**). 여행에 넣으면 복사되고, 그 뒤에는 어느 쪽을 고치거나 지워도 다른 쪽이 바뀌지 않는다. 같은 **품목**은 하나만 둔다.
-_English_: `FavoriteItem` (테이블 `favorite_item`, 같은 짐인지 가르는 키 `identityKey`)
+_English_: `FavoriteItem` (테이블 `favorite_item`, 같은 짐인지 가르는 키 `identityKey`). 여행에 넣는 한 줄과 그 결과는 `FavoriteCopyRow`·`FavoriteCopyResult`, 처음 짐 고르기의 후보 한 줄은 `InitialCandidate`(이미 이 여행에 있으면 `alreadyAdded`)
 _Avoid_: 즐겨찾기, 늘 챙기는 짐(기본 목록의 옛 이름), 저장한 물품
 
 **추천 제외**:
-**사용자**가 어느 여행에서도 자동으로 추천받지 않기로 한 짐. '다시 추천하지 않기'를 고르거나 **자주 챙기는 짐**에서 지우면 생기고, 해제하거나 다시 저장하면 풀린다.
+**사용자**가 어느 여행에서도 **자주 챙기는 짐**으로 추천받지 않기로 한 짐. 반복 추천과 여행 종료 추천에만 쓰고, 처음 짐 고르기의 여행지 추천과 기본 짐에서는 빼지 않는다. '다시 추천하지 않기'를 고르거나 **자주 챙기는 짐**에서 지우면 생기고, 해제하거나 다시 저장하면 풀린다.
 _English_: `RecommendationExclusion` (테이블 `recommendation_exclusion`)
 
 **공개 짐**:
@@ -354,6 +354,9 @@ _Avoid_: 이체, 결제, 송금 요청
 베타 사용자가 앱에서 보내는 오류·불편·제안·긍정의 글. 보낸 화면과 앱 버전을 함께 저장한다. 시트에는 운영자가 승인한 비식별 요약(`approved_summary`)과 의견 ID만 보낸다.
 _English_: `Feedback` (분류 `FeedbackCategory`: `BUG` / `INCONVENIENCE` / `SUGGESTION` / `PRAISE`)
 _Avoid_: 문의, 리뷰, 신고
+
+**삭제한 의견의 중복 방지 기록**은 같은 계정이 같은 키로 다시 보낸 글을 저장하지 않고 처음 접수한 ID만 돌려주기 위해 남긴다.
+_English_: `erased_feedback_key`의 계정별 멱등키 해시 `key_hash`, 처음 접수한 의견 ID `feedback_id`
 
 **의견 알림**: 운영자가 P0로 판정한 의견은 긴급 건수로 알리고 전날 접수한 의견은 일일 건수로 보고한다.
 _English_: 긴급 알림 상태 `feedback.p0_alert`, 일일 보고 기록 `feedback_daily_report` (접수일 `day_kst`)

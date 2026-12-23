@@ -21,6 +21,7 @@ import com.naneozim.reference.application.CatalogMatch;
 import com.naneozim.trip.domain.Route;
 import com.naneozim.trip.domain.TripRepository;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -283,15 +284,21 @@ public class CarriageCheck {
             after.catalogItemId(), set, new Load(0, 0, after.conditions(), Map.of())));
   }
 
-  /** 내 짐 하나의 최신 사유 코드(openapi SavedItemResponse.findings). 내가 챙기는 짐이 아니거나 항공편 없음이면 빈 값. */
+  /** 내 짐의 최신 사유 코드(openapi SavedItemResponse.findings). 내가 챙기는 짐이 아니면 담지 않고, 항공편 없음이면 비어 있다. */
   @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-  public Optional<List<String>> findings(long tripId, long userId, long itemId) {
+  public Map<Long, List<String>> findings(long tripId, long userId, Collection<Long> itemIds) {
     List<OwnItem> mine = myItems.list(tripId, userId);
-    Optional<OwnItem> own = mine.stream().filter(o -> o.item().getId() == itemId).findFirst();
-    if (own.isEmpty() || noFlight(membership.requireMemberId(tripId, userId))) {
-      return Optional.empty();
+    List<OwnItem> asked = mine.stream().filter(o -> itemIds.contains(o.item().getId())).toList();
+    if (asked.isEmpty() || noFlight(membership.requireMemberId(tripId, userId))) {
+      return Map.of();
     }
-    return Optional.of(findings(judge(tripId, mine).get(itemId), own.get().values().location()));
+    Map<Long, Map<ItemLocation, Verdict>> verdicts = judge(tripId, mine);
+    Map<Long, List<String>> result = new HashMap<>();
+    for (OwnItem own : asked) {
+      long id = own.item().getId();
+      result.put(id, findings(verdicts.get(id), own.values().location()));
+    }
+    return result;
   }
 
   /** 정한 위치의 사유. 위치 미정이면 어느 위치를 골라도 남는 사유만. */

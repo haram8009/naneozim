@@ -27,6 +27,9 @@ describe('verdictText', () => {
     expect(at('QUANTITY_EXCEEDED', { totalQuantity: 3, maxQuantity: 2 })).toBe(
       '수량을 1개 줄여 주세요',
     )
+    expect(at('QUANTITY_EXCEEDED', { totalMl: 2500, maxMl: 2000 })).toBe(
+      '용량 합계를 500 mL 줄여 주세요',
+    )
   })
 
   it('정보가 없어서 모르는 것만 추가 정보 필요, 나머지는 확인 필요라고 쓴다', () => {
@@ -51,6 +54,13 @@ describe('carriageReasonRows', () => {
         note: null,
       },
     ])
+  })
+
+  it('용량 합계를 넘으면 개수 대신 용량으로 알린다', () => {
+    const reasons = [reason('QUANTITY_EXCEEDED', { totalMl: 2500, maxMl: 2000 })]
+    expect(carriageReasonRows(verdict({ reasons }))[0]!.text).toBe(
+      '내 짐을 합치면 2,500 mL로, 허용 용량은 2,000 mL예요.',
+    )
   })
 
   it('조건부 허용처럼 사유가 없으면 규칙 문구만, 문구도 없으면 아무것도 보이지 않는다', () => {

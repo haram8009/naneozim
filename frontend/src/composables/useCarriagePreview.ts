@@ -6,6 +6,7 @@ import { carriageNotice, LOCATIONS, verdictText } from '@/utils/carriage'
 import { blocked } from '@/utils/carriageFix'
 import { gramsFromInput, gInput } from '@/utils/format'
 import type { ItemFormValue } from '@/utils/itemForm'
+import { useItemConditions } from './useItemConditions'
 import { useTripErrorHandler } from './useTripErrorHandler'
 
 export type CarriagePreview = components['schemas']['CarriagePreviewResponse']
@@ -111,8 +112,6 @@ export function useCarriagePreview(
  * 이름 확인(N03, log 12/22): 사전에 없는 이름이고 항공편이 있으면 `nameCheck`가 'unmatched'다.
  * 후보를 고르면(`choose`) 이름을 바꾸지 않는 한 고른 품목 이름으로 미리 보고 'chosen'이 된다.
  * 고른 품목은 `catalogItemId`로 저장 요청에 보낸다. 이름을 그 품목의 표준명으로 바꿔도 남고, 다른 이름으로 고치면 잊는다(log 12/22 N05).
- * `catalogOff`는 서버가 이름 확인 찾기를 꺼 두었는지(OFF)다. 이름 확인 표시는 이름을 고치면 다시 그려지므로
- * 여행방 단위로 여기에 기억하고, 다른 방으로 가면 잊는다(openapi `CatalogSuggestionStatus` 'OFF … 버튼을 숨긴다').
  */
 export function useItemFormCarriage(
   tripId: Ref<string>,
@@ -132,10 +131,15 @@ export function useItemFormCarriage(
   const chosen = ref<(CatalogCandidate & { unitWeightG?: number }) | null>(null)
   /** 이름 확인에서 고른 품목. 이름을 표준명으로 바꿔도 남아 저장 요청에 보낸다(log 12/22 N05). */
   const picked = ref<CatalogCandidate | null>(null)
-  const catalogOff = ref(false)
-  watch(tripId, () => (catalogOff.value = false))
   const { preview, fresh } = useCarriagePreview(tripId, () => ({
     name: chosen.value?.name ?? form.value.name,
+    quantity: form.value.quantity,
+    excludeItemId: excludeItemId?.(),
+  }))
+  /** 추가 조건(S25). 반입 판정은 미리보기 대신 이것의 `carriage`를 쓴다. */
+  const conditions = useItemConditions(tripId, preview, fresh, () => ({
+    name: form.value.name,
+    catalogItemId: chosen.value?.catalogItemId ?? picked.value?.catalogItemId,
     quantity: form.value.quantity,
     excludeItemId: excludeItemId?.(),
   }))
@@ -238,6 +242,7 @@ export function useItemFormCarriage(
       const before = chosen.value
       chosen.value = candidate
       if (candidate?.catalogItemId === before?.catalogItemId) return
+      conditions.forget()
       previewStale = true
       fill()
     }
@@ -274,14 +279,14 @@ export function useItemFormCarriage(
   /** 판정한 품목 이름과 고른 위치의 판정. 반입 규정 상세가 쓴다. 위치를 고르지 않았거나 항공편 없음이면 null. */
   const checked = computed(() => {
     const { location } = form.value
-    const carriage = preview.value?.carriage
+    const carriage = conditions.carriage.value
     if (!location || !carriage) return null
     return { name: checkedName.value, location, verdict: carriage[location] }
   })
   /** 지금 입력으로 받은 세 위치의 판정. 저장할 때 여는 시트가 쓴다. 다시 받는 중이거나 항공편 없음이면 null. */
   const judged = computed(() => {
-    const carriage = preview.value?.carriage
-    return fresh.value && carriage ? { name: checkedName.value, carriage } : null
+    const carriage = conditions.carriage.value
+    return conditions.fresh.value && carriage ? { name: checkedName.value, carriage } : null
   })
   /** 고른 위치의 반입 안내. 위치를 고르지 않았거나 항공편 없음이면 null. */
   const notice = computed(() => {
@@ -301,7 +306,7 @@ export function useItemFormCarriage(
   })
   /** 지금 판정에서 넣을 수 없는 위치. 수량만 넘친 위치는 줄이면 되므로 뺀다(저장할 때 여는 시트와 같은 기준). */
   const blockedLocations = computed(() => {
-    const carriage = preview.value?.carriage
+    const carriage = conditions.carriage.value
     return carriage ? LOCATIONS.filter((location) => blocked(carriage[location])) : []
   })
   /**
@@ -309,7 +314,7 @@ export function useItemFormCarriage(
    * 품목도 뺀다. 미확인과 금지를 반입 허용으로 보이지 않게 한다(정책 3-B). 항공편이 없으면 검사하지 않아 false다.
    */
   const verified = computed(() => {
-    const carriage = preview.value?.carriage
+    const carriage = conditions.carriage.value
     if (!carriage) return false
     const results = [carriage.CABIN, carriage.CHECKED, carriage.ON_BODY].map(({ result }) => result)
     return (
@@ -318,6 +323,7 @@ export function useItemFormCarriage(
     )
   })
   return {
+    conditions,
     blockedLocations,
     verified,
     matched,
@@ -332,6 +338,5 @@ export function useItemFormCarriage(
     choose,
     restore,
     catalogItemId,
-    catalogOff,
   }
 }

@@ -19,6 +19,7 @@ export function useCarriageFix({
   judged,
   myItems,
   saved = () => null,
+  ask,
   save,
   opener,
 }: {
@@ -26,6 +27,8 @@ export function useCarriageFix({
   judged: Readonly<Ref<{ name: string; carriage: Schemas['CarriageByLocation'] } | null>>
   myItems: Readonly<Ref<MyItems | null>>
   saved?: () => Schemas['ItemResponse'] | null
+  /** 먼저 물을 추가 조건이 있으면 그 시트를 열고 true를 준다(S25). 확인하면 `submit`부터 다시 한다. */
+  ask: () => boolean | Promise<boolean>
   save: () => Promise<unknown>
   opener: Readonly<Ref<{ focus: () => void } | null>>
 }) {
@@ -50,6 +53,8 @@ export function useCarriageFix({
     void nextTick(() => opener.value?.focus())
   }
   async function submit() {
+    const asked = ask()
+    if (typeof asked === 'boolean' ? asked : await asked) return
     fix.value = find()
     if (!fix.value) await save()
   }
@@ -60,6 +65,10 @@ export function useCarriageFix({
   }
   async function moveTo(location: Location) {
     form.value.location = location
+    if (await ask()) {
+      fix.value = null
+      return
+    }
     const next = find()
     if (next?.kind === 'quantity') fix.value = next
     else await saveAndClose()
