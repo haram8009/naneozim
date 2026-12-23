@@ -62,6 +62,26 @@ describe('TransferList', () => {
     expect(labels(wrapper)).toEqual(['민지님이하람님에게33,333원', '준호님이하람님에게33,333원'])
   })
 
+  it("NT114 탈퇴한 멤버는 '나감'과 '님' 없이 번호 이름으로 읽힌다", () => {
+    const wrapper = mount(TransferList, {
+      props: {
+        transfers: [
+          { fromMemberId: 2, toMemberId: 1, amountWon: 201000 },
+          { fromMemberId: 3, toMemberId: 2, amountWon: 1000 },
+        ],
+        members: [
+          { memberId: 1, name: '시온', left: false, withdrawn: false },
+          { memberId: 2, name: '탈퇴한 멤버 1', left: true, withdrawn: true },
+          { memberId: 3, name: '탈퇴한 멤버 2', left: true, withdrawn: true },
+        ],
+      },
+    })
+    expect(labels(wrapper)).toEqual([
+      '탈퇴한멤버1이시온님에게201,000원',
+      '탈퇴한멤버2가탈퇴한멤버1에게1,000원',
+    ])
+  })
+
   it('NT47 송금이 없으면 목록을 그리지 않고 송금 버튼이나 계좌 입력란도 없다', () => {
     const wrapper = mount(TransferList, { props: { transfers: [], members } })
     expect(wrapper.text()).toBe('')

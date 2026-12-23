@@ -95,6 +95,19 @@ describe('MemberChips', () => {
     expect(wrapper.emitted('update:modelValue')).toBeUndefined()
   })
 
+  it("탈퇴한 멤버는 고른 지출에만 '나감' 없이 보인다", () => {
+    const withWithdrawn = [
+      ...members,
+      { memberId: 4, name: '탈퇴한 멤버', left: true, withdrawn: true },
+    ]
+    const names = (modelValue: number[]) =>
+      mount(MemberChips, { props: { legend: '나눌 사람', members: withWithdrawn, modelValue } })
+        .findAll('label')
+        .map((label) => label.text())
+    expect(names([1, 4])).toEqual(['시온', '하람', '민지', '탈퇴한 멤버'])
+    expect(names([1])).toEqual(['시온', '하람', '민지'])
+  })
+
   it('읽기 전용 나눌 사람은 눌러도 바꾸지 않고 blocked를 알린다', async () => {
     const wrapper = mount(MemberChips, {
       attachTo: document.body,

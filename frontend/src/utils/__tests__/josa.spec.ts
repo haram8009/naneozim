@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { withCopula, withDirection, withObjectParticle, withReason } from '../josa'
+import {
+  withCopula,
+  withDirection,
+  withObjectParticle,
+  withReason,
+  withSubjectParticle,
+} from '../josa'
 
 describe('withObjectParticle', () => {
   it('받침이 있으면 을, 없으면 를을 붙인다', () => {
@@ -16,6 +22,15 @@ describe('withObjectParticle', () => {
     expect(withObjectParticle('USB-C 케이블')).toBe('USB-C 케이블을')
     expect(withObjectParticle('충전기 USB')).toBe('충전기 USB를')
     expect(withObjectParticle('HDMI 케이블 1m')).toBe('HDMI 케이블 1m을')
+  })
+})
+
+describe('withSubjectParticle', () => {
+  it('받침이 있으면 이, 없으면 가를 붙이고 번호는 읽는 소리로 고른다', () => {
+    expect(withSubjectParticle('하람 님')).toBe('하람 님이')
+    expect(withSubjectParticle('탈퇴한 멤버')).toBe('탈퇴한 멤버가')
+    expect(withSubjectParticle('탈퇴한 멤버 1')).toBe('탈퇴한 멤버 1이')
+    expect(withSubjectParticle('탈퇴한 멤버 2')).toBe('탈퇴한 멤버 2가')
   })
 })
 

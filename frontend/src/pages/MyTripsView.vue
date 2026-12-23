@@ -1,21 +1,26 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, useTemplateRef } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
+import user from '@/assets/icons/user.svg'
+import AppIcon from '@/components/atoms/app-icon/AppIcon.vue'
 import { buttonVariants } from '@/components/atoms/button'
 import PageHeader from '@/components/molecules/page-header/PageHeader.vue'
 import TripHero from '@/components/organisms/trip-hero/TripHero.vue'
 import { useMyTrips, type MyTrip } from '@/composables/useMyTrips'
+import { useReturnFocus } from '@/composables/useReturnFocus'
 import { todayInSeoul } from '@/utils/calendar'
 
 /**
  * 내 여행(Figma 1394:7190, #417). 메뉴의 '내 여행'으로 연다. 방을 나가거나 내보내지면
- * `/trips`로 오고, 이때는 돌아갈 방이 없어 뒤로를 두지 않는다(#430). 카드를 누르면 그 여행방으로 간다.
+ * `/trips`로 오고, 이때는 돌아갈 방이 없어 뒤로 대신 머리글에 '내 계정'을 둔다(#430,
+ * 1441:8723). 카드를 누르면 그 여행방으로 간다.
  * 종료일 다음 날부터 지난 여행이다. 서버는 출발일이 빠른 순으로 주므로 지난 여행만 뒤집어 최근 것부터 보인다.
  * 배지는 홈과 달리 진행 중이면 'n일차', 지났으면 '종료'다.
  */
 const route = useRoute()
 const { trips } = useMyTrips()
 const tripId = computed(() => route.params.tripId)
+useReturnFocus(useTemplateRef<{ $el: HTMLElement }>('account'), { name: 'account' })
 
 const sections = computed(() => {
   const today = todayInSeoul()
@@ -47,9 +52,17 @@ const sections = computed(() => {
     />
     <header
       v-else
-      class="sticky top-0 z-10 flex h-14 shrink-0 items-center justify-center bg-paper"
+      class="sticky top-0 z-10 flex h-14 shrink-0 items-center justify-between gap-3 bg-paper px-5"
     >
-      <h1 class="text-16 font-bold text-ink">내 여행</h1>
+      <h1 class="text-20 font-bold text-ink">내 여행</h1>
+      <RouterLink
+        ref="account"
+        :to="{ name: 'account' }"
+        class="-mr-2 flex min-h-11 items-center gap-1.5 px-2 text-16 font-medium text-ink"
+      >
+        <AppIcon :src="user" class="size-5" />
+        내 계정
+      </RouterLink>
     </header>
     <main class="flex-1 pb-3">
       <template v-if="trips">

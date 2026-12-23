@@ -445,6 +445,7 @@ export function mockCarriagePreview(name: string) {
 
 export const handlers = [
   http.get('*/api/me', () => HttpResponse.json(mockMe)),
+  http.delete('*/api/me', () => new HttpResponse(null, { status: 204 })),
   http.get('*/api/me/trips', () => HttpResponse.json(mockMyTrips)),
   http.post('*/api/auth/logout', () => new HttpResponse(null, { status: 204 })),
   // 이름 입력: 이미 참여한 사람은 홈 예시의 앞 세 명.

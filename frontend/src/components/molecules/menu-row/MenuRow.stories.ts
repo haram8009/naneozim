@@ -81,3 +81,13 @@ export const SheetRow: Story = {
     template: '<MenuRow v-bind="args">이름 고치기</MenuRow>',
   }),
 }
+
+/** 누를 수 있지만 덜 쓰는 줄(내 계정 1393:7169의 회원 탈퇴) */
+export const Quiet: Story = {
+  args: { button: true, quiet: true },
+  render: (args) => ({
+    components: { MenuRow },
+    setup: () => ({ args }),
+    template: '<MenuRow v-bind="args">회원 탈퇴</MenuRow>',
+  }),
+}

@@ -28,6 +28,21 @@ export const 지출있음산사람나감: Story = {
   },
 }
 
+/** 산 사람이 탈퇴한 경우(1447:9289): '님'과 '나감'을 붙이지 않는다 */
+export const 지출있음산사람탈퇴: Story = {
+  args: {
+    modelValue: true,
+    purchaseExpense: {
+      expenseId: 9,
+      payerName: '탈퇴한 멤버',
+      payerLeft: true,
+      payerWithdrawn: true,
+      amountWon: 30000,
+      canDelete: true,
+    },
+  },
+}
+
 /** 공용 짐 수정 · 지출 없음(1122:7344), 공용 짐 추가(1114:14377) */
 export const 새로사야해요: Story = { args: { modelValue: true } }
 
