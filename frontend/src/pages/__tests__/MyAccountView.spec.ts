@@ -59,13 +59,27 @@ describe('내 계정', () => {
     await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('withdraw'))
   })
 
+  it.each([
+    [PATH, 'my-ai-settings'],
+    ['/account', 'ai-settings'],
+  ])("%s의 'AI 전송 설정'으로 설정을 열고, 돌아오면 그 줄에 포커스를 둔다", async (path, name) => {
+    const w = await open(path)
+    const row = () => w.findAll('a').find((a) => a.text() === 'AI 전송 설정')!
+    await row().trigger('click')
+    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe(name))
+    router.back()
+    await vi.waitFor(() => expect(router.currentRoute.value.path).toBe(path))
+    await flushPromises()
+    expect(document.activeElement?.textContent).toContain('AI 전송 설정')
+  })
+
   it('방 밖에서 연 내 계정의 뒤로는 내 여행으로 간다', async () => {
     const w = await open('/account')
     await w.get('[aria-label="뒤로"]').trigger('click')
     await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('trips'))
   })
 
-  it('개인정보 처리방침, 로그아웃, 회원 탈퇴가 보인다', async () => {
+  it('AI 전송 설정, 개인정보 처리방침, 로그아웃, 회원 탈퇴가 보인다', async () => {
     const w = await open()
     expect(w.get('h1').text()).toBe('내 계정')
     expect(
@@ -73,7 +87,7 @@ describe('내 계정', () => {
         .get('main')
         .findAll('a, button')
         .map((row) => row.text()),
-    ).toEqual(['개인정보 처리방침', '로그아웃', '회원 탈퇴'])
+    ).toEqual(['AI 전송 설정', '개인정보 처리방침', '로그아웃', '회원 탈퇴'])
   })
 
   it.each([

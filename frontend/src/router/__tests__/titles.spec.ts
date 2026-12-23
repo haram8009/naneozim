@@ -16,6 +16,8 @@ describe('탭 제목', () => {
     ['/invites/abc', '여행방 초대 · 나눠, 짐!'],
     ['/invites/abc/name', '이름 입력 · 나눠, 짐!'],
     ['/privacy', '개인정보 처리방침 · 나눠, 짐!'],
+    ['/account/ai', 'AI 전송 설정 · 나눠, 짐!'],
+    ['/trips/tokyoTrip_42/menu/account/ai', 'AI 전송 설정 · 나눠, 짐!'],
     ['/feedback', '의견 보내기 · 나눠, 짐!'],
   ])('%s로 가면 탭 제목이 "%s"이다', async (path, title) => {
     const router = createAppRouter(createMemoryHistory())
