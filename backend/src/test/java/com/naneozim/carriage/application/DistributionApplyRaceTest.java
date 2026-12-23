@@ -122,7 +122,7 @@ class DistributionApplyRaceTest {
 
   record Race(MockHttpServletResponse distribution, MockHttpServletResponse other) {}
 
-  // 같은 행에 두 요청을 순서대로 세워 먼저 도착한 요청이 잠금을 얻도록 한다.
+  // 같은 잠금 앞에 두 요청을 순서대로 세운다.
   Race race(boolean applyFirst, String lock, Callable<MockHttpServletResponse> other)
       throws Exception {
     var pool = Executors.newFixedThreadPool(2);
@@ -132,9 +132,9 @@ class DistributionApplyRaceTest {
         LockWaits.run(blocker, lock);
         Callable<MockHttpServletResponse> distribution = this::apply;
         var a = pool.submit(applyFirst ? distribution : other);
-        awaitLock(a, 1);
+        LockWaits.await(jdbc, 1);
         var b = pool.submit(applyFirst ? other : distribution);
-        awaitLock(b, 2);
+        LockWaits.await(jdbc, 2);
         blocker.rollback();
         var one = a.get(20, TimeUnit.SECONDS);
         var two = b.get(20, TimeUnit.SECONDS);
@@ -144,17 +144,6 @@ class DistributionApplyRaceTest {
       }
     } finally {
       pool.shutdownNow();
-    }
-  }
-
-  void awaitLock(Future<MockHttpServletResponse> request, int count) throws Exception {
-    try {
-      LockWaits.await(jdbc, count);
-    } catch (AssertionError timeout) {
-      if (!request.isDone()) throw timeout;
-      var response = request.get();
-      throw new AssertionError(
-          "잠금 대기 전 종료: " + response.getStatus() + " " + response.getContentAsString(), timeout);
     }
   }
 
@@ -224,21 +213,26 @@ class DistributionApplyRaceTest {
     assertThat(receipts()).isZero();
   }
 
-  @Test
-  void 수동_담당을_먼저_정하면_나머지_짐도_자동_배정하지_않는다() throws Exception {
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void 수동_담당_변경과_적용은_먼저_저장한_쪽만_반영된다(boolean applyFirst) throws Exception {
     preview();
-    var result =
-        race(
-            false,
-            memberLock(),
-            () ->
-                send(
-                    post(path + "/items/" + first + "/assignee")
-                        .content("{\"version\":0,\"assigneeMemberId\":" + member + "}")));
-    expect(result.other(), 200);
-    conflict(result.distribution());
+    String url = path + "/items/" + first + "/assignee";
+    String body = "{\"version\":0,\"assigneeMemberId\":" + (applyFirst ? "null" : member) + "}";
+    var result = race(applyFirst, memberLock(), () -> send(post(url).content(body)));
+    if (applyFirst) {
+      expect(result.distribution(), 200);
+      expect(result.other(), 409);
+      var latest = JsonPath.parse(result.other().getContentAsString());
+      assertThat(latest.read("$.latest.assigneeMemberId", Long.class)).isEqualTo(member);
+      assertThat(latest.read("$.latest.version", Integer.class)).isOne();
+      assigned(second, false);
+    } else {
+      expect(result.other(), 200);
+      conflict(result.distribution());
+      untouched(second);
+    }
     assigned(first, false);
-    untouched(second);
   }
 
   @ParameterizedTest
@@ -271,8 +265,7 @@ class DistributionApplyRaceTest {
   void 새_공용_짐이_먼저_저장되면_재계산하고_나중이면_새_짐만_미정이다(boolean applyFirst) throws Exception {
     preview();
     String body = "{\"category\":\"SHARED\",\"name\":\"새 공용 짐\",\"weightG\":100}";
-    var result =
-        race(applyFirst, memberLock(), () -> send(post(path + "/items").content(body)));
+    var result = race(applyFirst, memberLock(), () -> send(post(path + "/items").content(body)));
     expect(result.other(), 201);
     assertThat(
             jdbc.queryForObject(
@@ -317,8 +310,9 @@ class DistributionApplyRaceTest {
     }
   }
 
-  @Test
-  void 적용이_잠금을_기다리는_동안_반입_검토가_취소되면_두_행_모두_미정이다() throws Exception {
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void 반입_검토_취소_전에_커밋한_배정만_남는다(boolean applyFirst) throws Exception {
     long catalog =
         jdbc.queryForObject(
             "insert into catalog_item(name,default_weight_g) values (?,100) returning id",
@@ -332,28 +326,25 @@ class DistributionApplyRaceTest {
         catalog);
     jdbc.update("update item set catalog_item_id=? where id=?", catalog, second);
     preview();
-    var pool = Executors.newSingleThreadExecutor();
-    try (Connection blocker = dataSource.getConnection()) {
-      blocker.setAutoCommit(false);
-      try {
-        LockWaits.run(blocker, tripLock());
-        var applying = pool.submit(this::apply);
-        awaitLock(applying, 1);
-        LockWaits.run(
-            blocker,
-            "update carriage_review set status='UNREVIEWED', rule_version=rule_version+1"
-                + " where catalog_item_id="
-                + catalog);
-        blocker.commit();
-        conflict(applying.get(20, TimeUnit.SECONDS));
-      } finally {
-        blocker.rollback();
-      }
-    } finally {
-      pool.shutdownNow();
+    String cancel =
+        "update carriage_review set status='UNREVIEWED', rule_version=rule_version+1 where catalog_item_id=?";
+    var result =
+        race(
+            applyFirst,
+            "lock table carriage_review in exclusive mode",
+            () -> {
+              assertThat(jdbc.update(cancel, catalog)).isOne();
+              return null;
+            });
+    if (applyFirst) {
+      expect(result.distribution(), 200);
+      assigned(first, false);
+      assigned(second, false);
+    } else {
+      conflict(result.distribution());
+      untouched(first);
+      untouched(second);
     }
-    untouched(first);
-    untouched(second);
   }
 
   @Test
