@@ -1,4 +1,5 @@
 import { setup, type Preview } from '@storybook/vue3-vite'
+import { createPinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import '@fontsource-variable/noto-sans-kr/index.css'
 import '../src/assets/main.css'
@@ -23,6 +24,7 @@ const router = createRouter({
 })
 
 setup((app) => {
+  app.use(createPinia())
   app.use(router)
 })
 
