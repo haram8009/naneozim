@@ -165,7 +165,6 @@ const otherSheet = computed(
     !!status.value ||
     assigning.value !== null ||
     packingOpen.value ||
-    menuOpen.value ||
     install.open.value,
 )
 const showReview = computed(
