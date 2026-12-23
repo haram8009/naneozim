@@ -19,26 +19,55 @@ export interface ItemIssue {
 const LOCATIONS = ['CABIN', 'CHECKED', 'ON_BODY'] as const
 const FIX_ORDER = ['CABIN', 'ON_BODY'] as const
 
+/** 옮긴 뒤 무게를 셈할 가방 합계와 허용량 */
+type Bags = Pick<Schemas['MyItemsResponse'], 'bag' | 'baggage'>
+
+/**
+ * 바로 옮겨도 되는 위치인지(log 12/23 "'기내로' 버튼의 조건"). 허용이나 조건부 허용이어야 하고,
+ * 기내는 옮긴 뒤 무게가 허용량 안이어야 한다. 무게나 허용량을 모르면 안 된다고 본다.
+ */
+function canMoveTo(
+  location: (typeof FIX_ORDER)[number],
+  { item, carriage }: Schemas['MyItem'],
+  { bag, baggage }: Bags,
+) {
+  const result = carriage?.[location].result
+  if (result !== 'ALLOWED' && result !== 'LIMITED') return false
+  if (location === 'ON_BODY') return true
+  const limitG = baggage?.cabinAllowanceG ?? null
+  if (item.weightG === null || limitG === null) return false
+  return bag.cabinTotalG + item.weightG * item.quantity <= limitG
+}
+
 /**
  * 짐 하나의 문제(log 12/13 '내 짐 줄의 문제 문구', '위치를 고르지 않은 위험 품목').
  * 확정을 막는 것을 먼저 보이고, 그다음 지금 위치의 반입 판정을 본다.
  * 막는 것은 서버가 준 `confirmBlockers`를 따른다(항공편 없음이면 위치를 고르지 않아도 막지 않는다).
+ * 금지 문구는 첫 번째 사유를 따른다(log 12/23 '내 짐 줄의 금지 문구').
  */
-export function itemIssue(entry: Schemas['MyItem'], blockers: ConfirmIssue[]): ItemIssue | null {
+export function itemIssue(
+  entry: Schemas['MyItem'],
+  blockers: ConfirmIssue[],
+  bags: Bags,
+): ItemIssue | null {
   const { item, carriage } = entry
   const blocked = (type: ConfirmIssue['type']) =>
     blockers.some((issue) => issue.type === type && issue.itemId === item.id)
   if (blocked('LOCATION_REQUIRED')) return { text: '어디에 넣을지 골라 주세요', tone: 'danger' }
   if (blocked('WEIGHT_MISSING')) return { text: '무게를 넣어 주세요', tone: 'danger' }
   if (!carriage || !item.location) return null
-  switch (carriage[item.location].result) {
+  const { result, reasons } = carriage[item.location]
+  switch (result) {
     case 'FORBIDDEN': {
-      if (LOCATIONS.every((location) => carriage[location].result === 'FORBIDDEN')) {
-        return { text: '비행기에 실을 수 없어요', tone: 'danger' }
+      const [reason] = reasons
+      if (reason?.code === 'PROHIBITED') return { text: '비행기에 실을 수 없어요', tone: 'danger' }
+      if (reason?.code === 'QUANTITY_EXCEEDED') {
+        const over = (reason.totalQuantity ?? 0) - (reason.maxQuantity ?? 0)
+        return { text: `수량을 ${over}개 줄여 주세요`, tone: 'danger' }
       }
       const text = `${LOCATION_LABELS[item.location]}에 넣을 수 없어요`
-      // 바로 고칠 곳은 기내 → 몸에 지님 차례로 금지가 아닌 첫 위치(log 12/13). 없으면 버튼 없이.
-      const fixTo = FIX_ORDER.find((location) => carriage[location].result !== 'FORBIDDEN')
+      // 바로 고칠 곳은 기내 → 몸에 지님 차례로 옮겨도 되는 첫 위치. 없으면 버튼 없이.
+      const fixTo = FIX_ORDER.find((location) => canMoveTo(location, entry, bags))
       return fixTo ? { text, tone: 'danger', fixTo } : { text, tone: 'danger' }
     }
     case 'LIMITED':
@@ -130,7 +159,7 @@ export function confirmWarningRows(response: Schemas['MyItemsResponse']): Confir
     const entry = response.items.find(({ item }) => item.id === warning.itemId)
     if (!entry) return []
     // 줄 문구('위탁에 넣을 수 없어요')를 쓰되, 줄에서 판정이 안 나와도 서버가 준 경고는 빼지 않는다.
-    const reason = itemIssue(entry, [])?.text ?? WARNING_REASONS[warning.type]
+    const reason = itemIssue(entry, [], response)?.text ?? WARNING_REASONS[warning.type]
     if (!reason) return []
     return [{ key: `item-${entry.item.id}`, name: entry.item.name, reason }]
   })
