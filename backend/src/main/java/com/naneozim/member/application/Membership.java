@@ -71,6 +71,11 @@ public class Membership {
     return members.lockForPacking(tripId, ids).contains(writer);
   }
 
+  /** 나가지 않은 모든 멤버의 행을 ID 순서로 쓰기 잠금한다. 확정을 풀 수 있을 때 trip 행을 잠근 뒤 부른다. 잠근 멤버를 돌려준다. */
+  public List<Long> lockAllForPacking(long tripId) {
+    return members.lockAllForPacking(tripId);
+  }
+
   public boolean isActiveMember(long memberId, long tripId) {
     return members.existsByIdAndTripIdAndLeftAtIsNull(memberId, tripId);
   }

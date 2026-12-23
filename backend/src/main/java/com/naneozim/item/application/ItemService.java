@@ -143,7 +143,7 @@ public class ItemService {
           }
           case REQUIRED -> createRequired(tripId, me, name, catalogId, values);
         };
-    defaults.assigned(tripId, in.assigneeMemberId());
+    defaults.recheck(tripId, in.assigneeMemberId());
     item.knowCatalogItemName(match.map(CatalogMatch::name).orElse(null));
     if (in.catalogItemId() != null) {
       choices.countAfterCommit("create");

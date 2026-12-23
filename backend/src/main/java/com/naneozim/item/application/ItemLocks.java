@@ -5,7 +5,9 @@ import com.naneozim.common.error.ErrorCode;
 import com.naneozim.item.domain.ItemCategory;
 import com.naneozim.member.application.Membership;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.stream.Stream;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
@@ -29,14 +31,30 @@ class ItemLocks {
    * <p>개인·필수 짐은 반대로 짐 행을 먼저 잠그고 부른 사람은 부르는 쪽이 이어서 잠근다(회원 탈퇴의 순서, #470). 분류는 바뀌지 않으므로 잠그기 전에 읽는다.
    */
   void lock(long tripId, long itemId, long me, Long assignee) {
-    Optional<String> category =
-        jdbc.sql("select category from item where id = :id and trip_id = :tripId")
+    lock(tripId, itemId, me, assignee, false);
+  }
+
+  /**
+   * 값을 고칠 때의 {@link #lock}. 공용 짐이면 확정을 다시 검사할 지금 담당자도 함께 잠근다(#659). 잠그기 전에 읽은 담당자가 그 사이 바뀌면
+   * version도 올라 409가 되므로 다시 읽지 않는다.
+   */
+  void lockToChange(long tripId, long itemId, long me, Long assignee) {
+    lock(tripId, itemId, me, assignee, true);
+  }
+
+  private void lock(long tripId, long itemId, long me, Long assignee, boolean withCurrent) {
+    Optional<Target> target =
+        jdbc.sql(
+                "select category, assignee_member_id from item where id = :id and trip_id = :tripId")
             .param("id", itemId)
             .param("tripId", tripId)
-            .query(String.class)
+            .query(
+                (rs, i) ->
+                    new Target(rs.getString(1), withCurrent ? rs.getObject(2, Long.class) : null))
             .optional();
-    if (category.filter(ItemCategory.SHARED.name()::equals).isPresent()) {
-      List<Long> others = assignee == null ? List.of() : List.of(assignee);
+    if (target.filter(t -> ItemCategory.SHARED.name().equals(t.category())).isPresent()) {
+      List<Long> others =
+          Stream.of(assignee, target.get().assignee()).filter(Objects::nonNull).toList();
       if (!membership.lockForPacking(tripId, me, others)) {
         throw ApiException.of(ErrorCode.TRIP_NOT_FOUND);
       }
@@ -48,4 +66,6 @@ class ItemLocks {
         .query(Long.class)
         .optional();
   }
+
+  private record Target(String category, Long assignee) {}
 }

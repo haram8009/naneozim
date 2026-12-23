@@ -12,10 +12,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import com.naneozim.support.Concurrent;
 import com.naneozim.support.IntegrationTest;
 import com.naneozim.support.Sessions;
 import com.naneozim.support.TripFixtures;
 import jakarta.servlet.http.Cookie;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.Callable;
 import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -132,6 +136,130 @@ class ConfirmationReleaseApiTest {
   }
 
   @Test
+  @DisplayName("NT24 남이 고친 공용 짐이 새로 막거나 경고하면 담당자의 확정이 풀리고, 영향이 없으면 유지된다 (#659)")
+  void 남이_고친_공용_짐의_영향에_따라_담당자를_재확인한다() throws Exception {
+    long battery =
+        create(
+            haram,
+            "{\"category\":\"SHARED\",\"name\":\"보조배터리\",\"assigneeMemberId\":%d}"
+                .formatted(haramId));
+    patchItem(
+        haram, battery, "\"location\":\"CABIN\",\"weightG\":200,\"conditions\":{\"batteryWh\":37}");
+    long book =
+        create(
+            haram,
+            "{\"category\":\"SHARED\",\"name\":\"책\",\"weightG\":2000,\"location\":\"CHECKED\",\"assigneeMemberId\":%d}"
+                .formatted(haramId));
+
+    for (String harmless :
+        new String[] {"\"quantity\":2", "\"weightG\":2100", "\"needsPurchase\":true"}) {
+      confirm(haram);
+      patchItem(minji, book, harmless);
+      assertThat(confirmed(haramId)).as(harmless).isTrue();
+    }
+
+    // 위탁에 넣을 수 없는 위치, 모르는 용량, 한도를 넘는 수량, 허용량을 넘는 무게
+    String[][] harms = {
+      {"\"location\":\"CHECKED\"", "\"location\":\"CABIN\""},
+      {"\"conditions\":{}", "\"conditions\":{\"batteryWh\":37}"},
+      {"\"quantity\":30", "\"quantity\":1"},
+      {"\"weightG\":8000", "\"weightG\":200"}
+    };
+    for (String[] harm : harms) {
+      confirm(haram);
+      patchItem(minji, battery, harm[0]);
+      assertThat(confirmed(haramId)).as(harm[0]).isFalse();
+      patchItem(minji, battery, harm[1]);
+    }
+
+    confirm(haram);
+    patchItem(minji, book, "\"name\":\"검토할짐\"");
+    assertThat(confirmed(haramId)).as("이름").isFalse();
+  }
+
+  @Test
+  @DisplayName("NT25 필수 짐 이름이 새로 막는 물건이 되면 확정한 멤버마다 확정이 풀린다 (#659)")
+  void 필수_짐_이름의_영향에_따라_모두를_재확인한다() throws Exception {
+    TripFixtures fixtures = new TripFixtures(jdbc);
+    long kakao = KAKAO.incrementAndGet();
+    fixtures.member(trip, fixtures.user(kakao), "허용량 없음", null);
+    Cookie undecided = Sessions.login(mvc, kakao);
+    long towel =
+        create(minji, "{\"category\":\"REQUIRED\",\"name\":\"수건\",\"location\":\"CHECKED\"}");
+    baggage(minji, "{\"noFlight\":true}");
+    confirm(haram);
+    confirm(minji);
+
+    patchItem(undecided, towel, "\"name\":\"부탄가스\"");
+
+    assertThat(confirmed(haramId)).as("비행기를 타는 멤버").isFalse();
+    assertThat(confirmed(minjiId)).as("항공편 없는 멤버").isTrue();
+
+    // 이름은 두고 품목만 바꿔도 같다
+    patchItem(undecided, towel, "\"name\":\"수건\"");
+    confirm(haram);
+    long gas = jdbc.queryForObject("select id from catalog_item where name = '부탄가스'", Long.class);
+    patchItem(undecided, towel, "\"catalogItemId\":" + gas);
+    assertThat(confirmed(haramId)).as("품목").isFalse();
+  }
+
+  @Test
+  @DisplayName("NT24·NT25 확정과 남의 수정이 겹쳐도 검사하지 않은 값으로 확정이 남지 않고 교착하지 않는다 (#659)")
+  void 확정과_남의_수정이_겹쳐도_막힌_확정이_남지_않는다() throws Exception {
+    long battery =
+        create(
+            minji,
+            "{\"category\":\"SHARED\",\"name\":\"보조배터리\",\"assigneeMemberId\":%d}"
+                .formatted(haramId));
+    long towel =
+        create(minji, "{\"category\":\"REQUIRED\",\"name\":\"수건\",\"location\":\"CHECKED\"}");
+    patchItem(minji, battery, "\"weightG\":200,\"conditions\":{\"batteryWh\":37}");
+    for (int round = 0; round < 20; round++) {
+      boolean shared = round % 2 == 0;
+      patchItem(minji, battery, "\"location\":\"CABIN\"");
+      patchItem(haram, towel, "\"name\":\"수건\"");
+      confirm(haram);
+      String warning = warningVersion(haram);
+      if (round % 4 >= 2) {
+        // 아직 확정하지 않았으면 겹친 확정이 옛 값으로 검사하고 새로 확정을 쓰는 순서도 나온다
+        call(haram, delete("/trips/{t}/me/confirmation", publicId(trip)), null);
+      }
+      long target = shared ? battery : towel;
+      String change =
+          "{\"version\":%d,%s}"
+              .formatted(
+                  version(target), shared ? "\"location\":\"CHECKED\"" : "\"name\":\"부탄가스\"");
+      if (!shared) {
+        // 이름을 바꾸는 사람의 짐은 저장이 막히지 않아야 한다
+        baggage(minji, "{\"noFlight\":true}");
+      }
+      List<Callable<Integer>> requests = new ArrayList<>();
+      requests.add(
+          () -> send(minji, patch("/trips/{t}/items/{id}", publicId(trip), target), change));
+      requests.add(
+          () ->
+              send(
+                  minji,
+                  patch("/trips/{t}/items/{id}", publicId(trip), shared ? towel : battery),
+                  "{\"version\":%d,\"quantity\":1}".formatted(version(shared ? towel : battery))));
+      for (int i = 0; i < 3; i++) {
+        requests.add(
+            () ->
+                send(
+                    haram,
+                    post("/trips/{t}/me/confirmation", publicId(trip)),
+                    "{\"warningVersion\":\"%s\"}".formatted(warning)));
+      }
+
+      List<Integer> statuses = Concurrent.atOnce(requests);
+
+      assertThat(statuses.subList(0, 2)).as("%d번째 수정", round).containsOnly(200);
+      assertThat(statuses.subList(2, 5)).as("%d번째 확정", round).allMatch(s -> s == 200 || s == 409);
+      assertThat(confirmed(haramId)).as("%d번째", round).isFalse();
+    }
+  }
+
+  @Test
   @DisplayName("NT68 위탁 허용량이 15kg이면 기본 위치는 위탁, 0kg이면 기내. 필수 짐과 담당자 바뀜도 같다")
   void 위탁_허용량이_0이면_기본_위치는_기내다() throws Exception {
     baggage(haram, "{\"noFlight\":false,\"cabinAllowanceG\":7000,\"checkedAllowanceG\":0}");
@@ -167,13 +295,30 @@ class ConfirmationReleaseApiTest {
     assertThat(confirmed(haramId)).isFalse();
   }
 
-  private void confirm(Cookie session) throws Exception {
-    String body =
+  private int send(Cookie session, MockHttpServletRequestBuilder request, String json)
+      throws Exception {
+    return mvc.perform(
+            request
+                .cookie(session)
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json))
+        .andReturn()
+        .getResponse()
+        .getStatus();
+  }
+
+  private String warningVersion(Cookie session) throws Exception {
+    return JsonPath.read(
         mvc.perform(get("/trips/{t}/me/items", publicId(trip)).cookie(session))
             .andReturn()
             .getResponse()
-            .getContentAsString();
-    String version = JsonPath.read(body, "$.warningVersion");
+            .getContentAsString(),
+        "$.warningVersion");
+  }
+
+  private void confirm(Cookie session) throws Exception {
+    String version = warningVersion(session);
     mvc.perform(
             post("/trips/{t}/me/confirmation", publicId(trip))
                 .cookie(session)

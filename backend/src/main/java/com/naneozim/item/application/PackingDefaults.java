@@ -24,9 +24,10 @@ class PackingDefaults {
     this.jdbc = jdbc;
   }
 
-  void assigned(long tripId, Long memberId) {
+  /** 그 멤버(null이면 미정이라 아무도 없음)의 목록을 커밋 직전에 다시 검사하게 한다. 멤버 행은 이미 쓰기 잠금으로 잡고 있어야 한다. */
+  void recheck(long tripId, Long memberId) {
     if (memberId != null) {
-      events.publishEvent(new SharedItemAssigned(tripId, memberId));
+      events.publishEvent(new BagChanged(tripId, memberId));
     }
   }
 
