@@ -595,8 +595,8 @@ paths:
                       - { itemId: 101, memberId: 1, location: CHECKED }
                       - { itemId: 102, memberId: 2, location: CHECKED }
                     totals:
-                      - { memberId: 1, beforeG: 18200, afterG: 19700 }
-                      - { memberId: 2, beforeG: 19000, afterG: 19800 }
+                      - { memberId: 1, beforeG: 18200, afterG: 19700, bagBefore: {cabinTotalG: 5000, checkedTotalG: 13200, cabinOverG: 0, checkedOverG: 0}, bagAfter: {cabinTotalG: 5000, checkedTotalG: 14700, cabinOverG: 0, checkedOverG: 0} }
+                      - { memberId: 2, beforeG: 19000, afterG: 19800, bagBefore: {cabinTotalG: 5000, checkedTotalG: 14000, cabinOverG: 0, checkedOverG: 0}, bagAfter: {cabinTotalG: 5000, checkedTotalG: 14800, cabinOverG: 0, checkedOverG: 0} }
                     overG: { before: 0, after: 0 }
                     blockers: []
                     excluded: []
@@ -610,8 +610,8 @@ paths:
                       - { itemId: 101, memberId: 1, location: null }
                       - { itemId: 102, memberId: 2, location: null }
                     totals:
-                      - { memberId: 1, beforeG: 8000, afterG: 9500 }
-                      - { memberId: 2, beforeG: 9000, afterG: 9800 }
+                      - { memberId: 1, beforeG: 8000, afterG: 9500, bagBefore: null, bagAfter: null }
+                      - { memberId: 2, beforeG: 9000, afterG: 9800, bagBefore: null, bagAfter: null }
                     overG: { before: 0, after: 0 }
                     blockers: []
                     excluded: []
@@ -1853,11 +1853,14 @@ components:
           items:
             type: object
             additionalProperties: false
-            required: [memberId, beforeG, afterG]
+            description: 항공편이 없으면 bagBefore와 bagAfter는 null이다. 개인 짐 상세는 포함하지 않는다.
+            required: [memberId, beforeG, afterG, bagBefore, bagAfter]
             properties:
               memberId: { type: integer, format: int64 }
               beforeG: { type: integer, format: int64, minimum: 0 }
               afterG: { type: integer, format: int64, minimum: 0 }
+              bagBefore: { nullable: true, allOf: [ { $ref: '#/components/schemas/BagSummary' } ] }
+              bagAfter: { nullable: true, allOf: [ { $ref: '#/components/schemas/BagSummary' } ] }
         overG:
           type: object
           nullable: true
