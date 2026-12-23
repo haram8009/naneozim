@@ -24,6 +24,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
 import javax.sql.DataSource;
 import org.flywaydb.core.Flyway;
@@ -56,6 +57,15 @@ class CarriageConsistencyTest {
           "{\"batteryWh\":100,\"containerMl\":100,\"aerosol\":true,\"toolType\":\"OTHER\",\"toolLengthCm\":10,\"bladeLengthCm\":6}",
           "{\"batteryWh\":160,\"containerMl\":101,\"aerosol\":false,\"toolType\":\"DRIVER\",\"bladeLengthCm\":6.1}",
           "{\"batteryWh\":160.1,\"containerMl\":501,\"aerosol\":true,\"toolType\":\"OTHER\",\"toolLengthCm\":10.1,\"bladeLengthCm\":7}");
+
+  private record Variant(String conditions, int quantity) {}
+
+  /** 3개는 개수 한도(보조배터리 2개, 라이터 1개)를 넘는다. */
+  private static final List<Variant> VARIANTS =
+      Stream.concat(
+              CONDITIONS.stream().map(c -> new Variant(c, 1)),
+              Stream.of(new Variant(CONDITIONS.get(1), 3)))
+          .toList();
 
   /** PRD 3-B 표에서 확정을 막는 사유. */
   private static final Set<String> BLOCKING =
@@ -214,10 +224,12 @@ class CarriageConsistencyTest {
   @ParameterizedTest
   @EnumSource(Route.class)
   void 저장_전_확인과_내_짐과_확정이_모든_품목에_같은_판정을_준다(Route route) throws Exception {
-    for (String conditions : CONDITIONS) {
+    for (Variant variant : VARIANTS) {
+      String conditions = variant.conditions();
+      int quantity = variant.quantity();
       for (ItemLocation location : ItemLocation.values()) {
         setUp(route, FLIES);
-        packAll(location, conditions);
+        packAll(location, conditions, quantity);
         JsonNode mine = read(get("/trips/{t}/me/items", publicId(trip)));
         Map<Long, JsonNode> verdicts = new HashMap<>();
         List<String> rows = new ArrayList<>();
@@ -227,7 +239,7 @@ class CarriageConsistencyTest {
           long id = item.get("id").asLong();
           verdicts.put(id, row.get("carriage"));
           items.put(id, item);
-          rows.add(row(id, item.get("name").asString(), location, conditions));
+          rows.add(row(id, item.get("name").asString(), quantity, location, conditions));
         }
         assertThat(verdicts).hasSizeGreaterThan(100);
 
@@ -270,16 +282,19 @@ class CarriageConsistencyTest {
   void 단건_확인과_자동_분배도_같은_판정을_쓴다(Route route) throws Exception {
     setUp(route, FLIES);
     jdbc.update("update member set confirmed_at = now() where id = ?", me);
-    for (String conditions : CONDITIONS) {
+    for (Variant variant : VARIANTS) {
+      String conditions = variant.conditions();
+      int quantity = variant.quantity();
       jdbc.update("delete from item where trip_id = ?", trip);
       jdbc.update(
           """
           insert into item(trip_id, category, name, quantity, weight_g, weight_estimated, location,
             needs_purchase, checked, version, created_at, updated_at, catalog_item_id, conditions)
-          select ?, 'SHARED', name, 1, 1, false, null, false, false, 0, now(), now(), id, ?::jsonb
+          select ?, 'SHARED', name, ?, 1, false, null, false, false, 0, now(), now(), id, ?::jsonb
           from catalog_item
           """,
           trip,
+          quantity,
           conditions.isEmpty() ? null : conditions);
       var rows = distribution.read(trip, user).rows();
       assertThat(rows).hasSizeGreaterThan(100);
@@ -290,7 +305,7 @@ class CarriageConsistencyTest {
         JsonNode alone =
             read(body(
                     post("/trips/{t}/item-validations", publicId(trip)),
-                    row(null, name, null, conditions)))
+                    row(null, name, quantity, null, conditions)))
                 .get("rows")
                 .get(0);
         if (conditions.isEmpty()) {
@@ -418,26 +433,29 @@ class CarriageConsistencyTest {
 
   // --- 도구 ---
 
-  private void packAll(ItemLocation location, String conditions) {
+  private void packAll(ItemLocation location, String conditions, int quantity) {
     jdbc.update(
         """
         insert into item(trip_id, category, name, owner_member_id, quantity, weight_g,
           weight_estimated, location, visible, checked, version, created_at, updated_at,
           catalog_item_id, conditions)
-        select ?, 'PERSONAL', name, ?, 1, 1, false, ?, false, false, 0, now(), now(), id, ?::jsonb
+        select ?, 'PERSONAL', name, ?, ?, 1, false, ?, false, false, 0, now(), now(), id, ?::jsonb
         from catalog_item
         """,
         trip,
         me,
+        quantity,
         location.name(),
         conditions.isEmpty() ? null : conditions);
   }
 
-  private static String row(Long id, String name, ItemLocation location, String conditions) {
-    return "{\"rows\":[{\"clientRowId\":\"%s\",\"name\":\"%s\",\"quantity\":1%s%s%s}]}"
+  private static String row(
+      Long id, String name, int quantity, ItemLocation location, String conditions) {
+    return "{\"rows\":[{\"clientRowId\":\"%s\",\"name\":\"%s\",\"quantity\":%d%s%s%s}]}"
         .formatted(
             id == null ? "a" : id,
             name,
+            quantity,
             id == null ? "" : ",\"excludeItemId\":" + id,
             location == null ? "" : ",\"location\":\"" + location + "\"",
             conditions.isEmpty() ? "" : ",\"conditions\":" + conditions);
