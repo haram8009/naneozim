@@ -156,8 +156,8 @@ class CarriageConsistencyTest {
           .containsExactlyInAnyOrder(
               "샴푸 DOMESTIC CABIN NEEDS_REVIEW→NOT_REQUIRED",
               "샴푸 DOMESTIC ON_BODY NEEDS_REVIEW→NOT_REQUIRED",
-              "선크림 DOMESTIC CABIN NEEDS_REVIEW→NOT_REQUIRED",
-              "선크림 DOMESTIC ON_BODY NEEDS_REVIEW→NOT_REQUIRED");
+              "선크림 DOMESTIC CABIN NEEDS_REVIEW→ALLOWED",
+              "선크림 DOMESTIC ON_BODY NEEDS_REVIEW→ALLOWED");
     } finally {
       jdbc.execute("drop schema if exists " + SCHEMA + " cascade");
     }
