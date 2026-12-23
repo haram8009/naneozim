@@ -17,6 +17,7 @@ class ExpiredRecords {
 
   @Transactional
   public int deleteExpiredPreviews() {
+    jdbc.sql("delete from distribution_receipt where expires_at <= now()").update();
     return jdbc.sql("delete from distribution_preview where expires_at <= now()").update();
   }
 
