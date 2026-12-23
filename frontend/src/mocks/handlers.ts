@@ -479,6 +479,17 @@ export function mockCarriagePreview(name: string) {
 }
 
 export const handlers = [
+  http.get('*/api/trips/:tripId/me/favorite-candidates', () =>
+    HttpResponse.json({
+      pending: false,
+      manualAvailable: false,
+      items: [],
+    } satisfies components['schemas']['FavoriteCandidatesResponse']),
+  ),
+  http.post(
+    '*/api/trips/:tripId/me/favorite-review',
+    () => new HttpResponse(null, { status: 204 }),
+  ),
   http.get('*/api/me', () => HttpResponse.json(mockMe)),
   http.delete('*/api/me', () => new HttpResponse(null, { status: 204 })),
   http.post('*/api/trips/:tripId/items/recognize', () =>
