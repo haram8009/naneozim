@@ -41,12 +41,8 @@ class FavoriteReviewTest {
   }
 
   void end(String cohort, LocalDate date) {
-    db.update(
-        "update trip set beta_cohort=?,start_date=?,end_date=? where id=?",
-        cohort,
-        date,
-        date,
-        trip);
+    String sql = "update trip set beta_cohort=?,start_date=?,end_date=? where id=?";
+    db.update(sql, cohort, date, date, trip);
   }
 
   long add(String name) {
@@ -92,8 +88,10 @@ class FavoriteReviewTest {
   void 일부가_잘못되면_저장과_완료를_취소하고_동시에_재시도해도_한번만_저장한다() throws Exception {
     long id = add("필통");
     String row = "{\"itemId\":" + id + ",\"version\":0}";
-    submit("SAVE", row + ",{\"itemId\":-1,\"version\":0}").andExpect(status().isBadRequest());
-    list().andExpect(jsonPath("$.items[0].itemId").value(id));
+    long other = add("힙색");
+    submit("SAVE", row + ",{\"itemId\":" + other + ",\"version\":1}")
+        .andExpect(status().isBadRequest());
+    list().andExpect(jsonPath("$.items.length()").value(2));
     Callable<Integer> save = () -> submit("SAVE", row).andReturn().getResponse().getStatus();
     assertThat(Concurrent.atOnce(List.of(save, save))).containsExactly(204, 204);
     assertThat(
@@ -106,11 +104,9 @@ class FavoriteReviewTest {
   @Test
   void 무시는_보이고_보류는_숨기며_출시_전에도_직접_저장한다() throws Exception {
     long id = add("필통");
-    db.update(
-        "insert into item_recommendation(member_id,user_id,identity_key,item_id,item_version,action) values(?,?,'n:필통',?,0,'DISMISS')",
-        member,
-        user,
-        id);
+    String sql =
+        "insert into item_recommendation(member_id,user_id,identity_key,item_id,item_version,action) values(?,?,'n:필통',?,0,'DISMISS')";
+    db.update(sql, member, user, id);
     list().andExpect(jsonPath("$.items.length()").value(1));
     db.update("update item_recommendation set action='LATER' where member_id=?", member);
     list().andExpect(jsonPath("$.items").isEmpty());
