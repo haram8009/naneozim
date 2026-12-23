@@ -60,6 +60,44 @@ class DistributionPreviewApiTest {
   }
 
   @Test
+  void 적용은_로그인과_멱등키가_필요하다() throws Exception {
+    String path = "/trips/{tripId}/distribution/apply";
+    String body = "{\"previewId\":\"" + UUID.randomUUID() + "\"}";
+    mvc.perform(
+            post(path, publicId(trip)).with(csrf()).contentType("application/json").content(body))
+        .andExpect(status().isUnauthorized());
+    mvc.perform(
+            post(path, publicId(trip))
+                .cookie(me)
+                .with(csrf())
+                .contentType("application/json")
+                .content(body))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+  }
+
+  @Test
+  void 재검증_실패는_영수증을_남기지_않는다() throws Exception {
+    prepare();
+    String id = optimal();
+    UUID key = UUID.randomUUID();
+    org.mockito.Mockito.doThrow(new IllegalStateException())
+        .doCallRealMethod()
+        .when(inputs)
+        .read(org.mockito.Mockito.eq(trip), org.mockito.Mockito.anyLong());
+    apply(id, key)
+        .andExpect(status().isInternalServerError())
+        .andExpect(jsonPath("$.code").value("INTERNAL_ERROR"));
+    assertThat(
+            jdbc.queryForObject(
+                "select count(*) from distribution_receipt where member_id=?",
+                Integer.class,
+                member))
+        .isZero();
+    apply(id, key).andExpect(status().isOk());
+  }
+
+  @Test
   void 계산한_위치를_한번만_적용하고_재전송은_영수증을_먼저_본다() throws Exception {
     prepare();
     jdbc.update(
