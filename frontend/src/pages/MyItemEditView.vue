@@ -308,7 +308,7 @@ const deleteBody = computed(() =>
       :analyzing="analyzing"
       :name-invalid="failed"
       :blocked-locations="blockedLocations"
-      @name-done="finishName"
+      @name-done="!checkingName && catalogItemId === undefined && finishName()"
       :name-hint="
         required
           ? ['이름을 바꾸면 모두의 목록에서 바뀌어요.', '수량과 무게는 내 것만 바뀌어요.']
@@ -333,6 +333,7 @@ const deleteBody = computed(() =>
             :off="off"
             :weight-missing="weightMissing"
             :verified="verified"
+            catalog-to="#catalog-entry"
             sheet-to="#name-check-sheet"
             @run="run"
             @cancel="cancel"
@@ -358,6 +359,7 @@ const deleteBody = computed(() =>
         />
       </template>
     </ItemForm>
+    <div id="catalog-entry" class="empty:hidden" />
     <VisibilitySwitch v-if="personal" v-model="visible" />
     <div class="flex flex-col gap-3">
       <Button

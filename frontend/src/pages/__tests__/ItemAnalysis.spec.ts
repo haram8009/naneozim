@@ -931,3 +931,130 @@ describe('짐 수정 · 이름 자동 분석', () => {
     expect(button(w, '저장')).toBeUndefined()
   })
 })
+
+describe('S24 품목 사전 검색', () => {
+  const battery = {
+    catalogItemId: 2301,
+    name: '보조배터리',
+    unitWeightG: 200,
+    matchedAlias: '배터리팩',
+  }
+  const query = (w: VueWrapper) => dialog(w).get<HTMLInputElement>('input[type="search"]')
+
+  it('거절 후 별칭으로 고른 품목의 무게와 판정을 반영하고 원래 이름과 ID를 저장한다', async () => {
+    preferences(false)
+    const names = always({})
+    const bodies = capturePost()
+    server.use(
+      http.get('*/api/catalog/items', ({ request }) => {
+        const q = new URL(request.url).searchParams.get('q')
+        return HttpResponse.json({
+          items: q === '배터리팩' ? [battery] : [],
+        } satisfies Schemas['CatalogSearchResponse'])
+      }),
+    )
+    const w = await open()
+    await enterName(w, '내 배터리 10000mAh')
+    await shown(w, '품목 선택')
+    await press(w, '품목 선택')
+    await query(w).setValue(' 배터리팩 ')
+    expect(dialog(w).text()).toContain('품목을 찾고 있어요')
+    await shown(w, '별칭 · 배터리팩')
+    expect(dialog(w).text()).toContain('200 g')
+    expect(dialog(w).find('input[type="checkbox"]').exists()).toBe(false)
+    await press(w, '이 품목으로 확인')
+    await shown(w, '위탁 (넣을 수 없음)')
+    expect(weight(w).element.value).toBe('200')
+    await press(w, '추가')
+    await shown(w, '배터리 정보')
+    await press(w, '잘 모르겠어요')
+    await vi.waitFor(() => expect(bodies).toHaveLength(1))
+    expect(bodies[0]).toMatchObject({ name: '내 배터리 10000mAh', catalogItemId: 2301 })
+    expect(names).toEqual([])
+  })
+
+  it('서버가 AI를 꺼도 빈 결과의 검색어를 고치고 실패한 검색을 재시도한다', async () => {
+    preferences(false, { on: false })
+    const requests: string[] = []
+    server.use(
+      http.get('*/api/catalog/items', ({ request }) => {
+        requests.push(new URL(request.url).searchParams.get('q')!)
+        if (requests.length === 2) return HttpResponse.error()
+        return HttpResponse.json({
+          items: requests.length === 1 ? [] : [{ ...battery, matchedAlias: null }],
+        })
+      }),
+    )
+    const w = await open()
+    await enterName(w, '드론')
+    await shown(w, '품목 선택')
+    await press(w, '품목 선택')
+    await query(w).setValue('없는 품목')
+    await shown(w, '일치하는 품목이 없어요.')
+    await press(w, '검색어 수정')
+    expect(document.activeElement).toBe(query(w).element)
+    expect(query(w).element.value).toBe('없는 품목')
+    await query(w).setValue('보조')
+    await shown(w, '품목을 불러오지 못했어요.')
+    await dialog(w)
+      .findAll('button')
+      .find((b) => b.text() === '다시 시도')!
+      .trigger('click')
+    await shown(w, '보조배터리')
+    expect(requests).toEqual(['없는 품목', '보조', '보조'])
+    expect(dialog(w).text()).not.toContain('별칭 ·')
+    await press(w, '취소')
+    expect(nameField(w).element.value).toBe('드론')
+    expect(document.activeElement).toBe(button(w, '품목 선택')!.element)
+  })
+
+  it('F-03-02 한도 이후 품목으로 이름을 바꾸고 포커스를 옮겨도 분석은 한 번이다', async () => {
+    const names = always({ ...NOTHING, status: 'LIMITED' })
+    const bodies = capturePost()
+    server.use(http.get('*/api/catalog/items', () => HttpResponse.json({ items: [battery] })))
+    const w = await open()
+    await enterName(w, '배터리')
+    await shown(w, '직접 입력하기')
+    await press(w, '직접 입력하기')
+    await shown(w, '품목 선택')
+    await press(w, '품목 선택')
+    await query(w).setValue('배터리')
+    await shown(w, '별칭 · 배터리팩')
+    await dialog(w).get('input[type="checkbox"]').setValue(true)
+    await press(w, '이 품목으로 확인')
+    await nameField(w).trigger('blur')
+    await shown(w, '위탁 (넣을 수 없음)')
+    expect(names).toEqual(['배터리'])
+    await press(w, '추가')
+    await shown(w, '배터리 정보')
+    await press(w, '잘 모르겠어요')
+    await vi.waitFor(() => expect(bodies).toHaveLength(1))
+    expect(bodies[0]).toMatchObject({ name: '보조배터리', catalogItemId: 2301 })
+  })
+  it('짐 수정에서 새 검색 결과를 선택하고 수동 무게와 품목 ID를 함께 보낸다', async () => {
+    preferences(false)
+    const bodies: Schemas['UpdateItemRequest'][] = []
+    server.use(
+      http.get('*/api/catalog/items', () => HttpResponse.json({ items: [battery] })),
+      http.patch('*/api/trips/:tripId/items/:itemId', async ({ request }) => {
+        bodies.push((await request.json()) as Schemas['UpdateItemRequest'])
+        return HttpResponse.json(mockMyItems().items[5]!.item)
+      }),
+    )
+    const w = await open('/trips/tokyoTrip_42/my-items/201')
+    await enterName(w, '작은 배터리')
+    await shown(w, '품목 선택')
+    await weight(w).setValue('222')
+    await press(w, '품목 선택')
+    await query(w).setValue('배터리팩')
+    await shown(w, '별칭 · 배터리팩')
+    await press(w, '이 품목으로 확인')
+    await press(w, '저장')
+    expect(bodies[0]).toMatchObject({
+      version: 0,
+      name: '작은 배터리',
+      catalogItemId: 2301,
+      weightG: 222,
+    })
+  })
+})

@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
 import type { components } from '@/api/schema'
+import chevron from '@/assets/icons/chevron-right.svg'
+import CatalogSearchSheet from '@/components/organisms/catalog-search-sheet/CatalogSearchSheet.vue'
 import refresh from '@/assets/icons/refresh.svg'
 import AppIcon from '@/components/atoms/app-icon/AppIcon.vue'
 import AnalysisLimitSheet from '@/components/organisms/analysis-limit-sheet/AnalysisLimitSheet.vue'
@@ -43,6 +45,7 @@ const props = withDefaults(
     weightMissing?: boolean
     /** 세 위치의 판정에 더 확인할 것이 없는지 */
     verified?: boolean
+    catalogTo?: string
     sheetTo?: string
   }>(),
   {
@@ -61,7 +64,15 @@ const emit = defineEmits<{
 }>()
 const open = defineModel<boolean>('open', { default: false })
 
-const sheet = ref<'candidates' | 'notice' | 'limit' | null>(null)
+type Sheet = 'candidates' | 'notice' | 'limit' | 'catalog'
+const sheet = ref<Sheet | null>(null)
+const catalog = useTemplateRef<HTMLButtonElement>('catalog')
+const canSearch = computed(
+  () =>
+    props.phase !== 'ANALYZING' &&
+    (props.matched === false || !!props.chosen) &&
+    !props.result?.candidates.length,
+)
 /** [그대로 두기]를 눌렀는지. 이름을 고치면 잊는다. */
 const kept = ref(false)
 /** 후보 가운데 '잘 모르겠어요'를 골랐거나, 고른 뒤 [바꾸기]로 다시 찾았지만 후보가 없는지. */
@@ -94,7 +105,7 @@ function focusStatus(toSettings = false) {
     ;(target ?? root.value)?.focus()
   })
 }
-function show(next: 'candidates' | 'notice' | 'limit', byUser: boolean) {
+function show(next: Sheet, byUser: boolean) {
   const active = document.activeElement
   interrupted = !byUser && active instanceof HTMLInputElement ? active : null
   sheet.value = next
@@ -199,7 +210,8 @@ watch(sheet, (now) => (open.value = now !== null), { flush: 'sync' })
 watch(sheet, (now, before) => {
   if (before && !now && !focusElsewhere) {
     const back = interrupted
-    if (back) void nextTick(() => back.focus())
+    if (before === 'catalog' && catalog.value) void nextTick(() => catalog.value?.focus())
+    else if (back) void nextTick(() => back.focus())
     else focusStatus(fromSettings)
   }
   focusElsewhere = false
@@ -286,7 +298,27 @@ function keep() {
       @change="search"
     />
   </div>
+  <Teleport :to="catalogTo ?? 'body'" :disabled="!catalogTo" defer>
+    <button
+      v-if="canSearch"
+      ref="catalog"
+      type="button"
+      class="flex min-h-12 w-full items-center justify-between rounded-md bg-surface px-4 text-14 font-bold text-ink"
+      @mousedown.prevent
+      @click="show('catalog', true)"
+    >
+      품목 선택
+      <AppIcon :src="chevron" class="size-5 text-muted" />
+    </button>
+  </Teleport>
   <Teleport :to="sheetTo" defer>
+    <CatalogSearchSheet
+      v-if="sheet === 'catalog'"
+      :name="name"
+      :chosen-id="chosen?.catalogItemId"
+      @confirm="confirm"
+      @close="sheet = null"
+    />
     <AnalysisNoticeSheet
       v-if="sheet === 'notice'"
       :busy="deciding"
