@@ -52,7 +52,7 @@ describe('이용 분석 설정', () => {
     const w = await open()
     expect(w.get('h1').text()).toBe('이용 분석 설정')
     expect(w.get('h2').text()).toBe('이용 분석에 참여할까요?')
-    // 문안은 처리방침의 PostHog 항목(docs/plan/privacy-beta.md)과 맞춘다
+    // 문안은 #745에서 쓴 처리방침의 PostHog 항목(커밋 b58b255b)과 맞춘다
     expect(answer(w, '선택 사항')).toContain('동의하지 않아도 모든 기능을 쓸 수 있어요.')
     expect(answer(w, '선택 사항')).toContain('탭을 복제하면 동의도 이어지니')
     expect(answer(w, '쓰는 목적')).toBe(
