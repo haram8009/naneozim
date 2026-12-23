@@ -45,7 +45,7 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 | 내 여행 (#417) | `GET /me/trips` |
 | 내 계정 (#417) | `POST /auth/logout` |
 | AI 전송 설정 (#437) | `GET /me/ai-preferences`로 채우고 바꾼 항목만 `PATCH /me/ai-preferences`. 안내 버전이 달라 400이면 다시 부른다 |
-| 자주 챙기는 짐 관리 (S28) | `GET`·`POST /me/favorite-items`, `PATCH`·`DELETE /me/favorite-items/{id}`. 이름 검색은 `GET /catalog/items`. 추천 제외는 `GET /me/recommendation-exclusions`, `DELETE /me/recommendation-exclusions/{id}`. 여행에 다시 추가하기는 `POST /trips/{t}/items/batch` |
+| 자주 챙기는 짐 관리 (S28) | `GET`·`POST /me/favorite-items`, `PATCH`·`DELETE /me/favorite-items/{id}`. 이름 검색은 `GET /catalog/items`. 추천 제외는 `GET /me/recommendation-exclusions`, `DELETE /me/recommendation-exclusions/{id}`. 여행에 다시 추가하기는 전체보기를 `GET /trips/{t}/me/initial-items`의 `candidates`로 채우고 `POST /trips/{t}/items/batch` |
 | 내 정보 · 메뉴 · 방 정보 (#417·#496) | `GET /trips/{t}`. 내 정보는 접근 권한만 확인하고, 메뉴는 홈 위에 뜬다 |
 | 여행 정보 수정 (#432) | `GET /trips/{t}`로 채우고 `PUT /trips/{t}`로 저장 |
 | 공용 짐 추가 | `POST /trips/{t}/items` (`category: SHARED`), 예상 무게는 `GET /trips/{t}/me/carriage-preview` |
@@ -230,14 +230,16 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 | `POST /packing-suggestions` | 로그인 | `{ destination, route, startDate, endDate, retry }` → 200 `{ status, items }`. `items`는 공용·필수 짐의 `{ catalogItemId, name, category, quantity, recommended, carriageCaution }`이고 분류별로 기본 짐, 추천 짐 순서. `status`가 `READY`가 아니면 기본 짐만. AI에는 목적지·노선·출발 월만 보내고 결과는 목적지 키·출발 월로 저장해 다시 쓴다 | 400 `INVALID_INPUT`(만들기와 같은 입력 규칙), 401 | 같은 키 동시 요청에도 저장은 한 행 | S5, NT98~NT100 |
 | `POST /trips` (덧붙임) | 로그인 | `initialItems: { catalogItemIds }`가 있으면 그 공용·필수 짐만 만들고 방장의 개인 짐은 만들지 않는다(방장도 처음 개인 짐을 고른다). 서버는 같은 목적지·노선·출발 월의 제안을 저장된 결과로 다시 만들어 보낸 품목이 그 안에 있는지 보고, 그 방의 추천 상태(`READY`·`NONE`·`SKIPPED`·`OFF`)를 남긴다. 저장된 결과가 없으면 `SKIPPED`(기본 짐만). 없으면 지금처럼 기본 목록 전부 | 400 `INVALID_INPUT`(제안에 없는 품목) | | S5, NT98, NT104 |
 | `POST /invites/{token}/join` (바뀜) | 로그인 | 필수 짐 값 행만 만들고 개인 짐은 만들지 않는다. 개인 짐은 아래에서 고른다 | | | S5, NT101 |
-| `GET /trips/{t}/me/initial-items` | 멤버 | → `{ pending, items }`. `pending`이면 고를 개인 짐을 추천 짐, 기본 짐 순서로. 방의 추천 상태가 `READY`가 아니면 기본 짐만. AI를 다시 부르지 않는다 | 404 | | S5, NT101~NT103 |
+| `GET /trips/{t}/me/initial-items` | 멤버 | → `{ pending, items, candidates }`. `pending`이면 고를 개인 짐을 추천 짐, 기본 짐 순서로. 방의 추천 상태가 `READY`가 아니면 기본 짐만. AI를 다시 부르지 않는다. `candidates`는 자주 챙기는 짐까지 더한 목록이다(아래) | 404 | | S5, S28, NT101~NT103 |
 | `GET /trips/{t}/me/favorite-candidates` | 멤버 | 종료 제안 여부, 직접 저장 가능 여부와 내 후보 목록. manual=true면 직접 저장용 | 401, 404 | 조회로 완료하지 않는다 | S29 |
 | `POST /trips/{t}/me/favorite-review` | 멤버 | SAVE·SKIP은 종료 제안 완료, MANUAL은 제외 해제와 직접 저장 → 204 | 400(대상·버전 오류), 401, 404 | 계정 → 방 → 멤버 순서로 잠근다. 자동 제안 재처리는 204 | S29 |
 | `GET /trips/{t}/me/item-recommendations` | 멤버 | 아직 알리지 않은 본인 후보만 조회 | 401, 404 | 읽기 스냅샷 | S27 |
 | `POST /trips/{t}/me/item-recommendations` | 멤버 | 빈 rows로 노출을 확보하고 후보별 선택을 보낸다. 저장·제외 시 같은 묶음에서 생략한 후보는 보류한다 | 400 (유효하지 않거나 변경된 후보), 401, 404 | 계정 잠금 후 멤버 확인 | S27 |
-| `POST /trips/{t}/me/initial-items` | 멤버 | `{ catalogItemIds, manuallySelectedCatalogItemIds? }` → 204. 고른 짐만 개인 짐(비공개·체크 안 됨)으로 만들고 `member.initial_items_chosen_at`을 적는다. 이미 골랐으면 아무것도 바꾸지 않고 204 | 400 `INVALID_INPUT`(고를 짐에 없는 품목), 404 | `trip` → `member` 순서로 잠가(나가기와 같은 순서) 두 번 보내도 한 번만 만든다 | S5, S17, NT101 |
+| `POST /trips/{t}/me/initial-items` | 멤버 | `{ catalogItemIds, manuallySelectedCatalogItemIds?, favorites? }` → 204. `favorites`를 보내면 200 `{ rows }`(`items/batch`와 같은 행별 결과). 고른 짐만 개인 짐(비공개·체크 안 됨)으로 만들고 `member.initial_items_chosen_at`을 적는다. 이미 골랐으면 아무것도 바꾸지 않고 204 | 400 `INVALID_INPUT`(고를 짐에 없는 품목), 404 | `trip` → `member` 순서로 잠가(나가기와 같은 순서) 두 번 보내도 한 번만 만든다. `favorites`가 있으면 계정을 먼저 잠근다 | S5, S17, S28, NT101 |
 
 - **화면 흐름:** 새 여행방 '다음' → `POST /packing-suggestions`(로그인이 없으면 먼저 카카오 로그인) → `FAILED`면 '다시 불러오기'가 `retry: true`로 다시 부르고, 다시 `FAILED`면 기본 짐으로만 진행 → '선택한 짐으로 설정'이 `POST /trips` → 홈에서 `GET …/me/initial-items`의 `pending`이면 시트. 시트를 닫으면 API를 부르지 않고, 내 짐에 들어올 때 다시 `pending`을 본다.
+- **`candidates` (S28):** `{ source, favoriteId, catalogItemId, name, quantity, location, carriageCaution, alreadyAdded, selected }`. 자주 챙기는 짐 → 여행지 추천 → 기본 짐 순서이고 같은 품목은 앞선 출처만 남긴다. 저장한 짐은 여행 수가 많은 것, 최근에 등록한 것, 이름 순서다. 여행 수는 지금 멤버인 열린 실제 방에서 세고 저장 목록으로 추가한 것도 넣는다(반복 추천의 여행 수에는 넣지 않는다). `alreadyAdded`는 이 여행의 내 개인 짐에 같은 짐이 있는지다. `selected`는 저장한 짐과 기본 짐이 true, 여행지 추천과 이미 등록한 짐이 false다. 고른 뒤에는 저장한 짐만 준다. 처음 6개와 전체보기는 화면이 나눈다.
+- **저장한 짐을 함께 고르기 (S28):** `favorites`의 일부를 만들지 못해도 나머지를 만들고 고르기를 마친다. 만들지 못한 행은 `items/batch`로 다시 보낸다. 응답을 받지 못해 다시 보내면 처음 만든 행은 그 결과를, 나머지는 만들지 않고 `FAILED`를 준다.
 - **기존 데이터:** 이 기능 전에 참여한 멤버는 개인 짐이 이미 있으므로 마이그레이션에서 `initial_items_chosen_at`을 참여 시각으로 채운다(`pending` false). 나갔다 다시 참여한 멤버는 고른 기록을 그대로 쓴다.
 - **추천 이유:** 화면에 보이지 않아(log 12/21) 응답에 넣지 않는다.
 
@@ -268,7 +270,7 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 
 ### 자주 챙기는 짐 (S28)
 
-화면은 #452다. 처음 짐 고르기 확장은 뒤 PR에서 더한다. 저장 목록에 추가 조건을 저장하는 것은 #617이다.
+화면은 #452다. 처음 짐 고르기에 저장한 짐을 더하는 계약은 [위](#처음-짐-고르기-ait-1218-이후)에 있다. 저장 목록에 추가 조건을 저장하는 것은 #617이다.
 
 | 메서드·경로 | 누가 | 요청 → 응답 | 오류 | 동시성 | 근거 |
 |---|---|---|---|---|---|

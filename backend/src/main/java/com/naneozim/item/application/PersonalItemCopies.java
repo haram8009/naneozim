@@ -101,6 +101,13 @@ public class PersonalItemCopies {
             connection -> add(connection, tripId, userId, memberId, key, request, source));
   }
 
+  /** 새로 만들지 않고 그 키로 만들었던 결과만. 없으면 저장하지 못한 것과 같다. */
+  @Transactional(propagation = Propagation.MANDATORY)
+  public Copied previous(long memberId, UUID key, Record request) {
+    Optional<Long> done = requests.find(memberId, key, request);
+    return new Copied(done.orElse(null), null, done.isPresent());
+  }
+
   private Copied add(
       Connection connection,
       long tripId,
