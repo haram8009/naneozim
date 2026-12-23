@@ -318,32 +318,39 @@ class DistributionApplyRaceTest {
             "insert into catalog_item(name,default_weight_g) values (?,100) returning id",
             Long.class,
             "검토품" + trip);
-    jdbc.update(
-        """
+    try {
+      jdbc.update(
+          """
         insert into carriage_review(catalog_item_id,route,status,reviewed_at,review_due_at,evidence)
         values (?,'INTERNATIONAL','EXEMPT',current_date,current_date+30,'분배 테스트')
         """,
-        catalog);
-    jdbc.update("update item set catalog_item_id=? where id=?", catalog, second);
-    preview();
-    String cancel =
-        "update carriage_review set status='UNREVIEWED', rule_version=rule_version+1 where catalog_item_id=?";
-    var result =
-        race(
-            applyFirst,
-            "lock table carriage_review in exclusive mode",
-            () -> {
-              assertThat(jdbc.update(cancel, catalog)).isOne();
-              return null;
-            });
-    if (applyFirst) {
-      expect(result.distribution(), 200);
-      assigned(first, false);
-      assigned(second, false);
-    } else {
-      conflict(result.distribution());
-      untouched(first);
-      untouched(second);
+          catalog);
+      jdbc.update("update item set catalog_item_id=? where id=?", catalog, second);
+      preview();
+      String cancel =
+          "update carriage_review set status='UNREVIEWED', rule_version=rule_version+1 where catalog_item_id=?";
+      var result =
+          race(
+              applyFirst,
+              "lock table carriage_review in exclusive mode",
+              () -> {
+                assertThat(jdbc.update(cancel, catalog)).isOne();
+                return null;
+              });
+      if (applyFirst) {
+        expect(result.distribution(), 200);
+        assigned(first, false);
+        assigned(second, false);
+      } else {
+        conflict(result.distribution());
+        untouched(first);
+        untouched(second);
+      }
+    } finally {
+      jdbc.update(
+          "update item set catalog_item_id=null where id=? and catalog_item_id=?", second, catalog);
+      jdbc.update("delete from carriage_review where catalog_item_id=?", catalog);
+      jdbc.update("delete from catalog_item where id=?", catalog);
     }
   }
 
