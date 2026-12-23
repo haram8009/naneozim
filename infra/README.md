@@ -425,12 +425,16 @@ cp backend/openapi.yaml "$stage/docs/"
 (umask 077; touch "$stage/.env.staging")
 ```
 
-검증 전용 카카오 앱과 HTTPS 호스트를 준비한다. 검증 호스트만 별도 Caddy 사이트로 `reverse_proxy 127.0.0.1:8001`에 연결한다. 호스트 설정을 다시 설치하면 Caddyfile이 교체되므로 사이트 유지 여부를 확인한다. 카카오 콘솔에는 검증 호스트의 `/api/auth/kakao/callback`만 등록한다. 실제 DNS·인증서·콘솔 변경은 담당자와 조율한다.
+검증 주소는 `https://naneozim-stage.duckdns.org`다. DuckDNS의 A 레코드가 운영과 같은 서버를 가리키고, [`host/caddy/Caddyfile`](host/caddy/Caddyfile)이 이 주소를 `127.0.0.1:8001`로 넘긴다. 서버 IP가 바뀌면 두 주소를 함께 고친다. 서버에 처음 반영할 때는 `sudo infra/host/bootstrap.sh`를 실행한다. Caddy가 이때 인증서를 받고, 검증을 띄우지 않은 동안 이 주소는 502를 준다.
 
-`$stage/.env.staging`에는 아래 이름만 한 줄에 하나씩 따옴표 없이 쓴다. 비밀번호는 별도로 생성한 긴 난수(예: 32바이트 hex)를 쓴다. 같은 커밋으로 빌드한 arm64 이미지에 각각 `staging-<40자리 소문자 SHA>` 태그를 붙여 레지스트리에 준비한다. 아래 예시 값은 모두 교체한다. `KAKAO_ADMIN_KEY`는 비워도 되고, 넣으면 검증 전용 카카오 앱의 키여야 한다(운영과 같으면 검사가 거부한다).
+카카오 앱은 검증 전용으로 따로 만들고, 콘솔에 `https://naneozim-stage.duckdns.org/api/auth/kakao/callback`만 등록한다. 콘솔과 서버 변경은 담당자와 조율한다.
+
+이미지는 GitHub Actions의 [`staging-images`](../.github/workflows/staging-images.yml)를 손으로 돌려 만든다. 같은 커밋의 백엔드·프론트 arm64 이미지에 `staging-<커밋 SHA>` 태그를 붙여 GHCR에 올리고, 실행 요약에 아래 `*_IMAGE` 두 줄을 적는다. 서버에는 접속하지 않는다.
+
+`$stage/.env.staging`에는 아래 이름만 한 줄에 하나씩 따옴표 없이 쓴다. 비밀번호는 별도로 생성한 긴 난수(예: 32바이트 hex)를 쓴다. 빈 값과 이미지 태그는 실제 값으로 채운다. `KAKAO_ADMIN_KEY`는 비워도 되고, 넣으면 검증 전용 카카오 앱의 키여야 한다(운영과 같으면 검사가 거부한다).
 
 ```dotenv
-PUBLIC_ORIGIN=https://stage.example.test
+PUBLIC_ORIGIN=https://naneozim-stage.duckdns.org
 DB_PASSWORD=
 KAKAO_CLIENT_ID=
 KAKAO_CLIENT_SECRET=
@@ -454,5 +458,6 @@ python3 infra/deploy/staging.py down "$prod" "$stage"
 
 - 12/22 로컬에서 `bash infra/tests/test-staging.sh` 통과. 임시 설정을 실제 Compose로 해석했다. 같은 주소·볼륨·포트·인증 정보와 운영 배포 경로를 거부하고, 실행·종료 명령은 모의 Docker로 확인한다.
 - 12/22 별도 로컬 Docker 프로젝트에서 합성 API(BusyBox)와 실제 Nginx로 두 번 재생성한 뒤 각각 로컬 헬스 UP을 확인했다. 양쪽 환경 파일 없이 컨테이너와 네트워크를 정리했다.
+- 12/23 `naneozim-stage.duckdns.org`가 운영과 같은 서버로 조회된다. 검증 전용 카카오 앱의 로그인 리다이렉트 URI를 대조했고, 서버 `.env.staging`의 카카오 키·시크릿과 DB 비밀번호가 운영과 다른 것을 값 출력 없이 확인했다.
 - 현장 확인은 미실시다. 두 호스트의 HTTPS 홈과 `/api/actuator/health`가 200이고 상태가 UP인지 확인한다. 새 브라우저 프로필에서 한쪽만 로그인하고 다른 쪽 `/api/me`가 401인지 확인한다. SESSION과 XSRF-TOKEN은 Secure이고 Domain이 없어야 한다. 반대 순서는 새 프로필로 반복한다.
 - 담당자 승인 후 전용 시험 계정으로 양쪽에 서로 다른 임의 이름의 합성 여행방을 하나씩 만든다. 각자 자신의 목록에만 표시되고 상대 환경에는 해당 이름이 없는지 확인한다. 숫자 ID는 우연히 겹칠 수 있다. 시험 방을 정리하고 시각·환경·검사별 성공 여부만 남긴다. 쿠키·실제 방 정보·콘솔 출력은 첨부하지 않는다.

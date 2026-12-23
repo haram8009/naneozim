@@ -13,3 +13,8 @@
 naneozim.duckdns.org {
   reverse_proxy 127.0.0.1:8000
 }
+
+# 베타 검증 서버(#333). 검증을 띄우지 않은 동안은 502가 난다. 실행은 infra/README.md '베타 검증 서버 격리'
+naneozim-stage.duckdns.org {
+  reverse_proxy 127.0.0.1:8001
+}

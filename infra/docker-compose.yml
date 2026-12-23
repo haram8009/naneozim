@@ -51,6 +51,15 @@ services:
       OPENAI_BASE_URL: ${OPENAI_BASE_URL:-https://gms.ssafy.io/gmsapi/api.openai.com/v1}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       PACKING_MODEL: ${PACKING_MODEL:-}
+      AI_DIRECTONLY: "true"
+      AI_PRICEDMODEL: ${AI_PRICED_MODEL:-}
+      AI_INPUTUSD: ${AI_INPUT_USD:-0}
+      AI_OUTPUTUSD: ${AI_OUTPUT_USD:-0}
+      AI_KRWPERUSD: ${AI_KRW_PER_USD:-0}
+      AI_MAXINPUTTOKENS: ${AI_MAX_INPUT_TOKENS:-0}
+      AI_TEXTENABLED: ${AI_TEXT_ENABLED:-false}
+      AI_PHOTOENABLED: ${AI_PHOTO_ENABLED:-false}
+      AI_DESTINATIONENABLED: ${AI_DESTINATION_ENABLED:-false}
       # 이름 매칭만 끌 때 false(기본 true). 여행지 추천은 그대로다
       CATALOG_SUGGESTIONS_ENABLED: ${CATALOG_SUGGESTIONS_ENABLED:-true}
       # 보관 기간이 지난 기록 정리 시각(KST). 멈추려면 -

@@ -44,7 +44,10 @@ set -a; source .env; set +a; ./gradlew bootRun   # 셸
 
 IntelliJ는 실행 설정의 Environment variables 옆 'Paths to ".env" files'에 `backend/.env`를 지정한다. 값을 넣지 않으면 위 표의 기본값을 쓴다.
 
-AI 추천을 켜려면 `.env`의 `OPENAI_API_KEY`에 SSAFY GMS 키를, `PACKING_MODEL`에 GMS 목록의 모델 이름을 넣는다. 둘 중 하나라도 비면 추천이 꺼지고 기본 짐만 보인다(키는 커밋하지 않는다, [ADR 0008](../docs/decisions/adr/0008-ai-provider-gms.md)).
+외부 호출은 기본 OFF다. 로컬에서는 `OPENAI_API_KEY`와 `PACKING_MODEL`에 맞춰 아래 Spring 환경 변수를 설정한다. 운영 Compose의 변수명은 [운영 예시](../infra/.env.example)를 따른다.
+
+- `AI_PRICEDMODEL`은 PACKING_MODEL과 같아야 한다. `AI_INPUTUSD`, `AI_OUTPUTUSD`는 이미지 포함 백만 토큰당 상한 단가(USD), `AI_KRWPERUSD`는 적용 환율, `AI_MAXINPUTTOKENS`는 이미지·스키마 포함 모델의 최대 입력 토큰 수다. 평균 사용량으로 설정하면 예약이 부족해질 수 있다. 모델·요금 변경 시 먼저 끄고 상한을 다시 검증한다.
+- `AI_TEXTENABLED`, `AI_PHOTOENABLED`, `AI_DESTINATIONENABLED` 중 필요한 항목만 true로 켠다. 운영은 처리방침과 사전 공지 확인 후 OpenAI 직접 주소만 쓴다. 설정 변경 후 재시작한다.
 
 세션 쿠키 `SESSION`과 CSRF 쿠키 `XSRF-TOKEN`은 `Secure`라서 HTTPS나 `localhost`에서만 브라우저가 저장한다.
 
