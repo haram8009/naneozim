@@ -83,7 +83,7 @@ public class ItemService {
             in.weightG() != null
                 ? in.weightG()
                 : match.map(CatalogMatch::defaultWeightG).orElse(null),
-            in.weightG() == null && match.isPresent(),
+            in.weightG() != null ? in.weightEstimated() : match.isPresent(),
             in.location() != null
                 ? in.location()
                 : defaults.location(
@@ -207,7 +207,8 @@ public class ItemService {
     boolean badAssignee =
         in.assigneeMemberId() != null
             && !membership.lockActiveMember(in.assigneeMemberId(), tripId);
-    if (badVisible || badLocation || badAssignee) {
+    boolean badWeight = in.weightEstimated() && in.weightG() == null;
+    if (badVisible || badLocation || badAssignee || badWeight) {
       throw ApiException.of(ErrorCode.INVALID_INPUT);
     }
   }

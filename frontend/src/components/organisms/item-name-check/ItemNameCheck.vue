@@ -17,6 +17,7 @@ type CatalogCandidate = components['schemas']['CatalogCandidate']
  * '잘 모르겠어요'면 null로 알려 고른 품목을 잊게 한다. 화면이 'chosen'으로 돌려주면 '보조배터리로 확인했어요 · 바꾸기'를 보인다. [바꾸기]는 후보 시트를 다시 연다.
  * [바꾸기]로 연 후보 시트는 전에 고른 후보(`chosen`)를 골라 둔다. 짐 이름이 바뀌면 후보 없음과 열린 시트를 닫는다.
  * 짐 이름 전송을 허용하지 않은 계정이면 찾기 전에 전송 안내를 연다. 거절한 사람도 직접 다시 누르면 안내한다(S23 #437).
+ * 서버에서 AI를 꺼 두었으면(`available`) 안내 없이 찾기 링크를 숨긴다(#528).
  * 시트는 이름 칸이 아니라 `sheetTo`(화면이 `main` 밖에 둔 자리)에 그리고, 열린 동안 `open`을 켠다.
  * 화면은 `open`으로 머리글과 `main`을 inert로 막는다(다른 시트와 같다).
  */
@@ -75,6 +76,15 @@ onBeforeUnmount(() => (open.value = false))
 
 const shown = computed(() => (props.state === 'chosen' ? 'chosen' : (outcome.value ?? 'unmatched')))
 
+// 서버가 먼저 배포되지 않아 값이 없을 때도 꺼짐으로 본다. 모르면서 동의를 받지 않는다.
+const textAvailable = () => preferences.value?.available?.text === true
+
+function turnOff() {
+  off.value = true
+  outcome.value = null
+  keepFocus()
+}
+
 /** 짐 이름 전송을 허용했으면 바로 찾고, 아니면 안내를 연다. 기다리는 사이 이름이나 방이 바뀌면 그만둔다. */
 async function run() {
   if (loading.value || saving.value) return
@@ -82,14 +92,21 @@ async function run() {
   const loaded = await load()
   if (name !== props.name || tripId !== props.tripId) return
   if (!loaded) outcome.value = 'failed'
+  else if (!textAvailable()) turnOff()
   else if (preferences.value?.textEnabled) await find()
   else notice.value = true
 }
 
 async function allow() {
-  if (!(await choose('TEXT', true)) || !notice.value) return
-  notice.value = false
-  await find()
+  const saved = await choose('TEXT', true)
+  if (!notice.value) return
+  if (!textAvailable()) {
+    notice.value = false
+    turnOff()
+  } else if (saved) {
+    notice.value = false
+    await find()
+  }
 }
 
 async function decline() {
@@ -115,13 +132,13 @@ async function find() {
     return
   }
   outcome.value = found.value || next.status === 'OFF' ? null : outcomeOf(next)
-  // 누른 버튼이 사라져 포커스가 빠졌을 때만 옮긴다. 기다리는 동안 다른 칸으로 옮겼으면 그대로 둔다.
+  if (next.status === 'OFF' || outcome.value === 'limit') keepFocus()
+}
+
+// 누른 버튼이 사라져 포커스가 빠졌을 때만 옮긴다. 기다리는 동안 다른 칸으로 옮겼으면 그대로 둔다.
+function keepFocus() {
   const active = document.activeElement
-  if (
-    (next.status === 'OFF' || outcome.value === 'limit') &&
-    (!active || active === document.body || status.value?.$el.contains(active))
-  )
-    focusNotice()
+  if (!active || active === document.body || status.value?.$el.contains(active)) focusNotice()
 }
 
 // 짐 수정은 저장된 품목으로 'chosen'을 열어 받은 후보 없이 [바꾸기]가 보일 수 있다. 그때는 바로 찾는다(log 12/22 N05).

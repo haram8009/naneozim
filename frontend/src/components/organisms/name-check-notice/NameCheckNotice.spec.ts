@@ -48,6 +48,12 @@ describe('이름 확인 표시', () => {
     expect(w.emitted('keep')).toBeUndefined()
   })
 
+  it('기능이 꺼져 있으면 고른 품목만 알리고 바꾸기를 숨긴다', () => {
+    const w = notice({ state: 'chosen', chosenName: '보조배터리', searchable: false })
+    expect(w.text()).toBe('보조배터리로 확인했어요')
+    expect(w.findAll('button')).toHaveLength(0)
+  })
+
   it('기능이 꺼져 있으면 찾기와 그대로 두기를 숨기고 확인 필요만 보인다', () => {
     const w = notice({ state: 'notFound', searchable: false })
     expect(w.text()).toContain('확인 필요')

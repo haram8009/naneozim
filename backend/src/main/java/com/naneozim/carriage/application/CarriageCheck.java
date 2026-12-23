@@ -2,7 +2,7 @@ package com.naneozim.carriage.application;
 
 import com.naneozim.baggage.application.BaggageService;
 import com.naneozim.baggage.domain.BaggageValues;
-import com.naneozim.carriage.application.CarriageRules.Rule;
+import com.naneozim.carriage.application.CarriageRules.RuleSet;
 import com.naneozim.item.application.ItemService;
 import com.naneozim.item.application.MyItems;
 import com.naneozim.item.application.OwnItem;
@@ -13,6 +13,7 @@ import com.naneozim.reference.application.CatalogMatch;
 import com.naneozim.trip.domain.Route;
 import com.naneozim.trip.domain.TripRepository;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -63,8 +64,7 @@ public class CarriageCheck {
   @Transactional(readOnly = true)
   public Map<Long, Map<ItemLocation, Verdict>> judge(long tripId, List<OwnItem> items) {
     Map<Long, Long> totals = quantities(items, null);
-    Map<Long, Map<ItemLocation, Rule>> found =
-        rules.forCatalogItems(totals.keySet(), route(tripId));
+    Map<Long, RuleSet> found = rules.forCatalogItems(totals.keySet(), route(tripId));
     return items.stream()
         .collect(
             Collectors.toMap(
@@ -90,7 +90,7 @@ public class CarriageCheck {
     Map<ItemLocation, Verdict> carriage = null;
     if (!noFlight) {
       Long catalogId = match.map(CatalogMatch::catalogItemId).orElse(null);
-      Map<ItemLocation, Rule> found =
+      RuleSet found =
           catalogId == null
               ? null
               : rules.forCatalogItems(Set.of(catalogId), route(tripId)).get(catalogId);
@@ -103,6 +103,37 @@ public class CarriageCheck {
         match.map(CatalogMatch::defaultWeightG).orElse(null),
         match.map(CatalogMatch::restricted).orElse(false),
         carriage);
+  }
+
+  /** 아직 저장하지 않은 짐 한 줄. catalogItemId는 품목을 찾지 못했으면 null, excludeItemId는 고치는 중인 짐이 없으면 null. */
+  public record Planned(Long catalogItemId, int quantity, Long excludeItemId) {}
+
+  /**
+   * 함께 적은 짐들의 판정(S24 자동 분석). 개수 제한은 내 짐과 이 줄들을 모두 합치고, 고치는 중인 짐은 뺀다. 결과는 넘긴 순서대로이고 항공편 없음이면 null이다.
+   * 멤버가 아니면 404. {@link #preview}처럼 한 스냅샷에서 읽는다.
+   */
+  @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+  public List<Map<ItemLocation, Verdict>> planned(long tripId, long userId, List<Planned> rows) {
+    List<OwnItem> mine = myItems.list(tripId, userId);
+    long me = membership.requireMemberId(tripId, userId);
+    if (baggage.find(me).map(BaggageValues::noFlight).orElse(false)) {
+      return null;
+    }
+    Set<Long> excluded = rows.stream().map(Planned::excludeItemId).collect(Collectors.toSet());
+    Map<Long, Long> totals =
+        quantities(mine.stream().filter(o -> !excluded.contains(o.item().getId())).toList(), null);
+    Set<Long> catalogIds = new HashSet<>();
+    for (Planned row : rows) {
+      if (row.catalogItemId() != null) {
+        catalogIds.add(row.catalogItemId());
+        totals.merge(row.catalogItemId(), (long) row.quantity(), Long::sum);
+      }
+    }
+    Map<Long, RuleSet> found = rules.forCatalogItems(catalogIds, route(tripId));
+    return rows.stream()
+        .map(Planned::catalogItemId)
+        .map(id -> CarriageRules.judge(id, found.get(id), totals.getOrDefault(id, 0L)))
+        .toList();
   }
 
   /** 품목마다 수량 합계. 품목과 맞지 않는 짐은 뺀다. */

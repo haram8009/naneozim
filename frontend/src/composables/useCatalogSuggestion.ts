@@ -1,3 +1,4 @@
+import { trackBeta } from '@/utils/betaEvents'
 import { computed, onScopeDispose, ref, watch, type Ref } from 'vue'
 import { ApiError, api, call } from '@/api/client'
 import type { components } from '@/api/schema'
@@ -50,6 +51,7 @@ export function useCatalogSuggestion(
     const trimmed = name().trim()
     if (trimmed.length < 1 || trimmed.length > 20) return null
     const request = ++latest
+    trackBeta({ name: 'match_requested' })
     searching.value = true
     let next: CatalogSuggestion
     try {

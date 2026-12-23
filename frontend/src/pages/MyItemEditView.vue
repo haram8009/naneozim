@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { trackBeta } from '@/utils/betaEvents'
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ApiError, api, call, itemConflictLatest } from '@/api/client'
@@ -145,6 +146,8 @@ async function save() {
         body: { version: item.value.version, ...changes.value },
       }),
     )
+    trackBeta({ name: 'item_edited' })
+    if (catalogItemId.value !== undefined) trackBeta({ name: 'match_saved' })
     await backToList()
   } catch (error) {
     handleItemError(error)
@@ -162,6 +165,7 @@ async function remove() {
         params: { path: target },
       }),
     )
+    trackBeta({ name: 'item_deleted' })
     await backToList()
   } catch (error) {
     confirmingDelete.value = false
