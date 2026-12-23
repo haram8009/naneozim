@@ -25,7 +25,13 @@ const { myItems } = useMyItems(tripId)
 const form = ref<BaggageFormValue | null>(null)
 const saving = ref(false)
 
-// 처음 한 번만 채운다. 새로고침(S8)이 붙어도 고치던 칸을 덮지 않는다(ADR 0005).
+// 다른 방의 허용량으로 바로 옮기면 이 화면이 다시 쓰인다. 앞 방의 값과 저장 중 상태를 남기지 않는다.
+watch(tripId, () => {
+  form.value = null
+  saving.value = false
+})
+
+// 방마다 처음 한 번만 채운다. 새로고침(S8)이 붙어도 고치던 칸을 덮지 않는다(ADR 0005).
 watch(myItems, (response) => {
   if (response && !form.value) form.value = baggageForm(response.baggage)
 })
@@ -36,6 +42,8 @@ const request = computed(() => (form.value ? baggageRequest(form.value) : null))
 async function save() {
   if (!request.value) return
   const id = tripId.value
+  // 응답 전에 떠났으면 지금 화면을 옮기거나 바꾸지 않는다.
+  const stayed = () => tripId.value === id && route.name === 'baggage'
   saving.value = true
   try {
     await call(
@@ -45,13 +53,11 @@ async function save() {
       }),
     )
     trackBeta({ name: 'baggage_saved', tripId: id })
-    // 응답 전에 떠났으면 지금 화면을 옮기지 않는다.
-    if (tripId.value === id && route.name === 'baggage')
-      await router.replace({ name: 'my-items', params: { tripId: id } })
+    if (stayed()) await router.replace({ name: 'my-items', params: { tripId: id } })
   } catch (error) {
     handleError(error)
   } finally {
-    saving.value = false
+    if (stayed()) saving.value = false
   }
 }
 </script>

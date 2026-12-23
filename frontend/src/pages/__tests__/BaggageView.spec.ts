@@ -20,6 +20,20 @@ type ErrorCode = components['schemas']['ErrorCode']
 
 vi.mock('@/router/goToLogin', () => ({ goToLogin: vi.fn<(path: string) => void>() }))
 
+/** 화면이 쓰는 새로고침. 아직 이 화면에는 같은 방을 다시 부르는 동작이 없어 테스트가 직접 부른다. */
+const screen = vi.hoisted(() => ({ reload: async () => {} }))
+vi.mock('@/composables/useMyItems', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@/composables/useMyItems')>()
+  return {
+    ...original,
+    useMyItems: (...args: Parameters<typeof original.useMyItems>) => {
+      const result = original.useMyItems(...args)
+      screen.reload = result.reload
+      return result
+    },
+  }
+})
+
 let wrapper: VueWrapper | undefined
 afterEach(() => {
   wrapper?.unmount()
@@ -31,6 +45,12 @@ afterEach(() => {
 const NOT_SET = { baggage: null }
 const NO_FLIGHT = {
   baggage: { noFlight: true, cabinAllowanceG: null, checkedAllowanceG: null, bagWeightG: 0 },
+}
+const OSAKA: BaggageResponse = {
+  noFlight: false,
+  cabinAllowanceG: 10000,
+  checkedAllowanceG: 23000,
+  bagWeightG: 3500,
 }
 const CONFIRMED = { confirmedAt: '2026-12-11T09:00:00Z' }
 
@@ -72,13 +92,14 @@ function saveButton(w: VueWrapper) {
   return w.findAll('button').find((b) => b.text() === '저장하기')!
 }
 
-function capturePut() {
+function capturePut(trips: string[] = []) {
   const bodies: UpdateBaggageRequest[] = []
   server.use(
     http.put<{ tripId: string }, UpdateBaggageRequest>(
       '*/api/trips/:tripId/me/baggage',
-      async ({ request }) => {
+      async ({ params, request }) => {
         const body = await request.json()
+        trips.push(params.tripId)
         bodies.push(body)
         return HttpResponse.json({
           noFlight: body.noFlight,
@@ -282,5 +303,136 @@ describe('수하물 허용량', () => {
     expect(router.currentRoute.value.fullPath).toBe(to)
     expect(trips).toEqual(['tokyoTrip_42'])
     expect(events).toEqual(['baggage_saved'])
+  })
+
+  it('새로고침 응답이 와도 고치던 칸은 덮지 않는다', async () => {
+    const { wrapper } = await open()
+    await field(wrapper, '기내 허용 무게').setValue('9')
+    server.use(
+      http.get('*/api/trips/:tripId/me/items', () =>
+        HttpResponse.json({ ...mockMyItems(), ...CONFIRMED, baggage: OSAKA }),
+      ),
+    )
+    await screen.reload()
+    await flushPromises()
+    // 응답은 왔지만(확정 안내) 칸은 그대로다.
+    expect(wrapper.text()).toContain('바꿔서 저장하면 목록 확정이 풀려요.')
+    expect(field(wrapper, '기내 허용 무게').element.value).toBe('9')
+    expect(field(wrapper, '위탁 허용 무게').element.value).toBe('15')
+  })
+
+  describe('다른 방의 수하물 허용량으로 바로 옮기면', () => {
+    const OSAKA_PATH = '/trips/osakaTrip_42/my-items/baggage'
+
+    /** 도쿄 방은 기내 7 · 위탁 15, 오사카 방은 기내 10 · 위탁 23 · 가방 3.5. */
+    async function openTokyo(beforeRespond?: (tripId: string) => Promise<void> | undefined) {
+      const opened = await open()
+      server.use(
+        http.get<{ tripId: string }>('*/api/trips/:tripId/me/items', async ({ params }) => {
+          await beforeRespond?.(params.tripId)
+          const osaka = params.tripId === 'osakaTrip_42'
+          return HttpResponse.json({ ...mockMyItems(), ...(osaka && { baggage: OSAKA }) })
+        }),
+      )
+      return opened
+    }
+
+    function values(w: VueWrapper) {
+      return ['기내 허용 무게', '위탁 허용 무게', '위탁 가방 무게 (선택)'].map(
+        (label) => field(w, label).element.value,
+      )
+    }
+
+    it('고치던 값 대신 그 방의 허용량을 채우고 그 값을 그 방에 저장한다', async () => {
+      const trips: string[] = []
+      const bodies = capturePut(trips)
+      const { router, wrapper } = await openTokyo()
+      await field(wrapper, '기내 허용 무게').setValue('9')
+      await router.push(OSAKA_PATH)
+      await vi.waitFor(() => expect(values(wrapper)).toEqual(['10', '23', '3.5']))
+
+      await saveButton(wrapper).trigger('click')
+      await vi.waitFor(() =>
+        expect(router.currentRoute.value.fullPath).toBe('/trips/osakaTrip_42/my-items'),
+      )
+      expect(bodies).toEqual([
+        { noFlight: false, cabinAllowanceG: 10000, checkedAllowanceG: 23000, bagWeightG: 3500 },
+      ])
+      expect(trips).toEqual(['osakaTrip_42'])
+    })
+
+    it('그 방의 응답이 오기 전에는 앞 방의 값을 저장할 수 없다', async () => {
+      const respond = deferred()
+      const { router, wrapper } = await openTokyo(() => respond.promise)
+      await router.push(OSAKA_PATH)
+      await flushPromises()
+      expect(hasField(wrapper, '기내 허용 무게')).toBe(false)
+      expect(saveButton(wrapper)).toBeUndefined()
+      respond.resolve()
+      await vi.waitFor(() => expect(values(wrapper)).toEqual(['10', '23', '3.5']))
+    })
+
+    it('앞 방의 늦은 허용량 응답은 새 방의 칸을 채우지 않는다', async () => {
+      const kyoto = deferred()
+      const kyotoAsked = deferred()
+      const { router, wrapper } = await openTokyo((id) => {
+        if (id !== 'kyotoTrip_42') return
+        kyotoAsked.resolve()
+        return kyoto.promise
+      })
+      await router.push('/trips/kyotoTrip_42/my-items/baggage')
+      await kyotoAsked.promise
+      await router.push(OSAKA_PATH)
+      await vi.waitFor(() => expect(values(wrapper)).toEqual(['10', '23', '3.5']))
+      kyoto.resolve()
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      expect(values(wrapper)).toEqual(['10', '23', '3.5'])
+    })
+
+    it.each([
+      { result: '성공', fails: false },
+      { result: '실패', fails: true },
+    ])(
+      '앞 방에서 저장 중이었어도 저장할 수 있고, 앞 방의 늦은 $result 응답이 새 방의 저장 중을 풀지 않는다',
+      async ({ fails }) => {
+        const requested = { tokyoTrip_42: deferred(), osakaTrip_42: deferred() }
+        const tokyo = deferred()
+        const osaka = deferred()
+        const answered = deferred()
+        const { router, wrapper } = await openTokyo()
+        server.use(
+          http.put<{ tripId: 'tokyoTrip_42' | 'osakaTrip_42' }>(
+            '*/api/trips/:tripId/me/baggage',
+            async ({ params }) => {
+              requested[params.tripId].resolve()
+              await (params.tripId === 'tokyoTrip_42' ? tokyo : osaka).promise
+              answered.resolve()
+              return fails
+                ? HttpResponse.json(
+                    { code: 'INVALID_INPUT', message: '허용량은 0~100kg으로 넣어 주세요.' },
+                    { status: 400 },
+                  )
+                : HttpResponse.json(OSAKA)
+            },
+          ),
+        )
+        await saveButton(wrapper).trigger('click')
+        await requested.tokyoTrip_42.promise
+        await router.push(OSAKA_PATH)
+        await vi.waitFor(() => expect(values(wrapper)).toEqual(['10', '23', '3.5']))
+        expect(saveButton(wrapper).attributes('disabled')).toBeUndefined()
+
+        await saveButton(wrapper).trigger('click')
+        await requested.osakaTrip_42.promise
+        tokyo.resolve()
+        await answered.promise
+        await new Promise((resolve) => setTimeout(resolve, 50))
+        expect(saveButton(wrapper).attributes('disabled')).toBeDefined()
+        // 앞 방의 실패는 지금처럼 알린다.
+        expect(wrapper.text().includes('허용량은 0~100kg으로 넣어 주세요.')).toBe(fails)
+        expect(router.currentRoute.value.fullPath).toBe(OSAKA_PATH)
+        osaka.resolve()
+      },
+    )
   })
 })
