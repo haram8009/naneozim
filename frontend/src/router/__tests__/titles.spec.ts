@@ -19,6 +19,8 @@ describe('탭 제목', () => {
     ['/privacy', '개인정보 처리방침 · 나눠, 짐!'],
     ['/account/ai', 'AI 전송 설정 · 나눠, 짐!'],
     ['/trips/tokyoTrip_42/menu/account/ai', 'AI 전송 설정 · 나눠, 짐!'],
+    ['/account/usage', '이용 분석 설정 · 나눠, 짐!'],
+    ['/trips/tokyoTrip_42/menu/account/usage', '이용 분석 설정 · 나눠, 짐!'],
     ['/trips/tokyoTrip_42/menu/guide', '서비스 안내 · 나눠, 짐!'],
     ['/trips/tokyoTrip_42/menu/guide/intro', '나너짐 소개 · 나눠, 짐!'],
     ['/trips/tokyoTrip_42/menu/guide/install', '홈 화면에 추가 · 나눠, 짐!'],

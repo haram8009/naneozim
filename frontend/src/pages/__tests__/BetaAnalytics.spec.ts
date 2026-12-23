@@ -146,8 +146,8 @@ it.each([
   await go('/account/ai')
   await flip('물품명 자동 분석')
   expect(betaConsent.value).toBe(!beta)
-  await go('/account')
-  await flip('이용 분석 참여 (선택)')
+  await go('/account/usage')
+  await (beta ? press('동의하기') : flip('이용 기록 전송'))
   expect(betaConsent.value).toBe(beta)
   expect(changes).toEqual([{ channel: 'TEXT', enabled: ai, noticeVersion: 2 }])
 
@@ -165,13 +165,13 @@ it.each([
 
 /** 동의하고 한 건을 보낸 뒤 화면에서 그만둔다. */
 async function agreeThen(state: string, events: string[]) {
-  await go('/account')
-  await flip('이용 분석 참여 (선택)')
+  await go('/account/usage')
+  await press('동의하기')
   await go(ROOM + '/my-items')
   await check('옷')
   await vi.waitFor(() => expect(events).toEqual(['item_checked']))
-  await go(state === '탈퇴' ? '/account/withdraw' : '/account')
-  if (state === '철회') await flip('이용 분석 참여 (선택)')
+  await go({ 탈퇴: '/account/withdraw', 철회: '/account/usage' }[state] ?? '/account')
+  if (state === '철회') await flip('이용 기록 전송')
   if (state === '로그아웃') await press('로그아웃')
   if (state === '탈퇴') {
     await wrapper!.get('input[type="checkbox"]').setValue(true)
