@@ -5,6 +5,7 @@ import com.naneozim.member.application.AiPreferences;
 import com.naneozim.recommendation.infra.*;
 import com.naneozim.recommendation.infra.ResponsesOutcome.Failed;
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.time.*;
 import java.util.function.Supplier;
 import org.slf4j.LoggerFactory;
@@ -12,6 +13,7 @@ import org.springframework.boot.context.properties.*;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
+import tools.jackson.databind.json.JsonMapper;
 
 @Service
 @EnableConfigurationProperties(AiBudget.Prices.class)
@@ -22,8 +24,11 @@ record AiBudget(
     JdbcClient jdbc,
     LoginAccounts accounts,
     AiPreferences preferences,
-    CallRateLimiter limiter)
+    CallRateLimiter limiter,
+    JsonMapper json)
     implements ModelCaller.Dispatch {
+  private static final int OVERHEAD_TOKENS = 1000;
+
   @ConfigurationProperties("ai")
   record Prices(
       String pricedModel,
@@ -71,13 +76,32 @@ record AiBudget(
     return switches.callable(enabled);
   }
 
+  /**
+   * 예약할 입력 토큰의 상한. 토큰 하나는 1바이트 이상이므로 글자만 보내는 호출은 보낸 글의 UTF-8 바이트 수를 넘지 않는다(#693). 스키마는 공급자가 다른 모양으로
+   * 바꿔 넣을 수 있어 두 배로 잡고, 메시지 구분 토큰의 여유를 더한다. 이미지 토큰은 미리 알 수 없어 사진은 모델의 최대 입력을 쓴다.
+   */
+  int inputLimit(Attempt attempt, ResponsesRequest request) {
+    if (isPhoto(attempt)) return prices.maxInputTokens();
+    long bytes =
+        bytes(request.instructions())
+            + bytes(request.input())
+            + bytes(request.schemaName())
+            + 2 * bytes(json.writeValueAsString(request.schema()))
+            + OVERHEAD_TOKENS;
+    return (int) Math.min(bytes, prices.maxInputTokens());
+  }
+
+  private static long bytes(String text) {
+    return text.getBytes(StandardCharsets.UTF_8).length;
+  }
+
   @Override
   public ResponsesOutcome send(
       long user, Attempt attempt, ResponsesRequest request, Supplier<ResponsesOutcome> call) {
     boolean destination = isDestination(attempt);
     boolean photo = isPhoto(attempt);
     if (!isOpen(attempt) || request.maxOutputTokens() <= 0) return new Failed(ModelFailure.OFF);
-    BigDecimal max = prices.won(prices.maxInputTokens(), request.maxOutputTokens());
+    BigDecimal max = prices.won(inputLimit(attempt, request), request.maxOutputTokens());
     Reservation r =
         tx.execute(
             status -> {
