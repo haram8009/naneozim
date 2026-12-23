@@ -1205,6 +1205,7 @@ it('검토에서는 상태별로 묶고 편집을 취소하면 원래 항목을 
   await vi.waitFor(() => expect(w.text()).toContain('총 2종을 찾았어요'))
   expect(w.text()).toContain('체크할 짐')
   expect(w.text()).toContain('확인이 필요한 짐')
+  expect(w.get('[aria-label="사진 속 짐 확인"]').text()).not.toContain('수량 확인')
   expect(w.find('[aria-label="인식 이름"]').exists()).toBe(false)
   await button(w, '정보 입력').trigger('click')
   await w.get('[aria-label="인식 이름"]').setValue('수건')
