@@ -1,3 +1,4 @@
+import { trackBeta } from '@/utils/betaEvents'
 import { reactive, type Ref } from 'vue'
 import { ApiError, api, call } from '@/api/client'
 import type { components } from '@/api/schema'
@@ -42,6 +43,7 @@ export function useItemCheck(tripId: Ref<string>, reload: () => Promise<void>) {
           body: item.category === 'SHARED' ? { checked, version: item.version } : { checked },
         }),
       )
+      trackBeta({ name: 'item_checked' })
     } catch (error) {
       if (!(error instanceof ApiError) || !RELOAD_ON.has(error.code)) {
         pressed.delete(item.id)

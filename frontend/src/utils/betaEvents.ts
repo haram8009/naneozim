@@ -1,0 +1,166 @@
+import { ref } from 'vue'
+
+const events = [
+  'visit',
+  'install_help',
+  'standalone_open',
+  'suggestion_requested',
+  'suggestion_chosen',
+  'invite_view',
+  'login_start',
+  'login_result',
+  'join_saved',
+  'trip_saved',
+  'invite_share',
+  'suggestion_shown',
+  'suggestion_saved',
+  'match_requested',
+  'match_chosen',
+  'match_saved',
+  'item_added',
+  'item_edited',
+  'item_deleted',
+  'self_assigned',
+  'item_checked',
+  'list_confirmed',
+  'distribution_ready',
+  'distribution_preview',
+  'distribution_applied',
+  'reassigned',
+  'baggage_saved',
+  'expense_saved',
+  'settlement_view',
+  'feedback_saved',
+  'photo_applied',
+] as const
+export type BetaEvent = { name: (typeof events)[number] }
+const keyName = 'beta-session'
+const loginKey = 'beta-login'
+let project = ''
+let actor = ''
+let controller = new AbortController()
+const sent = new Set<string>()
+export const betaAvailable = ref(false)
+export const betaConsent = ref(false)
+
+export function configureBeta(key: string) {
+  project = /^phc_[A-Za-z0-9]+$/.test(key) ? key : ''
+  betaAvailable.value = !!project
+}
+
+export function setBetaConsent(allow: boolean) {
+  if (allow && betaConsent.value) return
+  controller.abort()
+  controller = new AbortController()
+  sent.clear()
+  actor = allow && project ? crypto.randomUUID() : ''
+  betaConsent.value = !!actor
+  try {
+    sessionStorage.removeItem(keyName)
+    sessionStorage.removeItem(loginKey)
+    if (actor) sessionStorage.setItem(keyName, project + ':' + actor)
+  } catch {
+    /* 저장이 막혀 있으면 현재 화면에서만 허용한다. */
+  }
+}
+
+export async function initBeta() {
+  try {
+    const response = await fetch('/beta-key.txt', {
+      cache: 'no-store',
+      referrerPolicy: 'no-referrer',
+    })
+    if (!response.ok) return
+    configureBeta((await response.text()).trim())
+    const [savedProject, saved] = (sessionStorage.getItem(keyName) ?? '').split(':')
+    if (project && project === savedProject && saved && /^[a-f0-9-]{36}$/.test(saved)) {
+      actor = saved
+      betaConsent.value = true
+      if (sessionStorage.getItem(loginKey) === actor) {
+        sessionStorage.removeItem(loginKey)
+        // 인증에서 돌아온 첫 진입만 센다. 로그인 성공 여부는 추측하지 않는다.
+        trackBeta({ name: 'login_result' })
+      }
+    }
+  } catch {
+    /* 설정이 없으면 분석은 꺼 둔다. */
+  }
+}
+
+// SDK 자동 수집·녹화·재시도 없이 명시한 사건만 보낸다. 중복 검사 키는 메모리에만 둔다.
+export function trackBeta({ name }: BetaEvent, once?: string) {
+  send(name, once)
+}
+
+// 동의 뒤에 연 작성 화면만 시간을 잰다. 작성 중 철회하면 시간은 버린다.
+export function startItemTimer() {
+  const session = actor
+  const start = performance.now()
+  const operation = actor ? crypto.randomUUID() : ''
+  return () => {
+    if (session && session === actor) {
+      const durationSeconds = Math.floor((performance.now() - start) / 1000)
+      trackPacking({ name: 'item_added', durationSeconds }, operation)
+    } else trackBeta({ name: 'item_added' })
+  }
+}
+
+type PackingEvent =
+  | {
+      name:
+        | 'distribution_ready'
+        | 'distribution_preview'
+        | 'distribution_applied'
+        | 'reassigned'
+        | 'suggestion_requested'
+        | 'suggestion_shown'
+        | 'suggestion_chosen'
+        | 'suggestion_saved'
+        | 'item_edited'
+        | 'item_deleted'
+    }
+  | { name: 'photo_applied'; checkedCount: number }
+  | { name: 'item_added'; durationSeconds: number }
+
+// 작업 ID는 호출자가 재시도에도 유지한다. 숫자도 원본 객체를 전개하지 않고 새로 만든다.
+export function trackPacking(event: PackingEvent, operation: string) {
+  if (!operation) return
+  if (event.name === 'photo_applied') {
+    const { checkedCount } = event
+    if (Number.isSafeInteger(checkedCount) && checkedCount >= 0)
+      send(event.name, operation, { checkedCount })
+  } else if (event.name === 'item_added') {
+    const { durationSeconds } = event
+    if (Number.isSafeInteger(durationSeconds) && durationSeconds >= 0)
+      send(event.name, operation, { durationSeconds })
+  } else send(event.name, operation)
+}
+
+function send(name: BetaEvent['name'], once?: string, metrics?: Record<string, number>) {
+  if (!actor || !project || !events.includes(name)) return
+  if (name === 'login_start') {
+    try {
+      sessionStorage.setItem(loginKey, actor)
+    } catch {
+      /* 귀환은 연결하지 않는다. */
+    }
+  }
+  if (once) {
+    const id = name + ':' + once
+    if (sent.has(id)) return
+    sent.add(id)
+  }
+  void fetch('https://us.i.posthog.com/i/v0/e/', {
+    method: 'POST',
+    credentials: 'omit',
+    referrerPolicy: 'no-referrer',
+    redirect: 'error',
+    signal: controller.signal,
+    keepalive: true,
+    body: JSON.stringify({
+      api_key: project,
+      event: name,
+      properties: { ...metrics, distinct_id: actor, $ip: null, $process_person_profile: false },
+    }),
+  }).catch(() => undefined)
+}

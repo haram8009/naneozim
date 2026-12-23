@@ -12,11 +12,13 @@ cat > "$prod/.env" <<'ENV'
 PUBLIC_ORIGIN=https://live.example.test
 DB_PASSWORD=production-fixture
 KAKAO_CLIENT_ID=live-client
+POSTHOG_KEY=phc_live
 ENV
 cat > "$work/valid" <<'ENV'
 PUBLIC_ORIGIN=https://stage.example.test
 DB_PASSWORD=staging-fixture
 KAKAO_CLIENT_ID=stage-client
+POSTHOG_KEY=phc_stage
 BACKEND_IMAGE=ghcr.io/haram8009/naneozim-backend:staging-0123456789abcdef0123456789abcdef01234567
 FRONTEND_IMAGE=ghcr.io/haram8009/naneozim-frontend:staging-0123456789abcdef0123456789abcdef01234567
 ENV
@@ -32,7 +34,7 @@ check
 for bad in PUBLIC_ORIGIN=https://live.example.test PUBLIC_ORIGIN=https://LIVE.example.test PUBLIC_ORIGIN=http://stage.example.test \
   DB_PASSWORD=production-fixture KAKAO_CLIENT_ID=live-client BACKEND_IMAGE=backend:latest \
   COMPOSE_PROJECT_NAME=naneozim OPENAI_BASE_URL=https://ai.example.test/v1 PACKING_MODEL=disabled DISCORD_WEBHOOK_URL=disabled \
-  SHEETS_ID=disabled ANALYTICS_KEY=disabled; do
+  POSTHOG_KEY=phc_live SHEETS_ID=disabled ANALYTICS_KEY=disabled; do
   { grep -v "^${bad%%=*}=" "$work/valid"; echo "$bad"; } > "$stage/.env.staging"
   reject "${bad%%=*}"
 done

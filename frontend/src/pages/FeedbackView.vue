@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { trackBeta } from '@/utils/betaEvents'
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { api, ApiError, call } from '@/api/client'
@@ -73,6 +74,7 @@ async function send() {
         body: { category, text, screen, version: APP_VERSION },
       }),
     )
+    trackBeta({ name: 'feedback_saved' }, key)
   } catch (error) {
     sending.value = false
     if (!(error instanceof ApiError)) throw error

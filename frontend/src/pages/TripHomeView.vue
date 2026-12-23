@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { trackBeta } from '@/utils/betaEvents'
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { ApiError, api, call } from '@/api/client'
@@ -146,6 +147,7 @@ async function assign(memberId: number | null) {
         body: { assigneeMemberId: memberId, version: target.item.version },
       }),
     )
+    if (memberId === home.value?.me.memberId) trackBeta({ name: 'self_assigned' })
   } catch (error) {
     // 그 밖의 오류도 시트를 닫는다. 토스트가 시트 아래에 깔리지 않게 한다.
     if (!(error instanceof ApiError) || !RELOAD_ON.has(error.code)) {
