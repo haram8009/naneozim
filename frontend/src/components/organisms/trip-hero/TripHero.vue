@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import type { components } from '@/api/schema'
 import chevronRight from '@/assets/icons/chevron-right.svg'
 import artwork from '@/assets/trip-artwork.svg'
+import { tripCover } from '@/utils/tripCovers'
 import thumbnail from '@/assets/trip-thumbnail.svg'
 import AppIcon from '@/components/atoms/app-icon/AppIcon.vue'
 import { todayInSeoul } from '@/utils/calendar'
@@ -24,13 +25,14 @@ const {
   badgeText,
   shape = 'compact',
 } = defineProps<{
-  trip: Pick<TripSummary, 'destination' | 'startDate' | 'endDate' | 'dDay'>
+  trip: Pick<TripSummary, 'coverId' | 'destination' | 'startDate' | 'endDate' | 'dDay'>
   memberCount?: number
   badgeText?: string
   shape?: 'compact' | 'square'
   chevron?: boolean
 }>()
 
+const cover = computed(() => tripCover(trip.coverId))
 const meta = computed(() => {
   const dates = formatTripDates(trip.startDate, trip.endDate)
   return memberCount === undefined ? dates : `${dates} · ${memberCount}명`
@@ -49,7 +51,11 @@ const badge = computed(() => {
     v-if="shape === 'square'"
     class="relative aspect-square overflow-hidden rounded-lg bg-brand-ink text-paper"
   >
-    <img :src="artwork" alt="" class="absolute inset-0 size-full object-cover" />
+    <img :src="cover?.src ?? artwork" alt="" class="absolute inset-0 size-full object-cover" />
+    <div
+      v-if="cover"
+      class="absolute inset-0 bg-linear-to-b from-ink/70 via-transparent to-ink/90"
+    />
     <span v-if="badge" class="absolute top-3.5 right-4 text-20 font-bold">{{ badge }}</span>
     <div class="absolute right-4 bottom-4 left-4.5 flex flex-col gap-1">
       <p class="text-26 font-bold">{{ trip.destination }} 여행</p>
@@ -57,7 +63,7 @@ const badge = computed(() => {
     </div>
   </div>
   <div v-else class="flex items-center gap-3 rounded-md bg-surface py-2 pr-4 pl-2">
-    <img :src="thumbnail" alt="" width="56" height="56" class="shrink-0 rounded-sm" />
+    <img :src="cover?.src ?? thumbnail" alt="" width="56" height="56" class="shrink-0 rounded-sm" />
     <div class="flex min-w-0 flex-1 flex-col gap-0.5">
       <div class="flex items-center gap-0.5">
         <p class="min-w-0 text-16 font-bold text-ink">{{ trip.destination }} 여행</p>
