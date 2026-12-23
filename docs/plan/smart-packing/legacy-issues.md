@@ -23,7 +23,7 @@ GitHub 이슈 191건에서 최초 신규 등록 [#434](https://github.com/haram8
 
 | 기존 이슈 | 연결 작업과 조치 |
 |---|---|
-| [#260](https://github.com/haram8009/naneozim/issues/260) 여행지 맞춤 초기 짐 | [#435](https://github.com/haram8009/naneozim/issues/435) [#450](https://github.com/haram8009/naneozim/issues/450) GMS 콘솔 모델 선정은 개발 환경으로 한정한다. T15는 운영 OpenAI 직접 호출·비용·OFF·미인식 결과를 확인한다. 여행지 일일 한도는 유지하고 개인 초기 선택 변경은 S28로 넘긴다. |
+| [#260](https://github.com/haram8009/naneozim/issues/260) 여행지 맞춤 초기 짐 | [#435](https://github.com/haram8009/naneozim/issues/435) [#450](https://github.com/haram8009/naneozim/issues/450) GMS 콘솔 모델 선정은 개발 환경으로 한정한다. T15는 운영 OpenAI 직접 호출·비용·OFF·미인식 결과를 확인한다. 여행지 추천은 계정당 분당 5회와 공통 월 상한으로 막고(하루 한도 없음, log 12/24) 개인 초기 선택 변경은 S28로 넘긴다. |
 | [#263](https://github.com/haram8009/naneozim/issues/263) 모호한 짐 이름 매칭 | [#435](https://github.com/haram8009/naneozim/issues/435) [#438](https://github.com/haram8009/naneozim/issues/438) 버튼을 눌러야만 후보를 얻는 조건과 운영 GMS 고정 문구를 교체한다. 동의 후 이름 칸을 벗어나면 조회한다. N03 완료 표시는 [#265](https://github.com/haram8009/naneozim/issues/265)와 맞추고 N04·N06 평가와 장애 검증은 유지한다. |
 | [#265](https://github.com/haram8009/naneozim/issues/265) 모호한 짐 이름 매칭 | [#437](https://github.com/haram8009/naneozim/issues/437) [#440](https://github.com/haram8009/naneozim/issues/440) N05에서 옛 버튼 전용 흐름을 또 만들지 않는다. 기존 실응답·거절·빈 후보·편집 시 자기 수량 제외를 검증하고 자동 조회·취소·늦은 응답은 S24에서 한 번 구현한다. 후보 선택만으로 입력을 바꾸지 않는다. |
 | [#266](https://github.com/haram8009/naneozim/issues/266) 공통 반입 검사 | [#441](https://github.com/haram8009/naneozim/issues/441) [#444](https://github.com/haram8009/naneozim/issues/444) R08에 저장과 확정 판정표를 연결한다. 모든 위치 금지는 저장 차단, 위치 오류·수량 초과·조건 누락은 저장 후 확정 차단, 확인 필요는 본인 확인 후 다른 차단이 없을 때 확정한다. |

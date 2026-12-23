@@ -628,6 +628,19 @@ describe('여행방 만들기 · 처음 짐 고르기', () => {
     expect(names(w)).toHaveLength(8)
   })
 
+  it('여행지는 알아봤지만 추천 짐이 없으면 문구 없이 기본 짐으로 시작한다', async () => {
+    captureSuggestions(() => defaultsOnly('READY'))
+    const bodies = capturePost()
+    const { w } = await open()
+    await toPicker(w)
+    expect(w.get('h2').text()).toBe('기본 짐으로 시작할까요?')
+    expect(w.text()).not.toContain('여행지 정보를 찾지 못해')
+    expect(button(w, '기본 짐만 쓰기')).toBeUndefined()
+    await confirm(w).trigger('click')
+    await flushPromises()
+    expect(bodies[0]!.initialItems).toEqual({ catalogItemIds: DEFAULT_IDS })
+  })
+
   it('추천 기능이 꺼져 있으면 문구 없이 기본 짐만 보인다', async () => {
     captureSuggestions(() => defaultsOnly('OFF'))
     const { w } = await open()

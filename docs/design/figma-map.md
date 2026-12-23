@@ -580,7 +580,7 @@ Figma에서 `입장` 섹션 왼쪽, `여행방 만들기` 옆에 있다.
 | [`[확정]` 다시 불러오는 중](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1314-5270) | 1314:5270 | 다시 불러오기 버튼 자리에 '불러오는 중…' |
 | [`[확정]` 다시 실패](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1314-5286) | 1314:5286 | '이번에도 불러오지 못했어요', [기본 짐 목록으로 진행하기]만 |
 | [`[확정]` 여행지 미인식](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1339-7108) | 1339:7108 | '기본 짐으로 시작할까요?' 아래 '여행지 정보를 찾지 못해 기본 짐만 보여드려요'. 버튼은 [선택한 짐으로 설정]만 |
-| [`[확정]` 기본 짐으로 진행](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1314-5389) | 1314:5389 | '기본 짐으로 시작할까요?'와 기본 짐만 |
+| [`[확정]` 기본 짐으로 진행](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1314-5389) | 1314:5389 | '기본 짐으로 시작할까요?'와 기본 짐만. 버튼은 [선택한 짐으로 설정]만. 여행지는 알아봤지만 맞는 추천 짐이 없을 때와 추천을 껐을 때도 같다 |
 
 **초기 짐 고르기 · 참여 직후 시트** (1314:5478) — 홈 위 시트 '내 짐은 무엇을 챙길까요?'. '{목적지}라서 챙기면 좋은 짐'(추천, 체크 안 함)과 '늘 챙기는 짐'(기본, 체크) 두 칸. 위험 품목은 줄 끝에 '반입 주의'.
 

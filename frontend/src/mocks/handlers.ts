@@ -695,7 +695,8 @@ export const handlers = [
     return HttpResponse.json({ ...mockInvitePreview, full: params.token === 'full' })
   }),
   // 처음 짐 고르기(AI·T): 6월 오키나와의 추천을 돌려준다. 목적지가 '느림'이면 3초 뒤에, '실패'면 추천을
-  // 못 만들고(다시 불러오기도 실패), '없는곳'이면 여행지를 알아보지 못한다. 화면 상태를 개발 서버에서 보려고 둔다.
+  // 못 만들고(다시 불러오기도 실패), '없는곳'이면 여행지를 알아보지 못하고, '추천없음'이면
+  // 알아봤지만 맞는 추천 짐이 없다. 화면 상태를 개발 서버에서 보려고 둔다.
   http.post('*/api/packing-suggestions', async ({ request }) => {
     const { destination } =
       (await request.json()) as components['schemas']['PackingSuggestionRequest']
@@ -705,6 +706,8 @@ export const handlers = [
       return HttpResponse.json({ status: 'FAILED' as const, items: defaults })
     if (destination === '없는곳')
       return HttpResponse.json({ status: 'NONE' as const, items: defaults })
+    if (destination === '추천없음')
+      return HttpResponse.json({ status: 'READY' as const, items: defaults })
     return HttpResponse.json(mockPackingSuggestion)
   }),
   // 여행방 만들기: 언제나 공개 ID tokyoTrip_42 방을 만든 것처럼 돌려준다. 그 홈은 아래 GET이 그린다.
