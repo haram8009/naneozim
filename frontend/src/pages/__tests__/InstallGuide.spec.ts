@@ -4,6 +4,7 @@ import { createPinia } from 'pinia'
 import { createWebHistory, type Router } from 'vue-router'
 import { http, HttpResponse } from 'msw'
 import App from '@/App.vue'
+import AppToast from '@/components/molecules/app-toast/AppToast.vue'
 import type { components } from '@/api/schema'
 import { mockInitialItems } from '@/mocks/handlers'
 import { server } from '@/mocks/server'
@@ -253,6 +254,8 @@ describe('카카오톡에서 연 설치 안내', () => {
     const { w } = await open(GUIDE)
     await button(w, '홈 화면에 추가').trigger('click')
     expect(sheet(w).text()).toContain('기본 브라우저에서 열어 주세요')
+    // 복사 실패 토스트가 다시 누를 버튼을 가리지 않는다
+    expect(w.getComponent(AppToast).props('aboveTabBar')).toBe(true)
     await button(w, '나중에').trigger('click')
     expect(sheet(w).exists()).toBe(false)
     await vi.waitFor(() =>

@@ -60,7 +60,7 @@ export function createAppRouter(history: RouterHistory) {
       {
         path: `${TRIP}/menu/guide`,
         name: 'trip-guide',
-        meta: { title: '서비스 안내' },
+        meta: { title: '서비스 안내', toastAboveAction: true },
         component: () => import('@/pages/IntroView.vue'),
       },
       {

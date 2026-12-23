@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, useTemplateRef } from 'vue'
+import { computed, nextTick, useTemplateRef, watch } from 'vue'
 import { RouterView, useRoute } from 'vue-router'
 import TripOffline from '@/components/organisms/trip-offline/TripOffline.vue'
 import TripTabBar from '@/components/organisms/trip-tab-bar/TripTabBar.vue'
@@ -13,15 +13,14 @@ const tripId = computed(() => String(route.params.tripId))
 const tabBarInert = provideTabBarInert()
 const { offline, retry } = provideTripOffline()
 const content = useTemplateRef('content')
-/** 누른 버튼이 사라지므로 다시 연 화면으로 포커스를 옮긴다. */
-function reopen() {
-  retry()
-  void nextTick(() => content.value?.focus())
-}
+/** 안내의 제목과 버튼이 사라지므로 다시 연 화면으로 포커스를 옮긴다. */
+watch(offline, (now) => {
+  if (!now) void nextTick(() => content.value?.focus())
+})
 </script>
 
 <template>
-  <TripOffline v-if="offline" @retry="reopen" />
+  <TripOffline v-if="offline" @retry="retry" />
   <template v-else>
     <div ref="content" tabindex="-1" class="pb-safe-17 outline-none">
       <RouterView />

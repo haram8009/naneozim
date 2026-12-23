@@ -72,6 +72,7 @@ describe('연결이 끊긴 여행방', () => {
     reconnect()
     window.dispatchEvent(new Event('online'))
     await vi.waitFor(() => expect(w.text()).toContain('도쿄 여행'))
+    expect(document.activeElement).not.toBe(document.body)
   })
 
   it('앱을 내렸다 돌아오면 누르지 않아도 연다', async () => {
