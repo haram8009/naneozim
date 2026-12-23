@@ -22,6 +22,8 @@ tags:
   - name: Expense
   - name: Recommendation
     description: 여행지 맞춤 초기 짐 (AI·T, 12/18 이후)
+  - name: Favorite
+    description: 계정에 저장한 자주 챙기는 짐 (S28)
   - name: Feedback
     description: 베타 사용자가 앱에서 보내는 의견
 
@@ -105,6 +107,110 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '403': { $ref: '#/components/responses/Forbidden' }
+
+  /me/favorite-items:
+    get:
+      tags: [Favorite]
+      operationId: getFavoriteItems
+      description: 내 계정의 자주 챙기는 짐(S28). 여행에 참여하지 않아도 된다. 최근에 저장한 것부터
+      responses:
+        '200':
+          description: 저장한 짐. 없으면 빈 배열
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FavoriteItemsResponse' }
+              examples:
+                saved:
+                  summary: 품목과 맞은 짐과 맞지 않은 짐
+                  value:
+                    items:
+                      - { id: 12, name: 수제 엽서, quantity: 1, weightG: null, weightEstimated: false, location: null, catalogItem: null, version: 0 }
+                      - { id: 11, name: 보조 배터리, quantity: 2, weightG: 200, weightEstimated: true, location: CABIN, catalogItem: { catalogItemId: 1, name: 보조배터리 }, version: 3 }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [Favorite]
+      operationId: addFavoriteItems
+      description: |
+        한 건이든 여러 건이든 `rows`로 저장한다. 한 트랜잭션이라 한 행이라도 입력이 틀리면 400이고 아무것도 저장하지 않는다.
+        같은 짐은 계정에 하나만 둔다. 품목이 같으면 이름이 달라도 같은 짐이고, 맞는 품목이 없으면 띄어쓰기와 영문 대소문자를 뺀 이름이 같을 때 같은 짐이다.
+        이미 있으면 저장된 값을 바꾸지 않고 그 짐을 `ALREADY_SAVED`로 준다. 그래서 같은 요청을 다시 보내도 된다.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AddFavoriteItemsRequest' }
+            examples:
+              rows:
+                value:
+                  rows:
+                    - { clientRowId: a, name: 수제 엽서 }
+                    - { clientRowId: b, name: 보조배터리, quantity: 1, location: CABIN }
+      responses:
+        '200':
+          description: 행마다의 결과. 보낸 순서대로
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AddFavoriteItemsResponse' }
+              examples:
+                partlySaved:
+                  summary: 하나는 새로 저장하고 하나는 이미 있어 저장된 값을 준다
+                  value:
+                    rows:
+                      - clientRowId: a
+                        result: CREATED
+                        item: { id: 12, name: 수제 엽서, quantity: 1, weightG: null, weightEstimated: false, location: null, catalogItem: null, version: 0 }
+                      - clientRowId: b
+                        result: ALREADY_SAVED
+                        item: { id: 11, name: 보조 배터리, quantity: 2, weightG: 200, weightEstimated: true, location: CABIN, catalogItem: { catalogItemId: 1, name: 보조배터리 }, version: 3 }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /me/favorite-items/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+    patch:
+      tags: [Favorite]
+      operationId: updateFavoriteItem
+      description: 저장한 기본값만 바꾼다. 이미 여행에 넣은 짐은 바뀌지 않는다. 남의 것은 없는 ID와 같은 404 `ITEM_NOT_FOUND`
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/UpdateFavoriteItemRequest' } } }
+      responses:
+        '200':
+          description: 고친 짐. 바뀐 값이 없으면 `version`이 그대로다
+          content: { application/json: { schema: { $ref: '#/components/schemas/FavoriteItemResponse' } } }
+        '400':
+          description: '`INVALID_INPUT`. 바꾼 이름이나 품목이 이미 저장한 다른 짐과 같을 때도 400이다'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+              examples:
+                duplicate:
+                  value: { code: INVALID_INPUT, message: 이미 자주 챙기는 짐에 있어요. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: '`ITEM_VERSION_CONFLICT`. `latest`에 지금 저장된 값'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FavoriteItemConflictResponse' }
+              examples:
+                changedElsewhere:
+                  value:
+                    code: ITEM_VERSION_CONFLICT
+                    message: 다른 기기에서 먼저 바꿨어요.
+                    latest: { id: 11, name: 보조 배터리, quantity: 2, weightG: 200, weightEstimated: true, location: CABIN, catalogItem: { catalogItemId: 1, name: 보조배터리 }, version: 3 }
+    delete:
+      tags: [Favorite]
+      operationId: deleteFavoriteItem
+      description: 저장 목록에서만 지운다. 이미 여행에 넣은 짐은 그대로다. 남의 것은 없는 ID와 같은 404 `ITEM_NOT_FOUND`
+      responses:
+        '204': { description: 지움 }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
 
   /me/trips:
     get:
@@ -1016,6 +1122,80 @@ components:
           properties:
             text: { type: boolean }
             photo: { type: boolean }
+    FavoriteItemResponse:
+      type: object
+      description: 자주 챙기는 짐(`FavoriteItem`). 여행에 넣을 때 복사할 기본값이고 체크와 반입 판정은 없다
+      required: [id, name, quantity, weightG, weightEstimated, location, catalogItem, version]
+      properties:
+        id: { type: integer, format: int64 }
+        name: { type: string }
+        quantity: { type: integer, format: int32 }
+        weightG: { type: integer, format: int32, nullable: true, description: 1개당 무게 }
+        weightEstimated: { type: boolean, description: 품목의 예상 무게로 채웠으면 true }
+        location:
+          nullable: true
+          description: 기본 위치. null이면 정하지 않음
+          allOf: [ { $ref: '#/components/schemas/ItemLocation' } ]
+        catalogItem:
+          nullable: true
+          description: 이름과 맞춘 품목이나 고른 품목. 없으면 null
+          allOf: [ { $ref: '#/components/schemas/CatalogCandidate' } ]
+        version: { type: integer, format: int64 }
+    FavoriteItemsResponse:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/FavoriteItemResponse' } }
+    AddFavoriteItemsRequest:
+      type: object
+      required: [rows]
+      properties:
+        rows: { type: array, minItems: 1, maxItems: 50, items: { $ref: '#/components/schemas/NewFavoriteItem' } }
+    NewFavoriteItem:
+      type: object
+      required: [clientRowId, name]
+      properties:
+        clientRowId: { type: string, minLength: 1, maxLength: 40, description: 결과를 맞춰 볼 행 ID. 한 요청 안에서 겹치면 400. 저장하지 않는다 }
+        name: { type: string, minLength: 1, maxLength: 20, description: 길이는 앞뒤 공백을 지운 뒤 센다 }
+        quantity: { type: integer, format: int32, minimum: 1, default: 1 }
+        weightG: { type: integer, format: int32, minimum: 0, description: 1개당 무게. 없으면 품목의 예상 무게 }
+        location: { $ref: '#/components/schemas/ItemLocation' }
+        catalogItemId: { type: integer, format: int64, description: 고른 품목. 보내면 이름으로 찾지 않고 이 품목으로 정한다. 품목 사전에 없는 ID면 400 }
+    AddFavoriteItemsResponse:
+      type: object
+      required: [rows]
+      properties:
+        rows:
+          type: array
+          items:
+            type: object
+            required: [clientRowId, result, item]
+            properties:
+              clientRowId: { type: string }
+              result: { type: string, enum: [CREATED, ALREADY_SAVED] }
+              item: { $ref: '#/components/schemas/FavoriteItemResponse' }
+    UpdateFavoriteItemRequest:
+      type: object
+      required: [version]
+      description: 보낸 필드만 바꾼다. 이름을 바꾸면 품목을 다시 찾고, 직접 넣지 않은 무게는 새 품목의 예상 무게로 바꾼다
+      properties:
+        version: { type: integer, format: int64 }
+        name: { type: string, minLength: 1, maxLength: 20 }
+        quantity: { type: integer, format: int32, minimum: 1 }
+        weightG: { type: integer, format: int32, minimum: 0 }
+        location:
+          nullable: true
+          description: 보내지 않으면 그대로, null이면 기본 위치를 비운다
+          allOf: [ { $ref: '#/components/schemas/ItemLocation' } ]
+        catalogItemId: { type: integer, format: int64, description: 고른 품목. 보내지 않으면 name을 바꿀 때만 이름으로 다시 찾는다. 품목 사전에 없는 ID면 400 }
+    FavoriteItemConflictResponse:
+      description: 자주 챙기는 짐 충돌 409
+      allOf:
+        - $ref: '#/components/schemas/ErrorResponse'
+        - type: object
+          required: [latest]
+          properties:
+            latest: { $ref: '#/components/schemas/FavoriteItemResponse' }
     MeResponse:
       type: object
       required: [lastTripId]
