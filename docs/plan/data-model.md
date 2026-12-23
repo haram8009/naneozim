@@ -271,7 +271,7 @@ SQL로 직접 고친다. 처음 데이터는 Flyway로 넣는다.
 
 | 테이블 | 컬럼 | 비고 |
 |---|---|---|
-| `catalog_item` | id, name, default_weight_g, restricted | 품목. `restricted`는 위험 품목(위치를 직접 골라야 확정)이고 규칙이 있는지와 따로 정한다. 위탁을 금지하는 규칙을 넣는 품목은 true로 둔다. 노선별 검토 상태는 `carriage_review`에서 조회한다 |
+| `catalog_item` | id, name, default_weight_g, restricted, purpose_tag | 품목마다 대표 용도 태그(`purpose_tag`, 공백만으로 된 값과 NULL 금지)를 하나 둔다. 직전 버전이 열을 생략하면 `미분류`로 저장한다. 별칭은 해당 품목의 태그를 공유한다. 여행지 추천은 별도 `tag_item`을 쓴다. `restricted`는 위험 품목(위치를 직접 골라야 확정)이고 규칙이 있는지와 따로 정한다. 위탁을 금지하는 규칙을 넣는 품목은 true로 둔다. 노선별 검토 상태는 `carriage_review`에서 조회한다 |
 | `catalog_alias` | alias(UNIQUE, 정규화한 이름), catalog_item_id | 짐 이름을 품목과 맞출 때 쓴다. 정규화는 NFC, 공백을 모두 지움, 영문 소문자. 품목 이름도 별칭으로 넣는다 |
 | `carriage_rule` | id, catalog_item_id, route(NULL = 둘 다), location, verdict(`ALLOWED` / `FORBIDDEN` / `LIMITED`), max_quantity, volume_dependent, note, source_url, effective_date, scope, manual_check_required | 적용 범위는 일반 `GENERAL`·특정 항공사 `CARRIER_ONLY`·미상 `UNKNOWN`. 기본값은 미상과 수동 확인 필요. 용량에 따라 달라지는 규칙은 '확인 필요'로 판정한다 |
 | `carriage_rule_condition` | id, carriage_rule_id, input(`BATTERY_WH` / `CONTAINER_ML` / `BLADE_LENGTH_CM` / `TOOL_LENGTH_CM`), applies_to(`AEROSOL` / `DRIVER` / `OTHER`, NULL = 늘), max_value, review_over, total_key, max_total_ml, always_review, note, source_url, effective_date | 규칙 하나에 붙는 추가 조건의 기준(S25). `max_value`를 넘으면 그 위치에 실을 수 없고, `review_over`를 넘으면 확인 필요다. `always_review`면 출처끼리 달라 기준 안이어도 확인 필요다(손소독제). 경계값은 허용이다. `total_key`가 같은 내 짐의 용기 용량 × 수량을 합쳐 `max_total_ml`과 견준다. 기준이 있는데 값을 모르면 '확인 필요'다. 값은 [출처 검토](ai-carriage-sources.md) 8장 |
