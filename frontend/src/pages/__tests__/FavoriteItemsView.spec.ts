@@ -65,6 +65,27 @@ async function selectFavorites(names: string[]) {
 }
 
 describe('이번 여행에 추가', () => {
+  it('이번 여행에 입력한 배터리 용량을 해당 행으로 보낸다', async () => {
+    let sent: unknown
+    server.use(
+      http.post(batch, async ({ request }) => {
+        sent = await request.json()
+        return HttpResponse.json({
+          rows: [{ clientRowId: '1', result: 'CREATED', itemId: 301, findings: [], code: null }],
+        } satisfies Schemas['FavoriteCopiesResponse'])
+      }),
+    )
+    const w = await selectFavorites(['보조배터리'])
+    await button(w, '추가 조건 확인').trigger('click')
+    await vi.waitFor(() => expect(w.find('input[value="wh"]').exists()).toBe(true))
+    await w.get('input[value="wh"]').trigger('change')
+    await w.get('input[inputmode="decimal"]').setValue('80')
+    await button(w, '반입 조건 확인').trigger('click')
+    await button(w, '1개 추가하기').trigger('click')
+    await vi.waitFor(() =>
+      expect(sent).toMatchObject({ rows: [{ favoriteId: 1, conditions: { batteryWh: 80 } }] }),
+    )
+  })
   it('이미 등록한 짐은 직접 선택하고 이번 여행에만 수량과 위치를 바꾼다', async () => {
     const requests: unknown[] = []
     server.use(
@@ -83,7 +104,7 @@ describe('이번 여행에 추가', () => {
         } satisfies Schemas['FavoriteCopiesResponse'])
       }),
     )
-    const w = await selectFavorites(['운동화', '우산'])
+    const w = await selectFavorites(['운 동화', '우산'])
     expect(w.text()).toContain('이미 등록됨')
     await button(w, '전체 해제').trigger('click')
     expect(button(w, '0개 추가하기').attributes('disabled')).toBeDefined()
@@ -99,7 +120,7 @@ describe('이번 여행에 추가', () => {
     expect(requests).toEqual([
       { rows: [{ clientRowId: '1', favoriteId: 1, quantity: 2, location: 'CHECKED' }] },
     ])
-    expect(w.get('a[href$="/my-items/303"]').exists()).toBe(true)
+    expect(w.find('a[href$="/my-items/303"]').exists()).toBe(true)
   })
 
   it('응답 유실 뒤 같은 키로 다시 보내고 일부 실패 시 실패한 행만 재시도한다', async () => {
