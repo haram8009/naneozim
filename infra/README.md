@@ -443,7 +443,9 @@ BACKEND_IMAGE=ghcr.io/haram8009/naneozim-backend:staging-0123456789abcdef0123456
 FRONTEND_IMAGE=ghcr.io/haram8009/naneozim-frontend:staging-0123456789abcdef0123456789abcdef01234567
 ```
 
-AI 호출, 분석, Sheets, Discord는 검증에서 꺼 둔다. 빌드에 운영 키가 포함된 이미지는 사용하지 않는다. 연동 시험 전 검증 전용 분석 프로젝트, 별도 시트와 채널을 준비하고 허용 목록과 대조 검사를 추가한다. 운영 웹후크와 Actions 비밀값을 재사용하지 않는다.
+AI는 `OPENAI_API_KEY`를 넣으면 여행지 추천과 이름 매칭이 켜지고, 비우면 꺼진다. 운영과 다른 키여야 한다. 주소는 비우면 SSAFY GMS이고, OpenAI 직접 키면 `OPENAI_BASE_URL=https://api.openai.com/v1`을 함께 쓴다. 모델·단가·기능 플래그는 [`docker-compose.staging.yml`](docker-compose.staging.yml)에 있고 사진 분석은 꺼 둔다. 월 3만 원 상한은 검증 DB에서 따로 센다. 합성 데이터만 넣는다. 운영은 처리방침 공지 전까지 끈 채로 둔다.
+
+분석, Sheets, Discord는 검증에서 꺼 둔다. 빌드에 운영 키가 포함된 이미지는 사용하지 않는다. 연동 시험 전 검증 전용 분석 프로젝트, 별도 시트와 채널을 준비하고 허용 목록과 대조 검사를 추가한다. 운영 웹후크와 Actions 비밀값을 재사용하지 않는다.
 
 ```sh
 python3 infra/deploy/staging.py check "$prod" "$stage"  # 실제 Compose 설정만 비교
@@ -459,5 +461,12 @@ python3 infra/deploy/staging.py down "$prod" "$stage"
 - 12/22 로컬에서 `bash infra/tests/test-staging.sh` 통과. 임시 설정을 실제 Compose로 해석했다. 같은 주소·볼륨·포트·인증 정보와 운영 배포 경로를 거부하고, 실행·종료 명령은 모의 Docker로 확인한다.
 - 12/22 별도 로컬 Docker 프로젝트에서 합성 API(BusyBox)와 실제 Nginx로 두 번 재생성한 뒤 각각 로컬 헬스 UP을 확인했다. 양쪽 환경 파일 없이 컨테이너와 네트워크를 정리했다.
 - 12/23 `naneozim-stage.duckdns.org`가 운영과 같은 서버로 조회된다. 검증 전용 카카오 앱의 로그인 리다이렉트 URI를 대조했고, 서버 `.env.staging`의 카카오 키·시크릿과 DB 비밀번호가 운영과 다른 것을 값 출력 없이 확인했다.
-- 현장 확인은 미실시다. 두 호스트의 HTTPS 홈과 `/api/actuator/health`가 200이고 상태가 UP인지 확인한다. 새 브라우저 프로필에서 한쪽만 로그인하고 다른 쪽 `/api/me`가 401인지 확인한다. SESSION과 XSRF-TOKEN은 Secure이고 Domain이 없어야 한다. 반대 순서는 새 프로필로 반복한다.
-- 담당자 승인 후 전용 시험 계정으로 양쪽에 서로 다른 임의 이름의 합성 여행방을 하나씩 만든다. 각자 자신의 목록에만 표시되고 상대 환경에는 해당 이름이 없는지 확인한다. 숫자 ID는 우연히 겹칠 수 있다. 시험 방을 정리하고 시각·환경·검사별 성공 여부만 남긴다. 쿠키·실제 방 정보·콘솔 출력은 첨부하지 않는다.
+- 12/23 10:30 KST 검증 서버를 띄웠다. 두 주소의 홈과 `/api/actuator/health`가 200이고 상태는 UP이다. SESSION과 XSRF-TOKEN은 양쪽 모두 Secure이고 Domain이 없다. Caddy는 `bootstrap.sh` 대신 Caddyfile만 바꿔 다시 읽게 했고, 이전 파일은 서버의 `/etc/caddy/Caddyfile.before-333`에 있다.
+- 12/23 10:35 KST 담당자가 같은 카카오 계정으로 양쪽에 로그인하고 분리를 확인했다. 양쪽 DB에 새로 생긴 여행방은 각자 자기 DB에만 있었다. 공개 방 ID, 세션 ID, 카카오 회원번호가 겹치는 것은 0개다. 카카오 회원번호는 앱마다 달라 같은 계정도 두 환경에서 이어지지 않는다.
+
+### 다시 확인할 때
+
+환경 설정을 바꾸면 아래를 다시 본다.
+
+- 두 주소의 HTTPS 홈과 `/api/actuator/health`가 200이고 상태가 UP인지 확인한다. 새 브라우저 프로필에서 한쪽만 로그인하고 다른 쪽 `/api/me`가 401인지 확인한다. SESSION과 XSRF-TOKEN은 Secure이고 Domain이 없어야 한다. 반대 순서는 새 프로필로 반복한다.
+- 양쪽에 만든 합성 여행방이 각자 자신의 목록에만 표시되는지 확인한다. 숫자 ID는 우연히 겹칠 수 있어 공개 ID로 비교한다. 시험 방을 정리하고 시각·환경·검사별 성공 여부만 남긴다. 쿠키·실제 방 정보·콘솔 출력은 첨부하지 않는다.

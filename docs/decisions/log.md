@@ -314,7 +314,7 @@ naneozim에서 정한 것을 날짜순으로 모은 곳이다. **제품·화면 
 | 공용 짐 체크 세부 | `POST …/items/{id}/check` 매핑은 #32가 하나로 만들고, 공용 짐이면 #21의 `SharedItemAssigner.check`를 부른다. NT76·NT77의 HTTP 동시 요청 테스트는 주소가 붙을 때 #32에서 다시 돌린다. 미정인 공용 짐의 체크 해제는 바꾸지 않고 200. 공용 짐에 `version`이 없으면 400 `INVALID_INPUT`(명세의 400은 #32가 더한다) | `SharedItemAssigner`, GitHub #21, #32 |
 | 초대 링크 주소 | `inviteUrl`은 `PUBLIC_ORIGIN` + `/invites/{token}`(프론트 미리보기 경로). 설정 이름은 `app.public-origin`이고 배포는 infra `.env`의 `PUBLIC_ORIGIN` 하나를 같이 쓴다 | `InviteLinks`, `application.properties`, `infra/docker-compose.yml`, GitHub #24 |
 | 반입 규칙 12/18 품목 (SP3) | 10개: 보조배터리(위탁 금지, 기내·몸 1인 2개), 전자담배(위탁 금지), 라이터(위탁 금지, 기내·몸 1인 1개), 부탄가스(모두 금지), 샴푸·선크림·손소독제(위탁 허용, 기내·몸은 용량에 따라 다름 → 확인 필요), 공구(기내·몸은 총길이 10cm 이하), 가위(기내·몸은 날 6cm 이하), 칼(기내·몸 금지). 국내·국제 같은 규칙. 출처는 항공사·공항 공식 안내, 기준일은 확인한 날(2026-12-12) | `V9__carriage_rule.sql`, GitHub #30 |
-| 개수 제한을 넘는 짐 | 같은 품목(별칭 포함) 수량 합계가 규칙의 개수를 넘으면 그 위치는 `FORBIDDEN`, 넘지 않으면 `LIMITED` | api.md, GitHub #30 |
+| 개수 제한을 넘는 짐 | 같은 품목(별칭 포함) 수량 합계가 규칙의 개수를 넘으면 그 위치는 `FORBIDDEN`, 넘지 않으면 `LIMITED` | api.md, GitHub #30 | → 12/23에 바뀜(입력으로 확인하는 조건은 정보가 없으면 `CONDITION_REQUIRED`)
 | 무게 초과 경고 | 기내·위탁이 둘 다 넘어도 `OVERWEIGHT`는 하나만 준다. 얼마나 넘는지는 `bag.cabinOverG`·`checkedOverG`로 그린다 | api.md, GitHub #30 |
 | 반입 미리보기 400 | `previewCarriage`에 400 `INVALID_INPUT`을 더한다. `name`이 없거나 앞뒤 공백을 지워 1~20자가 아니면, `quantity`가 숫자가 아니면 400이다. 짐 체크 400과 같은 이유(구현이 이미 400을 주는데 명세에 없었다) | [openapi.yaml](../../backend/openapi.yaml), [api.md](../plan/api.md), `CarriageCheck` |
 | '샀어요'와 짐 `version` | '새로 사야 해요'가 이미 켜진 짐에 '샀어요'를 하면 바뀐 값이 없어 `item.version`을 올리지 않는다. 그 뒤의 해제는 구매 지출 검사(409 `PURCHASE_EXPENSE_EXISTS`)가 막고, 구매 지출이 생긴 것은 공용 짐 응답의 `purchaseExpense`로 알린다. 구매 지출이 있어도 지금과 같은 `needsPurchase`를 보내면 200 | `ExpenseService`, `ItemUpdater`, GitHub #34 |
@@ -556,6 +556,7 @@ naneozim에서 정한 것을 날짜순으로 모은 곳이다. **제품·화면 
 
 | 항목 | 결정 | 반영한 곳 |
 |---|---|---|
+| 스마트 짐 관리 화면 | 사진 체크 18개, 자주 챙기는 짐 20개, 등록·검증 18개, 추가 상태 18개에 [확정]을 표시한다. | [화면설계서](../design/figma-map.md) · [확정 화면 74개](../product/smart-packing/figma-screens.md) |
 | 탈퇴한 멤버의 색 (#472) | 아바타는 원래 색 대신 남은 멤버 다음 색을 경비 응답의 순서(참여한 순서)로 쓴다. 이유: 원래 색을 저장하지 않고, 멤버 색은 나가지 않은 멤버의 순서로 정해 빈자리를 다음 멤버가 물려받는다. 옛 순서로 칠하면 남은 멤버와 같은 색이 된다 | [화면설계서](../design/figma-map.md#회원-탈퇴-417-1222), `personOf` |
 | 탈퇴 요청의 답을 받지 못한 때 (#472) | 연결이 끊기거나 중간 서버가 답해(502 이상) 한 번이라도 답을 받지 못했으면, 뒤의 401은 탈퇴 완료로 본다. 그런 적이 없는 401은 다시 로그인하게 한다. 보낸 뒤에는 화면의 5초 새로고침을 멈추고, 앱이 실패라고 답했을 때만 다시 시작한다. 이유: 탈퇴된 뒤의 새로고침이 401을 받아 완료 대신 로그인으로 보낸다 | [탈퇴 정책](../plan/withdrawal.md#5-방장-마지막-멤버-정산-여러-기기-실패) |
 | 등록만 하고 방을 떠난 사람의 지출 안내 (#472) | 결제자도 나눌 사람도 아닌 등록자가 떠나면 경비 응답에 없어 나갔는지 탈퇴했는지 알 수 없다. '나간 멤버가 등록한 지출이에요.'로 쓰고 방장에게만 말하라고 안내한다. 공용 짐 수정도 방장만 안내한다 | [화면설계서](../design/figma-map.md#회원-탈퇴-417-1222) |
@@ -573,7 +574,13 @@ naneozim에서 정한 것을 날짜순으로 모은 곳이다. **제품·화면 
 | 실제·모의 여행 추천 분리 (#337·#448·#454) | 실제 여행만 반복 등록 횟수에 포함한다. 모의 방에서는 반복·종료 추천 및 해당 노출·완료 이력을 만들지 않는다. | [명세](../product/smart-packing/spec.md) · [검증](../product/smart-packing/acceptance-map.md) |
 | 백업 보관 기간 (#501) | 백업을 늦어도 5일 안에 지운다. OCI 만료 규칙은 3일이다. 이유: 개인정보 보호법 제21조는 지체 없이, 표준 개인정보 보호지침 제10조는 정당한 사유가 없으면 5일 안에 파기하라고 하고, 백업을 예외로 둔 공식 문장을 찾지 못했다. 대신 되살릴 수 있는 시점이 최근 며칠로 줄어든다 | [백업과 복원](../../infra/README.md#postgresql-외부-백업과-복원), [탈퇴 정책](../plan/withdrawal.md) |
 | 접속 기록 3개월 보관 (#501) | 접속 시각과 IP만 다른 로그와 나눠 3개월 보관하고 지운다. 나머지 로그는 30일 그대로다. 이유: 통신비밀보호법 제15조의2와 시행령 제41조가 전기통신사업자에게 인터넷 로그·접속지 기록을 3개월 이상 보관하게 한다. 무료 베타에 적용되는지는 확실하지 않아 적용된다고 보고 맞춘다. 유료화나 앱인토스 출시 전에 전문가에게 확인한다 | [3개월 두는 접속 기록](../../infra/README.md#3개월-두는-접속-기록) |
+| 위치별 판정 사유의 계약 (#267 R01) | 위치별 판정에 선택 필드 `reasons[]`를 더하고 기존 필드와 `result`의 뜻은 그대로 둔다. 서버가 보내는 R05에서 필수로 바꾼다. 사유 코드는 새 판정표(3-B)의 이름 `PROHIBITED`·`INVALID_LOCATION`·`QUANTITY_EXCEEDED`·`CONDITION_REQUIRED`를 쓰고, 직접 확인(`REVIEW_REQUIRED`)은 까닭별로 `UNMATCHED`·`UNREVIEWED`·`OUT_OF_SCOPE`·`REVIEW_OVERDUE`로 나눈다. 문구·출처·기준일과 수량은 판정이 아니라 사유마다 둔다. 이유: 위탁 금지와 수량 초과가 겹치면 근거가 된 규칙이 서로 다르다 | [openapi.yaml](../../backend/openapi.yaml) `CarriageReason`, [api.md](../plan/api.md), [설계 검토](../plan/ai-packing-review.md) 3장, [GLOSSARY](../../GLOSSARY.md), [결정 대기](open.md) |
+| 조건부 허용의 자리 (#267, S25 #442) | 입력으로 확인할 수 없는 조건(전자담배 '기내에서 충전·사용 금지')은 조건부 허용(`LIMITED`)으로 두고 저장·확정을 막지 않는 경고로 보인다. 입력으로 확인하는 조건(가위 '날 길이 6cm 이하', 보조배터리 용량)은 정보가 없으면 `CONDITION_REQUIRED`다. 조건 입력은 S25에서 생기므로 그때 바꾸고, R05는 기존 경고를 그대로 둔다 | [판정표 3-B](../product/smart-packing/README.md), [api.md](../plan/api.md) |
+| 사유가 여럿일 때 판정의 근거 (#267 R05) | 판정의 기존 `note`·`sourceUrl`·`effectiveDate`에는 첫 번째 사유(먼저 안내할 것)의 근거를 담는다. 사유가 없으면 지금처럼 그 위치 규칙의 근거다. 순서는 이미 정한 안내 순서([설계](../plan/smart-packing/architecture.md))를 따른다 | [openapi.yaml](../../backend/openapi.yaml) `CarriageVerdict`, [api.md](../plan/api.md) |
+| 입력한 조건이 기준을 벗어날 때의 사유 (S25 #442) | `FORBIDDEN`의 사유로 `CONDITION_NOT_MET`을 둔다. 안내 순서는 `INVALID_LOCATION` 다음, `QUANTITY_EXCEEDED` 앞이다. 보조배터리 200Wh는 기내·몸에 지님이 `CONDITION_NOT_MET`, 위탁이 `INVALID_LOCATION`이다. 수량과 관계없이 세 위치가 모두 금지면 '모든 위치 금지는 저장 차단'(#266)대로 저장을 막는다. 항공사 승인에 달린 구간처럼 금지가 확실하지 않으면 이 코드를 쓰지 않고 확인 필요로 둔다. 이유: `PROHIBITED`와 합치면 입력값을 고쳐 풀 수 있는 짐이 가져갈 수 없는 품목으로 보인다 | [openapi.yaml](../../backend/openapi.yaml) `CarriageReasonCode`, [api.md](../plan/api.md), [판정표 3-B](../product/smart-packing/README.md), [설계](../plan/smart-packing/architecture.md) |
 | 검증 서버 주소와 이미지 (#333) | `naneozim-stage.duckdns.org`를 운영과 같은 서버로 연결하고 Caddy가 8001로 넘긴다. 이미지는 손으로 돌리는 `staging-images` 워크플로가 `staging-<커밋 SHA>` 태그로 올리고 서버에는 접속하지 않는다. 이유: 쿠키는 포트나 경로로 나뉘지 않아 주소가 달라야 로그인이 섞이지 않는다 | [베타 검증 서버 격리](../../infra/README.md#베타-검증-서버-격리-333) |
+| 검증용 분석·알림 대상 분리 (#333) | 분석 키는 #345, Sheets와 Discord 테스트 대상은 #350에서 연동할 때 나눈다. 그전에는 검증 서버에서 셋 다 끈다. 이유: 아직 연동이 없어 나눌 값이 없고, 꺼져 있어 운영과 섞이지 않는다 | [베타 검증 서버 격리](../../infra/README.md#베타-검증-서버-격리-333) |
+| 검증 서버의 AI (#333) | 검증에서만 여행지 추천과 이름 매칭을 켠다. 운영과 다른 키를 쓰고 GMS와 OpenAI 직접 호출을 모두 받는다. 월 3만 원 상한은 검증 DB에서 따로 센다. 운영은 처리방침을 공지할 때까지 그대로 끈다. 이유: 운영에서 켜기 전에 실제 응답으로 시험할 곳이 필요하고, 검증에는 합성 데이터만 있다 | [베타 검증 서버 격리](../../infra/README.md#베타-검증-서버-격리-333), `infra/docker-compose.staging.yml` |
 
 ## 기술 결정 (ADR)
 

@@ -11,7 +11,9 @@ from urllib.parse import urlsplit
 
 PROJECT = "naneozim-staging"
 ALLOWED = {"PUBLIC_ORIGIN", "KAKAO_CLIENT_ID", "KAKAO_CLIENT_SECRET",
-           "KAKAO_ADMIN_KEY", "DB_PASSWORD", "BACKEND_IMAGE", "FRONTEND_IMAGE"}
+           "KAKAO_ADMIN_KEY", "DB_PASSWORD", "BACKEND_IMAGE", "FRONTEND_IMAGE",
+           "OPENAI_API_KEY", "OPENAI_BASE_URL"}
+AI_HOSTS = {"https://api.openai.com/v1", "https://gms.ssafy.io/gmsapi/api.openai.com/v1"}
 
 
 def require(condition, field):
@@ -95,7 +97,8 @@ def validate(prod, stage, directory):
             # 운영 Compose가 이 이름을 받기 전 버전일 수 있어 없으면 빈 값으로 본다
             and (not api.get("KAKAO_ADMIN_KEY")
                  or api["KAKAO_ADMIN_KEY"] != other.get("KAKAO_ADMIN_KEY")), "Kakao")
-    require(not api["OPENAI_API_KEY"] and not api["PACKING_MODEL"], "AI")
+    require((not api["OPENAI_API_KEY"] or api["OPENAI_API_KEY"] != other.get("OPENAI_API_KEY"))
+            and api["OPENAI_BASE_URL"] in AI_HOSTS, "AI")
     tags = set()
     for service in ("backend", "frontend"):
         image = test[service]["image"]
