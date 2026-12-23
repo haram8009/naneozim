@@ -552,6 +552,9 @@ export const handlers = [
         : ({ pending: false, items: [] } satisfies components['schemas']['InitialItemsResponse']),
     ),
   ),
+  http.post('*/api/trips/:tripId/me/item-recommendations', () =>
+    HttpResponse.json({ items: [] } satisfies components['schemas']['ItemRecommendationsResponse']),
+  ),
   http.post('*/api/trips/:tripId/me/initial-items', () => {
     initialItemsPending = false
     return new HttpResponse(null, { status: 204 })

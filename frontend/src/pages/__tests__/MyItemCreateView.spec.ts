@@ -86,6 +86,39 @@ function createFails(status: number, code: ErrorCode, message: string) {
 }
 
 describe('내 짐 추가', () => {
+  it.each([
+    ['저장', 'SAVE'],
+    ['무시', 'DISMISS'],
+    ['다음에', 'LATER'],
+    ['다시 추천하지 않기', 'EXCLUDE'],
+  ])('개인 짐 추가 후 단일 추천에서 %s 결정을 보낸다', async (label, action) => {
+    capturePost()
+    const requests: unknown[] = []
+    server.use(
+      http.post('*/api/trips/:tripId/me/item-recommendations', async ({ request }) => {
+        requests.push(await request.json())
+        if (requests.length === 2)
+          return HttpResponse.json(
+            { code: 'INVALID_INPUT', message: '이미 처리한 추천이에요.' },
+            { status: 400 },
+          )
+        return HttpResponse.json({
+          items: [
+            { itemId: 5, name: '카메라', quantity: 1, weightG: null, location: null, tripCount: 3 },
+          ],
+        } satisfies components['schemas']['ItemRecommendationsResponse'])
+      }),
+    )
+    const { wrapper: w } = await open()
+    await field(w, '무엇을 챙기나요?').setValue('카메라')
+    await button(w, '추가').trigger('click')
+    await vi.waitFor(() => expect(w.text()).toContain('자주 챙기는 짐에 저장할까요?'))
+    await button(w, label!).trigger('click')
+    await vi.waitFor(() => expect(w.text()).toContain('이미 처리한 추천이에요.'))
+    expect(requests).toEqual([{ rows: [] }, { rows: [{ itemId: 5, action }] }])
+    expect(w.text()).not.toContain('자주 챙기는 짐에 저장할까요?')
+  })
+
   it('내 짐의 추가를 누르면 빈 내 짐 추가 화면이 열린다', async () => {
     const { router, wrapper } = await open('/trips/tokyoTrip_42/my-items')
     await wrapper.get('a[aria-label="짐 추가"]').trigger('click')
