@@ -153,6 +153,29 @@ class ConditionRulesTest {
     }
   }
 
+  // #657: 국내선은 액체류 제한이 없지만 스프레이에는 세 위치 모두 같은 한도가 있다
+  @ParameterizedTest
+  @CsvSource({
+    "true, 500, 4, 0, ALLOWED, ''",
+    "true, 501, 1, 0, FORBIDDEN, CONDITION_NOT_MET",
+    "true, 500, 5, 0, FORBIDDEN, QUANTITY_EXCEEDED",
+    "true, 500, 1, 1500, ALLOWED, ''",
+    "true, 500, 1, 1501, FORBIDDEN, QUANTITY_EXCEEDED",
+    "true, , 1, 0, NEEDS_REVIEW, CONDITION_REQUIRED",
+    "false, 750, 9, 0, ALLOWED, ''",
+    ", 750, 9, 0, ALLOWED, ''",
+    ", , 9, 0, ALLOWED, ''"
+  })
+  void 국내선_스프레이는_세_위치_모두_500ml와_합계_2L까지다(
+      Boolean aerosol, Integer ml, int quantity, long others, CarriageResult result, String codes) {
+    for (String name : List.of("선크림", "데오드란트")) {
+      Load load = new Load(quantity, quantity, ml(ml, aerosol), Map.of("AEROSOL", others));
+      var verdicts = judge(name, Route.DOMESTIC, load);
+      assertThat(verdicts).hasSize(3);
+      verdicts.values().forEach(verdict -> assertVerdict(verdict, result, codes));
+    }
+  }
+
   @ParameterizedTest
   @CsvSource({
     "6, LIMITED, ''",

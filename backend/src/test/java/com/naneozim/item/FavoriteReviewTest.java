@@ -77,7 +77,8 @@ class FavoriteReviewTest {
   @Test
   void 한국_시간으로_종료일이_지나는_순간부터_추천을_조회하고_저장한다() throws Exception {
     end("REAL", today);
-    long id = add("목베개");
+    long id = add("샴푸");
+    db.update("update item set conditions='{\"containerMl\":80}' where id=?", id);
     String row = "{\"itemId\":" + id + ",\"version\":0}";
     Instant midnight = today.plusDays(1).atStartOfDay(ZoneOffset.ofHours(9)).toInstant();
     when(clock.instant()).thenReturn(midnight.minusSeconds(1));
@@ -93,6 +94,8 @@ class FavoriteReviewTest {
         .andExpect(jsonPath("$.manualAvailable").value(true))
         .andExpect(jsonPath("$.items[0].itemId").value(id));
     submit("SAVE", row).andExpect(status().isNoContent());
+    mvc.perform(get("/me/favorite-items").cookie(session))
+        .andExpect(jsonPath("$.items[0].conditions.containerMl").value(80));
     list().andExpect(jsonPath("$.pending").value(false));
   }
 

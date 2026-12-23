@@ -200,6 +200,7 @@ erDiagram
 | weight_g | integer | 0 이상(1개당). NULL이면 무게 미입력 |
 | weight_estimated | boolean | NOT NULL. 품목의 예상 무게로 채웠으면 true |
 | location | varchar(20) | `CABIN` / `CHECKED` / `ON_BODY`. NULL이면 기본 위치를 정하지 않음 |
+| conditions | jsonb | 추가 조건(S25). `item.conditions`와 같은 모양. NULL이면 아는 것 없음. 여행의 짐에는 본인이 확인한 값만 쓴다 |
 | version | bigint | NOT NULL, 수정 충돌 검사 |
 | created_at, updated_at | timestamptz | NOT NULL |
 
@@ -207,7 +208,7 @@ erDiagram
 
 이름 키는 NFC로 맞추고 Java의 `[\s\p{Z}]`에 해당하는 문자만 지운 뒤 소문자로 바꾼다. SQL에서는 `favorite_key`가 같은 규칙을 적용한다. V26은 이름이 남아 있는 행의 키를 다시 만든다. 원본 짐이 삭제되거나 버전이 바뀐 노출 이력은 옛 키에서 공백을 정리하므로 이미 지워진 U+0085를 복원할 수 없다.
 
-표는 V22_2(S27)가 만들고 V24가 `version`과 시각을 더했다. 반복 추천의 저장(S27)과 직접 저장(S28)이 같은 표와 키를 쓴다. 추천 제외는 같은 키를 쓰는 `recommendation_exclusion`(`id`, `user_id`, `identity_key`, `name`)에 있다. 저장 목록에서 지우면 같은 키로 넣고, 직접 다시 저장하거나, 다른 저장한 짐을 고쳐 같은 짐이 되거나, 해제하면 지운다. 추가 조건(`conditions`)과 `weight_source`는 아직 이 표에 없고, NULL을 허용하는 새 컬럼으로 더할 수 있다(조건은 #617).
+표는 V22_2(S27)가 만들고 V24가 `version`과 시각을 더했다. 반복 추천의 저장(S27)과 직접 저장(S28)이 같은 표와 키를 쓴다. 추천 제외는 같은 키를 쓰는 `recommendation_exclusion`(`id`, `user_id`, `identity_key`, `name`)에 있다. 저장 목록에서 지우면 같은 키로 넣고, 직접 다시 저장하거나, 다른 저장한 짐을 고쳐 같은 짐이 되거나, 해제하면 지운다. V30이 `conditions`를 더했다. `weight_source`는 아직 이 표에 없고, NULL을 허용하는 새 컬럼으로 더할 수 있다.
 
 ### 짐 분류
 - `item.category`는 추가할 때 정한다. 수정 요청에서 분류가 다르면 거부하며 `item`과 멤버별 `required_item_state`를 그대로 둔다.

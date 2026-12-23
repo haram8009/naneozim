@@ -140,6 +140,35 @@ class ItemValidationApiTest {
   }
 
   @Test
+  @DisplayName("#657 국내선도 스프레이라고 답하면 용량을 묻고 500ml를 넘으면 저장하지 않는다")
+  void 국내선_스프레이도_용량을_본다() throws Exception {
+    jdbc.update("update trip set route = 'DOMESTIC' where id = ?", trip);
+    validate(
+            row("a", "선크림", 9, ""),
+            row("b", "선크림", 1, ",\"conditions\":{\"aerosol\":true}"),
+            sprayRow("c", "데오드란트", 1, 500, ""),
+            sprayRow("d", "데오드란트", 1, 501, ""))
+        .andExpect(jsonPath("$.rows[0].findings", empty()))
+        .andExpect(jsonPath("$.rows[0].requiredFields", empty()))
+        .andExpect(jsonPath("$.rows[0].allowedLocations.length()").value(3))
+        .andExpect(jsonPath("$.rows[0].ruleVersion").value(2))
+        .andExpect(jsonPath("$.rows[1].findings", contains("CONDITION_REQUIRED")))
+        .andExpect(jsonPath("$.rows[1].requiredFields", contains("CONTAINER_ML")))
+        .andExpect(jsonPath("$.rows[2].findings", empty()))
+        .andExpect(jsonPath("$.rows[3].findings", contains("CONDITION_NOT_MET")))
+        .andExpect(jsonPath("$.rows[3].savable").value(false));
+    add(haram, spray("PERSONAL", "선크림", 1, 500));
+    mvc.perform(
+            post("/trips/{t}/items", publicId(trip))
+                .cookie(haram)
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(spray("PERSONAL", "선크림", 1, 501)))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("CARRIAGE_PROHIBITED"));
+  }
+
+  @Test
   void 손소독제_합계는_기내와_몸에_지닌_것만_센다() throws Exception {
     String more = ",\"location\":\"%s\",\"conditions\":{\"containerMl\":100}";
     validate(

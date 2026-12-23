@@ -1,16 +1,18 @@
 <script setup lang="ts">
 import { startItemTimer } from '@/utils/betaEvents'
-import { computed, ref, useTemplateRef } from 'vue'
+import { computed, nextTick, ref, useTemplateRef } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { api, call } from '@/api/client'
 import type { components } from '@/api/schema'
 import AssigneeField from '@/components/organisms/assignee-field/AssigneeField.vue'
+import CarriageBlockSheet from '@/components/organisms/carriage-block-sheet/CarriageBlockSheet.vue'
 import ItemConditionField from '@/components/organisms/item-condition-field/ItemConditionField.vue'
 import ItemConditionSheet from '@/components/organisms/item-condition-sheet/ItemConditionSheet.vue'
 import ItemForm, { type ItemFormValue } from '@/components/organisms/item-form/ItemForm.vue'
 import NeedsPurchaseField from '@/components/organisms/needs-purchase-field/NeedsPurchaseField.vue'
 import PageHeader from '@/components/molecules/page-header/PageHeader.vue'
+import { useCarriageBlock } from '@/composables/useCarriageBlock'
 import { useConditionSheet } from '@/composables/useConditionSheet'
+import { useCreateItem } from '@/composables/useCreateItem'
 import { useItemFormCarriage } from '@/composables/useCarriagePreview'
 import { useTripHome } from '@/composables/useTripHome'
 import { useTripErrorHandler } from '@/composables/useTripErrorHandler'
@@ -59,6 +61,19 @@ const {
 const needsPurchase = ref(false)
 const assigneeId = ref<number | null>(null)
 const sending = ref(false)
+const itemForm = useTemplateRef('item-form')
+const { block, showBlock, closeBlock } = useCarriageBlock({ saved: false })
+/** 막힌 까닭의 규정 상세에서 용량을 고친다. */
+function editConditionsBlocked() {
+  closeBlock()
+  void nextTick(() => editConditions())
+}
+/** [물품 수정]. 입력을 남기고 이름 칸으로 돌아간다. */
+function editBlocked() {
+  closeBlock()
+  void nextTick(() => itemForm.value?.focusName())
+}
+const covered = computed(() => conditionSheet.value !== null || block.value !== null)
 
 const options = computed(() => {
   if (!home.value) return []
@@ -82,21 +97,17 @@ const body = computed<CreateItemRequest>(() => {
 
 const valid = computed(() => isValidItemForm(form.value))
 
-// 멱등키가 없는 만들기라 보내는 동안 버튼을 잠근다(frontend/CLAUDE.md).
+const createItem = useCreateItem(tripId)
+// 보내는 동안 버튼을 잠그고, 답을 받지 못해 다시 누르면 같은 멱등키로 보낸다.
 async function create() {
   if (!valid.value || sending.value) return
   sending.value = true
   try {
-    await call(
-      api.POST('/trips/{tripId}/items', {
-        params: { path: { tripId: tripId.value } },
-        body: body.value,
-      }),
-    )
+    await createItem(body.value)
     recordAdded()
     await router.replace({ name: 'trip-home', params: { tripId: tripId.value } })
   } catch (error) {
-    handleError(error)
+    if (!showBlock(error, form.value)) handleError(error)
   } finally {
     sending.value = false
   }
@@ -107,10 +118,10 @@ async function create() {
   <PageHeader
     title="공용 짐 추가"
     :back="{ name: 'trip-home', params: { tripId } }"
-    :inert="!!conditionSheet || undefined"
+    :inert="covered || undefined"
   />
-  <main class="flex flex-col gap-6 px-5 pt-4 pb-safe-6" :inert="!!conditionSheet || undefined">
-    <ItemForm v-model="form" :categories="[]" shared :weight-estimated="estimated">
+  <main class="flex flex-col gap-6 px-5 pt-4 pb-safe-6" :inert="covered || undefined">
+    <ItemForm ref="item-form" v-model="form" :categories="[]" shared :weight-estimated="estimated">
       <template #location>
         <ItemConditionField
           ref="condition-field"
@@ -126,6 +137,16 @@ async function create() {
     <AssigneeField v-if="home" v-model="assigneeId" :options="options" />
     <Button :disabled="!valid || sending" @click="create">공용 짐 추가</Button>
   </main>
+  <CarriageBlockSheet
+    v-if="block"
+    :trip-id="tripId"
+    :block="block"
+    :fields="conditionFields"
+    :conditions="itemConditions"
+    @conditions="editConditionsBlocked"
+    @edit="editBlocked"
+    @leave="router.replace({ name: 'trip-home', params: { tripId } })"
+  />
   <ItemConditionSheet
     v-if="conditionSheet"
     :fields="conditionSheet.fields"

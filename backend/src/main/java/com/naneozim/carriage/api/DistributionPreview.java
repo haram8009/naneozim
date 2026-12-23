@@ -16,7 +16,14 @@ public record DistributionPreview(
     List<String> myWarnings) {
   public record Placement(long itemId, long memberId, ItemLocation location) {}
 
-  public record Total(long memberId, long beforeG, long afterG) {}
+  public record Total(
+      long memberId, long beforeG, long afterG, BagSummary bagBefore, BagSummary bagAfter) {}
+
+  public record BagSummary(int cabinTotalG, int checkedTotalG, int cabinOverG, int checkedOverG) {
+    public long overG() {
+      return (long) cabinOverG + checkedOverG;
+    }
+  }
 
   public record Over(long before, long after) {}
 

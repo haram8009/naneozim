@@ -16,6 +16,7 @@ import com.naneozim.member.application.Membership;
 import com.naneozim.reference.application.Catalog;
 import com.naneozim.reference.application.CatalogMatch;
 import java.sql.Types;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Function;
@@ -79,11 +80,16 @@ public class ItemUpdater {
       // 필수 짐 이름이나 고른 품목이 바뀌면 모든 값 행의 예상 무게가 바뀐다. 참여 중인 멤버도 새 무게를 받도록 trip 행부터 잠근다.
       requiredStates.lockTrip(tripId);
     }
-    locks.lock(tripId, itemId, me, in.assigneeMemberId());
+    locks.lockToChange(tripId, itemId, me, in.assigneeMemberId());
     Item item =
         items
             .findVisible(itemId, tripId, me)
             .orElseThrow(() -> ApiException.of(ErrorCode.ITEM_NOT_FOUND));
+    // 필수 짐의 이름과 품목은 모두의 목록을 바꾸므로 확정을 다시 검사할 멤버를 ID 순서로 함께 잠근다(#659)
+    List<Long> everyone =
+        item.getCategory() == ItemCategory.REQUIRED && (in.name() != null || choosing)
+            ? membership.lockAllForPacking(tripId)
+            : List.of();
     if (!(item instanceof SharedItem)) {
       defaults.lockActive(me);
     }
@@ -108,10 +114,13 @@ public class ItemUpdater {
     Long oldCatalogId = item.getCatalogItemId();
     SaveCarriage.Subject before =
         new SaveCarriage.Subject(oldCatalogId, valuesOf(item, me).conditions());
+    PackingValues sharedBefore = item instanceof SharedItem shared ? shared.getValues() : null;
     if (in.name() != null || chosen.isPresent()) {
       String name = in.name() == null ? item.getName() : ItemService.validName(in.name());
       rename(item, name, chosen, me);
     }
+    boolean renamed =
+        !oldName.equals(item.getName()) || !Objects.equals(oldCatalogId, item.getCatalogItemId());
     if (item instanceof SharedItem shared) {
       shared.changeValues(change(shared.getValues(), in, item));
       if (in.needsPurchase() != null) {
@@ -125,9 +134,7 @@ public class ItemUpdater {
       }
     } else if (item instanceof PersonalItem personal) {
       PackingValues changed = change(personal.getValues(), in, item);
-      if (changesBag(personal.getValues(), changed)
-          || !oldName.equals(item.getName())
-          || !Objects.equals(oldCatalogId, item.getCatalogItemId())) {
+      if (changesBag(personal.getValues(), changed) || renamed) {
         defaults.release(me);
       }
       personal.changeValues(changed);
@@ -150,7 +157,14 @@ public class ItemUpdater {
       carriage.requireNotProhibited(tripId, carrier, before, after);
     }
     items.flush();
-    if (reassign) defaults.assigned(tripId, in.assigneeMemberId());
+    // 남의 확정도 영향이 있을 때만 푼다: 공용 짐은 담당자, 필수 짐 이름은 모든 멤버
+    if (item instanceof SharedItem shared
+        && (reassign || renamed || changesBag(sharedBefore, shared.getValues()))) {
+      defaults.recheck(tripId, shared.getAssigneeMemberId());
+    }
+    if (renamed) {
+      everyone.forEach(member -> defaults.recheck(tripId, member));
+    }
     // 지금과 같은 품목을 다시 보낸 것은 선택으로 세지 않는다
     if (chosen.isPresent() && !Objects.equals(oldCatalogId, item.getCatalogItemId())) {
       choices.countAfterCommit("update");
@@ -166,7 +180,7 @@ public class ItemUpdater {
     }
   }
 
-  /** 내 수량·무게·위치·추가 조건이 실제로 바뀌는지. 바뀌면 내 확정을 푼다. 공용 짐, 필수 짐 이름, 체크, 공개는 풀지 않는다(S19). */
+  /** 내 수량·무게·위치·추가 조건이 실제로 바뀌는지. 바뀌면 내 확정을 푼다. 체크와 공개는 풀지 않고, 공용 짐과 필수 짐 이름은 다시 검사한다(S19). */
   private static boolean changesBag(PackingValues before, PackingValues after) {
     return before.quantity() != after.quantity()
         || !Objects.equals(before.weightG(), after.weightG())

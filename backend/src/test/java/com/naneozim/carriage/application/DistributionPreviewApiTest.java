@@ -268,6 +268,11 @@ class DistributionPreviewApiTest {
         .andExpect(jsonPath("$.previewId").isString())
         .andExpect(jsonPath("$.assignments[0].memberId").value(member))
         .andExpect(jsonPath("$.totals[0].afterG").value(7500))
+        .andExpect(jsonPath("$.totals[0].bagBefore.cabinTotalG").value(500))
+        .andExpect(jsonPath("$.totals[0].bagBefore.cabinOverG").value(0))
+        .andExpect(jsonPath("$.totals[0].bagAfter.cabinTotalG").value(7500))
+        .andExpect(jsonPath("$.totals[0].bagAfter.cabinOverG").value(500))
+        .andExpect(jsonPath("$.totals[0].bagAfter.checkedTotalG").value(0))
         .andExpect(jsonPath("$.overG.after").value(500))
         .andExpect(jsonPath("$.myWarnings").isNotEmpty());
     assertThat(

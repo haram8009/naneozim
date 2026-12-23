@@ -4,7 +4,7 @@ import com.naneozim.carriage.application.MyBagCheck.Issue;
 import com.naneozim.carriage.application.MyBagCheck.Result;
 import com.naneozim.common.error.ApiException;
 import com.naneozim.common.error.ErrorCode;
-import com.naneozim.item.application.SharedItemAssigned;
+import com.naneozim.item.application.BagChanged;
 import com.naneozim.member.application.Membership;
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -55,9 +55,9 @@ public class Confirmation {
         .single();
   }
 
-  /** 새 담당자의 멤버 행은 공용 짐보다 먼저 쓰기 잠금을 잡았다. 변경을 반영한 뒤 같은 트랜잭션에서 검사한다. */
+  /** 멤버 행은 짐을 고치기 전에 쓰기 잠금을 잡았다. 변경을 반영한 뒤 같은 트랜잭션에서 검사해 새 차단이나 경고가 있으면 확정을 푼다. */
   @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)
-  public void recheck(SharedItemAssigned event) {
+  public void recheck(BagChanged event) {
     recheckMember(event.tripId(), event.memberId());
   }
 
