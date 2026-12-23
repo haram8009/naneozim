@@ -1,161 +1,98 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, useTemplateRef, watch } from 'vue'
+import { computed, onMounted, reactive, ref, useTemplateRef } from 'vue'
 import { Button } from '@/components/atoms/button'
-import { Chip, ChipGroup } from '@/components/molecules/chip-group'
 import { Field, FieldHint, FieldInput, FieldLabel } from '@/components/molecules/field'
-import { Sheet, SheetTitle } from '@/components/molecules/sheet'
+import { Segment, SegmentOption } from '@/components/molecules/segment'
+import { Sheet, SheetFooter, SheetTitle } from '@/components/molecules/sheet'
+import { decimalFromInput, type ItemConditions } from '@/utils/itemConditions'
 
-// F03 04·07. 입력용 값만 다룬다. 종류와 예외 선택지는 호출자가 해당 품목에 맞게 준다.
-type Condition =
-  | { kind: 'battery'; types: string[]; removableFor?: string[] }
-  | { kind: 'liquid'; quantity: number; exceptions?: string[] }
-const ranges = ['100 Wh 이하', '100 Wh 초과 160 Wh 이하', '160 Wh 초과'] as const
-type Capacity =
-  | { mode: 'range'; range: (typeof ranges)[number] }
-  | { mode: 'wh'; wh: number }
-  | { mode: 'mah'; mah: number; voltage: number; wh: number }
-export type ConditionInput =
-  | ({ kind: 'battery'; type: string; removable?: boolean } & Capacity)
-  | { kind: 'liquid'; ml: number; quantity: number; exception?: string }
+/**
+ * 짐별 추가 조건을 받는 시트(Figma 배터리 1453:8204, S25).
+ * 저장하지 않고 `confirm`으로 조건 전체를 알린다. 반입할 수 있는지는 판정하지 않는다.
+ * '잘 모르겠어요'는 숫자를 비우고 알린다.
+ * 열 때마다 저장된 값으로 새로 그린다. 뒤 화면을 막고 포커스를 돌려주는 것은 연 쪽이 한다.
+ */
+const props = defineProps<{ initial?: ItemConditions | null }>()
+const emit = defineEmits<{ confirm: [conditions: ItemConditions]; cancel: [] }>()
 
-// 열 때마다 한 항목의 저장된 값으로 마운트하고, 취소 시 초안만 버린다.
-const props = defineProps<{ condition: Condition; initial?: ConditionInput }>()
-const emit = defineEmits<{ confirm: [value: ConditionInput]; cancel: []; unknown: [] }>()
+const DECIMAL_ERROR = '0.01부터 999,999.99까지 소수 둘째 자리 이내로 적어 주세요.'
+
+const text = (value?: number | null) => (value == null ? '' : String(value))
+const saved = props.initial ?? {}
+const texts = reactive({
+  batteryWh: text(saved.batteryWh),
+  batteryMah: text(saved.batteryMah),
+  batteryVoltage: text(saved.batteryVoltage),
+})
+type Key = keyof typeof texts
+const mode = ref<'mah' | 'wh'>(saved.batteryWh == null ? 'mah' : 'wh')
+const parse = (key: Key) => decimalFromInput(texts[key])
+
+/** 지금 보이는 숫자 칸. */
+const inputs = computed<{ key: Key; label: string; unit: string }[]>(() =>
+  mode.value === 'wh'
+    ? [{ key: 'batteryWh', label: '정격 용량', unit: 'Wh' }]
+    : [
+        { key: 'batteryMah', label: '정격 용량', unit: 'mAh' },
+        { key: 'batteryVoltage', label: '정격 전압', unit: 'V' },
+      ],
+)
+const invalid = (key: Key) => texts[key].trim() !== '' && parse(key) === null
+const ready = computed(() => inputs.value.every(({ key }) => parse(key) !== null))
+const wh = computed(() => {
+  const [mah, voltage] = [parse('batteryMah'), parse('batteryVoltage')]
+  return mah && voltage ? Number(((mah * voltage) / 1000).toPrecision(12)) : null
+})
+
+function confirm() {
+  const answer = { ...saved }
+  for (const key of Object.keys(texts) as Key[]) delete answer[key]
+  for (const { key } of inputs.value) {
+    const value = parse(key)
+    if (value !== null) answer[key] = value
+  }
+  emit('confirm', answer)
+}
+function skip() {
+  for (const { key } of inputs.value) texts[key] = ''
+  confirm()
+}
+
 const title = useTemplateRef<InstanceType<typeof SheetTitle>>('title')
 onMounted(() => title.value?.$el.focus())
-const battery = props.initial?.kind === 'battery' ? props.initial : undefined
-const liquid = props.initial?.kind === 'liquid' ? props.initial : undefined
-const type = ref(battery?.type ?? '')
-const removable = ref(battery?.removable == null ? '' : battery.removable ? 'yes' : 'no')
-const mode = ref<Capacity['mode']>(battery?.mode ?? 'range')
-const range = ref<(typeof ranges)[number] | null>(battery?.mode === 'range' ? battery.range : null)
-const wh = ref(battery?.mode === 'wh' ? String(battery.wh) : '')
-const mah = ref(battery?.mode === 'mah' ? String(battery.mah) : '')
-const voltage = ref(battery?.mode === 'mah' ? String(battery.voltage) : '')
-const ml = ref(String(liquid?.ml ?? ''))
-const exception = ref(liquid?.exception ?? '')
-watch(type, () => {
-  removable.value = ''
-})
-const needsRemoval = computed(
-  () => props.condition.kind === 'battery' && props.condition.removableFor?.includes(type.value),
-)
-
-function positive(text: string) {
-  const value = Number(text)
-  return /^\d+(\.\d+)?$/.test(text) && Number.isFinite(value) && value > 0
-}
-const capacity = computed<Capacity | null>(() => {
-  if (mode.value === 'range') return range.value ? { mode: 'range', range: range.value } : null
-  if (mode.value === 'wh') return positive(wh.value) ? { mode: 'wh', wh: Number(wh.value) } : null
-  if (!positive(mah.value) || !positive(voltage.value)) return null
-  const energy = (Number(mah.value) * Number(voltage.value)) / 1000
-  if (!Number.isFinite(energy) || energy <= 0) return null
-  return { mode: 'mah', mah: Number(mah.value), voltage: Number(voltage.value), wh: energy }
-})
-const total = computed(() => {
-  const c = props.condition
-  if (
-    c.kind !== 'liquid' ||
-    !positive(ml.value) ||
-    !Number.isSafeInteger(c.quantity) ||
-    c.quantity < 1
-  )
-    return null
-  const sum = Number(ml.value) * c.quantity
-  return Number.isFinite(sum) ? sum : null
-})
-const result = computed<ConditionInput | null>(() => {
-  const c = props.condition
-  if (c.kind === 'liquid') {
-    if (total.value === null || (c.exceptions?.length && !c.exceptions.includes(exception.value)))
-      return null
-    return {
-      kind: 'liquid',
-      ml: Number(ml.value),
-      quantity: c.quantity,
-      ...(c.exceptions?.length && { exception: exception.value }),
-    }
-  }
-  if (!capacity.value || !c.types.includes(type.value) || (needsRemoval.value && !removable.value))
-    return null
-  return {
-    kind: 'battery',
-    type: type.value,
-    ...capacity.value,
-    ...(needsRemoval.value && { removable: removable.value === 'yes' }),
-  }
-})
 </script>
 
 <template>
-  <Sheet as="form" @close="emit('cancel')" @submit.prevent="result && emit('confirm', result)">
-    <SheetTitle ref="title" tabindex="-1">{{
-      condition.kind === 'battery' ? '배터리 정보' : '액체류 정보'
-    }}</SheetTitle>
-    <div class="flex min-h-0 flex-col gap-5 overflow-y-auto py-5">
-      <template v-if="condition.kind === 'battery'">
-        <ChipGroup v-model="type" layout="wrap" legend="배터리 종류">
-          <Chip v-for="option in condition.types" :key="option" :value="option">{{ option }}</Chip>
-        </ChipGroup>
-        <ChipGroup v-if="needsRemoval" v-model="removable" legend="분리할 수 있나요?">
-          <Chip value="yes">예</Chip>
-          <Chip value="no">아니요</Chip>
-        </ChipGroup>
-        <ChipGroup v-model="mode" layout="wrap" legend="용량 입력 방법">
-          <Chip value="range">구간</Chip>
-          <Chip value="wh">Wh</Chip>
-          <Chip value="mah">mAh + V</Chip>
-        </ChipGroup>
-        <ChipGroup v-if="mode === 'range'" v-model="range" layout="wrap" legend="배터리 용량">
-          <Chip v-for="option in ranges" :key="option" :value="option">{{ option }}</Chip>
-        </ChipGroup>
-        <Field v-else-if="mode === 'wh'">
-          <FieldLabel>배터리 용량</FieldLabel>
-          <FieldInput v-model="wh" inputmode="decimal" unit="Wh" />
+  <Sheet as="form" @close="emit('cancel')" @submit.prevent="ready && confirm()">
+    <SheetTitle ref="title" tabindex="-1" class="outline-hidden">배터리 정보</SheetTitle>
+    <div class="-mx-1 mt-5 flex min-h-0 flex-col gap-5 overflow-y-auto px-1">
+      <Segment v-model="mode" legend="용량 입력 방법" hide-legend>
+        <SegmentOption value="mah">mAh와 전압</SegmentOption>
+        <SegmentOption value="wh">Wh</SegmentOption>
+      </Segment>
+      <div class="grid gap-x-3 gap-y-5" :class="{ 'grid-cols-2': mode === 'mah' }">
+        <Field v-for="input in inputs" :key="input.key">
+          <FieldLabel>{{ input.label }}</FieldLabel>
+          <FieldInput
+            v-model="texts[input.key]"
+            inputmode="decimal"
+            autocomplete="off"
+            :unit="input.unit"
+            :aria-invalid="invalid(input.key) || undefined"
+          />
+          <FieldHint v-if="invalid(input.key)" error class="break-keep">{{
+            DECIMAL_ERROR
+          }}</FieldHint>
         </Field>
-        <template v-else>
-          <Field>
-            <FieldLabel>배터리 용량</FieldLabel>
-            <FieldInput v-model="mah" inputmode="decimal" unit="mAh" />
-          </Field>
-          <Field>
-            <FieldLabel>정격 전압</FieldLabel>
-            <FieldInput v-model="voltage" inputmode="decimal" unit="V" />
-            <FieldHint>배터리에 적힌 정격 전압을 입력해 주세요.</FieldHint>
-          </Field>
-          <output v-if="capacity?.mode === 'mah'" class="font-bold"
-            >배터리 용량 {{ Number(capacity.wh.toPrecision(12)) }} Wh</output
-          >
-        </template>
-      </template>
-      <template v-else>
-        <Field>
-          <FieldLabel>용기 한 개의 전체 용량</FieldLabel>
-          <FieldInput v-model="ml" inputmode="decimal" unit="mL" />
-          <FieldHint>남은 양이 아닌 용기에 적힌 전체 용량을 입력해 주세요.</FieldHint>
-        </Field>
-        <output v-if="total !== null" class="font-bold"
-          >{{ condition.quantity }}개 · 합계 {{ Number(total.toPrecision(12)) }} mL</output
-        >
-        <ChipGroup
-          v-if="condition.exceptions?.length"
-          v-model="exception"
-          layout="wrap"
-          legend="예외 유형"
-        >
-          <Chip v-for="option in condition.exceptions" :key="option" :value="option">{{
-            option
-          }}</Chip>
-        </ChipGroup>
-      </template>
-      <Button variant="ghost" size="md" class="shrink-0" @click="emit('unknown')"
-        >잘 모르겠어요</Button
-      >
+      </div>
+      <p aria-live="polite" class="min-h-5 text-14 font-bold text-brand">
+        <template v-if="mode === 'mah' && wh">환산 용량 {{ wh }} Wh</template>
+      </p>
+      <Button variant="ghost" size="md" class="shrink-0" @click="skip">잘 모르겠어요</Button>
     </div>
-    <div class="flex gap-2">
-      <Button class="flex-1" variant="secondary" @click="emit('cancel')">취소</Button>
-      <Button class="flex-1" type="submit" :disabled="!result">적용</Button>
-    </div>
+    <SheetFooter class="mt-5">
+      <Button variant="secondary" class="flex-1" @click="emit('cancel')">취소</Button>
+      <Button type="submit" class="flex-2" :disabled="!ready">반입 조건 확인</Button>
+    </SheetFooter>
   </Sheet>
 </template>
