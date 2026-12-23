@@ -595,12 +595,12 @@ paths:
     post:
       tags: [Distribution]
       operationId: previewDistribution
-      x-not-implemented: true
       summary: 미정 공용 짐의 담당자와 보관 위치를 미리 계산한다
       description: |
         활성 멤버만 요청한다. 한 시점의 입력으로 계산하고 기존 담당과 체크는 바꾸지 않는다.
         미리보기에는 공용 짐과 허용된 합계, 요청자 본인의 경고만 포함한다.
         같은 편집 세션에서 다시 계산하면 이전 미리보기를 폐기한다.
+        멤버마다 최근 1분에 5회까지 요청할 수 있다. 한도 초과 요청은 이전 미리보기를 유지한다.
       parameters:
         - $ref: '#/components/parameters/TripId'
       responses:
@@ -655,6 +655,9 @@ paths:
                     myWarnings: []
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '429':
+          description: 멤버별 1분 5회 초과 (RATE_LIMITED)
+          content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } }
         '500': { $ref: '#/components/responses/DistributionFailure' }
 
   /trips/{tripId}/distribution/apply:
@@ -1348,6 +1351,7 @@ components:
         - CONFIRMATION_BLOCKED
         - DISTRIBUTION_CONFLICT
         - DISTRIBUTION_EXPIRED
+        - RATE_LIMITED
         - CARRIAGE_PROHIBITED
         - IDEMPOTENCY_KEY_REUSED
         - NOT_FOUND
