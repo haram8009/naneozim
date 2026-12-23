@@ -38,6 +38,13 @@ async function open(path = '/account/usage') {
 }
 const row = (w: VueWrapper, text: string) =>
   w.findAll('a, button').find((found) => found.text() === text)
+/** 설명 목록에서 제목 바로 아래의 글. 여러 줄은 한 칸으로 잇는다. */
+const answer = (w: VueWrapper, title: string) =>
+  w
+    .findAll('dt')
+    .find((found) => found.text() === title)!
+    .element.nextElementSibling!.textContent!.replace(/\s+/g, ' ')
+    .trim()
 
 describe('이용 분석 설정', () => {
   it('동의하기 전에 보내는 정보와 보내지 않는 정보를 모두 알리고 아무것도 보내지 않는다', async () => {
@@ -45,19 +52,37 @@ describe('이용 분석 설정', () => {
     const w = await open()
     expect(w.get('h1').text()).toBe('이용 분석 설정')
     expect(w.get('h2').text()).toBe('이용 분석에 참여할까요?')
-    const text = w.get('main').text()
-    expect(text).toContain('동의하지 않아도 모든 기능을 쓸 수 있어요.')
+    // 문안은 처리방침의 PostHog 항목(docs/plan/privacy-beta.md)과 맞춘다
+    expect(answer(w, '선택 사항')).toContain('동의하지 않아도 모든 기능을 쓸 수 있어요.')
+    expect(answer(w, '선택 사항')).toContain('탭을 복제하면 동의도 이어지니')
+    expect(answer(w, '쓰는 목적')).toBe(
+      '어떤 기능이 쓰이고 어디에서 막히는지 알아보고 서비스를 개선하는 데 써요.',
+    )
     for (const sent of [
-      '직접 사용하거나 화면에서 본 기능의 기록',
+      '쓰거나 화면에서 본 기능의 이름',
+      '짐 추가·수정·삭제·체크·확정',
       '가명 번호',
-      '짐 작성 시간',
+      '짐을 작성한 시간',
       '사진으로 체크한 짐 수',
-      '모의 테스트 여행방인지',
+      '실제 여행인지 모의 테스트인지',
       '앱 버전',
-      '미국',
+      'PostHog가 받은 시각',
+      'IP 주소와 브라우저 종류',
     ])
-      expect(text).toContain(sent)
-    expect(text).toContain('초대 주소, 개인 짐 이름, 입력한 글, 화면 녹화와 전체 클릭 기록')
+      expect(answer(w, 'PostHog에 보내는 정보')).toContain(sent)
+    expect(answer(w, '보내지 않는 정보')).toBe(
+      '초대 주소, 짐 이름, 입력한 글, 화면 녹화와 전체 클릭 기록',
+    )
+    for (const how of [
+      '미국에 있는 PostHog, Inc.',
+      '동의한 탭에서 기능을 쓰거나 볼 때마다 암호화된 통신으로',
+      '독일, 프랑스 등 다른 나라',
+      'privacy@posthog.com',
+    ])
+      expect(answer(w, '받는 곳과 보내는 방법')).toContain(how)
+    expect(answer(w, '보관 기간')).toContain('PostHog가 받은 날부터 6개월')
+    expect(answer(w, '보관 기간')).toContain('몇 주 늦어질 수 있')
+    expect(answer(w, '동의 철회')).toContain('이미 보낸 기록은 바로 지워지지 않')
     expect(row(w, '개인정보 처리방침')!.attributes('href')).toBe('/privacy')
     trackBeta({ name: 'login_start' })
     await flushPromises()
@@ -74,9 +99,11 @@ describe('이용 분석 설정', () => {
     const toggle = w.get('[role="switch"]')
     expect(toggle.attributes('aria-checked')).toBe('true')
     expect(document.activeElement).toBe(toggle.element)
-    expect(w.get('main').text()).toContain(
-      '스위치를 끄면 이 탭에서는 이후 기록을 전송하지 않아요. 다른 탭에서도 동의했다면 그 탭에서 따로 꺼 주세요.',
-    )
+    expect(answer(w, '전송 대상과 범위')).toContain('앱 버전을 미국에 있는 PostHog로 보내요.')
+    expect(answer(w, '동의 철회')).toContain('스위치를 끄면 이 탭에서는 이후 기록을 보내지 않아요.')
+    expect(answer(w, '동의 철회')).toContain('다른 탭에서도 동의했거나 이 탭을 복제했다면')
+    expect(answer(w, '동의 철회')).toContain('이미 보낸 기록은 바로 지워지지 않')
+    expect(answer(w, '보관 기간')).toContain('PostHog가 받은 날부터 6개월')
     trackBeta({ name: 'login_start' })
     await vi.waitFor(() => expect(events).toEqual(['login_start']))
 
