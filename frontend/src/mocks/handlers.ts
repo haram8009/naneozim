@@ -429,12 +429,12 @@ export const mockInvitePreview = {
  * 그 밖의 이름은 규칙에 없는 짐(확인 필요, 예상 무게 없음)으로 돌려준다.
  */
 /**
- * 짐의 품목(openapi ItemResponse.catalogItem). 고른 품목(2301 보조배터리만 있다)이 먼저고, 없으면 이름으로 찾는다.
+ * 짐의 품목(openapi ItemResponse.catalogItem). 고른 품목(2301 보조배터리만 있다)이 먼저고, 없거나 null이면 이름으로 찾는다.
  * 별칭으로 찾은 짐은 표준명이 이름과 다르다('보조배터리 10000mAh' → 보조배터리).
  */
-function mockCatalogItem(name: string, catalogItemId?: number) {
+function mockCatalogItem(name: string, catalogItemId?: number | null) {
   const battery = { catalogItemId: 2301, name: '보조배터리' }
-  if (catalogItemId !== undefined) return catalogItemId === 2301 ? battery : null
+  if (catalogItemId != null) return catalogItemId === 2301 ? battery : null
   return name.trim().startsWith('보조배터리') ? battery : null
 }
 
@@ -973,16 +973,20 @@ export const handlers = [
         changes.conditions ?? found.conditions,
       )
       if (blocked) return blocked
+      // 고른 품목을 보내면 그 품목, 이름을 바꾸거나 null이면 이름으로 찾은 품목, 둘 다 없으면 지금 품목이다.
+      const catalogItem =
+        catalogItemId !== undefined || changes.name !== undefined
+          ? mockCatalogItem(changes.name ?? found.name, catalogItemId)
+          : found.catalogItem
+      // 품목을 비우면 옛 품목의 예상 무게와 조건도 비운다(#712).
+      const cleared = catalogItemId === null && !catalogItem && !!found.catalogItem
       return HttpResponse.json({
         ...found,
+        ...(cleared && found.weightEstimated && { weightG: null, weightEstimated: false }),
         ...changes,
         ...(reassigned && { checked: false, location: 'CHECKED' }),
-        // 고른 품목을 보내면 그 품목, 이름만 바꾸면 새 이름으로 찾은 품목, 둘 다 없으면 지금 품목이다.
-        catalogItem:
-          catalogItemId !== undefined || changes.name !== undefined
-            ? mockCatalogItem(changes.name ?? found.name, catalogItemId)
-            : found.catalogItem,
-        conditions: changes.conditions ?? found.conditions,
+        catalogItem,
+        conditions: changes.conditions ?? (cleared ? null : found.conditions),
         findings: [],
         version: ownValuesOnly ? version : version + 1,
       } satisfies components['schemas']['SavedItemResponse'])

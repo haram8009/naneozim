@@ -12,8 +12,8 @@ import tools.jackson.databind.ValueDeserializer;
 import tools.jackson.databind.annotation.JsonDeserialize;
 
 /**
- * openapi UpdateItemRequest. 보낸 필드만 바꾼다. 이름 길이는 앞뒤 공백을 지운 뒤 서비스가 본다. assigneeMemberId는 보내지 않으면
- * null이다 (AssigneeChange).
+ * openapi UpdateItemRequest. 보낸 필드만 바꾼다. 이름 길이는 앞뒤 공백을 지운 뒤 서비스가 본다. assigneeMemberId와
+ * catalogItemId는 보내지 않으면 null이다 (AssigneeChange, CatalogItemChange).
  */
 public record UpdateItemRequest(
     @NotNull Long version,
@@ -26,7 +26,7 @@ public record UpdateItemRequest(
     Boolean needsPurchase,
     @JsonDeserialize(using = CategoryDeserializer.class) ItemCategory category,
     AssigneeChange assigneeMemberId,
-    Long catalogItemId,
+    CatalogItemChange catalogItemId,
     @Valid ItemConditions conditions) {
 
   ItemChange toChange() {
@@ -42,7 +42,8 @@ public record UpdateItemRequest(
         category,
         assigneeMemberId != null,
         assigneeMemberId == null ? null : assigneeMemberId.memberId(),
-        catalogItemId,
+        catalogItemId != null,
+        catalogItemId == null ? null : catalogItemId.catalogItemId(),
         ItemConditions.values(conditions));
   }
 

@@ -342,6 +342,17 @@ function batteryInChecked(): MyItemsResponse {
 }
 
 describe('내 짐 · 줄의 문제 표시', () => {
+  it('입력 조건을 충족한 보조배터리는 조건 경고 대신 위치와 무게를 보여 준다', async () => {
+    const body = batteryInChecked()
+    body.items[5]!.item.location = 'CABIN'
+    body.confirmWarnings = [{ type: 'CARRIAGE_LIMITED', itemId: body.items[0]!.item.id }]
+    myItemsAre(body)
+    const { wrapper } = await open()
+    const text = row(wrapper, '보조배터리 10000mAh')!.text()
+    expect(text).not.toContain('조건이 있어요')
+    expect(text).toContain('기내 · 예상 0.2 kg')
+  })
+
   it('금지된 위치에 둔 짐은 보조 글씨 대신 넣을 수 없다고 보여 준다', async () => {
     myItemsAre(batteryInChecked())
     const { wrapper } = await open()

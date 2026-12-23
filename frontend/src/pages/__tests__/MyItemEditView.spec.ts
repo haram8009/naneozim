@@ -7,7 +7,12 @@ import { deferred } from '@/__tests__/deferred'
 import App from '@/App.vue'
 import type { components } from '@/api/schema'
 import { createAppRouter } from '@/router'
-import { mockCarriagePreview, mockItemAnalysis, mockMyItems } from '@/mocks/handlers'
+import {
+  mockCarriagePreview,
+  mockItemAnalysis,
+  mockItemValidation,
+  mockMyItems,
+} from '@/mocks/handlers'
 import { server } from '@/mocks/server'
 import { setStepper, stepperValue } from '@/__tests__/stepper'
 import { goToLogin } from '@/router/goToLogin'
@@ -664,13 +669,14 @@ describe('내 짐 수정 · 예상 무게와 반입 안내', () => {
   })
 
   /** 201을 이름 확인에서 보조배터리(2301)를 골라 '배터리'로 저장한 짐으로 바꾼다. 무게는 그 품목의 예상 무게다. */
-  function savedWithPick() {
+  function savedWithPick(more: Partial<components['schemas']['ItemResponse']> = {}) {
     const response = mockMyItems()
     Object.assign(response.items[5]!.item, {
       name: '배터리',
       catalogItem: { catalogItemId: 2301, name: '보조배터리' },
       weightG: 200,
       weightEstimated: true,
+      ...more,
     })
     server.use(http.get('*/api/trips/:tripId/me/items', () => HttpResponse.json(response)))
   }
@@ -821,6 +827,83 @@ describe('내 짐 수정 · 예상 무게와 반입 안내', () => {
     await button(wrapper, '바꾸기').trigger('click')
     await vi.waitFor(() => expect(wrapper.find('[role="dialog"]').exists()).toBe(true))
     expect(wrapper.get('[role="dialog"]').text()).toContain('보조배터리')
+  })
+
+  /** 고른 품목으로 저장한 짐을 열어 [바꾸기] → '잘 모르겠어요'로 확인한다. */
+  async function unpick(wrapper: VueWrapper) {
+    await vi.waitFor(() => expect(wrapper.text()).toContain('보조배터리로 확인했어요'))
+    await button(wrapper, '바꾸기').trigger('click')
+    await vi.waitFor(() => expect(wrapper.find('[role="dialog"]').exists()).toBe(true))
+    await radio(wrapper, '잘 모르겠어요').setValue(true)
+    await button(wrapper, '이 품목으로 확인').trigger('click')
+    await vi.waitFor(() => expect(wrapper.text()).toContain('비슷한 품목을 찾지 못했어요.'))
+  }
+
+  it('고른 품목으로 저장한 짐을 잘 모르겠어요로 바꾸면 품목을 비워 저장한다', async () => {
+    savedWithPick()
+    const bodies = capturePatch()
+    const { wrapper } = await open()
+    await unpick(wrapper)
+    await button(wrapper, '저장').trigger('click')
+    await vi.waitFor(() => expect(bodies).toHaveLength(1))
+    expect(bodies[0]).toMatchObject({ version: 0, catalogItemId: null })
+    expect(bodies[0]).not.toHaveProperty('name')
+  })
+
+  it('품목을 비우면 AI 무게가 없을 때 옛 품목의 예상 무게도 비운다', async () => {
+    savedWithPick()
+    server.use(
+      http.post('*/api/trips/:tripId/item-analyses', async ({ request }) => {
+        const { rows } = (await request.json()) as components['schemas']['ItemAnalysesRequest']
+        return HttpResponse.json({
+          rows: rows.map(({ name }) => ({
+            ...mockItemAnalysis(name),
+            unitWeightG: null,
+            weightSource: 'UNKNOWN',
+          })),
+        })
+      }),
+    )
+    const { wrapper } = await open()
+    await unpick(wrapper)
+    await vi.waitFor(() => expect(field(wrapper, '무게 (1개) g').element.value).toBe(''))
+  })
+
+  it('품목을 비워도 직접 넣은 무게는 남고 옛 품목의 조건은 확인에 쓰지 않는다', async () => {
+    savedWithPick({ weightG: 300, weightEstimated: false, conditions: { batteryWh: 37 } })
+    const rows: components['schemas']['ItemValidationRow'][] = []
+    server.use(
+      http.post('*/api/trips/:tripId/item-validations', async ({ request }) => {
+        const body = (await request.json()) as components['schemas']['ItemValidationsRequest']
+        rows.push(...body.rows)
+        return HttpResponse.json({ rows: body.rows.map(mockItemValidation) })
+      }),
+    )
+    const bodies = capturePatch()
+    const { wrapper } = await open()
+    await vi.waitFor(() =>
+      expect(rows[rows.length - 1]).toMatchObject({ conditions: { batteryWh: 37 } }),
+    )
+    const before = rows.length
+    await unpick(wrapper)
+    expect(field(wrapper, '무게 (1개) g').element.value).toBe('300')
+    await button(wrapper, '저장').trigger('click')
+    await vi.waitFor(() => expect(bodies).toHaveLength(1))
+    expect(bodies[0]).toEqual({ version: 0, catalogItemId: null })
+    expect(rows.slice(before).every((row) => row.conditions === undefined)).toBe(true)
+  })
+
+  it('품목을 비운 뒤 이름을 고치면 이름만 보낸다', async () => {
+    savedWithPick()
+    const bodies = capturePatch()
+    const { wrapper } = await open()
+    await unpick(wrapper)
+    await field(wrapper, '무엇을 챙기나요?').setValue('배터리팩')
+    await vi.waitFor(() => expect(wrapper.text()).toContain('확인 필요'))
+    await button(wrapper, '저장').trigger('click')
+    await vi.waitFor(() => expect(bodies).toHaveLength(1))
+    expect(bodies[0]).toMatchObject({ name: '배터리팩' })
+    expect(bodies[0]).not.toHaveProperty('catalogItemId')
   })
 
   it('NT105 항공편이 없는 방에서는 고른 품목으로 저장한 짐도 이름 확인 없이 연다', async () => {
