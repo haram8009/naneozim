@@ -60,10 +60,10 @@ describe('AI 전송 설정', () => {
   it.each([
     [PATH, 'my-account'],
     ['/account/ai', 'account'],
-  ])('%s의 뒤로는 연 내 계정으로 간다', async (path, name) => {
+  ])('%s의 닫기는 연 내 계정으로 간다', async (path, name) => {
     const w = await open(path)
     expect(w.get('h1').text()).toBe('AI 전송 설정')
-    await w.get('[aria-label="뒤로"]').trigger('click')
+    await w.get('[aria-label="닫기"]').trigger('click')
     await vi.waitFor(() => expect(router.currentRoute.value.name).toBe(name))
   })
 
@@ -73,6 +73,17 @@ describe('AI 전송 설정', () => {
     await ready(w)
     expect(states(w)).toEqual(['false', 'false'])
     for (const row of switches(w)) expect(row.text()).toContain('아직 선택하지 않았어요.')
+  })
+
+  it('항목 이름과 하루 이용 한도를 보인다', async () => {
+    serve(preferences(true, true))
+    const w = await open()
+    await ready(w)
+    const names = switches(w).map((s) => w.get(`#${s.attributes('aria-labelledby')}`).text())
+    expect(names).toEqual(['물품명 자동 분석', '사진으로 짐 확인'])
+    const limits = w.findAll('main dl > div').map((row) => row.text())
+    expect(limits).toEqual(['물품명 분석30회', '사진 확인10회'])
+    expect(w.text()).toContain('한국 시간 자정에 초기화돼요.')
   })
 
   it('거절한 항목과 허용한 항목을 따로 보인다', async () => {
