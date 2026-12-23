@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useLoginHelp } from '@/composables/useLoginHelp'
+import LoginHelp from '@/components/organisms/login-help/LoginHelp.vue'
 import { trackBeta } from '@/utils/betaEvents'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -17,6 +19,7 @@ import { daysUntil, todayInSeoul } from '@/utils/calendar'
  * 로그인 없이 열리고 목적지·날짜만 보인다(S3). 이미 참여한 방이면 그 방 홈으로 보낸다(NT12).
  * 불러오는 동안은 비워 둔다.
  */
+const guest = useLoginHelp()
 const route = useRoute()
 const router = useRouter()
 const toast = useToastStore()
@@ -121,6 +124,7 @@ async function startJoin() {
         <Button class="w-full" :disabled="preview.full || checkingLogin" @click="startJoin">
           여행 참여
         </Button>
+        <LoginHelp v-if="guest && !preview.full" />
         <p v-if="preview.full" class="text-14 text-muted"><PrivacyLink /></p>
         <p v-else class="text-14 break-keep text-muted">
           카카오 로그인 후 이름을 정해요.<br />

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useLoginHelp } from '@/composables/useLoginHelp'
+import LoginHelp from '@/components/organisms/login-help/LoginHelp.vue'
 import { computed } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import artwork from '@/assets/trip-artwork.svg'
@@ -21,6 +23,7 @@ import { goToLogin } from '@/router/goToLogin'
 const route = useRoute()
 const backTo = useBackTo()
 const tripId = computed(() => route.params.tripId)
+const guest = !tripId.value && useLoginHelp()
 </script>
 
 <template>
@@ -53,6 +56,7 @@ const tripId = computed(() => route.params.tripId)
         여행방 만들기
       </RouterLink>
       <Button v-if="isStandalone()" variant="secondary" @click="goToLogin('/')">로그인</Button>
+      <LoginHelp v-if="guest" />
       <p class="text-center text-14 break-keep text-muted">
         시작하면 <PrivacyLink />에 동의하는 것으로 봐요.
       </p>
