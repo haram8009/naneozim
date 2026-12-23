@@ -281,8 +281,8 @@ Acceptance Criteria:
 
 - [ ] 내 짐 줄은 첫 번째 판정 사유를 보인다. 세 위치가 모두 금지인 품목만 '비행기에 실을 수 없어요', 수량 초과는 '수량을 N개 줄여 주세요'로 보인다
 - [ ] '기내로' 버튼은 옮길 위치가 허용이나 조건부 허용이고 옮긴 뒤 무게가 허용량 안일 때만 보인다. 기내가 안 되면 몸에 지님을 보고, 둘 다 안 되면 버튼이 없다
-- [ ] 내 짐 추가·수정에서 저장을 누를 때 위치 금지나 수량 초과가 있으면 시트가 뜬다. 바꿔서 저장하거나, [나중에 수정]으로 그대로 저장하거나, 닫고 입력으로 돌아갈 수 있다
-- [ ] 반입 규정 상세에서 판정 사유 전부, 노선, 출처, 기준일과 확인하는 규정의 범위를 볼 수 있다
+- [ ] 내 짐 추가·수정에서 저장을 누를 때 위치 금지나 수량 초과가 있으면 시트가 뜬다. 바꿔서 저장하거나, [나중에 수정]으로 그대로 저장하거나, 닫고 입력으로 돌아갈 수 있다. 이미 가진 수량만으로 한도가 차면 수량 변경 대신 [돌아가기]를 보인다
+- [ ] 짐 추가·수정의 반입 안내에서 [관련 규정 보기]를 누르면 열리는 반입 규정 상세에서 판정 사유 전부, 노선, 출처, 기준일과 확인하는 규정의 범위를 볼 수 있다
 
 **화면**: [내 짐 · 종류별(줄 안 경고)](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1127-4922) · [내 짐 추가](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-9111) · [내 짐 수정](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1386-7143) · [끄는 중 · 가방별](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1127-5648) · [종류별](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1127-5845) · [목록 확정 · 확인할 짐 시트](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1127-5452)
 

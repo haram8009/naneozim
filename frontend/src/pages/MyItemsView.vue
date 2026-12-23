@@ -88,7 +88,10 @@ const issues = computed(() => {
   const response = myItems.value
   if (!response) return new Map<number, ItemIssue | null>()
   return new Map<number, ItemIssue | null>(
-    response.items.map((entry) => [entry.item.id, itemIssue(entry, response.confirmBlockers)]),
+    response.items.map((entry) => [
+      entry.item.id,
+      itemIssue(entry, response.confirmBlockers, response),
+    ]),
   )
 })
 
