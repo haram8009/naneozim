@@ -19,6 +19,16 @@ export const Off: Story = {
   },
 }
 
+/** 상자 없는 목록 줄(Figma AI 전송 설정 1471:53897) */
+export const Plain: Story = {
+  args: {
+    modelValue: true,
+    variant: 'plain',
+    label: '물품명 자동 분석',
+    description: '짐 이름을 AI에 보내 비슷한 품목을 찾아요.',
+  },
+}
+
 /** 동행자에게 공개 · 켜짐(Figma 내 짐 수정 · 개인 1386:7143) */
 export const On: Story = {
   args: {
