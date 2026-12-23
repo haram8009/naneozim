@@ -8,8 +8,11 @@ import type { components } from '@/api/schema'
 import { createAppRouter } from '@/router'
 import { mockTripHome } from '@/mocks/handlers'
 import { server } from '@/mocks/server'
+import { collectEvents } from '@/__tests__/collectEvents'
+import { deferred } from '@/__tests__/deferred'
 import { findStepper } from '@/__tests__/stepper'
 import { goToLogin } from '@/router/goToLogin'
+import { configureBeta, setBetaConsent } from '@/utils/betaEvents'
 
 type ErrorCode = components['schemas']['ErrorCode']
 type CreateItemRequest = components['schemas']['CreateItemRequest']
@@ -19,6 +22,8 @@ vi.mock('@/router/goToLogin', () => ({ goToLogin: vi.fn<(path: string) => void>(
 let wrapper: VueWrapper | undefined
 afterEach(() => {
   wrapper?.unmount()
+  setBetaConsent(false)
+  configureBeta('')
   vi.mocked(goToLogin).mockClear()
 })
 
@@ -260,4 +265,78 @@ describe('공용 짐 추가 · 누가 가져갈까요?', () => {
     await flushPromises()
     expect(bodies).toEqual([{ category: 'SHARED', name: '전기포트', assigneeMemberId: 2 }])
   })
+
+  // 늦게 나가는 이벤트도 잡는다.
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 50))
+
+  it.each([
+    { to: '시온', sent: ['item_added', 'self_assigned'] },
+    { to: '하람', sent: ['item_added'] },
+    { to: '아직 미정', sent: ['item_added'] },
+  ])('담당자를 $to(으)로 골라 추가하면 $sent를 센다', async ({ to, sent }) => {
+    const events = collectEvents()
+    capturePost()
+    const { wrapper } = await open()
+    await field(wrapper, '무엇을 가져가나요?').setValue('전기포트')
+    await assignee(wrapper, to).setValue(true)
+    await button(wrapper, '공용 짐 추가').trigger('click')
+    await vi.waitFor(() => expect(events).toContain('item_added'))
+    await settle()
+    expect(events).toEqual(sent)
+  })
+
+  it('추가에 실패하면 직접 맡기를 세지 않고, 다시 추가해 성공하면 한 번 센다', async () => {
+    const events = collectEvents()
+    capturePost()
+    server.use(
+      http.post(
+        '*/api/trips/:tripId/items',
+        () => HttpResponse.json({ code: 'INTERNAL_ERROR', message: '오류' }, { status: 500 }),
+        { once: true },
+      ),
+    )
+    const { wrapper } = await open()
+    await field(wrapper, '무엇을 가져가나요?').setValue('전기포트')
+    await assignee(wrapper, '시온').setValue(true)
+    await button(wrapper, '공용 짐 추가').trigger('click')
+    await vi.waitFor(() => expect(wrapper.get('[role="status"]').text()).not.toBe(''))
+    await settle()
+    expect(events).toEqual([])
+    await button(wrapper, '공용 짐 추가').trigger('click')
+    await vi.waitFor(() => expect(events).toContain('self_assigned'))
+    await settle()
+    expect(events).toEqual(['item_added', 'self_assigned'])
+  })
+
+  it.each([
+    { from: '시온', to: '하람', sent: ['item_added', 'self_assigned'] },
+    { from: '하람', to: '시온', sent: ['item_added'] },
+  ])(
+    '추가하는 동안 $from에서 $to(으)로 바꾸고 화면을 떠나도 보낸 담당자로 센다',
+    async ({ from, to, sent }) => {
+      const events = collectEvents()
+      const requested = deferred()
+      const respond = deferred()
+      server.use(
+        http.post('*/api/trips/:tripId/items', async () => {
+          requested.resolve()
+          await respond.promise
+          return HttpResponse.json(mockTripHome('tokyoTrip_42').sharedItems[0]!, { status: 201 })
+        }),
+      )
+      const { router, wrapper } = await open()
+      await field(wrapper, '무엇을 가져가나요?').setValue('전기포트')
+      await assignee(wrapper, from).setValue(true)
+      await button(wrapper, '공용 짐 추가').trigger('click')
+      await requested.promise
+      await assignee(wrapper, to).setValue(true)
+      await router.push('/trips')
+      await flushPromises()
+      expect(events).toEqual([])
+      respond.resolve()
+      await vi.waitFor(() => expect(events).toContain('item_added'))
+      await settle()
+      expect(events).toEqual(sent)
+    },
+  )
 })
