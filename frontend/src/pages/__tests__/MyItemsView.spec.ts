@@ -1240,6 +1240,56 @@ it('응답이 없으면 같은 요청을 보내고 부분 성공 뒤에는 실�
   expect(sent[2]!.rows).toEqual([sent[0]!.rows[1]])
 })
 
+it('사진 재시도에서 새로 등록된 짐과 이전 추천을 함께 보여 주고 추가 정보에서 수정할 수 있다', async () => {
+  let sequence = 0
+  server.use(
+    http.post('*/api/trips/:tripId/items/scan-confirm', async ({ request }) => {
+      const { rows } = (await request.json()) as components['schemas']['ScanConfirmRequest']
+      return HttpResponse.json({
+        rows: rows.map(({ clientRowId }, index) => ({
+          clientRowId,
+          result: index ? 'FAILED' : 'CREATED',
+          itemId: index ? null : 301 + sequence,
+          findings: [],
+        })),
+        confirmed: false,
+        confirmationCleared: false,
+      } satisfies components['schemas']['ScanConfirmResponse'])
+    }),
+    http.post('*/api/trips/:tripId/me/item-recommendations', () => {
+      const itemId = 301 + sequence++
+      return HttpResponse.json({
+        items: [
+          {
+            itemId,
+            name: '추천' + itemId,
+            quantity: 1,
+            weightG: null,
+            location: null,
+            tripCount: 3,
+          },
+        ],
+      } satisfies components['schemas']['ItemRecommendationsResponse'])
+    }),
+  )
+  const { wrapper: w } = await analyzePhoto()
+  await vi.waitFor(() => expect(w.text()).toContain('인식 결과 검토'))
+  await w.findAll('input[type=number]')[1]!.setValue('2')
+  for (const select of w.findAll('[aria-label="매칭 대상"]')) await select.setValue(['new'])
+  await button(w, '보관 위치 선택').trigger('click')
+  await button(w, '2건 적용').trigger('click')
+  await vi.waitFor(() => expect(w.text()).toContain('자주 챙기는 짐 1개 확인하기'))
+  await button(w, '실패한 짐만 다시 시도').trigger('click')
+  await vi.waitFor(() => expect(w.text()).toContain('자주 챙기는 짐 2개 확인하기'))
+  expect(w.findAll('details a').map((link) => link.attributes('href'))).toEqual([
+    '/trips/tokyoTrip_42/my-items/301',
+    '/trips/tokyoTrip_42/my-items/302',
+  ])
+  await button(w, '자주 챙기는 짐 2개 확인하기').trigger('click')
+  expect(w.text()).toContain('추천301')
+  expect(w.text()).toContain('추천302')
+})
+
 it('사진 적용 중 권한을 잃으면 성공 화면 없이 내 여행으로 보낸다', async () => {
   server.use(
     http.post('*/api/trips/:tripId/items/scan-confirm', () =>
