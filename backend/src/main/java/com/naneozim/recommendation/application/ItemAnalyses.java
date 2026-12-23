@@ -34,7 +34,7 @@ public class ItemAnalyses {
   private static final Pattern BATTERY =
       Pattern.compile("(?:보조|휴대용|여분|리튬)?배터리(?:[0-9]+(?:\\.[0-9]+)?(?:mah|ah|wh))?");
   private static final Pattern ACCESSORY =
-      Pattern.compile(".*(?:케이스|파우치|커버|보관함|충전기|충전선|케이블|거치대|보호캡|내장기기)$");
+      Pattern.compile("(?:케이스|파우치|커버|보관함|충전기|충전선|케이블|거치대|보호캡|내장기기)(?:[0-9].*)?$");
 
   /** 화면이 적은 한 줄. excludeItemId는 고치는 중인 짐이 없으면 null. */
   public record Line(String clientRowId, String name, int quantity, Long excludeItemId) {}
@@ -164,7 +164,7 @@ public class ItemAnalyses {
       ItemEstimate estimate,
       Map<String, CatalogMatch> matches,
       Map<Long, CatalogMatch> candidates) {
-    if (ACCESSORY.matcher(name.key()).matches()) return null;
+    if (ACCESSORY.matcher(name.key()).find()) return null;
     CatalogMatch item = null;
     if (BATTERY.matcher(name.key()).matches()) {
       item = matches.get("보조배터리");
