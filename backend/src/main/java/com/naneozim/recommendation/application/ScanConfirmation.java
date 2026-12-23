@@ -5,6 +5,7 @@ import static com.naneozim.recommendation.api.ScanConfirmResponse.Result.*;
 import com.naneozim.carriage.application.CarriageCheck;
 import com.naneozim.common.error.*;
 import com.naneozim.item.application.ItemService;
+import com.naneozim.item.application.SaveCarriage;
 import com.naneozim.item.domain.WeightOrigin;
 import com.naneozim.member.application.Membership;
 import com.naneozim.recommendation.api.ScanConfirmRequest;
@@ -133,7 +134,10 @@ public record ScanConfirmation(
                             || (row.location() == null && !code.equals("INVALID_LOCATION")))
                           findings.add(code);
                       }));
-      if (findings.contains("PROHIBITED"))
+      // 직접 추가와 같은 저장 검사(S25). 비행기를 탄다고 정하지 않았으면 막지 않고 사유만 알린다.
+      if (rules
+          .newlyProhibited(trip, me, null, new SaveCarriage.Subject(catalogId, null))
+          .isPresent())
         return new ScanConfirmResponse.Row(
             row.clientRowId(), REJECTED, null, List.copyOf(findings));
       if (row.location() == null) findings.add("LOCATION_REQUIRED");
