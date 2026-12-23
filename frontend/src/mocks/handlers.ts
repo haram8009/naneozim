@@ -84,9 +84,18 @@ export const mockInitialItems = {
 /** 개발 서버에서 방을 만들거나 참여하면 개인 짐을 아직 고르지 않은 상태가 되고, 고르면 끝난다. */
 let initialItemsPending = false
 
+/** AI 전송 설정(#437). 처음에는 둘 다 고르지 않았고, 새로고침할 때까지 바꾼 값을 기억한다. */
+const mockAiPreferences: components['schemas']['AiPreferencesResponse'] = {
+  textEnabled: null,
+  photoAcknowledged: null,
+  noticeVersion: { text: 1, photo: 1 },
+}
+let aiPreferences = mockAiPreferences
+
 /** 테스트마다 가짜 서버의 상태를 처음으로 돌린다(테스트 설정이 부른다). */
 export function resetMockState() {
   initialItemsPending = false
+  aiPreferences = mockAiPreferences
 }
 
 export const mockMe = { lastTripId: null } satisfies components['schemas']['MeResponse']
@@ -446,6 +455,16 @@ export function mockCarriagePreview(name: string) {
 export const handlers = [
   http.get('*/api/me', () => HttpResponse.json(mockMe)),
   http.delete('*/api/me', () => new HttpResponse(null, { status: 204 })),
+  http.get('*/api/me/ai-preferences', () => HttpResponse.json(aiPreferences)),
+  http.patch('*/api/me/ai-preferences', async ({ request }) => {
+    const { channel, enabled } =
+      (await request.json()) as components['schemas']['UpdateAiPreferencesRequest']
+    aiPreferences = {
+      ...aiPreferences,
+      ...(channel === 'TEXT' ? { textEnabled: enabled } : { photoAcknowledged: enabled }),
+    }
+    return HttpResponse.json(aiPreferences)
+  }),
   http.get('*/api/me/trips', () => HttpResponse.json(mockMyTrips)),
   http.post('*/api/auth/logout', () => new HttpResponse(null, { status: 204 })),
   // 이름 입력: 이미 참여한 사람은 홈 예시의 앞 세 명.
