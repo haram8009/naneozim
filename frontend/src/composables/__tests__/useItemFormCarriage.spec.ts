@@ -126,6 +126,20 @@ describe('useItemFormCarriage · 예상 무게의 우선순위', () => {
     expect(c.weightBody.value).toEqual({})
   })
 
+  it('고른 품목을 바꾸거나 잊으면 앞서 고른 품목의 무게를 남기지 않는다', async () => {
+    const c = start()
+    c.ai.value = 180
+    await vi.waitFor(() => expect(c.nameCheck.value).toBe('unmatched'))
+    c.choose({ catalogItemId: 2301, name: '보조배터리', unitWeightG: 200 }, false)
+    await vi.waitFor(() => expect(c.previews).toContain('보조배터리'))
+    await settle()
+    c.choose({ catalogItemId: 2302, name: '카메라 배터리', unitWeightG: 80 }, false)
+    expect(c.form.value.weightText).toBe('80')
+    c.choose(null, false)
+    expect(c.form.value.weightText).toBe('180')
+    expect(c.weightBody.value).toEqual({ weightG: 180, weightEstimated: true })
+  })
+
   it('이름을 바꾸면 예상 무게만 바로 비우고 직접 넣은 무게는 남긴다', async () => {
     const c = start()
     c.ai.value = 180

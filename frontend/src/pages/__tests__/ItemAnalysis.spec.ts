@@ -352,6 +352,26 @@ describe('짐 추가 · 이름 자동 분석', () => {
     expect(bodies).toEqual([{ category: 'PERSONAL', name: '배터리', quantity: 1, weightG: 300 }])
   })
 
+  it('사전에 있는 이름은 분석이 실패해도 미확인으로 보이지 않는다', async () => {
+    const names = always({ ...NOTHING, status: 'FAILED' })
+    const w = await open()
+    await enterName(w, '카메라')
+    await vi.waitFor(() => expect(names).toHaveLength(1))
+    await shown(w, '반입 조건 확인 완료')
+    expect(w.text()).not.toContain('분석하지 못했어요')
+    expect(disabled(w, '추가')).toBeUndefined()
+  })
+
+  it('분석을 시작해도 보이던 확인 필요를 치우지 않아 아래 칸이 밀리지 않는다', async () => {
+    hold()
+    const w = await open()
+    await nameField(w).setValue('배터리')
+    await vi.waitFor(() => expect(button(w, '비슷한 품목 찾기')).toBeDefined())
+    await nameField(w).trigger('blur')
+    expect(w.text()).toContain('반입 조건 확인 중…')
+    expect(w.text()).toContain('이름만으로는 반입 규칙을 확인할 수 없어요.')
+  })
+
   it('다시 시도해서 되면 결과를 채운다', async () => {
     always({ ...NOTHING, status: 'FAILED' })
     const w = await open()
@@ -708,6 +728,47 @@ describe('짐 수정 · 이름 자동 분석', () => {
     await shown(w, '비슷한 품목을 찾지 못했어요.')
     await press(w, '그대로 두기')
     expect(w.text()).toContain('보조배터리로 확인했어요')
+  })
+
+  it('무게 없이 저장한 짐의 이름을 고치면 AI 무게를 채운다', async () => {
+    const response = mockMyItems()
+    Object.assign(response.items[5]!.item, { weightG: null, weightEstimated: false })
+    server.use(http.get('*/api/trips/:tripId/me/items', () => HttpResponse.json(response)))
+    always({})
+    const w = await open(PATH)
+    await enterName(w, '배터리')
+    await vi.waitFor(() => expect(weight(w).element.value).toBe('180'))
+  })
+
+  /** 고른 품목(보조배터리)으로 저장한 짐을 연다. */
+  async function openPicked() {
+    const response = mockMyItems()
+    Object.assign(response.items[5]!.item, {
+      name: '배터리',
+      catalogItem: { catalogItemId: 2301, name: '보조배터리' },
+    })
+    server.use(http.get('*/api/trips/:tripId/me/items', () => HttpResponse.json(response)))
+    const w = await open(PATH)
+    await shown(w, '보조배터리로 확인했어요')
+    return w
+  }
+
+  it('허용하지 않은 계정이 [바꾸기]를 처음 눌러도 바로 안내한다', async () => {
+    preferences(null)
+    const w = await openPicked()
+    await press(w, '바꾸기')
+    await vi.waitFor(() =>
+      expect(dialog(w).find('h2').text()).toBe('물품명을 자동으로 분석할까요?'),
+    )
+  })
+
+  it('[바꾸기]가 실패하면 알리되 고른 품목과 저장 버튼은 그대로 둔다', async () => {
+    always({ ...NOTHING, status: 'FAILED' })
+    const w = await openPicked()
+    await press(w, '바꾸기')
+    await shown(w, '분석하지 못했어요')
+    expect(w.text()).toContain('보조배터리로 확인했어요')
+    expect(button(w, '저장')).toBeDefined()
   })
 
   it('실패하면 미확인으로 저장한다', async () => {

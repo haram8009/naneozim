@@ -136,9 +136,11 @@ export function useItemFormCarriage(
   const estimated = computed(
     () => estimatedG.value !== null && gramsFromInput(form.value.weightText) === estimatedG.value,
   )
+  /** 고른 품목을 바꾸거나 잊은 뒤 미리보기를 다시 받기 전. 지금 미리보기는 앞서 고른 품목의 것이다. */
+  let previewStale = false
   /** 알고 있는 예상 무게 가운데 가장 앞서는 것. 아무것도 받지 못했으면 undefined. */
   function bestEstimate() {
-    const catalogG = preview.value?.estimatedWeightG ?? null
+    const catalogG = (!previewStale && preview.value?.estimatedWeightG) || null
     if (catalogG !== null) return { weightG: catalogG, from: 'CATALOG' } as const
     // 고른 품목으로 미리보기를 다시 받는 동안에는 후보와 함께 온 그 품목의 무게를 쓴다. 앞 이름의 AI 무게는 쓰지 않는다.
     if (chosen.value?.unitWeightG !== undefined)
@@ -191,6 +193,7 @@ export function useItemFormCarriage(
     return true
   }
   watch(preview, (next) => {
+    previewStale = false
     if (next && reopen(next)) return
     // 고른 품목도 별칭으로 찾은 이름처럼 예상 무게를 채운다. 저장하면 서버가 그 품목의 무게로 둔다(log 12/22 N05).
     if (next) fill()
@@ -228,7 +231,9 @@ export function useItemFormCarriage(
     else {
       const before = chosen.value
       chosen.value = candidate
-      if (candidate || before) fill()
+      if (candidate?.catalogItemId === before?.catalogItemId) return
+      previewStale = true
+      fill()
     }
   }
   /**

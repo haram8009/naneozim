@@ -63,7 +63,10 @@ const {
 const itemForm = useTemplateRef('item-form')
 const weightMissing = computed(() => form.value.weightText.trim() === '')
 const analyzing = computed(() => phase.value === 'ANALYZING')
-const failed = computed(() => phase.value === 'FAILED' || phase.value === 'LIMITED')
+/** 사전에 있거나 고른 품목이 있으면 분석이 실패해도 미확인이 아니다. */
+const failed = computed(
+  () => (phase.value === 'FAILED' || phase.value === 'LIMITED') && !matched.value,
+)
 /** 전송을 거절해 자동 분석이 꺼져 있는지 */
 const declined = computed(
   () => phase.value === 'CONSENT_REQUIRED' && consent.value === false && !matched.value,

@@ -103,8 +103,14 @@ export function useItemAnalysis(
       if (stale()) return
       const row = rows.find(({ clientRowId }) => clientRowId === ROW_ID)
       if (row?.status === 'CONSENT_REQUIRED') {
-        await loadConsent()
+        const loaded = await loadConsent()
+        // 받지 못했으면 옛 허용을 버려 다음에는 선택부터 다시 받게 한다.
+        if (!loaded) preferences.value = null
         if (stale()) return
+        if (!loaded) {
+          phase.value = 'FAILED'
+          return
+        }
       }
       result.value = row ?? null
       phase.value = row?.status ?? 'FAILED'

@@ -341,6 +341,25 @@ describe('useItemAnalysis', () => {
     expect(a.consent.value).toBe(false)
   })
 
+  it('허용이 풀렸는데 선택을 다시 받지 못하면 실패로 두고, 다시 누르면 선택부터 받는다', async () => {
+    const { sent, answers } = hold()
+    const a = start('배터리')
+    a.finishName()
+    await vi.waitFor(() => expect(answers).toHaveLength(1))
+    server.use(
+      http.get('*/api/me/ai-preferences', () =>
+        HttpResponse.json({ code: 'INTERNAL_ERROR', message: '오류' }, { status: 500 }),
+      ),
+    )
+    answers[0]!({ status: 'CONSENT_REQUIRED' })
+    await vi.waitFor(() => expect(a.phase.value).toBe('FAILED'))
+    preferences(false)
+    await a.run()
+    expect(a.phase.value).toBe('CONSENT_REQUIRED')
+    expect(a.consent.value).toBe(false)
+    expect(sent).toHaveLength(1)
+  })
+
   it('서버가 전송을 꺼 두었으면(#545) 동의를 묻지 않고 꺼짐으로 둔다', async () => {
     preferences(null, { available: { text: false, photo: false } })
     const { sent } = hold()

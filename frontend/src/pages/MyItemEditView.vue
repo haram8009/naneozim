@@ -82,7 +82,7 @@ const {
   blockedLocations,
 } = useItemFormCarriage(tripId, form, {
   excludeItemId: () => item.value?.id,
-  fillEmpty: () => item.value?.weightEstimated === true,
+  fillEmpty: () => item.value?.weightG === null || item.value?.weightEstimated === true,
   aiWeightG: () => (analysis.value?.weightSource === 'AI' ? analysis.value.unitWeightG : null),
 })
 const itemForm = useTemplateRef('item-form')
@@ -93,7 +93,10 @@ const weightMissing = computed(
     (item.value?.weightG == null || item.value.weightEstimated),
 )
 const analyzing = computed(() => phase.value === 'ANALYZING')
-const failed = computed(() => phase.value === 'FAILED' || phase.value === 'LIMITED')
+/** 사전에 있거나 고른 품목이 있으면 분석이 실패해도 미확인이 아니다. */
+const failed = computed(
+  () => (phase.value === 'FAILED' || phase.value === 'LIMITED') && !matched.value,
+)
 const declined = computed(
   () => phase.value === 'CONSENT_REQUIRED' && consent.value === false && !matched.value,
 )

@@ -115,7 +115,8 @@ watch(
     asked = false
     if (byUser && props.result?.candidates.length) show('candidates', true)
     else if (byUser && (phase === 'NONE' || phase === 'READY')) missed.value = true
-    else if (byUser && phase === 'CONSENT_REQUIRED' && props.matched !== true) showNotice(true)
+    else if (byUser && phase === 'CONSENT_REQUIRED' && (props.chosen || !props.matched))
+      showNotice(true)
     else if (phase === 'LIMITED' && (byUser || !limitSeen)) {
       limitSeen = true
       show('limit', byUser)
@@ -185,7 +186,11 @@ watch(sheet, (now, before) => {
 })
 onBeforeUnmount(() => (open.value = false))
 
-const failed = computed(() => props.phase === 'FAILED' || props.phase === 'LIMITED')
+/** 사전에 있는 이름은 분석이 실패해도 아는 품목이라 알리지 않는다. 고른 뒤 [바꾸기]가 실패한 것은 알린다. */
+const failed = computed(
+  () =>
+    (props.phase === 'FAILED' || props.phase === 'LIMITED') && (!!props.chosen || !props.matched),
+)
 const line = computed(() => {
   if (props.phase === 'ANALYZING') return { text: '반입 조건 확인 중…', class: 'text-brand' }
   if (failed.value) return { text: '분석하지 못했어요', class: 'text-danger' }
@@ -197,8 +202,9 @@ const line = computed(() => {
   return null
 })
 const check = computed(() => {
-  if (!props.nameCheck || props.phase === 'ANALYZING' || failed.value) return null
+  if (!props.nameCheck) return null
   if (props.nameCheck === 'chosen') return missed.value ? 'notFound' : 'chosen'
+  if (failed.value) return null
   const none =
     props.phase === 'NONE' || (props.phase === 'READY' && !props.result?.candidates.length)
   return (missed.value || none) && !kept.value ? 'notFound' : 'unmatched'
@@ -211,11 +217,13 @@ function keep() {
 </script>
 
 <template>
-  <!-- 보일 것이 없으면 자리도 두지 않는다. -->
-  <div ref="root" tabindex="-1" class="flex flex-col gap-2" :class="{ 'mt-3': line || check }">
-    <div v-if="line" class="flex items-center justify-between gap-3">
-      <p class="text-12" :class="line.class">{{ line.text }}</p>
-      <!-- 글자 버튼은 줄 높이를 그대로 두고 누르는 영역만 위아래로 44px까지 넓힌다. -->
+  <!--
+    이름 칸을 떠나는 순간 아래 칸이 움직이면 누르던 칸을 놓친다. 상태 줄 자리는 늘 두고(1453:8118과 8161의 무게 칸 위치가
+    같다), 보이던 이름 확인도 분석하는 동안 남긴다.
+  -->
+  <div ref="root" tabindex="-1" class="mt-2 flex flex-col gap-2">
+    <div class="flex min-h-5 items-center justify-between gap-3">
+      <p v-if="line" class="text-12" :class="line.class">{{ line.text }}</p>
       <button
         v-if="phase === 'ANALYZING'"
         type="button"
@@ -240,6 +248,7 @@ function keep() {
       :state="check"
       :chosen-name="chosen?.name"
       :searchable="!off"
+      :busy="phase === 'ANALYZING'"
       @mousedown.prevent
       @search="search"
       @keep="keep"
