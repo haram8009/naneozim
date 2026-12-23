@@ -132,7 +132,7 @@ public class ItemUpdater {
       if (reassign) {
         // 담당자가 바뀌면 보낸 위치보다 새 담당자의 기본값이 앞선다. 이름을 바꿨으면 새 품목으로 계산한다
         Long assignee = in.assigneeMemberId();
-        shared.assign(assignee, defaults.location(assignee, shared.getCatalogItemId()));
+        shared.assign(assignee, defaults.sharedLocation(assignee, shared.getCatalogItemId()));
       }
     } else if (item instanceof PersonalItem personal) {
       PackingValues changed = change(personal.getValues(), in, item);

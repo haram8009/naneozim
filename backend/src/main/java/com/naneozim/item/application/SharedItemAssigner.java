@@ -70,7 +70,7 @@ public class SharedItemAssigner {
     }
     requireVersion(item, version, me, view);
     Long before = item.getAssigneeMemberId();
-    item.assign(assignee, defaults.location(assignee, item.getCatalogItemId()));
+    item.assign(assignee, defaults.sharedLocation(assignee, item.getCatalogItemId()));
     items.flush();
     // 짐이 빠진 옛 담당자도 확인한 경고가 바뀔 수 있다(#667)
     defaults.recheck(tripId, before);
@@ -98,7 +98,7 @@ public class SharedItemAssigner {
       if (!checked) {
         return own(item, me);
       }
-      item.assign(me, defaults.location(me, item.getCatalogItemId()));
+      item.assign(me, defaults.sharedLocation(me, item.getCatalogItemId()));
     } else if (assignee != me) {
       throw ApiException.withMessage(ErrorCode.FORBIDDEN, "가져가는 사람만 체크할 수 있어요.");
     }
@@ -123,7 +123,7 @@ public class SharedItemAssigner {
             .list();
     for (Item item : items.findAllById(ids)) {
       if (item instanceof SharedItem shared) {
-        shared.assign(null, defaults.location(null, shared.getCatalogItemId()));
+        shared.assign(null, defaults.sharedLocation(null, shared.getCatalogItemId()));
       }
     }
     items.flush();

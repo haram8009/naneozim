@@ -251,6 +251,33 @@ class ItemUpdateAssigneeApiTest {
     }
   }
 
+  @Test
+  void 위치를_보내지_않은_지갑은_개인_짐이면_몸에_지니고_공용_짐이면_담당을_정해도_위탁이다() throws Exception {
+    long personal = create(kakaoMinji, "{\"category\":\"PERSONAL\",\"name\":\"지갑\"}");
+    long shared = create(kakaoMinji, "{\"category\":\"SHARED\",\"name\":\"지갑\"}");
+
+    assertThat(location(personal)).isEqualTo("ON_BODY");
+    assertThat(location(shared)).isEqualTo("CHECKED");
+    update(kakaoMinji, shared, "{\"version\":0,\"assigneeMemberId\":" + haram + "}")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.location").value("CHECKED"));
+  }
+
+  @Test
+  void 신분증을_필수로_추가하면_다른_멤버에게도_몸에_지님으로_생긴다() throws Exception {
+    long id = create(kakaoMinji, "{\"category\":\"REQUIRED\",\"name\":\"신분증\"}");
+
+    assertThat(
+            jdbc.queryForList(
+                "select location from required_item_state where item_id = ?", String.class, id))
+        .hasSize(3)
+        .containsOnly("ON_BODY");
+  }
+
+  private String location(long id) {
+    return jdbc.queryForObject("select location from item where id = ?", String.class, id);
+  }
+
   private ResultActions send(Cookie login, MockHttpServletRequestBuilder request, String body)
       throws Exception {
     return mvc.perform(

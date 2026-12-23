@@ -86,7 +86,7 @@ class RequiredStates {
             select :itemId, m.id, m.trip_id, 1, c.default_weight_g, c.id is not null,
                    case when c.id is not null then 'CATALOG' end,
             """
-                + PackingDefaults.locationSql(":catalogId", "m.id")
+                + PackingDefaults.ownLocationSql(":catalogId", "m.id")
                 + """
                    , false, now()
             from member m
