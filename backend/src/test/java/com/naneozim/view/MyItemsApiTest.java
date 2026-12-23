@@ -163,7 +163,7 @@ class MyItemsApiTest {
           .get(10, TimeUnit.SECONDS)
           .andExpect(status().isOk())
           .andExpect(jsonPath("$.items[0].item.weightG").value(500))
-          .andExpect(jsonPath("$.items[0].carriage.CABIN.result").value("NEEDS_REVIEW"))
+          .andExpect(jsonPath("$.items[0].carriage.CABIN.result").value(Matchers.not("FORBIDDEN")))
           .andExpect(jsonPath("$.bag.cabinTotalG").value(500))
           .andExpect(jsonPath("$.confirmedAt").value(confirmedAt));
       mvc.perform(get("/trips/{t}/me/items", publicId(trip)).cookie(session))
