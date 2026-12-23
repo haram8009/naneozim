@@ -86,9 +86,9 @@ function patchFails(status: number, body: object) {
 describe('공용 짐 수정', () => {
   it('예상 무게인 공용 짐은 무게 칸에 예상을 붙이고, 무게를 고치면 뗀다(1122:7344)', async () => {
     const { wrapper } = await open('/trips/tokyoTrip_42/shared-items/1')
-    expect(field(wrapper, '무게 kg').element.value).toBe('0.4')
+    expect(field(wrapper, '무게 g').element.value).toBe('400')
     expect(wrapper.text()).toContain('예상')
-    await field(wrapper, '무게 kg').setValue('0.5')
+    await field(wrapper, '무게 g').setValue('500')
     expect(wrapper.text()).not.toContain('예상')
   })
 
@@ -96,13 +96,13 @@ describe('공용 짐 수정', () => {
     const { wrapper } = await open('/trips/tokyoTrip_42/shared-items/1')
     await new Promise((resolve) => setTimeout(resolve, PREVIEW_DELAY_MS + 50))
     await flushPromises()
-    expect(field(wrapper, '무게 kg').element.value).toBe('0.4')
+    expect(field(wrapper, '무게 g').element.value).toBe('400')
     expect(wrapper.text()).toContain('예상')
   })
 
   it('직접 넣은 무게인 공용 짐은 예상을 붙이지 않는다', async () => {
     const { wrapper } = await open()
-    expect(field(wrapper, '무게 kg').element.value).toBe('0.6')
+    expect(field(wrapper, '무게 g').element.value).toBe('600')
     expect(wrapper.text()).not.toContain('예상')
   })
 
@@ -110,7 +110,7 @@ describe('공용 짐 수정', () => {
     const bodies = capturePatch()
     const { wrapper } = await open('/trips/tokyoTrip_42/shared-items/1')
     await field(wrapper, '무엇을 가져가나요?').setValue('카메라')
-    await vi.waitFor(() => expect(field(wrapper, '무게 kg').element.value).toBe('0.5'))
+    await vi.waitFor(() => expect(field(wrapper, '무게 g').element.value).toBe('500'))
     expect(wrapper.text()).toContain('예상')
     await button(wrapper, '저장하기')!.trigger('click')
     await flushPromises()
@@ -129,7 +129,7 @@ describe('공용 짐 수정', () => {
     await flushPromises()
     expect(wrapper.get('h1').text()).toBe('공용 짐 수정')
     expect(field(wrapper, '무엇을 가져가나요?').element.value).toBe('헤어드라이어')
-    expect(field(wrapper, '무게 kg').element.value).toBe('0.6')
+    expect(field(wrapper, '무게 g').element.value).toBe('600')
     expect(radio(wrapper, '기내').element.checked).toBe(true)
   })
 
@@ -305,7 +305,7 @@ describe('공용 짐 위치 칸', () => {
     })
     const bodies = capturePatch()
     const { wrapper } = await open()
-    await field(wrapper, '무게 kg').setValue('1')
+    await field(wrapper, '무게 g').setValue('1000')
     await button(wrapper, '저장하기')!.trigger('click')
     await flushPromises()
     expect(bodies).toEqual([{ version: 0, weightG: 1000 }])
@@ -1142,7 +1142,7 @@ describe('공용 짐 수정 · 샀어요', () => {
         ),
     ])
     const { wrapper } = await open()
-    await field(wrapper, '무게 kg').setValue('0.8')
+    await field(wrapper, '무게 g').setValue('800')
     await purchaseLink(wrapper)!.trigger('click')
     await enterAmount(wrapper, '20000')
     await button(wrapper, '지출 등록')!.trigger('click')
@@ -1150,7 +1150,7 @@ describe('공용 짐 수정 · 샀어요', () => {
     expect(wrapper.get('[role="status"]').text()).toBe('다른 멤버가 먼저 바꿨어요.')
     expect(field(wrapper, '무엇을 가져가나요?').element.value).toBe('고데기')
     // 보내지 않은 내 수정은 남긴다(log 12/14 '샀어요로 등록한 뒤').
-    expect(field(wrapper, '무게 kg').element.value).toBe('0.8')
+    expect(field(wrapper, '무게 g').element.value).toBe('800')
     expect(sheet(wrapper)).toBeDefined()
     await button(wrapper, '지출 등록')!.trigger('click')
     await flushPromises()

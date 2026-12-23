@@ -9,13 +9,16 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.jayway.jsonpath.JsonPath;
 import com.naneozim.support.IntegrationTest;
 import com.naneozim.support.Sessions;
 import com.naneozim.support.TripFixtures;
 import jakarta.servlet.http.Cookie;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicLong;
 import org.hamcrest.Matchers;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -58,25 +61,15 @@ class RestrictedItemApiTest {
             "보조배터리", "전자담배", "라이터", "부탄가스", "샴푸", "선크림", "손소독제", "공구", "가위", "칼");
   }
 
-  @Test
-  void 규칙만_있는_품목은_위탁에_들어가고_위치를_묻지_않는다() throws Exception {
-    jdbc.update(
-        """
-        insert into carriage_rule (catalog_item_id, location, verdict, source_url, effective_date)
-        select id, 'ON_BODY', 'LIMITED', 'https://example.com/restricted-item-test', '2026-12-23'
-        from catalog_item where name = '우산'
-        """);
-    try {
-      baggage(FLIGHT.formatted(15000));
-      add("우산").andExpect(jsonPath("$.location").value("CHECKED"));
-      jdbc.update("update item set location = null where trip_id = ?", trip);
+  @ParameterizedTest
+  @ValueSource(strings = {"세면도구", "치약", "고데기"})
+  void 규칙만_있는_품목은_위탁에_들어가고_위치를_묻지_않는다(String name) throws Exception {
+    baggage(FLIGHT.formatted(15000));
+    add(name).andExpect(jsonPath("$.location").value("CHECKED"));
+    jdbc.update("update item set location = null where trip_id = ?", trip);
 
-      myItems().andExpect(jsonPath("$.confirmBlockers").isEmpty());
-      preview("우산").andExpect(jsonPath("$.restricted").value(false));
-    } finally {
-      jdbc.update(
-          "delete from carriage_rule where source_url = 'https://example.com/restricted-item-test'");
-    }
+    myItems().andExpect(jsonPath("$.confirmBlockers").isEmpty());
+    preview(name).andExpect(jsonPath("$.restricted").value(false));
   }
 
   @Test
@@ -132,6 +125,27 @@ class RestrictedItemApiTest {
         .andExpect(jsonPath("$.confirmBlockers").isEmpty())
         .andExpect(jsonPath("$.confirmWarnings").isEmpty())
         .andExpect(jsonPath("$.items[0].carriage").isEmpty());
+  }
+
+  @Test
+  @DisplayName("위탁 허용량이 0이면 기내로 들어간 국제선 액체류를 경고하고, 미리보기와 확정이 같은 사유를 준다")
+  void 위탁이_없으면_기내_액체류를_경고한다() throws Exception {
+    baggage(FLIGHT.formatted(0));
+    add("세면도구").andExpect(jsonPath("$.location").value("CABIN"));
+    add("상의").andExpect(jsonPath("$.location").value("CABIN"));
+
+    String mine =
+        myItems()
+            .andExpect(jsonPath("$.confirmBlockers").isEmpty())
+            .andExpect(
+                jsonPath("$.confirmWarnings[*].type")
+                    .value(Matchers.contains("CARRIAGE_NEEDS_REVIEW")))
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    String preview = preview("세면도구").andReturn().getResponse().getContentAsString();
+    List<Object> listed = JsonPath.read(mine, "$.items[?(@.item.name == '세면도구')].carriage");
+    assertThat(listed).containsExactly((Object) JsonPath.read(preview, "$.carriage"));
   }
 
   private ResultActions add(String name) throws Exception {
