@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, nextTick, ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import { ApiError, api, call } from '@/api/client'
 import type { components } from '@/api/schema'
 import crownIcon from '@/assets/icons/crown.svg'
@@ -10,20 +10,20 @@ import userRemoveIcon from '@/assets/icons/user-remove.svg'
 import Tag from '@/components/atoms/tag/Tag.vue'
 import ConfirmSheet from '@/components/molecules/confirm-sheet/ConfirmSheet.vue'
 import MenuRow from '@/components/molecules/menu-row/MenuRow.vue'
-import PageHeader from '@/components/molecules/page-header/PageHeader.vue'
 import { Sheet, SheetTitle } from '@/components/molecules/sheet'
 import LeaveTripSheet from '@/components/organisms/leave-trip-sheet/LeaveTripSheet.vue'
 import MemberAvatar from '@/components/organisms/member-avatar/MemberAvatar.vue'
 import RenameMemberSheet from '@/components/organisms/rename-member-sheet/RenameMemberSheet.vue'
+import { useReturnFocus } from '@/composables/useReturnFocus'
 import { useTripErrorHandler } from '@/composables/useTripErrorHandler'
-import { useTripHome } from '@/composables/useTripHome'
+import type { TripHome } from '@/composables/useTripHome'
 import { useToastStore } from '@/stores/useToastStore'
 
 type Member = components['schemas']['HomeMember']
 
 /**
- * 멤버 관리(Figma 방장 1397:8126, 멤버 1397:8198, #417). 방 정보의 '멤버 관리'로 연다(#496).
- * 홈 응답을 5초마다 다시 불러 멤버와 방장을 보인다. 방문 기록은 남기지 않는다(홈에서만).
+ * 방 정보 하단의 멤버 관리(Figma 방장 1397:8126, 멤버 1397:8198, #626). 홈 응답은 방 정보가 불러 준다.
+ * 시트가 열린 동안 `covered`로 알려 방 정보가 나머지 화면을 막게 한다. 이 구역의 목록은 스스로 막는다.
  * 방장은 모든 멤버 줄을, 멤버는 내 줄만 누를 수 있다. 누르면 멤버 할 일 시트(1304:5691)가 뜬다.
  * 방장은 '방장 넘기기'(HostTransferView)로 다른 멤버에게 넘긴다. 누구나 '방 나가기'로 나가고, 나가면 내 여행으로 간다.
  */
@@ -32,24 +32,34 @@ const MEMBER_LIMIT = 6
 /** 권한이 바뀌었거나(방장이 넘어감) 그 멤버가 이미 나갔다. 서버 문구를 띄우고 최신 홈을 다시 부른다. */
 const RELOAD_ON: ReadonlySet<string> = new Set(['FORBIDDEN', 'NOT_FOUND'])
 
-const route = useRoute()
+const { home, reload } = defineProps<{ home: TripHome; reload: () => Promise<void> }>()
+/** 시트가 열려 있다. */
+const covered = defineModel<boolean>('covered', { default: false })
+/** 나가기를 보낸 뒤로는 다시 불러오지 않는다. 나간 방의 조회는 404라 나간 토스트를 덮는다. */
+const departing = defineModel<boolean>('departing', { default: false })
+
 const router = useRouter()
 const toast = useToastStore()
 const handleError = useTripErrorHandler()
-const tripId = computed(() => String(route.params.tripId))
-/** 나가기를 보낸 뒤로는 다시 불러오지 않는다. 나간 방의 조회는 404라 나간 토스트를 덮는다. */
-const departing = ref(false)
-const { home, reload } = useTripHome(tripId, { poll: true, paused: () => departing.value })
+const tripId = computed(() => home.trip.id)
+const hostTransfer = computed(() => ({
+  name: 'host-transfer',
+  params: { tripId: tripId.value },
+}))
+useReturnFocus(useTemplateRef<{ $el: HTMLElement }>('host-transfer'), hostTransfer.value)
 
-const me = computed(() => home.value?.me)
+const me = computed(() => home.me)
 
 /** 멤버 목록 순서의 색. 다시 불러온 목록은 객체가 새로 만들어져 memberId로 찾는다. */
 function colorOf(member: Member) {
-  return Math.max(0, home.value?.members.findIndex((m) => m.memberId === member.memberId) ?? 0)
+  return Math.max(
+    0,
+    home.members.findIndex((m) => m.memberId === member.memberId),
+  )
 }
 
 function canOpen(member: Member) {
-  return me.value?.isHost === true || member.memberId === me.value?.memberId
+  return me.value.isHost || member.memberId === me.value.memberId
 }
 
 /** 열린 시트. 'menu'는 멤버 할 일, 'rename'은 이름 고치기, 'remove'는 내보내기 확인. */
@@ -65,22 +75,18 @@ const rejected = ref<string[]>([])
 const target = computed(() => {
   const opened = sheet.value?.member
   if (!opened) return undefined
-  return home.value?.members.find((m) => m.memberId === opened.memberId) ?? opened
+  return home.members.find((m) => m.memberId === opened.memberId) ?? opened
 })
-const isSelf = computed(() => target.value?.memberId === me.value?.memberId)
+const isSelf = computed(() => target.value?.memberId === me.value.memberId)
 const takenNames = computed(() => [
-  ...(home.value?.members ?? [])
-    .filter((m) => m.memberId !== sheet.value?.member.memberId)
-    .map((m) => m.name),
+  ...home.members.filter((m) => m.memberId !== sheet.value?.member.memberId).map((m) => m.name),
   ...rejected.value,
 ])
 
 const removeBody = computed(() => {
   const member = target.value
   if (!member) return []
-  const count = (home.value?.sharedItems ?? []).filter(
-    (item) => item.assigneeMemberId === member.memberId,
-  ).length
+  const count = home.sharedItems.filter((item) => item.assigneeMemberId === member.memberId).length
   const items =
     count > 0 ? `${member.name} 님이 가져가기로 한 공용 짐 ${count}개는 미정이 돼요. ` : ''
   return [
@@ -166,17 +172,19 @@ function remove() {
 
 /** 방 나가기 확인 시트(LeaveTripSheet). 멤버 할 일 시트와 따로 연다. */
 const leaving = ref(false)
+watch(
+  () => sheet.value !== null || leaving.value,
+  (open) => (covered.value = open),
+)
 const myItemCount = computed(
-  () =>
-    (home.value?.sharedItems ?? []).filter((item) => item.assigneeMemberId === me.value?.memberId)
-      .length,
+  () => home.sharedItems.filter((item) => item.assigneeMemberId === me.value.memberId).length,
 )
 /** 방장이면 다음 방장 후보(나 아닌 멤버). 방장이 아니면 고르지 않는다. */
 const nextHostCandidates = computed(() => {
-  if (!home.value?.me.isHost) return undefined
-  return home.value.members
+  if (!home.me.isHost) return undefined
+  return home.members
     .map((m, index) => ({ memberId: m.memberId, name: m.name, colorIndex: index }))
-    .filter((m) => m.memberId !== home.value?.me.memberId)
+    .filter((m) => m.memberId !== home.me.memberId)
 })
 
 /** 나가기 시트를 연 곳(내 멤버 줄이나 '방 나가기' 줄). 닫으면 그리로 포커스를 돌려준다. */
@@ -201,8 +209,7 @@ async function closeLeave() {
  * 고른 다음 방장이 먼저 나갔으면(400) 서버 문구를 띄우고 다시 불러와 새로 고르게 한다.
  */
 async function leave(nextHostMemberId: number | null) {
-  const current = home.value
-  if (!current) return
+  const current = home
   const last = current.members.length === 1
   sending.value = true
   departing.value = true
@@ -231,45 +238,40 @@ async function leave(nextHostMemberId: number | null) {
 </script>
 
 <template>
-  <div :inert="sheet !== null || leaving">
-    <PageHeader title="멤버 관리" center :back="{ name: 'trip-info', params: { tripId } }" />
-    <main v-if="home && me" class="pb-6">
-      <h2 class="px-5 pt-5 pb-1.5 text-14 font-bold text-muted">
-        멤버 {{ home.members.length }}/{{ MEMBER_LIMIT }}
-      </h2>
-      <ul>
-        <li v-for="(member, index) in home.members" :key="member.memberId">
-          <MenuRow
-            :button="canOpen(member)"
-            :chevron="canOpen(member)"
-            :data-member-row="member.memberId"
-            tall
-            @click="void openMember(member)"
+  <section :inert="sheet !== null || leaving">
+    <h2 class="px-5 pt-5 pb-1.5 text-14 font-bold text-muted">
+      멤버 {{ home.members.length }}/{{ MEMBER_LIMIT }}
+    </h2>
+    <ul>
+      <li v-for="(member, index) in home.members" :key="member.memberId">
+        <MenuRow
+          :button="canOpen(member)"
+          :chevron="canOpen(member)"
+          :data-member-row="member.memberId"
+          tall
+          @click="void openMember(member)"
+        >
+          <template #leading>
+            <MemberAvatar :name="member.name" :color-index="index" size="lg" />
+          </template>
+          <span class="truncate">{{ member.name }}</span>
+          <template v-if="member.memberId === me.memberId"
+            >{{ ' ' }}<span class="font-normal">(나)</span></template
           >
-            <template #leading>
-              <MemberAvatar :name="member.name" :color-index="index" size="lg" />
-            </template>
-            <span class="truncate">{{ member.name }}</span>
-            <template v-if="member.memberId === me.memberId"
-              >{{ ' ' }}<span class="font-normal">(나)</span></template
-            >
-            <Tag v-if="member.isHost">방장</Tag>
-          </MenuRow>
-        </li>
-      </ul>
-
-      <template v-if="me.isHost && home.members.length > 1">
-        <div class="h-2 bg-surface" />
-        <MenuRow :icon="crownIcon" :to="{ name: 'host-transfer', params: { tripId } }" chevron>
-          방장 넘기기
+          <Tag v-if="member.isHost">방장</Tag>
         </MenuRow>
-      </template>
+      </li>
+    </ul>
+
+    <template v-if="me.isHost && home.members.length > 1">
       <div class="h-2 bg-surface" />
-      <MenuRow :icon="leaveIcon" button danger data-leave-row @click="openLeave">
-        방 나가기
+      <MenuRow :icon="crownIcon" ref="host-transfer" :to="hostTransfer" chevron>
+        방장 넘기기
       </MenuRow>
-    </main>
-  </div>
+    </template>
+    <div class="h-2 bg-surface" />
+    <MenuRow :icon="leaveIcon" button danger data-leave-row @click="openLeave"> 방 나가기 </MenuRow>
+  </section>
 
   <Sheet v-if="sheet?.step === 'menu' && target" @close="close()">
     <div class="flex items-center gap-2.5">
@@ -279,7 +281,7 @@ async function leave(nextHostMemberId: number | null) {
     <div class="mt-2">
       <MenuRow :icon="editIcon" button flush @click="go('rename')">이름 고치기</MenuRow>
       <MenuRow
-        v-if="me?.isHost && !isSelf"
+        v-if="me.isHost && !isSelf"
         :icon="userRemoveIcon"
         button
         danger
@@ -313,7 +315,7 @@ async function leave(nextHostMemberId: number | null) {
     @cancel="close()"
   />
   <LeaveTripSheet
-    v-if="leaving && home"
+    v-if="leaving"
     :destination="home.trip.destination"
     :item-count="myItemCount"
     :last="home.members.length === 1"
