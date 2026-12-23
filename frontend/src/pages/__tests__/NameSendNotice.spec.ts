@@ -15,14 +15,14 @@ let wrapper: VueWrapper | undefined
 afterEach(() => wrapper?.unmount())
 
 /** 저장된 선택을 정하고, 보낸 선택과 찾은 이름을 모아 돌려준다. */
-function serve(textEnabled: boolean | null) {
+function serve(textEnabled: boolean | null, ai = { on: true }) {
   const choices: UpdateRequest[] = []
   const names: string[] = []
   const saved = () => ({
     textEnabled,
     photoAcknowledged: null,
     noticeVersion: { text: 4, photo: 1 },
-    available: { text: true, photo: true },
+    available: { text: ai.on, photo: false },
   })
   server.use(
     http.get('*/api/me/ai-preferences', () => HttpResponse.json(saved())),
@@ -137,6 +137,41 @@ describe('짐 이름 전송 안내', () => {
     await button(w, '찾아보기')!.trigger('click')
     await vi.waitFor(() => expect(w.text()).toContain('잠시 후 다시 시도해 주세요.'))
     expect(title(w).text()).toBe(NOTICE)
+    expect(names).toEqual([])
+  })
+
+  it.each([null, true])(
+    'AI가 꺼져 있으면(선택 %s) 안내도 요청도 하지 않고 찾기를 숨긴다',
+    async (textEnabled) => {
+      const { choices, names } = serve(textEnabled, { on: false })
+      const w = await search()
+      await vi.waitFor(() => expect(w.text()).not.toContain('찾는 중이에요'))
+      expect(button(w, FIND)).toBeUndefined()
+      expect(title(w).exists()).toBe(false)
+      expect(w.text()).toContain('확인 필요')
+      expect(document.activeElement?.textContent).toContain('확인 필요')
+      expect(choices).toEqual([])
+      expect(names).toEqual([])
+    },
+  )
+
+  it('안내를 보는 사이 AI가 꺼져 허용이 거절되면 안내를 닫고 찾기를 숨긴다', async () => {
+    const ai = { on: true }
+    const { names } = serve(null, ai)
+    const w = await search()
+    await noticeShown(w)
+    ai.on = false
+    server.use(
+      http.patch('*/api/me/ai-preferences', () =>
+        HttpResponse.json(
+          { code: 'INVALID_INPUT', message: '입력을 확인해 주세요.' },
+          { status: 400 },
+        ),
+      ),
+    )
+    await button(w, '찾아보기')!.trigger('click')
+    await vi.waitFor(() => expect(title(w).exists()).toBe(false))
+    expect(button(w, FIND)).toBeUndefined()
     expect(names).toEqual([])
   })
 

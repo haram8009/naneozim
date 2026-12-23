@@ -452,7 +452,7 @@ Screens · 작업 중 페이지의 F01 사진 체크 18개, F02 자주 챙기는
 | [`[확정]` 메뉴](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1399-7722) | 1399:7722 | 이전 메뉴 구성. 현재 진입 경로는 [#496의 01~04번](#열린-이슈-보완-화면--확정)을 따른다. 여행방 메뉴에는 방 설정만 둔다. |
 | [`[확정]` 메뉴 · 멤버](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1399-7939) | 1399:7939 | 이전 메뉴 구성. 멤버도 방장과 같은 [#496의 01~04번](#열린-이슈-보완-화면--확정)을 따른다 |
 | [`[확정]` 내 계정](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1393-7169) | 1393:7169 | 프로필, 개인정보 처리방침, 로그아웃, 회색 회원 탈퇴. 앱에서는 프로필을 숨긴다(log 12/22). 회원 탈퇴는 [탈퇴 확인](#회원-탈퇴-417-1222)으로 간다 |
-| [`[확정]` AI 전송 설정](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1471-53897) | 1471:53897 | 앱에서는 내 계정의 'AI 전송 설정' 줄로 연다. 짐 이름과 사진을 스위치로 따로 켜고 끈다. 앱의 문구와 배치는 이 프레임과 아직 대조하지 않았다([결정 대기](../decisions/open.md)) |
+| [`[확정]` AI 전송 설정](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1471-53897) | 1471:53897 | 앱에서는 내 계정의 'AI 전송 설정' 줄로 연다. 짐 이름과 사진을 스위치로 따로 켜고 끈다. 서버에서 꺼 둔 항목은 보이지 않고, 둘 다 꺼져 있으면 '지금은 AI로 보내는 정보가 없어요.'로 시작하는 한 줄만 보인다(프레임 없음). 앱의 문구와 배치는 이 프레임과 아직 대조하지 않았다([결정 대기](../decisions/open.md)) |
 | [`[확정]` 내 여행](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1394-7190) | 1394:7190 | 진행 중인 여행('n일차'), 다가오는 여행('D-n'), 지난 여행('종료')을 홈의 여행 요약 카드로 표시. 아래에 고정한 '+ 새 여행방 만들기'. 방을 나가거나 내보내져 `/trips`로 오면 뒤로가 없고 머리글은 [내 계정이 있는 것](#회원-탈퇴-417-1222)을 쓴다. 여기서 연 만들기 화면에는 뒤로가 있다(log 12/22) |
 | [`[확정]` 방 정보 · 방장](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1399-7814) | 1399:7814 | 방 설정에서 진입. 여행명 우측 끝 연필 → 여행 정보 수정(1436:7606. Figma의 프로토타입 연결은 원본 468:6362에 남아 있다). 제목 아래 대표 이미지, 국내·국제 구분, 일정 |
 | [`[확정]` 방 정보 · 멤버](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1399-7864) | 1399:7864 | 조회만 가능. 두 역할 모두 멤버 정보와 방장 전용 문구 없음. 앱에서는 두 역할 모두 맨 아래에 '멤버 관리' 줄을 둔다(#496, log 12/23. Figma에는 아직 없다) |
@@ -563,7 +563,7 @@ Screens · 작업 중 페이지의 F01 사진 체크 18개, F02 자주 챙기는
 
 | 화면 | 노드 | 표시와 프로토타입 연결 |
 |---|---|---|
-| [`[확정]` 확인 필요](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1314-7638) | 1314:7638 | '배터리' 아래에 '이름만으로는 반입 규칙을 확인할 수 없어요.' [비슷한 품목 찾기]는 짐 이름 전송을 허용한 계정이면 후보를 바로 찾고, 아니면 [전송 안내](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1471-53678)(1471:53678, 앱의 문구는 아직 대조하지 않음)를 먼저 연다. 현재 프레임의 해당 버튼에는 프로토타입 목적지가 없다 |
+| [`[확정]` 확인 필요](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1314-7638) | 1314:7638 | '배터리' 아래에 '이름만으로는 반입 규칙을 확인할 수 없어요.' [비슷한 품목 찾기]는 짐 이름 전송을 허용한 계정이면 후보를 바로 찾고, 아니면 [전송 안내](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1471-53678)(1471:53678, 앱의 문구는 아직 대조하지 않음)를 먼저 연다. 서버에서 짐 이름의 AI를 꺼 두었으면 안내 없이 버튼을 숨긴다. 현재 프레임의 해당 버튼에는 프로토타입 목적지가 없다 |
 | [`[미사용]` 외부 처리 안내](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1314-7791) | 1314:7791 | 별도 동의를 묻던 이전 시안이다. 보관 · 미사용 > 이름 확인 |
 | [`[확정]` 후보 고르기](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1314-7845) | 1314:7845 | '어떤 배터리인가요?' 아래에 '보조배터리'와 '잘 모르겠어요'. 이름 변경 체크박스는 기본 해제. [이 품목으로 확인] → 고른 뒤 판정, [잘 모르겠어요] → 후보 없음 |
 | [`[확정]` 후보 없음](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1314-7715) | 1314:7715 | '비슷한 품목을 찾지 못했어요.' [비슷한 품목 찾기] → 후보 고르기, [그대로 두기] → 확인 필요 |

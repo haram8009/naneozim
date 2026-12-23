@@ -30,11 +30,12 @@ const preferences = (
   textEnabled: boolean | null,
   photoAcknowledged: boolean | null,
   text = 1,
+  available = { text: true, photo: true },
 ): Preferences => ({
   textEnabled,
   photoAcknowledged,
   noticeVersion: { text, photo: 3 },
-  available: { text: true, photo: true },
+  available,
 })
 
 const failure = (status: number, code: ErrorResponse['code'], message: string) => () =>
@@ -78,6 +79,23 @@ describe('AI 전송 설정', () => {
     await ready(w)
     expect(states(w)).toEqual(['false', 'false'])
     for (const row of switches(w)) expect(row.text()).toContain('아직 선택하지 않았어요.')
+  })
+
+  it('서버에서 꺼 둔 항목은 보이지 않는다', async () => {
+    serve(preferences(null, null, 1, { text: true, photo: false }))
+    const w = await open()
+    await vi.waitFor(() => expect(switches(w)).toHaveLength(1))
+    expect(switches(w)[0]!.text()).toContain('짐 이름 보내기')
+    expect(w.get('main').text()).not.toContain('사진')
+  })
+
+  it('둘 다 꺼 두었으면 스위치 대신 보내는 정보가 없다고 알린다', async () => {
+    serve(preferences(true, null, 1, { text: false, photo: false }))
+    const w = await open()
+    await vi.waitFor(() =>
+      expect(w.get('main').text()).toContain('지금은 AI로 보내는 정보가 없어요.'),
+    )
+    expect(switches(w)).toHaveLength(0)
   })
 
   it('거절한 항목과 허용한 항목을 따로 보인다', async () => {
