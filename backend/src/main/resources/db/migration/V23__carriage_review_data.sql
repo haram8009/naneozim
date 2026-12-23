@@ -1,12 +1,11 @@
 -- R07: 품목 104개의 국내·국제 반입 검토 결과. 근거와 판단은 docs/plan/ai-carriage-sources.md, 확인일은 2026-12-23이다.
 
--- 위험 품목(위치를 꼭 골라야 하는 품목)은 규칙이 있는지와 나눈다. 액체류처럼 규칙만 있는 품목은 위탁에 두면 되므로 묻지 않는다.
-ALTER TABLE catalog_item ADD COLUMN restricted BOOLEAN NOT NULL DEFAULT false;
-UPDATE catalog_item c SET restricted = true
-WHERE EXISTS (SELECT 1 FROM carriage_rule r WHERE r.catalog_item_id = c.id);
-
--- 기존 규칙: 모두 공통 기준으로 확인했다. 항공사 한 곳의 안내나 열리지 않는 주소는 공통 출처로 바꾼다
-UPDATE carriage_rule SET scope = 'GENERAL', manual_check_required = false, effective_date = DATE '2026-12-23';
+-- V9의 규칙 10개: 모두 공통 기준으로 확인했다. 항공사 한 곳의 안내나 열리지 않는 주소는 공통 출처로 바꾼다
+UPDATE carriage_rule r
+SET scope = 'GENERAL', manual_check_required = false, effective_date = DATE '2026-12-23'
+FROM catalog_item c
+WHERE r.catalog_item_id = c.id AND r.route IS NULL AND r.effective_date = DATE '2026-12-12'
+  AND c.name IN ('보조배터리', '전자담배', '라이터', '부탄가스', '공구', '가위', '칼', '샴푸', '선크림', '손소독제');
 
 UPDATE carriage_rule r SET source_url = s.source_url
 FROM (VALUES
@@ -23,6 +22,10 @@ FROM (VALUES
 ) AS s (item, source_url)
 JOIN catalog_item c ON c.name = s.item
 WHERE r.catalog_item_id = c.id;
+
+UPDATE carriage_rule r SET note = '1인 2개, 160Wh 이하. 100Wh 초과는 항공사 승인 필요. 기내에서 충전·사용 금지'
+FROM catalog_item c
+WHERE r.catalog_item_id = c.id AND c.name = '보조배터리' AND r.location <> 'CHECKED';
 
 UPDATE carriage_rule r SET note = '총길이 10cm 이하, 드라이버는 날 6cm 이하만'
 FROM catalog_item c
@@ -71,6 +74,8 @@ FROM (
          'https://www.avsec365.or.kr/avsc/airsforbid/list.do?searchCnd=KR&searchWrd=%EA%B3%A0%EB%8D%B0%EA%B8%B0'),
         ('휴대용 버너', '연료가 없는 버너만 가능해요. 부탄가스는 실을 수 없어요',
          'https://www.avsec365.or.kr/avsc/airsforbid/list.do?searchCnd=KR&searchWrd=%EB%B2%84%EB%84%88'),
+        ('핫팩', '연료를 쓰는 손난로는 기내·위탁 모두 금지예요. 흔들거나 붙이는 핫팩은 항공사에 확인하세요',
+         'https://www.avsec365.or.kr/avsc/airsforbid/list.do?searchCnd=KR&searchWrd=%EC%86%90%EB%82%9C%EB%A1%9C'),
         ('모기 기피제', '몸에 뿌리는 기피제만 가능해요. 용기마다 위탁 500ml, 기내 100ml 이하',
          'https://www.airport.kr/ap_ko/1014/subview.do')) AS m (item, note, source_url)
     CROSS JOIN (VALUES ('CABIN'), ('ON_BODY'), ('CHECKED')) AS l (location)
@@ -95,8 +100,6 @@ FROM (VALUES
      ARRAY['이어폰', '헤드폰', '카메라', '노트북', '태블릿', '전자책', '포켓 와이파이', '휴대용 선풍기', '손전등']),
     ('품목 검색에서 객실·위탁 모두 가능(항공보안365)',
      ARRAY['면도기', '손톱깎이', '셀카봉', '목베개', '물티슈', '휴대폰 충전기', '상비약']),
-    ('포켓용 핫팩은 객실·위탁 모두 가능(대한항공). 연료를 쓰는 손난로는 다르다',
-     ARRAY['핫팩']),
     ('객실·위탁 금지물품 전체 목록에 없다(항공보안365)',
      ARRAY['상의', '하의', '속옷', '양말', '잠옷', '겉옷', '패딩', '후드티', '반바지', '청바지', '원피스', '수영복', '래시가드',
            '모자', '운동화', '슬리퍼', '샌들', '목도리', '장갑', '선글라스', '벨트', '칫솔', '빗', '헤어드라이어', '수건',

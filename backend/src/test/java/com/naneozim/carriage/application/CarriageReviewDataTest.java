@@ -70,6 +70,7 @@ class CarriageReviewDataTest {
     "손소독제, INTERNATIONAL, NEEDS_REVIEW, NEEDS_REVIEW, NEEDS_REVIEW",
     "손소독제, DOMESTIC, NEEDS_REVIEW, NEEDS_REVIEW, NEEDS_REVIEW",
     "모기 기피제, DOMESTIC, NEEDS_REVIEW, NEEDS_REVIEW, NEEDS_REVIEW",
+    "핫팩, DOMESTIC, NEEDS_REVIEW, NEEDS_REVIEW, NEEDS_REVIEW",
     "고데기, DOMESTIC, NEEDS_REVIEW, NEEDS_REVIEW, NEEDS_REVIEW",
     "휴대용 버너, INTERNATIONAL, NEEDS_REVIEW, NEEDS_REVIEW, NEEDS_REVIEW",
     "보조배터리, DOMESTIC, LIMITED, FORBIDDEN, LIMITED",
@@ -89,7 +90,7 @@ class CarriageReviewDataTest {
   }
 
   @ParameterizedTest
-  @ValueSource(strings = {"고데기", "휴대용 버너", "모기 기피제"})
+  @ValueSource(strings = {"고데기", "휴대용 버너", "모기 기피제", "핫팩"})
   void 종류를_직접_봐야_하는_품목은_문구와_출처를_준다(String name) {
     assertThat(judge(name, Route.DOMESTIC).get(ItemLocation.CHECKED).reasons())
         .singleElement()

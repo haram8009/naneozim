@@ -72,6 +72,19 @@ class RestrictedItemApiTest {
     preview(name).andExpect(jsonPath("$.restricted").value(false));
   }
 
+  @Test
+  void 위탁을_금지하는_규칙이_있는_품목은_모두_위험_품목이다() {
+    assertThat(
+            jdbc.queryForList(
+                """
+                select distinct c.name from catalog_item c
+                join carriage_rule r on r.catalog_item_id = c.id
+                where r.location = 'CHECKED' and r.verdict = 'FORBIDDEN' and not c.restricted
+                """,
+                String.class))
+        .isEmpty();
+  }
+
   @ParameterizedTest
   @ValueSource(strings = {"보조배터리", "샴푸"})
   void 위험_품목은_국내선에서도_위치를_골라야_확정한다(String name) throws Exception {

@@ -22,7 +22,7 @@ export const Rule: Story = { args: { notice: rule } }
 
 /** 규칙 있음: 조건부 허용의 긴 문구 */
 export const RuleLong: Story = {
-  args: { notice: { ...rule, note: '1인 2개, 160Wh 이하. 기내에서 충전·사용 금지' } },
+  args: { notice: { ...rule, note: '1인 2개, 160Wh 이하. 100Wh 초과는 항공사 승인 필요. 기내에서 충전·사용 금지' } },
 }
 
 /** 규칙에 없는 이름(확인 필요) */

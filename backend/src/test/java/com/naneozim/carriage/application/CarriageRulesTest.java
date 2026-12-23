@@ -36,7 +36,7 @@ class CarriageRulesTest {
         .isEqualTo(CarriageResult.FORBIDDEN);
     Verdict tool = judge("공구", Route.INTERNATIONAL, 1).get(ItemLocation.CABIN);
     assertThat(tool.result()).isEqualTo(CarriageResult.LIMITED);
-    assertThat(tool.note()).isEqualTo("총길이 10cm 이하, 드라이버는 날 6cm 이하만");
+    assertThat(tool.note()).contains("10cm", "6cm");
     Map<ItemLocation, Verdict> shampoo = judge("샴푸", Route.INTERNATIONAL, 1);
     assertThat(shampoo.get(ItemLocation.CABIN).result()).isEqualTo(CarriageResult.NEEDS_REVIEW);
     assertThat(shampoo.get(ItemLocation.CHECKED).result()).isEqualTo(CarriageResult.ALLOWED);

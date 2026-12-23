@@ -418,7 +418,7 @@ export function mockCarriagePreview(name: string) {
   const limited: components['schemas']['CarriageVerdict'] = {
     reasons: [],
     result: 'LIMITED',
-    note: '1인 2개, 160Wh 이하. 기내에서 충전·사용 금지',
+    note: '1인 2개, 160Wh 이하. 100Wh 초과는 항공사 승인 필요. 기내에서 충전·사용 금지',
     ...source,
   } as const
   if (name.includes('보조배터리')) {

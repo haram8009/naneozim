@@ -105,7 +105,7 @@ class CarriageReviewMigrationTest {
   void 검토_데이터를_넣어도_짐은_그대로이고_위치_필수_품목은_전과_같다() {
     DriverManagerDataSource upgrade = upgradeSchema();
     JdbcTemplate jdbc = new JdbcTemplate(upgrade);
-    flyway(upgrade, "21").migrate();
+    flyway(upgrade, "22").migrate();
     TripFixtures fixtures = new TripFixtures(jdbc);
     long trip = fixtures.trip();
     long member = fixtures.member(trip, fixtures.user(1), "하람", Instant.now());
@@ -131,7 +131,7 @@ class CarriageReviewMigrationTest {
     long last = jdbc.queryForObject("select max(id) from carriage_rule", Long.class);
     var before = jdbc.queryForList(verdicts, last);
 
-    flyway(upgrade, "22").migrate();
+    flyway(upgrade, "23").migrate();
 
     assertThat(jdbc.queryForList("select * from item order by id")).isEqualTo(items);
     assertThat(jdbc.queryForList("select * from member order by id")).isEqualTo(members);
@@ -140,6 +140,11 @@ class CarriageReviewMigrationTest {
                 "select id as catalog_item_id from catalog_item where restricted order by 1"))
         .isEqualTo(ruled);
     assertThat(jdbc.queryForList(verdicts, last)).isEqualTo(before);
+    assertThat(
+            jdbc.queryForList(
+                "select distinct review_due_at::text from carriage_review order by 1",
+                String.class))
+        .containsExactly("2027-03-21", "2027-06-21");
   }
 
   private DriverManagerDataSource upgradeSchema() {
