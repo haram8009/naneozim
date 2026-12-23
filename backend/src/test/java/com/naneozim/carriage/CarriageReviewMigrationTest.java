@@ -114,8 +114,17 @@ class CarriageReviewMigrationTest {
         select id, 'INTERNATIONAL', 'CABIN', 'FORBIDDEN', 'https://example.org', current_date
         from catalog_item where name in ('샴푸', '스킨케어')
         """);
+    jdbc.update(
+        """
+        update carriage_rule set verdict = 'FORBIDDEN', max_quantity = 1
+        where location = 'CABIN' and catalog_item_id = (select id from catalog_item where name = '선크림')
+        """);
     var overrides =
-        jdbc.queryForList("select * from carriage_rule where route is not null order by id");
+        jdbc.queryForList(
+            """
+        select r.* from carriage_rule r join catalog_item c on r.catalog_item_id = c.id
+        where r.route is not null or c.name = '선크림' order by r.id
+        """);
     flyway(upgrade, "23").migrate();
     assertThat(jdbc.queryForList("select * from carriage_rule order by id")).containsAll(overrides);
     assertThat(

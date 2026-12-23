@@ -1,9 +1,50 @@
 -- R04 대조표와 R07 재확인 결과. V9의 공통 규칙만 갱신한다.
 -- 운영에서 직접 관리한 품목은 기존 규칙과 검토 상태를 함께 유지한다.
 CREATE TEMP TABLE custom_carriage_item ON COMMIT DROP AS
-SELECT r.catalog_item_id FROM carriage_rule r JOIN catalog_item c ON c.id = r.catalog_item_id
-WHERE r.route IS NOT NULL OR r.effective_date <> DATE '2026-12-12'
-   OR r.scope <> 'UNKNOWN' OR NOT r.manual_check_required OR c.name IN ('세면도구', '스킨케어')
+WITH seed(item, location, verdict, max_quantity, volume_dependent, note, source_url) AS (
+    VALUES
+    ('보조배터리', 'CABIN',   'LIMITED',   2,    false, '1인 2개, 160Wh 이하. 기내에서 충전·사용 금지', 'https://www.jejuair.net/ko/customerServiceCenter/noticeDetail.do?billboardNo=0000000704'),
+    ('보조배터리', 'ON_BODY', 'LIMITED',   2,    false, '1인 2개, 160Wh 이하. 기내에서 충전·사용 금지', 'https://www.jejuair.net/ko/customerServiceCenter/noticeDetail.do?billboardNo=0000000704'),
+    ('보조배터리', 'CHECKED', 'FORBIDDEN', NULL, false, '위탁 수하물에 넣을 수 없어요', 'https://www.jejuair.net/ko/customerServiceCenter/noticeDetail.do?billboardNo=0000000704'),
+    ('전자담배',   'CABIN',   'LIMITED',   NULL, false, '기내에서 충전·사용 금지', 'https://www.koreanair.com/ot/ko/airport/baggage/restricted-items/checked'),
+    ('전자담배',   'ON_BODY', 'LIMITED',   NULL, false, '기내에서 충전·사용 금지', 'https://www.koreanair.com/ot/ko/airport/baggage/restricted-items/checked'),
+    ('전자담배',   'CHECKED', 'FORBIDDEN', NULL, false, '위탁 수하물에 넣을 수 없어요', 'https://www.koreanair.com/ot/ko/airport/baggage/restricted-items/checked'),
+    ('라이터',     'CABIN',   'LIMITED',   1,    false, '1인 1개. 토치·플라즈마 라이터는 금지', 'https://www.koreanair.com/ot/ko/airport/baggage/restricted-items/checked'),
+    ('라이터',     'ON_BODY', 'LIMITED',   1,    false, '1인 1개. 토치·플라즈마 라이터는 금지', 'https://www.koreanair.com/ot/ko/airport/baggage/restricted-items/checked'),
+    ('라이터',     'CHECKED', 'FORBIDDEN', NULL, false, '위탁 수하물에 넣을 수 없어요', 'https://www.koreanair.com/ot/ko/airport/baggage/restricted-items/checked'),
+    ('부탄가스',   'CABIN',   'FORBIDDEN', NULL, false, '인화성 가스라 실을 수 없어요', 'https://www.airpremia.com/kr/ko/support/baggage/prohibition'),
+    ('부탄가스',   'ON_BODY', 'FORBIDDEN', NULL, false, '인화성 가스라 실을 수 없어요', 'https://www.airpremia.com/kr/ko/support/baggage/prohibition'),
+    ('부탄가스',   'CHECKED', 'FORBIDDEN', NULL, false, '인화성 가스라 실을 수 없어요', 'https://www.airpremia.com/kr/ko/support/baggage/prohibition'),
+    ('샴푸',       'CABIN',   'LIMITED',   NULL, true,  '용기마다 100ml 이하, 1L 지퍼백 1개', 'https://www.airport.kr/ap_ko/1014/subview.do'),
+    ('샴푸',       'ON_BODY', 'LIMITED',   NULL, true,  '용기마다 100ml 이하, 1L 지퍼백 1개', 'https://www.airport.kr/ap_ko/1014/subview.do'),
+    ('샴푸',       'CHECKED', 'ALLOWED',   NULL, false, NULL, 'https://www.airport.kr/ap_ko/1014/subview.do'),
+    ('선크림',     'CABIN',   'LIMITED',   NULL, true,  '용기마다 100ml 이하, 1L 지퍼백 1개', 'https://www.airport.kr/ap_ko/1014/subview.do'),
+    ('선크림',     'ON_BODY', 'LIMITED',   NULL, true,  '용기마다 100ml 이하, 1L 지퍼백 1개', 'https://www.airport.kr/ap_ko/1014/subview.do'),
+    ('선크림',     'CHECKED', 'ALLOWED',   NULL, false, NULL, 'https://www.airport.kr/ap_ko/1014/subview.do'),
+    ('손소독제',   'CABIN',   'LIMITED',   NULL, true,  '용기마다 100ml 이하, 1L 지퍼백 1개', 'https://www.airport.kr/ap_ko/1014/subview.do'),
+    ('손소독제',   'ON_BODY', 'LIMITED',   NULL, true,  '용기마다 100ml 이하, 1L 지퍼백 1개', 'https://www.airport.kr/ap_ko/1014/subview.do'),
+    ('손소독제',   'CHECKED', 'ALLOWED',   NULL, false, NULL, 'https://www.airport.kr/ap_ko/1014/subview.do'),
+    ('공구',       'CABIN',   'LIMITED',   NULL, false, '총길이 10cm 이하만', 'https://airsecure.co.kr/sub/sub09_03.php'),
+    ('공구',       'ON_BODY', 'LIMITED',   NULL, false, '총길이 10cm 이하만', 'https://airsecure.co.kr/sub/sub09_03.php'),
+    ('공구',       'CHECKED', 'ALLOWED',   NULL, false, NULL, 'https://airsecure.co.kr/sub/sub09_03.php'),
+    ('가위',       'CABIN',   'LIMITED',   NULL, false, '날 길이 6cm 이하만', 'https://airsecure.co.kr/sub/sub09_03.php'),
+    ('가위',       'ON_BODY', 'LIMITED',   NULL, false, '날 길이 6cm 이하만', 'https://airsecure.co.kr/sub/sub09_03.php'),
+    ('가위',       'CHECKED', 'ALLOWED',   NULL, false, NULL, 'https://airsecure.co.kr/sub/sub09_03.php'),
+    ('칼',         'CABIN',   'FORBIDDEN', NULL, false, '위탁 수하물로 보내야 해요', 'https://airsecure.co.kr/sub/sub09_03.php'),
+    ('칼',         'ON_BODY', 'FORBIDDEN', NULL, false, '위탁 수하물로 보내야 해요', 'https://airsecure.co.kr/sub/sub09_03.php'),
+    ('칼',         'CHECKED', 'ALLOWED',   NULL, false, NULL, 'https://airsecure.co.kr/sub/sub09_03.php')
+)
+SELECT c.id AS catalog_item_id FROM catalog_item c
+LEFT JOIN carriage_rule r ON r.catalog_item_id = c.id
+LEFT JOIN seed s ON s.item = c.name AND s.location = r.location
+WHERE c.name IN (SELECT item FROM seed) OR c.name IN ('세면도구', '스킨케어')
+GROUP BY c.id, c.name
+HAVING count(r.id) <> CASE WHEN c.name IN ('세면도구', '스킨케어') THEN 0 ELSE 3 END
+    OR bool_or(r.id IS NOT NULL AND (
+        r.route IS NOT NULL OR r.effective_date <> DATE '2026-12-12'
+        OR r.scope <> 'UNKNOWN' OR NOT r.manual_check_required
+        OR (r.verdict, r.max_quantity, r.volume_dependent, r.note, r.source_url)
+           IS DISTINCT FROM (s.verdict, s.max_quantity, s.volume_dependent, s.note, s.source_url)))
 UNION
 SELECT catalog_item_id FROM carriage_review
 WHERE status <> 'UNREVIEWED' OR reviewed_at IS NOT NULL OR evidence IS NOT NULL;
