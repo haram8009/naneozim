@@ -9,6 +9,7 @@ import AppIcon from '@/components/atoms/app-icon/AppIcon.vue'
 import MemberChip from '@/components/organisms/member-chip/MemberChip.vue'
 import { Button } from '@/components/atoms/button'
 import { Field, FieldHint, FieldInput, FieldLabel } from '@/components/molecules/field'
+import { useStayed } from '@/composables/useStayed'
 import { goToLogin } from '@/router/goToLogin'
 import { useToastStore } from '@/stores/useToastStore'
 
@@ -28,6 +29,7 @@ const DUPLICATE = '이미 쓰고 있는 이름이에요'
 const route = useRoute()
 const router = useRouter()
 const toast = useToastStore()
+const trackStay = useStayed()
 const token = computed(() => String(route.params.token))
 
 const destination = ref<string | null>(null)
@@ -125,7 +127,7 @@ async function join() {
   if (!canJoin.value) return
   const sent = trimmed.value
   const current = token.value
-  const stayed = () => token.value === current && route.name === 'invite-name'
+  const stayed = trackStay()
   sending.value = true
   try {
     const { tripId, betaCohort } = await call(

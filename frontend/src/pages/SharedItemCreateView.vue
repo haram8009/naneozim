@@ -14,6 +14,7 @@ import { useCarriageBlock } from '@/composables/useCarriageBlock'
 import { useConditionSheet } from '@/composables/useConditionSheet'
 import { useCreateItem, useLeftItemCreate, useNewItemForm } from '@/composables/useCreateItem'
 import { useItemFormCarriage } from '@/composables/useCarriagePreview'
+import { useStayed } from '@/composables/useStayed'
 import { useTripHome } from '@/composables/useTripHome'
 import { useTripErrorHandler } from '@/composables/useTripErrorHandler'
 import { assigneeOptions } from '@/utils/assignee'
@@ -92,7 +93,8 @@ const body = computed<CreateItemRequest>(() => {
 const valid = computed(() => isValidItemForm(form.value))
 
 const createItem = useCreateItem(tripId)
-const { isStill, notifyFailure } = useLeftItemCreate(tripId, 'shared-item-create')
+const notifyFailure = useLeftItemCreate()
+const trackStay = useStayed()
 // 보내는 동안 버튼을 잠그고, 답을 받지 못해 다시 누르면 같은 멱등키로 보낸다.
 async function create() {
   if (!valid.value || sending.value) return
@@ -100,15 +102,16 @@ async function create() {
   // 응답을 기다리는 동안 칸이나 방이 바뀔 수 있어 보내기 전에 정한다.
   const sent = body.value
   const selfAssigned = assigneeId.value !== null && assigneeId.value === home.value?.me.memberId
+  const stayed = trackStay()
   sending.value = true
   try {
     await createItem(sent)
     recordAdded(id)
     if (selfAssigned) trackBeta({ name: 'self_assigned', tripId: id })
     // 응답 전에 떠났으면 지금 화면을 옮기지 않는다.
-    if (isStill(id)) await router.replace({ name: 'trip-home', params: { tripId: id } })
+    if (stayed()) await router.replace({ name: 'trip-home', params: { tripId: id } })
   } catch (error) {
-    if (!isStill(id)) notifyFailure(error, sent.name)
+    if (!stayed()) notifyFailure(error, sent.name)
     else if (!showBlock(error, form.value)) handleError(error)
   } finally {
     sending.value = false

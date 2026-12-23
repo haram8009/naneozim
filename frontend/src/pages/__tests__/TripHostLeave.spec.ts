@@ -559,6 +559,21 @@ describe('방장을 넘기는 동안 떠나기', () => {
       },
     )
 
+    it.each(['/trips/tokyoTrip_42', OTHER_HOST])(
+      '%s에 갔다 돌아와 다시 고르면 그 화면과 시트를 그대로 둔다',
+      async (via) => {
+        const { w, release } = await leaveWhileSending(via, respond)
+        await router.push(HOST)
+        await vi.waitFor(() => expect(w.find('main').text()).toContain('민지'))
+        await pick(w, '민지')
+        release.resolve()
+        await vi.waitFor(() => expect(w.get('[role="status"]').text()).toBe(message))
+        await new Promise((resolve) => setTimeout(resolve, 50))
+        expect(router.currentRoute.value.fullPath).toBe(HOST)
+        expect(dialog(w).get('h2').text()).toBe('민지 님에게 방장을 넘길까요?')
+      },
+    )
+
     it('다른 방의 넘기기 화면은 새로 고르게 열리고, 앞 방의 응답이 그 방의 시트와 버튼을 바꾸지 않는다', async () => {
       const { w, release } = await leaveWhileSending(OTHER_HOST, respond)
       await vi.waitFor(() => expect(w.find('main').exists()).toBe(true))

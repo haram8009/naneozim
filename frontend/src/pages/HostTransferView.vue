@@ -6,6 +6,7 @@ import { Button } from '@/components/atoms/button'
 import ConfirmSheet from '@/components/molecules/confirm-sheet/ConfirmSheet.vue'
 import PageHeader from '@/components/molecules/page-header/PageHeader.vue'
 import HostOptions from '@/components/organisms/host-options/HostOptions.vue'
+import { useStayed } from '@/composables/useStayed'
 import { useTripErrorHandler } from '@/composables/useTripErrorHandler'
 import { useTripHome } from '@/composables/useTripHome'
 import { useToastStore } from '@/stores/useToastStore'
@@ -23,6 +24,7 @@ const route = useRoute()
 const router = useRouter()
 const toast = useToastStore()
 const handleError = useTripErrorHandler()
+const trackStay = useStayed()
 const tripId = computed(() => String(route.params.tripId))
 const { home } = useTripHome(tripId)
 const info = computed(() => ({ name: 'trip-info', params: { tripId: tripId.value } }))
@@ -65,7 +67,7 @@ async function transfer() {
   if (!next) return
   const id = tripId.value
   // 응답 전에 떠났으면 지금 화면을 옮기거나 바꾸지 않는다.
-  const stayed = () => tripId.value === id && route.name === 'host-transfer'
+  const stayed = trackStay()
   sending.value = true
   try {
     await call(

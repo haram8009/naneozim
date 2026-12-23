@@ -305,6 +305,36 @@ describe('수하물 허용량', () => {
     expect(events).toEqual(['baggage_saved'])
   })
 
+  it.each(['/trips/tokyoTrip_42/my-items', '/trips/osakaTrip_42/my-items/baggage'])(
+    '저장하는 동안 %s에 갔다 돌아오면 앞 저장이 끝나도 고치던 화면에 머무른다',
+    async (via) => {
+      const events = collectEvents()
+      const requested = deferred()
+      const respond = deferred()
+      server.use(
+        http.put('*/api/trips/:tripId/me/baggage', async () => {
+          requested.resolve()
+          await respond.promise
+          return HttpResponse.json(OSAKA)
+        }),
+      )
+      const { router, wrapper } = await open()
+      const back = router.currentRoute.value.fullPath
+      await saveButton(wrapper).trigger('click')
+      await requested.promise
+      await router.push(via)
+      await flushPromises()
+      await router.push(back)
+      await vi.waitFor(() => expect(hasField(wrapper, '기내 허용 무게')).toBe(true))
+      await field(wrapper, '기내 허용 무게').setValue('9')
+      respond.resolve()
+      await vi.waitFor(() => expect(events).toContain('baggage_saved'))
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      expect(router.currentRoute.value.fullPath).toBe(back)
+      expect(field(wrapper, '기내 허용 무게').element.value).toBe('9')
+    },
+  )
+
   it('새로고침 응답이 와도 고치던 칸은 덮지 않는다', async () => {
     const { wrapper } = await open()
     await field(wrapper, '기내 허용 무게').setValue('9')

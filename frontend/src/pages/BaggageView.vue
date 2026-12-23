@@ -8,6 +8,7 @@ import { Button } from '@/components/atoms/button'
 import { Field, FieldInput, FieldLabel } from '@/components/molecules/field'
 import { Segment, SegmentOption } from '@/components/molecules/segment'
 import { useMyItems } from '@/composables/useMyItems'
+import { useStayed } from '@/composables/useStayed'
 import { useTripErrorHandler } from '@/composables/useTripErrorHandler'
 import { baggageForm, baggageRequest, type BaggageFormValue } from '@/utils/baggageForm'
 
@@ -18,6 +19,7 @@ import { baggageForm, baggageRequest, type BaggageFormValue } from '@/utils/bagg
 const route = useRoute()
 const router = useRouter()
 const handleError = useTripErrorHandler()
+const trackStay = useStayed()
 
 const tripId = computed(() => String(route.params.tripId))
 const { myItems } = useMyItems(tripId)
@@ -43,7 +45,7 @@ async function save() {
   if (!request.value) return
   const id = tripId.value
   // 응답 전에 떠났으면 지금 화면을 옮기거나 바꾸지 않는다.
-  const stayed = () => tripId.value === id && route.name === 'baggage'
+  const stayed = trackStay()
   saving.value = true
   try {
     await call(

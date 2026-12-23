@@ -23,6 +23,7 @@ import { useCreateItem, useLeftItemCreate, useNewItemForm } from '@/composables/
 import { useItemAnalysis } from '@/composables/useItemAnalysis'
 import { useMyItems } from '@/composables/useMyItems'
 import { useTripErrorHandler } from '@/composables/useTripErrorHandler'
+import { useStayed } from '@/composables/useStayed'
 import { useToastStore } from '@/stores/useToastStore'
 import { isValidItemForm } from '@/utils/itemForm'
 
@@ -143,26 +144,28 @@ const body = computed<CreateItemRequest>(() => {
 const valid = computed(() => isValidItemForm(form.value))
 
 const createItem = useCreateItem(tripId)
-const { isStill, notifyFailure } = useLeftItemCreate(tripId, 'my-item-create')
+const notifyFailure = useLeftItemCreate()
+const trackStay = useStayed()
 // 보내는 동안 버튼을 잠그고, 답을 받지 못해 다시 누르면 같은 멱등키로 보낸다.
 async function create() {
   if (!valid.value || analyzing.value || sending.value) return
   const id = tripId.value
   const sent = body.value
   const suggestItems = personal.value
+  const stayed = trackStay()
   sending.value = true
   try {
     const { findings } = await createItem(sent)
     recordAdded(id)
     if (typeof catalogItemId.value === 'number' && !caution.value)
       trackBeta({ name: 'match_saved', tripId: id })
-    if (isStill(id)) {
+    if (stayed()) {
       if (hasNewFindings(findings))
         toast.show('저장하는 동안 반입 조건이 바뀌었어요. 내 짐에서 확인해 주세요.')
       await router.replace({ name: 'my-items', params: { tripId: id }, state: { suggestItems } })
     }
   } catch (error) {
-    if (!isStill(id)) notifyFailure(error, sent.name)
+    if (!stayed()) notifyFailure(error, sent.name)
     else if (!showBlock(error, form.value)) handleError(error)
   } finally {
     sending.value = false
