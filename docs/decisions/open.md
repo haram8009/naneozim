@@ -18,8 +18,6 @@
 
 ## 화면
 
-- [ ] 공용 짐이 하나도 없는 홈의 공용 짐 칸을 어떻게 보일지. 지금은 '0/0 챙김'과 빈 막대만 있다. 시안은 [A · 문구만](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1639-9271)과 [B · 문구와 버튼](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1639-9395), 추천은 B (S5, #754)
-- [ ] 내 짐이 하나도 없을 때(국내 여행에서 모두 지움) 내 짐 화면을 어떻게 보일지. 지금은 '아직 짐이 없어요' 아래에 '짐 0개'와 보기 전환이 남는다. 시안은 [A · 문구만](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1639-9522)과 [B · 문구와 버튼](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1639-9723), 추천은 B (S5, #754)
 - [ ] 여행 카드 썸네일을 목적지마다 다르게 할지, 그림 하나를 모든 목적지에 쓸지. 지금은 그림 하나다 (S1)
 - [ ] AI 전송 설정(P0 · 03)과 짐 이름 전송 안내(P0 · 01)의 간격과 색을 Figma와 맞추기. 문구와 구성은 맞췄고 간격과 색은 화면 캡처로만 보았다 (S23, #437)
 - [ ] 물품 분석 한도 시트와 '분석하지 못했어요' 줄의 간격, 색, 아이콘을 Figma [P0 · 04](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1471-53931)와 맞추기. 문구와 구성은 맞췄고 나머지는 화면 캡처로만 보았다. 실패했을 때 이름 칸의 빨간 테두리는 넣지 않았다 (S23, #437)
