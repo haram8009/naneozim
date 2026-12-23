@@ -78,10 +78,10 @@ describe('자주 챙기는 짐 (#452)', () => {
     const result = pending.then(() => HttpResponse.json({ items: [item] }))
     server.use(http.get(url, () => result))
     const w = await open(path)
-    const button = w.get<HTMLButtonElement>('[aria-label="짐 추가"]')
+    const locked = () => w.get<HTMLButtonElement>('[aria-label="짐 추가"]').element.disabled
+    expect(locked()).toBe(true)
     release()
-    expect(button.element.disabled).toBe(true)
-    await vi.waitFor(() => expect(button.element.disabled).toBe(false))
+    await vi.waitFor(() => expect(locked()).toBe(false))
   })
 
   it('키보드가 올라오면 저장 폼을 보이는 높이에 맞춘다', async () => {
@@ -120,7 +120,7 @@ describe('자주 챙기는 짐 (#452)', () => {
     const w = await open(path)
     await vi.waitFor(() => expect(w.text()).toContain('우산'))
     await w.get('[aria-label="짐 추가"]').trigger('click')
-    await w.get('input').setValue('우산')
+    await w.get('form input').setValue('우산')
     await w.get('form').trigger('submit')
     await vi.waitFor(() => expect(w.text()).toContain('이미 자주 챙기는 짐에 있어요.'))
     expect(w.findAll('li')).toHaveLength(1)
@@ -139,7 +139,7 @@ describe('자주 챙기는 짐 (#452)', () => {
     const w = await open(path)
     await vi.waitFor(() => expect(w.text()).toContain('저장한 짐이 없어요'))
     await w.get('[aria-label="짐 추가"]').trigger('click')
-    await w.get('input').setValue(' 우산 ')
+    await w.get('form input').setValue(' 우산 ')
     await w.get('[inputmode="numeric"]').setValue('200')
     await Promise.all([w.get('form').trigger('submit'), w.get('form').trigger('submit')])
     await vi.waitFor(() => expect(w.text()).toContain('우산'))
@@ -166,9 +166,11 @@ describe('자주 챙기는 짐 (#452)', () => {
     const w = await open(path)
     await vi.waitFor(() => expect(w.text()).toContain('예상 200 g'))
     await w.get('[aria-label="우산 수정"]').trigger('click')
-    await w.get('input').setValue('양산')
+    await w.get('form input').setValue('양산')
     await w.get('form').trigger('submit')
-    await vi.waitFor(() => expect(w.get<HTMLInputElement>('input').element.value).toBe(latest.name))
+    await vi.waitFor(() =>
+      expect(w.get<HTMLInputElement>('form input').element.value).toBe(latest.name),
+    )
     expect(w.text()).toContain('다른 기기에서 먼저 바꿨어요.')
     await w.get('[aria-label="하나 늘리기"]').trigger('click')
     await w.get('form').trigger('submit')
@@ -177,6 +179,70 @@ describe('자주 챙기는 짐 (#452)', () => {
       { name: '양산', version: 3 },
       { quantity: 3, version: 4 },
     ])
+  })
+
+  it('무게 칸을 비워도 저장할 수 있고 무게는 보내지 않는다', async () => {
+    const requests: unknown[] = []
+    server.use(
+      http.get(url, () => HttpResponse.json({ items: [item] })),
+      http.patch(url + '/8', async ({ request }) => {
+        requests.push(await request.json())
+        return HttpResponse.json({ ...item, quantity: 3, version: 4 })
+      }),
+    )
+    const w = await open(path)
+    await vi.waitFor(() => expect(w.text()).toContain('우산'))
+    await w.get('[aria-label="우산 수정"]').trigger('click')
+    await w.get('[inputmode="numeric"]').setValue('')
+    await w.get('[aria-label="하나 늘리기"]').trigger('click')
+    await w.get('form').trigger('submit')
+    await vi.waitFor(() => expect(w.get('li').text()).toContain('3개'))
+    expect(requests).toEqual([{ version: 3, quantity: 3 }])
+  })
+
+  it.each([
+    ['다른 기기에서 지운 짐이면 시트를 닫고 바로 목록에서 뺀다', 404, 'ITEM_NOT_FOUND', false],
+    ['이미 저장한 짐과 같아지면 적은 이름을 남긴다', 400, 'INVALID_INPUT', true],
+  ] as const)('수정할 때 %s', async (_, status, code, kept) => {
+    const message = '서버 안내예요.'
+    const body = { code, message } satisfies components['schemas']['ErrorResponse']
+    let items = [item]
+    server.use(
+      http.get(url, () => HttpResponse.json({ items })),
+      http.patch(url + '/8', () => {
+        if (!kept) items = []
+        return HttpResponse.json(body, { status })
+      }),
+    )
+    const w = await open(path)
+    await vi.waitFor(() => expect(w.text()).toContain('우산'))
+    await w.get('[aria-label="우산 수정"]').trigger('click')
+    await w.get('form input').setValue('양산')
+    await w.get('form').trigger('submit')
+    await vi.waitFor(() => expect(w.text()).toContain(message))
+    await vi.waitFor(() => expect(w.findAll('li')).toHaveLength(kept ? 1 : 0))
+    const names = w.findAll<HTMLInputElement>('form input[maxlength]').map((i) => i.element.value)
+    expect(names).toEqual(kept ? ['양산'] : [])
+  })
+
+  it('위치를 미정으로 되돌리면 비운 값으로 보낸다', async () => {
+    const requests: unknown[] = []
+    server.use(
+      http.get(url, () => HttpResponse.json({ items: [item] })),
+      http.patch(url + '/8', async ({ request }) => {
+        requests.push(await request.json())
+        return HttpResponse.json({ ...item, location: null, version: 4 })
+      }),
+    )
+    const w = await open(path)
+    await vi.waitFor(() => expect(w.text()).toContain('기내'))
+    await w.get('[aria-label="우산 수정"]').trigger('click')
+    const options = w.get('form').findAll('label:has(input[type="radio"])')
+    expect(options.map((option) => option.text())).toEqual(['미정', '기내', '위탁', '몸에 지님'])
+    await options[0]!.get('input').trigger('change')
+    await w.get('form').trigger('submit')
+    await vi.waitFor(() => expect(w.get('li').text()).not.toContain('기내'))
+    expect(requests).toEqual([{ version: 3, location: null }])
   })
 })
 
