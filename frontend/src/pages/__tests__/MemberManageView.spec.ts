@@ -24,7 +24,7 @@ afterEach(() => {
 
 let router: ReturnType<typeof createAppRouter>
 
-async function open(path = '/trips/tokyoTrip_42/manage') {
+async function open(path = '/trips/tokyoTrip_42/menu/members') {
   router = createAppRouter(createMemoryHistory())
   wrapper = mount(App, { global: { plugins: [createPinia(), router] }, attachTo: document.body })
   await router.push(path)
@@ -113,16 +113,7 @@ function recordRemove(status = 204, error?: { code: ErrorCode; message: string }
   return sent
 }
 
-describe('여행방 관리', () => {
-  it('홈 앱 바의 여행방 관리 버튼을 누르면 관리 화면이 열린다', async () => {
-    const w = await open('/trips/tokyoTrip_42')
-    await w.get('a[aria-label="여행방 관리"]').trigger('click')
-    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('trip-manage'))
-    await flushPromises()
-    expect(w.get('h1').text()).toBe('여행방 관리')
-    expect(document.title).toContain('여행방 관리')
-  })
-
+describe('멤버 관리', () => {
   it('방장에게는 모든 멤버 줄을 누를 수 있게 보인다', async () => {
     const w = await open()
     expect(w.text()).toContain('멤버 4/6')
@@ -157,22 +148,24 @@ describe('여행방 관리', () => {
     expect(memberRow(w, '하람2')).toBeTruthy()
   })
 
-  it('준비 중 메뉴를 숨기고 서비스 안내에서 관리로 돌아온다', async () => {
-    const w = await open()
-    expect(w.text()).not.toContain('내 여행')
-    expect(w.text()).not.toContain('계정 설정')
-    expect(w.text()).not.toContain('삭제 요청')
-    await w
-      .findAll('a')
-      .find((a) => a.text() === '서비스 안내BETA')!
-      .trigger('click')
-    await vi.waitFor(() => expect(w.text()).toContain('관리로 돌아가기'))
-    await w
-      .findAll('button')
-      .find((b) => b.text() === '관리로 돌아가기')!
-      .trigger('click')
-    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('trip-manage'))
-  })
+  it.each([true, false])(
+    '보는 동안 방장이 바뀌면 지금 역할의 권한만 보인다 (방장이 됨 %s)',
+    async (becomesHost) => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      const host = asMember()
+      host.me.isHost = true
+      homes(...(becomesHost ? [asMember(), host] : [host, asMember()]))
+      const w = await open()
+      const expectHost = (isHost: boolean) => {
+        expect(w.findAll('a').some((a) => a.text() === '방장 넘기기')).toBe(isHost)
+        expect(memberRow(w, '민지').find('button').exists()).toBe(isHost)
+      }
+      expectHost(!becomesHost)
+      await vi.advanceTimersByTimeAsync(5000)
+      await flushPromises()
+      expectHost(becomesHost)
+    },
+  )
 
   describe('멤버 할 일', () => {
     it('방장이 다른 멤버 줄을 누르면 이름 고치기와 내보내기가 뜬다', async () => {
@@ -358,7 +351,7 @@ describe('여행방 관리', () => {
   })
 
   describe('내가 방에 없거나 로그인이 풀렸을 때', () => {
-    it('내보내진 뒤 보낸 요청이 404 TRIP_NOT_FOUND면 시트를 닫고 사이트 입구로 간다', async () => {
+    it('내보내진 뒤 보낸 요청이 404 TRIP_NOT_FOUND면 시트를 닫고 내 여행으로 간다', async () => {
       recordRename(404, { code: 'TRIP_NOT_FOUND', message: '여행방을 찾을 수 없어요.' })
       const w = await open()
       await openMember(w, '시온')
@@ -368,9 +361,7 @@ describe('여행방 관리', () => {
       await flushPromises()
       expect(w.find('[role="dialog"]').exists()).toBe(false)
       expect(w.text()).toContain('여행방을 찾을 수 없어요.')
-      await vi.waitFor(() =>
-        expect(router.currentRoute.value.path).not.toBe('/trips/tokyoTrip_42/manage'),
-      )
+      await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('trips'))
     })
 
     it('로그인이 풀렸으면(401) 이 화면으로 돌아오게 로그인으로 보낸다', async () => {
@@ -380,7 +371,7 @@ describe('여행방 관리', () => {
       await dialogButton(w, '내보내기').trigger('click')
       await dialogButton(w, '내보내기').trigger('click')
       await flushPromises()
-      expect(goToLogin).toHaveBeenCalledWith('/trips/tokyoTrip_42/manage')
+      expect(goToLogin).toHaveBeenCalledWith('/trips/tokyoTrip_42/menu/members')
     })
   })
 
@@ -432,7 +423,7 @@ describe('여행방 관리', () => {
     expect(document.activeElement?.closest('main li')).not.toBeNull()
   })
 
-  it('다른 기기에서 내보내져 다시 불러오기가 404 TRIP_NOT_FOUND면 토스트를 띄우고 사이트 입구로 간다', async () => {
+  it('다른 기기에서 내보내져 다시 불러오기가 404 TRIP_NOT_FOUND면 토스트를 띄우고 내 여행으로 간다', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const w = await open()
     server.use(
@@ -446,9 +437,7 @@ describe('여행방 관리', () => {
     await vi.advanceTimersByTimeAsync(5000)
     await flushPromises()
     expect(w.text()).toContain('여행방을 찾을 수 없어요.')
-    await vi.waitFor(() =>
-      expect(router.currentRoute.value.path).not.toBe('/trips/tokyoTrip_42/manage'),
-    )
+    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('trips'))
   })
 
   it('응답 전에 내보내기를 두 번 눌러도 한 번만 보낸다', async () => {

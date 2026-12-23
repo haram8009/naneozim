@@ -82,6 +82,7 @@ async function run() {
     focusNotice()
 }
 
+// 짐 수정은 저장된 품목으로 'chosen'을 열어 받은 후보 없이 [바꾸기]가 보일 수 있다. 그때는 바로 찾는다(log 12/22 N05).
 function change() {
   if (found.value) sheet.value = true
   else void run()

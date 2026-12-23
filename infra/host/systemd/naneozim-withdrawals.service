@@ -1,0 +1,12 @@
+[Unit]
+Description=Keep naneozim withdrawal times and account ids for 30 days
+After=snap.docker.dockerd.service docker.service
+
+[Service]
+Type=oneshot
+# 배포(release.sh)와 같은 파일을 쓰므로 배포 사용자로 돈다. naneozim-log-prune.service가 함께 부른다
+User=@DEPLOY_USER@
+Environment=HOME=@DEPLOY_HOME@
+Environment=PATH=/usr/sbin:/usr/bin:/sbin:/bin:/snap/bin
+ExecStart=/usr/bin/python3 /usr/local/lib/naneozim-logs/withdrawals.py @DEPLOY_HOME@/naneozim/.deploy
+TimeoutStartSec=300

@@ -208,17 +208,17 @@ describe('내 짐 추가', () => {
     expect(goToLogin).toHaveBeenCalledWith('/trips/tokyoTrip_42/my-items/new')
   })
 
-  it('NT08 멤버가 아닌 여행방이면 토스트를 띄우고 사이트 입구로 보낸다', async () => {
+  it('NT08 멤버가 아닌 여행방이면 토스트를 띄우고 내 여행으로 보낸다', async () => {
     createFails(404, 'TRIP_NOT_FOUND', '여행방을 찾을 수 없어요.')
     const { router, wrapper } = await open()
     await field(wrapper, '무엇을 챙기나요?').setValue('카메라')
     await button(wrapper, '추가').trigger('click')
     await flushPromises()
     expect(wrapper.get('[role="status"]').text()).toBe('여행방을 찾을 수 없어요.')
-    await vi.waitFor(() => expect(router.currentRoute.value.name).not.toBe('my-item-create'))
+    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('trips'))
   })
 
-  it('NT08 멤버가 아닌 여행방 주소로 열면 넣기 전에 토스트를 띄우고 사이트 입구로 보낸다', async () => {
+  it('NT08 멤버가 아닌 여행방 주소로 열면 넣기 전에 토스트를 띄우고 내 여행으로 보낸다', async () => {
     server.use(
       http.get('*/api/trips/:tripId/me/items', () =>
         HttpResponse.json(
@@ -229,7 +229,7 @@ describe('내 짐 추가', () => {
     )
     const { router, wrapper } = await open()
     expect(wrapper.get('[role="status"]').text()).toBe('여행방을 찾을 수 없어요.')
-    await vi.waitFor(() => expect(router.currentRoute.value.name).not.toBe('my-item-create'))
+    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('trips'))
   })
 
   it('뒤로를 누르면 보내지 않고 내 짐으로 돌아간다', async () => {
@@ -390,11 +390,11 @@ describe('내 짐 추가 · 예상 무게와 반입 안내', () => {
     )
   })
 
-  it('NT08 미리보기에서 멤버가 아닌 여행방이면 토스트를 띄우고 사이트 입구로 보낸다', async () => {
+  it('NT08 미리보기에서 멤버가 아닌 여행방이면 토스트를 띄우고 내 여행으로 보낸다', async () => {
     previewFails(404, 'TRIP_NOT_FOUND', '여행방을 찾을 수 없어요.')
     const { router, wrapper } = await open()
     await field(wrapper, '무엇을 챙기나요?').setValue('보조배터리')
-    await vi.waitFor(() => expect(router.currentRoute.value.name).not.toBe('my-item-create'))
+    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('trips'))
     expect(wrapper.text()).toContain('여행방을 찾을 수 없어요.')
   })
 
@@ -438,7 +438,7 @@ async function press(w: VueWrapper, text: string) {
 const dialog = (w: VueWrapper) => w.find('[role="dialog"]')
 
 describe('내 짐 추가 · 이름 확인', () => {
-  it('NT105 찾기를 누르면 바로 후보를 보이고, 고르면 그 품목으로 위탁 금지를 보이되 이름은 그대로 둔다', async () => {
+  it('NT105 찾기를 누르면 바로 후보를 보이고, 고르면 그 품목으로 위탁 금지를 보이되 이름은 그대로 두고 그 품목으로 저장한다', async () => {
     const sent = captureSuggest()
     const queries = capturePreview()
     const bodies = capturePost()
@@ -452,8 +452,9 @@ describe('내 짐 추가 · 이름 확인', () => {
     expect(wrapper.text()).toContain('보조배터리로 확인했어요')
     expect(queries[queries.length - 1]).toMatchObject({ name: '보조배터리' })
     expect(field(wrapper, '무엇을 챙기나요?').element.value).toBe('배터리')
-    // 고른 품목은 판정에만 쓰고 무게 칸은 그대로 둔다(log 12/22). 저장 결과와 같게 보인다.
-    expect(field(wrapper, '무게 (1개) kg').element.value).toBe('')
+    // 고른 품목의 예상 무게를 '예상'으로 채우고, 무게는 보내지 않아 서버가 그 품목의 무게로 저장한다(log 12/22 N05).
+    await vi.waitFor(() => expect(field(wrapper, '무게 (1개) kg').element.value).toBe('0.2'))
+    expect(wrapper.text()).toContain('예상')
     expect(document.activeElement?.textContent?.trim()).toBe('바꾸기')
     await press(wrapper, '추가')
     expect(bodies[0]).toEqual({
@@ -461,11 +462,13 @@ describe('내 짐 추가 · 이름 확인', () => {
       name: '배터리',
       quantity: 1,
       location: 'CHECKED',
+      catalogItemId: 2301,
     })
   })
 
-  it('NT105 바꾸기를 누르면 후보 시트로 돌아가고 이름 바꾸기에 동의하면 이름을 바꾼다', async () => {
+  it('NT105 바꾸기를 누르면 후보 시트로 돌아가고 이름 바꾸기에 동의하면 이름을 바꾸고 그 품목으로 저장한다', async () => {
     captureSuggest()
+    const bodies = capturePost()
     const { wrapper } = await open()
     await unmatched(wrapper, '배터리')
     await press(wrapper, '비슷한 품목 찾기')
@@ -481,6 +484,33 @@ describe('내 짐 추가 · 이름 확인', () => {
     expect(document.activeElement).toBe(field(wrapper, '무엇을 챙기나요?').element)
     await vi.waitFor(() => expect(notice(wrapper).text()).toContain('위탁 수하물에 넣을 수 없어요'))
     expect(wrapper.text()).not.toContain('확인 필요')
+    await press(wrapper, '추가')
+    expect(bodies[0]).toEqual({
+      category: 'PERSONAL',
+      name: '보조배터리',
+      quantity: 1,
+      location: 'CHECKED',
+      catalogItemId: 2301,
+    })
+  })
+
+  it('NT105 고른 뒤 이름을 다른 이름으로 고치면 고른 품목 없이 이름으로 저장한다', async () => {
+    captureSuggest()
+    const bodies = capturePost()
+    const { wrapper } = await open()
+    await unmatched(wrapper, '배터리')
+    await press(wrapper, '비슷한 품목 찾기')
+    await press(wrapper, '이 품목으로 확인')
+    await vi.waitFor(() => expect(wrapper.text()).toContain('보조배터리로 확인했어요'))
+    await field(wrapper, '무엇을 챙기나요?').setValue('배터리팩')
+    await vi.waitFor(() => expect(wrapper.text()).toContain('확인 필요'))
+    await press(wrapper, '추가')
+    expect(bodies[0]).toEqual({
+      category: 'PERSONAL',
+      name: '배터리팩',
+      quantity: 1,
+      location: 'CHECKED',
+    })
   })
 
   it('NT105 숫자가 있는 이름은 이름 바꾸기를 묻지 않는다', async () => {
@@ -513,8 +543,9 @@ describe('내 짐 추가 · 이름 확인', () => {
     },
   )
 
-  it('고른 뒤 바꾸기에서 잘 모르겠어요로 확인하면 고른 품목을 잊고 후보 없음을 보인다', async () => {
+  it('고른 뒤 바꾸기에서 잘 모르겠어요로 확인하면 고른 품목을 잊고 후보 없음을 보이며 품목 없이 저장한다', async () => {
     captureSuggest()
+    const bodies = capturePost()
     const { wrapper } = await open()
     await unmatched(wrapper, '배터리')
     await press(wrapper, '비슷한 품목 찾기')
@@ -527,6 +558,23 @@ describe('내 짐 추가 · 이름 확인', () => {
     expect(wrapper.text()).toContain('비슷한 품목을 찾지 못했어요.')
     expect(wrapper.text()).not.toContain('보조배터리로 확인했어요')
     expect(document.activeElement?.textContent?.trim()).toBe('비슷한 품목 찾기')
+    await press(wrapper, '추가')
+    expect(bodies[0]).not.toHaveProperty('catalogItemId')
+  })
+
+  it('고른 품목을 서버가 거부하면 문구를 토스트로 띄우고 넣은 값과 추가 버튼을 그대로 둔다', async () => {
+    captureSuggest()
+    createFails(400, 'INVALID_INPUT', '입력값을 확인해 주세요.')
+    const { wrapper } = await open()
+    await unmatched(wrapper, '배터리')
+    await press(wrapper, '비슷한 품목 찾기')
+    await press(wrapper, '이 품목으로 확인')
+    await vi.waitFor(() => expect(wrapper.text()).toContain('보조배터리로 확인했어요'))
+    await press(wrapper, '추가')
+    expect(wrapper.text()).toContain('입력값을 확인해 주세요.')
+    expect(field(wrapper, '무엇을 챙기나요?').element.value).toBe('배터리')
+    expect(wrapper.text()).toContain('보조배터리로 확인했어요')
+    expect(button(wrapper, '추가').attributes('disabled')).toBeUndefined()
   })
 
   it('잘 모르겠어요로 확인하면 후보 없음을 보인다', async () => {

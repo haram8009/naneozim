@@ -12,15 +12,18 @@ type TripSummary = components['schemas']['TripSummary']
  * Figma TripHero. compact는 여행방 홈, square는 초대 미리보기(1122:6316)에 쓴다.
  * 배지는 출발 전 'D-n', 당일 'D-DAY', 종료일까지 '여행 중', 그 뒤에는 숨긴다(log 12/11 '여행 카드 D-day 배지').
  * 남은 날은 받은 `dDay`를 그대로 쓴다. 자정을 넘겨도 다시 불러오기 전까지는 배지가 그대로다.
+ * 내 여행은 `badgeText`로 배지 글을 직접 정한다('2일차'·'종료', 1394:7190).
  * 인원은 `memberCount`를 줄 때만 날짜 뒤에 붙인다(미리보기는 멤버를 보이지 않는다, S3).
  */
 const {
   trip,
   memberCount,
+  badgeText,
   shape = 'compact',
 } = defineProps<{
   trip: Pick<TripSummary, 'destination' | 'startDate' | 'endDate' | 'dDay'>
   memberCount?: number
+  badgeText?: string
   shape?: 'compact' | 'square'
 }>()
 
@@ -29,6 +32,7 @@ const meta = computed(() => {
   return memberCount === undefined ? dates : `${dates} · ${memberCount}명`
 })
 const badge = computed(() => {
+  if (badgeText !== undefined) return badgeText
   const { dDay, endDate } = trip
   if (dDay > 0) return `D-${dDay}`
   if (dDay === 0) return 'D-DAY'

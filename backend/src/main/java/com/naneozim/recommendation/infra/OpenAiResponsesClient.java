@@ -31,7 +31,7 @@ import org.springframework.web.client.RestClientResponseException;
 
 /**
  * SSAFY GMS를 거쳐 OpenAI Responses API를 부른다(ADR 0008, ai-packing.md 3장). strict json_schema,
- * store=false, reasoning.effort none, 재시도 없음. 로그에는 상태 코드와 실패 유형만 남기고 입력·응답 본문·키는 남기지 않는다.
+ * store=false, 재시도 없음. 로그에는 상태 코드와 실패 유형만 남기고 입력·응답 본문·키는 남기지 않는다.
  */
 @Component
 @EnableConfigurationProperties(OpenAiProperties.class)
@@ -39,7 +39,7 @@ class OpenAiResponsesClient implements ResponsesClient, AutoCloseable {
 
   private static final Logger log = LoggerFactory.getLogger(OpenAiResponsesClient.class);
 
-  // 호출마다 거는 시간 제한(4초·8초)이 넘으면 끊지만, 끊기지 않은 연결이 남지 않도록 가장 긴 제한으로 한 번 더 막는다
+  // 호출마다 거는 시간 제한(4초·6초·8초)이 넘으면 끊지만, 끊기지 않은 연결이 남지 않도록 가장 긴 제한으로 한 번 더 막는다
   static final Duration MAX_WAIT = Duration.ofSeconds(8);
 
   private final OpenAiProperties properties;
@@ -169,13 +169,10 @@ class OpenAiResponsesClient implements ResponsesClient, AutoCloseable {
     body.put("model", properties.model());
     body.put("instructions", request.instructions());
     body.put("input", request.input());
-    body.put("reasoning", Map.of("effort", "none"));
+    body.put("reasoning", Map.of("effort", request.reasoningEffort()));
     body.put("text", Map.of("format", format));
     body.put("store", false);
     body.put("max_output_tokens", request.maxOutputTokens());
-    if (request.temperature() != null) {
-      body.put("temperature", request.temperature());
-    }
     return body;
   }
 

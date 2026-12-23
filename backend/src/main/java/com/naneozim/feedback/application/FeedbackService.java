@@ -2,6 +2,7 @@ package com.naneozim.feedback.application;
 
 import com.naneozim.common.error.ApiException;
 import com.naneozim.common.error.ErrorCode;
+import com.naneozim.common.security.LoginAccounts;
 import com.naneozim.feedback.domain.FeedbackCategory;
 import java.util.Optional;
 import java.util.UUID;
@@ -18,9 +19,11 @@ public class FeedbackService {
   private static final int VERSION_MAX = 40;
 
   private final JdbcClient jdbc;
+  private final LoginAccounts accounts;
 
-  FeedbackService(JdbcClient jdbc) {
+  FeedbackService(JdbcClient jdbc, LoginAccounts accounts) {
     this.jdbc = jdbc;
+    this.accounts = accounts;
   }
 
   /** 접수 결과. created가 false면 같은 사용자가 같은 멱등키로 이미 보낸 의견이다. */
@@ -33,6 +36,7 @@ public class FeedbackService {
    */
   @Transactional
   public Received receive(long userId, UUID key, NewFeedback in) {
+    accounts.lock(userId);
     Optional<Long> done = idByKey(userId, key);
     if (done.isPresent()) {
       return new Received(done.get(), false);

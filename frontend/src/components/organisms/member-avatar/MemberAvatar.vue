@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 
 /**
- * Figma Avatar {size=sm·md·lg}. sm은 짐 줄, md는 담당자 고르기 줄, lg는 여행방 관리의 멤버 줄(1304:5538)에 쓴다.
+ * Figma Avatar {size=sm·md·lg}. sm은 짐 줄, md는 담당자 고르기 줄, lg는 멤버 관리의 멤버 줄(1397:8126)에 쓴다.
  * 멤버 색은 멤버 목록 순서로 member-1~6을 돌려 쓴다.
  */
 const props = withDefaults(

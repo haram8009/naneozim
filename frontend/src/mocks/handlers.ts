@@ -91,6 +91,29 @@ export function resetMockState() {
 
 export const mockMe = { lastTripId: null } satisfies components['schemas']['MeResponse']
 
+/** 내 여행(Figma 1394:7190의 예시, 2026-12-22 기준). 서버처럼 출발일이 빠른 순이다. */
+export const mockMyTrips = {
+  trips: [
+    myTrip('taipeiTrip_1', '타이베이', 'INTERNATIONAL', '2026-06-12', '2026-06-16', -193, 2),
+    myTrip('busanTrip_12', '부산', 'DOMESTIC', '2026-10-09', '2026-10-11', -74, 5),
+    myTrip('tokyoTrip_42', '도쿄', 'INTERNATIONAL', '2026-12-21', '2026-12-24', -1, 4),
+    myTrip('osakaTrip_12', '오사카', 'INTERNATIONAL', '2027-01-15', '2027-01-18', 24, 4),
+    myTrip('jejuTrip_123', '제주', 'DOMESTIC', '2027-03-05', '2027-03-07', 73, 3),
+  ],
+} satisfies components['schemas']['MyTripsResponse']
+
+function myTrip(
+  id: string,
+  destination: string,
+  route: components['schemas']['Route'],
+  startDate: string,
+  endDate: string,
+  dDay: number,
+  memberCount: number,
+) {
+  return { trip: { id, destination, route, startDate, endDate, dDay }, memberCount, isHost: false }
+}
+
 /** 공용 짐 한 줄. 쓰지 않는 필드는 null(api.md 짐). */
 function sharedItem(
   id: number,
@@ -114,6 +137,7 @@ function sharedItem(
     needsPurchase: false,
     assigneeMemberId,
     purchaseExpense: null,
+    catalogItem: null,
   }
 }
 
@@ -204,6 +228,7 @@ function myItem(
       needsPurchase: category === 'SHARED' ? false : null,
       assigneeMemberId: category === 'SHARED' ? 1 : null,
       purchaseExpense: null,
+      catalogItem: mockCatalogItem(name),
     },
     carriage: allowedEverywhere,
   }
@@ -278,10 +303,10 @@ export function mockExpenses() {
     ],
     tripAmountWon: 1284000,
     members: [
-      { memberId: 1, name: '시온', left: false },
-      { memberId: 2, name: '하람', left: false },
-      { memberId: 3, name: '민지', left: false },
-      { memberId: 4, name: '준호', left: false },
+      { memberId: 1, name: '시온', left: false, withdrawn: false },
+      { memberId: 2, name: '하람', left: false, withdrawn: false },
+      { memberId: 3, name: '민지', left: false, withdrawn: false },
+      { memberId: 4, name: '준호', left: false, withdrawn: false },
     ],
     settlement: {
       members: [
@@ -366,6 +391,16 @@ export function mockCatalogSuggestion(name: string) {
  * 저장 전 반입 판정. 보조배터리는 SP3 규칙(위탁 금지, 기내·몸 조건부), 기본 목록에 있을 법한 이름은 검사 불필요,
  * 그 밖의 이름은 규칙에 없는 짐(확인 필요, 예상 무게 없음)으로 돌려준다.
  */
+/**
+ * 짐의 품목(openapi ItemResponse.catalogItem). 고른 품목(2301 보조배터리만 있다)이 먼저고, 없으면 이름으로 찾는다.
+ * 별칭으로 찾은 짐은 표준명이 이름과 다르다('보조배터리 10000mAh' → 보조배터리).
+ */
+function mockCatalogItem(name: string, catalogItemId?: number) {
+  const battery = { catalogItemId: 2301, name: '보조배터리' }
+  if (catalogItemId !== undefined) return catalogItemId === 2301 ? battery : null
+  return name.trim().startsWith('보조배터리') ? battery : null
+}
+
 export function mockCarriagePreview(name: string) {
   const source = {
     sourceUrl:
@@ -410,6 +445,8 @@ export function mockCarriagePreview(name: string) {
 
 export const handlers = [
   http.get('*/api/me', () => HttpResponse.json(mockMe)),
+  http.get('*/api/me/trips', () => HttpResponse.json(mockMyTrips)),
+  http.post('*/api/auth/logout', () => new HttpResponse(null, { status: 204 })),
   // 이름 입력: 이미 참여한 사람은 홈 예시의 앞 세 명.
   http.get('*/api/invites/:token/members', () =>
     HttpResponse.json({
@@ -476,6 +513,7 @@ export const handlers = [
   http.get('*/api/trips/:tripId', ({ params }) =>
     HttpResponse.json(mockTripHome(String(params.tripId))),
   ),
+  http.put('*/api/trips/:tripId', () => new HttpResponse(null, { status: 204 })),
   // 초대 링크: 개발 서버의 미리보기 주소로 돌려준다.
   http.get('*/api/trips/:tripId/invite', () =>
     HttpResponse.json({
@@ -581,7 +619,7 @@ export const handlers = [
     } satisfies components['schemas']['ConfirmationResponse']),
   ),
   http.delete('*/api/trips/:tripId/me/confirmation', () => new HttpResponse(null, { status: 204 })),
-  // 짐 만들기: 보낸 칸으로 새 짐을 돌려준다. 가짜 응답은 저장하지 않아 목록은 그대로다.
+  // 짐 만들기: 보낸 칸으로 새 짐을 돌려준다. 품목은 고른 품목, 없으면 이름으로 찾은 품목이다. 가짜 응답은 저장하지 않아 목록은 그대로다.
   http.post<{ tripId: string }, components['schemas']['CreateItemRequest']>(
     '*/api/trips/:tripId/items',
     async ({ request }) => {
@@ -603,6 +641,7 @@ export const handlers = [
           visible: body.category === 'PERSONAL' ? (body.visible ?? false) : null,
           checked: false,
           version: 0,
+          catalogItem: mockCatalogItem(body.name, body.catalogItemId),
         } satisfies Item,
         { status: 201 },
       )
@@ -615,7 +654,7 @@ export const handlers = [
     async ({ params, request }) => {
       const found = findMockItem(params.tripId, params.itemId)
       if (!found) return itemNotFound()
-      const { version, ...changes } = await request.json()
+      const { version, catalogItemId, ...changes } = await request.json()
       if (changes.category !== undefined && changes.category !== found.category) {
         return HttpResponse.json(
           {
@@ -640,6 +679,11 @@ export const handlers = [
         ...found,
         ...changes,
         ...(reassigned && { checked: false, location: 'CHECKED' }),
+        // 고른 품목을 보내면 그 품목, 이름만 바꾸면 새 이름으로 찾은 품목, 둘 다 없으면 지금 품목이다.
+        catalogItem:
+          catalogItemId !== undefined || changes.name !== undefined
+            ? mockCatalogItem(changes.name ?? found.name, catalogItemId)
+            : found.catalogItem,
         version: ownValuesOnly ? version : version + 1,
       } satisfies Item)
     },

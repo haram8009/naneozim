@@ -36,6 +36,19 @@ for bad in PUBLIC_ORIGIN=https://live.example.test PUBLIC_ORIGIN=https://LIVE.ex
   { grep -v "^${bad%%=*}=" "$work/valid"; echo "$bad"; } > "$stage/.env.staging"
   reject "${bad%%=*}"
 done
+# 어드민 키는 양쪽 다 비어도 되고, 넣으면 운영과 달라야 한다. 운영 Compose에 아직 이름이 없어도 검사가 돈다
+cp "$work/valid" "$stage/.env.staging"
+echo 'KAKAO_ADMIN_KEY=live-client-admin' >> "$prod/.env"
+check
+echo 'KAKAO_ADMIN_KEY=live-client-admin' >> "$stage/.env.staging"
+reject KAKAO_ADMIN_KEY
+{ cat "$work/valid"; echo 'KAKAO_ADMIN_KEY=stage-client-admin'; } > "$stage/.env.staging"
+check
+sed '/KAKAO_ADMIN_KEY/d' docker-compose.yml > "$prod/docker-compose.yml"
+check
+cp docker-compose.yml "$prod/"
+sed '/KAKAO_ADMIN_KEY/d' "$prod/.env" > "$work/clean"
+mv "$work/clean" "$prod/.env"
 cp "$work/valid" "$stage/.env.staging"
 cat > "$prod/docker-compose.override.yml" <<'YAML'
 volumes:

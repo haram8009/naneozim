@@ -41,6 +41,8 @@ services:
       DB_PASSWORD: ${DB_PASSWORD}
       KAKAO_CLIENT_ID: ${KAKAO_CLIENT_ID:?KAKAO_CLIENT_ID를 .env에 넣는다}
       KAKAO_CLIENT_SECRET: ${KAKAO_CLIENT_SECRET:-}
+      # 연결 해제(#468)에만 쓴다. 비어도 서버는 뜨고 연결 해제만 실패한다
+      KAKAO_ADMIN_KEY: ${KAKAO_ADMIN_KEY:-}
       # 도메인은 PUBLIC_ORIGIN 하나로만 다룬다(tech-stack 도메인과 HTTPS). 카카오 콘솔에도 이 주소를 등록한다
       KAKAO_REDIRECT_URI: ${PUBLIC_ORIGIN:?PUBLIC_ORIGIN을 .env에 넣는다}/api/auth/kakao/callback
       # 초대 링크(GET /trips/{t}/invite)의 사이트 주소

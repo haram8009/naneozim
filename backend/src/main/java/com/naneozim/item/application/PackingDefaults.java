@@ -1,5 +1,7 @@
 package com.naneozim.item.application;
 
+import com.naneozim.common.error.ApiException;
+import com.naneozim.common.error.ErrorCode;
 import com.naneozim.item.domain.ItemLocation;
 import java.sql.Types;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -40,15 +42,34 @@ class PackingDefaults {
     return location == null ? null : ItemLocation.valueOf(location);
   }
 
+  /**
+   * 그 멤버의 확정을 풀고 커밋할 때까지 나가지 못하게 한다. 그 사이 나갔으면 없는 방과 같은 404(#467). 나가기의 trip 잠금(FOR NO KEY UPDATE)은
+   * 짐 추가의 FOR KEY SHARE를 막지 않으므로, 나가기와 함께 고치는 멤버 행에서 차례를 정하고 다시 본다.
+   */
+  void releaseActive(long memberId) {
+    int active =
+        jdbc.sql("update member set confirmed_at = null where id = :id and left_at is null")
+            .param("id", memberId)
+            .update();
+    if (active == 0) {
+      throw ApiException.of(ErrorCode.TRIP_NOT_FOUND);
+    }
+  }
+
+  /**
+   * 자기 필수 짐 값을 고치기 전에 멤버 행을 잠그고 나가지 않았는지 본다(#470). 탈퇴가 그 사이 값을 지우면 없는 행을 고치게 되어 500이 된다. 확정을 풀 때 다시
+   * 잠그므로 처음부터 같은 세기로 잠근다(FOR SHARE로 잠갔다가 올리면 같은 멤버의 두 수정이 교착한다).
+   */
+  void lockActive(long memberId) {
+    jdbc.sql("select id from member where id = :id and left_at is null for no key update")
+        .param("id", memberId)
+        .query(Long.class)
+        .optional()
+        .orElseThrow(() -> ApiException.of(ErrorCode.TRIP_NOT_FOUND));
+  }
+
   /** 그 멤버의 확정을 푼다(S19 본인의 짐·수량·무게·위치 변경). */
   void release(long memberId) {
     jdbc.sql("update member set confirmed_at = null where id = :id").param("id", memberId).update();
-  }
-
-  /** 여행방 모두의 확정을 푼다(필수 짐 추가, NT25). */
-  void releaseAll(long tripId) {
-    jdbc.sql("update member set confirmed_at = null where trip_id = :trip")
-        .param("trip", tripId)
-        .update();
   }
 }

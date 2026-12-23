@@ -399,7 +399,14 @@ function purchased(
     home.sharedItems[3] = {
       ...item,
       needsPurchase: true,
-      purchaseExpense: { expenseId: 9, payerName: '시온', payerLeft: false, amountWon, canDelete },
+      purchaseExpense: {
+        expenseId: 9,
+        payerName: '시온',
+        payerLeft: false,
+        payerWithdrawn: false,
+        amountWon,
+        canDelete,
+      },
       ...change(item),
     }
   })
@@ -487,6 +494,7 @@ describe('공용 짐 수정 · 준비 방법', () => {
           expenseId: 9,
           payerName: '시온',
           payerLeft: false,
+          payerWithdrawn: false,
           amountWon: 30000,
           canDelete: true,
         },
@@ -546,6 +554,7 @@ describe('공용 짐 수정 · 구매 지출 있음', () => {
         expenseId: 9,
         payerName: '시온',
         payerLeft: true,
+        payerWithdrawn: false,
         amountWon: 30000,
         canDelete: true,
       },
@@ -1170,6 +1179,7 @@ describe('공용 짐 수정 · 샀어요', () => {
         expenseId: 9,
         payerName: '하람',
         payerLeft: false,
+        payerWithdrawn: false,
         amountWon: 25000,
         canDelete: false,
       },

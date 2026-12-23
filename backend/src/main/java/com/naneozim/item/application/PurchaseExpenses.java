@@ -6,9 +6,14 @@ import java.util.Optional;
 /** 공용 짐의 구매 지출(S21). item이 expense를 모르도록 포트로 두고 expense가 구현한다(ADR 0007). */
 public interface PurchaseExpenses {
 
-  /** canDelete는 보는 사람이 그 지출의 등록자나 방장일 때만 true. */
+  /** canDelete는 보는 사람이 그 지출의 등록자나 방장일 때만 true. 산 사람이 탈퇴했으면 payerLeft와 payerWithdrawn이 모두 true다. */
   record Purchase(
-      long expenseId, String payerName, boolean payerLeft, long amountWon, boolean canDelete) {}
+      long expenseId,
+      String payerName,
+      boolean payerLeft,
+      boolean payerWithdrawn,
+      long amountWon,
+      boolean canDelete) {}
 
   /** 그 짐의 구매 지출. 트랜잭션이 끝날 때까지 지출 행을 잠근다. */
   Optional<Purchase> lock(long tripId, long itemId, long viewerMemberId);

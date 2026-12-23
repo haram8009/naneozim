@@ -8,6 +8,8 @@ OCI 서버(Ampere A1, arm64, Ubuntu) 한 대에 Docker Compose로 Nginx · Sprin
 | [`nginx/default.conf`](nginx/default.conf) | `/api` → backend, `/docs/` → Swagger 페이지, 나머지 → frontend |
 | [`docs/`](docs/) | 서버 Swagger 페이지(`index.html`, `swagger-initializer.js`). 배포 때 `backend/openapi.yaml`과 함께 서버의 `docs/`로 복사한다 |
 | [`.env.example`](.env.example) | 서버의 `.env`에 넣을 이름. `.env`는 커밋하지 않는다 |
+| [`reapply-withdrawals.sql`](reapply-withdrawals.sql) | 백업을 되살린 뒤 탈퇴한 계정을 다시 지우는 SQL. [쓰는 법](#되살린-뒤-탈퇴한-계정-다시-지우기) |
+| [`deploy/withdrawals.py`](deploy/withdrawals.py) | 탈퇴한 시각과 계정 번호를 backend 로그에서 서버 파일로 옮긴다. [쓰는 법](#탈퇴한-계정-번호-남기기) |
 | [`host/`](host/) | 서버 호스트 설정: [`bootstrap.sh`](host/bootstrap.sh), Caddy, iptables INPUT 규칙, PostgreSQL 백업 실행 파일과 systemd 유닛. [서버 호스트 설정](#서버-호스트-설정-bootstrapsh) |
 | [`../backend/Dockerfile`](../backend/Dockerfile) | 백엔드 이미지(Gradle 빌드 → JRE 21, root 아닌 사용자) |
 | [`../frontend/Dockerfile`](../frontend/Dockerfile) | 프론트 이미지(Vite 빌드 → Nginx 정적 파일, 화면 주소는 `index.html`로). 저장소 루트에서 빌드한다(`openapi.yaml`로 타입을 만든다) |
@@ -59,6 +61,7 @@ sudo infra/host/bootstrap.sh                 # 배포 사용자로 sudo. 다른 
 | [`host/systemd/naneozim-postgres-backup.{service,timer}`](host/systemd/) | `/etc/systemd/system/`. 배포 사용자와 홈을 채워 두고 타이머를 켠다 |
 | [`host/monitor/dispatch.sh`](host/monitor/dispatch.sh), [`host/systemd/naneozim-monitor-dispatch.{service,timer}`](host/systemd/) | `~/.local/lib/naneozim-monitor/`과 `/etc/systemd/system/`. `MONITOR_DISPATCH_TOKEN`이 있을 때만 타이머를 켜고, 없으면 끈다. [운영 감시](#운영-감시와-discord-알림) |
 | [`host/log-retention/prune.py`](host/log-retention/prune.py), [`host/systemd/naneozim-log-prune.{service,timer}`](host/systemd/) | `/usr/local/lib/naneozim-logs/`와 `/etc/systemd/system/`. 30일 지난 컨테이너 로그를 매일 지운다. root로 돌아 배포 사용자가 고칠 수 없는 폴더에 둔다. [로그 보관 기간](#로그-보관-기간과-가리는-정보) |
+| [`deploy/withdrawals.py`](deploy/withdrawals.py), [`host/systemd/naneozim-withdrawals.service`](host/systemd/naneozim-withdrawals.service) | `/usr/local/lib/naneozim-logs/`와 `/etc/systemd/system/`. 로그 정리 타이머가 함께 부른다. 배포 사용자로 돈다. [탈퇴한 계정 번호 남기기](#탈퇴한-계정-번호-남기기) |
 
 - **다시 실행해도 된다.** 파일 내용·권한이 같고 패키지·서비스가 이미 켜져 있으면 아무것도 바꾸지 않고 '바뀐 것 없음'을 찍는다. 바꾼 것은 줄마다 '바꿈:'으로 찍는다.
 - **비공개 값은 `~/naneozim/.env`에서 읽는다.** OCI 네임스페이스·버킷 이름(`BACKUP_OCI_NAMESPACE`, `BACKUP_OCI_BUCKET`), SSH 포트와 허용 대역(`SSH_PORT`, `SSH_ALLOW_CIDR`), 운영 감시 호출 토큰(`MONITOR_DISPATCH_TOKEN`)이다. 배포 사용자 이름은 sudo를 부른 사용자에서 얻는다. 저장소 파일에는 이 값을 쓰지 않는다. 백업 서비스는 `EnvironmentFile=`로 같은 파일을 읽는다.
@@ -75,8 +78,26 @@ sudo infra/host/bootstrap.sh                 # 배포 사용자로 sudo. 다른 
 cd ~/naneozim
 docker compose logs tunnel | grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' | tail -1   # 새 주소
 # .env의 PUBLIC_ORIGIN을 새 주소로 바꾸고, 카카오 콘솔의 Redirect URI·사이트 도메인도 바꾼다
-docker compose up -d backend
+# 탈퇴한 계정 번호를 옮긴 뒤 다시 만든다('탈퇴한 계정 번호 남기기')
+docker compose stop backend && python3 /usr/local/lib/naneozim-logs/withdrawals.py && docker compose up -d backend
 ```
+
+### 카카오 어드민 키
+
+회원 탈퇴 때 카카오 [연결 해제 API](https://developers.kakao.com/docs/ko/kakaologin/rest-api)를 부르는 데만 쓴다. 비어 있어도 배포와 로그인은 그대로 되고 연결 해제만 실패한다. 회원 탈퇴를 공개하기 전에 넣는다.
+
+1. 카카오 앱 소유자(Owner)가 콘솔의 [앱] > [어드민 키]에서 이 서버용 키를 준비한다. [사용 가능 API]는 연결 해제로 좁히고, [호출 허용 IP 주소]에 이 서버가 밖으로 나가는 공인 IP를 등록한다([어드민 키 안내](https://developers.kakao.com/docs/ko/app-setting/app)).
+2. 서버에서 편집기로 `~/naneozim/.env`의 `KAKAO_ADMIN_KEY`에 넣는다. 명령줄에 값을 쓰면 셸 기록에 남는다. 채팅, 이슈, 저장소에도 적지 않는다.
+3. `KAKAO_ADMIN_KEY`를 받는 버전이 배포된 뒤, 다른 배포가 돌지 않을 때 backend를 다시 띄우고 들어갔는지만 본다. 값은 출력하지 않는다.
+
+```bash
+cd ~/naneozim
+# 탈퇴한 계정 번호를 옮긴 뒤 다시 만든다('탈퇴한 계정 번호 남기기')
+docker compose stop backend && python3 /usr/local/lib/naneozim-logs/withdrawals.py && docker compose up -d --wait backend
+docker compose exec -T backend sh -c 'test -n "$KAKAO_ADMIN_KEY" && echo set || echo empty'
+```
+
+키가 새면 콘솔에서 새 키로 바꾸고 2~3을 다시 한다. 실패하면 backend 로그에 '카카오 연결 해제 실패'와 상태·오류 코드만 남는다. 401 `-401`은 키, 403 `-3`은 [사용 가능 API] 설정을 확인한다.
 
 ### 터널이 주소를 못 받으면 (429)
 
@@ -95,10 +116,10 @@ docker compose logs tunnel | grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' | 
 
 `main`에서 CI를 통과한 서비스는 ARM64 이미지를 GHCR에 올린다. 서버에는 해당 실행이 만든 **이미지 digest**를 전달한다. 백엔드 배포만 Compose·Nginx 설정과 Swagger 문서를 반영한다. 두 배포는 같은 서버 잠금을 사용하므로 이미지 빌드는 병렬로 실행하고 서버 반영은 한 번에 하나씩 실행한다.
 
-서버의 배포 사용자에게 Docker Compose, `flock`, `curl`, `jq`가 필요하다. 전환 전에 기존 방식의 프론트·백엔드 배포가 모두 끝났는지 확인한다. 이후 frontend·backend·Nginx를 띄운 상태에서 `.env`의 `PUBLIC_ORIGIN`이 공개 HTTPS 주소인지 확인한다. 처음 시작할 때 공개 주소를 검사하고 현재 이미지와 설정을 복구 기준으로 보관한다. 이후 `docker-compose.override.yml`은 배포 스크립트가 관리한다.
+서버의 배포 사용자에게 Docker Compose, `flock`, `curl`, `jq`, `python3`가 필요하다. 전환 전에 기존 방식의 프론트·백엔드 배포가 모두 끝났는지 확인한다. 이후 frontend·backend·Nginx를 띄운 상태에서 `.env`의 `PUBLIC_ORIGIN`이 공개 HTTPS 주소인지 확인한다. 처음 시작할 때 공개 주소를 검사하고 현재 이미지와 설정을 복구 기준으로 보관한다. 이후 `docker-compose.override.yml`은 배포 스크립트가 관리한다.
 
 1. GitHub Actions가 운영 파일을 임시 경로에 전송한다. 서버에서 Compose를 파싱하고 백엔드 배포라면 Nginx 설정도 검사한다.
-2. 새 이미지를 받은 뒤 대상 컨테이너를 교체하고 Compose 헬스 체크를 기다린다. 공통 설정을 반영할 때는 백엔드·프론트·Nginx를 맞춘다. DB·터널 자체의 구성 변경은 별도 점검에서 적용한다.
+2. 새 이미지를 받은 뒤 백엔드 배포라면 backend를 멈추고 [탈퇴한 계정 번호](#탈퇴한-계정-번호-남기기)를 파일로 옮긴다. 옮기지 못하면 컨테이너를 바꾸지 않고 멈춘다. 이어서 대상 컨테이너를 교체하고 Compose 헬스 체크를 기다린다. 공통 설정을 반영할 때는 백엔드·프론트·Nginx를 맞춘다. DB·터널 자체의 구성 변경은 별도 점검에서 적용한다.
 3. 공개 HTTPS의 `/`와 `/api/actuator/health`를 확인한다. API 응답은 `UP`이어야 한다.
 4. 검사에 성공하면 이미지와 설정을 정상 릴리스로 기록한다. 실패하면 이전 정상 릴리스를 적용하고 공개 주소를 다시 검사한다. 복구에 성공해도 원래 배포는 실패로 표시한다.
 
@@ -130,10 +151,11 @@ docker compose logs tunnel | grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' | 
 4. 고칠 수 없으면 앱을 멈추고 덤프로 DB를 되돌린 뒤 직전 이미지로 띄운다. 덤프 뒤에 들어온 쓰기는 사라지므로 점검 시간 안에서만 한다.
 
    ```bash
-   docker compose stop backend
+   docker compose stop backend && python3 /usr/local/lib/naneozim-logs/withdrawals.py
    docker compose exec -T db dropdb -U naneozim --force naneozim
    docker compose exec -T db createdb -U naneozim naneozim
    docker compose exec -T db pg_restore --exit-on-error --no-owner --no-privileges -U naneozim -d naneozim < .deploy/schema/before-V<번호>.dump
+   # 여기서 '되살린 뒤 탈퇴한 계정 다시 지우기'의 3~4를 덤프를 받은 시각으로 한다. 덤프 뒤에 탈퇴한 사람이 되살아난다
    docker compose up -d --wait backend    # override가 가리키는 이미지가 직전 정상 릴리스인지 먼저 본다(아래 '수동')
    ```
 
@@ -143,7 +165,7 @@ docker compose logs tunnel | grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' | 
 
 - 기존 환경의 재배포는 Actions에서 `main`을 선택해 실행한다.
 - 새 서버는 Compose와 Nginx 파일을 복사하고 DB·앱·Nginx를 먼저 띄운다. 임시 터널을 쓰는 환경은 `docker compose --profile tunnel up -d`로 시작할 수 있다.
-- 자동 복구까지 실패하면 배포 로그에 나온 `.deploy/release.*` 스냅샷을 확인한다. 배포가 실행 중이지 않을 때 운영 파일을 해당 스냅샷의 Compose·override·Nginx·Swagger 파일로 맞춘다. `docker compose up -d --wait backend frontend` 후 Nginx 설정 검사와 재시작, 공개 HTTPS 검사를 한다. 이전 릴리스의 이미지가 로컬에 없으면 스냅샷에 기록된 digest를 GHCR에서 받는다.
+- 자동 복구까지 실패하면 배포 로그에 나온 `.deploy/release.*` 스냅샷을 확인한다. 배포가 실행 중이지 않을 때 운영 파일을 해당 스냅샷의 Compose·override·Nginx·Swagger 파일로 맞춘다. backend를 멈추고 [탈퇴한 계정 번호를 옮긴 뒤](#탈퇴한-계정-번호-남기기) `docker compose up -d --wait backend frontend`를 한다. 그 후 Nginx 설정 검사와 재시작, 공개 HTTPS 검사를 한다. 이전 릴리스의 이미지가 로컬에 없으면 스냅샷에 기록된 digest를 GHCR에서 받는다.
 
 배포가 정상일 때만 이 저장소 라벨이 붙은 dangling 이미지를 정리한다.
 
@@ -154,10 +176,10 @@ docker compose logs tunnel | grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' | 
 - **Try it out:** 같은 브라우저에서 `${PUBLIC_ORIGIN}`으로 카카오 로그인한 뒤 쓴다. 세션 쿠키가 붙고, 바꾸는 요청에는 `XSRF-TOKEN` 쿠키 값을 `X-XSRF-TOKEN` 헤더로 붙인다. 로그인하지 않으면 401 `UNAUTHENTICATED`
 - **실제 데이터를 바꾼다.** 베타 사용자의 방이 아니라 시험용 방에서 쓴다
 - 명세에 `x-not-implemented: true`가 붙은 operation은 `[아직 구현 안 됨]`으로 보이고, 부르면 404다
-- `backend-deploy`가 파일을 복사하고 nginx를 맞춘다(`up -d nginx`, `nginx -t`, `nginx -s reload`). 손으로 할 때:
+- `backend-deploy`가 파일을 복사하고 nginx를 맞춘다(`up -d --no-deps nginx`, `nginx -t`, `nginx -s reload`). 손으로 할 때:
 
 ```bash
-cd ~/naneozim && docker compose up -d nginx && docker compose exec nginx nginx -s reload
+cd ~/naneozim && docker compose up -d --no-deps nginx && docker compose exec nginx nginx -s reload
 ```
 
 ### 확인과 로그
@@ -192,7 +214,7 @@ docker compose ps                                              # backend가 heal
 docker compose logs --tail 20 db backend                       # 최근 로그가 그대로 보이는지
 ```
 
-다시 만든 컨테이너는 예전 로그 파일을 함께 지운다. 장애를 조사하는 중이면 먼저 `docker compose logs --no-color <서비스> > 파일`로 받아 둔다.
+다시 만든 컨테이너는 예전 로그 파일을 함께 지운다. 장애를 조사하는 중이면 먼저 `docker compose logs --no-color <서비스> > 파일`로 받아 둔다. backend는 [탈퇴한 계정 번호](#탈퇴한-계정-번호-남기기)도 옮긴다.
 
 ### 로그 보관 기간과 가리는 정보
 
@@ -211,6 +233,30 @@ systemctl list-timers naneozim-log-prune.timer
 sudo systemctl start naneozim-log-prune.service && journalctl -u naneozim-log-prune.service -n 5 --no-pager
 docker compose logs --tail 20 nginx                            # 초대 주소가 ***로 보이는지
 ```
+
+### 탈퇴한 계정 번호 남기기
+
+백업을 되살리면 그 뒤에 탈퇴한 계정을 [다시 지워야](#되살린-뒤-탈퇴한-계정-다시-지우기) 하는데, backend 컨테이너를 다시 만들면 번호가 적힌 예전 로그가 지워진다. 그래서 [`deploy/withdrawals.py`](deploy/withdrawals.py)가 탈퇴한 시각과 내부 계정 번호만 `~/naneozim/.deploy/withdrawals.txt`로 옮긴다. 파일은 배포 사용자만 읽는다(600).
+
+- **언제:** backend를 바꾸는 배포·되돌리기·끊긴 배포의 복구에서 컨테이너를 멈춘 뒤와, 매일 04:40(KST) 로그를 정리할 때다. 매일 옮기는 이유는 배포가 뜸하면 용량 상한(10MB × 3개)에 오래된 줄이 먼저 밀려날 수 있어서다.
+- **보관:** 로그와 같이 29일이 지난 줄을 지워 30일을 넘기지 않는다. 같은 줄은 여러 번 옮겨도 한 번만 남는다.
+- **배포가 이 때문에 멈추면:** 배포 로그에 'Unable to keep withdrawal records'가 나온다. 바꾸기 전의 컨테이너가 그대로 돈다. 아래 명령으로 이유(Docker 오류, 디스크 부족, 읽지 못한 줄)를 보고 고친 뒤 다시 배포한다. 파일을 지우고 넘어가지 않는다.
+
+**직접 다시 만들 때:** `.env`를 바꾼 뒤의 `up`, `--force-recreate`, `down`, `rm`도 예전 로그를 지운다. backend를 멈추고 옮긴 다음에 한다. 옮기지 못했으면 `docker compose start backend`로 다시 켜고 이유부터 고친다. 다른 서비스만 띄울 때는 `--no-deps`를 붙인다. 붙이지 않으면 Compose가 backend까지 다시 만들 수 있다.
+
+```bash
+cd ~/naneozim
+docker compose stop backend && python3 /usr/local/lib/naneozim-logs/withdrawals.py && docker compose up -d --wait backend
+```
+
+배포 사용자로 실행한다(sudo 없이). 이 명령과 매일 옮기기는 서버에서 `git pull` 뒤 `sudo infra/host/bootstrap.sh`를 한 번 실행해야 생긴다. 배포는 스크립트를 함께 보내므로 그 전에도 옮긴다.
+
+```bash
+sudo systemctl start naneozim-log-prune.service && journalctl -u naneozim-withdrawals.service -n 5 --no-pager
+ls -l ~/naneozim/.deploy/withdrawals.txt                       # -rw------- 배포 사용자
+```
+
+검증 서버는 합성 계정만 쓰고 백업하지 않아 옮기지 않는다.
 
 AI 지표(모델 호출 건수·지연·토큰, 이름 매칭 상태, 처음 짐 고르기의 추천 출처)는 서버 안에서만 본다. backend의 8081은 Docker가 밖에 열지 않고 Nginx도 넘기지 않는다. 미터 이름은 [ai-packing.md 6장](../docs/plan/ai-packing.md#6-비용과-검증).
 
@@ -310,6 +356,36 @@ sudo journalctl -u naneozim-postgres-backup.service -n 20 --no-pager
 
 2026-12-19에 `naneozim-20261218T171544Z.dump`를 버킷에서 내려받아 SHA-256 일치를 확인했다. 네트워크를 차단한 임시 PostgreSQL 17에 복원해 여행방과 지출 테이블을 조회했고, 임시 환경과 읽기 정책을 제거했다. [백업 작업 #67](https://github.com/haram8009/naneozim/issues/67)
 
+### 되살린 뒤 탈퇴한 계정 다시 지우기
+
+백업에는 그 뒤에 탈퇴한 사람의 기록이 남아 있다. 운영 DB를 백업으로 되살렸으면 **서비스를 다시 열기 전에** 같은 계정을 다시 지운다([탈퇴 정책](../docs/plan/withdrawal.md#1-무엇을-언제-지우나)). 되살린 DB는 계정 번호를 백업 때부터 다시 매긴다. 서비스를 연 뒤에 돌리면 같은 번호를 받은 새 사용자를 지울 수 있다. 그래서 SQL이 끝에 다음 계정 번호를 지금 시각(초)으로 건너뛴다. 예전에 쓴 번호를 다시 주지 않아, 파일에 남은 옛 줄이 나중 복원에서 새 사용자를 지우지 않는다. **다시 지울 번호가 없어도 `{}`로 돌린다.**
+
+[`reapply-withdrawals.sql`](reapply-withdrawals.sql)이 회원 탈퇴 API와 같은 처리를 한 트랜잭션에서 한다. 카카오 연결은 탈퇴할 때 이미 끊었으므로 부르지 않는다. 서버의 `~/naneozim`에 이 파일을 복사해 두고 돌린다.
+
+```bash
+cd ~/naneozim && umask 077
+# 1. backend를 멈추고, 지금 로그에 남은 번호까지 파일로 옮긴다. 파일의 앞 기록과 합치고 같은 줄은 뺀다
+docker compose stop backend && python3 /usr/local/lib/naneozim-logs/withdrawals.py
+# 2. 백업을 빈 DB에 되살린다(위 '복원 리허설'의 pg_restore)
+# 3. 백업을 만든 시각(객체 이름의 UTC 시각) 뒤의 번호를 탈퇴한 순서대로 넘긴다
+since=2026-12-22T03:15
+ids="{$(awk -v since="$since" '$1 >= since { print $2 }' .deploy/withdrawals.txt | paste -sd, -)}"; echo "$ids"
+docker compose exec -T db psql -U naneozim -d naneozim -v ON_ERROR_STOP=1 -v user_ids="$ids" < reapply-withdrawals.sql
+# 4. 0인지 본 뒤 서비스를 연다
+echo "select count(*) from app_user where id = any(:'user_ids'::bigint[]);" \
+  | docker compose exec -T db psql -U naneozim -d naneozim -v user_ids="$ids"
+docker compose up -d --wait backend
+```
+
+- 마지막 `DELETE n`이 다시 지운 계정 수다. 백업 뒤에 가입해 백업에 없는 계정은 세지 않는다. 두 번 돌려도 결과는 같다.
+- 방장이 탈퇴한 방의 새 방장은 다시 무작위로 정해서 처음과 다를 수 있다. 닫힌 방의 30일은 다시 지운 때부터 센다.
+- `withdrawals.txt`는 지우지 않는다. 다른 백업을 또 되살릴 때 쓰고, 30일이 지난 줄은 저절로 지워진다.
+- **한계:** 서버 디스크를 통째로 잃으면 이 파일과 로그도 없어, 백업 뒤에 탈퇴한 번호를 찾을 수 없다.
+
+2026-12-22에 로컬에서 합성 데이터로 돌려 보았다. 백업을 뜬 뒤 두 명이 탈퇴한 DB를 이 Compose의 `db`(다른 프로젝트 이름)에 되살리고 위 명령을 실행했다. 탈퇴한 두 명의 계정은 0건이고, 방장, 닫힌 방, 지출 금액은 원래 DB와 같았다. backend 로그는 앱이 남긴 줄을 다른 컨테이너로 흘려 대신했고, 운영 서버에서는 하지 않았다.
+
+2026-12-23에 로컬에서 실제 backend 이미지와 이 Compose(다른 프로젝트 이름), 합성 데이터로 다시 돌려 보았다(#483). 백업 → 100번 탈퇴 → `release.sh` 배포 → 150번 탈퇴 → 복원 순서에서, 새 컨테이너의 로그에는 100번이 없었지만 파일에서 `{100,150}`을 얻어 두 계정을 다시 지웠고 200번은 남았다. 탈퇴는 계정 행을 지우고 같은 모양의 줄을 backend 로그에 흘려 대신했다. 이미지 받기, `flock`, 공개 HTTPS는 대역을 썼고, 운영 서버에서는 하지 않았다.
+
 ### Terraform으로 관리하는 OCI 리소스
 
 OCI 버킷, 객체 만료 정책, Dynamic Group, IAM 정책은 도쿄 리전의 OCI Resource Manager 스택 `naneozim-postgres-backup-tf`가 관리한다. [import](https://docs.hashicorp.com/terraform/language/import)로 기존 리소스 네 개를 상태에 등록했다. 인수 계획과 적용 결과 모두 리소스 생성·수정·삭제가 0건이었고, 후속 계획에서 차이가 없음을 확인했다. 인수 직후 새 운영 덤프를 업로드하고 버킷에서 내려받아 검증했다.
@@ -336,13 +412,14 @@ cp backend/openapi.yaml "$stage/docs/"
 
 검증 전용 카카오 앱과 HTTPS 호스트를 준비한다. 검증 호스트만 별도 Caddy 사이트로 `reverse_proxy 127.0.0.1:8001`에 연결한다. 호스트 설정을 다시 설치하면 Caddyfile이 교체되므로 사이트 유지 여부를 확인한다. 카카오 콘솔에는 검증 호스트의 `/api/auth/kakao/callback`만 등록한다. 실제 DNS·인증서·콘솔 변경은 담당자와 조율한다.
 
-`$stage/.env.staging`에는 아래 이름만 한 줄에 하나씩 따옴표 없이 쓴다. 비밀번호는 별도로 생성한 긴 난수(예: 32바이트 hex)를 쓴다. 같은 커밋으로 빌드한 arm64 이미지에 각각 `staging-<40자리 소문자 SHA>` 태그를 붙여 레지스트리에 준비한다. 아래 예시 값은 모두 교체한다.
+`$stage/.env.staging`에는 아래 이름만 한 줄에 하나씩 따옴표 없이 쓴다. 비밀번호는 별도로 생성한 긴 난수(예: 32바이트 hex)를 쓴다. 같은 커밋으로 빌드한 arm64 이미지에 각각 `staging-<40자리 소문자 SHA>` 태그를 붙여 레지스트리에 준비한다. 아래 예시 값은 모두 교체한다. `KAKAO_ADMIN_KEY`는 비워도 되고, 넣으면 검증 전용 카카오 앱의 키여야 한다(운영과 같으면 검사가 거부한다).
 
 ```dotenv
 PUBLIC_ORIGIN=https://stage.example.test
 DB_PASSWORD=
 KAKAO_CLIENT_ID=
 KAKAO_CLIENT_SECRET=
+KAKAO_ADMIN_KEY=
 BACKEND_IMAGE=ghcr.io/haram8009/naneozim-backend:staging-0123456789abcdef0123456789abcdef01234567
 FRONTEND_IMAGE=ghcr.io/haram8009/naneozim-frontend:staging-0123456789abcdef0123456789abcdef01234567
 ```

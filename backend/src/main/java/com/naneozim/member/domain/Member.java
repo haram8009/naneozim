@@ -28,8 +28,9 @@ public class Member {
   @Column(name = "trip_id", nullable = false)
   private long tripId;
 
-  @Column(name = "user_id", nullable = false)
-  private long userId;
+  /** 탈퇴한 멤버만 null. 탈퇴한 때(withdrawn_at)는 SQL로만 다룬다({@link MemberNames}). */
+  @Column(name = "user_id")
+  private Long userId;
 
   @Column(nullable = false, length = 10)
   private String name;
@@ -87,8 +88,9 @@ public class Member {
     return tripId;
   }
 
-  public long getUserId() {
-    return userId;
+  /** 이 사용자의 멤버 행인지. 탈퇴한 멤버는 누구의 것도 아니다. */
+  public boolean belongsTo(long userId) {
+    return this.userId != null && this.userId == userId;
   }
 
   public String getName() {
