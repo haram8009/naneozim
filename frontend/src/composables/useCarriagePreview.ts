@@ -111,8 +111,6 @@ export function useCarriagePreview(
  * 이름 확인(N03, log 12/22): 사전에 없는 이름이고 항공편이 있으면 `nameCheck`가 'unmatched'다.
  * 후보를 고르면(`choose`) 이름을 바꾸지 않는 한 고른 품목 이름으로 미리 보고 'chosen'이 된다.
  * 고른 품목은 `catalogItemId`로 저장 요청에 보낸다. 이름을 그 품목의 표준명으로 바꿔도 남고, 다른 이름으로 고치면 잊는다(log 12/22 N05).
- * `catalogOff`는 서버가 이름 확인 찾기를 꺼 두었는지(OFF)다. 이름 확인 표시는 이름을 고치면 다시 그려지므로
- * 여행방 단위로 여기에 기억하고, 다른 방으로 가면 잊는다(openapi `CatalogSuggestionStatus` 'OFF … 버튼을 숨긴다').
  */
 export function useItemFormCarriage(
   tripId: Ref<string>,
@@ -132,8 +130,6 @@ export function useItemFormCarriage(
   const chosen = ref<(CatalogCandidate & { unitWeightG?: number }) | null>(null)
   /** 이름 확인에서 고른 품목. 이름을 표준명으로 바꿔도 남아 저장 요청에 보낸다(log 12/22 N05). */
   const picked = ref<CatalogCandidate | null>(null)
-  const catalogOff = ref(false)
-  watch(tripId, () => (catalogOff.value = false))
   const { preview, fresh } = useCarriagePreview(tripId, () => ({
     name: chosen.value?.name ?? form.value.name,
     quantity: form.value.quantity,
@@ -332,6 +328,5 @@ export function useItemFormCarriage(
     choose,
     restore,
     catalogItemId,
-    catalogOff,
   }
 }

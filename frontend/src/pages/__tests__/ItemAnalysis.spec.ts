@@ -358,7 +358,7 @@ describe('짐 추가 · 이름 자동 분석', () => {
     expect(nameField(w).element.value).toBe('샤오미 배터리 20000mAh')
   })
 
-  it('EX-3-03 실패하면 칸에 표시하고 다시 시도하거나 미확인으로 저장할 수 있다', async () => {
+  it('NT106 EX-3-03 실패하면 칸에 표시하고 다시 시도하거나 미확인으로 저장할 수 있다', async () => {
     const names = always({ ...NOTHING, status: 'FAILED' })
     const bodies = capturePost()
     const w = await open()

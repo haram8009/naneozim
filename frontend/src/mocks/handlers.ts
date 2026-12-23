@@ -406,26 +406,6 @@ export const mockInvitePreview = {
 } satisfies components['schemas']['InvitePreviewResponse']
 
 /**
- * 이름 매칭(N03). '배터리'가 들어간 이름은 사전 품목 '보조배터리' 하나를, 그 밖에는 후보 없음(NONE)을 준다.
- * keepsDetail은 서버처럼 이름에 숫자가 있으면 true다. 고른 '보조배터리'는 미리보기에서 위탁 금지다.
- */
-export function mockCatalogSuggestion(name: string) {
-  const keepsDetail = /\d/.test(name)
-  if (name.includes('배터리')) {
-    return {
-      status: 'READY',
-      candidates: [{ catalogItemId: 2301, name: '보조배터리' }],
-      keepsDetail,
-    } satisfies components['schemas']['CatalogSuggestionResponse']
-  }
-  return {
-    status: 'NONE',
-    candidates: [],
-    keepsDetail,
-  } satisfies components['schemas']['CatalogSuggestionResponse']
-}
-
-/**
  * 저장 전 반입 판정. 보조배터리는 SP3 규칙(위탁 금지, 기내·몸 조건부), 기본 목록에 있을 법한 이름은 검사 불필요,
  * 그 밖의 이름은 규칙에 없는 짐(확인 필요, 예상 무게 없음)으로 돌려준다.
  */
@@ -669,10 +649,6 @@ export const handlers = [
         { status: 201 },
       )
     },
-  ),
-  http.post<{ tripId: string }, components['schemas']['CatalogSuggestionRequest']>(
-    '*/api/trips/:tripId/catalog-suggestions',
-    async ({ request }) => HttpResponse.json(mockCatalogSuggestion((await request.json()).name)),
   ),
   http.post<{ tripId: string }, components['schemas']['ItemAnalysesRequest']>(
     '*/api/trips/:tripId/item-analyses',
