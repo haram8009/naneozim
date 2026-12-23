@@ -1,4 +1,5 @@
 import { ref } from 'vue'
+import { todayInSeoul } from './calendar'
 
 const events = [
   'suggestion_requested',
@@ -37,6 +38,7 @@ let project = ''
 let actor = ''
 let controller = new AbortController()
 const sent = new Set<string>()
+const distributed = new Set<string>()
 export const betaAvailable = ref(false)
 export const betaConsent = ref(false)
 
@@ -50,6 +52,7 @@ export function setBetaConsent(allow: boolean) {
   controller.abort()
   controller = new AbortController()
   sent.clear()
+  distributed.clear()
   actor = allow && project ? crypto.randomUUID() : ''
   betaConsent.value = !!actor
   try {
@@ -89,6 +92,35 @@ export async function initBeta() {
 // SDK 자동 수집·녹화·재시도 없이 명시한 사건만 보낸다. 중복 검사 키는 메모리에만 둔다.
 export function trackBeta({ name }: BetaEvent, once?: string) {
   send(name, once)
+}
+
+// 요청 중 철회했다가 다시 동의해도 이전 요청은 기록하지 않는다.
+export function distributionSession() {
+  const { signal } = controller
+  return () => !!actor && !signal.aborted
+}
+
+export function recordApplication(tripId: string, previewId: string, appliedItemIds: number[]) {
+  if (!actor || !appliedItemIds.length) return
+  trackBeta({ name: 'distribution_applied' }, previewId)
+  for (const id of appliedItemIds) distributed.add(tripId + ':' + id)
+}
+
+export function onReassignment(
+  trip: { id: string; startDate: string } | undefined,
+  item: { id: number; version: number; assigneeMemberId: number | null },
+  next: number | null | undefined,
+) {
+  const key = trip?.id + ':' + item.id
+  if (!trip || !distributed.has(key) || next === undefined || next === item.assigneeMemberId) return
+  const current = distributionSession()
+  const { version, assigneeMemberId } = item
+  return () => {
+    if (!current()) return
+    if (next === null) distributed.delete(key)
+    else if (assigneeMemberId !== null && trip.startDate > todayInSeoul())
+      trackBeta({ name: 'reassigned' }, key + ':' + version)
+  }
 }
 
 // 동의 뒤에 연 작성 화면만 시간을 잰다. 작성 중 철회하면 시간은 버린다.

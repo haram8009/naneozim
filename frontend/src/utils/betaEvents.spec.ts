@@ -3,10 +3,35 @@ import {
   betaConsent,
   configureBeta,
   initBeta,
+  recordApplication,
+  onReassignment,
   setBetaConsent,
   trackBeta,
   trackPacking,
 } from './betaEvents'
+
+it('같은 적용과 재배정은 한 번만 세고 다른 짐·여행·출발 이후·철회 전 이력은 제외한다', () => {
+  const send = vi.fn<typeof fetch>().mockResolvedValue(new Response())
+  vi.stubGlobal('fetch', send)
+  configureBeta('phc_fixture')
+  setBetaConsent(true)
+  const trip = { id: 'trip', startDate: '2099-01-01' }
+  const item = { id: 1, version: 3, assigneeMemberId: 1 }
+  recordApplication(trip.id, 'preview', [1])
+  recordApplication(trip.id, 'preview', [1])
+  onReassignment({ ...trip, id: 'other' }, item, 2)?.()
+  onReassignment({ ...trip, startDate: '2000-01-01' }, item, 2)?.()
+  onReassignment(trip, { ...item, id: 2 }, 2)?.()
+  onReassignment(trip, item, 1)?.()
+  expect(send).toHaveBeenCalledTimes(1)
+  onReassignment(trip, item, 2)?.()
+  onReassignment(trip, item, 2)?.()
+  expect(send).toHaveBeenCalledTimes(2)
+  setBetaConsent(false)
+  setBetaConsent(true)
+  onReassignment(trip, item, 2)?.()
+  expect(send).toHaveBeenCalledTimes(2)
+})
 
 afterEach(() => {
   setBetaConsent(false)
