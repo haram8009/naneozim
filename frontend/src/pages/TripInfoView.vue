@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, useTemplateRef } from 'vue'
+import { computed, ref, useTemplateRef, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import calendarIcon from '@/assets/icons/calendar.svg'
 import editIcon from '@/assets/icons/edit.svg'
@@ -23,6 +23,11 @@ const route = useRoute()
 const tripId = computed(() => String(route.params.tripId))
 const covered = ref(false)
 const departing = ref(false)
+// 나가는 동안 다른 방의 방 정보로 옮기면 이 화면을 그대로 쓴다. 앞 방의 막힘과 새로고침 멈춤을 푼다.
+watch(tripId, () => {
+  covered.value = false
+  departing.value = false
+})
 const { home, reload } = useTripHome(tripId, { poll: true, paused: () => departing.value })
 const edit = computed(() => ({ name: 'trip-edit', params: { tripId: tripId.value } }))
 useReturnFocus(useTemplateRef<{ $el: HTMLElement }>('pencil'), edit.value)

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { ApiError, api, call } from '@/api/client'
 import type { components } from '@/api/schema'
 import crownIcon from '@/assets/icons/crown.svg'
@@ -38,6 +38,7 @@ const covered = defineModel<boolean>('covered', { default: false })
 /** 나가기를 보낸 뒤로는 다시 불러오지 않는다. 나간 방의 조회는 404라 나간 토스트를 덮는다. */
 const departing = defineModel<boolean>('departing', { default: false })
 
+const route = useRoute()
 const router = useRouter()
 const toast = useToastStore()
 const handleError = useTripErrorHandler()
@@ -207,9 +208,11 @@ async function closeLeave() {
 /**
  * 방을 나가고 토스트를 띄운 뒤 내 여행으로 간다(#430).
  * 고른 다음 방장이 먼저 나갔으면(400) 서버 문구를 띄우고 다시 불러와 새로 고르게 한다.
+ * 응답 전에 이 방의 화면을 떠났으면 결과만 알리고 지금 화면을 옮기거나 다시 부르지 않는다(#784).
  */
 async function leave(nextHostMemberId: number | null) {
   const current = home
+  const isStill = () => route.params.tripId === current.trip.id
   const last = current.members.length === 1
   sending.value = true
   departing.value = true
@@ -223,6 +226,8 @@ async function leave(nextHostMemberId: number | null) {
   } catch (error) {
     sending.value = false
     departing.value = false
+    if (!isStill() && error instanceof ApiError && error.code !== 'UNAUTHENTICATED')
+      return toast.show(error.message)
     void closeLeave()
     if (error instanceof ApiError && error.code === 'INVALID_INPUT') {
       toast.show(error.message)
@@ -233,7 +238,7 @@ async function leave(nextHostMemberId: number | null) {
   // 성공하면 내 여행으로 옮길 때까지 버튼을 꺼 둔다. 두 번째 나가기는 404라 엉뚱한 토스트가 뜬다.
   const destination = current.trip.tripName ?? current.trip.destination
   toast.show(last ? `${destination} 여행방을 닫았어요.` : `${destination} 여행방에서 나왔어요.`)
-  await router.replace({ name: 'trips' })
+  if (isStill()) await router.replace({ name: 'trips' })
 }
 </script>
 
