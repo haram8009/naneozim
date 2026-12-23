@@ -214,12 +214,34 @@ const dialog = () => wrapper!.get('[role="dialog"]').text()
 it('적용 중 화면을 떠나도 성공 응답은 한 번 센다', async () => {
   const events = collectEvents()
   const pending = deferred()
+  const planId = crypto.randomUUID()
+  let requested: string | undefined
   server.use(
-    http.post(path, async ({ request }) => {
-      const { previewId } = (await request.json()) as { previewId: string }
-      await pending.promise
-      return HttpResponse.json({ previewId, appliedItemIds: [1] })
-    }),
+    http.post('*/api/trips/:tripId/distribution/preview', () =>
+      HttpResponse.json<components['schemas']['DistributionPreview']>({
+        status: 'OPTIMAL',
+        previewId: planId,
+        expiresAt: new Date(Date.now() + 900000).toISOString(),
+        assignments: [{ itemId: 1, memberId: 1, location: null }],
+        totals: [],
+        overG: null,
+        blockers: [],
+        excluded: [],
+        myWarnings: [],
+      }),
+    ),
+    http.post<{ tripId: string }, components['schemas']['ApplyDistributionRequest']>(
+      path,
+      async ({ request }) => {
+        const { previewId } = await request.json()
+        requested = previewId
+        await pending.promise
+        return HttpResponse.json<components['schemas']['ApplyDistributionResponse']>({
+          previewId,
+          appliedItemIds: [1],
+        })
+      },
+    ),
   )
   await distribute()
   await click('이대로 나누기')
@@ -227,6 +249,7 @@ it('적용 중 화면을 떠나도 성공 응답은 한 번 센다', async () =>
   wrapper = undefined
   pending.resolve()
   await vi.waitFor(() => expect(events.slice(2)).toEqual(['distribution_applied']))
+  expect(requested).toBe(planId)
 })
 
 it('동의가 늦게 복원되면 현재 실행 가능한 상태만 기록한다', async () => {
