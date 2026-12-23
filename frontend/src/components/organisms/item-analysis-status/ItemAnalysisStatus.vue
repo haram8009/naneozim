@@ -7,6 +7,7 @@ import AnalysisLimitSheet from '@/components/organisms/analysis-limit-sheet/Anal
 import AnalysisNoticeSheet from '@/components/organisms/analysis-notice-sheet/AnalysisNoticeSheet.vue'
 import CatalogCandidateSheet from '@/components/organisms/catalog-candidate-sheet/CatalogCandidateSheet.vue'
 import NameCheckNotice from '@/components/organisms/name-check-notice/NameCheckNotice.vue'
+import { trackBeta } from '@/utils/betaEvents'
 import type { AnalysisPhase, ItemAnalysis } from '@/composables/useItemAnalysis'
 
 type CatalogCandidate = components['schemas']['CatalogCandidate']
@@ -134,6 +135,7 @@ function run() {
   emit('run')
 }
 function search() {
+  trackBeta({ name: 'match_requested' })
   kept.value = false
   missed.value = false
   if (props.result?.candidates.length) show('candidates', true)
