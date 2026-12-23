@@ -120,15 +120,15 @@ class ItemUpdateApiTest {
   void 필수_짐_내_값() throws Exception {
     long id = create(kakaoMinji, "{\"category\":\"REQUIRED\",\"name\":\"여권\"}");
 
-    update(kakaoHaram, id, "{\"version\":0,\"quantity\":2,\"weightG\":30,\"location\":\"ON_BODY\"}")
+    update(kakaoHaram, id, "{\"version\":0,\"quantity\":2,\"weightG\":30,\"location\":\"CABIN\"}")
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.quantity").value(2))
         .andExpect(jsonPath("$.weightG").value(30))
         .andExpect(jsonPath("$.weightEstimated").value(false))
-        .andExpect(jsonPath("$.location").value("ON_BODY"))
+        .andExpect(jsonPath("$.location").value("CABIN"))
         .andExpect(jsonPath("$.version").value(0));
 
-    assertThat(states(id)).containsExactly(haram + " 2 30 f ON_BODY", minji + " 1 50 t CHECKED");
+    assertThat(states(id)).containsExactly(haram + " 2 30 f CABIN", minji + " 1 50 t ON_BODY");
   }
 
   @Test
@@ -178,7 +178,7 @@ class ItemUpdateApiTest {
         .andExpect(jsonPath("$.weightG").value(20))
         .andExpect(jsonPath("$.version").value(1));
 
-    assertThat(states(id)).containsExactly(haram + " 1 45 f CHECKED", minji + " 1 20 t CHECKED");
+    assertThat(states(id)).containsExactly(haram + " 1 45 f ON_BODY", minji + " 1 20 t ON_BODY");
   }
 
   @Test
@@ -222,7 +222,7 @@ class ItemUpdateApiTest {
             kakaoHaram,
             id,
             """
-        {"version":0,"category":"REQUIRED","quantity":2,"weightG":45,"location":"ON_BODY"}
+        {"version":0,"category":"REQUIRED","quantity":2,"weightG":45,"location":"CABIN"}
         """)
         .andExpect(status().isOk());
     jdbc.update(
@@ -235,7 +235,7 @@ class ItemUpdateApiTest {
         "{\"version\":0,\"category\":\"PERSONAL\",\"name\":\"신분증\"}",
         "짐을 추가한 뒤에는 분류를 바꿀 수 없어요.");
 
-    assertThat(states(id)).containsExactly(haram + " 2 45 f ON_BODY", minji + " 1 55 f CHECKED");
+    assertThat(states(id)).containsExactly(haram + " 2 45 f CABIN", minji + " 1 55 f ON_BODY");
     assertThat(
             jdbc.queryForList(
                 "select checked from required_item_state where item_id = ? order by member_id",
