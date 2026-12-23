@@ -18,9 +18,9 @@ public class PackingScenarios {
     return args -> {
       var f = new TripFixtures(db);
       var today = LocalDate.now(ZoneId.of("Asia/Seoul"));
-      for (int code : new int[] {44701, 45301, 45901}) {
+      for (int code : new int[] {44701, 45301, 45901, 43801}) {
         long user = f.user(code);
-        for (int i = 1; i <= (code == 45901 ? 1 : 4); i++) {
+        for (int i = 1; i <= (code == 45901 || code == 43801 ? 1 : 4); i++) {
           long trip = f.trip();
           db.update(
               "insert into invite(trip_id,token,created_at) values(?,?,now())",
