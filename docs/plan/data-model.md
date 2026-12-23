@@ -135,6 +135,8 @@ erDiagram
 | quantity | integer ≥ 1 | ● | NULL | ● |
 | weight_g | integer ≥ 0 | NULL 허용(무게 미입력) | NULL | NULL 허용 |
 | weight_estimated | boolean | ● | NULL | ● |
+| weight_source | varchar(20) | `USER` / `CATALOG` / `AI`. NULL = 무게가 없거나 S25 전에 저장해 모름 | NULL | 공용과 같다 |
+| conditions | jsonb | 추가 조건(S25). NULL = 아는 것 없음 | NULL | 공용과 같다 |
 | location | varchar | `CABIN` / `CHECKED`, NULL = 위험 품목의 위치 미선택 | NULL | `CABIN` / `CHECKED` / `ON_BODY`, NULL = 위험 품목의 위치 미선택 |
 | visible | boolean | NULL(항상 공개) | NULL | NOT NULL, 기본 false |
 | needs_purchase | boolean | NOT NULL | NULL | NULL |
@@ -160,6 +162,8 @@ erDiagram
 | quantity | integer | NOT NULL, ≥ 1 |
 | weight_g | integer | NULL 허용 |
 | weight_estimated | boolean | NOT NULL |
+| weight_source | varchar(20) | `USER` / `CATALOG` / `AI`. NULL = 무게가 없거나 모름 |
+| conditions | jsonb | 이 멤버의 추가 조건. NULL = 아는 것 없음 |
 | location | varchar | `CABIN` / `CHECKED` / `ON_BODY`. NULL = 위험 품목의 위치 미선택 |
 | checked | boolean | NOT NULL, 기본 false |
 | updated_at | timestamptz | NOT NULL |
@@ -167,6 +171,19 @@ erDiagram
 - **행이 생기는 때는 두 가지뿐이다.** 필수 짐이 추가되면 나가지 않은 모든 멤버에게 그 짐의 행이 생긴다. 멤버가 처음 참여하면 그 멤버에게 모든 필수 짐의 행이 생긴다. 둘 다 `INSERT … ON CONFLICT DO NOTHING`이라 이미 있는 행과 체크는 덮어쓰지 않는다. 다시 참여한 멤버의 행은 그대로 남고, 나가 있던 동안 추가된 필수 짐의 행만 새로 생긴다.
 - 새 행의 기본값은 수량 1, 품목의 예상 무게, 위치는 위탁(위탁 허용량이 0이면 기내), 체크 안 함이다. 위험 품목이면 위치를 비워 둔다(직접 골라야 확정).
 - 같은 품목의 개인 짐이 있어도 합치지 않는다.
+
+### `item_create_request` (S25)
+
+짐 추가의 재전송을 막는 기록이다. 짐과 같은 트랜잭션에서 남겨 실패한 요청의 키는 남지 않는다.
+
+| 컬럼 | 타입 | 제약 |
+|---|---|---|
+| member_id | bigint | PK. FK가 없다. 방을 정리하면 매일 정리가 주인 없는 기록을 지운다 |
+| user_id | bigint | NOT NULL, FK `app_user`. 계정을 지우면 함께 지운다. 멤버 행은 탈퇴해도 남아 계정에 딸리게 했다 |
+| idempotency_key | uuid | PK |
+| request_hash | char(64) | NOT NULL. 본문의 SHA-256. 짐 이름은 남기지 않는다 |
+| item_id | bigint | 만든 짐. FK가 없다. 짐을 지운 뒤 다시 온 요청이 짐을 또 만들지 않게 번호를 남긴다 |
+| created_at | timestamptz | NOT NULL |
 
 ### `favorite_item` (S28)
 
@@ -190,7 +207,7 @@ erDiagram
 
 이름 키는 NFC로 맞추고 Java의 `[\s\p{Z}]`에 해당하는 문자만 지운 뒤 소문자로 바꾼다. SQL에서는 `favorite_key`가 같은 규칙을 적용한다. V26은 이름이 남아 있는 행의 키를 다시 만든다. 원본 짐이 삭제되거나 버전이 바뀐 노출 이력은 옛 키에서 공백을 정리하므로 이미 지워진 U+0085를 복원할 수 없다.
 
-표는 V22_2(S27)가 만들고 V24가 `version`과 시각을 더했다. 반복 추천의 저장(S27)과 직접 저장(S28)이 같은 표와 키를 쓴다. 추천 제외는 같은 키를 쓰는 `recommendation_exclusion`(`id`, `user_id`, `identity_key`, `name`)에 있다. 저장 목록에서 지우면 같은 키로 넣고, 직접 다시 저장하거나, 다른 저장한 짐을 고쳐 같은 짐이 되거나, 해제하면 지운다. 조건 입력 값(S25)은 아직 없고, NULL을 허용하는 새 컬럼으로 더할 수 있다.
+표는 V22_2(S27)가 만들고 V24가 `version`과 시각을 더했다. 반복 추천의 저장(S27)과 직접 저장(S28)이 같은 표와 키를 쓴다. 추천 제외는 같은 키를 쓰는 `recommendation_exclusion`(`id`, `user_id`, `identity_key`, `name`)에 있다. 저장 목록에서 지우면 같은 키로 넣고, 직접 다시 저장하거나, 다른 저장한 짐을 고쳐 같은 짐이 되거나, 해제하면 지운다. 추가 조건(`conditions`)과 `weight_source`는 아직 이 표에 없고, NULL을 허용하는 새 컬럼으로 더할 수 있다.
 
 ### 짐 분류
 - `item.category`는 추가할 때 정한다. 수정 요청에서 분류가 다르면 거부하며 `item`과 멤버별 `required_item_state`를 그대로 둔다.
@@ -252,7 +269,8 @@ SQL로 직접 고친다. 처음 데이터는 Flyway로 넣는다.
 | `catalog_item` | id, name, default_weight_g, restricted | 품목. `restricted`는 위험 품목(위치를 직접 골라야 확정)이고 규칙이 있는지와 따로 정한다. 위탁을 금지하는 규칙을 넣는 품목은 true로 둔다. 노선별 검토 상태는 `carriage_review`에서 조회한다 |
 | `catalog_alias` | alias(UNIQUE, 정규화한 이름), catalog_item_id | 짐 이름을 품목과 맞출 때 쓴다. 정규화는 NFC, 공백을 모두 지움, 영문 소문자. 품목 이름도 별칭으로 넣는다 |
 | `carriage_rule` | id, catalog_item_id, route(NULL = 둘 다), location, verdict(`ALLOWED` / `FORBIDDEN` / `LIMITED`), max_quantity, volume_dependent, note, source_url, effective_date, scope, manual_check_required | 적용 범위는 일반 `GENERAL`·특정 항공사 `CARRIER_ONLY`·미상 `UNKNOWN`. 기본값은 미상과 수동 확인 필요. 용량에 따라 달라지는 규칙은 '확인 필요'로 판정한다 |
-| `carriage_review` | catalog_item_id + route (PK), status, reviewed_at, review_due_at, evidence | 국내·국제별 미검토(`UNREVIEWED`), 검사 제외(`EXEMPT`), 규칙 적용(`RULED`). 검토를 마치면 검토일·재검토일·근거가 필요하다. 지금 품목 104개의 결과는 [반입 규칙 출처 검토](ai-carriage-sources.md#7-반영한-결과-r07) 7장 |
+| `carriage_rule_condition` | id, carriage_rule_id, input(`BATTERY_WH` / `CONTAINER_ML` / `BLADE_LENGTH_CM` / `TOOL_LENGTH_CM`), applies_to(`AEROSOL` / `DRIVER` / `OTHER`, NULL = 늘), max_value, review_over, total_key, max_total_ml, always_review, note, source_url, effective_date | 규칙 하나에 붙는 추가 조건의 기준(S25). `max_value`를 넘으면 그 위치에 실을 수 없고, `review_over`를 넘으면 확인 필요다. `always_review`면 출처끼리 달라 기준 안이어도 확인 필요다(손소독제). 경계값은 허용이다. `total_key`가 같은 내 짐의 용기 용량 × 수량을 합쳐 `max_total_ml`과 견준다. 기준이 있는데 값을 모르면 '확인 필요'다. 값은 [출처 검토](ai-carriage-sources.md) 8장 |
+| `carriage_review` | catalog_item_id + route (PK), status, reviewed_at, review_due_at, evidence, rule_version | 국내·국제별 미검토(`UNREVIEWED`), 검사 제외(`EXEMPT`), 규칙 적용(`RULED`). 검토를 마치면 검토일·재검토일·근거가 필요하다. 그 품목·노선의 규칙이나 조건 기준을 고치면 `rule_version`을 올린다. 지금 품목 104개의 결과는 [반입 규칙 출처 검토](ai-carriage-sources.md#7-반영한-결과-r07) 7장 |
 | `packing_template` | id, route(NULL = 둘 다), lodging_type(NULL = 모두), category, catalog_item_id, base_quantity, per_night_quantity, sort_order | 12/18에는 노선으로만 고른다. 수량은 `base_quantity + per_night_quantity × 박 수`이고, 0이면 그 품목을 만들지 않는다(당일치기) |
 
 **반입 검사 판정**(계산): 해당 노선에서 검토 기한이 유효한 검사 제외 품목만 '검사 불필요'다. 미등록·미검토·적용 범위 불명·수동 확인 대상·기한 경과는 '확인 필요'다. 위치별 규칙은 노선 전용을 공통보다 우선하고, 개수 제한은 같은 품목(별칭 포함)의 수량을 실제 운반자별로 합쳐 본다. 항공편 없음인 멤버는 검사하지 않는다.
@@ -266,7 +284,6 @@ Spring Session JDBC의 기본 테이블(`spring_session`, `spring_session_attrib
 | 기능 | 바뀌는 곳 |
 |---|---|
 | 항공사 선택 (S18) | `airline` 테이블, `member_baggage.airline_id` |
-| 액체 용량 판정 (S10) | 짐에 `volume_ml`, `carriage_rule`에 용량 한도 |
 | 숙소 유형별 목록 (S5) | `trip.lodging_type` 채우기 |
 | 지난 여행 저장 (S29) | `member.favorite_reviewed`는 건너뛰거나 저장한 뒤에만 참이다. 방을 나가거나 계정 연결이 끊기면 초기화한다. 개인 저장 목록은 기존 `favorite_item`을 쓴다. |
 | 반복 추천 (S27) | `item_recommendation`은 멤버·품목마다 한 번 노출하고 같은 요청을 batch로 묶는다. `favorite_item`과 `recommendation_exclusion`은 계정·품목마다 유일하다. 세 표 모두 계정 삭제 시 함께 지운다. |

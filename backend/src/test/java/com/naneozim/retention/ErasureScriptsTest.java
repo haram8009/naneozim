@@ -57,6 +57,8 @@ class ErasureScriptsTest {
     assertThat(count("item where owner_member_id = ?", room.leaver())).isZero();
     assertThat(count("required_item_state where member_id = ?", room.leaver())).isZero();
     assertThat(count("member_baggage where member_id = ?", room.leaver())).isZero();
+    assertThat(count("item_create_request where member_id = ?", room.leaver())).isZero();
+    assertThat(count("item_create_request where member_id = ?", room.stayer())).isOne();
     if (RecommendationFixture.present(jdbc)) {
       assertThat(count("item_recommendation where member_id = ?", room.leaver())).isZero();
       assertThat(count("item_recommendation where member_id = ?", room.stayer())).isOne();
@@ -230,6 +232,10 @@ class ErasureScriptsTest {
             tripId);
     for (long member : List.of(leaver, stayer)) {
       RecommendationFixture.insert(jdbc, member);
+      jdbc.update(
+          "insert into item_create_request (member_id, user_id, idempotency_key, request_hash)"
+              + " select id, user_id, gen_random_uuid(), repeat('0', 64) from member where id = ?",
+          member);
       jdbc.update(
           """
           insert into item (trip_id, category, name, owner_member_id, quantity, weight_estimated,

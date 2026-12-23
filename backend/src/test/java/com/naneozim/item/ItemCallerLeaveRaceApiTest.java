@@ -95,6 +95,27 @@ class ItemCallerLeaveRaceApiTest {
     assertThat(count("item where name = '버너' and trip_id = ?", trip)).isZero();
   }
 
+  /** 공용·개인 짐의 재전송은 나가기를 기다리지 않아(FOR KEY SHARE) 나가기 전의 조회와 같다. 기다리는 것은 필수 짐뿐이다. */
+  @Test
+  void 나가기를_기다린_필수_짐_추가_재전송은_짐을_보여_주지_않고_404다() throws Exception {
+    String key = UUID.randomUUID().toString();
+    Callable<MockHttpServletResponse> create =
+        () ->
+            mvc.perform(
+                    post(path("/items"))
+                        .cookie(minjiLogin)
+                        .with(csrf())
+                        .header("Idempotency-Key", key)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(item("REQUIRED", "수건")))
+                .andReturn()
+                .getResponse();
+    assertThat(create.call().getStatus()).isEqualTo(201);
+    List<MockHttpServletResponse> responses = inOrder("trip", trip, this::leave, create);
+    assertThat(responses.get(0).getStatus()).isEqualTo(204);
+    expectTripNotFound(responses.get(1));
+  }
+
   @ParameterizedTest
   @ValueSource(strings = {"SHARED", "PERSONAL", "REQUIRED"})
   void 나가기를_기다린_이름_수정은_짐을_바꾸지_않고_404다(String category) throws Exception {
