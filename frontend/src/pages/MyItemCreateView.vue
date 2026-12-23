@@ -52,6 +52,7 @@ const {
 const visible = ref(false)
 /** 이름 확인 시트나 반입 규정 상세, 반입 시트가 열린 동안 머리글과 본문을 막는다(`covered`). */
 const checkingName = ref(false)
+const itemForm = useTemplateRef('item-form')
 const covered = computed(() => checkingName.value || detailOpen.value || fix.value !== null)
 const personal = computed(() => form.value.category === 'PERSONAL')
 const sending = ref(false)
@@ -112,7 +113,12 @@ const {
     :inert="covered || undefined"
   />
   <main class="flex flex-col gap-6 px-5 pt-4 pb-safe-6" :inert="covered || undefined">
-    <ItemForm v-model="form" :categories="['PERSONAL', 'REQUIRED']" :weight-estimated="estimated">
+    <ItemForm
+      ref="item-form"
+      v-model="form"
+      :categories="['PERSONAL', 'REQUIRED']"
+      :weight-estimated="estimated"
+    >
       <template #name>
         <!-- 결과 문구가 처음 뜰 때도 낭독기가 읽도록 상태 자리는 늘 두고 안쪽만 바꾼다(CarriageNotice와 같다). -->
         <div role="status" class="not-empty:mt-3">
@@ -126,6 +132,7 @@ const {
             :chosen="chosen"
             sheet-to="#name-check-sheet"
             @choose="choose"
+            @manual="itemForm?.focusWeight()"
           />
         </div>
       </template>

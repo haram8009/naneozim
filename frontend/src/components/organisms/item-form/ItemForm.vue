@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, ref, useTemplateRef, watch } from 'vue'
 import type { components } from '@/api/schema'
 import { Chip, ChipGroup } from '@/components/molecules/chip-group'
 import { Field, FieldHint, FieldInput, FieldLabel } from '@/components/molecules/field'
@@ -58,6 +58,9 @@ const totalG = computed(() => {
 const locations = computed(() =>
   showOnBody.value ? allLocations : allLocations.filter(({ value }) => value !== 'ON_BODY'),
 )
+
+const weightBox = useTemplateRef('weight-box')
+defineExpose({ focusWeight: () => weightBox.value?.querySelector('input')?.focus() })
 </script>
 
 <template>
@@ -77,7 +80,7 @@ const locations = computed(() =>
         <FieldLabel
           >{{ props.shared ? '무게' : '무게 (1개)' }}<span class="sr-only"> g</span></FieldLabel
         >
-        <div class="relative">
+        <div ref="weight-box" class="relative">
           <FieldInput
             v-model="form.weightText"
             inputmode="numeric"
