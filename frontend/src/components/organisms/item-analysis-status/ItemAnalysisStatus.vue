@@ -237,13 +237,14 @@ const failed = computed(
     (props.phase === 'FAILED' || props.phase === 'LIMITED') && (!!props.chosen || !props.matched),
 )
 const line = computed(() => {
-  if (props.phase === 'ANALYZING') return { text: '반입 조건 확인 중…', class: 'text-brand' }
-  if (failed.value) return { text: '분석하지 못했어요', class: 'text-danger' }
+  if (props.phase === 'ANALYZING')
+    return { text: '반입 조건 확인 중…', class: 'text-12 text-brand' }
+  if (failed.value) return { text: '분석하지 못했어요', class: 'text-12 text-danger' }
   if (props.matched && !props.chosen && props.verified && props.phase !== 'IDLE')
-    return { text: '반입 조건 확인 완료', class: 'text-ok' }
-  if (props.declined) return { text: '자동 분석 꺼짐', class: 'text-muted' }
+    return { text: '반입 조건 확인 완료', class: 'text-12 text-ok' }
+  if (props.declined) return { text: '자동 분석 꺼짐', class: 'text-14 text-muted' }
   if ((props.phase === 'READY' || props.phase === 'NONE') && props.weightMissing)
-    return { text: '무게 미입력 1건', class: 'text-brand' }
+    return { text: '무게 미입력 1건', class: 'text-12 text-brand' }
   return null
 })
 const check = computed(() => {
@@ -272,7 +273,7 @@ function keep() {
   -->
   <div ref="root" tabindex="-1" class="flex flex-col gap-2">
     <div class="flex min-h-5 items-center justify-between gap-3">
-      <p v-if="line" class="text-12" :class="line.class">{{ line.text }}</p>
+      <p v-if="line" :class="line.class">{{ line.text }}</p>
       <button
         v-if="phase === 'ANALYZING'"
         type="button"
@@ -287,7 +288,7 @@ function keep() {
         class="-my-3 flex items-center gap-1 py-3 text-14 font-bold text-brand"
         @click="run"
       >
-        <AppIcon :src="refresh" class="size-4" />
+        <AppIcon :src="refresh" class="size-5" />
         다시 시도
       </button>
       <button
@@ -295,10 +296,11 @@ function keep() {
         ref="settings"
         type="button"
         aria-label="자동 분석 설정"
-        class="-mx-3 -my-3 px-3 py-3 text-14 font-bold text-brand"
+        class="-mx-3 -my-3 flex items-center gap-1 px-3 py-3 text-14 font-bold text-brand"
         @click="openSettings"
       >
         설정
+        <AppIcon :src="chevron" class="-mr-1 size-5" />
       </button>
     </div>
     <!-- 누르기 시작할 때 포커스를 옮기지 않는다. 옮기면 이름 칸의 blur로 분석이 시작돼 버튼이 click 전에 사라진다. -->

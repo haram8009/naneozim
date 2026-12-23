@@ -9,7 +9,7 @@ import arrow from '@/assets/icons/chevron-right.svg'
 import AppIcon from '@/components/atoms/app-icon/AppIcon.vue'
 import { Button } from '@/components/atoms/button'
 import PageHeader from '@/components/molecules/page-header/PageHeader.vue'
-import { Sheet, SheetTitle } from '@/components/molecules/sheet'
+import { Sheet, SheetHandle, SheetTitle } from '@/components/molecules/sheet'
 import { Stepper } from '@/components/molecules/stepper'
 import { LOCATION_LABELS } from '@/utils/format'
 import { draft, match, targetKey, type reviewRows } from './photo'
@@ -220,10 +220,7 @@ function save(choice?: string) {
     </footer>
   </div>
   <Sheet v-if="editing" @close="editing = null" class="pb-safe-9">
-    <div
-      aria-hidden="true"
-      class="mx-auto -mt-4 mb-6 h-1 w-10 shrink-0 rounded-pill bg-line-strong"
-    />
+    <SheetHandle />
     <template v-if="excess">
       <SheetTitle ref="title" tabindex="-1">{{ excess.name }}를 모두 챙겼나요?</SheetTitle>
       <p class="mt-3 text-ink-2">

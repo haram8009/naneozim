@@ -7,7 +7,7 @@ import PageHeader from '@/components/molecules/page-header/PageHeader.vue'
 import AppIcon from '@/components/atoms/app-icon/AppIcon.vue'
 import refresh from '@/assets/icons/refresh.svg'
 import { Button } from '@/components/atoms/button'
-import { Sheet, SheetTitle } from '@/components/molecules/sheet'
+import { Sheet, SheetHandle, SheetTitle } from '@/components/molecules/sheet'
 import type { useAiPreferences } from '@/composables/useAiPreferences'
 import { useTripErrorHandler } from '@/composables/useTripErrorHandler'
 import { LOCATION_LABELS } from '@/utils/format'
@@ -247,10 +247,7 @@ async function analyze() {
         </footer>
       </div>
       <Sheet v-if="problem" class="pb-safe-9" @close="problem = null">
-        <div
-          aria-hidden="true"
-          class="mx-auto -mt-4 mb-6 h-1 w-10 shrink-0 rounded-pill bg-line-strong"
-        />
+        <SheetHandle />
         <div role="alert">
           <SheetTitle ref="title" tabindex="-1">{{
             problem === 'empty' ? '짐을 찾지 못했어요' : '사진을 분석하지 못했어요'
