@@ -11,6 +11,7 @@ import {
   shortDate,
   todayInSeoul,
   weekdayName,
+  seoulDateTime,
 } from '../calendar'
 
 describe('todayInSeoul', () => {
@@ -89,5 +90,15 @@ describe('daysUntil', () => {
 
   it('달과 해를 넘겨도 센다', () => {
     expect(daysUntil('2027-01-02', '2026-12-30')).toBe(3)
+  })
+})
+
+describe('seoulDateTime', () => {
+  it.each([
+    ['2026-12-23T15:00:00Z', '2026년 12월 24일 오전 12:00'],
+    ['2026-12-24T03:05:00Z', '2026년 12월 24일 오후 12:05'],
+    ['2026-12-24T14:59:00Z', '2026년 12월 24일 오후 11:59'],
+  ])('%s은 서울 시각으로 %s', (utc, shown) => {
+    expect(seoulDateTime(new Date(utc))).toBe(shown)
   })
 })
