@@ -46,7 +46,7 @@ class AiBudgetTest {
   void 거절과_미선택은_호출과_비용이_없다() {
     preferences.update(user, "TEXT", false, 1);
     for (var a : List.of(Attempt.TEXT, Attempt.NAME_MATCH, Attempt.CONFIRMED_PHOTO))
-      assertThat(send(a, "a")).isEqualTo(new Failed(ModelFailure.OFF));
+      assertThat(send(a, "a")).isEqualTo(new Failed(ModelFailure.DECLINED));
     assertThat(jdbc.queryForObject("select count(*) from ai_month", Integer.class)).isZero();
   }
 

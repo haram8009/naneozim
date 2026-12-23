@@ -78,8 +78,7 @@ public class ModelCaller {
     long start = System.nanoTime();
     ResponsesOutcome outcome =
         dispatch.send(userId, attempt, request, () -> client.send(request, attempt.timeout()));
-    if (outcome instanceof Failed f
-        && (f.failure() == ModelFailure.OFF || f.failure() == ModelFailure.RATE_LIMITED)) {
+    if (outcome instanceof Failed f && f.failure().isSkipped()) {
       countCall(schema, "SKIPPED", f.failure().name());
       return new Failure<>(f.failure());
     }
