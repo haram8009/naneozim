@@ -183,7 +183,7 @@ const {
       :analyzing="analyzing"
       :name-invalid="failed"
       :blocked-locations="blockedLocations"
-      @name-done="finishName"
+      @name-done="!checkingName && catalogItemId === undefined && finishName()"
     >
       <template #name>
         <!-- 결과 문구가 처음 뜰 때도 낭독기가 읽도록 상태 자리는 늘 두고 안쪽만 바꾼다(CarriageNotice와 같다). -->
@@ -203,6 +203,7 @@ const {
             :off="off"
             :weight-missing="weightMissing"
             :verified="verified"
+            catalog-to="#catalog-entry"
             sheet-to="#name-check-sheet"
             @run="run"
             @cancel="cancel"
@@ -228,6 +229,7 @@ const {
         />
       </template>
     </ItemForm>
+    <div id="catalog-entry" class="empty:hidden" />
     <VisibilitySwitch v-if="personal" v-model="visible" />
     <div class="flex flex-col gap-3">
       <Button
