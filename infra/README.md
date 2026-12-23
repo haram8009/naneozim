@@ -428,7 +428,9 @@ BACKEND_IMAGE=ghcr.io/haram8009/naneozim-backend:staging-0123456789abcdef0123456
 FRONTEND_IMAGE=ghcr.io/haram8009/naneozim-frontend:staging-0123456789abcdef0123456789abcdef01234567
 ```
 
-AI 호출, 분석, Sheets, Discord는 검증에서 꺼 둔다. 빌드에 운영 키가 포함된 이미지는 사용하지 않는다. 연동 시험 전 검증 전용 분석 프로젝트, 별도 시트와 채널을 준비하고 허용 목록과 대조 검사를 추가한다. 운영 웹후크와 Actions 비밀값을 재사용하지 않는다.
+AI는 `OPENAI_API_KEY`를 넣으면 여행지 추천과 이름 매칭이 켜지고, 비우면 꺼진다. 운영과 다른 키여야 한다. 주소는 비우면 SSAFY GMS이고, OpenAI 직접 키면 `OPENAI_BASE_URL=https://api.openai.com/v1`을 함께 쓴다. 모델·단가·기능 플래그는 [`docker-compose.staging.yml`](docker-compose.staging.yml)에 있고 사진 분석은 꺼 둔다. 월 3만 원 상한은 검증 DB에서 따로 센다. 합성 데이터만 넣는다. 운영은 처리방침 공지 전까지 끈 채로 둔다.
+
+분석, Sheets, Discord는 검증에서 꺼 둔다. 빌드에 운영 키가 포함된 이미지는 사용하지 않는다. 연동 시험 전 검증 전용 분석 프로젝트, 별도 시트와 채널을 준비하고 허용 목록과 대조 검사를 추가한다. 운영 웹후크와 Actions 비밀값을 재사용하지 않는다.
 
 ```sh
 python3 infra/deploy/staging.py check "$prod" "$stage"  # 실제 Compose 설정만 비교
