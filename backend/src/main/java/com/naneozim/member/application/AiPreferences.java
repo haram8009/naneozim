@@ -1,0 +1,68 @@
+package com.naneozim.member.application;
+
+import com.naneozim.common.error.ApiException;
+import com.naneozim.common.error.ErrorCode;
+import com.naneozim.common.security.LoginAccounts;
+import com.naneozim.member.api.AiPreferencesResponse;
+import com.naneozim.member.api.AiPreferencesResponse.NoticeVersion;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class AiPreferences {
+  private static final NoticeVersion CURRENT = new NoticeVersion(1, 1);
+  private final JdbcClient jdbc;
+  private final LoginAccounts accounts;
+
+  AiPreferences(JdbcClient jdbc, LoginAccounts accounts) {
+    this.jdbc = jdbc;
+    this.accounts = accounts;
+  }
+
+  @Transactional(
+      readOnly = true,
+      isolation = org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
+  public AiPreferencesResponse get(long userId) {
+    accounts.require(userId);
+    return read(userId);
+  }
+
+  @Transactional
+  public AiPreferencesResponse update(long userId, String channel, boolean enabled, int version) {
+    accounts.lock(userId);
+    if (!("TEXT".equals(channel) && version == CURRENT.text()
+        || "PHOTO".equals(channel) && version == CURRENT.photo())) {
+      throw ApiException.of(ErrorCode.INVALID_INPUT);
+    }
+    int changed =
+        jdbc.sql(
+                """
+ INSERT INTO ai_preference(user_id,channel,enabled,notice_version) VALUES (?,?,?,?)
+ ON CONFLICT (user_id,channel) DO UPDATE
+ SET enabled=excluded.enabled, notice_version=excluded.notice_version
+ WHERE ai_preference.notice_version <= excluded.notice_version
+ """)
+            .params(userId, channel, enabled, version)
+            .update();
+    if (changed == 0) throw ApiException.of(ErrorCode.INVALID_INPUT);
+    return read(userId);
+  }
+
+  private AiPreferencesResponse read(long userId) {
+    return jdbc.sql(
+            """
+ SELECT bool_or(enabled) FILTER (WHERE channel='TEXT' AND notice_version=?) AS text_enabled,
+        bool_or(enabled) FILTER (WHERE channel='PHOTO' AND notice_version=?) AS photo_acknowledged
+ FROM ai_preference WHERE user_id=?
+ """)
+        .params(CURRENT.text(), CURRENT.photo(), userId)
+        .query(
+            (rs, n) ->
+                new AiPreferencesResponse(
+                    rs.getObject("text_enabled", Boolean.class),
+                    rs.getObject("photo_acknowledged", Boolean.class),
+                    CURRENT))
+        .single();
+  }
+}

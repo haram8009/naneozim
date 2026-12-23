@@ -82,6 +82,30 @@ paths:
           description: '`INTERNAL_ERROR`. 카카오 연결 해제나 삭제가 실패했다. 지운 것이 없고 다시 시도할 수 있다'
           content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } }
 
+  /me/ai-preferences:
+    get:
+      tags: [Member]
+      operationId: getAiPreferences
+      responses:
+        '200':
+          description: 두 항목의 현재 선택과 안내 버전
+          content: { application/json: { schema: { $ref: '#/components/schemas/AiPreferencesResponse' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    patch:
+      tags: [Member]
+      operationId: updateAiPreferences
+      description: 로그인한 계정의 한 항목만 바꾼다. 현재 안내 버전과 다르면 INVALID_INPUT으로 거절한다.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/UpdateAiPreferencesRequest' } } }
+      responses:
+        '200':
+          description: 두 항목의 현재 선택과 안내 버전
+          content: { application/json: { schema: { $ref: '#/components/schemas/AiPreferencesResponse' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
   /me/trips:
     get:
       tags: [View]
@@ -701,6 +725,26 @@ components:
         totalCount: { type: integer, format: int32 }
 
     # ---- 여행방·참여 ----
+    UpdateAiPreferencesRequest:
+      type: object
+      required: [channel, enabled, noticeVersion]
+      properties:
+        channel: { type: string, enum: [TEXT, PHOTO] }
+        enabled: { type: boolean }
+        noticeVersion: { type: integer, format: int32, minimum: 1 }
+    AiPreferencesResponse:
+      type: object
+      description: null은 현재 안내에 미선택, false는 거절, true는 허용. 사진은 매번 전송 전 확인한다.
+      required: [textEnabled, photoAcknowledged, noticeVersion]
+      properties:
+        textEnabled: { type: boolean, nullable: true }
+        photoAcknowledged: { type: boolean, nullable: true }
+        noticeVersion:
+          type: object
+          required: [text, photo]
+          properties:
+            text: { type: integer, format: int32, minimum: 1 }
+            photo: { type: integer, format: int32, minimum: 1 }
     MeResponse:
       type: object
       required: [lastTripId]

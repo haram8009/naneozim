@@ -29,7 +29,7 @@ flowchart TD
 
 | 담당 | 요청 | 입력 → 결과 |
 |---|---|---|
-| S23 | GET, PATCH /me/ai-preferences | 채널별 선택과 안내 버전 → textEnabled, photoAcknowledged, noticeVersion. 실제 사진 전송에는 건별 확인도 필요하다 |
+| S23 | GET, PATCH /me/ai-preferences | PATCH는 channel(TEXT 또는 PHOTO), enabled, noticeVersion 정수 → textEnabled, photoAcknowledged, noticeVersion {text, photo}. 미선택은 null, 거절은 false, 허용은 true. 사진 전송에는 건별 확인도 필요하다 |
 | S24 | GET /catalog/items, POST T/item-analyses | 검색 q 또는 rows(name, clientRowId, location?, quantity) → row별 catalogItemId?, candidates, unitWeightG?, weightSource, conditions[], availability. 여행이 없는 관리 화면은 사전 검색만 수행한다 |
 | S25 | POST T/item-validations | 입력 행과 편집 대상 itemId? → findings[], allowedLocations, requiredFields, ruleVersion. 미리보기 결과는 저장 권한이 아니다 |
 | S25·26 | 기존 POST T/items, PATCH T/items/{itemId}, GET T/me/carriage-preview, POST T/me/confirmation 확장 | 이름·수량·위치·무게·조건·선택 품목·버전 → 저장 결과와 최신 판정. 확정에는 확인한 경고 및 버전을 보낸다 |
