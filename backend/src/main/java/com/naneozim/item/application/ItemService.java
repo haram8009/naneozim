@@ -2,6 +2,7 @@ package com.naneozim.item.application;
 
 import com.naneozim.common.error.ApiException;
 import com.naneozim.common.error.ErrorCode;
+import com.naneozim.common.security.LoginAccounts;
 import com.naneozim.item.domain.Item;
 import com.naneozim.item.domain.ItemCategory;
 import com.naneozim.item.domain.ItemLocation;
@@ -41,6 +42,7 @@ public class ItemService {
   private final CatalogChoices choices;
   private final SaveCarriage carriage;
   private final ItemCreateRequests requests;
+  private final LoginAccounts accounts;
 
   ItemService(
       ItemRepository items,
@@ -53,7 +55,8 @@ public class ItemService {
       PurchaseExpenses purchases,
       CatalogChoices choices,
       SaveCarriage carriage,
-      ItemCreateRequests requests) {
+      ItemCreateRequests requests,
+      LoginAccounts accounts) {
     this.items = items;
     this.membership = membership;
     this.catalog = catalog;
@@ -65,6 +68,7 @@ public class ItemService {
     this.choices = choices;
     this.carriage = carriage;
     this.requests = requests;
+    this.accounts = accounts;
   }
 
   /** 추가 결과. created가 false면 같은 멱등키로 이미 만든 짐이다. */
@@ -79,6 +83,10 @@ public class ItemService {
    */
   @Transactional
   public Created create(long tripId, long userId, UUID key, NewItem in) {
+    if (key != null) {
+      // 재전송 기록이 계정에 딸려 app_user → trip → member 순서로 잠근다
+      accounts.lock(userId);
+    }
     long me = membership.requireMemberId(tripId, userId);
     // 여행방 → 멤버 순서로 잠근다. 필수 짐은 나중에 세게 잠글 것이라 처음부터 같은 세기로 잡는다
     if (in.category() == ItemCategory.REQUIRED) {
@@ -87,7 +95,7 @@ public class ItemService {
       shareTrip(tripId);
     }
     if (key != null) {
-      Optional<Long> done = requests.claim(me, key, in);
+      Optional<Long> done = requests.claim(me, userId, key, in);
       if (done.isPresent()) {
         // 여행방 잠금을 기다리는 사이 나갔으면 보이지 않는다
         if (!membership.isActiveMember(me, tripId)) {

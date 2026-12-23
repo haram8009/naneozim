@@ -36,6 +36,17 @@ class ExpiredRecords {
         .update();
   }
 
+  /** 방과 함께 멤버가 지워진 짐 추가의 재전송 기록. 멤버를 가리키는 FK가 없어 따로 지운다(V27). */
+  @Transactional
+  public int deleteOrphanCreateRequests() {
+    return jdbc.sql(
+            """
+            delete from item_create_request r
+            where not exists (select 1 from member m where m.id = r.member_id)
+            """)
+        .update();
+  }
+
   /** AI가 만든 여행지 태그와 이름 매칭 결과. 미리 만든 태그(SEEDED)와 사람이 검토한 것은 남긴다. */
   @Transactional
   public int deleteGenerated(OffsetDateTime createdBefore) {

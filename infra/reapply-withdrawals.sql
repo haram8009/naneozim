@@ -41,15 +41,7 @@ where closed_at is null
   and id in (select trip_id from gone where active)
   and not exists (select 1 from member m where m.trip_id = t.id and m.left_at is null);
 
--- 추천 이력, 저장 목록과 추천 제외는 app_user 삭제로 함께 지운다.
--- 짐 추가의 재전송 기록. V26 전의 백업에는 표가 없다
-do $$
-begin
-  if to_regclass('item_create_request') is not null then
-    delete from item_create_request where member_id in (select member_id from gone);
-  end if;
-end
-$$;
+-- 추천 이력, 저장 목록과 추천 제외, 짐 추가의 재전송 기록은 app_user 삭제로 함께 지운다.
 delete from item where owner_member_id in (select member_id from gone);
 delete from required_item_state where member_id in (select member_id from gone);
 delete from member_baggage where member_id in (select member_id from gone);

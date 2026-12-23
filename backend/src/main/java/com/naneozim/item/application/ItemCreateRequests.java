@@ -28,17 +28,18 @@ class ItemCreateRequests {
 
   /**
    * 처음 온 키면 잡고 비어 있는 값을, 이미 처리한 키면 그때 만든 짐 ID를 준다. 같은 키가 동시에 오면 앞 요청이 끝나기를 기다린다. 본문이 다르면 409
-   * IDEMPOTENCY_KEY_REUSED.
+   * IDEMPOTENCY_KEY_REUSED. 계정 FK가 있어 계정을 먼저 잠근 뒤 부른다(LoginAccounts).
    */
-  Optional<Long> claim(long memberId, UUID key, NewItem in) {
+  Optional<Long> claim(long memberId, long userId, UUID key, NewItem in) {
     String hash = hash(in);
     int claimed =
         jdbc.sql(
                 """
-                insert into item_create_request (member_id, idempotency_key, request_hash)
-                values (:member, :key, :hash) on conflict do nothing
+                insert into item_create_request (member_id, user_id, idempotency_key, request_hash)
+                values (:member, :user, :key, :hash) on conflict do nothing
                 """)
             .param("member", memberId)
+            .param("user", userId)
             .param("key", key)
             .param("hash", hash)
             .update();

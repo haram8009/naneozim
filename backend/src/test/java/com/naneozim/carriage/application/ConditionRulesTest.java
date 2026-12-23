@@ -18,7 +18,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-// 추가 조건의 기준과 경계값 (S25, ai-carriage-sources 7장). V26의 기준 데이터로 판정한다
+// 추가 조건의 기준과 경계값 (S25, ai-carriage-sources 7장). V27의 기준 데이터로 판정한다
 @IntegrationTest
 class ConditionRulesTest {
 

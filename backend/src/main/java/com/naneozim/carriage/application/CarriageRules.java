@@ -104,7 +104,10 @@ class CarriageRules {
                coalesce(v.status, 'UNREVIEWED') as status,
                v.review_due_at < (current_timestamp at time zone 'Asia/Seoul')::date as overdue,
                r.location, r.verdict, r.max_quantity, r.volume_dependent, r.note,
-               r.source_url, r.effective_date, r.scope, r.manual_check_required
+               r.source_url, r.effective_date, r.scope,
+               r.manual_check_required or exists (
+                 select 1 from carriage_rule_condition k
+                 where k.carriage_rule_id = r.id and k.always_review) as manual_check
         from catalog_item c
         left join carriage_review v on v.catalog_item_id = c.id and v.route = :route
         left join carriage_rule r on r.catalog_item_id = c.id and (r.route is null or r.route = :route)
@@ -137,7 +140,7 @@ class CarriageRules {
                             rs.getString("source_url"),
                             rs.getObject("effective_date", LocalDate.class),
                             !"GENERAL".equals(rs.getString("scope"))
-                                || rs.getBoolean("manual_check_required"),
+                                || rs.getBoolean("manual_check"),
                             byRule.computeIfAbsent(
                                 rs.getLong("rule_id"), id -> new ArrayList<>())));
               }

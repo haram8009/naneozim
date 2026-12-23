@@ -15,7 +15,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 
-// V26이 이미 있는 짐을 바꾸지 않는지 본다(#442). 따로 만든 스키마를 V25까지 올리고 짐을 넣은 뒤 V26을 적용한다
+// V27이 이미 있는 짐을 바꾸지 않는지 본다(#442). 따로 만든 스키마를 V26까지 올리고 짐을 넣은 뒤 V27을 적용한다
 @IntegrationTest
 class ItemConditionMigrationTest {
 
@@ -40,7 +40,7 @@ class ItemConditionMigrationTest {
             app.getUsername(),
             app.getPassword());
     JdbcTemplate jdbc = new JdbcTemplate(upgrade);
-    flyway(upgrade, "25").migrate();
+    flyway(upgrade, "26").migrate();
     TripFixtures fixtures = new TripFixtures(jdbc);
     long trip = fixtures.trip();
     long member = fixtures.member(trip, fixtures.user(1), "하람", null);
@@ -54,7 +54,7 @@ class ItemConditionMigrationTest {
         member);
     List<Map<String, Object>> before = jdbc.queryForList("select * from item");
 
-    flyway(upgrade, "26").migrate();
+    flyway(upgrade, "27").migrate();
 
     List<Map<String, Object>> after = jdbc.queryForList("select * from item");
     assertThat(after)

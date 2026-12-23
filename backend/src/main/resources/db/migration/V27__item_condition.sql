@@ -1,5 +1,5 @@
 -- S25: 짐별 추가 조건, 무게 출처, 규칙마다의 조건 기준, 짐 추가의 재전송 보호.
--- 수치와 출처는 docs/plan/ai-carriage-sources.md 8장에 출처가 있는 것만 넣는다.
+-- 수치와 출처는 docs/plan/ai-carriage-sources.md 7장에서 확인한 것만 넣는다.
 
 -- 기존 행과 이전 앱 서버가 만든 행의 출처는 소급하지 않는다(NULL = 모름)
 ALTER TABLE item
@@ -32,6 +32,8 @@ CREATE TABLE carriage_rule_condition (
     -- 같은 total_key인 내 짐의 용량(ml) × 수량 합계 한도
     total_key        VARCHAR(30),
     max_total_ml     INTEGER,
+    -- 출처끼리 달라 기준 안이어도 확인 필요로 남긴다
+    always_review    BOOLEAN       NOT NULL DEFAULT false,
     note             VARCHAR(100)  NOT NULL,
     source_url       VARCHAR(500)  NOT NULL,
     effective_date   DATE          NOT NULL,
@@ -69,20 +71,15 @@ FROM carriage_rule r
 JOIN catalog_item c ON c.id = r.catalog_item_id
 WHERE r.volume_dependent AND r.route = 'INTERNATIONAL' AND c.name <> '손소독제';
 
--- 손소독제: 용기마다 500ml, 국제선 기내·몸에 지님은 용기마다 100ml에 합계 500ml
-INSERT INTO carriage_rule_condition (carriage_rule_id, input, max_value, total_key, max_total_ml, note,
-                                     source_url, effective_date)
+-- 손소독제: 용기마다 500ml, 국제선 기내·몸에 지님은 용기마다 100ml에 합계 500ml. 출처끼리 달라 늘 확인 필요다
+INSERT INTO carriage_rule_condition (carriage_rule_id, input, max_value, total_key, max_total_ml,
+                                     always_review, note, source_url, effective_date)
 SELECT r.id, 'CONTAINER_ML', CASE WHEN r.route IS NULL THEN 500 ELSE 100 END,
        CASE WHEN r.route IS NOT NULL THEN 'SANITIZER_CABIN' END,
-       CASE WHEN r.route IS NOT NULL THEN 500 END, r.note, r.source_url, r.effective_date
+       CASE WHEN r.route IS NOT NULL THEN 500 END, true, r.note, r.source_url, r.effective_date
 FROM carriage_rule r
 JOIN catalog_item c ON c.id = r.catalog_item_id
 WHERE c.name = '손소독제';
-
--- 출처끼리 달라 용량이 기준 안이어도 확인 필요로 남긴다
-UPDATE carriage_rule r SET manual_check_required = true
-FROM catalog_item c
-WHERE r.catalog_item_id = c.id AND c.name = '손소독제';
 
 -- 스프레이형 선크림·데오드란트: 위탁도 용기마다 500ml, 위치와 관계없이 1인 2L
 INSERT INTO carriage_rule_condition (carriage_rule_id, input, applies_to, max_value, total_key, max_total_ml,
@@ -96,12 +93,16 @@ WHERE c.name IN ('선크림', '데오드란트') AND r.route = 'INTERNATIONAL';
 
 -- 짐 추가의 재전송 보호. 짐과 함께 커밋하므로 실패한 요청의 키는 남지 않는다
 CREATE TABLE item_create_request (
+    -- FK가 없다. 방을 정리할 때 앱이 지운다(ExpiredRecords)
     member_id       BIGINT      NOT NULL,
+    -- 멤버 행은 탈퇴해도 남으므로 계정을 지울 때 함께 지운다. 이 표를 모르는 직전 앱에서도 지워진다
+    user_id         BIGINT      NOT NULL,
     idempotency_key UUID        NOT NULL,
     request_hash    CHAR(64)    NOT NULL,
     -- 짐을 지운 뒤 다시 온 요청이 짐을 또 만들지 않게 FK 없이 번호만 남긴다
     item_id         BIGINT,
     created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
     CONSTRAINT item_create_request_pk PRIMARY KEY (member_id, idempotency_key),
-    CONSTRAINT item_create_request_member_fk FOREIGN KEY (member_id) REFERENCES member (id) ON DELETE CASCADE
+    CONSTRAINT item_create_request_user_fk FOREIGN KEY (user_id) REFERENCES app_user (id) ON DELETE CASCADE
 );
+CREATE INDEX item_create_request_user_idx ON item_create_request (user_id);

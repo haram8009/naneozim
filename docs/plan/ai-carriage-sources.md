@@ -109,7 +109,7 @@ AI·R 작업표 [R04](ai-packing-wbs.md) 산출물 · 앞 작업: [품목과 별
 
 ## 8. 입력한 조건의 기준 (S25)
 
-[V26](../../backend/src/main/resources/db/migration/V26__item_condition.sql)이 7장에서 확인한 수치를 `carriage_rule_condition`에 넣었다. 새로 찾은 수치는 없다. 경계값은 허용이고 넘어야 벗어난다. 값을 모르면 `CONDITION_REQUIRED`다.
+[V27](../../backend/src/main/resources/db/migration/V27__item_condition.sql)이 7장에서 확인한 수치를 `carriage_rule_condition`에 넣었다. 새로 찾은 수치는 없다. 경계값은 허용이고 넘어야 벗어난다. 값을 모르면 `CONDITION_REQUIRED`다.
 
 | 품목 | 입력 | 기준 | 벗어나면 |
 |---|---|---|---|

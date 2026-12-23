@@ -178,7 +178,8 @@ erDiagram
 
 | 컬럼 | 타입 | 제약 |
 |---|---|---|
-| member_id | bigint | PK, FK `member`. 멤버 행을 지우면 함께 지운다. 탈퇴할 때는 직접 지운다 |
+| member_id | bigint | PK. FK가 없다. 방을 정리하면 매일 정리가 주인 없는 기록을 지운다 |
+| user_id | bigint | NOT NULL, FK `app_user`. 계정을 지우면 함께 지운다. 멤버 행은 탈퇴해도 남아 계정에 딸리게 했다 |
 | idempotency_key | uuid | PK |
 | request_hash | char(64) | NOT NULL. 본문의 SHA-256. 짐 이름은 남기지 않는다 |
 | item_id | bigint | 만든 짐. FK가 없다. 짐을 지운 뒤 다시 온 요청이 짐을 또 만들지 않게 번호를 남긴다 |
@@ -262,7 +263,7 @@ SQL로 직접 고친다. 처음 데이터는 Flyway로 넣는다.
 | `catalog_item` | id, name, default_weight_g, restricted | 품목. `restricted`는 위험 품목(위치를 직접 골라야 확정)이고 규칙이 있는지와 따로 정한다. 위탁을 금지하는 규칙을 넣는 품목은 true로 둔다. 노선별 검토 상태는 `carriage_review`에서 조회한다 |
 | `catalog_alias` | alias(UNIQUE, 정규화한 이름), catalog_item_id | 짐 이름을 품목과 맞출 때 쓴다. 정규화는 NFC, 공백을 모두 지움, 영문 소문자. 품목 이름도 별칭으로 넣는다 |
 | `carriage_rule` | id, catalog_item_id, route(NULL = 둘 다), location, verdict(`ALLOWED` / `FORBIDDEN` / `LIMITED`), max_quantity, volume_dependent, note, source_url, effective_date, scope, manual_check_required | 적용 범위는 일반 `GENERAL`·특정 항공사 `CARRIER_ONLY`·미상 `UNKNOWN`. 기본값은 미상과 수동 확인 필요. 용량에 따라 달라지는 규칙은 '확인 필요'로 판정한다 |
-| `carriage_rule_condition` | id, carriage_rule_id, input(`BATTERY_WH` / `CONTAINER_ML` / `BLADE_LENGTH_CM` / `TOOL_LENGTH_CM`), applies_to(`AEROSOL` / `DRIVER` / `OTHER`, NULL = 늘), max_value, review_over, total_key, max_total_ml, note, source_url, effective_date | 규칙 하나에 붙는 추가 조건의 기준(S25). `max_value`를 넘으면 그 위치에 실을 수 없고, `review_over`를 넘으면 확인 필요다. 경계값은 허용이다. `total_key`가 같은 내 짐의 용기 용량 × 수량을 합쳐 `max_total_ml`과 견준다. 기준이 있는데 값을 모르면 '확인 필요'다. 값은 [출처 검토](ai-carriage-sources.md) 8장 |
+| `carriage_rule_condition` | id, carriage_rule_id, input(`BATTERY_WH` / `CONTAINER_ML` / `BLADE_LENGTH_CM` / `TOOL_LENGTH_CM`), applies_to(`AEROSOL` / `DRIVER` / `OTHER`, NULL = 늘), max_value, review_over, total_key, max_total_ml, always_review, note, source_url, effective_date | 규칙 하나에 붙는 추가 조건의 기준(S25). `max_value`를 넘으면 그 위치에 실을 수 없고, `review_over`를 넘으면 확인 필요다. `always_review`면 출처끼리 달라 기준 안이어도 확인 필요다(손소독제). 경계값은 허용이다. `total_key`가 같은 내 짐의 용기 용량 × 수량을 합쳐 `max_total_ml`과 견준다. 기준이 있는데 값을 모르면 '확인 필요'다. 값은 [출처 검토](ai-carriage-sources.md) 8장 |
 | `carriage_review` | catalog_item_id + route (PK), status, reviewed_at, review_due_at, evidence, rule_version | 국내·국제별 미검토(`UNREVIEWED`), 검사 제외(`EXEMPT`), 규칙 적용(`RULED`). 검토를 마치면 검토일·재검토일·근거가 필요하다. 그 품목·노선의 규칙이나 조건 기준을 고치면 `rule_version`을 올린다. 지금 품목 104개의 결과는 [반입 규칙 출처 검토](ai-carriage-sources.md#7-반영한-결과-r07) 7장 |
 | `packing_template` | id, route(NULL = 둘 다), lodging_type(NULL = 모두), category, catalog_item_id, base_quantity, per_night_quantity, sort_order | 12/18에는 노선으로만 고른다. 수량은 `base_quantity + per_night_quantity × 박 수`이고, 0이면 그 품목을 만들지 않는다(당일치기) |
 

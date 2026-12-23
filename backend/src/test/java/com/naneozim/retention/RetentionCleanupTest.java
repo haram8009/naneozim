@@ -43,7 +43,6 @@ class RetentionCleanupTest {
           "expense_share",
           "invite",
           "item",
-          "item_create_request",
           "member",
           "member_baggage",
           "required_item_state",
@@ -80,6 +79,31 @@ class RetentionCleanupTest {
     assertThat(rowsOf(recent)).isEqualTo(roomTables.size());
     assertThat(rowsOf(open)).isEqualTo(roomTables.size());
     assertThat(exists("app_user", userId)).isTrue();
+  }
+
+  // 멤버를 가리키는 FK가 없어 위 표 목록에 들지 않는다
+  @Test
+  void 지운_방의_짐_추가_재전송_기록만_지운다() {
+    long userId = oldUser();
+    long expired = room(userId, Duration.ofDays(31));
+    long open = room(userId, Duration.ofDays(1));
+    close(expired, Duration.ofDays(31));
+    long gone = member(expired);
+    long kept = member(open);
+
+    cleanup.run();
+
+    assertThat(createRequests(gone)).isZero();
+    assertThat(createRequests(kept)).isOne();
+  }
+
+  private long member(long tripId) {
+    return jdbc.queryForObject("select id from member where trip_id = ?", Long.class, tripId);
+  }
+
+  private int createRequests(long memberId) {
+    return jdbc.queryForObject(
+        "select count(*) from item_create_request where member_id = ?", Integer.class, memberId);
   }
 
   @Test
@@ -357,10 +381,11 @@ class RetentionCleanupTest {
             at);
     jdbc.update(
         """
-        insert into item_create_request (member_id, idempotency_key, request_hash, item_id)
-        values (?, gen_random_uuid(), repeat('0', 64), ?)
+        insert into item_create_request (member_id, user_id, idempotency_key, request_hash, item_id)
+        values (?, ?, gen_random_uuid(), repeat('0', 64), ?)
         """,
         memberId,
+        userId,
         itemId);
     jdbc.update(
         """
@@ -409,7 +434,7 @@ class RetentionCleanupTest {
       String where =
           switch (table) {
             case "trip" -> "id = ?";
-            case "member_baggage", "item_recommendation", "item_create_request" ->
+            case "member_baggage", "item_recommendation" ->
                 "member_id in (select id from member where trip_id = ?)";
             default -> "trip_id = ?";
           };
