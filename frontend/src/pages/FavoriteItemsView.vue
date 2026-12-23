@@ -9,7 +9,7 @@ import AppIcon from '@/components/atoms/app-icon/AppIcon.vue'
 import { Button } from '@/components/atoms/button'
 import PageHeader from '@/components/molecules/page-header/PageHeader.vue'
 import { Sheet, SheetTitle } from '@/components/molecules/sheet'
-import ItemForm from '@/components/organisms/item-form/ItemForm.vue'
+import FavoriteItemForm from '@/components/organisms/favorite-item-form/FavoriteItemForm.vue'
 import { usePolling } from '@/composables/usePolling'
 import { useTripErrorHandler } from '@/composables/useTripErrorHandler'
 import { useToastStore } from '@/stores/useToastStore'
@@ -213,17 +213,10 @@ async function save() {
       original ? '기본 정보 수정' : '자주 챙기는 짐 추가'
     }}</SheetTitle>
     <fieldset class="min-h-0 min-w-0 overflow-y-auto py-5" :disabled="sending">
-      <ItemForm
+      <FavoriteItemForm
         v-model="form"
-        :categories="[]"
         :weight-estimated="original?.weightEstimated && original.weightG === grams"
-      >
-        <template #location>
-          <Button v-if="form.location" variant="ghost" size="md" @click="form.location = null"
-            >위치 선택 해제</Button
-          >
-        </template>
-      </ItemForm>
+      />
     </fieldset>
     <div class="flex gap-2">
       <Button variant="secondary" class="flex-1" :disabled="sending" @click="close">취소</Button>
