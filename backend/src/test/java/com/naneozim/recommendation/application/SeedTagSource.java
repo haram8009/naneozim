@@ -29,23 +29,12 @@ final class SeedTagSource {
       DestinationProfileStore store,
       ResponsesClient client,
       JsonMapper json) {
-    CallRateLimiter unlimited =
-        new CallRateLimiter() {
-          @Override
-          boolean tryAcquire(String purpose, long userId) {
-            return true;
-          }
-        };
     DestinationTags tags =
         new DestinationTags(
             profiles,
             store,
             new ModelCaller(
-                client,
-                unlimited,
-                json,
-                new SimpleMeterRegistry(),
-                (id, attempt, req, send) -> send.get()));
+                client, json, new SimpleMeterRegistry(), (id, attempt, req, send) -> send.get()));
     return (name, route, month) ->
         switch (tags.lookup(SEED_USER, name, route, month, Attempt.RETRY)) {
           case Ready ready -> new Answer.Tags(true, ready.tags());

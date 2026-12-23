@@ -69,7 +69,22 @@ public class CatalogSuggestions {
     return result;
   }
 
+  private record Lookup(long user, String key) {}
+
+  private final java.util.Set<Lookup> running = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
   private Result find(long userId, String name) {
+    var key = new Lookup(userId, CatalogNames.normalize(NameScrubber.scrub(name)));
+    if (!running.add(key))
+      return empty(CatalogSuggestionStatus.FAILED, NameScrubber.hasDetail(name));
+    try {
+      return lookup(userId, name);
+    } finally {
+      running.remove(key);
+    }
+  }
+
+  private Result lookup(long userId, String name) {
     boolean keepsDetail = NameScrubber.hasDetail(name);
     if (!enabled || !model.isEnabled()) {
       return empty(CatalogSuggestionStatus.OFF, keepsDetail);

@@ -395,7 +395,8 @@ class CatalogSuggestionApiTest {
     try {
       for (boolean enabled : List.of(true, false)) {
         fake.setEnabled(enabled);
-        suggest(haram, "가상짐", true).andExpect(jsonPath("$.status").value("OFF"));
+        for (int i = 0; i < 6; i++)
+          suggest(haram, "가상짐", true).andExpect(jsonPath("$.status").value("OFF"));
         mvc.perform(
                 post("/trips/{t}/items", TripFixtures.publicId(tripId))
                     .cookie(haram)
@@ -408,5 +409,13 @@ class CatalogSuggestionApiTest {
     } finally {
       jdbc.update("delete from ai_month");
     }
+  }
+
+  @Test
+  void 동시_중복_요청은_한_번만_보낸다() throws Exception {
+    fake.holdUntilCalls(2);
+    Callable<ResultActions> call = () -> suggest(haram, "가상짐", true);
+    Concurrent.atOnce(List.of(call, call));
+    assertThat(fake.calls()).hasSize(1);
   }
 }

@@ -34,13 +34,17 @@ class ModelCallerTest {
 
   FakeResponsesClient client = new FakeResponsesClient();
   SimpleMeterRegistry meters = new SimpleMeterRegistry();
+  CallRateLimiter limiter = new CallRateLimiter();
   ModelCaller caller =
       new ModelCaller(
           client,
-          new CallRateLimiter(),
           JsonMapper.builder().build(),
           meters,
-          (id, attempt, req, send) -> send.get());
+          (id, attempt, req, send) ->
+              limiter.tryAcquire(req.schemaName(), id)
+                  ? send.get()
+                  : new com.naneozim.recommendation.infra.ResponsesOutcome.Failed(
+                      ModelFailure.RATE_LIMITED));
 
   private double calls(String result, String reason) {
     return meters

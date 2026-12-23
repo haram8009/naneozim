@@ -6,8 +6,6 @@ import com.naneozim.recommendation.infra.*;
 import com.naneozim.recommendation.infra.ResponsesOutcome.Failed;
 import java.math.BigDecimal;
 import java.time.*;
-import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.context.properties.*;
@@ -17,7 +15,15 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 @Service
 @EnableConfigurationProperties(AiBudget.Prices.class)
-class AiBudget implements ModelCaller.Dispatch {
+record AiBudget(
+    Prices prices,
+    OpenAiProperties provider,
+    TransactionTemplate tx,
+    JdbcClient jdbc,
+    LoginAccounts accounts,
+    AiPreferences preferences,
+    CallRateLimiter limiter)
+    implements ModelCaller.Dispatch {
   @ConfigurationProperties("ai")
   record Prices(
       String pricedModel,
@@ -52,31 +58,6 @@ class AiBudget implements ModelCaller.Dispatch {
     }
   }
 
-  private record Pending(long user, Attempt attempt, ResponsesRequest request) {}
-
-  private final Set<Pending> pending = ConcurrentHashMap.newKeySet();
-  private final Prices prices;
-  private final OpenAiProperties provider;
-  private final TransactionTemplate tx;
-  private final JdbcClient jdbc;
-  private final LoginAccounts accounts;
-  private final AiPreferences preferences;
-
-  AiBudget(
-      Prices prices,
-      OpenAiProperties provider,
-      TransactionTemplate tx,
-      JdbcClient jdbc,
-      LoginAccounts accounts,
-      AiPreferences preferences) {
-    this.prices = prices;
-    this.provider = provider;
-    this.tx = tx;
-    this.jdbc = jdbc;
-    this.accounts = accounts;
-    this.preferences = preferences;
-  }
-
   @Override
   public ResponsesOutcome send(
       long user, Attempt attempt, ResponsesRequest request, Supplier<ResponsesOutcome> call) {
@@ -90,25 +71,28 @@ class AiBudget implements ModelCaller.Dispatch {
       return new Failed(ModelFailure.OFF);
     if (!enabled || !prices.valid(provider.model()) || request.maxOutputTokens() <= 0)
       return new Failed(ModelFailure.OFF);
-    Pending key = new Pending(user, attempt, request);
-    if (!destination && !pending.add(key)) return new Failed(ModelFailure.RATE_LIMITED);
-    try {
-      BigDecimal max = prices.won(prices.maxInputTokens(), request.maxOutputTokens());
-      Reservation r = tx.execute(status -> reserve(user, attempt, destination, photo, max));
-      if (r.failure() != null) return new Failed(r.failure());
-      ResponsesOutcome result = call.get();
-      var usage = result.usage();
-      // 타임아웃 등 과금 여부가 불분명하면 예약액 유지. 월이 넘어가도 예약한 달에 정산한다.
-      if (usage.inputTokens() > 0 && usage.outputTokens() > 0) {
-        BigDecimal delta = prices.won(usage.inputTokens(), usage.outputTokens()).subtract(max);
-        jdbc.sql("update ai_month set won=won+? where month_start=?")
-            .params(delta, r.month())
-            .update();
-      }
-      return result;
-    } finally {
-      if (!destination) pending.remove(key);
+    BigDecimal max = prices.won(prices.maxInputTokens(), request.maxOutputTokens());
+    Reservation r =
+        tx.execute(
+            status -> {
+              var held = reserve(user, attempt, destination, photo, max);
+              if (held.failure() == null && !limiter.tryAcquire(request.schemaName(), user)) {
+                status.setRollbackOnly();
+                return new Reservation(null, ModelFailure.RATE_LIMITED);
+              }
+              return held;
+            });
+    if (r.failure() != null) return new Failed(r.failure());
+    ResponsesOutcome result = call.get();
+    var usage = result.usage();
+    // 타임아웃 등 과금 여부가 불분명하면 예약액 유지. 월이 넘어가도 예약한 달에 정산한다.
+    if (usage.inputTokens() > 0 && usage.outputTokens() > 0) {
+      BigDecimal delta = prices.won(usage.inputTokens(), usage.outputTokens()).subtract(max);
+      jdbc.sql("update ai_month set won=won+? where month_start=?")
+          .params(delta, r.month())
+          .update();
     }
+    return result;
   }
 
   private record Reservation(LocalDate month, ModelFailure failure) {}

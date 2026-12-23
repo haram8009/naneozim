@@ -17,6 +17,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 @IntegrationTest
 class AiBudgetTest {
   @Autowired AiBudget budget;
+  @Autowired CallRateLimiter limiter;
   @Autowired AiPreferences preferences;
   @Autowired JdbcTemplate jdbc;
   long user;
@@ -24,6 +25,7 @@ class AiBudgetTest {
 
   @BeforeEach
   void start() {
+    limiter.clear();
     user = new TripFixtures(jdbc).user(436991234L);
     jdbc.update("delete from ai_daily where user_id=?", user);
     jdbc.update("delete from ai_preference where user_id=?", user);
@@ -88,17 +90,12 @@ class AiBudgetTest {
   }
 
   @Test
-  void 같은_요청이_처리_중이면_한_번만_예약한다() {
-    preferences.update(user, "TEXT", true, 1);
-    var request = new ResponsesRequest("test", "same", "fixed", Map.of(), 500);
+  void 타임아웃은_예약액을_남긴다() {
     budget.send(
         user,
-        Attempt.TEXT,
-        request,
-        () -> {
-          assertThat(send(Attempt.TEXT, "same")).isEqualTo(new Failed(ModelFailure.RATE_LIMITED));
-          return new Failed(ModelFailure.TIMEOUT);
-        });
+        Attempt.FIRST,
+        new ResponsesRequest("test", "same", "fixed", Map.of(), 500),
+        () -> new Failed(ModelFailure.TIMEOUT));
     assertThat(jdbc.queryForObject("select won from ai_month", BigDecimal.class))
         .isEqualByComparingTo("11");
   }
