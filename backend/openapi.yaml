@@ -595,7 +595,6 @@ paths:
     post:
       tags: [Distribution]
       operationId: previewDistribution
-      x-not-implemented: true
       summary: 미정 공용 짐의 담당자와 보관 위치를 미리 계산한다
       description: |
         활성 멤버만 요청한다. 한 시점의 입력으로 계산하고 기존 담당과 체크는 바꾸지 않는다.
