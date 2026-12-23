@@ -33,7 +33,8 @@ export function useDistribution(home: Ref<TripHome | null>, reload: () => Promis
   }
   onScopeDispose(() => reset())
   const membersOf = (h: TripHome) => h.members.map((m) => m.memberId).join()
-  const inputs = (h: TripHome) => JSON.stringify([h.members.map((m) => m.confirmed), h.sharedItems])
+  const inputs = (h: TripHome) =>
+    JSON.stringify([h.members.map((m) => [m.confirmed, m.bagRemainingPercent]), h.sharedItems])
   watch(home, (now, old) => {
     if (!old || !now || old.trip.id !== now.trip.id || old.me.memberId !== now.me.memberId)
       return reset()
@@ -56,11 +57,8 @@ export function useDistribution(home: Ref<TripHome | null>, reload: () => Promis
     try {
       if (!blockers.length) {
         title.value = loading
-        const result = await call(
-          api.POST('/trips/{tripId}/distribution/preview', {
-            params: { path: { tripId: trip.id } },
-          }),
-        )
+        const params = { path: { tripId: trip.id } }
+        const result = await call(api.POST('/trips/{tripId}/distribution/preview', { params }))
         if (request !== sequence) return
         preview.value = result
         title.value = {
@@ -73,10 +71,8 @@ export function useDistribution(home: Ref<TripHome | null>, reload: () => Promis
         blockers.push(...result.blockers)
         if (result.status === 'OPTIMAL' && result.expiresAt) {
           key = crypto.randomUUID()
-          timer = window.setTimeout(
-            () => reset('', 'expired'),
-            Math.max(0, Date.parse(result.expiresAt) - Date.now()),
-          )
+          const remaining = Date.parse(result.expiresAt) - Date.now()
+          timer = window.setTimeout(() => reset('', 'expired'), remaining)
         }
       }
       reasons.value = blockers.map((b) =>
@@ -98,19 +94,16 @@ export function useDistribution(home: Ref<TripHome | null>, reload: () => Promis
     if (!retry.value && Date.parse(plan.expiresAt) <= Date.now()) return reset('', 'expired')
     clearTimeout(timer)
     const request = sequence
-    const params = { path: { tripId: home.value.trip.id } }
+    const path = { tripId: home.value.trip.id }
     status.value = 'applying'
     try {
-      await call(
-        api.POST('/trips/{tripId}/distribution/apply', {
-          params: { ...params, header: { 'Idempotency-Key': key } },
-          body: { previewId: plan.previewId },
-        }),
-      )
+      const params = { path, header: { 'Idempotency-Key': key } }
+      const body = { previewId: plan.previewId }
+      await call(api.POST('/trips/{tripId}/distribution/apply', { params, body }))
       if (request !== sequence) return
       preview.value = undefined
       void reload()
-      const me = await call(api.GET('/trips/{tripId}/me/items', { params }))
+      const me = await call(api.GET('/trips/{tripId}/me/items', { params: { path } }))
       if (request !== sequence) return
       if (me.confirmedAt) reset('', 'confirmed')
       else if (me.confirmBlockers.length) reset('', 'blocked')

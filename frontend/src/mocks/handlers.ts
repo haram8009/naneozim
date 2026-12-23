@@ -645,22 +645,26 @@ export const handlers = [
     } satisfies components['schemas']['DistributionPreview'])
   }),
   http.post('*/api/trips/:tripId/distribution/apply', async ({ request, params }) => {
+    const { previewId } =
+      (await request.json()) as components['schemas']['ApplyDistributionRequest']
+    if (!previewId || !request.headers.get('Idempotency-Key'))
+      return HttpResponse.json(
+        { code: 'INVALID_INPUT', message: '요청을 확인해 주세요.' },
+        { status: 400 },
+      )
     if (params.tripId === demo.trip.id) {
       demo.sharedItems[0]!.assigneeMemberId = 1
       Object.assign(demo.sharedItems[1]!, { assigneeMemberId: 2, location: 'CHECKED' })
     }
-    const { previewId } =
-      (await request.json()) as components['schemas']['ApplyDistributionRequest']
     return HttpResponse.json({
       previewId,
       appliedItemIds: [1, 2],
     } satisfies components['schemas']['ApplyDistributionResponse'])
   }),
-  http.get('*/api/trips/:tripId', ({ params }) => {
-    return HttpResponse.json(
-      params.tripId === demo.trip.id ? demo : mockTripHome(String(params.tripId)),
-    )
-  }),
+  http.get('*/api/trips/autoTrip_271', () => HttpResponse.json(demo)),
+  http.get('*/api/trips/:tripId', ({ params }) =>
+    HttpResponse.json(mockTripHome(String(params.tripId))),
+  ),
   http.put('*/api/trips/:tripId', () => new HttpResponse(null, { status: 204 })),
   // 초대 링크: 개발 서버의 미리보기 주소로 돌려준다.
   http.get('*/api/trips/:tripId/invite', () =>

@@ -187,7 +187,7 @@ function distributionAction(action: string) {
   if (action === 'recalculate') return calculate()
   closeDistribution()
   if (action !== 'returnToTrip')
-    void router.push({ name: 'my-items', params: { tripId: tripId.value } })
+    void router.push({ name: 'my-items', state: { reviewResult: true } })
 }
 const otherSheet = computed(
   () =>
@@ -381,7 +381,9 @@ async function assign(memberId: number | null) {
   />
   <Sheet v-else-if="title" @close="closeDistribution">
     <div class="min-h-0 space-y-3 overflow-y-auto break-words">
-      <SheetTitle ref="distributionTitle" tabindex="-1" aria-live="polite">{{ title }}</SheetTitle>
+      <SheetTitle ref="distributionTitle" tabindex="-1" class="outline-none">{{
+        title
+      }}</SheetTitle>
       <p>이미 정한 담당자는 그대로 두고 미정인 짐만 나눠요.</p>
       <p v-for="reason in reasons" :key="reason">{{ reason }}</p>
       <template v-if="preview">
