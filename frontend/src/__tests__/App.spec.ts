@@ -187,7 +187,7 @@ describe('사이트 진입', () => {
       )
     })
 
-    it('홈 화면에 추가하면 브랜드 아이콘과 이름을 쓰고 브라우저로 연다', () => {
+    it('홈 화면에 추가하면 브랜드 아이콘과 이름을 쓰고 독립 실행으로 연다', () => {
       expect(doc.querySelector('head link[rel="manifest"]')?.getAttribute('href')).toBe(
         '/manifest.webmanifest',
       )
@@ -197,10 +197,15 @@ describe('사이트 진입', () => {
       expect(manifest).toMatchObject({
         name: '나눠, 짐!',
         short_name: '나너짐',
-        display: 'browser',
+        id: '/',
+        display: 'standalone',
         start_url: '/',
+        // 로그인 주소(/api/auth/…)와 초대 링크(/invites/…)가 모두 앱 안이어야 카카오에서 앱으로 돌아온다
+        scope: '/',
         lang: 'ko',
       })
+      // 주소를 박지 않는다. 도메인을 바꿔도 같은 파일을 쓴다(#347)
+      expect(JSON.stringify(manifest)).not.toMatch(/https?:/)
       expect(manifest.theme_color).toBe(
         doc.querySelector('meta[name="theme-color"]')?.getAttribute('content'),
       )

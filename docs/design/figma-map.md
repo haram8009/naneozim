@@ -24,6 +24,17 @@ Figma UXUI 파일에서 어떤 화면이 어디에 있는지와 작업 규칙만
 | [#461](https://github.com/haram8009/naneozim/issues/461) | [28 사진 반영 가능 항목 없음](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-59340) · [29 사진 반영 권한 변경](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-59395) · [30 반영 도중 삭제·수정 충돌](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-59501) |
 | [#271](https://github.com/haram8009/naneozim/issues/271) | [31 참여자 변경으로 미리보기 무효](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-59556) · [32 미리보기 만료](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-59620) · [33 분배 적용 중 중복 요청 방지](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-59683) · [34 분배 후 확정 차단](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-59722) · [35 분배 후 주의 재확인](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-59761) · [36 분배 후 확정 유지](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-59800) |
 
+### 홈 화면 추가와 오프라인 (#348)
+
+| 화면 | 여는 때 | 표시와 동작 |
+| --- | --- | --- |
+| [`[확정]` 07 홈 화면 추가 안내](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58025) | 여행방을 만들거나 참여해 개인 짐 고르기를 마친 뒤 홈에서 한 번 | 시트. [나중에]는 닫고, [설치 방법 보기]는 08이나 09를 연다 |
+| [`[확정]` 08 iPhone 설치](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58108) · [`[확정]` 09 Android 설치](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58147) | 07, 서비스 안내의 '홈 화면에 추가' | 기기에 맞는 세 단계. 컴퓨터에서는 둘 다 보인다. [여행방으로]는 여행방 홈 |
+| [`[확정]` 10 카카오톡 외부 브라우저](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58186) | 카카오톡 안에서 07 대신, 서비스 안내의 '홈 화면에 추가' | 시트. [여행방 링크 복사]는 지금 여행방의 주소를 복사하고 닫는다. 복사하지 못하면 열어 둔다 |
+| [`[확정]` 11 오프라인 복귀](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58269) | 여행방 홈·내 짐·경비를 처음 불러오다 연결이 끊겼을 때 | 아래 탭 없이 화면을 채운다. [다시 시도]는 같은 화면을 다시 연다 |
+
+홈 화면에서 연 첫 방문 소개에는 '여행방 만들기' 아래에 [로그인]이 있다. Figma에는 없는 버튼이다.
+
 ## 스마트 짐 관리 · [확정]
 
 [개별 프레임 74개와 동작](../product/smart-packing/figma-screens.md) · [제품 정책 대조](../product/smart-packing/figma-review.md)
@@ -449,7 +460,7 @@ Screens · 작업 중 페이지의 F01 사진 체크 18개, F02 자주 챙기는
 | [`[확정]` 여행 정보 수정 · 국내국제 변경](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1436-7679) | 1436:7679 | 국내·국제가 저장된 값과 다르면 안내가 '저장하면 반입 기준이 달라져서 모두의 확정이 풀려요.'로 바뀐다 |
 | [`[확정]` 멤버 관리 · 방장](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1397-8126) | 1397:8126 | 방 정보의 '멤버 관리'에서 진입. 멤버 목록, 방장 넘기기, 방 나가기 |
 | [`[확정]` 멤버 관리 · 멤버](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1397-8198) | 1397:8198 | 방 정보의 '멤버 관리'에서 진입. 멤버 목록, 방 나가기 |
-| [`[확정]` 서비스 안내](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1397-8261) | 1397:8261 | BETA 소개, ‘메뉴로 돌아가기’ 버튼(누르면 내 정보로 간다, #496), 개인정보 처리방침 링크 |
+| [`[확정]` 서비스 안내](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1397-8261) | 1397:8261 | BETA 소개, ‘메뉴로 돌아가기’ 버튼, 개인정보 처리방침 링크. 앱의 버튼은 가는 곳대로 '내 정보로 돌아가기'이고(#348), 그림 아래에 [홈 화면에 추가](#홈-화면-추가와-오프라인-348) 줄이 있다 |
 
 ### 회원 탈퇴 (#417, 12/22)
 
@@ -528,7 +539,7 @@ Screens · 작업 중 페이지의 F01 사진 체크 18개, F02 자주 챙기는
 | [`[확정]` 여행지 미인식](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1339-7108) | 1339:7108 | '기본 짐으로 시작할까요?' 아래 '여행지 정보를 찾지 못해 기본 짐만 보여드려요'. 버튼은 [선택한 짐으로 설정]만 |
 | [`[확정]` 기본 짐으로 진행](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1314-5389) | 1314:5389 | '기본 짐으로 시작할까요?'와 기본 짐만 |
 
-**초기 짐 고르기 · 참여 직후 시트** (1314:5478) — 홈 위 시트 '내 짐은 무엇을 챙길까요?'. '{목적지}라서 챙기면 좋은 짐'(추천, 체크 안 함)과 '늘 챙기는 짐'(기본, 체크) 두 칸. 반입 규칙이 있는 짐은 줄 끝에 '반입 주의'.
+**초기 짐 고르기 · 참여 직후 시트** (1314:5478) — 홈 위 시트 '내 짐은 무엇을 챙길까요?'. '{목적지}라서 챙기면 좋은 짐'(추천, 체크 안 함)과 '늘 챙기는 짐'(기본, 체크) 두 칸. 위험 품목은 줄 끝에 '반입 주의'.
 
 | 프레임 | 노드 | 내용 |
 |---|---|---|

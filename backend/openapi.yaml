@@ -1004,7 +1004,7 @@ components:
         category: { $ref: '#/components/schemas/ItemCategory' }
         quantity: { type: integer, format: int32, minimum: 1, description: 기본 수량 + 박당 수량 × 박 수 }
         recommended: { type: boolean, description: true면 여행지 추천(처음에 체크 안 함), false면 기본 짐(처음에 체크) }
-        carriageCaution: { type: boolean, description: 반입 규칙이 있는 품목. 줄 끝에 '반입 주의' }
+        carriageCaution: { type: boolean, description: 위험 품목. 줄 끝에 '반입 주의' }
     PackingSuggestionResponse:
       type: object
       required: [status, items]
@@ -1032,6 +1032,12 @@ components:
           uniqueItems: true
           maxItems: 50
           description: '`GET /trips/{tripId}/me/initial-items`의 `items` 안에서만. 비어 있어도 된다'
+          items: { type: integer, format: int64 }
+        manuallySelectedCatalogItemIds:
+          type: array
+          nullable: true
+          maxItems: 50
+          description: 선택한 품목 중 사용자가 직접 체크한 기본 짐. 여행지 추천은 자동으로 집계한다
           items: { type: integer, format: int64 }
     CreateTripResponse:
       type: object
@@ -1386,7 +1392,7 @@ components:
       properties:
         catalogMatched: { type: boolean }
         estimatedWeightG: { type: integer, format: int32, nullable: true }
-        restricted: { type: boolean, description: 위험 품목 }
+        restricted: { type: boolean, description: 위험 품목(위치를 골라야 확정할 수 있음). 반입 규칙이 있어도 아닐 수 있다 }
         carriage:
           nullable: true
           description: 항공편 없음이면 null

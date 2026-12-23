@@ -85,3 +85,9 @@
 | 항목 | 결정 | 반영한 곳 |
 |---|---|---|
 | 글꼴을 앱에서 내린다 (#401) | Noto Sans KR을 `@fontsource-variable/noto-sans-kr`(OFL)로 빌드에 넣어 같은 주소에서 내린다. 로그인이나 처리방침보다 먼저 방문자의 IP가 Google에 가는 것을 없앤다. 가변 글꼴이라 400·500·700을 파일 하나로 쓰고, 글자 범위마다 나뉜 124개 중 화면에 있는 글자의 파일만 받는다. 글꼴 CSS는 `main.ts`에서 따로 받아 입구 화면을 막지 않는다. JS가 꺼져 있으면 system-ui로 보인다 | `frontend/src/main.ts`, `frontend/index.html`, `frontend/src/assets/main.css`, `frontend/.storybook/preview.ts`, `frontend/src/__tests__/selfHostedFont.spec.ts` |
+
+## 2026-12-23
+
+| 항목 | 결정 | 반영한 곳 |
+|---|---|---|
+| 선택 분석 (#345) | 탭의 sessionStorage에 동의한 프로젝트와 임의 가명만 둔다. SDK 없이 허용한 사건만 전송하고 재시도하지 않는다. Compose가 실행 시 공개 프로젝트 키를 주며 빈 값이면 기능을 끈다 | `frontend/src/utils/betaEvents.ts`, [이벤트 계약](../plan/beta-analytics.md) |

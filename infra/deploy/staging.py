@@ -10,7 +10,7 @@ import sys
 from urllib.parse import urlsplit
 
 PROJECT = "naneozim-staging"
-ALLOWED = {"PUBLIC_ORIGIN", "KAKAO_CLIENT_ID", "KAKAO_CLIENT_SECRET",
+ALLOWED = {"POSTHOG_KEY", "PUBLIC_ORIGIN", "KAKAO_CLIENT_ID", "KAKAO_CLIENT_SECRET",
            "KAKAO_ADMIN_KEY", "DB_PASSWORD", "BACKEND_IMAGE", "FRONTEND_IMAGE",
            "OPENAI_API_KEY", "OPENAI_BASE_URL"}
 AI_HOSTS = {"https://api.openai.com/v1", "https://gms.ssafy.io/gmsapi/api.openai.com/v1"}
@@ -77,6 +77,11 @@ def validate(prod, stage, directory):
             and all(str(p["published"]) != "8001" for s in live.values()
                     for p in s.get("ports", [])), "port")
 
+    key = test["frontend"]["environment"].get("POSTHOG_KEY")
+    if key:
+        require(re.fullmatch(r"phc_[A-Za-z0-9]+", key)
+                and key != live["frontend"].get("environment", {}).get("POSTHOG_KEY"),
+                "analytics project")
     db = test["db"]["environment"]
     api = test["backend"]["environment"]
     other = live["backend"]["environment"]

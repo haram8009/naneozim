@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { trackBeta } from '@/utils/betaEvents'
 import {
   computed,
   nextTick,
@@ -233,6 +234,7 @@ async function load(retry: boolean) {
 }
 
 function show(status: SuggestionStatus, items: SuggestedItem[]) {
+  if (items.some((item) => item.recommended)) trackBeta({ name: 'suggestion_shown' })
   shown.value = { status, items }
   checkedIds.value = new Set(items.filter((i) => !i.recommended).map((i) => i.catalogItemId))
   phase.value = 'list'
@@ -288,6 +290,13 @@ async function create(catalogItemIds: number[] | null) {
         },
       }),
     )
+    trackBeta({ name: 'trip_saved' })
+    if (
+      shown.value?.items.some(
+        (item) => item.recommended && catalogItemIds?.includes(item.catalogItemId),
+      )
+    )
+      trackBeta({ name: 'suggestion_saved' })
     storeDraft(null)
     endDemo()
     // 방장도 방을 만든 직후 홈에서 개인 짐을 고른다(log 12/21)

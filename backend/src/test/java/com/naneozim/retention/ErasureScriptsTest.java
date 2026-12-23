@@ -57,6 +57,10 @@ class ErasureScriptsTest {
     assertThat(count("item where owner_member_id = ?", room.leaver())).isZero();
     assertThat(count("required_item_state where member_id = ?", room.leaver())).isZero();
     assertThat(count("member_baggage where member_id = ?", room.leaver())).isZero();
+    if (RecommendationFixture.present(jdbc)) {
+      assertThat(count("item_recommendation where member_id = ?", room.leaver())).isZero();
+      assertThat(count("item_recommendation where member_id = ?", room.stayer())).isOne();
+    }
     assertThat(name(room.leaver())).isEqualTo("나간 멤버");
     // 남기는 멤버 행에는 언제 방을 쓰고 확정했는지도 남기지 않는다. joined_at은 비울 수 없어 나간 시각과 같게 둔다
     assertThat(
@@ -200,7 +204,7 @@ class ErasureScriptsTest {
                 where contype = 'f' and confrelid = 'member'::regclass
                 """,
                 String.class))
-        .containsExactlyInAnyOrderElementsOf(MEMBER_TABLES);
+        .containsExactlyInAnyOrderElementsOf(RecommendationFixture.tables(jdbc, MEMBER_TABLES));
   }
 
   /** 두 멤버의 방. 하람은 나갔고 지출을 함께 나눴다. 다른 멤버는 남아 있다. */
@@ -225,6 +229,7 @@ class ErasureScriptsTest {
             Long.class,
             tripId);
     for (long member : List.of(leaver, stayer)) {
+      RecommendationFixture.insert(jdbc, member);
       jdbc.update(
           """
           insert into item (trip_id, category, name, owner_member_id, quantity, weight_estimated,

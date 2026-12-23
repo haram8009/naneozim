@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { trackBeta } from '@/utils/betaEvents'
 import { computed, nextTick, ref, useId, useTemplateRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ApiError, api, call, itemConflictLatest } from '@/api/client'
@@ -276,6 +277,7 @@ async function submitPurchase(fields: ExpenseFields) {
         },
       }),
     )
+    trackBeta({ name: 'expense_saved' }, key)
     if (!isCurrent()) return
     if (!(await reloadItem({ keepForm: true })) && isCurrent() && item.value) {
       // 다시 부르지 못했으면 등록 응답으로 지출 있음을 보인다. version은 옛 값이라 다음 저장은 서버가 확인한다.
@@ -336,6 +338,7 @@ async function save() {
         body: { version: item.value.version, ...changes.value },
       }),
     )
+    trackBeta({ name: 'item_edited' })
     await backToList()
   } catch (error) {
     // 다시 불러오는 동안에도 저장하기를 잠가 둔다.
@@ -354,6 +357,7 @@ async function remove() {
         params: { path: target },
       }),
     )
+    trackBeta({ name: 'item_deleted' })
     await backToList()
   } catch (error) {
     confirmingDelete.value = false

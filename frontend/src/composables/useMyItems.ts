@@ -3,6 +3,7 @@ import { api, call } from '@/api/client'
 import type { components } from '@/api/schema'
 import { usePolling } from './usePolling'
 import { useTripErrorHandler } from './useTripErrorHandler'
+import { useTripOffline } from './useTripOffline'
 
 export type MyItems = components['schemas']['MyItemsResponse']
 
@@ -13,6 +14,7 @@ export type MyItems = components['schemas']['MyItemsResponse']
 export function useMyItems(tripId: Ref<string>, { poll = false } = {}) {
   const myItems = ref<MyItems | null>(null)
   const handleError = useTripErrorHandler()
+  const showOffline = useTripOffline()
 
   // useTripHome과 같다. 다른 방으로 옮기면 앞 방 응답은 버리고, 같은 방에서 겹치면
   // 마지막으로 보낸 요청의 응답만 쓴다(#152). keep이면 보이는 내용을 두고 다시 부른다.
@@ -32,7 +34,9 @@ export function useMyItems(tripId: Ref<string>, { poll = false } = {}) {
       )
       if (request === latest && id === tripId.value) myItems.value = response
     } catch (error) {
-      if (request === latest && id === tripId.value) handleError(error)
+      if (request !== latest || id !== tripId.value) return
+      if (myItems.value === null && showOffline(error)) return
+      handleError(error)
     } finally {
       loading -= 1
     }
