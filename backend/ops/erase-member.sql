@@ -45,6 +45,10 @@ BEGIN
   IF to_regclass('item_recommendation') IS NOT NULL THEN
     DELETE FROM item_recommendation WHERE member_id = target;
   END IF;
+  -- 짐 추가의 재전송 기록. V26 전의 DB에는 표가 없다
+  IF to_regclass('item_create_request') IS NOT NULL THEN
+    DELETE FROM item_create_request WHERE member_id = target;
+  END IF;
   DELETE FROM member_baggage b WHERE b.member_id = target;
   GET DIAGNOSTICS n_baggage = ROW_COUNT;
 

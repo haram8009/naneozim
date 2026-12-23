@@ -1,5 +1,6 @@
 package com.naneozim.carriage.application;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -29,7 +30,20 @@ public record Verdict(
       String sourceUrl,
       LocalDate effectiveDate,
       Long totalQuantity,
-      Integer maxQuantity) {}
+      Integer maxQuantity,
+      @JsonInclude(JsonInclude.Include.NON_NULL) Long totalMl,
+      @JsonInclude(JsonInclude.Include.NON_NULL) Integer maxMl) {
+
+    CarriageReason(
+        CarriageReasonCode code,
+        String note,
+        String sourceUrl,
+        LocalDate effectiveDate,
+        Long totalQuantity,
+        Integer maxQuantity) {
+      this(code, note, sourceUrl, effectiveDate, totalQuantity, maxQuantity, null, null);
+    }
+  }
 
   static Verdict review(CarriageReasonCode code) {
     return new Verdict(

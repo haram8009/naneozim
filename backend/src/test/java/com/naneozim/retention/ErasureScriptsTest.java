@@ -32,7 +32,14 @@ class ErasureScriptsTest {
 
   /** 멤버를 가리키는 표. 새 표가 멤버를 가리키면 개인 삭제 스크립트에도 더해야 한다. */
   private static final List<String> MEMBER_TABLES =
-      List.of("expense", "expense_share", "item", "member_baggage", "required_item_state", "trip");
+      List.of(
+          "expense",
+          "expense_share",
+          "item",
+          "item_create_request",
+          "member_baggage",
+          "required_item_state",
+          "trip");
 
   @Autowired JdbcTemplate jdbc;
   @Autowired MockMvc mvc;
@@ -230,6 +237,10 @@ class ErasureScriptsTest {
             tripId);
     for (long member : List.of(leaver, stayer)) {
       RecommendationFixture.insert(jdbc, member);
+      jdbc.update(
+          "insert into item_create_request (member_id, idempotency_key, request_hash)"
+              + " values (?, gen_random_uuid(), repeat('0', 64))",
+          member);
       jdbc.update(
           """
           insert into item (trip_id, category, name, owner_member_id, quantity, weight_estimated,

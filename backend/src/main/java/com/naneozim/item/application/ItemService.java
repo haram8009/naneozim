@@ -10,12 +10,14 @@ import com.naneozim.item.domain.PackingValues;
 import com.naneozim.item.domain.PersonalItem;
 import com.naneozim.item.domain.RequiredItem;
 import com.naneozim.item.domain.SharedItem;
+import com.naneozim.item.domain.WeightOrigin;
 import com.naneozim.member.application.ConfirmationRelease;
 import com.naneozim.member.application.Membership;
 import com.naneozim.reference.application.Catalog;
 import com.naneozim.reference.application.CatalogMatch;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -37,6 +39,8 @@ public class ItemService {
   private final ConfirmationRelease confirmations;
   private final PurchaseExpenses purchases;
   private final CatalogChoices choices;
+  private final SaveCarriage carriage;
+  private final ItemCreateRequests requests;
 
   ItemService(
       ItemRepository items,
@@ -47,7 +51,9 @@ public class ItemService {
       PackingDefaults defaults,
       ConfirmationRelease confirmations,
       PurchaseExpenses purchases,
-      CatalogChoices choices) {
+      CatalogChoices choices,
+      SaveCarriage carriage,
+      ItemCreateRequests requests) {
     this.items = items;
     this.membership = membership;
     this.catalog = catalog;
@@ -57,15 +63,39 @@ public class ItemService {
     this.confirmations = confirmations;
     this.purchases = purchases;
     this.choices = choices;
+    this.carriage = carriage;
+    this.requests = requests;
   }
+
+  /** 추가 결과. created가 false면 같은 멱등키로 이미 만든 짐이다. */
+  public record Created(OwnItem own, boolean created) {}
 
   /**
    * 개인 짐은 부른 사람이 주인인 비공개 짐(visible 기본 false). 필수 짐은 모든 멤버에게 값을 만들고 부른 사람의 값을 돌려준다. 위치가 없으면 챙기는 사람의
    * 기본 위치. 개인 짐은 내 확정을, 필수 짐은 모두의 확정을 푼다(공용 짐은 풀지 않는다).
+   *
+   * <p>key(없으면 null)가 이미 처리한 멱등키면 입력을 다시 검사하지 않고 그때 만든 짐의 지금 값을 돌려준다. 그 짐을 지웠으면 다시 만들지 않고 404다.
+   * 어디에도 실을 수 없는 짐이면 409 CARRIAGE_PROHIBITED다(S25).
    */
   @Transactional
-  public OwnItem create(long tripId, long userId, NewItem in) {
+  public Created create(long tripId, long userId, UUID key, NewItem in) {
     long me = membership.requireMemberId(tripId, userId);
+    // 여행방 → 멤버 순서로 잠근다. 필수 짐은 나중에 세게 잠글 것이라 처음부터 같은 세기로 잡는다
+    if (in.category() == ItemCategory.REQUIRED) {
+      requiredStates.lockTrip(tripId);
+    } else {
+      shareTrip(tripId);
+    }
+    if (key != null) {
+      Optional<Long> done = requests.claim(me, key, in);
+      if (done.isPresent()) {
+        // 여행방 잠금을 기다리는 사이 나갔으면 보이지 않는다
+        if (!membership.isActiveMember(me, tripId)) {
+          throw ApiException.of(ErrorCode.TRIP_NOT_FOUND);
+        }
+        return new Created(own(tripId, me, done.get()), false);
+      }
+    }
     String name = validName(in.name());
     if (in.category() == ItemCategory.SHARED) {
       lockForShared(tripId, me, in.assigneeMemberId());
@@ -77,19 +107,21 @@ public class ItemService {
             ? Optional.of(choices.require(in.catalogItemId()))
             : catalog.match(name);
     Long catalogId = match.map(CatalogMatch::catalogItemId).orElse(null);
+    Weight weight = Weight.of(in.weightG(), in.weightEstimated(), match);
     PackingValues values =
-        new PackingValues(
+        PackingValues.of(
             in.quantity() == null ? 1 : in.quantity(),
-            in.weightG() != null
-                ? in.weightG()
-                : match.map(CatalogMatch::defaultWeightG).orElse(null),
-            in.weightG() != null ? in.weightEstimated() : match.isPresent(),
+            weight.grams(),
+            weight.origin(),
             in.location() != null
                 ? in.location()
                 : defaults.location(
                     in.category() == ItemCategory.SHARED ? in.assigneeMemberId() : (Long) me,
                     catalogId),
-            false);
+            in.conditions() == null ? null : in.conditions().orNull());
+    Long carrier = in.category() == ItemCategory.SHARED ? in.assigneeMemberId() : (Long) me;
+    carriage.requireNotProhibited(
+        tripId, carrier, null, new SaveCarriage.Subject(catalogId, values.conditions()));
     boolean purchase = Boolean.TRUE.equals(in.needsPurchase());
     boolean visible = Boolean.TRUE.equals(in.visible());
     Item item =
@@ -98,11 +130,6 @@ public class ItemService {
               items.save(
                   new SharedItem(tripId, name, catalogId, values, in.assigneeMemberId(), purchase));
           case PERSONAL -> {
-            // INSERT의 여행방 FK 잠금을 먼저 잡아, 멤버 행을 잡은 채 여행방을 기다리지 않는다(#150).
-            jdbc.sql("select id from trip where id = :tripId for key share")
-                .param("tripId", tripId)
-                .query(Long.class)
-                .single();
             defaults.releaseActive(me);
             yield items.save(new PersonalItem(tripId, me, name, catalogId, values, visible));
           }
@@ -113,7 +140,44 @@ public class ItemService {
     if (in.catalogItemId() != null) {
       choices.countAfterCommit("create");
     }
-    return new OwnItem(item, values);
+    if (key != null) {
+      requests.complete(me, key, item.getId());
+    }
+    return new Created(new OwnItem(item, values), true);
+  }
+
+  /** 저장할 무게와 출처. 직접 넣은 무게 → 품목 사전 → AI 순서다(PRD 3-A). 사전에 있는 품목이면 보낸 AI 무게를 쓰지 않는다. */
+  record Weight(Integer grams, WeightOrigin origin) {
+
+    static Weight of(Integer sentG, boolean estimated, Optional<CatalogMatch> match) {
+      if (sentG != null && !estimated) {
+        return new Weight(sentG, WeightOrigin.USER);
+      }
+      return match
+          .map(m -> new Weight(m.defaultWeightG(), WeightOrigin.CATALOG))
+          .orElseGet(() -> new Weight(sentG, WeightOrigin.AI));
+    }
+  }
+
+  /** INSERT의 여행방 FK 잠금을 먼저 잡아, 멤버 행을 잡은 채 여행방을 기다리지 않는다(#150). */
+  private void shareTrip(long tripId) {
+    jdbc.sql("select id from trip where id = :tripId for key share")
+        .param("tripId", tripId)
+        .query(Long.class)
+        .single();
+  }
+
+  /** 이미 만든 짐을 부른 사람 기준으로. 지웠으면 404. */
+  private OwnItem own(long tripId, long me, long itemId) {
+    Item item =
+        items
+            .findVisible(itemId, tripId, me)
+            .orElseThrow(() -> ApiException.of(ErrorCode.ITEM_NOT_FOUND));
+    return switch (item) {
+      case SharedItem shared -> purchases.attach(new OwnItem(item, shared.getValues()), me);
+      case PersonalItem personal -> new OwnItem(item, personal.getValues());
+      default -> new OwnItem(item, requiredStates.mine(itemId, me));
+    };
   }
 
   /**
@@ -170,10 +234,9 @@ public class ItemService {
     }
   }
 
-  /** 필수 짐과 나가지 않은 모든 멤버의 값 행. 확정을 풀기 전에 trip 행을 잠근다(#150). */
+  /** 필수 짐과 나가지 않은 모든 멤버의 값 행. 부르기 전에 trip 행을 잠가 두어야 한다(#150). */
   private Item createRequired(
       long tripId, long me, String name, Long catalogId, PackingValues mine) {
-    requiredStates.lockTrip(tripId);
     confirmations.releaseAll(tripId);
     Item item = items.saveAndFlush(new RequiredItem(tripId, name, catalogId));
     requiredStates.create(item.getId(), tripId, me, catalogId, mine);
@@ -181,14 +244,10 @@ public class ItemService {
   }
 
   /**
-   * 나가기는 trip → member 순서로 잠근다. 멤버 행을 잡은 채 INSERT의 여행방 FK 잠금을 기다리지 않게 먼저 잡는다(#150, #173). 부른 사람과
-   * 담당자를 ID 순서로 잠그고, 기다린 사이 부른 사람이 나갔으면 짐을 만들지 않는다(#470, #484).
+   * 나가기는 trip → member 순서로 잠근다. 그래서 {@link #shareTrip} 뒤에 부른다(#150, #173). 부른 사람과 담당자를 ID 순서로 잠그고,
+   * 기다린 사이 부른 사람이 나갔으면 짐을 만들지 않는다(#470, #484).
    */
   private void lockForShared(long tripId, long me, Long assignee) {
-    jdbc.sql("select id from trip where id = :tripId for key share")
-        .param("tripId", tripId)
-        .query(Long.class)
-        .single();
     List<Long> others = assignee == null ? List.of() : List.of(assignee);
     if (!membership.lockForPacking(tripId, me, others)) {
       throw ApiException.of(ErrorCode.TRIP_NOT_FOUND);

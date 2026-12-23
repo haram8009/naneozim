@@ -135,6 +135,7 @@ class AccountErasure {
     for (String sql :
         List.of(
             "delete from item_recommendation where member_id in (:members)",
+            "delete from item_create_request where member_id in (:members)",
             "delete from item where owner_member_id in (:members)",
             "delete from required_item_state where member_id in (:members)",
             "delete from member_baggage where member_id in (:members)")) {

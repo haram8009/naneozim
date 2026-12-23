@@ -4,7 +4,6 @@ import com.naneozim.common.error.ApiException;
 import com.naneozim.common.error.ErrorCode;
 import com.naneozim.item.domain.Item;
 import com.naneozim.item.domain.ItemRepository;
-import com.naneozim.item.domain.PackingValues;
 import com.naneozim.item.domain.PersonalItem;
 import com.naneozim.item.domain.RequiredItemState;
 import com.naneozim.item.domain.RequiredItemStateRepository;
@@ -73,17 +72,13 @@ public class ItemChecker {
           .param("checked", checked)
           .param("id", itemId)
           .update();
-      return new OwnItem(personal, withChecked(personal.getValues(), checked));
+      return new OwnItem(personal, personal.getValues().withChecked(checked));
     }
     RequiredItemState mine =
         states
             .findById(new RequiredItemState.Key(item.getId(), me))
             .orElseThrow(() -> ApiException.of(ErrorCode.ITEM_NOT_FOUND));
-    mine.changeValues(withChecked(mine.getValues(), checked));
+    mine.changeValues(mine.getValues().withChecked(checked));
     return new OwnItem(item, mine.getValues());
-  }
-
-  private static PackingValues withChecked(PackingValues v, boolean checked) {
-    return new PackingValues(v.quantity(), v.weightG(), v.weightEstimated(), v.location(), checked);
   }
 }

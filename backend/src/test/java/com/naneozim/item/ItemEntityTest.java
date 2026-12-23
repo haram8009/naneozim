@@ -2,6 +2,7 @@ package com.naneozim.item;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.naneozim.item.domain.ConditionValues;
 import com.naneozim.item.domain.ItemLocation;
 import com.naneozim.item.domain.ItemRepository;
 import com.naneozim.item.domain.PackingValues;
@@ -10,8 +11,10 @@ import com.naneozim.item.domain.RequiredItem;
 import com.naneozim.item.domain.RequiredItemState;
 import com.naneozim.item.domain.RequiredItemStateRepository;
 import com.naneozim.item.domain.SharedItem;
+import com.naneozim.item.domain.WeightOrigin;
 import com.naneozim.support.IntegrationTest;
 import com.naneozim.support.TripFixtures;
+import java.math.BigDecimal;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -38,8 +41,18 @@ class ItemEntityTest {
 
   @Test
   void 공용_짐과_개인_짐은_분류에_맞는_클래스로_다시_읽는다() {
-    PackingValues values = new PackingValues(2, 300, true, ItemLocation.CHECKED, false);
-    PackingValues noWeight = new PackingValues(1, null, false, ItemLocation.ON_BODY, false);
+    PackingValues values =
+        new PackingValues(
+            2,
+            300,
+            true,
+            ItemLocation.CHECKED,
+            false,
+            WeightOrigin.AI,
+            new ConditionValues(
+                null, new BigDecimal("10000"), new BigDecimal("3.7"), 100, true, null, null, null));
+    PackingValues noWeight =
+        new PackingValues(1, null, false, ItemLocation.ON_BODY, false, null, null);
     long shared = items.save(new SharedItem(trip, "멀티탭", null, values, null, true)).getId();
     long personal = items.save(new PersonalItem(trip, member, "부적", null, noWeight, false)).getId();
 
@@ -77,6 +90,6 @@ class ItemEntityTest {
     assertThat(states.findById(new RequiredItemState.Key(id, member)))
         .get()
         .extracting(RequiredItemState::getValues)
-        .isEqualTo(new PackingValues(1, 50, true, ItemLocation.ON_BODY, true));
+        .isEqualTo(new PackingValues(1, 50, true, ItemLocation.ON_BODY, true, null, null));
   }
 }

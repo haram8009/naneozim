@@ -41,7 +41,7 @@
 | `member.id`, `trip_id`, `joined_at`, `left_at` | 남긴다 | 지출이 가리키고, 방의 보관 기간을 셀 때 쓴다. `left_at`이 비어 있으면 지금 시각을 적는다 |
 | `member.withdrawn_at` (새 열) | 적는다 | 번호 순서를 정하고 나간 멤버와 구분한다 |
 | 개인 짐 (`item`, `owner_member_id`가 나) | 지운다. 공개한 짐도 같다 | 본인만 쓰는 기록이다 |
-| `required_item_state` 중 내 값, `member_baggage` | 지운다 | 위와 같다 |
+| `required_item_state` 중 내 값, `member_baggage`, `item_create_request` | 지운다 | 위와 같다 |
 | 공용 짐, 필수 짐 이름 | 남긴다. 내가 맡은 공용 짐은 '미정'이 된다 | 방이 함께 쓰는 기록이다. 만든 사람은 원래 저장하지 않는다 |
 | `expense`, `expense_share` | 그대로 남긴다 | 다른 사람의 정산 금액이 달라지지 않아야 한다 |
 | `trip.host_member_id`, `closed_at` | 나가기 규칙대로 바꾼다 | [5장](#5-방장-마지막-멤버-정산-여러-기기-실패) |

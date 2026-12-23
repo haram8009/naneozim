@@ -43,6 +43,7 @@ class RetentionCleanupTest {
           "expense_share",
           "invite",
           "item",
+          "item_create_request",
           "member",
           "member_baggage",
           "required_item_state",
@@ -356,6 +357,13 @@ class RetentionCleanupTest {
             at);
     jdbc.update(
         """
+        insert into item_create_request (member_id, idempotency_key, request_hash, item_id)
+        values (?, gen_random_uuid(), repeat('0', 64), ?)
+        """,
+        memberId,
+        itemId);
+    jdbc.update(
+        """
         insert into required_item_state
           (item_id, member_id, trip_id, quantity, weight_estimated, updated_at)
         values (?, ?, ?, 1, false, ?)
@@ -401,7 +409,7 @@ class RetentionCleanupTest {
       String where =
           switch (table) {
             case "trip" -> "id = ?";
-            case "member_baggage", "item_recommendation" ->
+            case "member_baggage", "item_recommendation", "item_create_request" ->
                 "member_id in (select id from member where trip_id = ?)";
             default -> "trip_id = ?";
           };

@@ -495,16 +495,26 @@ paths:
     post:
       tags: [Item]
       operationId: createItem
+      description: |
+        `Idempotency-Key`를 보내면 같은 요청을 다시 보내도 짐이 하나만 생긴다(S25). 같은 멤버가 같은 키로 같은 본문을 다시 보내면 처음 만든 짐의 지금 값을 200으로 준다. 그 짐을 지웠으면 다시 만들지 않고 404 `ITEM_NOT_FOUND`다. 실패한 요청은 같은 키로 다시 보낼 수 있다. 일부러 하나 더 추가할 때는 새 키를 쓴다. 헤더가 없으면 보낼 때마다 새 짐이다.
+      parameters:
+        - { name: Idempotency-Key, in: header, required: false, schema: { type: string, format: uuid } }
       requestBody:
         required: true
         content: { application/json: { schema: { $ref: '#/components/schemas/CreateItemRequest' } } }
       responses:
+        '200':
+          description: 같은 멱등키로 이미 만든 짐
+          content: { application/json: { schema: { $ref: '#/components/schemas/SavedItemResponse' } } }
         '201':
           description: 만듦
-          content: { application/json: { schema: { $ref: '#/components/schemas/ItemResponse' } } }
+          content: { application/json: { schema: { $ref: '#/components/schemas/SavedItemResponse' } } }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: '`CARRIAGE_PROHIBITED`(수량과 관계없이 어디에도 실을 수 없는 짐)는 `latest`에 위치별 판정. `IDEMPOTENCY_KEY_REUSED`(같은 키에 다른 본문)는 `latest` 없음'
+          content: { application/json: { schema: { $ref: '#/components/schemas/CarriageProhibitedResponse' } } }
 
   /trips/{tripId}/items/{itemId}:
     parameters:
@@ -519,11 +529,13 @@ paths:
       responses:
         '200':
           description: 고침
-          content: { application/json: { schema: { $ref: '#/components/schemas/ItemResponse' } } }
+          content: { application/json: { schema: { $ref: '#/components/schemas/SavedItemResponse' } } }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/ItemConflict' }
+        '409':
+          description: '`ITEM_VERSION_CONFLICT`는 `latest`에 최신 짐. `PURCHASE_EXPENSE_EXISTS`는 `latest` 없음. `CARRIAGE_PROHIBITED`(이 수정으로 어디에도 실을 수 없는 짐이 됨)는 `latest`에 위치별 판정이고 아무것도 바꾸지 않는다'
+          content: { application/json: { schema: { $ref: '#/components/schemas/ItemUpdateConflictResponse' } } }
     delete:
       tags: [Item]
       operationId: deleteItem
@@ -751,7 +763,7 @@ paths:
               schema: { $ref: '#/components/schemas/CarriagePreviewResponse' }
               examples:
                 quantityExceeded:
-                  summary: 보조배터리 3개. 위탁은 위치 금지와 수량 초과가 겹친다
+                  summary: 보조배터리 3개. 위탁은 위치 금지와 수량 초과가 겹치고, 나머지는 용량도 모른다
                   value:
                     catalogMatched: true
                     estimatedWeightG: 200
@@ -764,6 +776,7 @@ paths:
                         effectiveDate: '2026-12-23'
                         reasons:
                           - { code: QUANTITY_EXCEEDED, note: '1인 2개, 160Wh 이하. 100Wh 초과는 항공사 승인 필요. 기내에서 충전·사용 금지', sourceUrl: 'https://www.korea.kr/news/policyNewsView.do?newsId=148962298', effectiveDate: '2026-12-23', totalQuantity: 3, maxQuantity: 2 }
+                          - { code: CONDITION_REQUIRED, note: '1인 2개, 160Wh 이하. 100Wh 초과는 항공사 승인 필요. 기내에서 충전·사용 금지', sourceUrl: 'https://www.korea.kr/news/policyNewsView.do?newsId=148962298', effectiveDate: '2026-12-23', totalQuantity: null, maxQuantity: null }
                       CHECKED:
                         result: FORBIDDEN
                         note: '위탁 수하물에 넣을 수 없어요'
@@ -779,6 +792,7 @@ paths:
                         effectiveDate: '2026-12-23'
                         reasons:
                           - { code: QUANTITY_EXCEEDED, note: '1인 2개, 160Wh 이하. 100Wh 초과는 항공사 승인 필요. 기내에서 충전·사용 금지', sourceUrl: 'https://www.korea.kr/news/policyNewsView.do?newsId=148962298', effectiveDate: '2026-12-23', totalQuantity: 3, maxQuantity: 2 }
+                          - { code: CONDITION_REQUIRED, note: '1인 2개, 160Wh 이하. 100Wh 초과는 항공사 승인 필요. 기내에서 충전·사용 금지', sourceUrl: 'https://www.korea.kr/news/policyNewsView.do?newsId=148962298', effectiveDate: '2026-12-23', totalQuantity: null, maxQuantity: null }
                 conditionRequired:
                   summary: 국제선 샴푸 1개. 용량을 몰라 기내와 몸에 지님을 판정할 수 없다
                   value:
@@ -861,6 +875,55 @@ paths:
                 tripNotFound:
                   summary: 없는 여행방이거나 멤버가 아님
                   value: { code: TRIP_NOT_FOUND, message: 여행방을 찾을 수 없어요. }
+
+  /trips/{tripId}/item-validations:
+    parameters: [ { $ref: '#/components/parameters/TripId' } ]
+    post:
+      tags: [Carriage]
+      operationId: validateItems
+      description: |
+        적은 짐을 부른 사람이 챙긴다고 보고 저장 전에 확인한다(S25). 아무것도 저장하지 않으며, 결과는 저장 권한이 아니다. 저장할 때 서버가 최신 규칙으로 다시 본다.
+        개수와 용량 합계는 내 짐과 요청의 다른 줄을 합치고, 고치는 중인 짐(`excludeItemId`)의 저장된 값은 뺀다.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/ItemValidationsRequest' } } }
+      responses:
+        '200':
+          description: 줄마다 확인한 결과. 요청한 순서와 같다
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ItemValidationsResponse' }
+              examples:
+                sprayMissingVolume:
+                  summary: 국제선 스프레이형 선크림을 위탁에 넣음. 용량을 아직 모른다
+                  value:
+                    rows:
+                      - clientRowId: a
+                        savable: true
+                        carriage:
+                          CABIN: &sunscreenCabin
+                            result: NEEDS_REVIEW
+                            note: '용기마다 100ml 이하, 1L 지퍼백 1개'
+                            sourceUrl: 'https://www.airport.kr/ap_ko/906/subview.do'
+                            effectiveDate: '2026-12-23'
+                            reasons:
+                              - { code: CONDITION_REQUIRED, note: '용기마다 100ml 이하, 1L 지퍼백 1개', sourceUrl: 'https://www.airport.kr/ap_ko/906/subview.do', effectiveDate: '2026-12-23', totalQuantity: null, maxQuantity: null }
+                          CHECKED:
+                            result: NEEDS_REVIEW
+                            note: '스프레이는 용기마다 500ml 이하, 1인 합계 2L'
+                            sourceUrl: 'https://www.avsec365.or.kr/avsc/airsforbid/category.do'
+                            effectiveDate: '2026-12-23'
+                            reasons:
+                              - { code: CONDITION_REQUIRED, note: '스프레이는 용기마다 500ml 이하, 1인 합계 2L', sourceUrl: 'https://www.avsec365.or.kr/avsc/airsforbid/category.do', effectiveDate: '2026-12-23', totalQuantity: null, maxQuantity: null }
+                          ON_BODY: *sunscreenCabin
+                        findings: [CONDITION_REQUIRED]
+                        allowedLocations: []
+                        conditionFields: [AEROSOL, CONTAINER_ML]
+                        requiredFields: [CONTAINER_ML]
+                        ruleVersion: 1
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
 
   /trips/{tripId}/catalog-suggestions:
     parameters: [ { $ref: '#/components/parameters/TripId' } ]
@@ -1117,6 +1180,8 @@ components:
         - EXPENSE_VERSION_CONFLICT
         - PURCHASE_EXPENSE_EXISTS
         - CONFIRMATION_BLOCKED
+        - CARRIAGE_PROHIBITED
+        - IDEMPOTENCY_KEY_REUSED
         - NOT_FOUND
         - INTERNAL_ERROR
     ErrorResponse:
@@ -1132,6 +1197,23 @@ components:
         - type: object
           properties:
             latest: { $ref: '#/components/schemas/ItemResponse' }
+    CarriageProhibitedResponse:
+      description: 짐 추가 409. `CARRIAGE_PROHIBITED`면 `latest`는 최신 짐이 아니라 막은 까닭인 위치별 판정이다. 수량 합계 사유는 넣지 않는다
+      allOf:
+        - $ref: '#/components/schemas/ErrorResponse'
+        - type: object
+          properties:
+            latest: { $ref: '#/components/schemas/CarriageByLocation' }
+    ItemUpdateConflictResponse:
+      description: 짐 수정 409. `latest`는 `CARRIAGE_PROHIBITED`면 위치별 판정, 그 밖에는 최신 짐이다
+      allOf:
+        - $ref: '#/components/schemas/ErrorResponse'
+        - type: object
+          properties:
+            latest:
+              oneOf:
+                - $ref: '#/components/schemas/ItemResponse'
+                - $ref: '#/components/schemas/CarriageByLocation'
     ExpenseConflictResponse:
       description: 지출 충돌 409
       allOf:
@@ -1772,6 +1854,37 @@ components:
           nullable: true
           description: 짐의 품목(AI·N, log 12/22). 이름과 맞춘 품목이나 이름 확인에서 고른 품목이다. 품목이 없으면 null. 짐 수정 화면은 표준명이 짐 이름과 다르고 이름만으로는 품목을 찾지 못하면 이 품목을 고른 상태로 연다
           allOf: [ { $ref: '#/components/schemas/CatalogCandidate' } ]
+        conditions:
+          nullable: true
+          description: 추가 조건(S25). 아는 조건이 없으면 null. 서버는 늘 보낸다
+          allOf: [ { $ref: '#/components/schemas/ItemConditions' } ]
+    SavedItemResponse:
+      description: 저장한 짐과 저장 뒤 다시 본 반입 사유(S25)
+      allOf:
+        - $ref: '#/components/schemas/ItemResponse'
+        - type: object
+          properties:
+            findings:
+              type: array
+              nullable: true
+              description: |
+                저장한 위치의 사유 코드(먼저 안내할 것부터). 위치 미정이면 어느 위치를 골라도 남는 사유만 준다. 걸린 것이 없으면 빈 배열이다.
+                부른 사람이 챙기지 않는 공용 짐과 항공편 없음이면 null이다(반입 판정은 본인만 본다). 근거와 위치별 판정은 `GET /trips/{tripId}/me/items`에 있다. 서버는 늘 보낸다
+              items: { $ref: '#/components/schemas/CarriageReasonCode' }
+    ItemConditions:
+      type: object
+      description: |
+        짐별 추가 조건(S25). 모르는 값은 보내지 않거나 null이다. 물품에 맞지 않는 값은 저장하되 판정에 쓰지 않는다. 무엇을 물을지는 `validateItems`의 `conditionFields`가 정한다.
+        배터리 용량은 `batteryWh`가 앞서고, 없으면 `batteryMah` × `batteryVoltage` ÷ 1000으로 계산한다. 둘 중 하나만 있으면 모르는 것으로 본다.
+      properties:
+        batteryWh: { type: number, nullable: true, exclusiveMinimum: true, minimum: 0, maximum: 999999.99, description: 배터리에 적힌 정격 용량(Wh). 소수 둘째 자리까지 }
+        batteryMah: { type: number, nullable: true, exclusiveMinimum: true, minimum: 0, maximum: 999999.99 }
+        batteryVoltage: { type: number, nullable: true, exclusiveMinimum: true, minimum: 0, maximum: 999999.99, description: 정격 전압(V) }
+        containerMl: { type: integer, format: int32, nullable: true, minimum: 1, maximum: 100000, description: '용기에 적힌 1개의 전체 용량(ml). 남은 양이나 무게가 아니다' }
+        aerosol: { type: boolean, nullable: true, description: 스프레이(에어로졸)인지 }
+        bladeLengthCm: { type: number, nullable: true, exclusiveMinimum: true, minimum: 0, maximum: 999999.99, description: 날 길이(cm) }
+        toolType: { type: string, nullable: true, enum: [DRIVER, OTHER, null], description: '공구의 종류. DRIVER 드라이버(날 길이로 본다) · OTHER 그 밖(총길이로 본다)' }
+        toolLengthCm: { type: number, nullable: true, exclusiveMinimum: true, minimum: 0, maximum: 999999.99, description: 공구의 총길이(cm) }
     PurchaseExpenseSummary:
       type: object
       required: [expenseId, payerName, payerLeft, payerWithdrawn, amountWon, canDelete]
@@ -1790,7 +1903,7 @@ components:
         name: { type: string, minLength: 1, maxLength: 20 }
         quantity: { type: integer, format: int32, minimum: 1 }
         weightG: { type: integer, format: int32, minimum: 0, description: 없으면 품목의 예상 무게 }
-        weightEstimated: { type: boolean, description: 'true면 보낸 weightG가 직접 넣은 무게가 아니라 예상 무게다(자동 분석의 AI 무게, S24). 보내지 않거나 false면 직접 넣은 무게다. weightG 없이 true면 400' }
+        weightEstimated: { type: boolean, description: 'true면 보낸 weightG가 직접 넣은 무게가 아니라 예상 무게다(자동 분석의 AI 무게, S24). 보내지 않거나 false면 직접 넣은 무게다. 품목 사전과 맞는 짐이면 보낸 무게 대신 품목의 예상 무게를 저장한다(S25). weightG 없이 true면 400' }
         location: { $ref: '#/components/schemas/ItemLocation' }
         visible: { type: boolean }
         needsPurchase: { type: boolean }
@@ -1799,6 +1912,9 @@ components:
           type: integer
           format: int64
           description: 이름 확인에서 고른 품목(AI·N, log 12/22). 보내면 이름으로 다시 찾지 않고 이 품목으로 품목·반입 판정·예상 무게를 정하며 name은 그대로 저장한다. 보내지 않으면 name으로 찾는다. 품목 사전에 없는 ID면 400
+        conditions:
+          description: 추가 조건(S25)
+          allOf: [ { $ref: '#/components/schemas/ItemConditions' } ]
     UpdateItemRequest:
       type: object
       required: [version]
@@ -1808,7 +1924,7 @@ components:
         name: { type: string, minLength: 1, maxLength: 20 }
         quantity: { type: integer, format: int32, minimum: 1 }
         weightG: { type: integer, format: int32, minimum: 0 }
-        weightEstimated: { type: boolean, description: 'true면 보낸 weightG가 예상 무게다. weightG를 보내면서 생략하거나 false면 직접 넣은 무게가 된다. weightG를 보내지 않으면 지금 값을 그대로 두고, weightG 없이 true면 400' }
+        weightEstimated: { type: boolean, description: 'true면 보낸 weightG가 예상 무게다. 품목 사전과 맞는 짐이면 보낸 무게 대신 품목의 예상 무게를 저장한다(S25). weightG를 보내면서 생략하거나 false면 직접 넣은 무게가 된다. weightG를 보내지 않으면 지금 값을 그대로 두고, weightG 없이 true면 400' }
         location: { $ref: '#/components/schemas/ItemLocation' }
         visible: { type: boolean }
         needsPurchase: { type: boolean }
@@ -1822,6 +1938,9 @@ components:
           type: integer
           format: int64
           description: 이름 확인에서 고른 품목(AI·N, log 12/22). 보내면 이름으로 다시 찾지 않고 이 품목으로 정한다. 보내지 않으면 name을 바꿀 때만 name으로 다시 찾고, name도 그대로면 지금 품목을 둔다. 품목 사전에 없는 ID면 400
+        conditions:
+          description: 추가 조건(S25). 보내면 통째로 바꾸고, 빈 객체면 모두 비운다. 보내지 않거나 null이면 그대로 두되, 이름이나 품목을 바꿔 다른 품목이 되면 비운다
+          allOf: [ { $ref: '#/components/schemas/ItemConditions' } ]
     CheckItemRequest:
       type: object
       required: [checked]
@@ -1956,14 +2075,14 @@ components:
         `FORBIDDEN`의 사유
         - `PROHIBITED`: 수량·조건과 관계없이 세 위치 모두 금지
         - `INVALID_LOCATION`: 이 위치에서 금지. `PROHIBITED`가 아닐 때 쓰며, 두 위치가 함께 금지일 수 있다
-        - `CONDITION_NOT_MET`: 입력한 조건(용량·길이 등)이 이 위치의 기준을 벗어남. 조건을 입력하는 S25(#442)부터 쓴다
-        - `QUANTITY_EXCEEDED`: 규칙의 합산 범위에 드는 내 짐의 수량 합계가 한도를 넘음. 지금 규칙은 위치와 관계없이 같은 품목을 합친다
+        - `CONDITION_NOT_MET`: 입력한 조건(용량·길이 등)이 이 위치의 기준을 벗어남. 입력값이나 위치를 바꾸면 풀린다
+        - `QUANTITY_EXCEEDED`: 규칙의 합산 범위에 드는 내 짐의 수량 합계가 한도를 넘거나(위치와 관계없이 같은 품목을 합친다), 손소독제·스프레이의 용량 합계가 한도를 넘음
 
         `NEEDS_REVIEW`의 사유. `FORBIDDEN`과 겹치면 함께 준다
         - `CONDITION_REQUIRED`: 용량처럼 판정에 필요한 정보가 없음
         - `UNMATCHED`: 품목 사전에 없는 이름
         - `UNREVIEWED`: 품목은 있지만 이 노선·위치를 검토하지 않음
-        - `OUT_OF_SCOPE`: 출처가 이 여행에 적용되는지 알 수 없음(항공사 전용 기준 등)
+        - `OUT_OF_SCOPE`: 출처가 이 여행에 적용되는지 알 수 없음(항공사 전용 기준, 100Wh 초과 160Wh 이하 배터리의 항공사 승인 등)
         - `REVIEW_OVERDUE`: 규칙의 재검토 기한이 지남
       enum: [PROHIBITED, INVALID_LOCATION, CONDITION_NOT_MET, QUANTITY_EXCEEDED, CONDITION_REQUIRED, UNMATCHED, UNREVIEWED, OUT_OF_SCOPE, REVIEW_OVERDUE]
     CarriageReason:
@@ -1977,6 +2096,8 @@ components:
         effectiveDate: { type: string, format: date, nullable: true, description: 출처를 확인한 기준일. 근거가 된 규칙이 없으면 null }
         totalQuantity: { type: integer, format: int64, nullable: true, description: '`QUANTITY_EXCEEDED`만. 규칙의 합산 범위에 드는 내 짐의 수량 합계(미리보기는 지금 입력한 수량 포함)' }
         maxQuantity: { type: integer, format: int32, nullable: true, description: '`QUANTITY_EXCEEDED`만. 그 합산 범위에서 한 멤버가 가질 수 있는 수량' }
+        totalMl: { type: integer, format: int64, description: '용량 합계가 넘은 `QUANTITY_EXCEEDED`에만 있다(이때 `totalQuantity`·`maxQuantity`는 null). 합산 범위에 드는 내 짐의 용기 용량 × 수량 합계. 위치나 용량을 모르는 짐은 빠진다' }
+        maxMl: { type: integer, format: int32, description: '`totalMl`과 함께 있다. 한 멤버의 용량 합계 한도' }
     CarriageByLocation:
       type: object
       required: [CABIN, CHECKED, ON_BODY]
@@ -1984,6 +2105,48 @@ components:
         CABIN: { $ref: '#/components/schemas/CarriageVerdict' }
         CHECKED: { $ref: '#/components/schemas/CarriageVerdict' }
         ON_BODY: { $ref: '#/components/schemas/CarriageVerdict' }
+    ConditionField:
+      type: string
+      enum: [BATTERY_WH, AEROSOL, CONTAINER_ML, TOOL_TYPE, BLADE_LENGTH_CM, TOOL_LENGTH_CM]
+      description: |
+        반입 규칙이 묻는 추가 조건. 이 순서로 묻는다. 값은 `ItemConditions`에 담는다.
+        `BATTERY_WH`는 `batteryWh`나 `batteryMah`와 `batteryVoltage`, `AEROSOL`은 `aerosol`, `CONTAINER_ML`은 `containerMl`, `TOOL_TYPE`은 `toolType`, `BLADE_LENGTH_CM`은 `bladeLengthCm`, `TOOL_LENGTH_CM`은 `toolLengthCm`이다.
+    ItemValidationsRequest:
+      type: object
+      required: [rows]
+      properties:
+        rows: { type: array, minItems: 1, maxItems: 20, items: { $ref: '#/components/schemas/ItemValidationRow' } }
+    ItemValidationRow:
+      type: object
+      required: [clientRowId, name, quantity]
+      properties:
+        clientRowId: { type: string, minLength: 1, maxLength: 40, description: 화면이 정한 줄 ID. 한 요청에서 겹치면 400 }
+        name: { type: string, minLength: 1, maxLength: 20 }
+        catalogItemId: { type: integer, format: int64, description: 고른 품목. 보내지 않으면 name으로 찾는다. 품목 사전에 없는 ID면 400 }
+        quantity: { type: integer, format: int32, minimum: 1 }
+        excludeItemId: { type: integer, format: int64, description: 고치는 중인 짐. 저장된 값을 합계에서 뺀다 }
+        location: { $ref: '#/components/schemas/ItemLocation' }
+        conditions: { $ref: '#/components/schemas/ItemConditions' }
+    ItemValidationsResponse:
+      type: object
+      required: [rows]
+      properties:
+        rows: { type: array, items: { $ref: '#/components/schemas/ItemValidation' } }
+    ItemValidation:
+      type: object
+      required: [clientRowId, savable, carriage, findings, allowedLocations, conditionFields, requiredFields, ruleVersion]
+      properties:
+        clientRowId: { type: string }
+        savable: { type: boolean, description: 'false면 저장할 때 `CARRIAGE_PROHIBITED`다. 허용량을 정하지 않았거나 항공편 없음이면 늘 true' }
+        carriage:
+          nullable: true
+          description: 세 위치의 판정. 항공편 없음이면 null
+          allOf: [ { $ref: '#/components/schemas/CarriageByLocation' } ]
+        findings: { type: array, description: 보낸 위치의 사유 코드. 위치를 보내지 않으면 어느 위치를 골라도 남는 사유만, items: { $ref: '#/components/schemas/CarriageReasonCode' } }
+        allowedLocations: { type: array, description: '실을 수 있다고 확인된 위치(`ALLOWED`·`LIMITED`·`NOT_REQUIRED`). 확인 필요는 넣지 않는다', items: { $ref: '#/components/schemas/ItemLocation' } }
+        conditionFields: { type: array, description: 보낸 위치(없으면 모든 위치)의 규칙이 묻는 조건 전부. 공구는 종류를 고르면 그 종류의 길이가 더해진다, items: { $ref: '#/components/schemas/ConditionField' } }
+        requiredFields: { type: array, description: '`conditionFields` 가운데 아직 몰라서 판정하지 못하는 것. `AEROSOL`은 몰라도 판정하므로 넣지 않는다', items: { $ref: '#/components/schemas/ConditionField' } }
+        ruleVersion: { type: integer, format: int32, nullable: true, description: 이 품목·노선의 규칙 버전. 규칙을 고치면 커진다. 사전에 없는 이름이거나 항공편 없음이면 null }
     CarriagePreviewResponse:
       type: object
       required: [catalogMatched, estimatedWeightG, restricted, carriage]

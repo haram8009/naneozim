@@ -20,7 +20,9 @@ final class ErrorCodes {
               SHARED_ITEM_ASSIGNEE_CONFLICT,
               EXPENSE_VERSION_CONFLICT,
               PURCHASE_EXPENSE_EXISTS,
-              CONFIRMATION_BLOCKED ->
+              CONFIRMATION_BLOCKED,
+              CARRIAGE_PROHIBITED,
+              IDEMPOTENCY_KEY_REUSED ->
           HttpStatus.CONFLICT;
       case INTERNAL_ERROR -> HttpStatus.INTERNAL_SERVER_ERROR;
     };
@@ -41,6 +43,8 @@ final class ErrorCodes {
       case EXPENSE_VERSION_CONFLICT -> "다른 사람이 먼저 수정했어요.";
       case PURCHASE_EXPENSE_EXISTS -> "이미 구매 지출이 있어요. 지출을 지우면 바꿀 수 있어요.";
       case CONFIRMATION_BLOCKED -> "확정하기 전에 고칠 짐이 있어요.";
+      case CARRIAGE_PROHIBITED -> "비행기에 실을 수 없는 짐이에요.";
+      case IDEMPOTENCY_KEY_REUSED -> "이미 처리한 요청이에요. 다시 시도해 주세요.";
       case NOT_FOUND -> "요청 주소를 다시 확인해 주세요.";
       case INTERNAL_ERROR -> "잠시 후 다시 시도해 주세요.";
     };

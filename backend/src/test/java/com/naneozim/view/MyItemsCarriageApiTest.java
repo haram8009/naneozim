@@ -63,7 +63,7 @@ class MyItemsCarriageApiTest {
         .andExpect(jsonPath("$.baggage").isEmpty())
         .andExpect(jsonPath(at(battery) + ".carriage.CHECKED.result").value("FORBIDDEN"))
         .andExpect(jsonPath(at(battery) + ".carriage.CHECKED.effectiveDate").isNotEmpty())
-        .andExpect(jsonPath(at(tool) + ".carriage.CABIN.result").value("LIMITED"))
+        .andExpect(jsonPath(at(tool) + ".carriage.CABIN.result").value("NEEDS_REVIEW"))
         .andExpect(jsonPath(at(shampoo) + ".carriage.CABIN.result").value("NEEDS_REVIEW"))
         .andExpect(jsonPath(at(unknown) + ".carriage.CHECKED.result").value("NEEDS_REVIEW"));
   }
