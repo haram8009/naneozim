@@ -1,6 +1,7 @@
 package com.naneozim.view.api;
 
 import com.naneozim.item.api.ItemResponse;
+import com.naneozim.trip.domain.BetaCohort;
 import com.naneozim.trip.domain.Route;
 import java.time.LocalDate;
 import java.util.List;
@@ -14,13 +15,15 @@ public record TripHomeResponse(
     Progress sharedProgress,
     long tripAmountWon) {
 
+  /** betaCohort는 분류가 생기기 전에 만든 방이면 null(#707). */
   public record TripSummary(
       String id,
       String destination,
       Route route,
       LocalDate startDate,
       LocalDate endDate,
-      int dDay) {}
+      int dDay,
+      BetaCohort betaCohort) {}
 
   public record MeSummary(long memberId, boolean isHost) {}
 

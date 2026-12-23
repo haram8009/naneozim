@@ -132,6 +132,11 @@ public class Trip {
     return hostMemberId;
   }
 
+  /** V16 전에 만든 방이면 null(미분류). */
+  public BetaCohort getBetaCohort() {
+    return betaCohort;
+  }
+
   public boolean isClosed() {
     return closedAt != null;
   }

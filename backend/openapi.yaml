@@ -1612,7 +1612,7 @@ components:
           description: 처음 짐 고르기에서 체크한 공용·필수 짐(AI·T). 없으면 기본 목록 전부
           allOf: [ { $ref: '#/components/schemas/InitialTripItems' } ]
         betaCohort:
-          description: 베타 집계용 실제·모의 분류(W2). 없으면 REAL. 만들 때만 정하고 조회 응답에는 없다
+          description: 베타 집계용 실제·모의 분류(W2). 없으면 REAL. 만들 때만 정한다
           allOf: [ { $ref: '#/components/schemas/BetaCohort' } ]
     UpdateTripRequest:
       type: object
@@ -2084,10 +2084,14 @@ components:
         name: { type: string, minLength: 1, maxLength: 10 }
     JoinTripResponse:
       type: object
-      required: [tripId, memberId]
+      required: [tripId, memberId, betaCohort]
       properties:
         tripId: { $ref: '#/components/schemas/TripPublicId' }
         memberId: { type: integer, format: int64 }
+        betaCohort:
+          nullable: true
+          description: 이용 분석에 붙이는 방의 분류(#707). 방 멤버만 받는다. 분류가 생기기 전에 만든 방은 null
+          allOf: [ { $ref: '#/components/schemas/BetaCohort' } ]
     LeaveTripRequest:
       type: object
       required: [nextHostMemberId]
@@ -2127,7 +2131,7 @@ components:
         tripAmountWon: { type: integer, format: int64 }
     TripSummary:
       type: object
-      required: [id, destination, route, startDate, endDate, dDay]
+      required: [id, destination, route, startDate, endDate, dDay, betaCohort]
       properties:
         id: { $ref: '#/components/schemas/TripPublicId' }
         destination: { type: string }
@@ -2135,6 +2139,10 @@ components:
         startDate: { type: string, format: date }
         endDate: { type: string, format: date }
         dDay: { type: integer, format: int32, description: Asia/Seoul 기준. 출발일까지 남은 날 }
+        betaCohort:
+          nullable: true
+          description: 이용 분석에 붙이는 방의 분류(#707). 방 멤버만 받는다. 분류가 생기기 전에 만든 방은 null
+          allOf: [ { $ref: '#/components/schemas/BetaCohort' } ]
     MyTripsResponse:
       type: object
       required: [trips]
@@ -2299,7 +2307,7 @@ components:
         version: { type: integer, format: int64 }
     MyItemsResponse:
       type: object
-      required: [items, baggage, bag, confirmedAt, confirmBlockers, confirmWarnings]
+      required: [items, baggage, bag, confirmedAt, confirmBlockers, confirmWarnings, betaCohort]
       properties:
         items: { type: array, items: { $ref: '#/components/schemas/MyItem' } }
         baggage:
@@ -2311,6 +2319,10 @@ components:
         confirmBlockers: { type: array, items: { $ref: '#/components/schemas/ConfirmIssue' } }
         warningVersion: { type: string, description: 현재 경고와 근거를 식별하는 값 }
         confirmWarnings: { type: array, items: { $ref: '#/components/schemas/ConfirmIssue' } }
+        betaCohort:
+          nullable: true
+          description: 이용 분석에 붙이는 방의 분류(#707). 방 멤버만 받는다. 분류가 생기기 전에 만든 방은 null
+          allOf: [ { $ref: '#/components/schemas/BetaCohort' } ]
     MyItem:
       type: object
       required: [item, carriage]
