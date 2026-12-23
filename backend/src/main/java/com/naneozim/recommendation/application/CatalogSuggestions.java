@@ -108,6 +108,9 @@ public class CatalogSuggestions {
                 CatalogPrompt.REASONING_EFFORT),
             CatalogAnswer.class,
             Attempt.NAME_MATCH);
+    if (answer instanceof ModelResult.Failure<?> f
+        && f.reason() == com.naneozim.recommendation.infra.ModelFailure.OFF)
+      return empty(CatalogSuggestionStatus.OFF, keepsDetail);
     if (!(answer instanceof Success<CatalogAnswer> success) || success.value().ids() == null) {
       return empty(CatalogSuggestionStatus.FAILED, keepsDetail);
     }

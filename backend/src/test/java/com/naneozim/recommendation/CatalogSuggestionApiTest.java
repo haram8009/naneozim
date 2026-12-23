@@ -387,4 +387,26 @@ class CatalogSuggestionApiTest {
                     || v.equals(String.valueOf(tripId))
                     || v.equals(TripFixtures.publicId(tripId)));
   }
+
+  @Test
+  void 월한도와_AI_OFF에서도_직접_등록한다() throws Exception {
+    jdbc.update(
+        "insert into ai_month values(date_trunc('month',now() at time zone 'Asia/Seoul'),30000) on conflict(month_start) do update set won=30000");
+    try {
+      for (boolean enabled : List.of(true, false)) {
+        fake.setEnabled(enabled);
+        suggest(haram, "가상짐", true).andExpect(jsonPath("$.status").value("OFF"));
+        mvc.perform(
+                post("/trips/{t}/items", TripFixtures.publicId(tripId))
+                    .cookie(haram)
+                    .with(csrf())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"category\":\"PERSONAL\",\"name\":\"가상짐\"}"))
+            .andExpect(status().isCreated());
+      }
+      assertThat(fake.calls()).isEmpty();
+    } finally {
+      jdbc.update("delete from ai_month");
+    }
+  }
 }

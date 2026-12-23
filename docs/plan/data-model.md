@@ -40,6 +40,10 @@ erDiagram
 
 ## 사람과 여행방
 
+### AI 사용량 (S23)
+
+`ai_daily`는 사용자·KST 날짜·TEXT/PHOTO별 호출 수이며 탈퇴 시 삭제한다. `ai_month`는 KST 월 첫날별 전체 서비스의 예약 포함 금액(원)이다. 개인 식별자와 원문은 월 집계에 넣지 않는다.
+
 ### `ai_preference` (S23)
 
 `user_id`(app_user FK, 탈퇴 시 삭제)와 `channel`(TEXT, PHOTO)이 복합 PK다. `enabled`는 허용 여부, `notice_version`은 선택 당시 안내 버전이고 `changed_at`은 마지막 설정 저장 시각이다. 현재 버전의 행이 없으면 미선택이다.

@@ -9,7 +9,11 @@ public enum Attempt {
   /** 사용자가 누른 다시 불러오기: 8초. */
   RETRY(Duration.ofSeconds(8)),
   /** 이름 매칭: reasoning을 켜서 6초(log 12/22, #328). 다시 시도하지 않는다. */
-  NAME_MATCH(Duration.ofSeconds(6));
+  NAME_MATCH(Duration.ofSeconds(6)),
+  TEXT(Duration.ofSeconds(6)),
+  BATCH(Duration.ofSeconds(15)),
+  /** 사진 한 장을 사용자가 확인한 뒤에만 호출한다. */
+  CONFIRMED_PHOTO(Duration.ofSeconds(20));
 
   private final Duration timeout;
 

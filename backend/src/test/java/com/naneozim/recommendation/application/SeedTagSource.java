@@ -38,7 +38,14 @@ final class SeedTagSource {
         };
     DestinationTags tags =
         new DestinationTags(
-            profiles, store, new ModelCaller(client, unlimited, json, new SimpleMeterRegistry()));
+            profiles,
+            store,
+            new ModelCaller(
+                client,
+                unlimited,
+                json,
+                new SimpleMeterRegistry(),
+                (id, attempt, req, send) -> send.get()));
     return (name, route, month) ->
         switch (tags.lookup(SEED_USER, name, route, month, Attempt.RETRY)) {
           case Ready ready -> new Answer.Tags(true, ready.tags());

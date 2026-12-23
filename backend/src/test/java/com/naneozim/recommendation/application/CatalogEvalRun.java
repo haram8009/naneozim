@@ -130,7 +130,12 @@ class CatalogEvalRun {
             mock(Membership.class),
             catalog,
             store,
-            new ModelCaller(recording, unlimited, json, new SimpleMeterRegistry()),
+            new ModelCaller(
+                recording,
+                unlimited,
+                json,
+                new SimpleMeterRegistry(),
+                (id, attempt, req, send) -> send.get()),
             new SimpleMeterRegistry(),
             true);
     CatalogSuggestions.Result result = suggestions.suggest(0L, EVAL_USER, c.input(), true);

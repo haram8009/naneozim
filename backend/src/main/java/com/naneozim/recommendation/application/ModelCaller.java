@@ -29,6 +29,15 @@ public class ModelCaller {
 
   private static final Logger log = LoggerFactory.getLogger(ModelCaller.class);
 
+  interface Dispatch {
+    ResponsesOutcome send(
+        long user,
+        Attempt attempt,
+        ResponsesRequest request,
+        java.util.function.Supplier<ResponsesOutcome> call);
+  }
+
+  private final Dispatch dispatch;
   private final ResponsesClient client;
   private final CallRateLimiter limiter;
   static final String CALLS = "naneozim.ai.model.calls";
@@ -39,7 +48,12 @@ public class ModelCaller {
   private final MeterRegistry meters;
 
   ModelCaller(
-      ResponsesClient client, CallRateLimiter limiter, JsonMapper json, MeterRegistry meters) {
+      ResponsesClient client,
+      CallRateLimiter limiter,
+      JsonMapper json,
+      MeterRegistry meters,
+      Dispatch dispatch) {
+    this.dispatch = dispatch;
     this.client = client;
     this.limiter = limiter;
     this.json = json;
@@ -74,7 +88,8 @@ public class ModelCaller {
       return new Failure<>(ModelFailure.RATE_LIMITED);
     }
     long start = System.nanoTime();
-    ResponsesOutcome outcome = client.send(request, attempt.timeout());
+    ResponsesOutcome outcome =
+        dispatch.send(userId, attempt, request, () -> client.send(request, attempt.timeout()));
     long latencyMs = (System.nanoTime() - start) / 1_000_000;
     ModelResult<T> result =
         switch (outcome) {

@@ -35,7 +35,12 @@ class ModelCallerTest {
   FakeResponsesClient client = new FakeResponsesClient();
   SimpleMeterRegistry meters = new SimpleMeterRegistry();
   ModelCaller caller =
-      new ModelCaller(client, new CallRateLimiter(), JsonMapper.builder().build(), meters);
+      new ModelCaller(
+          client,
+          new CallRateLimiter(),
+          JsonMapper.builder().build(),
+          meters,
+          (id, attempt, req, send) -> send.get());
 
   private double calls(String result, String reason) {
     return meters
