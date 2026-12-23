@@ -38,7 +38,9 @@ AI·D 작업표 [D02](ai-packing-wbs.md) 산출물 · 계산 규칙: [분배 설
 
 입력 생성과 JVM 시작을 제외하고 `solve` 호출만 쟀다. 환경 간에도 20행의 배정이 같았다. 이 결과는 대표 입력 한 건의 반복 측정이다. 실제 ARM 서버와 다양한 입력의 3초 충족 여부는 별도로 확인해야 한다.
 
-저장소 루트에서 다음 명령으로 [검증 테스트](../../backend/src/test/java/com/naneozim/carriage/application/DistributionVerificationTest.java)와 반복 측정을 실행한다. 마지막 출력의 배정 목록을 두 환경에서 대조한다.
+[Distribution ARM64](../../.github/workflows/distribution-arm.yml)는 분배 계산 코드나 테스트가 바뀐 PR에서 네이티브 ARM 러너로 같은 사례를 5회 실행한다. 실행 요약에 각 회차 시간과 최종 배정을 남긴다. 운영 서버 부하 측정은 포함하지 않는다.
+
+저장소 루트에서 다음 명령으로 [검증 테스트](../../backend/src/test/java/com/naneozim/carriage/application/DistributionVerificationTest.java)와 반복 측정을 실행한다. 마지막 출력의 배정 목록을 두 환경에서 대조한다. Windows에서는 로컬 Java 클래스 경로 구분자로 세미콜론을 쓴다.
 
 ```sh
 cd backend
