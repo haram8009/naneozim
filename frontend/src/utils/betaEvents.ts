@@ -34,8 +34,12 @@ const events = [
 export type BetaEvent = { name: (typeof events)[number] }
 const keyName = 'beta-session'
 const loginKey = 'beta-login'
+/** 모든 탭이 함께 보는 무작위 표시. 가명과 무관하고 보내지 않는다. 로그아웃하면 지워 지난 동의를 모두 무효로 한다(#686). */
+const sharedKey = 'beta-shared'
 let project = ''
 let actor = ''
+let shared = ''
+let channel: BroadcastChannel | undefined
 let controller = new AbortController()
 const sent = new Set<string>()
 const distributed = new Set<string>()
@@ -47,20 +51,81 @@ export function configureBeta(key: string) {
   betaAvailable.value = !!project
 }
 
+function readShared() {
+  try {
+    return localStorage.getItem(sharedKey) ?? ''
+  } catch {
+    return ''
+  }
+}
+
+/** 표시가 없으면 만든다. 저장이 막혀 있으면 빈 값이고, 그때는 열려 있는 탭에만 로그아웃을 알릴 수 있다. */
+function joinShared() {
+  const found = readShared()
+  if (found) return found
+  try {
+    localStorage.setItem(sharedKey, crypto.randomUUID())
+  } catch {
+    /* 현재 화면에서만 허용한다. */
+  }
+  return readShared()
+}
+
+/** 동의한 뒤 다른 탭에서 로그아웃했으면 멈춘다. 알림을 받지 못한 탭도 보내기 전에 여기서 걸린다. */
+function stopIfLoggedOut() {
+  if (actor && readShared() !== shared) setBetaConsent(false)
+}
+
+function start(id: string, sharedId: string) {
+  actor = id
+  shared = sharedId
+  betaConsent.value = true
+  document.addEventListener('visibilitychange', stopIfLoggedOut)
+  channel?.close()
+  try {
+    channel = new BroadcastChannel(sharedKey)
+    channel.onmessage = () => setBetaConsent(false)
+  } catch {
+    /* 알림이 없어도 보내기 전에 표시를 확인한다. */
+  }
+}
+
+/** 이 탭의 동의만 바꾼다. */
 export function setBetaConsent(allow: boolean) {
   if (allow && betaConsent.value) return
   controller.abort()
   controller = new AbortController()
   sent.clear()
   distributed.clear()
-  actor = allow && project ? crypto.randomUUID() : ''
-  betaConsent.value = !!actor
+  channel?.close()
+  channel = undefined
+  document.removeEventListener('visibilitychange', stopIfLoggedOut)
+  actor = shared = ''
+  betaConsent.value = false
+  if (allow && project) start(crypto.randomUUID(), joinShared())
   try {
     sessionStorage.removeItem(keyName)
     sessionStorage.removeItem(loginKey)
-    if (actor) sessionStorage.setItem(keyName, project + ':' + actor)
+    if (actor && shared) sessionStorage.setItem(keyName, [project, actor, shared].join(':'))
   } catch {
     /* 저장이 막혀 있으면 현재 화면에서만 허용한다. */
+  }
+}
+
+/** 로그아웃·탈퇴한 뒤 모든 탭에서 멈춘다. 기다리지 않고 오류도 내지 않는다. */
+export function stopBetaEverywhere() {
+  setBetaConsent(false)
+  try {
+    localStorage.removeItem(sharedKey)
+  } catch {
+    /* 열려 있는 탭에는 아래에서 알린다. */
+  }
+  try {
+    const notice = new BroadcastChannel(sharedKey)
+    notice.postMessage('stop')
+    notice.close()
+  } catch {
+    /* 다른 탭은 보내기 전에 표시를 확인한다. */
   }
 }
 
@@ -74,10 +139,11 @@ export async function initBeta() {
     if (!response.ok) return
     configureBeta((await response.text()).trim())
     if (signal.aborted) return
-    const [savedProject, saved] = (sessionStorage.getItem(keyName) ?? '').split(':')
+    const [savedProject, saved, savedShared] = (sessionStorage.getItem(keyName) ?? '').split(':')
     if (project && project === savedProject && saved && /^[a-f0-9-]{36}$/.test(saved)) {
-      actor = saved
-      betaConsent.value = true
+      // 닫혀 있거나 다른 주소에 있는 동안 로그아웃했으면 지난 동의를 잇지 않는다.
+      if (!savedShared || savedShared !== readShared()) return setBetaConsent(false)
+      start(saved, savedShared)
       if (sessionStorage.getItem(loginKey) === actor) {
         sessionStorage.removeItem(loginKey)
         // 인증에서 돌아온 첫 진입만 센다. 로그인 성공 여부는 추측하지 않는다.
@@ -168,6 +234,7 @@ export function trackPacking(event: PackingEvent, operation: string) {
 }
 
 function send(name: BetaEvent['name'], once?: string, metrics?: Record<string, number>) {
+  stopIfLoggedOut()
   if (!actor || !project || !events.includes(name)) return
   if (name === 'login_start') {
     try {
