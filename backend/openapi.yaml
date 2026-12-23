@@ -589,6 +589,21 @@ paths:
                     blockers: []
                     excluded: []
                     myWarnings: []
+                noFlight:
+                  value:
+                    status: OPTIMAL
+                    previewId: 91eb7b7a-7ba2-42c1-8752-3b610bd0d47d
+                    expiresAt: '2026-12-23T10:15:00+09:00'
+                    assignments:
+                      - { itemId: 101, memberId: 1, location: null }
+                      - { itemId: 102, memberId: 2, location: null }
+                    totals:
+                      - { memberId: 1, beforeG: 8000, afterG: 9500 }
+                      - { memberId: 2, beforeG: 9000, afterG: 9800 }
+                    overG: { before: 0, after: 0 }
+                    blockers: []
+                    excluded: []
+                    myWarnings: []
                 blocked:
                   value:
                     status: BLOCKED

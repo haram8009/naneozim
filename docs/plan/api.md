@@ -313,6 +313,14 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 
 - **로그:** 글은 남기지 않는다. 시트로 보내는 것은 #350이다.
 
+## 자동 분배 (S20, 서버 구현 전)
+
+[요청과 응답 예시](ai-integrated-wbs.md#d01-버튼-자동-분배-계약)는 두 단계로 나뉜다. 여행방의 활성 멤버만 요청한다.
+
+- `POST /trips/{t}/distribution/preview`로 미정 공용 짐을 계산한다. 계산 전 보류도 200으로 사유를 돌려준다. 최적안만 15분 안에 적용할 수 있다.
+- `POST /trips/{t}/distribution/apply`에 `previewId`와 헤더 `Idempotency-Key`를 보낸다. 담당과 위치를 함께 저장하고 한 건이라도 실패하면 전체를 취소한다. 같은 사용자의 같은 방·키·요청은 24시간 동안 성공 결과를 재사용한다.
+- 409와 410은 이전 안을 버리고 다시 계산한다. 다른 사람의 미리보기는 없는 것처럼 404로 응답한다.
+
 ## 필수 API 테스트
 
 PRD '반드시 지킬 기준'과 conventions 8장의 머지 전 필수 테스트다. Testcontainers의 PostgreSQL로 돌리고, 시나리오는 [test-scenarios](../product/test-scenarios.md)가 원본이다.
@@ -355,6 +363,8 @@ PRD '반드시 지킬 기준'과 conventions 8장의 머지 전 필수 테스트
 | `SHARED_ITEM_ASSIGNEE_CONFLICT` | 409 | 담당자가 {이름}(으)로 먼저 정해졌어요. / 다른 멤버가 먼저 바꿨어요. |
 | `EXPENSE_VERSION_CONFLICT` | 409 | 다른 사람이 먼저 수정했어요. |
 | `PURCHASE_EXPENSE_EXISTS` | 409 | 이미 구매 지출이 있어요. 지출을 지우면 바꿀 수 있어요. |
+| `DISTRIBUTION_CONFLICT` | 409 | 분배할 짐이나 조건이 바뀌었어요. 다시 계산해 주세요. |
+| `DISTRIBUTION_EXPIRED` | 410 | 분배안이 만료됐어요. 다시 계산해 주세요. |
 | `CONFIRMATION_BLOCKED` | 409 | 확정하기 전에 고칠 짐이 있어요. |
 | `NOT_FOUND` | 404·405 | 요청 주소를 다시 확인해 주세요. 없는 주소나 허용하지 않는 메서드 |
 | `INTERNAL_ERROR` | 500 | 잠시 후 다시 시도해 주세요. / 탈퇴하지 못했어요. 잠시 뒤 다시 시도해 주세요. (`DELETE /me`) |
@@ -388,4 +398,4 @@ PRD '반드시 지킬 기준'과 conventions 8장의 머지 전 필수 테스트
 
 방장 넘기기·나가기, 이름 수정·내보내기는 위 '방과 멤버'로 옮겼다.
 
-초대 링크 재발급, 자동 분배 미리보기·적용, 항공사 목록, 가방 닫기 전 확인, 현황 공유, 정산 공유
+초대 링크 재발급, 항공사 목록, 가방 닫기 전 확인, 현황 공유, 정산 공유
