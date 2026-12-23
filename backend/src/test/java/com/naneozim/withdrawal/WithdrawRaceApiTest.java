@@ -202,11 +202,11 @@ class WithdrawRaceApiTest {
   }
 
   @Test
-  void 공용_짐_추가가_탈퇴를_기다리면_짐을_만들지_않고_404다() throws Exception {
+  void 멱등키가_있는_공용_짐_추가가_탈퇴를_기다리면_짐을_만들지_않고_401이다() throws Exception {
     long trip = scene.trip(minji, "민지");
     long book = id(scene.addPersonal(minji, trip, "책"), "$.id");
 
-    // 탈퇴가 여행방을 잡은 채 개인 짐 앞에 서고, 다른 기기의 추가가 여행방을 기다린다
+    // 탈퇴가 계정과 여행방을 잡은 채 개인 짐 앞에 서고, 다른 기기의 추가가 계정을 기다린다(재전송 기록이 계정에 딸린다)
     List<MockHttpServletResponse> responses =
         inOrder(
             "select id from item where id = " + book + " for update",
@@ -215,7 +215,7 @@ class WithdrawRaceApiTest {
                 () -> scene.addItem(minji, trip, "{\"category\":\"SHARED\",\"name\":\"텐트\"}")));
 
     assertThat(responses.get(0).getStatus()).isEqualTo(204);
-    expectNotFound(responses.get(1));
+    assertThat(responses.get(1).getStatus()).isEqualTo(401);
     assertThat(scene.count("item where trip_id = ? and name = '텐트'", trip)).isZero();
   }
 
@@ -358,6 +358,7 @@ class WithdrawRaceApiTest {
       assertThat(scene.count("required_item_state where member_id = ?", member)).isZero();
       assertThat(scene.count("member_baggage where member_id = ?", member)).isZero();
       assertThat(scene.count("favorite_item where user_id = ?", minji.userId())).isZero();
+      assertThat(scene.count("item_create_request where member_id = ?", member)).isZero();
       // 겹친 요청이 끝나며 세션을 저장해도 지운 세션이 되살아나지 않는다
       assertThat(
               scene.count(

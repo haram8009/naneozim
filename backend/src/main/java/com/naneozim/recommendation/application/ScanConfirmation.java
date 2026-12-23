@@ -5,6 +5,7 @@ import static com.naneozim.recommendation.api.ScanConfirmResponse.Result.*;
 import com.naneozim.carriage.application.CarriageCheck;
 import com.naneozim.common.error.*;
 import com.naneozim.item.application.ItemService;
+import com.naneozim.item.domain.WeightOrigin;
 import com.naneozim.member.application.Membership;
 import com.naneozim.recommendation.api.ScanConfirmRequest;
 import com.naneozim.recommendation.api.ScanConfirmRequest.Row;
@@ -140,8 +141,8 @@ public record ScanConfirmation(
     Long id =
         db.queryForObject(
             """
- insert into item(trip_id,owner_member_id,category,name,quantity,catalog_item_id,weight_g,weight_estimated,location,visible,checked,version,registration_source,created_at,updated_at)
- values(?,?,'PERSONAL',?,?,?,?,?,?,false,true,0,'PHOTO',now(),now()) returning id
+ insert into item(trip_id,owner_member_id,category,name,quantity,catalog_item_id,weight_g,weight_estimated,weight_source,location,visible,checked,version,registration_source,created_at,updated_at)
+ values(?,?,'PERSONAL',?,?,?,?,?,?,?,false,true,0,'PHOTO',now(),now()) returning id
  """,
             Long.class,
             trip,
@@ -151,6 +152,7 @@ public record ScanConfirmation(
             catalogId,
             match.map(CatalogMatch::defaultWeightG).orElse(null),
             match.isPresent(),
+            match.isPresent() ? WeightOrigin.CATALOG.name() : null,
             row.location() == null ? null : row.location().name());
     return new ScanConfirmResponse.Row(row.clientRowId(), CREATED, id, List.copyOf(findings));
   }

@@ -81,6 +81,31 @@ class RetentionCleanupTest {
     assertThat(exists("app_user", userId)).isTrue();
   }
 
+  // 멤버를 가리키는 FK가 없어 위 표 목록에 들지 않는다
+  @Test
+  void 지운_방의_짐_추가_재전송_기록만_지운다() {
+    long userId = oldUser();
+    long expired = room(userId, Duration.ofDays(31));
+    long open = room(userId, Duration.ofDays(1));
+    close(expired, Duration.ofDays(31));
+    long gone = member(expired);
+    long kept = member(open);
+
+    cleanup.run();
+
+    assertThat(createRequests(gone)).isZero();
+    assertThat(createRequests(kept)).isOne();
+  }
+
+  private long member(long tripId) {
+    return jdbc.queryForObject("select id from member where trip_id = ?", Long.class, tripId);
+  }
+
+  private int createRequests(long memberId) {
+    return jdbc.queryForObject(
+        "select count(*) from item_create_request where member_id = ?", Integer.class, memberId);
+  }
+
   @Test
   void 마지막으로_쓴_날부터_1년이_지난_방만_지운다() {
     long expired = room(oldUser(), Duration.ofDays(367));
@@ -354,6 +379,14 @@ class RetentionCleanupTest {
             tripId,
             at,
             at);
+    jdbc.update(
+        """
+        insert into item_create_request (member_id, user_id, idempotency_key, request_hash, item_id)
+        values (?, ?, gen_random_uuid(), repeat('0', 64), ?)
+        """,
+        memberId,
+        userId,
+        itemId);
     jdbc.update(
         """
         insert into required_item_state
