@@ -90,12 +90,18 @@ class MyItemsApiTest {
         .andExpect(jsonPath("$.items[*].item.name").value(Matchers.not(Matchers.hasItem("일기장"))))
         .andExpect(
             jsonPath("$.items[?(@.item.id == " + myPersonal + ")].carriage.CABIN.result")
-                .value("NOT_REQUIRED"))
+                .value("NEEDS_REVIEW"))
         .andExpect(jsonPath("$.baggage").isEmpty())
         .andExpect(jsonPath("$.bag.cabinTotalG").value(0))
         .andExpect(jsonPath("$.confirmedAt").isEmpty())
         .andExpect(jsonPath("$.confirmBlockers[0].type").value("BAGGAGE_MISSING"))
-        .andExpect(jsonPath("$.confirmWarnings").isEmpty());
+        .andExpect(
+            jsonPath("$.confirmWarnings[*].itemId")
+                .value(
+                    Matchers.containsInAnyOrder((int) myShared, (int) required, (int) myPersonal)))
+        .andExpect(
+            jsonPath("$.confirmWarnings[*].type")
+                .value(Matchers.everyItem(Matchers.is("CARRIAGE_NEEDS_REVIEW"))));
   }
 
   @Test
@@ -157,7 +163,7 @@ class MyItemsApiTest {
           .get(10, TimeUnit.SECONDS)
           .andExpect(status().isOk())
           .andExpect(jsonPath("$.items[0].item.weightG").value(500))
-          .andExpect(jsonPath("$.items[0].carriage.CABIN.result").value("LIMITED"))
+          .andExpect(jsonPath("$.items[0].carriage.CABIN.result").value("NEEDS_REVIEW"))
           .andExpect(jsonPath("$.bag.cabinTotalG").value(500))
           .andExpect(jsonPath("$.confirmedAt").value(confirmedAt));
       mvc.perform(get("/trips/{t}/me/items", publicId(trip)).cookie(session))

@@ -12,6 +12,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.jayway.jsonpath.JsonPath;
 import com.naneozim.support.IntegrationTest;
 import com.naneozim.support.OpenApiContract;
+import com.naneozim.support.ReviewedCarriage;
 import com.naneozim.support.Sessions;
 import com.naneozim.support.TripFixtures;
 import jakarta.servlet.http.Cookie;
@@ -26,6 +27,7 @@ import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.ResultMatcher;
+import org.springframework.transaction.annotation.Transactional;
 
 // 반입 검사 미리보기 (api.md 수하물·확정·반입 검사 carriage-preview, S10, SP3). 모든 응답은 계약 검사가 openapi.yaml과 대조한다
 @IntegrationTest
@@ -54,6 +56,7 @@ class CarriagePreviewApiTest {
   }
 
   @Test
+  @ReviewedCarriage
   @DisplayName("NT26 보조배터리 위탁은 금지, 3개면 기내도 금지이고 판정에 출처와 기준일이 있다")
   void 예시_짐을_규칙대로_판정한다() throws Exception {
     preview("보조배터리", 1, null)
@@ -65,7 +68,8 @@ class CarriagePreviewApiTest {
   }
 
   @Test
-  @DisplayName("NT28 규칙에 없는 짐은 '통과' 대신 확인 필요, 품목은 있고 규칙이 없으면 검사 불필요")
+  @ReviewedCarriage
+  @DisplayName("NT28 규칙에 없는 짐은 '통과' 대신 확인 필요, 검토로 제외한 품목은 검사 불필요")
   void 규칙에_없는_짐은_확인_필요다() throws Exception {
     preview("요가매트", 1, null)
         .andExpect(jsonPath("$.catalogMatched").value(false))
@@ -81,6 +85,7 @@ class CarriagePreviewApiTest {
   }
 
   @Test
+  @ReviewedCarriage
   @DisplayName("NT29 별칭이 다른 보조배터리는 내 짐과 수량을 합치고, 고치는 중인 짐은 뺀다")
   void 별칭이_달라도_수량을_합친다() throws Exception {
     long two = create("배터리팩", 2, "ON_BODY");
@@ -147,6 +152,7 @@ class CarriagePreviewApiTest {
   }
 
   @Test
+  @ReviewedCarriage
   @DisplayName("명세의 200 예시와 실제 응답은 사유 순서와 근거까지 같다")
   void 정상_응답은_명세의_예시와_같다() throws Exception {
     preview("보조배터리", 3, null).andExpect(sameAsExample("quantityExceeded"));
@@ -160,6 +166,23 @@ class CarriagePreviewApiTest {
         .andExpect(jsonPath("$.carriage.CABIN.reasons[0].code").value("PROHIBITED"))
         .andExpect(jsonPath("$.carriage.CHECKED.reasons[0].code").value("PROHIBITED"))
         .andExpect(jsonPath("$.carriage.ON_BODY.reasons[0].code").value("PROHIBITED"));
+  }
+
+  @Test
+  @Transactional
+  void 검토하지_않은_위탁_규칙은_미리보기와_내_짐에서_같은_경고를_준다() throws Exception {
+    jdbc.update("update carriage_review set status = 'UNREVIEWED' where route = 'INTERNATIONAL'");
+    jdbc.update("update carriage_rule set scope = 'UNKNOWN' where location = 'CHECKED'");
+    create("샴푸", 1, "CHECKED");
+    preview("샴푸", 1, null)
+        .andExpect(jsonPath("$.carriage.CHECKED.result").value("NEEDS_REVIEW"))
+        .andExpect(jsonPath("$.carriage.CHECKED.reasons[0].code").value("UNREVIEWED"))
+        .andExpect(jsonPath("$.carriage.CHECKED.reasons[1].code").value("OUT_OF_SCOPE"));
+    mvc.perform(get("/trips/{t}/me/items", publicId(trip)).cookie(haram))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.items[0].carriage.CHECKED.reasons[0].code").value("UNREVIEWED"))
+        .andExpect(jsonPath("$.items[0].carriage.CHECKED.reasons[1].code").value("OUT_OF_SCOPE"))
+        .andExpect(jsonPath("$.confirmWarnings[0].type").value("CARRIAGE_NEEDS_REVIEW"));
   }
 
   private static ResultMatcher sameAsExample(String name) {

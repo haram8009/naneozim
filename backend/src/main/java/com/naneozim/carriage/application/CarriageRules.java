@@ -35,59 +35,72 @@ class CarriageRules {
       boolean volumeDependent,
       String note,
       String sourceUrl,
-      LocalDate effectiveDate) {
+      LocalDate effectiveDate,
+      boolean needsManualReview) {
     CarriageReason reason(CarriageReasonCode code) {
       return new CarriageReason(code, note, sourceUrl, effectiveDate, null, null);
     }
   }
 
-  /** 품목마다 위치별 규칙. 노선을 정한 규칙이 노선 NULL(둘 다) 규칙보다 앞선다. 규칙이 없는 품목은 담지 않는다. */
-  Map<Long, Map<ItemLocation, Rule>> forCatalogItems(Collection<Long> catalogIds, Route route) {
-    Map<Long, Map<ItemLocation, Rule>> result = new HashMap<>();
+  enum Status {
+    UNREVIEWED,
+    EXEMPT,
+    RULED
+  }
+
+  record RuleSet(Status status, boolean overdue, Map<ItemLocation, Rule> rules) {}
+
+  // 검토표나 규칙이 없는 품목도 가져온다. 같은 위치는 노선을 지정한 규칙이 공통 규칙을 덮어쓴다.
+  Map<Long, RuleSet> forCatalogItems(Collection<Long> catalogIds, Route route) {
+    Map<Long, RuleSet> result = new HashMap<>();
     if (catalogIds.isEmpty()) {
       return result;
     }
-    List<Map.Entry<Long, Rule>> rows =
-        jdbc.sql(
-                """
-                select catalog_item_id, location, verdict, max_quantity, volume_dependent, note,
-                       source_url, effective_date
-                from carriage_rule
-                where catalog_item_id in (:ids) and (route is null or route = :route)
-                order by route nulls first
-                """)
-            .param("ids", List.copyOf(catalogIds))
-            .param("route", route.name())
-            .query(
-                (rs, i) ->
-                    Map.entry(
-                        rs.getLong("catalog_item_id"),
+    jdbc.sql(
+            """
+        select c.id, coalesce(v.status, 'UNREVIEWED') as status,
+               v.review_due_at < (current_timestamp at time zone 'Asia/Seoul')::date as overdue,
+               r.location, r.verdict, r.max_quantity, r.volume_dependent, r.note,
+               r.source_url, r.effective_date, r.scope, r.manual_check_required
+        from catalog_item c
+        left join carriage_review v on v.catalog_item_id = c.id and v.route = :route
+        left join carriage_rule r on r.catalog_item_id = c.id and (r.route is null or r.route = :route)
+        where c.id in (:ids)
+        order by r.route nulls first
+        """)
+        .param("ids", List.copyOf(catalogIds))
+        .param("route", route.name())
+        .query(
+            rs -> {
+              Status status = Status.valueOf(rs.getString("status"));
+              boolean overdue = rs.getBoolean("overdue");
+              RuleSet set =
+                  result.computeIfAbsent(
+                      rs.getLong("id"),
+                      id -> new RuleSet(status, overdue, new EnumMap<>(ItemLocation.class)));
+              if (rs.getString("location") != null) {
+                ItemLocation location = ItemLocation.valueOf(rs.getString("location"));
+                set.rules()
+                    .put(
+                        location,
                         new Rule(
-                            ItemLocation.valueOf(rs.getString("location")),
+                            location,
                             CarriageResult.valueOf(rs.getString("verdict")),
                             rs.getObject("max_quantity", Integer.class),
                             rs.getBoolean("volume_dependent"),
                             rs.getString("note"),
                             rs.getString("source_url"),
-                            rs.getObject("effective_date", LocalDate.class))))
-            .list();
-    // 노선 NULL 규칙이 먼저 오므로 노선을 정한 규칙이 덮어쓴다
-    rows.forEach(
-        e ->
-            result
-                .computeIfAbsent(e.getKey(), k -> new EnumMap<>(ItemLocation.class))
-                .put(e.getValue().location(), e.getValue()));
+                            rs.getObject("effective_date", LocalDate.class),
+                            !"GENERAL".equals(rs.getString("scope"))
+                                || rs.getBoolean("manual_check_required")));
+              }
+            });
     return result;
   }
 
-  /**
-   * 짐 하나의 세 위치 판정. 품목과 맞지 않으면 확인 필요, 품목에 규칙이 없으면 검사 불필요. 용량에 따라 다른 규칙은 12/18에는 확인 필요(log 액체 용량 판정).
-   * 개수 제한은 같은 품목 수량 합계(totalQuantity)가 넘으면 FORBIDDEN(log 12/12 개수 제한을 넘는 짐).
-   */
-  static Map<ItemLocation, Verdict> judge(
-      Long catalogId, Map<ItemLocation, Rule> rules, long totalQuantity) {
+  static Map<ItemLocation, Verdict> judge(Long catalogId, RuleSet set, long totalQuantity) {
     Map<ItemLocation, Verdict> result = new EnumMap<>(ItemLocation.class);
-    Map<ItemLocation, Rule> applicable = rules == null ? Map.of() : rules;
+    Map<ItemLocation, Rule> applicable = set == null ? Map.of() : set.rules();
     boolean prohibited =
         applicable.size() == ItemLocation.values().length
             && applicable.values().stream().allMatch(r -> r.verdict() == CarriageResult.FORBIDDEN);
@@ -100,16 +113,24 @@ class CarriageRules {
     for (ItemLocation location : ItemLocation.values()) {
       if (catalogId == null) {
         result.put(location, Verdict.review(CarriageReasonCode.UNMATCHED));
-      } else if (applicable.isEmpty()) {
-        result.put(location, new Verdict(CarriageResult.NOT_REQUIRED, null, null, null, List.of()));
+      } else if (set == null) {
+        result.put(location, Verdict.review(CarriageReasonCode.UNREVIEWED));
+      } else if (applicable.isEmpty() && set.status() == Status.EXEMPT) {
+        result.put(
+            location,
+            set.overdue()
+                ? Verdict.review(CarriageReasonCode.REVIEW_OVERDUE)
+                : new Verdict(CarriageResult.NOT_REQUIRED, null, null, null, List.of()));
       } else {
-        result.put(location, judge(applicable.get(location), prohibited, limit, totalQuantity));
+        result.put(
+            location, judge(set, applicable.get(location), prohibited, limit, totalQuantity));
       }
     }
     return result;
   }
 
-  private static Verdict judge(Rule rule, boolean prohibited, Rule limit, long totalQuantity) {
+  private static Verdict judge(
+      RuleSet set, Rule rule, boolean prohibited, Rule limit, long totalQuantity) {
     List<CarriageReason> reasons = new ArrayList<>();
     boolean forbidden = rule != null && rule.verdict() == CarriageResult.FORBIDDEN;
     if (forbidden) {
@@ -127,10 +148,19 @@ class CarriageRules {
               totalQuantity,
               limit.maxQuantity()));
     }
-    if (rule == null) {
-      reasons.add(new CarriageReason(CarriageReasonCode.UNREVIEWED, null, null, null, null, null));
-    } else if (rule.volumeDependent()) {
+    if (rule != null && rule.volumeDependent()) {
       reasons.add(rule.reason(CarriageReasonCode.CONDITION_REQUIRED));
+    }
+    if (rule == null || set.status() != Status.RULED) {
+      reasons.add(reviewReason(rule, CarriageReasonCode.UNREVIEWED));
+    }
+    if (rule != null && rule.needsManualReview()) {
+      reasons.add(rule.reason(CarriageReasonCode.OUT_OF_SCOPE));
+    } else if (limit != null && limit.needsManualReview()) {
+      reasons.add(limit.reason(CarriageReasonCode.OUT_OF_SCOPE));
+    }
+    if (set.overdue()) {
+      reasons.add(reviewReason(rule, CarriageReasonCode.REVIEW_OVERDUE));
     }
     if (reasons.isEmpty()) {
       return new Verdict(
@@ -141,5 +171,11 @@ class CarriageRules {
         forbidden || limit != null ? CarriageResult.FORBIDDEN : CarriageResult.NEEDS_REVIEW;
     return new Verdict(
         result, first.note(), first.sourceUrl(), first.effectiveDate(), List.copyOf(reasons));
+  }
+
+  private static CarriageReason reviewReason(Rule rule, CarriageReasonCode code) {
+    return rule == null
+        ? new CarriageReason(code, null, null, null, null, null)
+        : rule.reason(code);
   }
 }

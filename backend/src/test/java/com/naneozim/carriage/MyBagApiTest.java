@@ -11,6 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.jayway.jsonpath.JsonPath;
 import com.naneozim.support.IntegrationTest;
+import com.naneozim.support.ReviewedCarriage;
 import com.naneozim.support.Sessions;
 import com.naneozim.support.TripFixtures;
 import jakarta.servlet.http.Cookie;
@@ -52,6 +53,7 @@ class MyBagApiTest {
   }
 
   @Test
+  @ReviewedCarriage
   @DisplayName("NT20 300g × 2개(위탁), 200g(기내), 100g(몸)이면 위탁 600g, 기내 200g")
   void 몸에_지닌_짐은_합계에서_뺀다() throws Exception {
     baggage("{\"noFlight\":false,\"cabinAllowanceG\":7000,\"checkedAllowanceG\":15000}");
@@ -85,6 +87,7 @@ class MyBagApiTest {
   }
 
   @Test
+  @ReviewedCarriage
   @DisplayName("NT58·NT66 위탁 0.8kg, 기내 0.5kg 초과를 보여주고 경고는 하나다")
   void 무게가_넘으면_넘은_만큼_보여준다() throws Exception {
     baggage("{\"noFlight\":false,\"cabinAllowanceG\":7000,\"checkedAllowanceG\":3000}");
