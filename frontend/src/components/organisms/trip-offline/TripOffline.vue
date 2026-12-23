@@ -5,12 +5,17 @@ import { Button } from '@/components/atoms/button'
 import PageHeader from '@/components/molecules/page-header/PageHeader.vue'
 
 /** 여행방을 처음 불러오다 연결이 끊겼을 때(Figma 11 오프라인 복귀 1471:58269). 아래 탭 없이 화면을 채운다. */
+const props = defineProps<{
+  /** 뒤로를 대신한다. 이동하지 못해 앞 화면이 아직 지금 라우트일 때 쓴다(#730). */
+  leave?: () => void
+}>()
 const emit = defineEmits<{ retry: [] }>()
 const router = useRouter()
 
 /** 앞 화면이 없으면(주소를 바로 열었거나 홈 화면에서 열었으면) 사이트 입구로 간다. */
 function back() {
-  if (router.options.history.state.back) router.back()
+  if (props.leave) props.leave()
+  else if (router.options.history.state.back) router.back()
   else void router.replace({ name: 'entry' })
 }
 
