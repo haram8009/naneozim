@@ -62,7 +62,7 @@ public class FavoriteItems {
         .list();
   }
 
-  /** 보낸 순서대로 저장한다. 한 행이라도 틀리면 모두 되돌린다. */
+  /** 보낸 순서대로 저장하고, 추천에서 뺀 짐이면 제외를 푼다. 한 행이라도 틀리면 모두 되돌린다. */
   @Transactional
   public List<Saved> add(long userId, List<NewFavorite> rows) {
     accounts.lockForUpdate(userId);
@@ -103,6 +103,10 @@ public class FavoriteItems {
             .param("key", key)
             .query((rs, i) -> item(rs))
             .single();
+    jdbc.sql("delete from recommendation_exclusion where user_id = :user and identity_key = :key")
+        .param("user", userId)
+        .param("key", key)
+        .update();
     return new Saved(item, created == 1);
   }
 
@@ -145,10 +149,20 @@ public class FavoriteItems {
     return find(userId, id);
   }
 
-  /** 여행방의 짐은 이 표를 가리키지 않아 그대로다. */
+  /** 지운 짐은 다시 추천하지 않는다(F-02-08). 여행방의 짐은 이 표를 가리키지 않아 그대로다. */
   @Transactional
   public void delete(long userId, long id) {
     accounts.lockForUpdate(userId);
+    jdbc.sql(
+            """
+            insert into recommendation_exclusion (user_id, identity_key, name)
+            select user_id, identity_key, name from favorite_item
+            where id = :id and user_id = :user
+            on conflict (user_id, identity_key) do nothing
+            """)
+        .param("id", id)
+        .param("user", userId)
+        .update();
     int deleted =
         jdbc.sql("delete from favorite_item where id = :id and user_id = :user")
             .param("id", id)
