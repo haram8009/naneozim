@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { trackBeta } from '@/utils/betaEvents'
+import { trackBeta, onReassignment } from '@/utils/betaEvents'
 import { computed, nextTick, ref, useId, useTemplateRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ApiError, api, call, itemConflictLatest } from '@/api/client'
@@ -369,6 +369,7 @@ async function submitPurchase(fields: ExpenseFields) {
 async function save() {
   if (!isCurrent() || !item.value || !valid.value || saving.value) return
   if (Object.keys(changes.value).length === 0) return backToList()
+  const reassigned = onReassignment(home.value?.trip, item.value, changes.value.assigneeMemberId)
   saving.value = true
   try {
     await call(
@@ -377,6 +378,7 @@ async function save() {
         body: { version: item.value.version, ...changes.value },
       }),
     )
+    reassigned?.()
     trackBeta({ name: 'item_edited' })
     await backToList()
   } catch (error) {
