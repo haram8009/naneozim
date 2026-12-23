@@ -55,7 +55,7 @@ describe('정사각 여행 카드 (초대 미리보기, Figma TripHero shape=squ
 it.each(['compact', 'square'] as const)('%s 카드에 선택한 여행 그림을 표시한다', async (shape) => {
   const trip = { destination: '제주', startDate: '2026-12-06', endDate: '2026-12-08', dDay: 3 }
   const w = mount(TripHero, { props: { trip, shape } })
-  const image = () => w.findAll('img')[0]?.attributes('src')
+  const image = () => w.get('img').attributes('src')
   const fallback = image()
   await w.setProps({ trip: { ...trip, coverId: 20 } })
   expect(image()).toBe('/trip-covers/20.svg')
