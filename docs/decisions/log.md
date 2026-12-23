@@ -731,6 +731,7 @@ naneozim에서 정한 것을 날짜순으로 모은 곳이다. **제품·화면 
 | 입력 조건을 충족한 짐의 목록 표시 (S19·S25) | 현재 위치에서 조건을 충족해 확인할 짐에서 빠지면 내 짐 줄의 '조건이 있어요'도 숨긴다. 상세 규정과 다른 경고는 유지한다. | [S19](../product/stories.md), [NT22a](../product/test-scenarios.md) |
 | iPhone 설치 순서 (#731) | iOS 버전을 가리지 않고 한 순서만 보인다. 세 단계는 그대로 두고, 1단계 아래에 '안 보이면 주소창 옆 점 세 개(⋯)를 눌러요.', 2단계 아래에 '안 보이면 아래로 내리거나 '더 보기'를 눌러요.'를 더한다. 이유: iOS 26 Safari의 기본 배치는 공유 버튼과 '홈 화면에 추가'가 한 번 더 들어가야 보이는데, 이전 버전과 다른 탭 배치에서는 바로 보인다. | [화면설계서](../design/figma-map.md), `InstallGuideView.vue` |
 | 운영 AI를 OpenAI로 직접 호출 (#692) | 운영은 SSAFY GMS를 거치지 않고 OpenAI를 바로 부른다. 운영 키와 개발·검증 키를 나눈다. 처리방침은 7일을 기다리지 않고 운영을 바꾼 12/24에 시행한다. 이유: GMS 키의 토큰이 떨어졌고, 받는 업체가 늘지 않고 중간의 GMS만 빠진다. AI 전송 안내 버전은 올리지 않고 이미 받은 허용을 유지한다 | [ADR 0011](adr/0011-openai-direct.md), [처리 안내](../plan/privacy-beta.md), PrivacyView, AiSettingsView, AnalysisNoticeSheet |
+| 이름 매칭 평가와 주의 품목 (#734) | 평가는 짐 추가·수정 화면이 쓰는 `item-analyses` 경로로 한다. 주의 품목(`cautionItem`)은 결과 표에 적기만 하고 점수에 넣지 않는다. 이유: 품목 후보와 다른 기능이라 기준도 따로 정해야 한다 | [평가](../plan/ai-catalog-eval.md#채점), `CatalogEvalRun` |
 
 ## 기술 결정 (ADR)
 
