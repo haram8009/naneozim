@@ -500,6 +500,8 @@ export function mockCarriagePreview(name: string, total = 1) {
   } satisfies components['schemas']['CarriagePreviewResponse']
 }
 
+const demo = mockTripHome('autoTrip_271')
+demo.members.forEach((m) => (m.confirmed = true))
 export const handlers = [
   http.get('*/api/trips/:tripId/me/favorite-candidates', () =>
     HttpResponse.json({
@@ -615,9 +617,50 @@ export const handlers = [
     initialItemsPending = false
     return new HttpResponse(null, { status: 204 })
   }),
-  http.get('*/api/trips/:tripId', ({ params }) =>
-    HttpResponse.json(mockTripHome(String(params.tripId))),
-  ),
+  http.post('*/api/trips/:tripId/distribution/preview', () => {
+    const bag = { cabinTotalG: 5000, checkedTotalG: 9000, cabinOverG: 0, checkedOverG: 0 }
+    return HttpResponse.json({
+      status: 'OPTIMAL',
+      previewId: crypto.randomUUID(),
+      expiresAt: new Date(Date.now() + 900000).toISOString(),
+      assignments: [
+        { itemId: 1, memberId: 1, location: 'CABIN' },
+        { itemId: 2, memberId: 2, location: 'CHECKED' },
+      ],
+      totals: [1, 2, 3, 4].map((memberId) => {
+        const cabin = memberId === 1 ? 400 : 0
+        const checked = memberId === 2 ? 600 : 0
+        return {
+          memberId,
+          beforeG: 14000,
+          afterG: 14000 + cabin + checked,
+          bagBefore: bag,
+          bagAfter: { ...bag, cabinTotalG: 5000 + cabin, checkedTotalG: 9000 + checked },
+        }
+      }),
+      overG: { before: 0, after: 0 },
+      blockers: [],
+      excluded: [],
+      myWarnings: [],
+    } satisfies components['schemas']['DistributionPreview'])
+  }),
+  http.post('*/api/trips/:tripId/distribution/apply', async ({ request, params }) => {
+    if (params.tripId === demo.trip.id) {
+      demo.sharedItems[0]!.assigneeMemberId = 1
+      Object.assign(demo.sharedItems[1]!, { assigneeMemberId: 2, location: 'CHECKED' })
+    }
+    const { previewId } =
+      (await request.json()) as components['schemas']['ApplyDistributionRequest']
+    return HttpResponse.json({
+      previewId,
+      appliedItemIds: [1, 2],
+    } satisfies components['schemas']['ApplyDistributionResponse'])
+  }),
+  http.get('*/api/trips/:tripId', ({ params }) => {
+    return HttpResponse.json(
+      params.tripId === demo.trip.id ? demo : mockTripHome(String(params.tripId)),
+    )
+  }),
   http.put('*/api/trips/:tripId', () => new HttpResponse(null, { status: 204 })),
   // 초대 링크: 개발 서버의 미리보기 주소로 돌려준다.
   http.get('*/api/trips/:tripId/invite', () =>
@@ -626,6 +669,12 @@ export const handlers = [
     } satisfies components['schemas']['InviteResponse']),
   ),
   http.post('*/api/trips/:tripId/visits', () => new HttpResponse(null, { status: 204 })),
+  http.get('*/api/trips/autoTrip_271/me/items', () => {
+    const me = mockMyItems()
+    if (demo.sharedItems[0]!.assigneeMemberId)
+      me.items.push(myItem(1, 'SHARED', '멀티탭', 400, 'CABIN', false, false))
+    return HttpResponse.json({ ...me, confirmedAt: '2026-12-23T00:00:00Z' })
+  }),
   http.get('*/api/trips/:tripId/me/items', () => HttpResponse.json(mockMyItems())),
   http.get('*/api/trips/:tripId/expenses', () => HttpResponse.json(mockExpenses())),
   // 지출 등록: 보낸 값으로 만든 지출을 돌려준다. 목록은 그대로다.

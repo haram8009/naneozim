@@ -19,7 +19,9 @@ import TripMenuSheet from '@/components/organisms/trip-menu-sheet/TripMenuSheet.
 import TripHero from '@/components/organisms/trip-hero/TripHero.vue'
 import { Button } from '@/components/atoms/button'
 import Checkbox from '@/components/atoms/checkbox/Checkbox.vue'
-import { Sheet, SheetTitle } from '@/components/molecules/sheet'
+import DistributionStatusSheet from '@/components/organisms/distribution-status-sheet/DistributionStatusSheet.vue'
+import { useDistribution } from '@/composables/useDistribution'
+import { Sheet, SheetTitle, SheetFooter } from '@/components/molecules/sheet'
 import { useFavoriteReview } from '@/composables/useFavoriteReview'
 import { useInitialItems } from '@/composables/useInitialItems'
 import { useInstallGuide } from '@/composables/useInstallGuide'
@@ -171,8 +173,30 @@ const {
 } = useFavoriteReview(() => home.value?.trip.id)
 const reviewTitle = useTemplateRef<InstanceType<typeof SheetTitle>>('review-title')
 const directButton = useTemplateRef<InstanceType<typeof Button>>('direct-button')
+const flow = useDistribution(home, reload)
+const { title, status, preview, reasons, member, item, canRetry, calculate, apply, retry } = flow
+const change = (a: number, b: number) => formatKg(a) + ' → ' + formatKg(b)
+const distributionTitle = useTemplateRef<InstanceType<typeof SheetTitle>>('distributionTitle')
+const distribute = useTemplateRef<InstanceType<typeof Button>>('distribute')
+watch(title, () => distributionTitle.value?.$el.focus(), { flush: 'post' })
+function closeDistribution() {
+  flow.reset()
+  void nextTick(() => distribute.value?.focus())
+}
+function distributionAction(action: string) {
+  if (action === 'recalculate') return calculate()
+  closeDistribution()
+  if (action !== 'returnToTrip')
+    void router.push({ name: 'my-items', params: { tripId: tripId.value } })
+}
 const otherSheet = computed(
-  () => assigning.value !== null || packingOpen.value || menuOpen.value || install.open.value,
+  () =>
+    !!title.value ||
+    !!status.value ||
+    assigning.value !== null ||
+    packingOpen.value ||
+    menuOpen.value ||
+    install.open.value,
 )
 const showReview = computed(
   () => reviewOpen.value && !otherSheet.value && !busy.value && !pending.value,
@@ -326,6 +350,7 @@ async function assign(memberId: number | null) {
           @assign="openAssign"
           @check="toggle"
         />
+        <Button ref="distribute" variant="secondary" @click="calculate">자동 분배하기</Button>
         <Button v-if="home.members.length === 1" class="w-full" @click="invite">
           동행자 초대하기
         </Button>
@@ -348,6 +373,55 @@ async function assign(memberId: number | null) {
       </RouterLink>
     </template>
   </main>
+  <DistributionStatusSheet
+    v-if="status"
+    :state="status"
+    @close="closeDistribution"
+    @action="distributionAction"
+  />
+  <Sheet v-else-if="title" @close="closeDistribution">
+    <div class="min-h-0 space-y-3 overflow-y-auto break-words">
+      <SheetTitle ref="distributionTitle" tabindex="-1" aria-live="polite">{{ title }}</SheetTitle>
+      <p>이미 정한 담당자는 그대로 두고 미정인 짐만 나눠요.</p>
+      <p v-for="reason in reasons" :key="reason">{{ reason }}</p>
+      <template v-if="preview">
+        <p v-for="a in preview.assignments" :key="a.itemId">
+          {{ item(a.itemId) }} → {{ member(a.memberId) }}
+          {{ a.location ? LOCATION_LABELS[a.location] : '' }}
+        </p>
+        <section v-for="t in preview.totals" :key="t.memberId" class="rounded-lg bg-brand-soft p-3">
+          <strong>{{ member(t.memberId) }}</strong>
+          <template v-if="t.bagBefore && t.bagAfter">
+            <p v-for="kind in ['cabin', 'checked'] as const" :key="kind">
+              {{ kind === 'cabin' ? '기내' : '위탁' }}
+              {{ change(t.bagBefore[`${kind}TotalG`], t.bagAfter[`${kind}TotalG`]) }}
+              <span v-if="t.bagAfter[`${kind}OverG`]" class="block text-danger"
+                >초과 {{ change(t.bagBefore[`${kind}OverG`], t.bagAfter[`${kind}OverG`]) }}</span
+              >
+            </p>
+          </template>
+          <p v-else>전체 {{ change(t.beforeG, t.afterG) }}</p>
+        </section>
+        <p v-if="preview.overG?.after" class="text-danger">
+          추가 요금이 생길 수 있어요. 항공사에 확인해 주세요.
+        </p>
+        <p v-for="x in preview.excluded" :key="x.itemId">{{ item(x.itemId) }} · 직접 정해 주세요</p>
+        <p v-for="warning in preview.myWarnings" :key="warning">{{ warning }}</p>
+      </template>
+    </div>
+    <SheetFooter class="mt-5">
+      <Button variant="secondary" class="flex-1" @click="closeDistribution">{{
+        reasons.length ? '닫기' : canRetry ? '직접 정하기' : '취소'
+      }}</Button>
+      <Button
+        v-if="preview?.status === 'OPTIMAL' && preview.previewId"
+        class="flex-1"
+        @click="apply"
+        >{{ retry ? '다시 적용' : '이대로 나누기' }}</Button
+      >
+      <Button v-else-if="canRetry" class="flex-1" @click="calculate">다시 계산</Button>
+    </SheetFooter>
+  </Sheet>
   <AssigneeSheet
     v-if="assigning?.step === 'pick'"
     :item-name="assigning.item.name"
