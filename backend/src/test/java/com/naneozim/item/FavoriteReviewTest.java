@@ -107,6 +107,22 @@ class FavoriteReviewTest {
   }
 
   @Test
+  void 저장과_제외_여부는_특수_공백을_빼고_판단한다() throws Exception {
+    add("내\u00a0소품");
+    add("여행용\u00a0베개");
+    db.update(
+        "insert into favorite_item(user_id,identity_key,name,quantity,weight_estimated) values(?,'n:내소품','내 소품',1,false)",
+        user);
+    db.update(
+        "insert into recommendation_exclusion(user_id,identity_key,name) values(?,'n:여행용베개','여행용 베개')",
+        user);
+    list().andExpect(jsonPath("$.items").isEmpty());
+    mvc.perform(get(url + "candidates?manual=true").cookie(session))
+        .andExpect(jsonPath("$.items.length()").value(1))
+        .andExpect(jsonPath("$.items[0].name").value("여행용\u00a0베개"));
+  }
+
+  @Test
   void 오늘과_모의_방은_제외하고_어제_끝난_실제_여행만_건너뛴다() throws Exception {
     end("REAL", today);
     list().andExpect(jsonPath("$.pending").value(false));

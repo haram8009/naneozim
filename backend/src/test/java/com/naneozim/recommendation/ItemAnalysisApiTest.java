@@ -735,7 +735,7 @@ class ItemAnalysisApiTest {
                 .with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
-                    "{\"channel\":\"TEXT\",\"enabled\":%s,\"noticeVersion\":1}".formatted(enabled)))
+                    "{\"channel\":\"TEXT\",\"enabled\":%s,\"noticeVersion\":2}".formatted(enabled)))
         .andExpect(status().isOk());
   }
 

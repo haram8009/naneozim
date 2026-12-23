@@ -119,8 +119,7 @@ public class FavoriteReview {
     return jdbc.sql(
             """
    with mine as (
-     select i.*, t.beta_cohort, coalesce('c:'||i.catalog_item_id,
-       'n:'||lower(regexp_replace(normalize(i.name),'[[:space:]]+','','g'))) as k
+     select i.*, t.beta_cohort, favorite_key(i.catalog_item_id, i.name) as k
      from member m join trip t on t.id=m.trip_id join item i on i.owner_member_id=m.id
      where m.user_id=:user and m.left_at is null and t.closed_at is null
    ), totals as (

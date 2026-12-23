@@ -2,7 +2,8 @@ import { trackBeta } from '@/utils/betaEvents'
 import { computed, onScopeDispose, ref, watch, type Ref } from 'vue'
 import { ApiError, api, call } from '@/api/client'
 import type { components } from '@/api/schema'
-import { carriageNotice, verdictText } from '@/utils/carriage'
+import { carriageNotice, LOCATIONS, verdictText } from '@/utils/carriage'
+import { blocked } from '@/utils/carriageFix'
 import { gramsFromInput, gInput } from '@/utils/format'
 import type { ItemFormValue } from '@/utils/itemForm'
 import { useTripErrorHandler } from './useTripErrorHandler'
@@ -101,8 +102,9 @@ export function useCarriagePreview(
 /**
  * 내 짐 추가·수정 폼에 미리보기를 잇는다. 무게 칸이 비었거나 예상 무게 그대로면 새 예상 무게로 채우고
  * '예상'을 붙인다. 직접 넣은 무게는 덮지 않는다(log 12/10 '짐 이름 바꾸기'와 같은 규칙).
- * 예상 무게는 보내지 않는다. 서버가 품목으로 다시 채워 '예상'으로 남긴다(api.md 짐 '입력 규칙').
- * `estimatedG`는 지금 칸에 채운 예상 무게(g). 짐 수정은 처음 채울 때 짐의 예상 무게를 넣는다.
+ * 예상 무게는 사전 품목 → 자동 분석(`aiWeightG`) → 짐 수정에서 저장돼 있던 예상 무게 순서로 고른다(정책 3-A 5).
+ * 이름이 바뀌면 예상 무게만 바로 비우고 직접 넣은 무게는 남긴다. 칸을 채우는 곳(`fill`)과 저장 요청의
+ * 무게(`weightBody`)는 여기뿐이다. 짐 수정은 폼을 채우기 전에 `loadWeight`로 저장된 무게를 알린다.
  * 짐 수정에서 직접 넣은 무게가 있던 짐(`fillEmpty`가 false)은 빈 칸을 채우지 않는다. 비우고 저장하면
  * 서버가 그 무게를 그대로 두므로(log 12/10 '짐 수정의 빈 무게 칸') 예상 무게를 보이면 저장 결과와 달라진다.
  *
@@ -115,11 +117,19 @@ export function useCarriagePreview(
 export function useItemFormCarriage(
   tripId: Ref<string>,
   form: Ref<ItemFormValue>,
-  options: { excludeItemId?: () => number | undefined; fillEmpty?: () => boolean } = {},
+  options: {
+    excludeItemId?: () => number | undefined
+    fillEmpty?: () => boolean
+    /** 자동 분석(S24)이 준 1개 무게. 아직 없거나 모르면 null. */
+    aiWeightG?: () => number | null
+  } = {},
 ) {
-  const { excludeItemId, fillEmpty = () => true } = options
+  const { excludeItemId, fillEmpty = () => true, aiWeightG = () => null } = options
+  /** 지금 칸에 채운 예상 무게(g)와 그 출처. 직접 넣은 무게면 칸의 값과 다르다. */
   const estimatedG = ref<number | null>(null)
-  const chosen = ref<CatalogCandidate | null>(null)
+  const source = ref<'CATALOG' | 'AI' | 'SAVED'>('CATALOG')
+  let savedWeight: { name: string; weightG: number | null } | null = null
+  const chosen = ref<(CatalogCandidate & { unitWeightG?: number }) | null>(null)
   /** 이름 확인에서 고른 품목. 이름을 표준명으로 바꿔도 남아 저장 요청에 보낸다(log 12/22 N05). */
   const picked = ref<CatalogCandidate | null>(null)
   const catalogOff = ref(false)
@@ -132,12 +142,49 @@ export function useItemFormCarriage(
   const estimated = computed(
     () => estimatedG.value !== null && gramsFromInput(form.value.weightText) === estimatedG.value,
   )
-  function fill(next: CarriagePreview) {
+  /** 고른 품목을 바꾸거나 잊은 뒤 미리보기를 다시 받기 전. 지금 미리보기는 앞서 고른 품목의 것이다. */
+  let previewStale = false
+  /** 알고 있는 예상 무게 가운데 가장 앞서는 것. 아무것도 받지 못했으면 undefined. */
+  function bestEstimate() {
+    const catalogG = (!previewStale && preview.value?.estimatedWeightG) || null
+    if (catalogG !== null) return { weightG: catalogG, from: 'CATALOG' } as const
+    // 고른 품목으로 미리보기를 다시 받는 동안에는 후보와 함께 온 그 품목의 무게를 쓴다. 앞 이름의 AI 무게는 쓰지 않는다.
+    if (chosen.value?.unitWeightG !== undefined)
+      return { weightG: chosen.value.unitWeightG, from: 'CATALOG' } as const
+    const aiG = aiWeightG()
+    if (aiG !== null) return { weightG: aiG, from: 'AI' } as const
+    if (savedWeight && savedWeight.name === form.value.name.trim())
+      return { weightG: savedWeight.weightG, from: 'SAVED' } as const
+    return preview.value ? ({ weightG: null, from: 'CATALOG' } as const) : undefined
+  }
+  function fill() {
     const empty = form.value.weightText.trim() === ''
     if (empty ? !fillEmpty() : !estimated.value) return
-    estimatedG.value = next.estimatedWeightG
-    form.value.weightText = gInput(next.estimatedWeightG)
+    const next = bestEstimate()
+    if (!next) return
+    estimatedG.value = next.weightG
+    source.value = next.from
+    form.value.weightText = gInput(next.weightG)
   }
+  /** 짐 수정이 불러온 짐의 무게. 예상 무게면 그 이름인 동안 예상으로 다룬다. */
+  function loadWeight(item: { name: string; weightG: number | null; weightEstimated: boolean }) {
+    savedWeight = item.weightEstimated ? { name: item.name, weightG: item.weightG } : null
+    estimatedG.value = item.weightEstimated ? item.weightG : null
+    source.value = 'SAVED'
+  }
+  watch(aiWeightG, (weightG) => {
+    if (weightG !== null) fill()
+  })
+  /**
+   * 저장 요청에 넣을 무게. 빈 칸, 사전 무게, 저장돼 있던 예상 무게는 보내지 않아 서버가 채우거나 그대로 둔다.
+   * 서버가 모르는 AI 무게만 예상 무게라는 표시(`weightEstimated`)와 함께 보낸다(#535).
+   */
+  const weightBody = computed<{ weightG?: number; weightEstimated?: true }>(() => {
+    const weightG = gramsFromInput(form.value.weightText)
+    if (weightG === null) return {}
+    if (!estimated.value) return { weightG }
+    return source.value === 'AI' ? { weightG, weightEstimated: true } : {}
+  })
   /**
    * 짐 수정에서 저장된 짐의 이름과 품목. 이름 칸이 저장된 이름이고, 그 이름만으로는 품목을 찾지 못하고, 항공편이 있으면
    * (이름 확인이 '확인 필요'를 띄울 자리) 이 품목을 고른 상태로 두고 표준명으로 다시 미리 본다(log 12/22 N05).
@@ -152,39 +199,48 @@ export function useItemFormCarriage(
     return true
   }
   watch(preview, (next) => {
+    previewStale = false
     if (next && reopen(next)) return
     // 고른 품목도 별칭으로 찾은 이름처럼 예상 무게를 채운다. 저장하면 서버가 그 품목의 무게로 둔다(log 12/22 N05).
-    if (next) fill(next)
+    if (next) fill()
   })
-  // 이름을 지우면 그 이름으로 채운 예상 무게도 지운다. 직접 넣은 무게는 남긴다.
-  watch(
-    () => form.value.name.trim() === '',
-    (empty) => {
-      if (!empty || !estimated.value) return
-      estimatedG.value = null
-      form.value.weightText = ''
-    },
-  )
   // 이름이 바뀌면 고른 품목을 잊는다. 고른 품목과 같은 이름이면 미리보기를 다시 받지 않으므로 지금 판정으로 무게를 채운다.
   watch(
     () => form.value.name.trim(),
     (name) => {
+      // 앞 이름으로 채운 예상 무게를 지운다. 저장된 이름이면(처음 불러온 때나 되돌린 때) 저장된 예상 무게를 둔다.
+      if (estimated.value) {
+        if (savedWeight?.name === name) fill()
+        else {
+          estimatedG.value = null
+          form.value.weightText = ''
+        }
+      }
       const before = chosen.value
       chosen.value = null
       if (picked.value?.name !== name) picked.value = null
-      if (before?.name === name && preview.value) fill(preview.value)
+      if (before?.name === name && preview.value) fill()
     },
   )
   /**
    * 이름을 바꾸는 데 동의했으면 표준명으로 바꾸고, 아니면 원문을 두고 고른 품목으로 미리 본다.
    * null('잘 모르겠어요')이면 고른 품목을 잊는다.
    */
-  function choose(candidate: CatalogCandidate | null, rename: boolean) {
+  function choose(
+    candidate: (CatalogCandidate & { unitWeightG?: number }) | null,
+    rename: boolean,
+  ) {
     if (candidate) trackBeta({ name: 'match_chosen' })
     saved = null
     picked.value = candidate
     if (candidate && rename) form.value.name = candidate.name
-    else chosen.value = candidate
+    else {
+      const before = chosen.value
+      chosen.value = candidate
+      if (candidate?.catalogItemId === before?.catalogItemId) return
+      previewStale = true
+      fill()
+    }
   }
   /**
    * 짐 수정이 불러온 짐의 이름과 품목을 넘긴다. 폼을 채운 뒤 부른다. 표준명이 이름과 같으면 고른 상태로 열 일이 없다.
@@ -198,9 +254,17 @@ export function useItemFormCarriage(
   const catalogItemId = computed(() => picked.value?.catalogItemId)
   // 사전에 없다고 판정받은 이름. 고른 품목을 잊어 미리보기를 다시 받는 동안에도 이름 확인을 그대로 둔다.
   const unmatchedName = ref<string | null>(null)
+  const looked = ref<{ name: string; matched: boolean } | null>(null)
   watch(preview, (next) => {
-    if (next && !chosen.value)
-      unmatchedName.value = !next.catalogMatched && next.carriage ? form.value.name.trim() : null
+    if (!next || chosen.value) return
+    const name = form.value.name.trim()
+    looked.value = { name, matched: next.catalogMatched }
+    unmatchedName.value = !next.catalogMatched && next.carriage ? name : null
+  })
+  /** 지금 이름이 사전에 있는지. 고른 품목이 있으면 true, 아직 모르면 null. 항공편이 없어도 안다. */
+  const matched = computed(() => {
+    if (chosen.value) return true
+    return looked.value?.name === form.value.name.trim() ? looked.value.matched : null
   })
   const nameCheck = computed<'unmatched' | 'chosen' | null>(() => {
     if (chosen.value) return 'chosen'
@@ -235,8 +299,30 @@ export function useItemFormCarriage(
     const next = carriageNotice(verdict)
     return next?.kind === 'unknown' && nameCheck.value ? null : next
   })
+  /** 지금 판정에서 넣을 수 없는 위치. 수량만 넘친 위치는 줄이면 되므로 뺀다(저장할 때 여는 시트와 같은 기준). */
+  const blockedLocations = computed(() => {
+    const carriage = preview.value?.carriage
+    return carriage ? LOCATIONS.filter((location) => blocked(carriage[location])) : []
+  })
+  /**
+   * 세 위치의 판정에 더 확인할 것이 없는지. 확인 필요와 조건부 허용은 남은 확인이 있어 빼고, 어디에도 넣을 수 없는
+   * 품목도 뺀다. 미확인과 금지를 반입 허용으로 보이지 않게 한다(정책 3-B). 항공편이 없으면 검사하지 않아 false다.
+   */
+  const verified = computed(() => {
+    const carriage = preview.value?.carriage
+    if (!carriage) return false
+    const results = [carriage.CABIN, carriage.CHECKED, carriage.ON_BODY].map(({ result }) => result)
+    return (
+      results.every((result) => result !== 'NEEDS_REVIEW' && result !== 'LIMITED') &&
+      results.some((result) => result !== 'FORBIDDEN')
+    )
+  })
   return {
-    estimatedG,
+    blockedLocations,
+    verified,
+    matched,
+    loadWeight,
+    weightBody,
     estimated,
     notice,
     checked,

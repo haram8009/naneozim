@@ -13,7 +13,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class AiPreferences {
-  private static final NoticeVersion CURRENT = new NoticeVersion(1, 1);
+  // 텍스트 2: 누르지 않아도 보내는 자동 분석을 알린다(#440). 안내가 보내는 범위를 바꾸면 그 항목만 올려 다시 묻는다.
+  private static final NoticeVersion CURRENT = new NoticeVersion(2, 1);
   private final JdbcClient jdbc;
   private final LoginAccounts accounts;
   private final AiAvailability available;
