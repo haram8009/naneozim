@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { tripCover, tripCovers } from '@/utils/tripCovers'
+import { tripCover } from '@/utils/tripCovers'
 import { useLoginHelp } from '@/composables/useLoginHelp'
 import LoginHelp from '@/components/organisms/login-help/LoginHelp.vue'
 import { trackBeta } from '@/utils/betaEvents'
@@ -21,6 +21,7 @@ import { useTripErrorHandler } from '@/composables/useTripErrorHandler'
 import { todayInSeoul } from '@/utils/calendar'
 import { endDemo, inDemo } from '@/utils/betaDemo'
 import { Button } from '@/components/atoms/button'
+import TripCoverPicker from '@/components/organisms/trip-cover-picker/TripCoverPicker.vue'
 import TripInfoFields from '@/components/organisms/trip-info-fields/TripInfoFields.vue'
 import PageHeader from '@/components/molecules/page-header/PageHeader.vue'
 import InitialItemList, {
@@ -415,30 +416,7 @@ async function create(catalogItemIds: number[] | null) {
           :unit="`${form.hostName.trim().length}/${NAME_MAX}`"
         />
       </Field>
-      <fieldset class="min-w-0">
-        <legend class="mb-3 text-16 font-bold text-ink">
-          여행 이미지 <span class="text-14 font-medium text-muted">(선택)</span>
-        </legend>
-        <div class="grid grid-cols-5 gap-2">
-          <button
-            v-for="cover in tripCovers"
-            :key="cover.id"
-            type="button"
-            :aria-label="cover.name"
-            :aria-pressed="form.coverId === cover.id"
-            class="relative aspect-square min-h-11 rounded-sm aria-pressed:ring-2 aria-pressed:ring-brand aria-pressed:ring-offset-2"
-            @click="form.coverId = form.coverId === cover.id ? undefined : cover.id"
-          >
-            <img :src="cover.src" alt="" class="size-full rounded-sm" />
-            <span
-              v-if="form.coverId === cover.id"
-              aria-hidden="true"
-              class="absolute top-1 right-1 grid size-5 place-items-center rounded-full bg-brand text-14 font-bold text-paper ring-1 ring-paper"
-              >✓</span
-            >
-          </button>
-        </div>
-      </fieldset>
+      <TripCoverPicker v-model="form.coverId" />
     </main>
     <footer class="sticky bottom-0 bg-paper px-5 pt-3 pb-safe-7">
       <Button class="w-full" :disabled="!valid || choosingDates || sending" @click="next">
