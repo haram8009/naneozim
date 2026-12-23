@@ -4,6 +4,8 @@ import { createPinia } from 'pinia'
 import { createMemoryHistory } from 'vue-router'
 import { delay, http, HttpResponse } from 'msw'
 import { deferred } from '@/__tests__/deferred'
+import { collectEvents } from '@/__tests__/collectEvents'
+import { configureBeta, setBetaConsent, recordApplication } from '@/utils/betaEvents'
 import App from '@/App.vue'
 import type { components } from '@/api/schema'
 import { PREVIEW_DELAY_MS } from '@/composables/useCarriagePreview'
@@ -825,6 +827,18 @@ describe('#149 공용 짐 편집 대상 전환', () => {
 })
 
 describe('공용 짐 수정 · 누가 가져갈까요?', () => {
+  afterEach(() => {
+    setBetaConsent(false)
+    configureBeta('')
+  })
+  function appliedEvents() {
+    homeIs((home) => {
+      home.trip.startDate = '2099-01-01'
+    })
+    const events = collectEvents()
+    recordApplication('tokyoTrip_42', crypto.randomUUID(), [4])
+    return events
+  }
   it('지금 담당자를 고른 채 멤버마다 가져갈 공용 짐 수를 보인다', async () => {
     const { wrapper } = await open()
     const group = wrapper.get('[role="radiogroup"]')
@@ -836,13 +850,15 @@ describe('공용 짐 수정 · 누가 가져갈까요?', () => {
   })
 
   it('NT30 담당자만 바꾸면 담당자만 version과 함께 보낸다', async () => {
+    const events = appliedEvents()
     const bodies = capturePatch()
     const { router, wrapper } = await open()
     await assignee(wrapper, '민지').setValue(true)
     await button(wrapper, '저장하기')!.trigger('click')
     await flushPromises()
     expect(bodies).toEqual([{ version: 0, assigneeMemberId: 3 }])
-    expect(router.currentRoute.value.fullPath).toBe('/trips/tokyoTrip_42')
+    expect(events.filter((name) => name === 'reassigned')).toHaveLength(1)
+    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/trips/tokyoTrip_42'))
   })
 
   it('아직 미정을 고르고 저장하면 묻지 않고 담당을 비운다', async () => {
@@ -878,6 +894,7 @@ describe('공용 짐 수정 · 누가 가져갈까요?', () => {
   })
 
   it('다른 멤버가 먼저 담당자를 바꿨으면 최신 담당자로 다시 고른다', async () => {
+    const events = appliedEvents()
     const latest: Item = {
       ...mockTripHome('tokyoTrip_42').sharedItems[3]!,
       assigneeMemberId: 4,
@@ -894,6 +911,7 @@ describe('공용 짐 수정 · 누가 가져갈까요?', () => {
     await flushPromises()
     expect(wrapper.get('[role="status"]').text()).toBe('다른 멤버가 먼저 바꿨어요.')
     expect(assignee(wrapper, '준호').element.checked).toBe(true)
+    expect(events).toEqual(['distribution_applied'])
   })
 })
 
