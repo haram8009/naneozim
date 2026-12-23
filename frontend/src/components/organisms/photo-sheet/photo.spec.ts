@@ -52,4 +52,6 @@ it('복수 후보나 버전 변경, 불확실한 수량은 직접 확인할 때�
   row.quantity = null
   row.targets = ['new']
   expect(match(row, [item]).status).toBe('확인 필요')
+  row.quantity = 2147483648
+  expect(match(row, [item]).status).toBe('확인 필요')
 })

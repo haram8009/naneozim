@@ -25,7 +25,8 @@ export function match(row: ReturnType<typeof draft>, items: Item[]) {
     (item) =>
       exact.includes(item) || (item.catalogItem && catalog.has(item.catalogItem.catalogItemId)),
   )
-  const valid = label && quantity && Number.isInteger(quantity) && quantity > 0
+  const valid =
+    label && quantity && Number.isInteger(quantity) && quantity > 0 && quantity <= 2147483647
   // 편집한 이름은 서버 별칭을 모른다. 일치하지 않으면 신규 여부도 직접 정한다.
   const unchanged =
     candidates.length === server.length &&
