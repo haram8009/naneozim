@@ -407,7 +407,7 @@ class DestinationTagsTest {
   }
 
   @Test
-  void 지시문은_태그_19개와_숫자_기준을_담고_스키마는_두_칸으로_나눈_strict_enum이다() {
+  void 지시문은_태그_24개와_숫자_기준을_담고_스키마는_두_칸으로_나눈_strict_enum이다() {
     for (PackingTag tag : PackingTag.values()) {
       if (CurrentTagSet.includes(tag.name())) {
         assertThat(TagPrompt.INSTRUCTIONS).contains(tag.name());
@@ -415,7 +415,7 @@ class DestinationTagsTest {
     }
     // 설계 7장의 숫자 기준
     assertThat(TagPrompt.INSTRUCTIONS).contains("28℃", "5℃", "10℃", "7시간");
-    assertThat(TagPrompt.TAG_VERSION).isEqualTo(2);
+    assertThat(TagPrompt.TAG_VERSION).isEqualTo(3);
     assertThat(TagPrompt.SCHEMA).containsEntry("additionalProperties", false);
     assertThat(TagPrompt.SCHEMA.get("required"))
         .isEqualTo(List.of("known", "destinationTags", "monthTags"));
@@ -424,6 +424,11 @@ class DestinationTagsTest {
             "TAP_WATER",
             "LONG_FLIGHT",
             "DRESS_CODE",
+            "URBAN_TRANSIT",
+            "COASTAL",
+            "ISLAND_HOPPING",
+            "HIGHLAND",
+            "DESERT",
             "WALKING",
             "SHOPPING",
             "THEME_PARK",

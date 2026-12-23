@@ -21,7 +21,7 @@ class TagItemDataTest {
   @Autowired Catalog catalog;
 
   @Test
-  void 검토한_표의_41행이_모두_들어가고_검토일은_12월_21일이다() {
+  void 기존_품목과_지역별_개인_추천_품목을_모두_적재한다() {
     record Item(String tag, LocalDate reviewedAt, int sortOrder) {}
     var items =
         jdbc
@@ -32,9 +32,20 @@ class TagItemDataTest {
             .stream()
             .filter(item -> CurrentTagSet.includes(item.tag()))
             .toList();
-    assertThat(items).hasSize(41);
-    assertThat(items).extracting(Item::reviewedAt).containsOnly(LocalDate.of(2026, 12, 21));
+    assertThat(items).hasSize(63);
+    assertThat(items)
+        .extracting(Item::reviewedAt)
+        .containsOnly(LocalDate.of(2026, 12, 21), LocalDate.of(2026, 12, 23));
     assertThat(items).extracting(Item::sortOrder).doesNotHaveDuplicates();
+    for (String tag : List.of("URBAN_TRANSIT", "COASTAL", "ISLAND_HOPPING", "HIGHLAND", "DESERT")) {
+      assertThat(
+              jdbc.queryForObject(
+                  "select count(*) from tag_item where tag = ? and category = 'PERSONAL' and route is null and base_quantity = 1 and per_night_quantity = 0",
+                  Integer.class,
+                  tag))
+          .as(tag)
+          .isGreaterThanOrEqualTo(4);
+    }
   }
 
   @Test

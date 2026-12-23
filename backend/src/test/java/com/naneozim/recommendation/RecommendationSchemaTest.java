@@ -40,7 +40,7 @@ class RecommendationSchemaTest {
   }
 
   @Test
-  void 열아홉_개_밖의_태그는_거부한다() {
+  void 목록_밖의_태그는_거부한다() {
     assertThatThrownBy(() -> tagItem("SNOW", null, "PERSONAL", 1, 0))
         .isInstanceOf(DataIntegrityViolationException.class);
   }
@@ -108,7 +108,7 @@ class RecommendationSchemaTest {
   }
 
   @Test
-  void 프로필_태그에_열아홉_개_밖의_값은_거부한다() {
+  void 프로필_태그에_목록_밖의_값은_거부한다() {
     assertThatThrownBy(
             () -> profile("virtualisland", "INTERNATIONAL", 6, true, "{HOT,SNOW}", "GENERATED"))
         .isInstanceOf(DataIntegrityViolationException.class);
@@ -168,7 +168,7 @@ class RecommendationSchemaTest {
   }
 
   @Test
-  void 방_추천_태그에_열아홉_개_밖의_값은_거부한다() {
+  void 방_추천_태그에_목록_밖의_값은_거부한다() {
     long trip = fixtures.trip();
     assertThatThrownBy(() -> recommendation(trip, "READY", "{HOT,SNOW}"))
         .isInstanceOf(DataIntegrityViolationException.class);

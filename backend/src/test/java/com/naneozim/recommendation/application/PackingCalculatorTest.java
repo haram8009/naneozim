@@ -64,6 +64,48 @@ class PackingCalculatorTest {
   }
 
   @Test
+  void 국내와_국제_모두_지역별로_서로_다른_개인_짐을_추천한다() {
+    for (Route route : Route.values()) {
+      assertThat(recommended(route, 2, List.of(PackingTag.URBAN_TRANSIT), Set.of(PERSONAL)))
+          .extracting(SuggestedLine::name)
+          .containsExactly("보조 가방", "운동화", "텀블러", "밴드");
+      assertThat(recommended(route, 2, List.of(PackingTag.COASTAL), Set.of(PERSONAL)))
+          .extracting(SuggestedLine::name)
+          .containsExactly("선글라스", "모자", "카메라", "립밤");
+      assertThat(recommended(route, 2, List.of(PackingTag.ISLAND_HOPPING), Set.of(PERSONAL)))
+          .extracting(SuggestedLine::name)
+          .containsExactly("방수팩", "수건", "슬리퍼", "보조 가방");
+      assertThat(recommended(route, 2, List.of(PackingTag.HIGHLAND), Set.of(PERSONAL)))
+          .extracting(SuggestedLine::name)
+          .containsExactly("겉옷", "운동화", "텀블러", "립밤", "선글라스");
+      assertThat(recommended(route, 2, List.of(PackingTag.DESERT), Set.of(PERSONAL)))
+          .extracting(SuggestedLine::name)
+          .containsExactly("스카프", "모자", "선글라스", "립밤", "텀블러");
+    }
+  }
+
+  @Test
+  void 대중교통과_도보_쇼핑이_겹쳐도_운동화와_보조_가방은_한_번씩만_추천한다() {
+    assertThat(
+            recommended(
+                Route.INTERNATIONAL,
+                3,
+                List.of(PackingTag.URBAN_TRANSIT, PackingTag.WALKING, PackingTag.SHOPPING),
+                Set.of(PERSONAL)))
+        .extracting(SuggestedLine::name)
+        .containsExactly("운동화", "장바구니", "보조 가방", "텀블러", "밴드");
+  }
+
+  @Test
+  void 해안과_강한_햇볕이_겹쳐도_선글라스는_한_번만_추천하고_물놀이_짐은_빼둔다() {
+    assertThat(
+            recommended(
+                Route.DOMESTIC, 2, List.of(PackingTag.COASTAL, STRONG_SUN), Set.of(PERSONAL)))
+        .extracting(SuggestedLine::name)
+        .containsExactly("모자", "선글라스", "카메라", "립밤");
+  }
+
+  @Test
   void 개인_짐도_같은_방식으로_계산하고_여러_태그의_같은_품목은_한_번만_앞선_순서로_보인다() {
     List<SuggestedLine> recommended =
         recommended(Route.INTERNATIONAL, 3, List.of(SNOW_SPORT, COLD), Set.of(PERSONAL));
