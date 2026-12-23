@@ -1,0 +1,123 @@
+package com.naneozim.item;
+
+import static com.naneozim.support.TripFixtures.publicId;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+import com.naneozim.support.*;
+import jakarta.servlet.http.Cookie;
+import java.time.*;
+import java.util.List;
+import java.util.concurrent.Callable;
+import org.junit.jupiter.api.*;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+
+@IntegrationTest
+@TestPropertySource(properties = "packing.favorites.launch=2020-01-01")
+class FavoriteReviewTest {
+  @Autowired MockMvc mvc;
+  @Autowired JdbcTemplate db;
+  Cookie session;
+  long trip, member, user;
+  String url;
+  LocalDate today = LocalDate.now(ZoneId.of("Asia/Seoul"));
+
+  @BeforeEach
+  void setup() throws Exception {
+    TripFixtures f = new TripFixtures(db);
+    trip = f.trip();
+    user = f.user(980000000L + trip);
+    session = Sessions.login(mvc, 980000000L + trip);
+    member = f.member(trip, user, "하람", null);
+    url = "/trips/" + publicId(trip) + "/me/favorite-";
+    db.update("update member set joined_at=now()-interval '5 days' where id=?", member);
+    end("REAL", today.minusDays(1));
+  }
+
+  void end(String cohort, LocalDate date) {
+    db.update(
+        "update trip set beta_cohort=?,start_date=?,end_date=? where id=?",
+        cohort,
+        date,
+        date,
+        trip);
+  }
+
+  long add(String name) {
+    return db.queryForObject(
+        """
+ insert into item(trip_id,owner_member_id,category,name,quantity,weight_estimated,visible,checked,version,registration_source,created_at,updated_at)
+ values(?,?,'PERSONAL',?,1,false,false,false,0,'DIRECT',now(),now()) returning id
+ """,
+        Long.class,
+        trip,
+        member,
+        name);
+  }
+
+  ResultActions list() throws Exception {
+    return mvc.perform(get(url + "candidates").cookie(session)).andExpect(status().isOk());
+  }
+
+  ResultActions submit(String action, String rows) throws Exception {
+    return mvc.perform(
+        post(url + "review")
+            .cookie(session)
+            .with(csrf())
+            .contentType("application/json")
+            .content("{\"action\":\"" + action + "\",\"rows\":[" + rows + "]}"));
+  }
+
+  @Test
+  void 오늘과_모의_방은_제외하고_어제_끝난_실제_여행만_건너뛴다() throws Exception {
+    end("REAL", today);
+    list().andExpect(jsonPath("$.pending").value(false));
+    end("DEMO", today.minusDays(1));
+    list().andExpect(jsonPath("$.manualAvailable").value(false));
+    submit("SKIP", "").andExpect(status().isBadRequest());
+    end("REAL", today.minusDays(1));
+    list().andExpect(jsonPath("$.pending").value(true)).andExpect(jsonPath("$.items").isEmpty());
+    submit("SKIP", "").andExpect(status().isNoContent());
+    add("이어폰");
+    list().andExpect(jsonPath("$.pending").value(false));
+  }
+
+  @Test
+  void 일부가_잘못되면_저장과_완료를_취소하고_동시에_재시도해도_한번만_저장한다() throws Exception {
+    long id = add("필통");
+    String row = "{\"itemId\":" + id + ",\"version\":0}";
+    submit("SAVE", row + ",{\"itemId\":-1,\"version\":0}").andExpect(status().isBadRequest());
+    list().andExpect(jsonPath("$.items[0].itemId").value(id));
+    Callable<Integer> save = () -> submit("SAVE", row).andReturn().getResponse().getStatus();
+    assertThat(Concurrent.atOnce(List.of(save, save))).containsExactly(204, 204);
+    assertThat(
+            db.queryForObject(
+                "select count(*) from favorite_item where user_id=?", Integer.class, user))
+        .isOne();
+    list().andExpect(jsonPath("$.pending").value(false));
+  }
+
+  @Test
+  void 무시는_보이고_보류는_숨기며_출시_전에도_직접_저장한다() throws Exception {
+    long id = add("필통");
+    db.update(
+        "insert into item_recommendation(member_id,user_id,identity_key,item_id,item_version,action) values(?,?,'n:필통',?,0,'DISMISS')",
+        member,
+        user,
+        id);
+    list().andExpect(jsonPath("$.items.length()").value(1));
+    db.update("update item_recommendation set action='LATER' where member_id=?", member);
+    list().andExpect(jsonPath("$.items").isEmpty());
+    end(null, LocalDate.of(2019, 12, 31));
+    list().andExpect(jsonPath("$.pending").value(false));
+    mvc.perform(get(url + "candidates?manual=true").cookie(session))
+        .andExpect(jsonPath("$.items[0].itemId").value(id));
+    submit("MANUAL", "{\"itemId\":" + id + ",\"version\":0}").andExpect(status().isNoContent());
+  }
+}
