@@ -179,7 +179,7 @@ docker compose logs tunnel | grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' | 
    ```bash
    cd ~/naneozim && umask 077 && mkdir -p .deploy/schema
    docker compose exec -T db pg_dump -Fc -U naneozim naneozim > .deploy/schema/before-V<번호>.dump
-   docker compose exec -T db psql -U naneozim -d naneozim -Atc 'select max(version::int) from flyway_schema_history where success'
+   docker compose exec -T db psql -U naneozim -d naneozim -Atc "select version from flyway_schema_history where success and version is not null order by string_to_array(version, '.')::int[] desc limit 1"
    ```
 
 3. 머지해 자동 배포한다. 배포가 실패해 이미지가 되돌아가도 직전 앱이 깨진 스키마에 붙어 있으므로, 공개 검사와 별개로 짐 추가·지출 등록을 직접 해 본다.

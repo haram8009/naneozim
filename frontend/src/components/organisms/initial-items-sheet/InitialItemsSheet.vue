@@ -6,6 +6,8 @@ import { Sheet, SheetFooter, SheetTitle } from '@/components/molecules/sheet'
 import InitialItemList, {
   type InitialItemSection,
 } from '@/components/organisms/initial-item-list/InitialItemList.vue'
+import type { Picker, useInitialItems } from '@/composables/useInitialItems'
+import CandidateSheet from './CandidateSheet.vue'
 import { withReason } from '@/utils/josa'
 
 type SuggestedItem = components['schemas']['SuggestedItem']
@@ -16,8 +18,16 @@ type SuggestedItem = components['schemas']['SuggestedItem']
  * [기본 짐만 쓰기]는 체크와 상관없이 기본 짐을 모두, [선택한 짐으로 설정]은 체크한 짐을 choose로 알린다.
  * 추천이 없으면 뒤의 버튼만 둔다. 보내는 동안(busy)은 닫지 않는다. 뒤 화면 inert는 연 쪽이 한다.
  */
-const props = defineProps<{ items: SuggestedItem[]; destination: string; busy?: boolean }>()
-const emit = defineEmits<{ choose: [catalogItemIds: number[], manual?: number[]]; close: [] }>()
+const props = defineProps<{
+  items: SuggestedItem[]
+  destination: string
+  busy?: boolean
+  picker?: Picker
+}>()
+const emit = defineEmits<{
+  choose: Parameters<ReturnType<typeof useInitialItems>['choose']>
+  close: []
+}>()
 
 const manual = new Set<number>()
 const checkedIds = ref(new Set<number>())
@@ -60,7 +70,15 @@ function close() {
 </script>
 
 <template>
-  <Sheet :inset="false" peek @close="close()">
+  <CandidateSheet
+    v-if="picker"
+    :picker="picker"
+    :destination="destination"
+    :busy="busy"
+    @close="close"
+    @choose="(ids, manual, favorites) => emit('choose', ids, manual, favorites)"
+  />
+  <Sheet v-else :inset="false" peek @close="close()">
     <SheetTitle ref="title" tabindex="-1" class="px-5 pb-3 outline-none">
       내 짐은 무엇을 챙길까요?
     </SheetTitle>
