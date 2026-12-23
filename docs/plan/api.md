@@ -45,7 +45,7 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 | 내 여행 (#417) | `GET /me/trips` |
 | 내 계정 (#417) | `POST /auth/logout` |
 | AI 전송 설정 (#437) | `GET /me/ai-preferences`로 채우고 바꾼 항목만 `PATCH /me/ai-preferences`. 안내 버전이 달라 400이면 다시 부른다 |
-| 메뉴 · 방 정보 (#417) | `GET /trips/{t}`. 메뉴는 접근 권한만 확인한다 |
+| 내 정보 · 메뉴 · 방 정보 (#417·#496) | `GET /trips/{t}`. 내 정보는 접근 권한만 확인하고, 메뉴는 홈 위에 뜬다 |
 | 여행 정보 수정 (#432) | `GET /trips/{t}`로 채우고 `PUT /trips/{t}`로 저장 |
 | 공용 짐 추가 | `POST /trips/{t}/items` (`category: SHARED`), 예상 무게는 `GET /trips/{t}/me/carriage-preview` |
 | 담당자 선택 / 담당 비우기 확인 | `POST /trips/{t}/items/{id}/assignee` |
@@ -235,10 +235,11 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 
 | 메서드·경로 | 누가 | 요청 → 응답 | 오류 | 동시성 | 근거 |
 |---|---|---|---|---|---|
-| `POST /trips/{t}/catalog-suggestions` | 멤버 | `{ name, externalProcessing }` → 200 `{ status, candidates, keepsDetail }`. 별칭을 다시 찾아 있으면 `MATCHED`와 그 품목. 없으면 숫자열(4자리 이상)·이메일을 지운 이름으로 저장된 결과를 찾고, 없을 때만 모델에 이름과 `번호. 표준명` 목록을 보낸다(6초, 재시도 없음). 목록 밖·중복 번호와 넷째부터는 버린다. 후보가 있으면 `READY`, 없으면 `NONE`, 지운 뒤 비면 모델 없이 `NONE`. 시간 초과·외부 오류·횟수 초과는 `FAILED`, 꺼져 있으면 `OFF`(후보 빈 배열). `keepsDetail`은 입력에 숫자가 있으면 true | 400 `INVALID_INPUT`(`externalProcessing`이 false, 이름 1~20자 밖), 401, 404 | 같은 이름 동시 요청에도 저장은 한 행 | S10, NT105~NT108 |
+| `POST /trips/{t}/catalog-suggestions` | 멤버 | `{ name, externalProcessing }` → 200 `{ status, candidates, keepsDetail, unavailableReason? }`. 별칭을 다시 찾아 있으면 `MATCHED`와 그 품목. 없으면 숫자열(4자리 이상)·이메일을 지운 이름으로 저장된 결과를 찾고, 없을 때만 모델에 이름과 `번호. 표준명` 목록을 보낸다(6초, 재시도 없음). 목록 밖·중복 번호와 넷째부터는 버린다. 후보가 있으면 `READY`, 없으면 `NONE`, 지운 뒤 비면 모델 없이 `NONE`. 시간 초과·외부 오류·횟수 초과는 `FAILED`, 꺼져 있으면 `OFF`(후보 빈 배열). `keepsDetail`은 입력에 숫자가 있으면 true | 400 `INVALID_INPUT`(`externalProcessing`이 false, 이름 1~20자 밖), 401, 404 | 같은 이름 동시 요청에도 저장은 한 행 | S10, NT105~NT108 |
 
 - **고른 품목의 저장:** 후보를 고르고 이름은 그대로 저장하면 짐 추가·수정에 `catalogItemId`를 함께 보낸다. 서버는 그 품목으로 반입 판정을 하고, 그 필드가 붙은 추가와, 그 필드로 품목이 바뀐 수정을 세어 선택률(÷ `READY` 응답 수)을 본다. 같은 품목을 다시 보낸 수정은 세지 않는다(log 12/22).
 - **고른 품목으로 저장한 짐:** `Item`에 `catalogItem { catalogItemId, name } | null`(짐의 품목과 표준명)이 있다. 이름과 맞춘 품목이든 고른 품목이든 같다. 짐 수정 화면은 표준명이 짐 이름과 다르고 이름만으로는 품목을 찾지 못하면(별칭으로 찾는 이름은 제외) 그 품목을 고른 상태로 열어 표준명으로 반입을 미리 본다. 바꾸지 않은 품목은 저장에 다시 보내지 않는다(log 12/22).
+- **쓸 수 없는 이유 (#515):** `unavailableReason`은 `OFF`·`FAILED`에만 있다. `OFF`는 `DECLINED`(허용하지 않음)·`DISABLED`(꺼 둠)·`BUDGET`(월 한도), `FAILED`는 `DAILY_LIMIT`(계정당 하루 30회)·`TIMEOUT`·`ERROR`(그 밖의 외부 오류, 분당 횟수)다. `status`의 뜻은 그대로다. S24 `item-analyses`의 `availability`도 같은 값을 쓴다.
 - **실패를 드러내지 않는다:** 화면은 `READY`·`MATCHED`가 아니면 모두 '비슷한 품목을 찾지 못했어요'와 '확인 필요' 유지로 보인다. `OFF`면 버튼을 숨긴다. 저장·확정은 막지 않는다.
 - **다시 쓰기와 횟수:** `READY`만 `catalog_suggestion`에 저장한다. `NONE`은 저장하지 않아 다시 찾으면 모델을 다시 부르고 횟수에 넣는다. 저장된 결과로 답하면 모델을 부르지 않고 횟수에도 넣지 않는다. 횟수는 계정당 분당 5회이고 `POST /packing-suggestions`와 따로 센다.
 - **로그:** 이름·응답 본문·키는 남기지 않고 상태, 지연, 토큰 수만 남긴다.

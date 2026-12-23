@@ -6,6 +6,8 @@ Figma UXUI 파일에서 어떤 화면이 어디에 있는지와 작업 규칙만
 
 [내 정보 · 베타 · 짐 관리 · 자동 분배](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-57707)에서 왼쪽부터 한 줄에 6개씩 본다. 01~36번 모두 `[확정]`이다. 아래 스마트 짐 관리 74개와 합쳐 두 묶음의 확정 화면은 총 110개다. [화면별 사용자 흐름](full-user-flows.md#열린-이슈-보완-흐름--확정)을 함께 본다. 처리방침 화면은 목차와 발췌 예시이며 게시용 전문은 별도로 확인한다.
 
+앱에서는 01에서 '자주 챙기는 짐'을 숨기고(#452에서 연다) '의견 보내기'를 맨 아래에 두며, 03에서 프로필과 이용 분석 설정을 뺀다. 04는 아직 소개 화면이다(log 12/23). 02의 뒤 화면은 예시이고 홈 앱 바는 그대로 '초대'와 '메뉴'다.
+
 | 이슈 | 화면 |
 | --- | --- |
 | [#496](https://github.com/haram8009/naneozim/issues/496) | [01 내 정보](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-57708) · [02 여행방 메뉴](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-57762) · [03 내 계정 설정](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-57843) · [04 서비스 안내](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-57900) |
@@ -66,7 +68,7 @@ Screens · 작업 중 페이지의 F01 사진 체크 18개, F02 자주 챙기는
   - `Navigation/App bar`에 variant `logo-manage`(1308:4557)를 더했다(12/19). `logo`를 복제해 '초대' 오른쪽에 `icon/settings`(22px, 간격 16)를 둔 여행방 홈 머리글이다. 12/18 `[확정]` 화면이 쓰는 `logo`는 그대로다.
   - 새 아이콘 컴포넌트 `icon/circle`(1123:4774, '변하는 부분'): 빈 원(지름 18, ink 1.8). 아직 하지 않은 상태용. 상태 표시 B 시안(`[미사용]`)에만 썼고 `[확정]` 화면에서는 쓰지 않는다.
   - 새 컴포넌트 `List/Shared check row · 남의 짐`(1123:4828, '변하는 부분', `List/Shared check row` 오른쪽): 홈 공용 짐에서 다른 멤버가 가져가는 줄. 속성 `표시` 4개: 상자 없음 · 안 챙김, 상자 없음 · 챙김, 상태 글자 · 안 챙김, 상태 글자 · 챙김. `List/Shared check row`의 '다른 멤버 · …' variant를 복제해 Pack row 안 체크 상자를 투명하게 했다(자리는 남아 이름 줄이 맞는다). 상태 글자 variant는 무게 뒤에 ' · 아직 안 챙김' / ' · 챙김'. 원래 컴포넌트 정의는 그대로다. `[확정]` 화면은 '상태 글자 · …' variant만 쓴다.
-- 아래 탭: 기존 공용 컴포넌트 `TabBar`(390x88, 코드는 약 65로 낮췄고 Figma는 아직 88이다(log 12/21), 속성 `active` room 등). 여행방·내 짐·경비 세 칸이고 켜진 칸은 brand 글자·아이콘에 밑줄. 코드는 `frontend/src/components/organisms/trip-tab-bar/TripTabBar.vue`. 노드 번호는 아직 적지 않았다.
+- 아래 탭: 기존 공용 컴포넌트 `TabBar`(390x88, 코드는 약 65로 낮췄고 Figma는 아직 88이다(log 12/21), 속성 `active` room 등). 여행방·내 짐·경비·내 정보 네 칸이고(#496) 켜진 칸은 brand 글자·아이콘에 밑줄. 코드는 `frontend/src/components/organisms/trip-tab-bar/TripTabBar.vue`. 노드 번호는 아직 적지 않았다.
 - 로고: B안 ㄴ+ㄴ=짐(12/09). 컴포넌트는 '변하는 부분' 섹션의 `Brand/Mark`(1152:517, `바탕` 밝음 = ink·sky, 파랑 = paper·sky, 28px)와 `Brand/Logo · ㄴㄴ`(1152:518, 마크 + '나너짐' 나너짐/title-2, ink). 색은 모두 변수다. 내보내기용 프레임 `Brand/App icon · 512`(1152:523, 정사각, brand 바탕)와 `Brand/Favicon · 32`(1152:527, 모서리 7). 내보낸 파일은 `docs/design/brand/`. 앱 바 화면들은 아직 옛 `Brand/Logo`(91:6330, 알약 두 개) 인스턴스다. 시안(현재·A·B, 여행 가방 C·D·E)은 `보관` 페이지 `보관 · 미사용`의 `로고` 하위 섹션(1153:18825)에 있다.
 - Input의 radius는 radius/md에 묶여 있고, gap·padding은 컴포넌트에서도 변수에 묶여 있지 않다.
 
@@ -437,17 +439,17 @@ Screens · 작업 중 페이지의 F01 사진 체크 18개, F02 자주 챙기는
 | 화면 | 노드 | 내용 |
 |---|---|---|
 | [`[확정]` 메뉴](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1399-7722) | 1399:7722 | 이전 메뉴 구성. 현재 진입 경로는 [#496의 01~04번](#열린-이슈-보완-화면--확정)을 따른다. 여행방 메뉴에는 방 설정만 둔다. |
-| [`[확정]` 메뉴 · 멤버](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1399-7939) | 1399:7939 | 같은 다섯 항목. 방 정보와 멤버 관리는 멤버 화면으로 연결 |
+| [`[확정]` 메뉴 · 멤버](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1399-7939) | 1399:7939 | 이전 메뉴 구성. 멤버도 방장과 같은 [#496의 01~04번](#열린-이슈-보완-화면--확정)을 따른다 |
 | [`[확정]` 내 계정](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1393-7169) | 1393:7169 | 프로필, 개인정보 처리방침, 로그아웃, 회색 회원 탈퇴. 앱에서는 프로필을 숨긴다(log 12/22). 회원 탈퇴는 [탈퇴 확인](#회원-탈퇴-417-1222)으로 간다 |
 | [`[확정]` AI 전송 설정](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1471-53897) | 1471:53897 | 앱에서는 내 계정의 'AI 전송 설정' 줄로 연다. 닫기(X)로 돌아간다. '물품명 자동 분석'과 '사진으로 짐 확인'을 스위치로 따로 켜고 끈다. 고르지 않은 항목은 꺼진 모습에 '아직 선택하지 않았어요.'를 붙인다. 아래에 하루 이용 한도(물품명 분석 30회, 사진 확인 10회)와 '한국 시간 자정에 초기화돼요.'가 있다 |
 | [`[확정]` 내 여행](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1394-7190) | 1394:7190 | 진행 중인 여행('n일차'), 다가오는 여행('D-n'), 지난 여행('종료')을 홈의 여행 요약 카드로 표시. 아래에 고정한 '+ 새 여행방 만들기'. 방을 나가거나 내보내져 `/trips`로 오면 뒤로가 없고 머리글은 [내 계정이 있는 것](#회원-탈퇴-417-1222)을 쓴다. 여기서 연 만들기 화면에는 뒤로가 있다(log 12/22) |
 | [`[확정]` 방 정보 · 방장](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1399-7814) | 1399:7814 | 방 설정에서 진입. 여행명 우측 끝 연필 → 여행 정보 수정(1436:7606. Figma의 프로토타입 연결은 원본 468:6362에 남아 있다). 제목 아래 대표 이미지, 국내·국제 구분, 일정 |
-| [`[확정]` 방 정보 · 멤버](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1399-7864) | 1399:7864 | 조회만 가능. 두 역할 모두 멤버 정보와 방장 전용 문구 없음 |
+| [`[확정]` 방 정보 · 멤버](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1399-7864) | 1399:7864 | 조회만 가능. 두 역할 모두 멤버 정보와 방장 전용 문구 없음. 앱에서는 두 역할 모두 맨 아래에 '멤버 관리' 줄을 둔다(#496, log 12/23. Figma에는 아직 없다) |
 | [`[확정]` 여행 정보 수정](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1436-7606) | 1436:7606 | 방 정보의 연필로 연다. 468:6362를 복제해 받지 않는 '어떤 여행인가요?'를 뺐다. 목적지, 국내·국제, 날짜, '이미 만든 짐 목록은 그대로 유지돼요.', [저장]. 날짜 칸은 여행방 만들기의 `[확정]` 날짜 상태(1122:5601·1122:5947·1122:6069)와 같다 |
 | [`[확정]` 여행 정보 수정 · 국내국제 변경](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1436-7679) | 1436:7679 | 국내·국제가 저장된 값과 다르면 안내가 '저장하면 반입 기준이 달라져서 모두의 확정이 풀려요.'로 바뀐다 |
-| [`[확정]` 멤버 관리 · 방장](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1397-8126) | 1397:8126 | 멤버 목록, 방장 넘기기, 방 나가기 |
-| [`[확정]` 멤버 관리 · 멤버](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1397-8198) | 1397:8198 | 멤버 목록, 방 나가기 |
-| [`[확정]` 서비스 안내](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1397-8261) | 1397:8261 | BETA 소개, ‘메뉴로 돌아가기’ 버튼, 개인정보 처리방침 링크 |
+| [`[확정]` 멤버 관리 · 방장](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1397-8126) | 1397:8126 | 방 정보의 '멤버 관리'에서 진입. 멤버 목록, 방장 넘기기, 방 나가기 |
+| [`[확정]` 멤버 관리 · 멤버](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1397-8198) | 1397:8198 | 방 정보의 '멤버 관리'에서 진입. 멤버 목록, 방 나가기 |
+| [`[확정]` 서비스 안내](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1397-8261) | 1397:8261 | BETA 소개, ‘메뉴로 돌아가기’ 버튼(누르면 내 정보로 간다, #496), 개인정보 처리방침 링크 |
 
 ### 회원 탈퇴 (#417, 12/22)
 
@@ -486,7 +488,7 @@ Screens · 작업 중 페이지의 F01 사진 체크 18개, F02 자주 챙기는
 | [`[확정]` 의견 보내기 · 쓰기 전](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1414-31421) | 1414:31421 | 종류 칩 네 개와 1000자 이내 내용 입력, 함께 보내는 정보 안내, [보내기]. |
 | [`[확정]` 의견 보내기 · 보내지 못함](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1414-31502) | 1414:31502 | 선택한 종류와 입력을 유지하고 실패 문구와 [다시 보내기]를 표시한다. |
 | [`[확정]` 의견 보내기 · 로그인하지 않음](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1414-31583) | 1414:31583 | 로그인해서 보낼 수 있다는 안내와 로그인할 수 없을 때 쓸 문의 이메일을 표시한다. |
-| [`[확정]` 메뉴 · 의견 보낸 뒤](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1414-31623) | 1414:31623 | 메뉴 맨 아래 ‘의견 보내기’가 있고, 복귀한 메뉴에 ‘의견을 보냈어요. 고마워요.’ 토스트가 뜬다. |
+| [`[확정]` 메뉴 · 의견 보낸 뒤](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1414-31623) | 1414:31623 | 이전 메뉴 구성. 앱에서는 내 정보 맨 아래에 ‘의견 보내기’가 있고(#496), 복귀한 내 정보에 ‘의견을 보냈어요. 고마워요.’ 토스트가 뜬다. |
 | [`[확정]` 접속 오류 · 의견 보내기](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1418-7608) | 1418:7608 | 여행방 조회에 실패하면 [다시 시도] 아래에 [의견 보내기]를 둔다. 하단 개인정보 처리방침 링크는 그대로 표시한다. |
 
 ### 여행방 관리 (S22·S4, 12/19)

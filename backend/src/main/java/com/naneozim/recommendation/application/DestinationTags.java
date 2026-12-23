@@ -72,7 +72,7 @@ public class DestinationTags {
     ModelResult<TagAnswer> result = modelCaller.call(userId, request, TagAnswer.class, attempt);
     return switch (result) {
       case Failure<TagAnswer> failure ->
-          failure.reason() == ModelFailure.OFF ? new Off() : new Failed(failure.reason());
+          failure.reason().isOff() ? new Off() : new Failed(failure.reason());
       case Success<TagAnswer> success ->
           success.value().isComplete()
               ? found(store.saveGenerated(key, success.value()), Origin.GENERATED)
