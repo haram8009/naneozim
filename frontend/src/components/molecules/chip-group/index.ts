@@ -12,6 +12,8 @@ export const chipGroupVariants = cva('', {
       row: 'flex gap-2',
       /** 네 칸 같은 폭, 넘치면 다음 줄(지출의 사람, log 12/13 '360px') */
       grid: 'grid grid-cols-4 gap-1.5',
+      /** 글자 길이만큼의 폭, 넘치면 다음 줄(의견 종류 1414:31421) */
+      wrap: 'flex flex-wrap gap-2',
     },
   },
   defaultVariants: { layout: 'row' },
@@ -33,6 +35,7 @@ export const chipVariants = cva(
         row: 'flex-1 px-3',
         /** 360px에서 칩 안 좌우 여백 8, 390px 이상 14(log 12/13) */
         grid: 'min-w-0 px-2 xs:px-3.5',
+        wrap: 'px-4',
       },
       readonly: { false: 'cursor-pointer', true: 'cursor-default' },
     },

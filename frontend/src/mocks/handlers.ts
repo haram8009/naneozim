@@ -743,6 +743,11 @@ export const handlers = [
       } satisfies components['schemas']['BaggageResponse'])
     },
   ),
+  http.post('*/api/feedback', () =>
+    HttpResponse.json({ id: 1 } satisfies components['schemas']['FeedbackResponse'], {
+      status: 201,
+    }),
+  ),
   http.delete('*/api/trips/:tripId/items/:itemId', ({ params }) =>
     findMockItem(String(params.tripId), String(params.itemId))
       ? new HttpResponse(null, { status: 204 })

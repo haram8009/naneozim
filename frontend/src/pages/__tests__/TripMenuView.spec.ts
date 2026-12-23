@@ -66,14 +66,14 @@ describe('메뉴', () => {
     await arrive('trip-home', '여행방 홈')
   })
 
-  it('메뉴 다섯 줄을 정한 차례로 보인다', async () => {
+  it('메뉴 여섯 줄을 정한 차례로 보인다', async () => {
     const w = await open()
     expect(
       w
         .get('main')
         .findAll('a')
         .map((a) => a.text()),
-    ).toEqual(['내 계정', '내 여행', '방 설정', '멤버 관리', '서비스 안내BETA'])
+    ).toEqual(['내 계정', '내 여행', '방 설정', '멤버 관리', '서비스 안내BETA', '의견 보내기'])
   })
 
   it.each([
