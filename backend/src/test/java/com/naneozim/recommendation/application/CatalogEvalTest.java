@@ -28,7 +28,7 @@ class CatalogEvalTest {
   static final Case GOLF = new Case("N03", "골프채", List.of(), "사전에 없음", false, "");
 
   static Outcome outcome(Case c, CatalogSuggestionStatus status, List<String> candidates) {
-    return new Outcome(c.id(), status, candidates, c.keepsDetail(), 900, 10, 700);
+    return new Outcome(c.id(), status, candidates, null, c.keepsDetail(), 900, 10, 700);
   }
 
   @Test
@@ -71,7 +71,7 @@ class CatalogEvalTest {
 
   @Test
   void keepsDetail이_다르면_후보가_맞아도_틀리다() {
-    Outcome wrongDetail = new Outcome("A01", READY, List.of("보조배터리"), true, 900, 10, 700);
+    Outcome wrongDetail = new Outcome("A01", READY, List.of("보조배터리"), null, true, 900, 10, 700);
 
     assertThat(CatalogEval.correct(BATTERY, wrongDetail)).isFalse();
   }
@@ -149,7 +149,7 @@ class CatalogEvalTest {
     assertThat(json.lines())
         .contains(
             "{\"id\":\"A01\",\"status\":\"READY\",\"candidates\":[\"보조배터리\"],"
-                + "\"keepsDetail\":false,\"inputTokens\":900,\"outputTokens\":10,\"latencyMs\":700},");
+                + "\"caution\":null,\"keepsDetail\":false,\"inputTokens\":900,\"outputTokens\":10,\"latencyMs\":700},");
     assertThat(CatalogEval.readRuns(json)).isEqualTo(runs);
   }
 
@@ -197,7 +197,7 @@ class CatalogEvalTest {
             run(outcome(BATTERY, READY, List.of("보조배터리")), outcome(GOLF, NONE, List.of())),
             run(outcome(BATTERY, READY, List.of("보조배터리")), outcome(GOLF, NONE, List.of())),
             run(
-                new Outcome("A01", FAILED, List.of(), false, 0, 0, 6000),
+                new Outcome("A01", FAILED, List.of(), "보조배터리", false, 0, 0, 6000),
                 outcome(GOLF, NONE, List.of())));
 
     String section = CatalogEval.resultSection(List.of(BATTERY, GOLF), runs);
@@ -216,9 +216,10 @@ class CatalogEvalTest {
         .contains("| 요청 토큰(응답 온 호출 평균) | 입력 900, 출력 10 |")
         // nano 단가 $0.20 / $1.25: 900 × 0.20 + 10 × 1.25 = 192.5 / 100만
         .contains("| 1회 비용 | $0.000193 (1만 회 $1.93) |")
-        .contains("| ID | 입력 | 답(횟수) | 맞은 횟수 |")
-        .contains("| A01 | 배터리 | 보조배터리 (2)<br>보조배터리, 휴대폰 충전기 (1)<br>✗ FAILED (1) | 3 / 4 |")
-        .contains("| N03 | 골프채 | - (3)<br>✗ 우산 (1) | 3 / 4 |");
+        .contains("| ID | 입력 | 답(횟수) | 맞은 횟수 | 주의 품목(횟수) |")
+        .contains(
+            "| A01 | 배터리 | 보조배터리 (2)<br>보조배터리, 휴대폰 충전기 (1)<br>✗ FAILED (1) | 3 / 4 | - (3)<br>보조배터리 (1) |")
+        .contains("| N03 | 골프채 | - (3)<br>✗ 우산 (1) | 3 / 4 | - (4) |");
   }
 
   @Test

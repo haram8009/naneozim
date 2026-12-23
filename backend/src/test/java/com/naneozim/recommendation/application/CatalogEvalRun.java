@@ -1,19 +1,28 @@
 package com.naneozim.recommendation.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
+import com.naneozim.carriage.application.CarriageCheck;
+import com.naneozim.common.security.LoginAccounts;
+import com.naneozim.member.api.AiPreferencesResponse;
+import com.naneozim.member.application.AiPreferences;
 import com.naneozim.member.application.Membership;
 import com.naneozim.recommendation.application.CatalogEval.Case;
 import com.naneozim.recommendation.application.CatalogEval.Outcome;
 import com.naneozim.recommendation.application.CatalogEval.Report;
+import com.naneozim.recommendation.infra.ModelFailure;
 import com.naneozim.recommendation.infra.OpenAiProperties;
 import com.naneozim.recommendation.infra.ResponsesClient;
 import com.naneozim.recommendation.infra.ResponsesOutcome;
+import com.naneozim.recommendation.infra.ResponsesOutcome.Failed;
 import com.naneozim.recommendation.infra.ResponsesOutcome.Usage;
 import com.naneozim.recommendation.infra.ResponsesRequest;
 import com.naneozim.reference.application.Catalog;
-import com.naneozim.reference.application.CatalogEntry;
+import com.naneozim.reference.application.CatalogMatch;
 import com.naneozim.support.TestcontainersConfiguration;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.nio.file.Files;
@@ -22,28 +31,31 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
-import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * 이름 매칭 후보 평가(N04). 평가셋을 열 번 돌려 합친 정답률로 판정한다(log 12/23, #328). 실제 GMS를 부르므로 ./gradlew check에서는
+ * 이름 매칭 후보 평가(N04, #734). 평가셋을 열 번 돌려 합친 정답률로 판정한다(log 12/23, #328). 실제 모델을 부르므로 ./gradlew check에서는
  * 건너뛴다. backend/.env를 불러온 셸에서 {@code EVAL_RUN=true ./gradlew test --tests '*CatalogEvalRun'
  * --rerun}으로 돌린다(backend/eval/README.md). {@code EVAL_RUN=report}이면 부르지 않고 저장한 JSON으로 문서의 결과 절만 다시
  * 만든다.
  *
- * <p>실시간 요청과 같은 경로(CatalogSuggestions → ModelCaller → ResponsesClient)로 부른다. 서버 사용자 요청이 아니므로 멤버 확인과
- * 계정당 분당 횟수 제한만 거치지 않는다(T07 미리 만들기와 같은 근거). DB는 실행마다 새 Testcontainers이고, 회차 사이에 저장
- * 행(catalog_suggestion)을 지워 앞 회차 결과에 적중하지 않는다.
+ * <p>짐 추가·수정 화면과 같은 경로(ItemAnalyses → ItemEstimates → ModelCaller → ResponsesClient)로 부른다. 서버 사용자
+ * 요청이 아니므로 멤버·동의 확인, 횟수·예산 제한, 반입 판정은 거치지 않는다.
  */
 @EnabledIfEnvironmentVariable(named = "EVAL_RUN", matches = "true|report")
 @SpringBootTest
@@ -59,12 +71,31 @@ class CatalogEvalRun {
 
   private static final long EVAL_USER = 0L;
 
+  /** 모델을 부른 끝에 난 실패. 오답으로 센다. 이 밖의 실패(429, 4xx 등)는 평가를 멈춘다. */
+  private static final Set<ModelFailure> ANSWERED_WRONG =
+      EnumSet.of(
+          ModelFailure.TIMEOUT,
+          ModelFailure.INCOMPLETE,
+          ModelFailure.PARSE_ERROR,
+          ModelFailure.REFUSAL,
+          ModelFailure.SERVER_ERROR);
+
   @Autowired Catalog catalog;
-  @Autowired CatalogSuggestionStore store;
   @Autowired ResponsesClient client;
   @Autowired OpenAiProperties properties;
   @Autowired JsonMapper json;
-  @Autowired JdbcClient jdbc;
+
+  private final AiPreferences preferences = mock(AiPreferences.class);
+  private final CarriageCheck carriage = mock(CarriageCheck.class);
+
+  @BeforeEach
+  void setUp() {
+    AiPreferencesResponse allowed = mock(AiPreferencesResponse.class);
+    when(allowed.textEnabled()).thenReturn(true);
+    when(preferences.get(EVAL_USER)).thenReturn(allowed);
+    // 항공편이 있는 방이어야 주의 품목을 돌려준다. 판정 내용은 보지 않는다
+    when(carriage.planned(anyLong(), anyLong(), anyList())).thenReturn(List.of(Map.of()));
+  }
 
   @Test
   void 평가셋_20건을_열_번_돌려_채점한다() throws Exception {
@@ -90,8 +121,6 @@ class CatalogEvalRun {
   private List<Report> runs(List<Case> cases) throws Exception {
     List<Report> runs = new ArrayList<>();
     for (int i = 0; i < CatalogEval.RUNS; i++) {
-      // 앞 회차가 저장한 결과를 다시 쓰면 모델을 부르지 않는다
-      jdbc.sql("delete from catalog_suggestion").update();
       Report report = run(cases);
       assertThat(report.outcomes()).as("회차마다 모든 건이 모델을 불러야 한다").allMatch(Outcome::called);
       runs.add(report);
@@ -118,23 +147,49 @@ class CatalogEvalRun {
 
   private Outcome ask(Case c) {
     Recording recording = new Recording(client);
-    CatalogSuggestions suggestions =
-        new CatalogSuggestions(
-            mock(Membership.class),
+    // 건마다 새로 만들어 앞 회차의 최근 결과를 다시 쓰지 않는다. 저장(TransactionTemplate)도 하지 않는다
+    ItemEstimates estimates =
+        new ItemEstimates(
             catalog,
-            store,
+            preferences,
+            new RecentEstimates(),
             new ModelCaller(
                 recording, json, new SimpleMeterRegistry(), (id, attempt, req, send) -> send.get()),
+            mock(LoginAccounts.class),
+            mock(TransactionTemplate.class),
             new SimpleMeterRegistry());
-    CatalogSuggestions.Result result = suggestions.suggest(0L, EVAL_USER, c.input(), true);
+    ItemAnalyses analyses =
+        new ItemAnalyses(
+            mock(Membership.class), catalog, estimates, carriage, new SimpleMeterRegistry());
+    ItemAnalyses.Result result =
+        analyses
+            .analyze(0L, EVAL_USER, List.of(new ItemAnalyses.Line(c.id(), c.input(), 1, null)))
+            .getFirst();
+    if (recording.failure != null && !ANSWERED_WRONG.contains(recording.failure)) {
+      // 한도나 키 문제다. 남은 호출을 계속 보내지 않는다
+      throw new IllegalStateException("모델이 답하지 않아 멈춘다: " + recording.failure);
+    }
+    List<String> candidates = result.candidates().stream().map(CatalogMatch::name).toList();
     return new Outcome(
         c.id(),
-        result.status(),
-        result.candidates().stream().map(CatalogEntry::name).toList(),
+        status(result.status(), candidates),
+        candidates,
+        result.cautionItem() == null ? null : result.cautionItem().name(),
         result.keepsDetail(),
         recording.usage.inputTokens(),
         recording.usage.outputTokens(),
         recording.latencyMs);
+  }
+
+  /** 화면 경로는 무게만 알아도 READY다. 채점은 후보만 보므로 후보가 없으면 NONE으로 센다. */
+  private static CatalogSuggestionStatus status(ItemAnalysisStatus status, List<String> found) {
+    return switch (status) {
+      case READY, NONE ->
+          found.isEmpty() ? CatalogSuggestionStatus.NONE : CatalogSuggestionStatus.READY;
+      case MATCHED -> CatalogSuggestionStatus.MATCHED;
+      case FAILED -> CatalogSuggestionStatus.FAILED;
+      case OFF, CONSENT_REQUIRED, LIMITED -> CatalogSuggestionStatus.OFF;
+    };
   }
 
   /** 건마다 모델 호출 한 번의 토큰과 지연을 적어 둔다. */
@@ -143,6 +198,7 @@ class CatalogEvalRun {
     private final ResponsesClient delegate;
     private Usage usage = Usage.NONE;
     private long latencyMs;
+    private ModelFailure failure;
 
     Recording(ResponsesClient delegate) {
       this.delegate = delegate;
@@ -159,6 +215,7 @@ class CatalogEvalRun {
       ResponsesOutcome outcome = delegate.send(request, timeout);
       latencyMs = (System.nanoTime() - start) / 1_000_000;
       usage = outcome.usage();
+      failure = outcome instanceof Failed failed ? failed.failure() : null;
       return outcome;
     }
   }
