@@ -154,7 +154,7 @@ docker compose logs tunnel | grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' | 
 
 자동 복구는 앱 이미지만 되돌린다. 적용된 Flyway 마이그레이션은 남으므로, 직전 앱이 새 스키마에서도 돌아야 이미지 복구가 통한다. 직전 앱은 자기가 모르는 다음 번호 마이그레이션을 무시하고 뜬다(Flyway 기본값).
 
-**확인:** 마이그레이션을 바꾼 PR에서는 backend-ci의 `schema-compat`이 PR 기준 main의 백엔드 테스트를 PR의 마이그레이션으로 만든 DB에서 돌린다. 이 검사가 실패하면 그 PR만으로는 이미지 복구가 안 된다는 뜻이다. 로컬에서는 `bash infra/tests/schema-compat.sh origin/main`(Docker 필요)로 같은 검사를 한다. JPA 엔티티가 아닌 테이블도 있어 앱이 뜨는지만으로는 부족하다. 그래서 테스트 전체를 돌린다.
+**확인:** 마이그레이션을 바꾼 PR에서는 backend-ci의 `schema-compat`이 PR 기준 main의 백엔드 테스트를 PR의 마이그레이션으로 만든 DB에서 돌린다. 이 검사가 실패하면 그 PR만으로는 이미지 복구가 안 된다는 뜻이다. 로컬에서는 `bash infra/tests/schema-compat.sh origin/main`(Docker 필요)로 같은 검사를 한다. JPA 엔티티가 아닌 테이블도 있어 앱이 뜨는지만으로는 부족하다. 그래서 테스트 전체를 돌린다(CI에서는 셋으로 나눠 동시에).
 
 | 변경 | 직전 앱 | 배포 방법 |
 |---|---|---|
