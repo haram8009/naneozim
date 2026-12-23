@@ -5,6 +5,7 @@ import com.naneozim.carriage.application.CarriageResult;
 import com.naneozim.carriage.application.Verdict;
 import com.naneozim.item.domain.ItemLocation;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Map;
 
 /** openapi CarriageByLocation. 위치마다 판정. */
@@ -15,10 +16,15 @@ public record CarriageByLocation(
 
   /** openapi CarriageVerdict. */
   public record CarriageVerdict(
-      CarriageResult result, String note, String sourceUrl, LocalDate effectiveDate) {
+      CarriageResult result,
+      String note,
+      String sourceUrl,
+      LocalDate effectiveDate,
+      List<Verdict.CarriageReason> reasons) {
 
     static CarriageVerdict of(Verdict v) {
-      return new CarriageVerdict(v.result(), v.note(), v.sourceUrl(), v.effectiveDate());
+      return new CarriageVerdict(
+          v.result(), v.note(), v.sourceUrl(), v.effectiveDate(), v.reasons());
     }
   }
 

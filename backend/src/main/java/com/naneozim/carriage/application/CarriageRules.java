@@ -1,9 +1,13 @@
 package com.naneozim.carriage.application;
 
+import com.naneozim.carriage.application.Verdict.CarriageReason;
+import com.naneozim.carriage.application.Verdict.CarriageReasonCode;
 import com.naneozim.item.domain.ItemLocation;
 import com.naneozim.trip.domain.Route;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
@@ -31,7 +35,11 @@ class CarriageRules {
       boolean volumeDependent,
       String note,
       String sourceUrl,
-      LocalDate effectiveDate) {}
+      LocalDate effectiveDate) {
+    CarriageReason reason(CarriageReasonCode code) {
+      return new CarriageReason(code, note, sourceUrl, effectiveDate, null, null);
+    }
+  }
 
   /** 품목마다 위치별 규칙. 노선을 정한 규칙이 노선 NULL(둘 다) 규칙보다 앞선다. 규칙이 없는 품목은 담지 않는다. */
   Map<Long, Map<ItemLocation, Rule>> forCatalogItems(Collection<Long> catalogIds, Route route) {
@@ -79,30 +87,59 @@ class CarriageRules {
   static Map<ItemLocation, Verdict> judge(
       Long catalogId, Map<ItemLocation, Rule> rules, long totalQuantity) {
     Map<ItemLocation, Verdict> result = new EnumMap<>(ItemLocation.class);
+    Map<ItemLocation, Rule> applicable = rules == null ? Map.of() : rules;
+    boolean prohibited =
+        applicable.size() == ItemLocation.values().length
+            && applicable.values().stream().allMatch(r -> r.verdict() == CarriageResult.FORBIDDEN);
+    // 현재 개수 한도는 위치와 무관하게 품목 전체에 걸린다. 위탁 금지와 따로 근거를 남긴다.
+    Rule limit =
+        applicable.values().stream()
+            .filter(r -> r.maxQuantity() != null && totalQuantity > r.maxQuantity())
+            .min(Comparator.comparing(Rule::maxQuantity).thenComparing(Rule::location))
+            .orElse(null);
     for (ItemLocation location : ItemLocation.values()) {
-      result.put(location, judge(catalogId, rules, location, totalQuantity));
+      if (catalogId == null) {
+        result.put(location, Verdict.review(CarriageReasonCode.UNMATCHED));
+      } else if (applicable.isEmpty()) {
+        result.put(location, new Verdict(CarriageResult.NOT_REQUIRED, null, null, null, List.of()));
+      } else {
+        result.put(location, judge(applicable.get(location), prohibited, limit, totalQuantity));
+      }
     }
     return result;
   }
 
-  private static Verdict judge(
-      Long catalogId, Map<ItemLocation, Rule> rules, ItemLocation location, long totalQuantity) {
-    if (catalogId == null) {
-      return Verdict.bare(CarriageResult.NEEDS_REVIEW);
+  private static Verdict judge(Rule rule, boolean prohibited, Rule limit, long totalQuantity) {
+    List<CarriageReason> reasons = new ArrayList<>();
+    boolean forbidden = rule != null && rule.verdict() == CarriageResult.FORBIDDEN;
+    if (forbidden) {
+      reasons.add(
+          rule.reason(
+              prohibited ? CarriageReasonCode.PROHIBITED : CarriageReasonCode.INVALID_LOCATION));
     }
-    if (rules == null || rules.isEmpty()) {
-      return Verdict.bare(CarriageResult.NOT_REQUIRED);
+    if (limit != null) {
+      reasons.add(
+          new CarriageReason(
+              CarriageReasonCode.QUANTITY_EXCEEDED,
+              limit.note(),
+              limit.sourceUrl(),
+              limit.effectiveDate(),
+              totalQuantity,
+              limit.maxQuantity()));
     }
-    Rule rule = rules.get(location);
     if (rule == null) {
-      return Verdict.bare(CarriageResult.NEEDS_REVIEW);
+      reasons.add(new CarriageReason(CarriageReasonCode.UNREVIEWED, null, null, null, null, null));
+    } else if (rule.volumeDependent()) {
+      reasons.add(rule.reason(CarriageReasonCode.CONDITION_REQUIRED));
     }
-    CarriageResult result = rule.verdict();
-    if (rule.volumeDependent()) {
-      result = CarriageResult.NEEDS_REVIEW;
-    } else if (rule.maxQuantity() != null && totalQuantity > rule.maxQuantity()) {
-      result = CarriageResult.FORBIDDEN;
+    if (reasons.isEmpty()) {
+      return new Verdict(
+          rule.verdict(), rule.note(), rule.sourceUrl(), rule.effectiveDate(), List.of());
     }
-    return new Verdict(result, rule.note(), rule.sourceUrl(), rule.effectiveDate());
+    CarriageReason first = reasons.getFirst();
+    CarriageResult result =
+        forbidden || limit != null ? CarriageResult.FORBIDDEN : CarriageResult.NEEDS_REVIEW;
+    return new Verdict(
+        result, first.note(), first.sourceUrl(), first.effectiveDate(), List.copyOf(reasons));
   }
 }

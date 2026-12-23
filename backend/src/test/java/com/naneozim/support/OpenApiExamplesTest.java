@@ -73,13 +73,13 @@ class OpenApiExamplesTest {
   }
 
   @Test
-  @DisplayName("사유는 아직 서버가 주지 않으므로 없는 응답도 맞고, 필수로 두지 않는다")
-  void 사유는_필수가_아니다() {
+  @DisplayName("위치별 판정은 사유가 없어도 빈 배열을 보낸다")
+  void 사유_배열은_필수다() {
     assertThat(OpenApiContract.spec().getComponents().getSchemas().get("CarriageVerdict"))
         .satisfies(
             verdict -> {
               assertThat(verdict.getProperties()).containsKey("reasons");
-              assertThat(verdict.getRequired()).doesNotContain("reasons");
+              assertThat(verdict.getRequired()).contains("reasons");
             });
   }
 }

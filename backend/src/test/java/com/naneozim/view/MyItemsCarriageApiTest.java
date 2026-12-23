@@ -79,6 +79,9 @@ class MyItemsCarriageApiTest {
 
     myItems()
         .andExpect(jsonPath(at(mine) + ".carriage.CABIN.result").value("FORBIDDEN"))
+        .andExpect(
+            jsonPath(at(mine) + ".carriage.CHECKED.reasons[0].code").value("INVALID_LOCATION"))
+        .andExpect(jsonPath(at(mine) + ".carriage.CHECKED.reasons[1].totalQuantity").value(3))
         .andExpect(jsonPath(at(assigned) + ".carriage.CABIN.result").value("FORBIDDEN"));
   }
 
