@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { components } from '@/api/schema'
+import chevronRight from '@/assets/icons/chevron-right.svg'
 import artwork from '@/assets/trip-artwork.svg'
 import thumbnail from '@/assets/trip-thumbnail.svg'
+import AppIcon from '@/components/atoms/app-icon/AppIcon.vue'
 import { todayInSeoul } from '@/utils/calendar'
 import { formatTripDates } from '@/utils/format'
 
@@ -14,6 +16,7 @@ type TripSummary = components['schemas']['TripSummary']
  * 남은 날은 받은 `dDay`를 그대로 쓴다. 자정을 넘겨도 다시 불러오기 전까지는 배지가 그대로다.
  * 내 여행은 `badgeText`로 배지 글을 직접 정한다('2일차'·'종료', 1394:7190).
  * 인원은 `memberCount`를 줄 때만 날짜 뒤에 붙인다(미리보기는 멤버를 보이지 않는다, S3).
+ * `chevron`이면 여행명 옆에 ›를 단다(끝에 두면 360px에서 인원이 다음 줄로 넘어간다). 홈에서 카드를 누르면 방 정보로 간다(#626).
  */
 const {
   trip,
@@ -25,6 +28,7 @@ const {
   memberCount?: number
   badgeText?: string
   shape?: 'compact' | 'square'
+  chevron?: boolean
 }>()
 
 const meta = computed(() => {
@@ -55,7 +59,10 @@ const badge = computed(() => {
   <div v-else class="flex items-center gap-3 rounded-md bg-surface py-2 pr-4 pl-2">
     <img :src="thumbnail" alt="" width="56" height="56" class="shrink-0 rounded-sm" />
     <div class="flex min-w-0 flex-1 flex-col gap-0.5">
-      <p class="text-16 font-bold text-ink">{{ trip.destination }} 여행</p>
+      <div class="flex items-center gap-0.5">
+        <p class="min-w-0 text-16 font-bold text-ink">{{ trip.destination }} 여행</p>
+        <AppIcon v-if="chevron" :src="chevronRight" class="size-5 shrink-0 text-muted" />
+      </div>
       <p class="text-14 text-muted">{{ meta }}</p>
     </div>
     <span

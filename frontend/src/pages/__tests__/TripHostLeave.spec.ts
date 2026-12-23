@@ -24,7 +24,7 @@ afterEach(() => {
 
 let router: ReturnType<typeof createAppRouter>
 
-async function open(path = '/trips/tokyoTrip_42/menu/members') {
+async function open(path = '/trips/tokyoTrip_42/menu/info') {
   router = createAppRouter(createMemoryHistory())
   wrapper = mount(App, { global: { plugins: [createPinia(), router] }, attachTo: document.body })
   await router.push(path)
@@ -103,7 +103,7 @@ function recordLeave(status = 204, error?: { code: ErrorCode; message: string })
   return sent
 }
 
-describe('멤버 관리 · 넘기기와 나가기 줄', () => {
+describe('방 정보 · 넘기기와 나가기 줄', () => {
   it('방장에게는 방장 넘기기와 방 나가기 줄이 있다', async () => {
     const w = await open()
     expect(link(w, '방장 넘기기')).toBeTruthy()
@@ -181,7 +181,7 @@ describe('방장 넘기기', () => {
     [403, 'FORBIDDEN', '방장만 할 수 있어요.'],
     [400, 'INVALID_INPUT', '나가지 않은 다른 멤버에게만 넘길 수 있어요.'],
   ] as const)(
-    'NT85 이미 방장이 아니거나 고른 멤버가 나갔으면(%i) 서버 문구를 띄우고 멤버 관리로 간다',
+    'NT85 이미 방장이 아니거나 고른 멤버가 나갔으면(%i) 서버 문구를 띄우고 방 정보로 간다',
     async (status, code, message) => {
       recordTransfer(status, { code, message })
       const w = await open('/trips/tokyoTrip_42/menu/members/host')
@@ -190,7 +190,7 @@ describe('방장 넘기기', () => {
       await button(dialog(w), '넘기기').trigger('click')
       await flushPromises()
       expect(w.text()).toContain(message)
-      await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('member-manage'))
+      await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('trip-info'))
     },
   )
 
@@ -215,10 +215,10 @@ describe('방장 넘기기', () => {
     expect(goToLogin).toHaveBeenCalledWith('/trips/tokyoTrip_42/menu/members/host')
   })
 
-  it('넘길 멤버가 없으면 멤버 관리로 보낸다', async () => {
+  it('넘길 멤버가 없으면 방 정보로 보낸다', async () => {
     homes(alone())
     await open('/trips/tokyoTrip_42/menu/members/host')
-    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('member-manage'))
+    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('trip-info'))
   })
 
   it('후보 묶음의 이름은 짧은 제목이고 안내 문장은 설명으로 붙는다', async () => {
@@ -232,10 +232,10 @@ describe('방장 넘기기', () => {
     ).toBe('넘기면 나는 일반 멤버가 돼요. 여행 정보 수정과 멤버 내보내기를 할 수 없어요.')
   })
 
-  it('방장이 아닌 사람이 주소로 열면 멤버 관리로 보낸다', async () => {
+  it('방장이 아닌 사람이 주소로 열면 방 정보로 보낸다', async () => {
     homes(asMember())
     await open('/trips/tokyoTrip_42/menu/members/host')
-    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('member-manage'))
+    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('trip-info'))
   })
 })
 
@@ -317,7 +317,7 @@ describe('방 나가기', () => {
     expect(w.text()).toContain('나가지 않은 다른 멤버를 골라 주세요.')
     expect(w.find('[role="dialog"]').exists()).toBe(false)
     expect(calls()).toBe(2)
-    expect(router.currentRoute.value.name).toBe('member-manage')
+    expect(router.currentRoute.value.name).toBe('trip-info')
   })
 
   it('NT82 이미 나간 방이면(404 TRIP_NOT_FOUND) 서버 문구를 띄우고 내 여행으로 간다', async () => {
