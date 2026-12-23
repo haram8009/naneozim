@@ -72,6 +72,23 @@ curl -s -b jar -c jar -H "X-XSRF-TOKEN: $XSRF" -H 'Content-Type: application/jso
 
 다른 사람으로 로그인하려면 다른 쿠키 파일과 다른 코드(예: `code=1002`)를 쓴다.
 
+### 사진 확인과 자주 쓰는 짐 연동 검증
+
+Docker와 Chrome이 필요하다. 아래 세 터미널을 순서대로 실행한다. 첫 번째는 별도 PostgreSQL 컨테이너와 가짜 카카오·AI를 쓴다. 두 번째는 MSW를 끄고 이 서버로만 API를 보낸다.
+
+1. `backend`에서 `./gradlew bootTestRun --args="--packing-scenarios"`를 실행한다. Windows에서는 `.\gradlew.bat`을 쓴다.
+2. `frontend`에서 `corepack pnpm install --frozen-lockfile` 후 `corepack pnpm exec vite --host 127.0.0.1 --port 15159 --strictPort --mode packing-scenarios`를 실행한다.
+3. `frontend`에서 `corepack pnpm verify:photo t00000000401`을 실행한다. 마지막 인자는 서버 로그의 `QA 45901 / 1` 옆 여행방 ID로 바꾼다.
+
+S30 검토만 확인할 때는 3번에서 `corepack pnpm verify:photo t00000000401 --review`를 실행한다. 합성 PNG만 사용하며 서버의 `--ai.photo-enabled=true` 설정은 검증용 실행기에 들어 있다. 시간 초과와 빈 결과는 브라우저에서 재현하고, 정상 분석은 서버에서 본인 짐과 대조한다. 수량 불일치와 중복 후보의 자동 배정 중단, 수동 지정, 검토를 종료한 뒤 원본 보존을 확인한다.
+
+옵션 없이 실행하면 S31은 360px 화면에서 합성 PNG로 기존 짐만 체크한 뒤 같은 사진으로 신규 짐까지 등록한다. 확정 유지·해제, 검토에서 삭제한 원본 보존, 새로고침 뒤 수량과 위치를 확인한다. 재실행 전 첫 번째 서버를 종료하고 다시 띄워 초기화한다.
+
+같은 서버에서 위 로그인 절차를 `http://127.0.0.1:15159`로 진행하면 다음 자료도 사용할 수 있다. 여행방 번호는 로그의 계정 코드 뒤 순서다.
+
+- S27에서 44701의 1·2번 방에는 목베개와 필통이 있다. 빈 3번 방에 같은 짐을 넣어 추천을 확인한다. 4번은 집계에서 제외할 DEMO다.
+- S29에서 45301의 지난 여행 3번 방에는 목베개와 필통이 중복으로 들어 있다. 친구 45302의 친구모자는 본인 후보에 나오지 않는다. 4번은 DEMO다.
+
 ## 운영 SQL
 
 `ops/`에는 개인정보 삭제 요청을 처리할 때 운영자가 psql로 돌리는 스크립트가 있다. 순서와 쓰는 법은 [처리 안내](../docs/plan/privacy-beta.md#삭제-요청-처리-순서)와 각 파일의 머리말에 있고, `ErasureScriptsTest`가 같은 방식으로 돌려 확인한다.
