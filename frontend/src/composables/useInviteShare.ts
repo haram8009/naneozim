@@ -1,3 +1,4 @@
+import { trackBeta } from '@/utils/betaEvents'
 import { ref, toValue, watch, type MaybeRefOrGetter } from 'vue'
 import { api, call } from '@/api/client'
 import type { components } from '@/api/schema'
@@ -60,6 +61,7 @@ export function useInviteShare(tripId: MaybeRefOrGetter<string>) {
       }
       if (id === toValue(tripId)) inviteUrl.value = url
     }
+    trackBeta({ name: 'invite_share' })
     if (typeof navigator.share === 'function') {
       const text = `${trip.destination} 여행 · ${formatTripDates(trip.startDate, trip.endDate)}`
       try {
