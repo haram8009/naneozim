@@ -32,6 +32,9 @@ class KakaoUnlinkTest {
 
   private static final long USER_ID = 4_680_000_001L;
   private static final String KEY = "fixture-admin-key";
+  // 느린 CI에서도 넘지 않게 넉넉히 둔다. 짧은 시간은 시간 초과를 보는 테스트만 쓴다(#546)
+  private static final Duration TIMEOUT = Duration.ofSeconds(30);
+  private static final Duration SHORT_TIMEOUT = Duration.ofMillis(500);
 
   private final List<Received> requests = new CopyOnWriteArrayList<>();
   private final CountDownLatch finished = new CountDownLatch(1);
@@ -178,7 +181,7 @@ class KakaoUnlinkTest {
 
   private void assertTimesOut(CapturedOutput output) {
     long start = System.nanoTime();
-    KakaoUnlinkException e = failure(client(KEY));
+    KakaoUnlinkException e = failure(client(KEY, SHORT_TIMEOUT));
 
     assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(5));
     assertNoSecrets(e, output);
@@ -201,11 +204,15 @@ class KakaoUnlinkTest {
   }
 
   private KakaoHttpClient client(String key) {
+    return client(key, TIMEOUT);
+  }
+
+  private KakaoHttpClient client(String key, Duration timeout) {
     return new KakaoHttpClient(
         new KakaoProperties("id", "", "uri", key),
         RestClient.builder(),
         "http://127.0.0.1:" + server.getAddress().getPort() + "/v1/user/unlink",
-        Duration.ofMillis(500));
+        timeout);
   }
 
   private void respond(int status, String body) {

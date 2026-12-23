@@ -3,6 +3,7 @@ import { onScopeDispose, ref, watch, type Ref } from 'vue'
 import { ApiError, api, call } from '@/api/client'
 import type { components } from '@/api/schema'
 import { useToastStore } from '@/stores/useToastStore'
+import { useRecommendations } from './useRecommendations'
 import { useTripErrorHandler } from './useTripErrorHandler'
 
 type SuggestedItem = components['schemas']['SuggestedItem']
@@ -18,12 +19,14 @@ export function useInitialItems(tripId: Ref<string>, destination?: () => string 
   const open = ref(false)
   const sending = ref(false)
   const toast = useToastStore()
+  const recommendations = useRecommendations(tripId, open)
   const handleError = useTripErrorHandler()
 
   // 화면을 떠나거나 다시 물으면 앞 응답은 버린다.
   let latest = 0
   onScopeDispose(() => {
     latest += 1
+    room += 1
   })
   // 같은 화면에서 다른 방으로 옮기면 앞 방의 시트와 짐을 버린다. 새 방은 화면이 다시 묻는다.
   // 보내는 중이던 앞 방의 결과도 버리고(room), 새 방 시트의 버튼을 잠그지 않게 푼다.
@@ -37,7 +40,7 @@ export function useInitialItems(tripId: Ref<string>, destination?: () => string 
   })
 
   /** 아직 고르지 않았으면 시트를 연다. 묻다가 실패하면 열지 않는다(화면은 자기 조회로 오류를 보인다). */
-  async function check() {
+  async function check(afterCreate = false) {
     const request = ++latest
     const id = tripId.value
     const params = { path: { tripId: id } }
@@ -61,6 +64,8 @@ export function useInitialItems(tripId: Ref<string>, destination?: () => string 
       if (stale()) return
       // 그 밖의 오류(방을 찾을 수 없음 등)는 화면이 자기 조회로 보인다. 시트만 열지 않는다.
       if (error.code === 'UNAUTHENTICATED') handleError(error)
+    } finally {
+      if (afterCreate && !stale()) recommendations.pending.value = true
     }
   }
 
@@ -70,7 +75,10 @@ export function useInitialItems(tripId: Ref<string>, destination?: () => string 
   }
 
   /** 고른 짐을 보낸다. 고를 수 없는 짐이 섞였으면(400) 문구를 띄우고 고를 짐을 다시 부른다. */
-  async function choose(catalogItemIds: number[]): Promise<boolean> {
+  async function choose(
+    catalogItemIds: number[],
+    manuallySelectedCatalogItemIds: number[] = [],
+  ): Promise<boolean> {
     if (sending.value) return false
     sending.value = true
     const sentIn = room
@@ -79,7 +87,10 @@ export function useInitialItems(tripId: Ref<string>, destination?: () => string 
       await call(
         api.POST('/trips/{tripId}/me/initial-items', {
           params: { path: { tripId: tripId.value } },
-          body: { catalogItemIds },
+          body: {
+            catalogItemIds,
+            ...(manuallySelectedCatalogItemIds.length && { manuallySelectedCatalogItemIds }),
+          },
         }),
       )
       if (moved()) return false
@@ -88,6 +99,11 @@ export function useInitialItems(tripId: Ref<string>, destination?: () => string 
       )
         trackBeta({ name: 'suggestion_saved' })
       open.value = false
+      if (
+        manuallySelectedCatalogItemIds.length ||
+        items.value.some((i) => i.recommended && catalogItemIds.includes(i.catalogItemId))
+      )
+        recommendations.pending.value = true
       return true
     } catch (error) {
       // 보내는 사이 다른 방으로 옮겼으면 앞 방의 결과는 버린다.
@@ -103,5 +119,14 @@ export function useInitialItems(tripId: Ref<string>, destination?: () => string 
     }
   }
 
-  return { items, destination: tripDestination, open, sending, check, close, choose }
+  return {
+    recommendations,
+    items,
+    destination: tripDestination,
+    open,
+    sending,
+    check,
+    close,
+    choose,
+  }
 }

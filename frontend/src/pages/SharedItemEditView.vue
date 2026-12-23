@@ -17,7 +17,7 @@ import { useTripErrorHandler } from '@/composables/useTripErrorHandler'
 import { useToastStore } from '@/stores/useToastStore'
 import { assigneeOptions } from '@/utils/assignee'
 import { isValidItemForm } from '@/utils/itemForm'
-import { gramsFromKgInput, kgInput } from '@/utils/format'
+import { gramsFromInput, gInput } from '@/utils/format'
 import { newIdempotencyKey, type ExpenseFields } from '@/utils/expense'
 import { withCopula, withObjectParticle } from '@/utils/josa'
 import { formatWon } from '@/utils/settlement'
@@ -44,6 +44,7 @@ const { target, tripId, isCurrent } = useItemEditTarget()
 const { home } = useTripHome(tripId)
 /** 연 목록. 내 짐에서 열었으면 내 짐으로, 아니면 홈으로 돌아간다(log 12/10 '내 짐의 공용 짐 줄'). */
 const list = computed(() => ({
+  state: { reviewResult: !!router.options.history.state.reviewItem },
   name: route.query.from === 'my-items' ? 'my-items' : 'trip-home',
   params: { tripId: tripId.value },
 }))
@@ -52,12 +53,12 @@ const item = ref<Item | null>(null)
 const form = ref<ItemFormValue>({
   name: '',
   quantity: 1,
-  weightKg: '',
+  weightText: '',
   category: 'SHARED',
   location: null,
 })
 // 예상 무게는 내 짐 수정과 같은 규칙이다. 공용 짐에는 반입 안내를 두지 않는다(Figma 1122:7344).
-const { estimatedG, estimated } = useItemFormCarriage(tripId, form, {
+const { loadWeight, estimated } = useItemFormCarriage(tripId, form, {
   excludeItemId: () => item.value?.id,
   fillEmpty: () => item.value?.weightEstimated === true,
 })
@@ -133,11 +134,11 @@ watch(confirmingDelete, (open) => {
 
 function fill(next: Item) {
   item.value = next
-  estimatedG.value = next.weightEstimated ? next.weightG : null
+  loadWeight(next)
   form.value = {
     name: next.name,
     quantity: next.quantity,
-    weightKg: kgInput(next.weightG),
+    weightText: gInput(next.weightG),
     category: 'SHARED',
     location: next.location,
   }
@@ -173,8 +174,8 @@ watch(home, (response) => {
 const changes = computed<Omit<UpdateItemRequest, 'version'>>(() => {
   const before = item.value
   if (!before) return {}
-  const { name, weightKg, location } = form.value
-  const weightG = gramsFromKgInput(weightKg)
+  const { name, weightText, location } = form.value
+  const weightG = gramsFromInput(weightText)
   return {
     ...(name.trim() !== before.name && { name: name.trim() }),
     ...(weightG !== null && weightG !== before.weightG && !estimated.value && { weightG }),
@@ -234,11 +235,11 @@ async function reloadItem({ keepForm = false } = {}): Promise<boolean> {
  */
 function refill(next: Item) {
   const edited = changes.value
-  const { name, weightKg, location } = form.value
+  const { name, weightText, location } = form.value
   const chosen = assigneeId.value
   fill(next)
   if ('name' in edited) form.value.name = name
-  if ('weightG' in edited) form.value.weightKg = weightKg
+  if ('weightG' in edited) form.value.weightText = weightText
   if ('location' in edited) form.value.location = location
   if ('assigneeMemberId' in edited) assigneeId.value = chosen
 }

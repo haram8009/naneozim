@@ -96,4 +96,51 @@ class ItemRecommendationsTest {
     room("REAL");
     act("").andExpect(status().isOk()).andExpect(jsonPath("$.items").isEmpty());
   }
+
+  @Test
+  void 추천에서_저장한_짐은_목록에_보이고_직접_저장한_짐은_추천하지_않는다() throws Exception {
+    room("REAL");
+    room("REAL");
+    room("REAL");
+    long id = add(4);
+    act("").andExpect(jsonPath("$.items.length()").value(1));
+    act("{\"itemId\":" + id + ",\"action\":\"SAVE\"}").andExpect(status().isOk());
+    mvc.perform(get("/me/favorite-items").cookie(session))
+        .andExpect(jsonPath("$.items.length()").value(1))
+        .andExpect(jsonPath("$.items[0].quantity").value(4))
+        .andExpect(jsonPath("$.items[0].version").value(0));
+    favorite().andExpect(jsonPath("$.rows[0].result").value("ALREADY_SAVED"));
+
+    session = null;
+    room("REAL");
+    room("REAL");
+    room("REAL");
+    favorite().andExpect(jsonPath("$.rows[0].result").value("CREATED"));
+    act("").andExpect(status().isOk()).andExpect(jsonPath("$.items").isEmpty());
+  }
+
+  @Test
+  void 특수_공백이_있는_짐도_저장하거나_제외하면_추천하지_않는다() throws Exception {
+    for (int i = 0; i < 3; i++) {
+      room("REAL");
+      jdbc.update("update item set name=? where trip_id=?", "내\u00a0소품", trip);
+    }
+    mvc.perform(get(url).cookie(session)).andExpect(jsonPath("$.items.length()").value(1));
+    favorite().andExpect(jsonPath("$.rows[0].result").value("CREATED"));
+    act("").andExpect(jsonPath("$.items").isEmpty());
+    jdbc.update("delete from favorite_item where user_id=?", user);
+    jdbc.update(
+        "insert into recommendation_exclusion(user_id,identity_key,name) values(?,'n:내소품','내 소품')",
+        user);
+    act("").andExpect(jsonPath("$.items").isEmpty());
+  }
+
+  private ResultActions favorite() throws Exception {
+    return mvc.perform(
+        post("/me/favorite-items")
+            .cookie(session)
+            .with(csrf())
+            .contentType("application/json")
+            .content("{\"rows\":[{\"clientRowId\":\"a\",\"name\":\"내 소품\"}]}"));
+  }
 }

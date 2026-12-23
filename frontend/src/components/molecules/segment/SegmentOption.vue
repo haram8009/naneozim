@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { useSegment } from '.'
 
-/** Segment의 칸 하나. 높이 44, 고르면 paper 바탕 + ink 글자. Segment가 잠기면 흐리게 보인다. */
-const { value } = defineProps<{ value: string | number | boolean }>()
+/** Segment의 칸 하나. 높이 44, 고르면 paper 바탕 + ink 글자. Segment나 이 칸이 잠기면 흐리게 보인다. */
+const { value } = defineProps<{ value: string | number | boolean; disabled?: boolean }>()
 const { model, name } = useSegment()
 </script>
 
@@ -16,6 +16,7 @@ const { model, name } = useSegment()
       :name="name"
       :value="value"
       :checked="model === value"
+      :disabled="disabled"
       @change="model = value"
     />
     <slot />

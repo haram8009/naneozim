@@ -106,10 +106,12 @@ class WithdrawApiTest {
       ok(scene.addPersonal(other, current, "남의 책"));
       ok(scene.saveBaggage(other, current));
       ok(scene.feedback(other));
+      ok(scene.saveFavorite(other));
     }
     ok(scene.check(haram, current, requiredItem(current)));
     ok(scene.check(minji, current, requiredItem(current)));
     ok(scene.feedback(minji));
+    ok(scene.saveFavorite(minji));
     scene.shared(haram, current, "텐트", scene.memberId(haram, current));
     ok(scene.spend(minji, current, 90_000, mine[0], mine[0], scene.memberId(haram, current)));
     ok(scene.leave(minji, left));
@@ -128,6 +130,7 @@ class WithdrawApiTest {
     assertThat(scene.count("app_user where id = ?", minji.userId())).isZero();
     assertThat(scene.count("app_user where kakao_user_id = ?", minji.kakaoId())).isZero();
     assertThat(scene.count("feedback where user_id = ?", minji.userId())).isZero();
+    assertThat(scene.count("favorite_item where user_id = ?", minji.userId())).isZero();
     assertThat(sessions(minji)).isZero();
     assertThat(scene.count("member where user_id = ?", minji.userId())).isZero();
     for (long member : mine) {

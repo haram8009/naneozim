@@ -142,6 +142,38 @@ describe('의견 보내기 (#342, Figma 1414:31151)', () => {
     expect(sent[1]!.key).toBe(sent[0]!.key)
   })
 
+  it('오류 신고 응답이 끊겨도 같은 키로 다시 보내고 200을 받으면 초안을 지운다', async () => {
+    const sent = feedback(
+      () => HttpResponse.error(),
+      () =>
+        HttpResponse.json({ id: 1 } satisfies components['schemas']['FeedbackResponse'], {
+          status: 200,
+        }),
+    )
+    const { router, w } = await open(
+      '/trips/tokyoTrip_42/my-items?photo=private-image&row=private-name',
+    )
+    await write(w, 'BUG', TEXT)
+    await button(w, '보내기').trigger('click')
+    await vi.waitFor(() => expect(w.find('[role="alert"]').exists()).toBe(true))
+    await button(w, '다시 보내기').trigger('click')
+    await vi.waitFor(() =>
+      expect(router.currentRoute.value.path).toBe('/trips/tokyoTrip_42/my-items'),
+    )
+    expect(sent).toHaveLength(2)
+    expect(sent[0]!.key).toBeTruthy()
+    expect(sent[0]!.body).toEqual({
+      category: 'BUG',
+      text: TEXT,
+      screen: 'my-items',
+      version: 'dev',
+    })
+    expect(sent[1]).toEqual(sent[0])
+    const again = await open()
+    expect(again.w.get('textarea').element.value).toBe('')
+    expect(again.w.find('input:checked').exists()).toBe(false)
+  })
+
   it('실패한 뒤 화면을 나갔다 와도 내용과 멱등키가 남는다', async () => {
     const sent = feedback(() => error(500, 'INTERNAL_ERROR'), saved)
     const first = await open()

@@ -187,6 +187,12 @@ export function createAppRouter(history: RouterHistory) {
         component: () => import('@/pages/MyTripsView.vue'),
       },
       {
+        path: `${TRIP}/menu/favorites`,
+        name: 'favorite-items',
+        meta: { title: '자주 챙기는 짐' },
+        component: () => import('@/pages/FavoriteItemsView.vue'),
+      },
+      {
         path: `${TRIP}/menu/info`,
         name: 'trip-info',
         meta: { title: '방 정보' },

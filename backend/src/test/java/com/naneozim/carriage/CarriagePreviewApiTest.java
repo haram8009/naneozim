@@ -28,6 +28,7 @@ import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.ResultMatcher;
+import org.springframework.transaction.annotation.Transactional;
 
 // 반입 검사 미리보기 (api.md 수하물·확정·반입 검사 carriage-preview, S10, SP3). 모든 응답은 계약 검사가 openapi.yaml과 대조한다
 @IntegrationTest
@@ -67,7 +68,7 @@ class CarriagePreviewApiTest {
   }
 
   @Test
-  @DisplayName("NT28 규칙에 없는 짐은 '통과' 대신 확인 필요, 품목은 있고 규칙이 없으면 검사 불필요")
+  @DisplayName("NT28 규칙에 없는 짐은 '통과' 대신 확인 필요, 검토로 제외한 품목은 검사 불필요")
   void 규칙에_없는_짐은_확인_필요다() throws Exception {
     preview("요가매트", 1, null)
         .andExpect(jsonPath("$.catalogMatched").value(false))
@@ -162,6 +163,23 @@ class CarriagePreviewApiTest {
         .andExpect(jsonPath("$.carriage.CABIN.reasons[0].code").value("PROHIBITED"))
         .andExpect(jsonPath("$.carriage.CHECKED.reasons[0].code").value("PROHIBITED"))
         .andExpect(jsonPath("$.carriage.ON_BODY.reasons[0].code").value("PROHIBITED"));
+  }
+
+  @Test
+  @Transactional
+  void 검토하지_않은_위탁_규칙은_미리보기와_내_짐에서_같은_경고를_준다() throws Exception {
+    jdbc.update("update carriage_review set status = 'UNREVIEWED' where route = 'INTERNATIONAL'");
+    jdbc.update("update carriage_rule set scope = 'UNKNOWN' where location = 'CHECKED'");
+    create("샴푸", 1, "CHECKED");
+    preview("샴푸", 1, null)
+        .andExpect(jsonPath("$.carriage.CHECKED.result").value("NEEDS_REVIEW"))
+        .andExpect(jsonPath("$.carriage.CHECKED.reasons[0].code").value("UNREVIEWED"))
+        .andExpect(jsonPath("$.carriage.CHECKED.reasons[1].code").value("OUT_OF_SCOPE"));
+    mvc.perform(get("/trips/{t}/me/items", publicId(trip)).cookie(haram))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.items[0].carriage.CHECKED.reasons[0].code").value("UNREVIEWED"))
+        .andExpect(jsonPath("$.items[0].carriage.CHECKED.reasons[1].code").value("OUT_OF_SCOPE"))
+        .andExpect(jsonPath("$.confirmWarnings[0].type").value("CARRIAGE_NEEDS_REVIEW"));
   }
 
   private static ResultMatcher sameAsExample(String name) {

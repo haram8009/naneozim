@@ -48,10 +48,36 @@ describe('이름 확인 표시', () => {
     expect(w.emitted('keep')).toBeUndefined()
   })
 
+  it('기능이 꺼져 있으면 고른 품목만 알리고 바꾸기를 숨긴다', () => {
+    const w = notice({ state: 'chosen', chosenName: '보조배터리', searchable: false })
+    expect(w.text()).toBe('보조배터리로 확인했어요')
+    expect(w.findAll('button')).toHaveLength(0)
+  })
+
   it('기능이 꺼져 있으면 찾기와 그대로 두기를 숨기고 확인 필요만 보인다', () => {
     const w = notice({ state: 'notFound', searchable: false })
     expect(w.text()).toContain('확인 필요')
     expect(w.findAll('button')).toHaveLength(0)
+  })
+
+  it('실패는 한 줄로 알리고 다시 시도하게 한다', async () => {
+    const w = notice({ state: 'failed' })
+    expect(w.text()).toContain('분석하지 못했어요')
+    expect(w.findAll('button').map((b) => b.text())).toEqual(['다시 시도'])
+    await button(w, '다시 시도')!.trigger('click')
+    expect(w.emitted('search')).toHaveLength(1)
+  })
+
+  it('다시 시도하는 동안 버튼을 잠근다', async () => {
+    const w = notice({ state: 'failed', busy: true })
+    expect(w.get('button').text()).toBe('찾는 중이에요')
+    expect(w.get('button').attributes('aria-disabled')).toBe('true')
+    await w.get('button').trigger('click')
+    expect(w.emitted('search')).toBeUndefined()
+  })
+
+  it('꺼져 있으면 실패 줄에도 다시 시도를 두지 않는다', () => {
+    expect(notice({ state: 'failed', searchable: false }).findAll('button')).toHaveLength(0)
   })
 
   it('상태 자리는 감싸는 폼이 늘 두므로 따로 만들지 않는다', () => {
