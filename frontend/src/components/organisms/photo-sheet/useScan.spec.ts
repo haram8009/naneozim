@@ -105,6 +105,16 @@ it('실패한 짐을 남기고 시트를 닫으면 그때까지 체크한 수를
   await vi.waitFor(() => expect(photoCounts()).toEqual([2]))
 })
 
+it('다시 적용한 결과만 받지 못하고 닫으면 그전까지 받은 수를 보낸다', async () => {
+  const scan = start(['CHECKED', 'FAILED', 'FAILED'])
+  scan.begin('a')
+  await vi.waitFor(() => expect(scan.phase.value).toBe('result'))
+  await scan.submit()
+  expect(scan.phase.value).not.toBe('result')
+  scope.stop()
+  await vi.waitFor(() => expect(photoCounts()).toEqual([1]))
+})
+
 it('실패한 짐을 남기고 다른 사진을 적용하면 사진마다 따로 보낸다', async () => {
   const scan = start(['CHECKED', 'CHECKED', 'FAILED'], ['HELD', 'HELD', 'HELD'])
   scan.begin('a')
