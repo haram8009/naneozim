@@ -286,6 +286,8 @@ SQL로 직접 고친다. 처음 데이터는 Flyway로 넣는다.
 
 `distribution_requests`는 세션을 합쳐 멤버별 최근 요청 시각을 최대 5개 보관한다. 계정·멤버 삭제 시 함께 지운다.
 
+`distribution_receipt`는 적용에 성공한 멤버와 멱등키별로 미리보기 ID와 적용한 공용 짐 ID 목록을 24시간 보관한다. 미리보기를 다시 만들거나 지워도 영수증은 유지하며, 계정·멤버 삭제 시 함께 지운다.
+
 ## 세션
 
 Spring Session JDBC의 기본 테이블(`spring_session`, `spring_session_attributes`)을 Flyway로 만든다.
