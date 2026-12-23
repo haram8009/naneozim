@@ -418,6 +418,29 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
 
+  /trips/{tripId}/items/recognize:
+    parameters: [ { $ref: '#/components/parameters/TripId' } ]
+    post:
+      tags: [Item]
+      operationId: recognizeItems
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [image, confirmed]
+              properties:
+                image: { type: string, format: binary, description: JPEG 또는 PNG 한 장 (5 MiB 이하) }
+                confirmed: { type: boolean, enum: [true], description: 이번 사진 전송 확인 }
+      responses:
+        '200':
+          description: 본인의 개인 짐 후보만 반환하며 체크 상태는 바꾸지 않는다.
+          content: { application/json: { schema: { $ref: '#/components/schemas/PhotoAnalysisResponse' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
   /trips/{tripId}/items:
     parameters: [ { $ref: '#/components/parameters/TripId' } ]
     post:
@@ -1261,6 +1284,30 @@ components:
       description: |
         MATCHED 그사이 별칭이 생겨 모델 없이 찾음(후보 1개) · READY 후보 있음 · NONE 비슷한 품목 없음 · FAILED 시간 초과·외부 오류·횟수 제한 · OFF 기능을 꺼 둠(화면은 버튼을 숨긴다).
         READY·MATCHED가 아니면 `candidates`는 빈 배열이다
+    PhotoAnalysisResponse:
+      type: object
+      required: [analysisId, rows, unavailableReason]
+      properties:
+        analysisId: { type: string, format: uuid, nullable: true }
+        rows: { type: array, items: { $ref: '#/components/schemas/PhotoAnalysisRow' } }
+        unavailableReason:
+          type: string
+          nullable: true
+          enum: [DECLINED, DISABLED, DAILY_LIMIT, BUDGET, TIMEOUT, ERROR, null]
+    PhotoAnalysisRow:
+      type: object
+      required: [name, quantity, uncertain, candidates]
+      properties:
+        name: { type: string }
+        quantity: { type: integer, format: int32, minimum: 1, nullable: true }
+        uncertain: { type: boolean, description: true면 자동 배정 없이 직접 확인 }
+        candidates: { type: array, items: { $ref: '#/components/schemas/PhotoCandidate' } }
+    PhotoCandidate:
+      type: object
+      required: [itemId, version]
+      properties:
+        itemId: { type: integer, format: int64 }
+        version: { type: integer, format: int64 }
     AiUnavailableReason:
       type: string
       enum: [DECLINED, DISABLED, DAILY_LIMIT, BUDGET, TIMEOUT, ERROR]
