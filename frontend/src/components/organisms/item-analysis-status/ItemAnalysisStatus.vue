@@ -17,7 +17,7 @@ type CatalogCandidate = components['schemas']['CatalogCandidate']
  * 요청과 전송 선택은 화면의 useItemAnalysis가 하고, 여기서는 상태 한 줄과 이름 확인(1314:7637), 시트 셋을 보인다.
  * - 후보는 저절로 열지 않는다. [비슷한 품목 찾기]를 누르면 받아 둔 후보를 바로 열고, 없으면 다시 분석(`run`)해 온 후보를 연다.
  * - 전송을 고르지 않은 계정이 사전에 없는 이름을 적으면 안내를 연다. 고르지 않고 닫으면 이 화면에서는 저절로 다시 열지 않는다.
- *   거절한 계정에는 '자동 분석 꺼짐'만 보이고, 찾기를 직접 누를 때만 다시 안내한다(log 12/23 '자동 분석의 후보와 전송 안내').
+ *   거절한 계정에는 '자동 분석 꺼짐'과 [설정]을 보이고, 찾기나 [설정]을 직접 누를 때만 다시 안내한다(log 12/23 '자동 분석의 후보와 전송 안내', "'자동 분석 꺼짐' 옆 [설정]").
  * - 한도 시트는 처음 한 번과 [다시 시도]를 누른 때만 연다.
  * 시트는 `sheetTo`(화면이 `main` 밖에 둔 자리)에 그리고, 열린 동안 `open`을 켜 화면이 머리글과 `main`을 막게 한다.
  */
@@ -78,9 +78,21 @@ let interrupted: HTMLElement | null = null
 let focusElsewhere = false
 
 const root = useTemplateRef<HTMLElement>('root')
-/** 누른 버튼이 사라졌으면 지금 보이는 첫 버튼으로, 버튼이 없으면 이 표시로 포커스를 옮긴다. */
-function focusStatus() {
-  void nextTick(() => (root.value?.querySelector('button') ?? root.value)?.focus())
+const settings = useTemplateRef<HTMLElement>('settings')
+/** [설정]으로 연 안내인지. 닫으면 [설정]으로 포커스를 돌려준다. */
+let fromSettings = false
+/**
+ * 누른 버튼이 사라졌으면 지금 보이는 첫 버튼으로, 버튼이 없으면 이 표시로 포커스를 옮긴다.
+ * [설정]은 찾기보다 앞에 있어, [설정]으로 연 안내를 닫을 때가 아니면 다른 버튼이 없을 때만 고른다.
+ */
+function focusStatus(toSettings = false) {
+  void nextTick(() => {
+    const others = [...(root.value?.querySelectorAll('button') ?? [])].filter(
+      (button) => button !== settings.value,
+    )
+    const target = toSettings ? (settings.value ?? others[0]) : (others[0] ?? settings.value)
+    ;(target ?? root.value)?.focus()
+  })
 }
 function show(next: 'candidates' | 'notice' | 'limit', byUser: boolean) {
   const active = document.activeElement
@@ -90,6 +102,12 @@ function show(next: 'candidates' | 'notice' | 'limit', byUser: boolean) {
 function showNotice(byUser: boolean) {
   noticeByUser = byUser
   show('notice', byUser)
+}
+/** 선택만 바꾸러 연 안내라서 허용해도 후보는 열지 않는다. */
+function openSettings() {
+  noticeByUser = false
+  fromSettings = true
+  show('notice', true)
 }
 
 watch(
@@ -182,9 +200,10 @@ watch(sheet, (now, before) => {
   if (before && !now && !focusElsewhere) {
     const back = interrupted
     if (back) void nextTick(() => back.focus())
-    else focusStatus()
+    else focusStatus(fromSettings)
   }
   focusElsewhere = false
+  if (!now) fromSettings = false
 })
 onBeforeUnmount(() => (open.value = false))
 
@@ -242,6 +261,16 @@ function keep() {
       >
         <AppIcon :src="refresh" class="size-4" />
         다시 시도
+      </button>
+      <button
+        v-else-if="declined"
+        ref="settings"
+        type="button"
+        aria-label="자동 분석 설정"
+        class="-mx-3 -my-3 px-3 py-3 text-14 font-bold text-brand"
+        @click="openSettings"
+      >
+        설정
       </button>
     </div>
     <!-- 누르기 시작할 때 포커스를 옮기지 않는다. 옮기면 이름 칸의 blur로 분석이 시작돼 버튼이 click 전에 사라진다. -->

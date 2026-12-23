@@ -536,11 +536,16 @@ describe('짐 추가 · 자동 분석의 전송 안내', () => {
     await shown(w, '자동 분석 꺼짐')
     await vi.waitFor(() => expect(button(w, '비슷한 품목 찾기')).toBeDefined())
     expect(dialog(w).exists()).toBe(false)
+    button(w, '비슷한 품목 찾기')!.element.focus()
     await press(w, '비슷한 품목 찾기')
     await noticeShown(w)
     await press(w, '허용 안 함')
     expect(dialog(w).exists()).toBe(false)
     expect(choices).toEqual([])
+    // [설정]이 앞에 있어도 누른 버튼으로 돌아온다.
+    await vi.waitFor(() =>
+      expect(document.activeElement).toBe(button(w, '비슷한 품목 찾기')!.element),
+    )
   })
 
   it('찾기를 눌러 연 안내에서 허용하면 분석한 뒤 후보를 바로 연다', async () => {
@@ -553,6 +558,58 @@ describe('짐 추가 · 자동 분석의 전송 안내', () => {
     await noticeShown(w)
     await press(w, '허용하기')
     await vi.waitFor(() => expect(dialog(w).find('h2').text()).toBe('어떤 배터리인가요?'))
+  })
+
+  it('자동 분석 꺼짐 옆 설정을 누르면 적던 짐을 두고 안내를 다시 열고, 허용하면 분석한다', async () => {
+    const choices = preferences(false)
+    const names = always({})
+    const w = await open()
+    await weight(w).setValue('300')
+    await enterName(w, '배터리')
+    await shown(w, '자동 분석 꺼짐')
+    await press(w, '설정')
+    await noticeShown(w)
+    expect(names).toEqual([])
+    await press(w, '허용하기')
+    await vi.waitFor(() => expect(names).toEqual(['배터리']))
+    await vi.waitFor(() => expect(w.text()).not.toContain('자동 분석 꺼짐'))
+    await flushPromises()
+    expect(choices).toEqual([{ channel: 'TEXT', enabled: true, noticeVersion: 4 }])
+    // 설정을 바꾸러 연 안내라서 후보는 찾기를 누를 때 연다.
+    expect(dialog(w).exists()).toBe(false)
+    expect(button(w, '설정')).toBeUndefined()
+    expect(nameField(w).element.value).toBe('배터리')
+    expect(weight(w).element.value).toBe('300')
+  })
+
+  it.each(['허용 안 함', 'Esc'])(
+    '설정으로 연 안내를 %s으로 닫으면 꺼짐과 설정이 남고 포커스가 설정으로 돌아온다',
+    async (way) => {
+      const choices = preferences(false)
+      const names = always({})
+      const w = await open()
+      await enterName(w, '배터리')
+      await shown(w, '자동 분석 꺼짐')
+      button(w, '설정')!.element.focus()
+      await press(w, '설정')
+      await noticeShown(w)
+      if (way === 'Esc') await dialog(w).trigger('keydown', { key: 'Escape' })
+      else await press(w, way)
+      await vi.waitFor(() => expect(dialog(w).exists()).toBe(false))
+      await vi.waitFor(() => expect(document.activeElement).toBe(button(w, '설정')!.element))
+      expect(w.text()).toContain('자동 분석 꺼짐')
+      expect(choices).toEqual([])
+      expect(names).toEqual([])
+    },
+  )
+
+  it('서버가 전송을 꺼 두었으면 거절한 계정에도 설정을 두지 않는다', async () => {
+    preferences(false, { on: false })
+    const w = await open()
+    await enterName(w, '배터리')
+    await shown(w, '확인 필요')
+    await flushPromises()
+    expect(button(w, '설정')).toBeUndefined()
   })
 
   it('선택을 불러오지 못하면 이름을 보내지 않고 실패로 알린다. 다시 시도하면 안내한다', async () => {
@@ -805,6 +862,19 @@ describe('짐 수정 · 이름 자동 분석', () => {
     await shown(w, '비슷한 품목을 찾지 못했어요.')
     await press(w, '그대로 두기')
     expect(w.text()).toContain('보조배터리로 확인했어요')
+  })
+
+  it('짐 수정에서도 자동 분석 꺼짐 옆 설정으로 안내를 다시 열어 허용하면 분석한다', async () => {
+    const choices = preferences(false)
+    const names = always({})
+    const w = await open(PATH)
+    await enterName(w, '배터리')
+    await shown(w, '자동 분석 꺼짐')
+    await press(w, '설정')
+    await vi.waitFor(() => expect(dialog(w).exists()).toBe(true))
+    await press(w, '허용하기')
+    await vi.waitFor(() => expect(names).toEqual(['배터리']))
+    expect(choices).toEqual([{ channel: 'TEXT', enabled: true, noticeVersion: 4 }])
   })
 
   it('무게 없이 저장한 짐의 이름을 고치면 AI 무게를 채운다', async () => {
