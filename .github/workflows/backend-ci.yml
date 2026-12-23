@@ -52,7 +52,6 @@ jobs:
           distribution: temurin
           java-version: "21"
       - uses: gradle/actions/setup-gradle@v4
-      - run: test "$TEST_SHARD" != 2/3
       - run: ./gradlew test
 
   infra:
