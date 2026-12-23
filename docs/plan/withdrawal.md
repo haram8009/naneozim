@@ -33,6 +33,7 @@
 |---|---|---|
 | `app_user` 행 (`id`, `kakao_user_id`, `created_at`) | 지운다 | 계정과 로그인 수단이다 |
 | `feedback` | 지운다 (계정을 지우면 FK로 함께) | 예고한 문구 '계정 번호가 지워지면 의견도 함께 지워요'와 같다 |
+| `favorite_item` | 지운다 (계정을 지우면 FK로 함께) | 본인만 쓰는 저장 목록이다(S28). 여행방의 짐과 이어지지 않는다 |
 | `spring_session`, `spring_session_attributes` | 이 계정의 세션을 모두 지운다 | 다른 기기도 바로 로그아웃된다 |
 | `member.user_id` | 연결을 끊는다 (`NULL`) | 여러 방의 기록이 같은 사람인지 알 수 없게 된다 |
 | `member.name` | '탈퇴한 멤버'로 덮어쓴다 | 원래 이름을 남기지 않는다 |

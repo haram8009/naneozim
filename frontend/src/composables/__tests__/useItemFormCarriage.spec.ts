@@ -13,7 +13,7 @@ describe('useItemFormCarriage', () => {
     const form = ref<ItemFormValue>({
       name: '배터리',
       quantity: 1,
-      weightKg: '',
+      weightText: '',
       category: 'PERSONAL',
       location: null,
     })

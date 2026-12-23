@@ -18,6 +18,7 @@
 ```mermaid
 erDiagram
   app_user ||--o{ member : "참여"
+  app_user ||--o{ favorite_item : "자주 챙기는 짐"
   trip ||--o{ member : ""
   trip |o--o| member : "host_member_id"
   trip ||--o{ invite : ""
@@ -37,6 +38,7 @@ erDiagram
   catalog_item ||--o{ carriage_review : ""
   catalog_item ||--o{ packing_template : ""
   catalog_item |o--o{ item : "품목 연결"
+  catalog_item |o--o{ favorite_item : "품목 연결"
 ```
 
 ## 사람과 여행방
@@ -165,6 +167,28 @@ erDiagram
 - 새 행의 기본값은 수량 1, 품목의 예상 무게, 위치는 위탁(위탁 허용량이 0이면 기내), 체크 안 함이다. 위험 품목이면 위치를 비워 둔다(직접 골라야 확정).
 - 같은 품목의 개인 짐이 있어도 합치지 않는다.
 
+### `favorite_item` (S28)
+
+자주 챙기는 짐. 계정에 저장하는 기본값이고 `item`과 이어지지 않는다. 고치거나 지워도 여행방의 짐은 그대로다.
+
+| 컬럼 | 타입 | 제약 |
+|---|---|---|
+| id | bigint | PK |
+| user_id | bigint | NOT NULL, FK `app_user`. 계정을 지우면 함께 지운다 |
+| name | varchar(20) | NOT NULL, 앞뒤 공백을 지운 1~20자 |
+| catalog_item_id | bigint | FK `catalog_item`. 이름과 맞춘 품목이나 고른 품목. 없으면 NULL |
+| identity_key | text | NOT NULL, `(user_id, identity_key)` UNIQUE. 품목이 있으면 `c:<품목 ID>`, 없으면 `n:<정규화한 이름>` |
+| quantity | integer | NOT NULL, 1 이상 |
+| weight_g | integer | 0 이상(1개당). NULL이면 무게 미입력 |
+| weight_estimated | boolean | NOT NULL. 품목의 예상 무게로 채웠으면 true |
+| location | varchar(20) | `CABIN` / `CHECKED` / `ON_BODY`. NULL이면 기본 위치를 정하지 않음 |
+| version | bigint | NOT NULL, 수정 충돌 검사 |
+| created_at, updated_at | timestamptz | NOT NULL |
+
+키는 저장할 때의 품목 사전으로 정한다. 품목이나 별칭을 더하는 마이그레이션은 그 이름의 `n:` 행을 새 품목으로 옮긴다(이미 `c:` 행이 있으면 그대로 둔다). 옮기지 않으면 같은 이름이 두 줄이 될 수 있다.
+
+표는 V22_2(S27)가 만들고 V24가 `version`과 시각을 더했다. 반복 추천의 저장(S27)과 직접 저장(S28)이 같은 표와 키를 쓴다. 추천 제외는 같은 키를 쓰는 `recommendation_exclusion`에 있다. 조건 입력 값(S25)은 아직 없고, NULL을 허용하는 새 컬럼으로 더할 수 있다.
+
 ### 짐 분류
 - `item.category`는 추가할 때 정한다. 수정 요청에서 분류가 다르면 거부하며 `item`과 멤버별 `required_item_state`를 그대로 둔다.
 
@@ -235,6 +259,7 @@ Spring Session JDBC의 기본 테이블(`spring_session`, `spring_session_attrib
 | 항공사 선택 (S18) | `airline` 테이블, `member_baggage.airline_id` |
 | 액체 용량 판정 (S10) | 짐에 `volume_ml`, `carriage_rule`에 용량 한도 |
 | 숙소 유형별 목록 (S5) | `trip.lodging_type` 채우기 |
+| 지난 여행 저장 (S29) | `member.favorite_reviewed`는 건너뛰거나 저장한 뒤에만 참이다. 방을 나가거나 계정 연결이 끊기면 초기화한다. 개인 저장 목록은 기존 `favorite_item`을 쓴다. |
 | 반복 추천 (S27) | `item_recommendation`은 멤버·품목마다 한 번 노출하고 같은 요청을 batch로 묶는다. `favorite_item`과 `recommendation_exclusion`은 계정·품목마다 유일하다. 세 표 모두 계정 삭제 시 함께 지운다. |
 | 개인 짐 등록 경로 (S27) | `item.registration_source`는 직접 입력 DIRECT, 여행지 추천 SUGGESTED, 기본 짐 직접 선택 DEFAULT_DIRECT, 자동 선택 DEFAULT_AUTO, 사진 신규 PHOTO, 저장 목록 FAVORITE를 구분한다. 기존 행은 NULL이다. |
 | 여행지 맞춤 초기 짐 (AI·T) | `member.initial_items_chosen_at`(처음 개인 짐을 고른 시각, 기존 멤버는 참여 시각으로 채움), `trip_recommendation`·`destination_profile`·`tag_item`([AI 짐 추천 설계](ai-packing.md#7-여행지-맞춤-초기-짐-추천) 7장) |

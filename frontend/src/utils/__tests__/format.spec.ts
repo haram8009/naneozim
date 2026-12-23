@@ -7,9 +7,33 @@ import {
   formatKgOf,
   formatTripDates,
   formatTripPeriod,
+  formatG,
+  gInput,
+  gramsFromInput,
   gramsFromKgInput,
   kgInput,
 } from '../format'
+
+describe('g 무게 칸', () => {
+  it('그램을 칸의 글자로 바꾸고 모르면 빈칸이다', () => {
+    expect(gInput(200)).toBe('200')
+    expect(gInput(0)).toBe('0')
+    expect(gInput(null)).toBe('')
+  })
+
+  it('0 이상 정수만 그램으로 읽고 빈칸은 null이다', () => {
+    expect(gramsFromInput(' 1250 ')).toBe(1250)
+    expect(gramsFromInput('0')).toBe(0)
+    expect(gramsFromInput('  ')).toBeNull()
+    for (const text of ['0.2', '-1', '1e3', '0x10', '1,200', 'abc'])
+      expect(gramsFromInput(text)).toBeNaN()
+  })
+
+  it('합계는 천 단위로 끊는다', () => {
+    expect(formatG(215)).toBe('215 g')
+    expect(formatG(1200)).toBe('1,200 g')
+  })
+})
 
 describe('kgInput', () => {
   it('그램을 무게 칸에 넣을 kg 글자로 바꾼다', () => {

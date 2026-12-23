@@ -168,7 +168,16 @@ class OpenAiResponsesClient implements ResponsesClient, AutoCloseable {
     Map<String, Object> body = new LinkedHashMap<>();
     body.put("model", properties.model());
     body.put("instructions", request.instructions());
-    body.put("input", request.input());
+    body.put(
+        "input",
+        request.schemaName().equals("photo_items")
+            ? List.of(
+                Map.of(
+                    "role",
+                    "user",
+                    "content",
+                    List.of(Map.of("type", "input_image", "image_url", request.input()))))
+            : request.input());
     body.put("reasoning", Map.of("effort", request.reasoningEffort()));
     body.put("text", Map.of("format", format));
     body.put("store", false);

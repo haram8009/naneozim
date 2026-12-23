@@ -38,7 +38,7 @@ flowchart TD
 | S28 | GET /me/recommendation-exclusions, DELETE /me/recommendation-exclusions/{id} | 본인 제외 목록 조회·해제 |
 | S28 | 기존 GET, POST T/me/initial-items 확장 및 POST T/items/batch | 최초 선택과 후속 추가 분리. favoriteId와 수정값 → 검증 후 독립 행 저장 |
 | S29 | GET T/me/favorite-candidates, POST T/me/favorite-review | 지난 방 후보, 선택 행 또는 SKIP → 성공 시에만 완료. 조회 자체로 완료하지 않는다 |
-| S30 | POST T/items/recognize | multipart image 한 장 → analysisId, 행별 인식 이름·수량?, 불확실 여부, 후보 itemId·version. 파일 URL·다른 멤버 행은 반환하지 않는다 |
+| S30 | POST T/items/recognize | multipart image 한 장(JPEG·PNG, 5 MiB·1,200만 화소 이하)과 confirmed=true → analysisId(30분), unavailableReason, 행별 인식 이름·수량?, 불확실 여부, 후보 itemId·version. 파일 URL·다른 멤버 행은 반환하지 않는다 |
 | S31 | POST T/items/scan-confirm | requestId, analysisId, 검토 결과 rows → 행별 상태와 최신 확정 여부. 기존 POST T/items/{itemId}/check의 권한·버전 규칙을 재사용한다 |
 
 ~~~json
