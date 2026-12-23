@@ -74,6 +74,7 @@ class CarriageRulesTest {
   }
 
   @Test
+  @Transactional
   void 노선을_정한_규칙이_둘_다_규칙보다_앞선다() {
     String name = "규칙" + UUID.randomUUID().toString().substring(0, 8);
     long item =
