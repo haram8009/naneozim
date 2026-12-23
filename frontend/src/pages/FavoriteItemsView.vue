@@ -178,8 +178,8 @@ async function save() {
         replace(latest)
         fill(latest)
       } else if (error.code === 'ITEM_NOT_FOUND') {
+        items.value = items.value?.filter((item) => item.id !== before.id)
         close()
-        void load()
       }
     }
     handleError(error)
@@ -240,7 +240,7 @@ function release(event: MouseEvent, { id }: Exclusion) {
       <button
         v-if="tab === 'excluded' || !items?.length"
         aria-label="짐 추가"
-        :disabled="!shown"
+        :disabled="!shown || sending"
         class="absolute top-1.5 right-2 z-10 flex size-11 items-center justify-center text-brand"
         @click="open($event)"
       >

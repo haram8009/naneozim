@@ -21,7 +21,10 @@ const favorite = (id: number, name: string): Schemas['FavoriteItemResponse'] => 
   catalogItem: null,
   version: 0,
 })
-const NOT_FOUND = { code: 'ITEM_NOT_FOUND', message: '짐을 찾을 수 없어요.' } as const
+const NOT_FOUND = {
+  code: 'ITEM_NOT_FOUND',
+  message: '짐을 찾을 수 없어요.',
+} as const satisfies Schemas['ErrorResponse']
 
 let wrapper: VueWrapper | undefined
 afterEach(() => wrapper?.unmount())
@@ -88,6 +91,7 @@ describe('자주 챙기는 짐 삭제 (#452, Figma 1453:9834)', () => {
     await vi.waitFor(() => expect(rows(w)).toEqual([expect.stringContaining('삼각대')]))
     expect(removed).toEqual(['1'])
     expect(w.text()).toContain('삭제했어요.')
+    expect(document.activeElement?.tagName).toBe('MAIN')
   })
 
   it('다른 기기에서 이미 지운 짐이면 서버 문구를 보이고 목록에서 뺀다', async () => {
@@ -149,7 +153,9 @@ describe('추천 제외 (#452, Figma 1461:36200)', () => {
     await openExcluded(w, '목베개')
     server.use(
       http.post(FAVORITES, () =>
-        HttpResponse.json({ rows: [{ clientRowId: '1', result: 'CREATED', item: saved }] }),
+        HttpResponse.json({
+          rows: [{ clientRowId: '1', result: 'CREATED', item: saved }],
+        } satisfies Schemas['AddFavoriteItemsResponse']),
       ),
       http.get(FAVORITES, () => HttpResponse.json({ items: [saved, favorite(1, '삼각대')] })),
     )
@@ -158,5 +164,42 @@ describe('추천 제외 (#452, Figma 1461:36200)', () => {
     await w.get('form').trigger('submit')
     await vi.waitFor(() => expect(rows(w)).toHaveLength(2))
     expect(w.get('h2').text()).toBe('저장한 짐')
+  })
+})
+
+const FAILED = {
+  code: 'INTERNAL_ERROR',
+  message: '잠시 후 다시 시도해 주세요.',
+} as const satisfies Schemas['ErrorResponse']
+
+describe('추천 제외 해제의 오류 (#452)', () => {
+  it.each([
+    ['이미 푼 것이면 목록에서 뺀다', 404, NOT_FOUND, []],
+    ['실패하면 목록에 남긴다', 500, FAILED, ['목베개']],
+  ])('%s', async (_, status, body, left) => {
+    const w = await open(['삼각대'], ['목베개'])
+    server.use(http.delete(EXCLUSIONS + '/:id', () => HttpResponse.json(body, { status })))
+    await openExcluded(w, '목베개')
+    await w.get('[aria-label="목베개 추천 제외 해제"]').trigger('click')
+    await vi.waitFor(() => expect(w.text()).toContain(body.message))
+    expect(rows(w)).toEqual(left)
+  })
+
+  it('해제하는 동안에는 짐 추가를 잠가 결과를 놓치지 않는다', async () => {
+    const w = await open(['삼각대'], ['목베개'])
+    let finish!: () => void
+    const pending = new Promise<void>((resolve) => (finish = resolve))
+    server.use(
+      http.delete(EXCLUSIONS + '/:id', async () => {
+        await pending
+        return new HttpResponse(null, { status: 204 })
+      }),
+    )
+    await openExcluded(w, '목베개')
+    await w.get('[aria-label="목베개 추천 제외 해제"]').trigger('click')
+    expect(w.get('[aria-label="짐 추가"]').attributes('disabled')).toBeDefined()
+    finish()
+    await vi.waitFor(() => expect(w.text()).toContain('추천 제외를 해제했어요.'))
+    expect(w.get('[aria-label="짐 추가"]').attributes('disabled')).toBeUndefined()
   })
 })
