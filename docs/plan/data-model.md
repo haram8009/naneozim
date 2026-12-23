@@ -203,7 +203,7 @@ erDiagram
 | version | bigint | NOT NULL, 수정 충돌 검사 |
 | created_at, updated_at | timestamptz | NOT NULL |
 
-키는 저장할 때의 품목 사전으로 정한다. 품목이나 별칭을 더하는 마이그레이션은 그 이름의 `n:` 행을 새 품목으로 옮긴다(이미 `c:` 행이 있으면 그대로 둔다). 옮기지 않으면 같은 이름이 두 줄이 될 수 있다. `recommendation_exclusion`의 `n:` 행도 같이 옮긴다. 옮기지 않으면 뺀 짐을 다시 추천하고, 다시 저장해도 옛 제외가 남는다.
+키는 저장할 때의 품목 사전으로 정한다. 품목이나 별칭을 더하는 마이그레이션은 그 이름의 `n:` 행을 새 품목으로 옮긴다(이미 `c:` 행이 있으면 그대로 둔다). 옮기지 않으면 같은 이름이 두 줄이 될 수 있다. `recommendation_exclusion`의 `n:` 행도 같이 옮긴다. 옮기지 않으면 뺀 짐을 다시 추천하고, 다시 저장해도 옛 제외가 남는다. 별칭을 빼거나 다른 품목으로 옮길 때는 이미 저장한 `c:` 행을 바꾸지 않는다. 같은 이름을 다시 저장하면 옛 품목과 새 품목(품목이 없으면 이름 키)으로 두 줄이 될 수 있다. 추천 제외도 옛 품목에 남아, 새로 넣은 같은 이름의 짐은 다시 추천될 수 있다(V29의 수영모·랜턴).
 
 이름 키는 NFC로 맞추고 Java의 `[\s\p{Z}]`에 해당하는 문자만 지운 뒤 소문자로 바꾼다. SQL에서는 `favorite_key`가 같은 규칙을 적용한다. V26은 이름이 남아 있는 행의 키를 다시 만든다. 원본 짐이 삭제되거나 버전이 바뀐 노출 이력은 옛 키에서 공백을 정리하므로 이미 지워진 U+0085를 복원할 수 없다.
 
@@ -274,7 +274,7 @@ SQL로 직접 고친다. 처음 데이터는 Flyway로 넣는다.
 | `catalog_alias` | alias(UNIQUE, 정규화한 이름), catalog_item_id | 짐 이름을 품목과 맞출 때 쓴다. 정규화는 NFC, 공백을 모두 지움, 영문 소문자. 품목 이름도 별칭으로 넣는다 |
 | `carriage_rule` | id, catalog_item_id, route(NULL = 둘 다), location, verdict(`ALLOWED` / `FORBIDDEN` / `LIMITED`), max_quantity, volume_dependent, note, source_url, effective_date, scope, manual_check_required | 적용 범위는 일반 `GENERAL`·특정 항공사 `CARRIER_ONLY`·미상 `UNKNOWN`. 기본값은 미상과 수동 확인 필요. 용량에 따라 달라지는 규칙은 '확인 필요'로 판정한다 |
 | `carriage_rule_condition` | id, carriage_rule_id, input(`BATTERY_WH` / `CONTAINER_ML` / `BLADE_LENGTH_CM` / `TOOL_LENGTH_CM`), applies_to(`AEROSOL` / `DRIVER` / `OTHER`, NULL = 늘), max_value, review_over, total_key, max_total_ml, always_review, note, source_url, effective_date | 규칙 하나에 붙는 추가 조건의 기준(S25). `max_value`를 넘으면 그 위치에 실을 수 없고, `review_over`를 넘으면 확인 필요다. `always_review`면 출처끼리 달라 기준 안이어도 확인 필요다(손소독제). 경계값은 허용이다. `total_key`가 같은 내 짐의 용기 용량 × 수량을 합쳐 `max_total_ml`과 견준다. 기준이 있는데 값을 모르면 '확인 필요'다. 값은 [출처 검토](ai-carriage-sources.md) 8장 |
-| `carriage_review` | catalog_item_id + route (PK), status, reviewed_at, review_due_at, evidence, rule_version | 국내·국제별 미검토(`UNREVIEWED`), 검사 제외(`EXEMPT`), 규칙 적용(`RULED`). 검토를 마치면 검토일·재검토일·근거가 필요하다. 그 품목·노선의 규칙이나 조건 기준을 고치면 `rule_version`을 올린다. 지금 품목 104개의 결과는 [반입 규칙 출처 검토](ai-carriage-sources.md#7-반영한-결과-r07) 7장 |
+| `carriage_review` | catalog_item_id + route (PK), status, reviewed_at, review_due_at, evidence, rule_version | 국내·국제별 미검토(`UNREVIEWED`), 검사 제외(`EXEMPT`), 규칙 적용(`RULED`). 검토를 마치면 검토일·재검토일·근거가 필요하다. 그 품목·노선의 규칙이나 조건 기준을 고치면 `rule_version`을 올린다. 품목별 결과는 [반입 규칙 출처 검토](ai-carriage-sources.md#7-반영한-결과-r07) 7장 |
 | `packing_template` | id, route(NULL = 둘 다), lodging_type(NULL = 모두), category, catalog_item_id, base_quantity, per_night_quantity, sort_order | 12/18에는 노선으로만 고른다. 수량은 `base_quantity + per_night_quantity × 박 수`이고, 0이면 그 품목을 만들지 않는다(당일치기) |
 
 **반입 검사 판정**(계산): 해당 노선에서 검토 기한이 유효한 검사 제외 품목만 '검사 불필요'다. 미등록·미검토·적용 범위 불명·수동 확인 대상·기한 경과는 '확인 필요'다. 위치별 규칙은 노선 전용을 공통보다 우선하고, 개수 제한은 같은 품목(별칭 포함)의 수량을 실제 운반자별로 합쳐 본다. 항공편 없음인 멤버는 검사하지 않는다.
