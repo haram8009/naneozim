@@ -1,0 +1,551 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import { createPinia } from 'pinia'
+import { createMemoryHistory } from 'vue-router'
+import { http, HttpResponse } from 'msw'
+import App from '@/App.vue'
+import type { components } from '@/api/schema'
+import { mockCarriagePreview, mockItemAnalysis, mockMyItems } from '@/mocks/handlers'
+import { server } from '@/mocks/server'
+import { createAppRouter } from '@/router'
+import { setStepper } from '@/__tests__/stepper'
+
+type Schemas = components['schemas']
+type Row = Schemas['ItemAnalysis']
+
+let wrapper: VueWrapper | undefined
+afterEach(() => wrapper?.unmount())
+
+async function open(path = '/trips/tokyoTrip_42/my-items/new') {
+  const router = createAppRouter(createMemoryHistory())
+  const w = mount(App, { global: { plugins: [createPinia(), router] }, attachTo: document.body })
+  wrapper = w
+  await router.push(path)
+  await router.isReady()
+  await flushPromises()
+  return w
+}
+
+const field = (w: VueWrapper, label: string) =>
+  w.get<HTMLInputElement>(
+    `#${w
+      .findAll('label')
+      .find((l) => l.text() === label)!
+      .attributes('for')}`,
+  )
+const nameField = (w: VueWrapper) => field(w, '무엇을 챙기나요?')
+const weight = (w: VueWrapper) => field(w, '무게 (1개) g')
+const button = (w: VueWrapper, text: string) => w.findAll('button').find((b) => b.text() === text)
+const dialog = (w: VueWrapper) => w.find('[role="dialog"]')
+const disabled = (w: VueWrapper, text: string) => button(w, text)!.attributes('disabled')
+const shown = (w: VueWrapper, text: string) => vi.waitFor(() => expect(w.text()).toContain(text))
+
+async function press(w: VueWrapper, text: string) {
+  await button(w, text)!.trigger('click')
+  await flushPromises()
+}
+
+/** 이름을 적고 칸을 떠난다. */
+async function enterName(w: VueWrapper, name: string) {
+  await nameField(w).setValue(name)
+  await nameField(w).trigger('blur')
+}
+
+/** 분석을 붙잡아 두고 답을 정한다. 답하지 않으면 분석 중이다. */
+function hold() {
+  const names: string[] = []
+  const answers: ((patch?: Partial<Row>) => void)[] = []
+  server.use(
+    http.post('*/api/trips/:tripId/item-analyses', async ({ request }) => {
+      const { rows } = (await request.json()) as Schemas['ItemAnalysesRequest']
+      names.push(rows[0]!.name)
+      const patch = await new Promise<Partial<Row> | undefined>((r) => answers.push(r))
+      return HttpResponse.json({ rows: [{ ...mockItemAnalysis(rows[0]!.name), ...patch }] })
+    }),
+  )
+  return { names, answers }
+}
+
+/** 분석이 늘 같은 상태로 끝나게 한다. */
+function always(patch: Partial<Row>) {
+  const names: string[] = []
+  server.use(
+    http.post('*/api/trips/:tripId/item-analyses', async ({ request }) => {
+      const { rows } = (await request.json()) as Schemas['ItemAnalysesRequest']
+      names.push(rows[0]!.name)
+      return HttpResponse.json({ rows: [{ ...mockItemAnalysis(rows[0]!.name), ...patch }] })
+    }),
+  )
+  return names
+}
+const NOTHING = {
+  catalogItem: null,
+  candidates: [],
+  unitWeightG: null,
+  weightSource: 'UNKNOWN',
+} satisfies Partial<Row>
+
+function preferences(textEnabled: boolean | null) {
+  const choices: Schemas['UpdateAiPreferencesRequest'][] = []
+  const saved = () => ({
+    textEnabled,
+    photoAcknowledged: null,
+    noticeVersion: { text: 4, photo: 1 },
+  })
+  server.use(
+    http.get('*/api/me/ai-preferences', () => HttpResponse.json(saved())),
+    http.patch('*/api/me/ai-preferences', async ({ request }) => {
+      const body = (await request.json()) as Schemas['UpdateAiPreferencesRequest']
+      choices.push(body)
+      textEnabled = body.enabled
+      return HttpResponse.json(saved())
+    }),
+  )
+  return choices
+}
+
+function capturePost() {
+  const bodies: Schemas['CreateItemRequest'][] = []
+  server.use(
+    http.post('*/api/trips/:tripId/items', async ({ request }) => {
+      bodies.push((await request.json()) as Schemas['CreateItemRequest'])
+      return HttpResponse.json(mockMyItems().items[5]!.item, { status: 201 })
+    }),
+  )
+  return bodies
+}
+
+describe('짐 추가 · 이름 자동 분석', () => {
+  it('AC-3-01 이름 칸을 떠나면 분석하고, 그동안 추가는 기다리고 다른 칸은 고칠 수 있다', async () => {
+    const { names, answers } = hold()
+    const w = await open()
+    await enterName(w, '배터리')
+    expect(w.text()).toContain('반입 조건 확인 중…')
+    expect(weight(w).attributes('placeholder')).toBe('확인 중…')
+    expect(disabled(w, '추가')).toBeDefined()
+    await setStepper(w, 2)
+    await vi.waitFor(() => expect(answers).toHaveLength(1))
+    answers[0]!()
+    await vi.waitFor(() => expect(weight(w).element.value).toBe('180'))
+    expect(w.text()).toContain('예상')
+    expect(w.text()).toContain('합계 360 g')
+    expect(disabled(w, '추가')).toBeUndefined()
+    expect(names).toEqual(['배터리'])
+  })
+
+  it('Enter로 마쳐도 분석하고 이어서 칸을 떠나도 한 번만 보낸다. 한글을 조합하는 Enter는 세지 않는다', async () => {
+    const { names, answers } = hold()
+    const w = await open()
+    await nameField(w).setValue('배터리')
+    await nameField(w).trigger('keydown', { key: 'Enter', isComposing: true })
+    expect(w.text()).not.toContain('반입 조건 확인 중…')
+    await nameField(w).trigger('keydown', { key: 'Enter' })
+    await nameField(w).trigger('blur')
+    await vi.waitFor(() => expect(answers).toHaveLength(1))
+    expect(names).toEqual(['배터리'])
+  })
+
+  it('EX-3-01 이름이 비었으면 분석하지 않고 추가할 수 없다', async () => {
+    const { names } = hold()
+    const w = await open()
+    await enterName(w, '   ')
+    expect(names).toEqual([])
+    expect(disabled(w, '추가')).toBeDefined()
+  })
+
+  it('AC-3-07 분석 중에 넣은 무게는 결과로 덮지 않는다', async () => {
+    const { answers } = hold()
+    const w = await open()
+    await enterName(w, '배터리')
+    await vi.waitFor(() => expect(answers).toHaveLength(1))
+    await weight(w).setValue('300')
+    answers[0]!()
+    await vi.waitFor(() => expect(w.text()).not.toContain('반입 조건 확인 중…'))
+    await flushPromises()
+    expect(weight(w).element.value).toBe('300')
+  })
+
+  it('AC-3-05 분석을 취소하고 바로 추가하면 늦은 결과를 쓰지 않는다', async () => {
+    const { answers } = hold()
+    const bodies = capturePost()
+    const w = await open()
+    await enterName(w, '배터리')
+    await vi.waitFor(() => expect(answers).toHaveLength(1))
+    await press(w, '분석 취소')
+    expect(disabled(w, '추가')).toBeUndefined()
+    answers[0]!()
+    await new Promise((r) => setTimeout(r, 30))
+    expect(weight(w).element.value).toBe('')
+    await press(w, '추가')
+    expect(bodies).toEqual([{ category: 'PERSONAL', name: '배터리', quantity: 1 }])
+  })
+
+  it('AC-3-14 이름을 고치면 앞 이름의 늦은 결과를 쓰지 않는다', async () => {
+    const { answers } = hold()
+    const w = await open()
+    await enterName(w, '배터리')
+    await vi.waitFor(() => expect(answers).toHaveLength(1))
+    await enterName(w, '드론')
+    await vi.waitFor(() => expect(answers).toHaveLength(2))
+    answers[1]!()
+    await shown(w, '비슷한 품목을 찾지 못했어요.')
+    answers[0]!()
+    await new Promise((r) => setTimeout(r, 30))
+    expect(weight(w).element.value).toBe('')
+    expect(w.text()).toContain('무게 미입력 1건')
+  })
+
+  it('사전에 있고 남은 조건이 없으면 확인 완료로 보인다', async () => {
+    always({})
+    const w = await open()
+    await enterName(w, '카메라')
+    await shown(w, '반입 조건 확인 완료')
+    expect(w.text()).not.toContain('확인 필요')
+  })
+
+  it('사전에 있어도 조건부 허용이 남으면 확인 완료로 보이지 않는다', async () => {
+    const names = always({})
+    const w = await open()
+    await enterName(w, '보조배터리')
+    await vi.waitFor(() => expect(names).toHaveLength(1))
+    await vi.waitFor(() => expect(weight(w).element.value).toBe('200'))
+    await vi.waitFor(() => expect(w.text()).not.toContain('반입 조건 확인 중…'))
+    await flushPromises()
+    expect(w.text()).not.toContain('반입 조건 확인 완료')
+    expect(w.text()).not.toContain('확인 필요')
+  })
+
+  it('AI 무게를 그대로 추가하면 예상 무게로, 고치면 직접 넣은 무게로 보낸다', async () => {
+    always({})
+    const bodies = capturePost()
+    const w = await open()
+    await enterName(w, '배터리')
+    await vi.waitFor(() => expect(weight(w).element.value).toBe('180'))
+    await press(w, '추가')
+    expect(bodies[0]).toMatchObject({ name: '배터리', weightG: 180, weightEstimated: true })
+    w.unmount()
+    const again = await open()
+    await enterName(again, '배터리')
+    await vi.waitFor(() => expect(weight(again).element.value).toBe('180'))
+    await weight(again).setValue('215')
+    await press(again, '추가')
+    expect(bodies[1]).toMatchObject({ weightG: 215 })
+    expect(bodies[1]).not.toHaveProperty('weightEstimated')
+  })
+
+  it('NT105 받은 후보는 다시 찾지 않고 열고, 고르면 그 품목으로 저장한다', async () => {
+    const names = always({})
+    const bodies = capturePost()
+    const w = await open()
+    await enterName(w, '배터리')
+    await vi.waitFor(() => expect(button(w, '비슷한 품목 찾기')).toBeDefined())
+    expect(dialog(w).exists()).toBe(false)
+    await press(w, '비슷한 품목 찾기')
+    expect(dialog(w).get('h2').text()).toBe('어떤 배터리인가요?')
+    expect(names).toHaveLength(1)
+    await press(w, '이 품목으로 확인')
+    await shown(w, '보조배터리로 확인했어요')
+    await vi.waitFor(() => expect(weight(w).element.value).toBe('200'))
+    await press(w, '추가')
+    expect(bodies[0]).toMatchObject({ name: '배터리', catalogItemId: 2301 })
+    expect(bodies[0]).not.toHaveProperty('weightG')
+  })
+
+  it('NT105 이름에 숫자가 있으면 원문을 그대로 보내고 이름 바꾸기를 묻지 않는다', async () => {
+    const names = always({})
+    const w = await open()
+    await enterName(w, '샤오미 배터리 20000mAh')
+    await vi.waitFor(() => expect(button(w, '비슷한 품목 찾기')).toBeDefined())
+    expect(names).toEqual(['샤오미 배터리 20000mAh'])
+    // 이름의 20000이 무게가 되지 않는다.
+    expect(weight(w).element.value).toBe('180')
+    await press(w, '비슷한 품목 찾기')
+    expect(dialog(w).get('h2').text()).toBe('어떤 물건인가요?')
+    expect(dialog(w).find('input[type="checkbox"]').exists()).toBe(false)
+    await press(w, '이 품목으로 확인')
+    await shown(w, '보조배터리로 확인했어요')
+    expect(nameField(w).element.value).toBe('샤오미 배터리 20000mAh')
+  })
+
+  it('EX-3-03 실패하면 칸에 표시하고 다시 시도하거나 미확인으로 저장할 수 있다', async () => {
+    const names = always({ ...NOTHING, status: 'FAILED' })
+    const bodies = capturePost()
+    const w = await open()
+    await enterName(w, '배터리')
+    await shown(w, '분석하지 못했어요')
+    expect(nameField(w).attributes('aria-invalid')).toBe('true')
+    await weight(w).setValue('300')
+    await press(w, '다시 시도')
+    await vi.waitFor(() => expect(names).toHaveLength(2))
+    await shown(w, '분석하지 못했어요')
+    await press(w, '미확인으로 저장')
+    expect(bodies).toEqual([{ category: 'PERSONAL', name: '배터리', quantity: 1, weightG: 300 }])
+  })
+
+  it('다시 시도해서 되면 결과를 채운다', async () => {
+    always({ ...NOTHING, status: 'FAILED' })
+    const w = await open()
+    await enterName(w, '배터리')
+    await shown(w, '분석하지 못했어요')
+    always({})
+    await press(w, '다시 시도')
+    await vi.waitFor(() => expect(weight(w).element.value).toBe('180'))
+    expect(nameField(w).attributes('aria-invalid')).toBeUndefined()
+  })
+
+  it('하루 횟수를 다 썼으면 시트로 알리고 [직접 입력하기]는 무게 칸으로 간다. 다음 이름에서는 다시 띄우지 않는다', async () => {
+    const names = always({ ...NOTHING, status: 'LIMITED' })
+    const w = await open()
+    await enterName(w, '배터리')
+    await vi.waitFor(() => expect(dialog(w).exists()).toBe(true))
+    expect(dialog(w).text()).toContain('오늘 분석 30회를 모두 사용했어요')
+    expect(dialog(w).text()).toContain('한국 시간 자정부터 다시 쓸 수 있어요.')
+    expect(w.get('main').attributes('inert')).toBeDefined()
+    await press(w, '직접 입력하기')
+    expect(dialog(w).exists()).toBe(false)
+    expect(document.activeElement).toBe(weight(w).element)
+    expect(disabled(w, '미확인으로 저장')).toBeUndefined()
+    await enterName(w, '드론')
+    await vi.waitFor(() => expect(names).toHaveLength(2))
+    await shown(w, '분석하지 못했어요')
+    expect(dialog(w).exists()).toBe(false)
+    await press(w, '다시 시도')
+    await vi.waitFor(() => expect(dialog(w).exists()).toBe(true))
+  })
+
+  it('꺼져 있으면 찾기 없이 확인 필요만 두고 저장할 수 있다', async () => {
+    const names = always({ ...NOTHING, status: 'OFF' })
+    const w = await open()
+    await enterName(w, '배터리')
+    await vi.waitFor(() => expect(names).toHaveLength(1))
+    await shown(w, '이름만으로는 반입 규칙을 확인할 수 없어요.')
+    expect(button(w, '비슷한 품목 찾기')).toBeUndefined()
+    expect(disabled(w, '추가')).toBeUndefined()
+  })
+
+  it('EX-3-05 무게를 추정하지 못하면 무게 미입력을 알리고 직접 넣으면 사라진다', async () => {
+    always({ ...NOTHING, status: 'NONE' })
+    const w = await open()
+    await enterName(w, '드론')
+    await shown(w, '무게 미입력 1건')
+    await shown(w, '비슷한 품목을 찾지 못했어요.')
+    await weight(w).setValue('900')
+    expect(w.text()).not.toContain('무게 미입력 1건')
+    await press(w, '그대로 두기')
+    expect(w.text()).toContain('이름만으로는 반입 규칙을 확인할 수 없어요.')
+  })
+
+  it('AC-3-09 넣을 수 없는 위치를 나눠 보인다', async () => {
+    const w = await open()
+    await enterName(w, '보조배터리')
+    await vi.waitFor(() =>
+      expect(w.findAll('label').map((l) => l.text())).toContain('위탁 (넣을 수 없음)'),
+    )
+    expect(w.findAll('label').map((l) => l.text())).toContain('기내')
+  })
+
+  it('항공편이 없는 방도 무게를 채우고 반입 문구는 보이지 않는다', async () => {
+    server.use(
+      http.get('*/api/trips/:tripId/me/carriage-preview', ({ request }) =>
+        HttpResponse.json({
+          ...mockCarriagePreview(new URL(request.url).searchParams.get('name')!),
+          carriage: null,
+        }),
+      ),
+    )
+    always({ availability: null })
+    const w = await open()
+    await enterName(w, '배터리')
+    await vi.waitFor(() => expect(weight(w).element.value).toBe('180'))
+    expect(w.text()).not.toContain('확인 필요')
+    expect(w.text()).not.toContain('반입 조건 확인 완료')
+  })
+})
+
+describe('짐 추가 · 자동 분석의 전송 안내', () => {
+  const NEEDS = { ...NOTHING, status: 'CONSENT_REQUIRED' } satisfies Partial<Row>
+  const TITLE = '물품명을 자동으로 분석할까요?'
+  const noticeShown = (w: VueWrapper) =>
+    vi.waitFor(() => expect(dialog(w).find('h2').text()).toBe(TITLE))
+
+  it('고르지 않은 계정이면 사전에 없을 때 안내하고, 허용하면 저장한 뒤 다시 분석한다', async () => {
+    const choices = preferences(null)
+    const names = always(NEEDS)
+    const w = await open()
+    await enterName(w, '배터리')
+    await noticeShown(w)
+    expect(
+      dialog(w)
+        .findAll('dl > div')
+        .map((r) => r.text()),
+    ).toEqual(['보내는 정보입력한 물품명', '받는 곳OpenAI'])
+    expect(names).toHaveLength(1)
+    always({})
+    await press(w, '허용하기')
+    await vi.waitFor(() => expect(weight(w).element.value).toBe('180'))
+    expect(choices).toEqual([{ channel: 'TEXT', enabled: true, noticeVersion: 4 }])
+    expect(dialog(w).exists()).toBe(false)
+  })
+
+  it('허용하지 않으면 거절을 저장하고 자동 분석 꺼짐을 보이며 직접 등록할 수 있다', async () => {
+    const choices = preferences(null)
+    always(NEEDS)
+    const bodies = capturePost()
+    const w = await open()
+    await enterName(w, '배터리')
+    await noticeShown(w)
+    await press(w, '허용 안 함')
+    await shown(w, '자동 분석 꺼짐')
+    expect(choices).toEqual([{ channel: 'TEXT', enabled: false, noticeVersion: 4 }])
+    await weight(w).setValue('300')
+    await press(w, '직접 등록하기')
+    expect(bodies[0]).toMatchObject({ name: '배터리', weightG: 300 })
+  })
+
+  it('이미 거절한 계정에는 저절로 안내하지 않고, 찾기를 직접 누르면 다시 안내한다', async () => {
+    const choices = preferences(false)
+    always(NEEDS)
+    const w = await open()
+    await enterName(w, '배터리')
+    await shown(w, '자동 분석 꺼짐')
+    await vi.waitFor(() => expect(button(w, '비슷한 품목 찾기')).toBeDefined())
+    expect(dialog(w).exists()).toBe(false)
+    await press(w, '비슷한 품목 찾기')
+    await noticeShown(w)
+    await press(w, '허용 안 함')
+    expect(dialog(w).exists()).toBe(false)
+    expect(choices).toEqual([])
+  })
+
+  it('고르지 않고 닫으면 저장하지 않고, 다음 이름에서 저절로 다시 묻지 않는다', async () => {
+    const choices = preferences(null)
+    const names = always(NEEDS)
+    const w = await open()
+    await enterName(w, '배터리')
+    await noticeShown(w)
+    await dialog(w).trigger('keydown', { key: 'Escape' })
+    expect(dialog(w).exists()).toBe(false)
+    await enterName(w, '드론')
+    await vi.waitFor(() => expect(names).toHaveLength(2))
+    await new Promise((r) => setTimeout(r, 30))
+    expect(dialog(w).exists()).toBe(false)
+    expect(choices).toEqual([])
+    expect(disabled(w, '추가')).toBeUndefined()
+  })
+
+  it('허용을 저장하지 못하면 안내를 남기고 다시 분석하지 않는다', async () => {
+    preferences(null)
+    const names = always(NEEDS)
+    server.use(http.patch('*/api/me/ai-preferences', () => HttpResponse.error()))
+    const w = await open()
+    await enterName(w, '배터리')
+    await noticeShown(w)
+    await press(w, '허용하기')
+    await shown(w, '잠시 후 다시 시도해 주세요.')
+    expect(dialog(w).find('h2').text()).toBe(TITLE)
+    expect(names).toHaveLength(1)
+  })
+
+  it('선택을 불러오지 못해도 안내 없이 직접 등록할 수 있다', async () => {
+    const names = always(NEEDS)
+    server.use(http.get('*/api/me/ai-preferences', () => HttpResponse.error()))
+    const w = await open()
+    await enterName(w, '배터리')
+    await vi.waitFor(() => expect(names).toHaveLength(1))
+    await shown(w, '이름만으로는 반입 규칙을 확인할 수 없어요.')
+    expect(dialog(w).exists()).toBe(false)
+    expect(disabled(w, '추가')).toBeUndefined()
+  })
+
+  it('선택을 불러오는 사이 이름을 고치면 안내하지 않는다', async () => {
+    let answer: (() => void) | undefined
+    server.use(
+      http.get('*/api/me/ai-preferences', async () => {
+        await new Promise<void>((r) => (answer = r))
+        return HttpResponse.json({
+          textEnabled: null,
+          photoAcknowledged: null,
+          noticeVersion: { text: 4, photo: 1 },
+        })
+      }),
+    )
+    always(NEEDS)
+    const w = await open()
+    await enterName(w, '배터리')
+    await vi.waitFor(() => expect(answer).toBeDefined())
+    await nameField(w).setValue('배터리팩')
+    answer!()
+    await new Promise((r) => setTimeout(r, 30))
+    expect(dialog(w).exists()).toBe(false)
+  })
+
+  it('선택을 불러오는 사이 이름을 고쳐 다시 분석해도 고친 이름에 안내한다', async () => {
+    let answer: (() => void) | undefined
+    server.use(
+      http.get('*/api/me/ai-preferences', async () => {
+        await new Promise<void>((r) => (answer = r))
+        return HttpResponse.json({
+          textEnabled: null,
+          photoAcknowledged: null,
+          noticeVersion: { text: 4, photo: 1 },
+        })
+      }),
+    )
+    const names = always(NEEDS)
+    const w = await open()
+    await enterName(w, '배터리')
+    await vi.waitFor(() => expect(answer).toBeDefined())
+    await enterName(w, '배터리팩')
+    await vi.waitFor(() => expect(names).toHaveLength(2))
+    await new Promise((r) => setTimeout(r, 30))
+    answer!()
+    await noticeShown(w)
+  })
+})
+
+describe('짐 수정 · 이름 자동 분석', () => {
+  const PATH = '/trips/tokyoTrip_42/my-items/201'
+
+  it('저장된 이름 그대로 칸을 떠나면 분석하지 않고, 고치면 그 짐을 빼고 분석한다', async () => {
+    const sent: Schemas['ItemAnalysisRow'][] = []
+    server.use(
+      http.post('*/api/trips/:tripId/item-analyses', async ({ request }) => {
+        const { rows } = (await request.json()) as Schemas['ItemAnalysesRequest']
+        sent.push(rows[0]!)
+        return HttpResponse.json({ rows: [mockItemAnalysis(rows[0]!.name)] })
+      }),
+    )
+    const w = await open(PATH)
+    await nameField(w).trigger('blur')
+    await flushPromises()
+    expect(sent).toEqual([])
+    await enterName(w, '배터리')
+    await vi.waitFor(() => expect(weight(w).element.value).toBe('180'))
+    expect(sent).toMatchObject([{ name: '배터리', excludeItemId: 201 }])
+  })
+
+  it('고친 이름의 AI 무게를 예상 무게로 저장한다', async () => {
+    always({})
+    const bodies: Schemas['UpdateItemRequest'][] = []
+    server.use(
+      http.patch('*/api/trips/:tripId/items/:itemId', async ({ request }) => {
+        bodies.push((await request.json()) as Schemas['UpdateItemRequest'])
+        return HttpResponse.json(mockMyItems().items[5]!.item)
+      }),
+    )
+    const w = await open(PATH)
+    await enterName(w, '배터리')
+    await vi.waitFor(() => expect(weight(w).element.value).toBe('180'))
+    await press(w, '저장')
+    expect(bodies).toEqual([{ version: 0, name: '배터리', weightG: 180, weightEstimated: true }])
+  })
+
+  it('실패하면 미확인으로 저장한다', async () => {
+    always({ ...NOTHING, status: 'FAILED' })
+    const w = await open(PATH)
+    await enterName(w, '배터리')
+    await shown(w, '분석하지 못했어요')
+    expect(disabled(w, '미확인으로 저장')).toBeUndefined()
+    expect(button(w, '저장')).toBeUndefined()
+  })
+})

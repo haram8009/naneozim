@@ -1,0 +1,241 @@
+<script setup lang="ts">
+import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
+import type { components } from '@/api/schema'
+import refresh from '@/assets/icons/refresh.svg'
+import AppIcon from '@/components/atoms/app-icon/AppIcon.vue'
+import AnalysisLimitSheet from '@/components/organisms/analysis-limit-sheet/AnalysisLimitSheet.vue'
+import AnalysisNoticeSheet from '@/components/organisms/analysis-notice-sheet/AnalysisNoticeSheet.vue'
+import CatalogCandidateSheet from '@/components/organisms/catalog-candidate-sheet/CatalogCandidateSheet.vue'
+import NameCheckNotice from '@/components/organisms/name-check-notice/NameCheckNotice.vue'
+import { useAiPreferences } from '@/composables/useAiPreferences'
+import type { AnalysisPhase, ItemAnalysis } from '@/composables/useItemAnalysis'
+
+type CatalogCandidate = components['schemas']['CatalogCandidate']
+
+/**
+ * 짐 추가·수정의 이름 칸 아래 자동 분석 표시(S24, Figma F03 물품 등록 1453:8161 · 8340 · 9102 · 8293, 1471:58517).
+ * 요청은 화면의 useItemAnalysis가 하고, 여기서는 상태 한 줄과 이름 확인(1314:7637), 시트 셋을 보인다.
+ * - 후보는 저절로 열지 않는다. [비슷한 품목 찾기]를 누르면 받아 둔 후보를 바로 열고, 없으면 다시 분석(`run`)해 온 후보를 연다.
+ * - 전송을 고르지 않은 계정이 사전에 없는 이름을 적으면 안내를 연다. 고르지 않고 닫으면 이 화면에서는 저절로 다시 열지 않는다.
+ *   거절한 계정에는 '자동 분석 꺼짐'만 보이고, 찾기를 직접 누를 때만 다시 안내한다(log 12/23 '짐 이름 전송 안내').
+ * - 한도 시트는 처음 한 번과 [다시 시도]를 누른 때만 연다.
+ * 시트는 `sheetTo`(화면이 `main` 밖에 둔 자리)에 그리고, 열린 동안 `open`을 켜 화면이 머리글과 `main`을 막게 한다.
+ */
+const props = withDefaults(
+  defineProps<{
+    name: string
+    phase: AnalysisPhase
+    result: ItemAnalysis | null
+    /** 이름 확인 표시(useItemFormCarriage). 사전에 있거나 항공편이 없으면 null */
+    nameCheck: 'unmatched' | 'chosen' | null
+    chosen?: CatalogCandidate | null
+    /** 서버가 분석을 꺼 두었으면 찾기를 숨긴다 */
+    off?: boolean
+    weightMissing?: boolean
+    /** 세 위치의 판정에 더 확인할 것이 없는지 */
+    verified?: boolean
+    sheetTo?: string
+  }>(),
+  { chosen: null, sheetTo: 'body' },
+)
+const emit = defineEmits<{
+  run: []
+  cancel: []
+  choose: [candidate: CatalogCandidate | null, rename: boolean]
+  direct: []
+}>()
+const open = defineModel<boolean>('open', { default: false })
+/** 전송을 거절해 분석하지 않았는지. 화면이 저장 버튼을 '직접 등록하기'로 바꾼다. */
+const declined = defineModel<boolean>('declined', { default: false })
+
+const { preferences, saving, load, choose } = useAiPreferences()
+const sheet = ref<'candidates' | 'notice' | 'limit' | null>(null)
+/** [그대로 두기]를 눌렀는지와 후보 가운데 '잘 모르겠어요'를 골랐는지. 이름을 고치면 잊는다. */
+const kept = ref(false)
+const unsure = ref(false)
+/** 사용자가 눌러서 시작한 분석인지. 끝나면 후보·안내·한도 시트를 바로 연다. */
+let asked = false
+let noticeClosed = false
+let limitSeen = false
+/** 시트를 닫으며 포커스를 다른 곳으로 보낸다. 이때는 이 표시로 돌려주지 않는다. */
+let focusElsewhere = false
+
+const root = useTemplateRef<HTMLElement>('root')
+/** 누른 버튼이 사라졌으면 지금 보이는 첫 버튼으로, 버튼이 없으면 이 표시로 포커스를 옮긴다. */
+function focusStatus() {
+  void nextTick(() => (root.value?.querySelector('button') ?? root.value)?.focus())
+}
+
+watch(
+  () => props.name.trim(),
+  () => {
+    kept.value = false
+    unsure.value = false
+    sheet.value = null
+    asked = false
+  },
+)
+watch(
+  () => props.phase,
+  (phase) => {
+    declined.value = false
+    const active = document.activeElement
+    if (active && active !== root.value && root.value?.contains(active)) {
+      void nextTick(() => {
+        if (!sheet.value && !root.value?.contains(document.activeElement)) focusStatus()
+      })
+    }
+    if (phase === 'ANALYZING') return
+    const byUser = asked
+    asked = false
+    if (phase === 'READY' && byUser && props.result?.candidates.length) sheet.value = 'candidates'
+    else if (phase === 'CONSENT_REQUIRED') void askConsent(byUser)
+    else if (phase === 'LIMITED' && (byUser || !limitSeen)) {
+      limitSeen = true
+      sheet.value = 'limit'
+    }
+  },
+)
+
+let noticeByUser = false
+/**
+ * 전송을 골랐는지 확인해 안내를 연다. 받은 때에 분석이 필요한 이름이 아니면 그만둔다.
+ * 불러오는 중에 이름을 고쳐 다시 불렀으면 먼저 온 응답을 지금 이름에 쓴다(`load`는 한 번에 하나만 보낸다).
+ */
+async function askConsent(byUser: boolean) {
+  noticeByUser = byUser
+  if (!(await load()) || props.phase !== 'CONSENT_REQUIRED') return
+  const enabled = preferences.value?.textEnabled
+  declined.value = enabled === false
+  if (noticeByUser || (enabled === null && !noticeClosed)) sheet.value = 'notice'
+}
+
+function run() {
+  asked = true
+  emit('run')
+}
+function search() {
+  kept.value = false
+  unsure.value = false
+  if (props.result?.candidates.length) sheet.value = 'candidates'
+  else if (props.phase === 'CONSENT_REQUIRED') void askConsent(true)
+  else run()
+}
+
+async function allow() {
+  if (!(await choose('TEXT', true)) || sheet.value !== 'notice') return
+  sheet.value = null
+  emit('run')
+}
+async function decline() {
+  if (preferences.value?.textEnabled !== false && !(await choose('TEXT', false))) return
+  declined.value = props.phase === 'CONSENT_REQUIRED'
+  sheet.value = null
+}
+function closeNotice() {
+  noticeClosed = true
+  sheet.value = null
+}
+function direct() {
+  focusElsewhere = true
+  sheet.value = null
+  // 막아 둔 본문이 풀린 뒤에 무게 칸으로 보낸다.
+  void nextTick(() => emit('direct'))
+}
+
+function confirm({ candidate, rename }: { candidate: CatalogCandidate | null; rename: boolean }) {
+  focusElsewhere = !!candidate && rename
+  sheet.value = null
+  unsure.value = !candidate
+  // 이름을 바꾸면 이 표시가 사라지므로 포커스를 이름 칸으로 돌려준다. 이름 칸은 이 표시를 감싼 칸에 있다.
+  const input = root.value?.parentElement?.parentElement?.querySelector('input')
+  emit('choose', candidate, rename)
+  if (candidate && rename) void nextTick(() => input?.focus())
+}
+
+// 시트가 닫히는 그 차례에 inert도 풀려야 포커스를 뒤 화면으로 돌려줄 수 있다.
+watch(sheet, (now) => (open.value = now !== null), { flush: 'sync' })
+watch(sheet, (now, before) => {
+  if (before && !now && !focusElsewhere) focusStatus()
+  focusElsewhere = false
+})
+onBeforeUnmount(() => (open.value = false))
+
+const failed = computed(() => props.phase === 'FAILED' || props.phase === 'LIMITED')
+const line = computed(() => {
+  if (props.phase === 'ANALYZING') return { text: '반입 조건 확인 중…', class: 'text-brand' }
+  if (failed.value) return { text: '분석하지 못했어요', class: 'text-danger' }
+  if (declined.value) return { text: '자동 분석 꺼짐', class: 'text-muted' }
+  if (props.phase === 'MATCHED' && props.verified)
+    return { text: '반입 조건 확인 완료', class: 'text-ok' }
+  if ((props.phase === 'READY' || props.phase === 'NONE') && props.weightMissing)
+    return { text: '무게 미입력 1건', class: 'text-brand' }
+  return null
+})
+const check = computed(() => {
+  if (!props.nameCheck || props.phase === 'ANALYZING' || failed.value) return null
+  if (props.nameCheck === 'chosen') return 'chosen'
+  const none =
+    props.phase === 'NONE' || (props.phase === 'READY' && !props.result?.candidates.length)
+  return unsure.value || (none && !kept.value) ? 'notFound' : 'unmatched'
+})
+function keep() {
+  kept.value = true
+  unsure.value = false
+  focusStatus()
+}
+</script>
+
+<template>
+  <div ref="root" tabindex="-1" class="flex flex-col gap-2">
+    <div v-if="line" class="flex items-center justify-between gap-3">
+      <p class="text-12" :class="line.class">{{ line.text }}</p>
+      <!-- 글자 버튼은 줄 높이를 그대로 두고 누르는 영역만 위아래로 44px까지 넓힌다. -->
+      <button
+        v-if="phase === 'ANALYZING'"
+        type="button"
+        class="-my-3 py-3 text-14 font-bold text-brand"
+        @click="emit('cancel')"
+      >
+        분석 취소
+      </button>
+      <button
+        v-else-if="failed"
+        type="button"
+        class="-my-3 flex items-center gap-1 py-3 text-14 font-bold text-brand"
+        @click="run"
+      >
+        <AppIcon :src="refresh" class="size-4" />
+        다시 시도
+      </button>
+    </div>
+    <NameCheckNotice
+      v-if="check"
+      :state="check"
+      :chosen-name="chosen?.name"
+      :searchable="!off"
+      @search="search"
+      @keep="keep"
+      @change="search"
+    />
+  </div>
+  <Teleport :to="sheetTo" defer>
+    <AnalysisNoticeSheet
+      v-if="sheet === 'notice'"
+      :busy="saving"
+      @allow="allow"
+      @decline="decline"
+      @close="closeNotice"
+    />
+    <AnalysisLimitSheet v-if="sheet === 'limit'" @direct="direct" @close="sheet = null" />
+    <CatalogCandidateSheet
+      v-if="sheet === 'candidates' && result"
+      :name="name"
+      :candidates="result.candidates"
+      :keeps-detail="result.keepsDetail"
+      :chosen-id="chosen?.catalogItemId"
+      @confirm="confirm"
+      @close="sheet = null"
+    />
+  </Teleport>
+</template>

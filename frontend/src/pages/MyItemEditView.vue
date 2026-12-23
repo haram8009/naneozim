@@ -7,17 +7,18 @@ import type { components } from '@/api/schema'
 import CarriageNotice from '@/components/organisms/carriage-notice/CarriageNotice.vue'
 import ConfirmSheet from '@/components/molecules/confirm-sheet/ConfirmSheet.vue'
 import ItemForm, { type ItemFormValue } from '@/components/organisms/item-form/ItemForm.vue'
-import ItemNameCheck from '@/components/organisms/item-name-check/ItemNameCheck.vue'
+import ItemAnalysisStatus from '@/components/organisms/item-analysis-status/ItemAnalysisStatus.vue'
 import PageHeader from '@/components/molecules/page-header/PageHeader.vue'
 import { Button } from '@/components/atoms/button'
 import VisibilitySwitch from '@/components/organisms/visibility-switch/VisibilitySwitch.vue'
 import { useItemFormCarriage } from '@/composables/useCarriagePreview'
+import { useItemAnalysis } from '@/composables/useItemAnalysis'
 import { useItemEditTarget } from '@/composables/useItemEditTarget'
 import { useMyItems } from '@/composables/useMyItems'
 import { useTripErrorHandler } from '@/composables/useTripErrorHandler'
 import { useToastStore } from '@/stores/useToastStore'
 import { emptyItemForm, isValidItemForm } from '@/utils/itemForm'
-import { gramsFromInput, gInput } from '@/utils/format'
+import { gInput } from '@/utils/format'
 import { withObjectParticle } from '@/utils/josa'
 
 type Item = components['schemas']['ItemResponse']
@@ -27,6 +28,7 @@ type UpdateItemRequest = components['schemas']['UpdateItemRequest']
  * 내 짐 수정 · 개인/필수(Figma 1386:7143 · 1386:7218)와 삭제 확인(1122:8561 · 1122:9019).
  * 짐 하나를 주는 API가 없어 내 짐 응답에서 찾는다. 공용 짐은 공용 짐 수정에서 고친다.
  * 미리보기로 예상 무게와 고른 위치의 반입 안내를 보인다. 개수 제한 합계에서는 이 짐을 뺀다(S19·S10).
+ * 이름을 고치면 짐 추가와 같은 규칙으로 자동 분석한다(S24). 저장된 이름 그대로면 저절로 분석하지 않는다.
  * 개인 짐만 '동행자에게 공개'를 고친다(S17).
  */
 const router = useRouter()
@@ -47,7 +49,24 @@ const checkingName = ref(false)
 const sheetOpen = computed(() => confirmingDelete.value || checkingName.value)
 const deleteButton = useTemplateRef('delete-button')
 const {
-  estimatedG,
+  phase,
+  result: analysis,
+  off,
+  run,
+  finishName,
+  cancel,
+} = useItemAnalysis(
+  tripId,
+  () => ({
+    name: form.value.name,
+    quantity: form.value.quantity,
+    excludeItemId: item.value?.id,
+  }),
+  { savedName: () => item.value?.name },
+)
+const {
+  loadWeight,
+  weightBody,
   estimated,
   notice,
   chosen,
@@ -55,11 +74,23 @@ const {
   choose,
   restore,
   catalogItemId,
-  catalogOff,
+  verified,
+  blockedLocations,
 } = useItemFormCarriage(tripId, form, {
   excludeItemId: () => item.value?.id,
   fillEmpty: () => item.value?.weightEstimated === true,
+  aiWeightG: () => analysis.value?.unitWeightG ?? null,
 })
+const itemForm = useTemplateRef('item-form')
+/** 저장하면 무게가 비는지. 직접 넣은 무게가 있던 짐은 칸을 비워도 서버가 그 무게를 둔다. */
+const weightMissing = computed(
+  () =>
+    form.value.weightText.trim() === '' &&
+    (item.value?.weightG == null || item.value.weightEstimated),
+)
+const analyzing = computed(() => phase.value === 'ANALYZING')
+const failed = computed(() => phase.value === 'FAILED' || phase.value === 'LIMITED')
+const declined = ref(false)
 
 // 시트가 닫히면 포커스를 짐 삭제 버튼으로 돌려준다.
 watch(confirmingDelete, (open) => {
@@ -70,7 +101,7 @@ function fill(next: Item) {
   item.value = next
   // 충돌로 최신 값을 다시 채우면 고른 품목도 잊는다. 이름이 같으면 이름 칸 감시가 잊지 않는다(log 12/22 N05).
   choose(null, false)
-  estimatedG.value = next.weightEstimated ? next.weightG : null
+  loadWeight(next)
   form.value = {
     name: next.name,
     quantity: next.quantity,
@@ -106,12 +137,11 @@ watch(myItems, (response) => {
 const changes = computed<Omit<UpdateItemRequest, 'version'>>(() => {
   const before = item.value
   if (!before) return {}
-  const { name, quantity, weightText, location } = form.value
-  const weightG = gramsFromInput(weightText)
+  const { name, quantity, location } = form.value
   return {
     ...(name.trim() !== before.name && { name: name.trim() }),
     ...(quantity !== before.quantity && { quantity }),
-    ...(weightG !== null && weightG !== before.weightG && !estimated.value && { weightG }),
+    ...(weightBody.value.weightG !== before.weightG && weightBody.value),
     ...(location !== before.location && location !== null && { location }),
     ...(before.category === 'PERSONAL' &&
       visible.value !== (before.visible ?? false) && { visible: visible.value }),
@@ -136,7 +166,7 @@ function handleItemError(error: unknown) {
 }
 
 async function save() {
-  if (!isCurrent() || !item.value || !valid.value || saving.value) return
+  if (!isCurrent() || !item.value || !valid.value || analyzing.value || saving.value) return
   if (Object.keys(changes.value).length === 0) return backToList()
   saving.value = true
   try {
@@ -192,9 +222,14 @@ const deleteBody = computed(() =>
   />
   <main v-if="item" class="flex flex-col gap-6 px-5 pt-4 pb-safe-6" :inert="sheetOpen || undefined">
     <ItemForm
+      ref="item-form"
       v-model="form"
       :categories="[]"
       :weight-estimated="estimated"
+      :analyzing="analyzing"
+      :name-invalid="failed"
+      :blocked-locations="blockedLocations"
+      @name-done="finishName"
       :name-hint="
         required
           ? ['이름을 바꾸면 모두의 목록에서 바뀌어요.', '수량과 무게는 내 것만 바뀌어요.']
@@ -204,16 +239,22 @@ const deleteBody = computed(() =>
       <template #name>
         <!-- 결과 문구가 처음 뜰 때도 낭독기가 읽도록 상태 자리는 늘 두고 안쪽만 바꾼다(CarriageNotice와 같다). -->
         <div role="status" class="not-empty:mt-3">
-          <ItemNameCheck
-            v-if="nameCheck"
+          <ItemAnalysisStatus
             v-model:open="checkingName"
-            v-model:off="catalogOff"
-            :trip-id="tripId"
+            v-model:declined="declined"
             :name="form.name"
-            :state="nameCheck"
+            :phase="phase"
+            :result="analysis"
+            :name-check="nameCheck"
             :chosen="chosen"
+            :off="off"
+            :weight-missing="weightMissing"
+            :verified="verified"
             sheet-to="#name-check-sheet"
+            @run="run"
+            @cancel="cancel"
             @choose="choose"
+            @direct="itemForm?.focusWeight()"
           />
         </div>
       </template>
@@ -223,7 +264,9 @@ const deleteBody = computed(() =>
     </ItemForm>
     <VisibilitySwitch v-if="personal" v-model="visible" />
     <div class="flex flex-col gap-3">
-      <Button :disabled="!valid || saving" @click="save">저장</Button>
+      <Button :disabled="!valid || analyzing || saving" @click="save">{{
+        failed ? '미확인으로 저장' : '저장'
+      }}</Button>
       <Button
         ref="delete-button"
         variant="ghost"

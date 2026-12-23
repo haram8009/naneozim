@@ -57,7 +57,7 @@ const form = ref<ItemFormValue>({
   location: null,
 })
 // 예상 무게는 내 짐 수정과 같은 규칙이다. 공용 짐에는 반입 안내를 두지 않는다(Figma 1122:7344).
-const { estimatedG, estimated } = useItemFormCarriage(tripId, form, {
+const { loadWeight, estimated } = useItemFormCarriage(tripId, form, {
   excludeItemId: () => item.value?.id,
   fillEmpty: () => item.value?.weightEstimated === true,
 })
@@ -133,7 +133,7 @@ watch(confirmingDelete, (open) => {
 
 function fill(next: Item) {
   item.value = next
-  estimatedG.value = next.weightEstimated ? next.weightG : null
+  loadWeight(next)
   form.value = {
     name: next.name,
     quantity: next.quantity,

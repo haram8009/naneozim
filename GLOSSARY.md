@@ -257,7 +257,7 @@ _English_: `NEEDS_REVIEW`
 _Avoid_: 통과, 알 수 없음
 
 **비슷한 품목 찾기**:
-**확인 필요**인 짐 이름에 대해 사용자가 누를 때만 AI가 **품목** 사전 안의 후보를 0~3개 고르는 것. 판정은 하지 않고, 고른 품목으로 기존 반입 검사를 다시 한다([AI 짐 추천 설계](docs/plan/ai-packing.md) 5장).
+**확인 필요**인 짐 이름에 대해 AI가 **품목** 사전 안에서 고른 후보 0~3개를 사용자가 열어 고르는 것. 내 짐 추가·수정에서는 이름 입력을 마치면 후보를 미리 받아 두고, 누를 때만 연다. 판정은 하지 않고, 고른 품목으로 기존 반입 검사를 다시 한다([AI 짐 추천 설계](docs/plan/ai-packing.md) 5장).
 _English_: `CatalogSuggestion` (후보 `CatalogCandidate`, 이름별 결과 저장 `catalog_suggestion`, 표준명으로 바꾸면 수치가 사라지는지 `keepsDetail`)
 _Avoid_: 자동 매칭, AI 판정
 

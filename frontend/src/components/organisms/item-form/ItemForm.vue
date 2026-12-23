@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, ref, useTemplateRef, watch } from 'vue'
 import type { components } from '@/api/schema'
 import { Chip, ChipGroup } from '@/components/molecules/chip-group'
 import { Field, FieldHint, FieldInput, FieldLabel } from '@/components/molecules/field'
@@ -27,7 +27,18 @@ const props = defineProps<{
   shared?: boolean
   /** 무게 칸의 값이 예상 무게면 '예상'을 붙인다 */
   weightEstimated?: boolean
+  /** 이름을 분석하는 중. 무게 칸에 '확인 중…'을 보인다(Figma 1453:8161) */
+  analyzing?: boolean
+  /** 이름 칸을 빨간 테두리로 보인다(분석 실패, Figma 1453:8340) */
+  nameInvalid?: boolean
+  /** 반입할 수 없는 위치. 고를 수는 있고 흐린 글자로 나눠 보인다(Figma 1453:8293) */
+  blockedLocations?: NonNullable<Item['location']>[]
 }>()
+/** 이름 입력을 마쳤다(칸을 떠나거나 Enter). 한글을 조합하는 Enter는 세지 않는다. */
+const emit = defineEmits<{ nameDone: [] }>()
+function onNameEnter(event: KeyboardEvent) {
+  if (!event.isComposing) emit('nameDone')
+}
 const form = defineModel<ItemFormValue>({ required: true })
 
 const categoryLabel: Record<Item['category'], string> = {
@@ -58,13 +69,23 @@ const totalG = computed(() => {
 const locations = computed(() =>
   showOnBody.value ? allLocations : allLocations.filter(({ value }) => value !== 'ON_BODY'),
 )
+
+const weightField = useTemplateRef<HTMLElement>('weight-field')
+defineExpose({ focusWeight: () => weightField.value?.querySelector('input')?.focus() })
 </script>
 
 <template>
   <div class="flex flex-col gap-6">
     <Field>
       <FieldLabel>{{ props.shared ? '무엇을 가져가나요?' : '무엇을 챙기나요?' }}</FieldLabel>
-      <FieldInput v-model="form.name" maxlength="20" autocomplete="off" />
+      <FieldInput
+        v-model="form.name"
+        maxlength="20"
+        autocomplete="off"
+        :aria-invalid="props.nameInvalid || undefined"
+        @blur="emit('nameDone')"
+        @keydown.enter="onNameEnter"
+      />
       <slot name="name" />
       <FieldHint v-if="props.nameHint">
         <template v-for="(line, index) in props.nameHint" :key="line">
@@ -77,11 +98,11 @@ const locations = computed(() =>
         <FieldLabel
           >{{ props.shared ? '무게' : '무게 (1개)' }}<span class="sr-only"> g</span></FieldLabel
         >
-        <div class="relative">
+        <div ref="weight-field" class="relative">
           <FieldInput
             v-model="form.weightText"
             inputmode="numeric"
-            placeholder="직접 입력"
+            :placeholder="props.analyzing ? '확인 중…' : '직접 입력'"
             autocomplete="off"
             :class="props.weightEstimated ? 'pr-24' : 'pr-12'"
           />
@@ -113,7 +134,10 @@ const locations = computed(() =>
     <div class="flex flex-col">
       <ChipGroup v-model="form.location" legend="어디에 넣나요?">
         <Chip v-for="location in locations" :key="location.value" :value="location.value">
-          {{ location.label }}
+          <span v-if="props.blockedLocations?.includes(location.value)" class="opacity-60"
+            >{{ location.label }}<span class="sr-only"> (넣을 수 없음)</span></span
+          >
+          <template v-else>{{ location.label }}</template>
         </Chip>
       </ChipGroup>
       <slot name="location" />

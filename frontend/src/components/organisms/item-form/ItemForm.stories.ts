@@ -77,6 +77,34 @@ export const NoLocation: Story = {
   },
 }
 
+/** 이름을 분석하는 중(Figma 1453:8161): 무게 칸에 '확인 중…' */
+export const Analyzing: Story = {
+  args: {
+    modelValue: { ...personal, weightText: '', location: null },
+    categories: ['PERSONAL', 'REQUIRED'],
+    analyzing: true,
+  },
+}
+
+/** 분석 실패(1453:8340): 이름 칸 빨간 테두리 */
+export const NameInvalid: Story = {
+  args: {
+    modelValue: { ...personal, weightText: '', location: null },
+    categories: ['PERSONAL', 'REQUIRED'],
+    nameInvalid: true,
+  },
+}
+
+/** 넣을 수 없는 위치(1453:8293): 고를 수는 있고 흐린 글자로 나눠 보인다 */
+export const BlockedLocation: Story = {
+  args: {
+    modelValue: personal,
+    categories: ['PERSONAL', 'REQUIRED'],
+    weightEstimated: true,
+    blockedLocations: ['CHECKED'],
+  },
+}
+
 /** 공용 짐 추가·수정(1122:7344): 이름·무게 칸 제목이 다르고 수량·분류·합계가 없다. 위치는 기내·위탁 두 칸, 예상 무게면 '예상' */
 export const Shared: Story = {
   args: {
