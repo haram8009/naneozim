@@ -45,7 +45,9 @@ async function save() {
       }),
     )
     trackBeta({ name: 'baggage_saved', tripId: id })
-    await router.replace({ name: 'my-items', params: { tripId: tripId.value } })
+    // 응답 전에 떠났으면 지금 화면을 옮기지 않는다.
+    if (tripId.value === id && route.name === 'baggage')
+      await router.replace({ name: 'my-items', params: { tripId: id } })
   } catch (error) {
     handleError(error)
   } finally {

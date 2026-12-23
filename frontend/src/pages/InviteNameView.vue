@@ -124,11 +124,13 @@ async function join() {
   if (joined.value) return goHome(joined.value)
   if (!canJoin.value) return
   const sent = trimmed.value
+  const current = token.value
+  const stayed = () => token.value === current && route.name === 'invite-name'
   sending.value = true
   try {
     const { tripId, betaCohort } = await call(
       api.POST('/invites/{token}/join', {
-        params: { path: { token: token.value } },
+        params: { path: { token: current } },
         body: { name: sent },
       }),
     )
@@ -137,14 +139,20 @@ async function join() {
     await goHome(tripId)
   } catch (error) {
     if (!(error instanceof ApiError)) throw error
-    if (error.code === 'MEMBER_NAME_DUPLICATE') {
+    if (error.code === 'UNAUTHENTICATED') {
+      goToLogin(route.fullPath)
+    } else if (!stayed()) {
+      // 응답 전에 떠났으면 지금 화면을 옮기지 않고 알리기만 한다. 참여에 성공했을 때만 그 방으로 옮긴다.
+      toast.show(error.message)
+    } else if (error.code === 'MEMBER_NAME_DUPLICATE') {
       rejected.value = new Set(rejected.value).add(sent)
       // 중복 문구는 그대로 두고 참여한 사람을 다시 부른다.
-      await getMembers(token.value).then(applyMembers, handleLoadError)
+      await getMembers(current).then(
+        (found) => (stayed() ? applyMembers(found) : undefined),
+        (reason) => (stayed() ? handleLoadError(reason) : undefined),
+      )
     } else if (error.code === 'TRIP_FULL' || error.code === 'INVITE_NOT_FOUND') {
       await backToPreview()
-    } else if (error.code === 'UNAUTHENTICATED') {
-      goToLogin(route.fullPath)
     } else {
       toast.show(error.message)
     }

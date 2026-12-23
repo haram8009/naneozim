@@ -502,3 +502,78 @@ describe('나가기·넘기기 중 화면', () => {
     expect(document.activeElement).toBe(mine.element)
   })
 })
+
+describe('방장을 넘기는 동안 떠나기', () => {
+  const HOST = '/trips/tokyoTrip_42/menu/members/host'
+  const OTHER_HOST = '/trips/osakaTrip_42/menu/members/host'
+  const results = [
+    {
+      result: '성공',
+      message: '이제 하람 님이 방장이에요.',
+      respond: () => new HttpResponse(null, { status: 204 }),
+    },
+    {
+      result: '403',
+      message: '방장만 할 수 있어요.',
+      respond: () =>
+        HttpResponse.json({ code: 'FORBIDDEN', message: '방장만 할 수 있어요.' }, { status: 403 }),
+    },
+  ]
+
+  async function pick(w: VueWrapper, name: string) {
+    await choose(w.get('main'), name)
+    await button(w, '방장 넘기기').trigger('click')
+  }
+
+  /** 도쿄 방의 넘기기 응답을 붙잡아 두고 떠난다. 다른 방의 넘기기는 끝나지 않는다. */
+  async function leaveWhileSending(to: string, respond: () => Response) {
+    const requested = deferred()
+    const release = deferred()
+    server.use(
+      http.put('*/api/trips/:tripId/host', async ({ params }) => {
+        if (params.tripId !== 'tokyoTrip_42') await delay('infinite')
+        requested.resolve()
+        await release.promise
+        return respond()
+      }),
+    )
+    const w = await open(HOST)
+    await pick(w, '하람')
+    await button(dialog(w), '넘기기').trigger('click')
+    await requested.promise
+    await router.push(to)
+    await vi.waitFor(() => expect(w.find('h1').exists()).toBe(true))
+    await flushPromises()
+    return { w, release }
+  }
+
+  describe.each(results)('응답이 $result', ({ message, respond }) => {
+    it.each(['/trips', '/trips/tokyoTrip_42/my-items', '/trips/osakaTrip_42', OTHER_HOST])(
+      '%s에 머무르고 토스트는 그대로 보인다',
+      async (to) => {
+        const { w, release } = await leaveWhileSending(to, respond)
+        release.resolve()
+        await vi.waitFor(() => expect(w.get('[role="status"]').text()).toBe(message))
+        await new Promise((resolve) => setTimeout(resolve, 50))
+        expect(router.currentRoute.value.fullPath).toBe(to)
+      },
+    )
+
+    it('다른 방의 넘기기 화면은 새로 고르게 열리고, 앞 방의 응답이 그 방의 시트와 버튼을 바꾸지 않는다', async () => {
+      const { w, release } = await leaveWhileSending(OTHER_HOST, respond)
+      await vi.waitFor(() => expect(w.find('main').exists()).toBe(true))
+      expect(w.find('[role="dialog"]').exists()).toBe(false)
+      expect(w.find('[inert="true"]').exists()).toBe(false)
+      expect(button(w, '방장 넘기기').attributes('disabled')).toBeDefined()
+
+      await pick(w, '민지')
+      expect(button(dialog(w), '넘기기').attributes('disabled')).toBeUndefined()
+      await button(dialog(w), '넘기기').trigger('click')
+      release.resolve()
+      await vi.waitFor(() => expect(w.get('[role="status"]').text()).toBe(message))
+      await flushPromises()
+      expect(dialog(w).get('h2').text()).toBe('민지 님에게 방장을 넘길까요?')
+      expect(button(dialog(w), '넘기기').attributes('disabled')).toBeDefined()
+    })
+  })
+})
