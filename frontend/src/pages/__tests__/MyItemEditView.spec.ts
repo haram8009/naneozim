@@ -26,6 +26,7 @@ beforeEach(() =>
         textEnabled: true,
         photoAcknowledged: null,
         noticeVersion: { text: 1, photo: 1 },
+        available: { text: true, photo: true },
       } satisfies components['schemas']['AiPreferencesResponse']),
     ),
   ),

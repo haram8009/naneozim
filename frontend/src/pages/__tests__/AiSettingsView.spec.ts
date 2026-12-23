@@ -30,7 +30,12 @@ const preferences = (
   textEnabled: boolean | null,
   photoAcknowledged: boolean | null,
   text = 1,
-): Preferences => ({ textEnabled, photoAcknowledged, noticeVersion: { text, photo: 3 } })
+): Preferences => ({
+  textEnabled,
+  photoAcknowledged,
+  noticeVersion: { text, photo: 3 },
+  available: { text: true, photo: true },
+})
 
 const failure = (status: number, code: ErrorResponse['code'], message: string) => () =>
   HttpResponse.json({ code, message } satisfies ErrorResponse, { status })

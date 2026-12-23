@@ -89,6 +89,7 @@ const mockAiPreferences: components['schemas']['AiPreferencesResponse'] = {
   textEnabled: null,
   photoAcknowledged: null,
   noticeVersion: { text: 1, photo: 1 },
+  available: { text: true, photo: true },
 }
 let aiPreferences = mockAiPreferences
 

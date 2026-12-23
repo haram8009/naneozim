@@ -20,12 +20,19 @@ class AiPreferencesApiTest {
   static final AtomicLong IDS = new AtomicLong(2436000000L);
   @Autowired MockMvc mvc;
   @Autowired JdbcTemplate jdbc;
+  @Autowired FakeResponsesClient fake;
   long id = IDS.incrementAndGet();
   Cookie me;
 
   @BeforeEach
   void login() throws Exception {
     me = Sessions.login(mvc, id);
+    fake.reset();
+  }
+
+  @AfterEach
+  void turnOn() {
+    fake.reset();
   }
 
   ResultActions save(String channel, String value, int version) throws Exception {
@@ -93,6 +100,29 @@ class AiPreferencesApiTest {
     mvc.perform(get(PATH).cookie(me))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.photoAcknowledged").value(true));
+  }
+
+  @Test
+  void 켜_둔_항목을_알린다() throws Exception {
+    mvc.perform(get(PATH).cookie(me))
+        .andExpect(jsonPath("$.available.text").value(true))
+        .andExpect(jsonPath("$.available.photo").value(true));
+  }
+
+  @Test
+  void AI가_꺼져_있으면_허용은_저장하지_않고_거절은_저장한다() throws Exception {
+    save("TEXT", "true", 1).andExpect(status().isOk());
+    fake.setEnabled(false);
+    mvc.perform(get(PATH).cookie(me))
+        .andExpect(jsonPath("$.available.text").value(false))
+        .andExpect(jsonPath("$.available.photo").value(false));
+    save("PHOTO", "true", 1)
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+    save("TEXT", "false", 1)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.textEnabled").value(false))
+        .andExpect(jsonPath("$.photoAcknowledged").value(nullValue()));
   }
 
   @Test

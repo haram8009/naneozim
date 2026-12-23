@@ -22,6 +22,7 @@ function serve(textEnabled: boolean | null) {
     textEnabled,
     photoAcknowledged: null,
     noticeVersion: { text: 4, photo: 1 },
+    available: { text: true, photo: true },
   })
   server.use(
     http.get('*/api/me/ai-preferences', () => HttpResponse.json(saved())),
@@ -156,6 +157,7 @@ describe('짐 이름 전송 안내', () => {
           textEnabled: true,
           photoAcknowledged: null,
           noticeVersion: { text: 4, photo: 1 },
+          available: { text: true, photo: true },
         })
       }),
     )
