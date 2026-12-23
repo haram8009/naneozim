@@ -1201,6 +1201,85 @@ it.each([
   await vi.waitFor(() => expect(w.text()).toContain('인식 결과 검토'))
 })
 
+type PhotoReason = components['schemas']['PhotoAnalysisResponse']['unavailableReason']
+function photoUnavailable(reason: PhotoReason) {
+  server.use(
+    http.post('*/api/trips/:tripId/items/recognize', () =>
+      HttpResponse.json({
+        analysisId: null,
+        rows: [],
+        unavailableReason: reason,
+      } satisfies components['schemas']['PhotoAnalysisResponse']),
+    ),
+  )
+}
+
+describe('사진 확인 하루 한도', () => {
+  const limitTitle = '오늘 사진 확인 10회를 모두 사용했어요'
+
+  it('횟수를 다 쓰면 다시 쓸 수 있는 때를 알리고 [닫기]로 내 짐에 돌아간다', async () => {
+    photoUnavailable('DAILY_LIMIT')
+    const { wrapper: w } = await analyzePhoto()
+    await vi.waitFor(() => expect(w.text()).toContain(limitTitle))
+    expect(w.findAll('[role="dialog"]')).toHaveLength(1)
+    expect(w.text()).toContain('한국 시간 자정부터 다시 쓸 수 있어요.')
+    expect(w.text()).not.toContain('잠시 후 다시 시도')
+    expect(document.activeElement?.textContent?.trim()).toBe('직접 입력하기')
+    await button(w, '닫기').trigger('click')
+    await flushPromises()
+    expect(w.find('[role="dialog"]').exists()).toBe(false)
+    expect(document.activeElement).toBe(w.get('[aria-label="사진으로 확인"]').element)
+  })
+
+  it('[직접 입력하기]는 짐 추가로 간다', async () => {
+    photoUnavailable('DAILY_LIMIT')
+    const { wrapper: w, router } = await analyzePhoto()
+    await vi.waitFor(() => expect(w.text()).toContain(limitTitle))
+    await button(w, '직접 입력하기').trigger('click')
+    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('my-item-create'))
+    expect(router.currentRoute.value.params.tripId).toBe('tokyoTrip_42')
+  })
+})
+
+it.each(['BUDGET', 'DISABLED'] as const)(
+  '사진 확인이 멈춰 있으면 다시 시도 대신 직접 추가를 안내한다 (%s)',
+  async (reason) => {
+    photoUnavailable(reason)
+    const { wrapper: w } = await analyzePhoto()
+    await vi.waitFor(() => expect(w.text()).toContain('지금은 사진 확인을 쓸 수 없어요.'))
+    expect(w.text()).toContain('내 짐에서 직접 추가해 주세요.')
+    expect(w.findAll('button').map((b) => b.text())).not.toContain('다시 시도')
+  },
+)
+
+it('그사이 다른 기기에서 거절했으면 사진 보내기를 다시 묻는다', async () => {
+  let declined = false
+  server.use(
+    http.get('*/api/me/ai-preferences', () =>
+      HttpResponse.json({
+        textEnabled: null,
+        photoAcknowledged: !declined,
+        noticeVersion: { text: 1, photo: 1 },
+        available: { text: true, photo: true },
+      } satisfies components['schemas']['AiPreferencesResponse']),
+    ),
+    http.post('*/api/trips/:tripId/items/recognize', () => {
+      declined = true
+      return HttpResponse.json({
+        analysisId: null,
+        rows: [],
+        unavailableReason: 'DECLINED',
+      } satisfies components['schemas']['PhotoAnalysisResponse'])
+    }),
+  )
+  const { wrapper: w } = await analyzePhoto(undefined, false)
+  await vi.waitFor(() => expect(button(w, '사진 보내기 허용').exists()).toBe(true))
+  expect(w.text()).toContain('사진 전송이 꺼져 있어요.')
+  await button(w, '사진 보내기 허용').trigger('click')
+  await vi.waitFor(() => expect(button(w, '이 사진 분석하기').exists()).toBe(true))
+  expect(w.text()).not.toContain('사진 전송이 꺼져 있어요.')
+})
+
 function photoFails(status: number, code: ErrorCode) {
   server.use(
     http.post('*/api/trips/:tripId/items/recognize', () =>
@@ -1301,7 +1380,10 @@ it('검토 중에 읽을 수 없는 사진을 골라도 고친 결과를 남기�
   await vi.waitFor(() => expect(w.text()).not.toContain('인식 결과 검토'))
 })
 
-async function analyzePhoto(beforeSend?: (w: VueWrapper) => void | Promise<void>) {
+async function analyzePhoto(
+  beforeSend?: (w: VueWrapper) => void | Promise<void>,
+  allowFirst = true,
+) {
   // jsdom과 Node의 파일 구현이 달라 MSW 요청에 쓰는 Fetch와 같은 생성자를 사용한다.
   const formData = await new Response(new URLSearchParams()).formData()
   vi.stubGlobal('FormData', formData.constructor)
@@ -1330,7 +1412,7 @@ async function analyzePhoto(beforeSend?: (w: VueWrapper) => void | Promise<void>
   await input.trigger('change')
   await flushPromises()
   await beforeSend?.(w)
-  await button(w, '사진 보내기 허용').trigger('click')
+  if (allowFirst) await button(w, '사진 보내기 허용').trigger('click')
   await flushPromises()
   await beforeSend?.(w)
   await button(w, '이 사진 분석하기').trigger('click')
