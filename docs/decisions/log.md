@@ -680,6 +680,8 @@ naneozim에서 정한 것을 날짜순으로 모은 곳이다. **제품·화면 
 | 추가 조건을 묻는 때 (S25, #443) | 내 짐 추가·수정에서 저장을 누를 때, 고른 위치에 모르는 정보가 있으면 시트를 먼저 연다. 위치를 정하지 않았으면 넣을 수 있는 모든 위치가 정보를 요구할 때만 연다. 취소하거나 '잘 모르겠어요'를 고르면 같은 이름에서는 다시 묻지 않고 저장한다. 확인 요청이 실패해도 저장을 막지 않는다. 위치 칸 아래 버튼으로는 언제든 넣고 고친다. 공용 짐은 이 버튼으로만 넣는다. 이유: 보조배터리는 용량을 모르면 목록을 확정할 수 없어(#589) 저장할 때 바로 알게 하고, 모르는 사람도 짐은 저장할 수 있어야 한다(EX-3-09) | [화면설계서](../design/figma-map.md#추가-조건-입력-s25), `frontend/src/composables/useItemConditions.ts`, `frontend/src/composables/useConditionSheet.ts` |
 | 내 짐 줄의 추가 정보·용량 합계 문구 (S25, #443) | 확인 필요의 첫 사유가 `CONDITION_REQUIRED`면 '확인 필요' 대신 주황 '추가 정보 필요'로, 용량 합계를 넘은 `QUANTITY_EXCEEDED`는 '용량 합계를 N mL 줄여 주세요'로 보인다. 이유: 사용자가 정보를 넣어 풀 수 있는 것과 풀 수 없는 것을 가리고, 용량 합계에는 개수가 없다 | [NT26](../product/test-scenarios.md), `frontend/src/utils/carriage.ts` |
 | 늦게 들어온 의견 삭제 마이그레이션 번호 (#631) | `V26_2__feedback_erasure.sql`을 `V28`로 바꾼다. main에 들어간 파일은 고치지 않는 규칙의 예외다. 이유: 운영에 V27이 먼저 적용돼 Flyway가 V26_2를 거부했고, 운영에는 적용된 적이 없어 번호만 바꾸면 순서대로 적용된다. `outOfOrder`는 켜지 않는다. V26_2를 이미 적용한 로컬·검증 DB는 새로 만든다 | `V28__feedback_erasure.sql`, #613 |
+| 저장한 추가 조건의 본인 확인 (S28, #617) | 자주 챙기는 짐의 조건은 `FavoriteItemResponse.conditions`로 보여 주고, 여행에 넣을 때는 본인이 확인한 값을 `FavoriteCopyRow.conditions`로 다시 받는다. 보내지 않으면 저장한 조건을 복사하지 않고 조건을 모르는 짐으로 만든다. 이유: 조건을 모르는 이전 앱이 확인하지 않은 값을 쓰지 않고, 확인한 뒤 다른 기기에서 바뀐 값이 들어가지 않는다(사용자 결정) | [openapi.yaml](../../backend/openapi.yaml), [api.md](../plan/api.md#자주-챙기는-짐-s28), [데이터 모델](../plan/data-model.md) |
+| 추가 조건의 처리방침 (S28, #617) | 저장 API와 같은 PR에서 처리방침의 저장 항목에 추가 조건을 더하고 배포하는 날을 시행일로 한다. 이유: 저장이 처리방침보다 먼저 시작되지 않게 한다(사용자 결정) | [처리 안내](../plan/privacy-beta.md), [처리방침 화면](../../frontend/src/pages/PrivacyView.vue) |
 
 ## 기술 결정 (ADR)
 
