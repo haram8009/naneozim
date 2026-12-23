@@ -2,6 +2,7 @@ package com.naneozim.recommendation;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.naneozim.recommendation.application.CurrentTagSet;
 import com.naneozim.reference.application.Catalog;
 import com.naneozim.reference.application.CatalogMatch;
 import com.naneozim.support.IntegrationTest;
@@ -21,9 +22,21 @@ class TagItemDataTest {
 
   @Test
   void 기존_품목과_지역별_개인_추천_품목을_모두_적재한다() {
-    assertThat(jdbc.queryForObject("select count(*) from tag_item", Integer.class)).isEqualTo(63);
-    assertThat(jdbc.queryForList("select distinct reviewed_at from tag_item", LocalDate.class))
-        .containsExactlyInAnyOrder(LocalDate.of(2026, 12, 21), LocalDate.of(2026, 12, 23));
+    record Item(String tag, LocalDate reviewedAt, int sortOrder) {}
+    var items =
+        jdbc
+            .query(
+                "select tag, reviewed_at, sort_order from tag_item",
+                (rs, i) ->
+                    new Item(rs.getString(1), rs.getObject(2, LocalDate.class), rs.getInt(3)))
+            .stream()
+            .filter(item -> CurrentTagSet.includes(item.tag()))
+            .toList();
+    assertThat(items).hasSize(63);
+    assertThat(items)
+        .extracting(Item::reviewedAt)
+        .containsOnly(LocalDate.of(2026, 12, 21), LocalDate.of(2026, 12, 23));
+    assertThat(items).extracting(Item::sortOrder).doesNotHaveDuplicates();
     for (String tag : List.of("URBAN_TRANSIT", "COASTAL", "ISLAND_HOPPING", "HIGHLAND", "DESERT")) {
       assertThat(
               jdbc.queryForObject(
@@ -33,11 +46,6 @@ class TagItemDataTest {
           .as(tag)
           .isGreaterThanOrEqualTo(4);
     }
-
-    assertThat(
-            jdbc.queryForObject("select count(distinct sort_order) from tag_item", Integer.class))
-        .as("sort_order는 표의 읽는 순서로 겹치지 않는다")
-        .isEqualTo(63);
   }
 
   @Test

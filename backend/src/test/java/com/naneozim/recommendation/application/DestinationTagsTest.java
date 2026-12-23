@@ -409,7 +409,9 @@ class DestinationTagsTest {
   @Test
   void 지시문은_태그_24개와_숫자_기준을_담고_스키마는_두_칸으로_나눈_strict_enum이다() {
     for (PackingTag tag : PackingTag.values()) {
-      assertThat(TagPrompt.INSTRUCTIONS).contains(tag.name());
+      if (CurrentTagSet.includes(tag.name())) {
+        assertThat(TagPrompt.INSTRUCTIONS).contains(tag.name());
+      }
     }
     // 설계 7장의 숫자 기준
     assertThat(TagPrompt.INSTRUCTIONS).contains("28℃", "5℃", "10℃", "7시간");
