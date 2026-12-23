@@ -4,7 +4,7 @@ import { RouterView, useRoute } from 'vue-router'
 import TripTabBar from '@/components/organisms/trip-tab-bar/TripTabBar.vue'
 import { provideTabBarInert } from '@/composables/useTabBarInert'
 
-/** 아래 탭이 있는 여행방 화면들(홈, 내 짐, 경비). */
+/** 아래 탭이 있는 여행방 화면들(홈, 내 짐, 경비, 내 정보). */
 const route = useRoute()
 const tripId = computed(() => String(route.params.tripId))
 /** 화면이 시트를 연 동안 아래 탭으로 포커스가 빠지지 않게 막는다. */

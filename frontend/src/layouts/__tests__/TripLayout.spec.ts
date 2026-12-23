@@ -22,13 +22,14 @@ function tabs(w: VueWrapper) {
 }
 
 describe('여행방 아래 탭', () => {
-  it('여행방 / 내 짐 / 경비로 가는 탭이 있다', async () => {
+  it('여행방 / 내 짐 / 경비 / 내 정보로 가는 탭이 있다', async () => {
     const { wrapper } = await open('/trips/tokyoTrip_42')
-    expect(tabs(wrapper).map((a) => a.text())).toEqual(['여행방', '내 짐', '경비'])
+    expect(tabs(wrapper).map((a) => a.text())).toEqual(['여행방', '내 짐', '경비', '내 정보'])
     expect(tabs(wrapper).map((a) => a.attributes('href'))).toEqual([
       '/trips/tokyoTrip_42',
       '/trips/tokyoTrip_42/my-items',
       '/trips/tokyoTrip_42/expenses',
+      '/trips/tokyoTrip_42/my-info',
     ])
   })
 
@@ -37,6 +38,7 @@ describe('여행방 아래 탭', () => {
     expect(tabs(wrapper).map((a) => a.attributes('aria-current'))).toEqual([
       undefined,
       'page',
+      undefined,
       undefined,
     ])
   })
