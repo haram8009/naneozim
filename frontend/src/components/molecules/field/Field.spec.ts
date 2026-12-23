@@ -76,6 +76,18 @@ describe('Field', () => {
     expect(wrapper.vm.quantity).toBe(3)
   })
 
+  // iPhone Safari는 뒤로 가기로 페이지를 되살릴 때 autocomplete="off"인 칸을 form.reset()처럼 기본값으로 되돌린다.
+  it('브라우저가 칸을 기본값으로 되돌려도 적은 값이 남는다', async () => {
+    const wrapper = mount({ components: { Form }, template: '<form><Form /></form>' })
+    await field(wrapper, '이름').setValue('카메라')
+    await field(wrapper, '수량').setValue('3')
+
+    wrapper.get<HTMLFormElement>('form').element.reset()
+
+    expect(field(wrapper, '이름').element.value).toBe('카메라')
+    expect(field(wrapper, '수량').element.value).toBe('3')
+  })
+
   it('단위를 주면 칸 오른쪽에 보이고, 칸의 설명에도 이어진다', async () => {
     const wrapper = mount(
       defineComponent({

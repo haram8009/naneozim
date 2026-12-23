@@ -3,8 +3,10 @@
   "short_name": "나너짐",
   "description": "함께 준비하는 여행, 함께 나누는 짐",
   "lang": "ko",
+  "id": "/",
   "start_url": "/",
-  "display": "browser",
+  "scope": "/",
+  "display": "standalone",
   "theme_color": "#0b679c",
   "background_color": "#ffffff",
   "icons": [

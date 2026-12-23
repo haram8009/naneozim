@@ -84,9 +84,47 @@ export const mockInitialItems = {
 /** 개발 서버에서 방을 만들거나 참여하면 개인 짐을 아직 고르지 않은 상태가 되고, 고르면 끝난다. */
 let initialItemsPending = false
 
+/** AI 전송 설정(#437). 처음에는 둘 다 고르지 않았고, 새로고침할 때까지 바꾼 값을 기억한다. */
+const mockAiPreferences: components['schemas']['AiPreferencesResponse'] = {
+  textEnabled: null,
+  photoAcknowledged: null,
+  noticeVersion: { text: 2, photo: 1 },
+  available: { text: true, photo: true },
+}
+/**
+ * 짐 자동 분석(S24). 사전에 있는 이름은 `MATCHED`, '배터리'는 후보와 AI 무게, 그 밖은 `NONE`이다.
+ * 전송을 허용하지 않았으면 사전에 없는 이름은 `CONSENT_REQUIRED`다.
+ */
+export function mockItemAnalysis(name: string, allowed = true) {
+  const { catalogMatched, estimatedWeightG, carriage } = mockCarriagePreview(name)
+  const base = { clientRowId: 'item', keepsDetail: /\d/.test(name), availability: carriage }
+  if (catalogMatched) {
+    return {
+      ...base,
+      status: 'MATCHED',
+      catalogItem: { catalogItemId: 1, name },
+      candidates: [],
+      unitWeightG: estimatedWeightG,
+      weightSource: 'CATALOG',
+    } satisfies components['schemas']['ItemAnalysis']
+  }
+  const found = allowed && name.includes('배터리')
+  return {
+    ...base,
+    status: !allowed ? 'CONSENT_REQUIRED' : found ? 'READY' : 'NONE',
+    catalogItem: null,
+    candidates: found ? [{ catalogItemId: 2301, name: '보조배터리', unitWeightG: 200 }] : [],
+    unitWeightG: found ? 180 : null,
+    weightSource: found ? 'AI' : 'UNKNOWN',
+  } satisfies components['schemas']['ItemAnalysis']
+}
+
+let aiPreferences = mockAiPreferences
+
 /** 테스트마다 가짜 서버의 상태를 처음으로 돌린다(테스트 설정이 부른다). */
 export function resetMockState() {
   initialItemsPending = false
+  aiPreferences = mockAiPreferences
 }
 
 export const mockMe = { lastTripId: null } satisfies components['schemas']['MeResponse']
@@ -198,9 +236,9 @@ export function mockTripHome(tripId: string) {
 
 /** 세 위치 모두 실을 수 있는 반입 판정. 화면은 아직 판정을 그리지 않는다(S10·S19). */
 const allowedEverywhere: components['schemas']['CarriageByLocation'] = {
-  CABIN: { result: 'ALLOWED', note: null, sourceUrl: null, effectiveDate: null },
-  CHECKED: { result: 'ALLOWED', note: null, sourceUrl: null, effectiveDate: null },
-  ON_BODY: { result: 'ALLOWED', note: null, sourceUrl: null, effectiveDate: null },
+  CABIN: { result: 'ALLOWED', note: null, sourceUrl: null, effectiveDate: null, reasons: [] },
+  CHECKED: { result: 'ALLOWED', note: null, sourceUrl: null, effectiveDate: null, reasons: [] },
+  ON_BODY: { result: 'ALLOWED', note: null, sourceUrl: null, effectiveDate: null, reasons: [] },
 }
 
 /** 내 짐 한 줄. 공용 짐은 내가 가져가는 것(시온, 1)만 온다. */
@@ -401,15 +439,28 @@ function mockCatalogItem(name: string, catalogItemId?: number) {
   return name.trim().startsWith('보조배터리') ? battery : null
 }
 
-export function mockCarriagePreview(name: string) {
+/** `total`은 지금 입력한 수량까지 더한 내 짐의 같은 품목 수. 보조배터리는 2개를 넘으면 수량 초과다. */
+export function mockCarriagePreview(name: string, total = 1) {
   const source = {
-    sourceUrl:
-      'https://www.jejuair.net/ko/customerServiceCenter/noticeDetail.do?billboardNo=0000000704',
-    effectiveDate: '2026-12-12',
+    sourceUrl: 'https://www.korea.kr/news/policyNewsView.do?newsId=148962298',
+    effectiveDate: '2026-12-23',
   }
-  const limited = {
-    result: 'LIMITED',
-    note: '1인 2개, 160Wh 이하. 기내에서 충전·사용 금지',
+  const over: components['schemas']['CarriageReason'][] =
+    total > 2
+      ? [
+          {
+            code: 'QUANTITY_EXCEEDED',
+            note: '1인 2개',
+            ...source,
+            totalQuantity: total,
+            maxQuantity: 2,
+          },
+        ]
+      : []
+  const limited: components['schemas']['CarriageVerdict'] = {
+    reasons: over,
+    result: over.length ? 'FORBIDDEN' : 'LIMITED',
+    note: '1인 2개, 160Wh 이하. 100Wh 초과는 항공사 승인 필요. 기내에서 충전·사용 금지',
     ...source,
   } as const
   if (name.includes('보조배터리')) {
@@ -420,7 +471,21 @@ export function mockCarriagePreview(name: string) {
       carriage: {
         CABIN: limited,
         ON_BODY: limited,
-        CHECKED: { result: 'FORBIDDEN', note: '위탁 수하물에 넣을 수 없어요', ...source },
+        CHECKED: {
+          result: 'FORBIDDEN',
+          note: '위탁 수하물에 넣을 수 없어요',
+          ...source,
+          reasons: [
+            {
+              code: 'INVALID_LOCATION',
+              note: '위탁 수하물에 넣을 수 없어요',
+              ...source,
+              totalQuantity: null,
+              maxQuantity: null,
+            },
+            ...over,
+          ],
+        },
       },
     } satisfies components['schemas']['CarriagePreviewResponse']
   }
@@ -429,12 +494,24 @@ export function mockCarriagePreview(name: string) {
   const known =
     name in homeEstimated ||
     ['옷', '세면', '충전기', '운동화', '카메라'].some((word) => name.includes(word))
-  const verdict = {
+  const verdict: components['schemas']['CarriageVerdict'] = {
     result: known ? 'NOT_REQUIRED' : 'NEEDS_REVIEW',
     note: null,
     sourceUrl: null,
     effectiveDate: null,
-  } as const
+    reasons: known
+      ? []
+      : [
+          {
+            code: 'UNMATCHED',
+            note: null,
+            sourceUrl: null,
+            effectiveDate: null,
+            totalQuantity: null,
+            maxQuantity: null,
+          },
+        ],
+  }
   return {
     catalogMatched: known,
     estimatedWeightG: known ? (homeEstimated[name] ?? 500) : null,
@@ -444,8 +521,52 @@ export function mockCarriagePreview(name: string) {
 }
 
 export const handlers = [
+  http.get('*/api/trips/:tripId/me/favorite-candidates', () =>
+    HttpResponse.json({
+      pending: false,
+      manualAvailable: false,
+      items: [],
+    } satisfies components['schemas']['FavoriteCandidatesResponse']),
+  ),
+  http.post(
+    '*/api/trips/:tripId/me/favorite-review',
+    () => new HttpResponse(null, { status: 204 }),
+  ),
   http.get('*/api/me', () => HttpResponse.json(mockMe)),
   http.delete('*/api/me', () => new HttpResponse(null, { status: 204 })),
+  http.post('*/api/trips/:tripId/items/scan-confirm', async ({ request }) => {
+    const { rows } = (await request.json()) as components['schemas']['ScanConfirmRequest']
+    return HttpResponse.json({
+      rows: rows.map(({ clientRowId, action, itemId }) => ({
+        clientRowId,
+        result: action === 'CHECK' ? 'CHECKED' : 'CREATED',
+        itemId: itemId ?? 300,
+        findings: [],
+      })),
+      confirmationCleared: false,
+      confirmed: false,
+    } satisfies components['schemas']['ScanConfirmResponse'])
+  }),
+  http.post('*/api/trips/:tripId/items/recognize', () =>
+    HttpResponse.json({
+      analysisId: '12345678-1234-4234-8234-123456789abc',
+      unavailableReason: null,
+      rows: [
+        { name: '옷', quantity: 1, uncertain: false, candidates: [{ itemId: 202, version: 0 }] },
+        { name: '양말', quantity: null, uncertain: true, candidates: [] },
+      ],
+    } satisfies components['schemas']['PhotoAnalysisResponse']),
+  ),
+  http.get('*/api/me/ai-preferences', () => HttpResponse.json(aiPreferences)),
+  http.patch('*/api/me/ai-preferences', async ({ request }) => {
+    const { channel, enabled } =
+      (await request.json()) as components['schemas']['UpdateAiPreferencesRequest']
+    aiPreferences = {
+      ...aiPreferences,
+      ...(channel === 'TEXT' ? { textEnabled: enabled } : { photoAcknowledged: enabled }),
+    }
+    return HttpResponse.json(aiPreferences)
+  }),
   http.get('*/api/me/trips', () => HttpResponse.json(mockMyTrips)),
   http.post('*/api/auth/logout', () => new HttpResponse(null, { status: 204 })),
   // 이름 입력: 이미 참여한 사람은 홈 예시의 앞 세 명.
@@ -507,6 +628,9 @@ export const handlers = [
         : ({ pending: false, items: [] } satisfies components['schemas']['InitialItemsResponse']),
     ),
   ),
+  http.post('*/api/trips/:tripId/me/item-recommendations', () =>
+    HttpResponse.json({ items: [] } satisfies components['schemas']['ItemRecommendationsResponse']),
+  ),
   http.post('*/api/trips/:tripId/me/initial-items', () => {
     initialItemsPending = false
     return new HttpResponse(null, { status: 204 })
@@ -550,9 +674,27 @@ export const handlers = [
     '*/api/trips/:tripId/catalog-suggestions',
     async ({ request }) => HttpResponse.json(mockCatalogSuggestion((await request.json()).name)),
   ),
-  http.get('*/api/trips/:tripId/me/carriage-preview', ({ request }) =>
-    HttpResponse.json(mockCarriagePreview(new URL(request.url).searchParams.get('name') ?? '')),
+  http.post<{ tripId: string }, components['schemas']['ItemAnalysesRequest']>(
+    '*/api/trips/:tripId/item-analyses',
+    async ({ request }) => {
+      const { rows } = await request.json()
+      await delay()
+      return HttpResponse.json({
+        rows: rows.map(({ clientRowId, name }) => ({
+          ...mockItemAnalysis(name, aiPreferences.textEnabled === true),
+          clientRowId,
+        })),
+      } satisfies components['schemas']['ItemAnalysesResponse'])
+    },
   ),
+  // 내 짐 예시에 보조배터리(201)가 하나 있다. 그 짐을 고칠 때는 뺀다.
+  http.get('*/api/trips/:tripId/me/carriage-preview', ({ request }) => {
+    const query = new URL(request.url).searchParams
+    const mine = query.get('excludeItemId') === '201' ? 0 : 1
+    return HttpResponse.json(
+      mockCarriagePreview(query.get('name') ?? '', mine + Number(query.get('quantity') ?? 1)),
+    )
+  }),
   // 지출 상세·수정·삭제: 목록의 지출만 있다. 고치면 보낸 값을 더하고 version을 올린다. 목록은 그대로다.
   http.get('*/api/trips/:tripId/expenses/:expenseId', ({ params }) => {
     const found = mockExpense(Number(params.expenseId))

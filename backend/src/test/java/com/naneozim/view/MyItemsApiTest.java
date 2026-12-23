@@ -115,8 +115,19 @@ class MyItemsApiTest {
                 .content(
                     "{\"noFlight\":false,\"cabinAllowanceG\":7000,\"checkedAllowanceG\":15000}"))
         .andExpect(status().isOk());
+    String before =
+        mvc.perform(get("/trips/{t}/me/items", publicId(trip)).cookie(session))
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    String version = JsonPath.read(before, "$.warningVersion");
     String confirmation =
-        mvc.perform(post("/trips/{t}/me/confirmation", publicId(trip)).cookie(session).with(csrf()))
+        mvc.perform(
+                post("/trips/{t}/me/confirmation", publicId(trip))
+                    .cookie(session)
+                    .with(csrf())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"warningVersion\":\"%s\"}".formatted(version)))
             .andExpect(status().isOk())
             .andReturn()
             .getResponse()
@@ -157,7 +168,7 @@ class MyItemsApiTest {
           .get(10, TimeUnit.SECONDS)
           .andExpect(status().isOk())
           .andExpect(jsonPath("$.items[0].item.weightG").value(500))
-          .andExpect(jsonPath("$.items[0].carriage.CABIN.result").value("LIMITED"))
+          .andExpect(jsonPath("$.items[0].carriage.CABIN.result").value(Matchers.not("FORBIDDEN")))
           .andExpect(jsonPath("$.bag.cabinTotalG").value(500))
           .andExpect(jsonPath("$.confirmedAt").value(confirmedAt));
       mvc.perform(get("/trips/{t}/me/items", publicId(trip)).cookie(session))

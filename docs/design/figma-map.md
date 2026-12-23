@@ -2,6 +2,39 @@
 
 Figma UXUI 파일에서 어떤 화면이 어디에 있는지와 작업 규칙만 담는다. **무엇을 정했는지는 [결정 기록](../decisions/log.md), 정하지 않은 것은 [결정 대기](../decisions/open.md)에 있다.** 화면 상태의 원본은 Figma 프레임 이름 앞의 접두어(`[확정]` 등)이고, 이 문서는 그것을 찾아가는 지도다. 2026-12-03 이전의 분석·작업 일지는 [archive](../archive/2026-11-30-uiux-revision-plan.md)에 있다.
 
+## 열린 이슈 보완 화면 · [확정]
+
+[내 정보 · 베타 · 짐 관리 · 자동 분배](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-57707)에서 왼쪽부터 한 줄에 6개씩 본다. 01~36번 모두 `[확정]`이다. 아래 스마트 짐 관리 74개와 합쳐 두 묶음의 확정 화면은 총 110개다. [화면별 사용자 흐름](full-user-flows.md#열린-이슈-보완-흐름--확정)을 함께 본다. 처리방침 화면은 목차와 발췌 예시이며 게시용 전문은 별도로 확인한다.
+
+앱에서는 01에서 '자주 챙기는 짐'으로 저장 목록 조회·추가·수정을 열고(#452) '의견 보내기'를 맨 아래에 두며, 03에서 프로필과 이용 분석 설정을 뺀다. 04는 아직 소개 화면이다(log 12/23). 02의 뒤 화면은 예시이고 홈 앱 바는 그대로 '초대'와 '메뉴'다.
+
+| 이슈 | 화면 |
+| --- | --- |
+| [#496](https://github.com/haram8009/naneozim/issues/496) | [01 내 정보](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-57708) · [02 여행방 메뉴](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-57762) · [03 내 계정 설정](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-57843) · [04 서비스 안내](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-57900) |
+| [#502](https://github.com/haram8009/naneozim/issues/502) | [05 처리방침 변경 이력](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-57941) · [06 탈퇴 완료 상세](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-57983) |
+| [#348](https://github.com/haram8009/naneozim/issues/348) | [07 홈 화면 추가 안내](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58025) · [08 iPhone 설치](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58108) · [09 Android 설치](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58147) · [10 카카오톡 외부 브라우저](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58186) · [11 오프라인 복귀](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58269) |
+| [#345](https://github.com/haram8009/naneozim/issues/345) | [12 이용 분석 선택 동의](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58284) · [13 이용 분석 철회](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58328) |
+| [#502](https://github.com/haram8009/naneozim/issues/502) | [14 이전 처리방침 12월 22일 발췌](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58368) · [15 처리방침 12월 23일 발췌](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58409) · [16 처리방침 상세 목차](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58450) |
+| [#437](https://github.com/haram8009/naneozim/issues/437) | [17 전송 거절 후 직접 입력](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58517) · [18 AI 일시 중단](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58583) |
+| [#440](https://github.com/haram8009/naneozim/issues/440) | [19 품목 선택 진입](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58691) |
+| [#443](https://github.com/haram8009/naneozim/issues/443) | [20 와인 용기 확인 2단계](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58760) · [21 보관 위치와 수량 수정](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58860) |
+| [#446](https://github.com/haram8009/naneozim/issues/446) | [22 주의 확인 후 확정](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58905) · [23 재검사 후 반입 불가](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58968) · [24 확정 후 주의 표시](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-59030) |
+| [#455](https://github.com/haram8009/naneozim/issues/455) | [25 지난 여행에서 직접 저장](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-59080) · [26 선택 유지와 저장 재시도](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-59145) |
+| [#452](https://github.com/haram8009/naneozim/issues/452) | [27 같은 짐 별도 등록](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-59210) |
+| [#461](https://github.com/haram8009/naneozim/issues/461) | [28 사진 반영 가능 항목 없음](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-59340) · [29 사진 반영 권한 변경](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-59395) · [30 반영 도중 삭제·수정 충돌](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-59501) |
+| [#271](https://github.com/haram8009/naneozim/issues/271) | [31 참여자 변경으로 미리보기 무효](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-59556) · [32 미리보기 만료](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-59620) · [33 분배 적용 중 중복 요청 방지](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-59683) · [34 분배 후 확정 차단](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-59722) · [35 분배 후 주의 재확인](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-59761) · [36 분배 후 확정 유지](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-59800) |
+
+### 홈 화면 추가와 오프라인 (#348)
+
+| 화면 | 여는 때 | 표시와 동작 |
+| --- | --- | --- |
+| [`[확정]` 07 홈 화면 추가 안내](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58025) | 여행방을 만들거나 참여해 개인 짐 고르기를 마친 뒤 홈에서 한 번 | 시트. [나중에]는 닫고, [설치 방법 보기]는 08이나 09를 연다 |
+| [`[확정]` 08 iPhone 설치](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58108) · [`[확정]` 09 Android 설치](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58147) | 07, 서비스 안내의 '홈 화면에 추가' | 기기에 맞는 세 단계. 컴퓨터에서는 둘 다 보인다. [여행방으로]는 여행방 홈 |
+| [`[확정]` 10 카카오톡 외부 브라우저](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58186) | 카카오톡 안에서 07 대신, 서비스 안내의 '홈 화면에 추가' | 시트. [여행방 링크 복사]는 지금 여행방의 주소를 복사하고 닫는다. 복사하지 못하면 열어 둔다 |
+| [`[확정]` 11 오프라인 복귀](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58269) | 여행방 홈·내 짐·경비를 처음 불러오다 연결이 끊겼을 때 | 아래 탭 없이 화면을 채운다. [다시 시도]는 같은 화면을 다시 연다 |
+
+홈 화면에서 연 첫 방문 소개에는 '여행방 만들기' 아래에 [로그인]이 있다. Figma에는 없는 버튼이다.
+
 ## 스마트 짐 관리 · [확정]
 
 [개별 프레임 74개와 동작](../product/smart-packing/figma-screens.md) · [제품 정책 대조](../product/smart-packing/figma-review.md)
@@ -46,7 +79,7 @@ Screens · 작업 중 페이지의 F01 사진 체크 18개, F02 자주 챙기는
   - `Navigation/App bar`에 variant `logo-manage`(1308:4557)를 더했다(12/19). `logo`를 복제해 '초대' 오른쪽에 `icon/settings`(22px, 간격 16)를 둔 여행방 홈 머리글이다. 12/18 `[확정]` 화면이 쓰는 `logo`는 그대로다.
   - 새 아이콘 컴포넌트 `icon/circle`(1123:4774, '변하는 부분'): 빈 원(지름 18, ink 1.8). 아직 하지 않은 상태용. 상태 표시 B 시안(`[미사용]`)에만 썼고 `[확정]` 화면에서는 쓰지 않는다.
   - 새 컴포넌트 `List/Shared check row · 남의 짐`(1123:4828, '변하는 부분', `List/Shared check row` 오른쪽): 홈 공용 짐에서 다른 멤버가 가져가는 줄. 속성 `표시` 4개: 상자 없음 · 안 챙김, 상자 없음 · 챙김, 상태 글자 · 안 챙김, 상태 글자 · 챙김. `List/Shared check row`의 '다른 멤버 · …' variant를 복제해 Pack row 안 체크 상자를 투명하게 했다(자리는 남아 이름 줄이 맞는다). 상태 글자 variant는 무게 뒤에 ' · 아직 안 챙김' / ' · 챙김'. 원래 컴포넌트 정의는 그대로다. `[확정]` 화면은 '상태 글자 · …' variant만 쓴다.
-- 아래 탭: 기존 공용 컴포넌트 `TabBar`(390x88, 코드는 약 65로 낮췄고 Figma는 아직 88이다(log 12/21), 속성 `active` room 등). 여행방·내 짐·경비 세 칸이고 켜진 칸은 brand 글자·아이콘에 밑줄. 코드는 `frontend/src/components/organisms/trip-tab-bar/TripTabBar.vue`. 노드 번호는 아직 적지 않았다.
+- 아래 탭: 기존 공용 컴포넌트 `TabBar`(390x88, 코드는 약 65로 낮췄고 Figma는 아직 88이다(log 12/21), 속성 `active` room 등). 여행방·내 짐·경비·내 정보 네 칸이고(#496) 켜진 칸은 brand 글자·아이콘에 밑줄. 코드는 `frontend/src/components/organisms/trip-tab-bar/TripTabBar.vue`. 노드 번호는 아직 적지 않았다.
 - 로고: B안 ㄴ+ㄴ=짐(12/09). 컴포넌트는 '변하는 부분' 섹션의 `Brand/Mark`(1152:517, `바탕` 밝음 = ink·sky, 파랑 = paper·sky, 28px)와 `Brand/Logo · ㄴㄴ`(1152:518, 마크 + '나너짐' 나너짐/title-2, ink). 색은 모두 변수다. 내보내기용 프레임 `Brand/App icon · 512`(1152:523, 정사각, brand 바탕)와 `Brand/Favicon · 32`(1152:527, 모서리 7). 내보낸 파일은 `docs/design/brand/`. 앱 바 화면들은 아직 옛 `Brand/Logo`(91:6330, 알약 두 개) 인스턴스다. 시안(현재·A·B, 여행 가방 C·D·E)은 `보관` 페이지 `보관 · 미사용`의 `로고` 하위 섹션(1153:18825)에 있다.
 - Input의 radius는 radius/md에 묶여 있고, gap·padding은 컴포넌트에서도 변수에 묶여 있지 않다.
 
@@ -416,17 +449,18 @@ Screens · 작업 중 페이지의 F01 사진 체크 18개, F02 자주 챙기는
 
 | 화면 | 노드 | 내용 |
 |---|---|---|
-| [`[확정]` 메뉴](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1399-7722) | 1399:7722 | 홈의 초대 옆 메뉴 → 내 계정, 내 여행, 방 설정, 멤버 관리, 서비스 안내 순 |
-| [`[확정]` 메뉴 · 멤버](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1399-7939) | 1399:7939 | 같은 다섯 항목. 방 정보와 멤버 관리는 멤버 화면으로 연결 |
+| [`[확정]` 메뉴](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1399-7722) | 1399:7722 | 이전 메뉴 구성. 현재 진입 경로는 [#496의 01~04번](#열린-이슈-보완-화면--확정)을 따른다. 여행방 메뉴에는 방 설정만 둔다. |
+| [`[확정]` 메뉴 · 멤버](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1399-7939) | 1399:7939 | 이전 메뉴 구성. 멤버도 방장과 같은 [#496의 01~04번](#열린-이슈-보완-화면--확정)을 따른다 |
 | [`[확정]` 내 계정](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1393-7169) | 1393:7169 | 프로필, 개인정보 처리방침, 로그아웃, 회색 회원 탈퇴. 앱에서는 프로필을 숨긴다(log 12/22). 회원 탈퇴는 [탈퇴 확인](#회원-탈퇴-417-1222)으로 간다 |
+| [`[확정]` AI 전송 설정](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1471-53897) | 1471:53897 | 앱에서는 내 계정의 'AI 전송 설정' 줄로 연다. 닫기(X)로 돌아간다. '물품명 자동 분석'과 '사진으로 짐 확인'을 스위치로 따로 켜고 끈다. 고르지 않은 항목은 꺼진 모습에 '아직 선택하지 않았어요.'를 붙인다. 아래에 하루 이용 한도(물품명 분석 30회, 사진 확인 10회)와 '한국 시간 자정에 초기화돼요.'가 있다. 서버에서 꺼 둔 항목은 스위치와 한도를 보이지 않고, 둘 다 꺼져 있으면 '지금은 짐 이름과 사진을 AI로 보내지 않아요.'로 시작하는 한 줄만 보인다(프레임 없음) |
 | [`[확정]` 내 여행](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1394-7190) | 1394:7190 | 진행 중인 여행('n일차'), 다가오는 여행('D-n'), 지난 여행('종료')을 홈의 여행 요약 카드로 표시. 아래에 고정한 '+ 새 여행방 만들기'. 방을 나가거나 내보내져 `/trips`로 오면 뒤로가 없고 머리글은 [내 계정이 있는 것](#회원-탈퇴-417-1222)을 쓴다. 여기서 연 만들기 화면에는 뒤로가 있다(log 12/22) |
 | [`[확정]` 방 정보 · 방장](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1399-7814) | 1399:7814 | 방 설정에서 진입. 여행명 우측 끝 연필 → 여행 정보 수정(1436:7606. Figma의 프로토타입 연결은 원본 468:6362에 남아 있다). 제목 아래 대표 이미지, 국내·국제 구분, 일정 |
-| [`[확정]` 방 정보 · 멤버](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1399-7864) | 1399:7864 | 조회만 가능. 두 역할 모두 멤버 정보와 방장 전용 문구 없음 |
+| [`[확정]` 방 정보 · 멤버](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1399-7864) | 1399:7864 | 조회만 가능. 두 역할 모두 멤버 정보와 방장 전용 문구 없음. 앱에서는 두 역할 모두 맨 아래에 '멤버 관리' 줄을 둔다(#496, log 12/23. Figma에는 아직 없다) |
 | [`[확정]` 여행 정보 수정](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1436-7606) | 1436:7606 | 방 정보의 연필로 연다. 468:6362를 복제해 받지 않는 '어떤 여행인가요?'를 뺐다. 목적지, 국내·국제, 날짜, '이미 만든 짐 목록은 그대로 유지돼요.', [저장]. 날짜 칸은 여행방 만들기의 `[확정]` 날짜 상태(1122:5601·1122:5947·1122:6069)와 같다 |
 | [`[확정]` 여행 정보 수정 · 국내국제 변경](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1436-7679) | 1436:7679 | 국내·국제가 저장된 값과 다르면 안내가 '저장하면 반입 기준이 달라져서 모두의 확정이 풀려요.'로 바뀐다 |
-| [`[확정]` 멤버 관리 · 방장](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1397-8126) | 1397:8126 | 멤버 목록, 방장 넘기기, 방 나가기 |
-| [`[확정]` 멤버 관리 · 멤버](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1397-8198) | 1397:8198 | 멤버 목록, 방 나가기 |
-| [`[확정]` 서비스 안내](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1397-8261) | 1397:8261 | BETA 소개, ‘메뉴로 돌아가기’ 버튼, 개인정보 처리방침 링크 |
+| [`[확정]` 멤버 관리 · 방장](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1397-8126) | 1397:8126 | 방 정보의 '멤버 관리'에서 진입. 멤버 목록, 방장 넘기기, 방 나가기 |
+| [`[확정]` 멤버 관리 · 멤버](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1397-8198) | 1397:8198 | 방 정보의 '멤버 관리'에서 진입. 멤버 목록, 방 나가기 |
+| [`[확정]` 서비스 안내](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1397-8261) | 1397:8261 | BETA 소개, ‘메뉴로 돌아가기’ 버튼, 개인정보 처리방침 링크. 앱의 버튼은 가는 곳대로 '내 정보로 돌아가기'이고(#348), 그림 아래에 [홈 화면에 추가](#홈-화면-추가와-오프라인-348) 줄이 있다 |
 
 ### 회원 탈퇴 (#417, 12/22)
 
@@ -466,7 +500,7 @@ Screens · 작업 중 페이지의 F01 사진 체크 18개, F02 자주 챙기는
 | [`[확정]` 의견 보내기 · 쓰기 전](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1414-31421) | 1414:31421 | 종류 칩 네 개와 1000자 이내 내용 입력, 함께 보내는 정보 안내, [보내기]. |
 | [`[확정]` 의견 보내기 · 보내지 못함](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1414-31502) | 1414:31502 | 선택한 종류와 입력을 유지하고 실패 문구와 [다시 보내기]를 표시한다. |
 | [`[확정]` 의견 보내기 · 로그인하지 않음](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1414-31583) | 1414:31583 | 로그인해서 보낼 수 있다는 안내와 로그인할 수 없을 때 쓸 문의 이메일을 표시한다. |
-| [`[확정]` 메뉴 · 의견 보낸 뒤](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1414-31623) | 1414:31623 | 메뉴 맨 아래 ‘의견 보내기’가 있고, 복귀한 메뉴에 ‘의견을 보냈어요. 고마워요.’ 토스트가 뜬다. |
+| [`[확정]` 메뉴 · 의견 보낸 뒤](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1414-31623) | 1414:31623 | 이전 메뉴 구성. 앱에서는 내 정보 맨 아래에 ‘의견 보내기’가 있고(#496), 복귀한 내 정보에 ‘의견을 보냈어요. 고마워요.’ 토스트가 뜬다. |
 | [`[확정]` 접속 오류 · 의견 보내기](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1418-7608) | 1418:7608 | 여행방 조회에 실패하면 [다시 시도] 아래에 [의견 보내기]를 둔다. 하단 개인정보 처리방침 링크는 그대로 표시한다. |
 
 ### 여행방 관리 (S22·S4, 12/19)
@@ -506,7 +540,7 @@ Screens · 작업 중 페이지의 F01 사진 체크 18개, F02 자주 챙기는
 | [`[확정]` 여행지 미인식](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1339-7108) | 1339:7108 | '기본 짐으로 시작할까요?' 아래 '여행지 정보를 찾지 못해 기본 짐만 보여드려요'. 버튼은 [선택한 짐으로 설정]만 |
 | [`[확정]` 기본 짐으로 진행](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1314-5389) | 1314:5389 | '기본 짐으로 시작할까요?'와 기본 짐만 |
 
-**초기 짐 고르기 · 참여 직후 시트** (1314:5478) — 홈 위 시트 '내 짐은 무엇을 챙길까요?'. '{목적지}라서 챙기면 좋은 짐'(추천, 체크 안 함)과 '늘 챙기는 짐'(기본, 체크) 두 칸. 반입 규칙이 있는 짐은 줄 끝에 '반입 주의'.
+**초기 짐 고르기 · 참여 직후 시트** (1314:5478) — 홈 위 시트 '내 짐은 무엇을 챙길까요?'. '{목적지}라서 챙기면 좋은 짐'(추천, 체크 안 함)과 '늘 챙기는 짐'(기본, 체크) 두 칸. 위험 품목은 줄 끝에 '반입 주의'.
 
 | 프레임 | 노드 | 내용 |
 |---|---|---|
@@ -530,12 +564,35 @@ Screens · 작업 중 페이지의 F01 사진 체크 18개, F02 자주 챙기는
 
 | 화면 | 노드 | 표시와 프로토타입 연결 |
 |---|---|---|
-| [`[확정]` 확인 필요](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1314-7638) | 1314:7638 | '배터리' 아래에 '이름만으로는 반입 규칙을 확인할 수 없어요.' [비슷한 품목 찾기]에서 후보를 바로 찾는 것이 확정 동작이다. 현재 프레임의 해당 버튼에는 프로토타입 목적지가 없다 |
+| [`[확정]` 확인 필요](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1314-7638) | 1314:7638 | '배터리' 아래에 '이름만으로는 반입 규칙을 확인할 수 없어요.' [비슷한 품목 찾기]는 [자동 분석](#이름-자동-분석-s24)이 받아 둔 후보를 바로 열고, 없으면 다시 분석한다. 짐 이름 전송을 허용하지 않은 계정이면 [전송 안내](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1471-53678)(1471:53678)를 먼저 연다. 서버에서 짐 이름의 AI를 꺼 두었으면 안내 없이 버튼을 숨기고, 품목을 고른 뒤면 [바꾸기]를 숨긴다. 현재 프레임의 해당 버튼에는 프로토타입 목적지가 없다 |
 | [`[미사용]` 외부 처리 안내](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1314-7791) | 1314:7791 | 별도 동의를 묻던 이전 시안이다. 보관 · 미사용 > 이름 확인 |
 | [`[확정]` 후보 고르기](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1314-7845) | 1314:7845 | '어떤 배터리인가요?' 아래에 '보조배터리'와 '잘 모르겠어요'. 이름 변경 체크박스는 기본 해제. [이 품목으로 확인] → 고른 뒤 판정, [잘 모르겠어요] → 후보 없음 |
-| [`[확정]` 후보 없음](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1314-7715) | 1314:7715 | '비슷한 품목을 찾지 못했어요.' [비슷한 품목 찾기] → 후보 고르기, [그대로 두기] → 확인 필요 |
+| [`[확정]` 후보 없음](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1314-7715) | 1314:7715 | '비슷한 품목을 찾지 못했어요.' [비슷한 품목 찾기] → 후보 고르기, [그대로 두기] → 확인 필요. 조회에 실패하면 이 화면 대신 이름 칸 아래에 '분석하지 못했어요'와 [다시 시도] 한 줄만 보인다 |
 | [`[확정]` 후보 고르기 · 용량 있는 이름](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1314-7980) | 1314:7980 | '샤오미 배터리 20000mAh'를 유지한다. '보조배터리'와 '잘 모르겠어요'만 보이고 이름 변경 체크박스는 없다. [이 품목으로 확인] → 고른 뒤 판정 |
 | [`[확정]` 고른 뒤 판정](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1314-8051) | 1314:8051 | 두 후보 시트가 공유하는 '배터리' 예시다. '보조배터리로 확인했어요 · 바꾸기'를 누르면 직전 시트로 돌아간다. 위탁을 선택한 위치 아래에 '위탁에는 넣을 수 없어요'가 보인다 |
+
+#### 이름 자동 분석 (S24)
+
+내 짐 추가·수정에서 이름 칸을 떠나거나 Enter를 누르면 분석한다. 이름 칸 아래에 상태를 보인다. 아래 프레임에는 프로토타입 연결이 없다. 앱은 지금 짐 추가 화면(1122:9111)의 칸 순서와 제목을 유지하고, F03의 상태 문구와 버튼을 그 안에 둔다.
+
+| 화면 | 노드 | 앱의 표시와 동작 |
+|---|---|---|
+| [`[확정]` 분석 중](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1453-8161) | 1453:8161 | '반입 조건 확인 중…'과 [분석 취소]. 빈 무게 칸에 '확인 중…'. 보이던 '확인 필요'는 남겨 아래 칸이 움직이지 않게 한다. 저장 버튼은 기다리고 다른 칸은 고칠 수 있다. [분석 취소] 뒤에는 바로 저장할 수 있다 |
+| [`[확정]` 검증 완료](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1453-8293) | 1453:8293 | '반입 조건 확인 완료'. 확인 필요와 조건부 허용이 없을 때만 보인다. 세 위치 모두 넣을 수 없는 품목에도 보이지 않는다. 넣을 수 없는 위치는 흐린 글자이고 고를 수는 있다. 앱은 글자 대비 4.5:1을 지키려고 프레임보다 덜 흐리다 |
+| [`[확정]` 분석 실패](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1453-8340) | 1453:8340 | 이름 칸 빨간 테두리, '분석하지 못했어요'와 [다시 시도]. 저장 버튼은 '미확인으로 저장' |
+| [`[확정]` 무게 직접 입력](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1453-9102) | 1453:9102 | 예상 무게를 찾지 못하고 칸이 비었으면 '무게 미입력 1건'. 비운 채 저장할 수 있다 |
+| [`[확정]` 물품명 전송 안내](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1471-53678) | 1471:53678 | '물품명을 자동으로 분석할까요?'. 전송을 고르지 않았거나 옛 안내로만 허용한 계정이 사전에 없는 이름을 적으면 연다. 허용하기 전에는 분석을 부르지 않는다. [허용하기]는 저장하고 다시 분석, [허용 안 함]은 거절을 저장. 닫으면 그 화면에서는 저절로 다시 열지 않는다 |
+| [`[확정]` 물품 분석 한도](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1471-53931) | 1471:53931 | '오늘 분석 30회를 모두 사용했어요'. 그 화면에서 처음 한 번과 [다시 시도]를 누른 때만 연다. '한국 시간 자정부터 다시 쓸 수 있어요.' [닫기]는 시트만 닫고 [직접 입력하기]는 무게 칸으로 간다. 시트 뒤에는 '분석하지 못했어요'와 [다시 시도]가 남는다 |
+| [`[확정]` 자동 분석 꺼짐](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1471-58517) | 1471:58517 | 전송을 거절한 계정에 '자동 분석 꺼짐'. 짐 추가의 저장 버튼은 '직접 등록하기', 짐 수정은 '저장' 그대로다. 거절은 오류가 아니라서 이름 칸에 프레임의 빨간 테두리를 두지 않는다. 프레임의 [설정]은 아직 앱에 없다([결정 대기](../decisions/open.md)) |
+
+#### 반입 안내 (R06)
+
+| 화면 | 노드 | 표시와 동작 |
+|---|---|---|
+| [`[확정]` 위치 변경](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1453-8971) | 1453:8971 | 내 짐 추가·수정에서 저장을 누르면 뜨는 시트. '보조배터리는 위탁할 수 없어요' 아래에서 기내·위탁(흐리게)·몸에 지님 중 고른다. [나중에 수정]은 그대로 저장, [기내로 변경]은 위치를 바꿔 저장한다 |
+| [`[확정]` 합산 수량 초과](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1453-9042) | 1453:9042 | 저장을 누르면 뜨는 시트. '수량을 1개 줄여 주세요', '기존 1개와 합치면 3개로, 허용 수량은 2개예요.' [나중에 수정]은 그대로 저장, [1개로 변경]은 수량을 바꿔 저장한다. 이미 가진 수량만으로 한도가 차면 '이미 2개를 챙겨서 더 넣을 수 없어요.'와 [나중에 수정]·[돌아가기]를 보인다(Figma 프레임에 아직 없다) |
+| [`[확정]` 반입 금지](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1471-49601) | 1471:49601 | '폭죽은 등록할 수 없어요', 금지 이유, [관련 규정 보기] → 반입 규정 상세. [물품 수정], [목록으로]. 저장을 막으므로 S25(#443)에서 만든다. 그전에는 '비행기에 실을 수 없어요' 안내와 [관련 규정 보기]만 보이고 저장된다 |
+| [`[확정]` 반입 규정 상세](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1471-54605) | 1471:54605 | 짐 추가·수정의 반입 안내 아래 [관련 규정 보기]로 연다. 품목 이름과 판정, 적용 조건(노선, 검사 범위 '내가 운반하는 짐', 필요 정보), 규정 출처([공식 규정 보기], 확인 기준일). 앱은 이름 아래에 판정 사유를, 출처 아래에 '국내선·국제선 공통 규정만 확인해요. 항공사·경유지·세관 기준은 포함하지 않아요.'를 더한다. 이 두 가지는 Figma 프레임에 아직 없다. 필요 정보와 [배터리 정보 입력]은 S25에서 넣는다 |
 
 #### 용량 고르기 (R06)
 

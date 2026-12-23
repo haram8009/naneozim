@@ -41,6 +41,10 @@ BEGIN
   UPDATE item i SET assignee_member_id = NULL, version = i.version + 1
    WHERE i.assignee_member_id = target;
   GET DIAGNOSTICS n_assigned = ROW_COUNT;
+  -- 추천 기능 배포 전 DB와 배포 후 DB 양쪽에서 동작해야 한다.
+  IF to_regclass('item_recommendation') IS NOT NULL THEN
+    DELETE FROM item_recommendation WHERE member_id = target;
+  END IF;
   DELETE FROM member_baggage b WHERE b.member_id = target;
   GET DIAGNOSTICS n_baggage = ROW_COUNT;
 

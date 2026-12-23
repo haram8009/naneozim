@@ -2,6 +2,7 @@ package com.naneozim.recommendation;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -66,7 +67,11 @@ class CatalogSuggestionApiTest {
 
   private Cookie member(String name) throws Exception {
     long kakao = KAKAO_IDS.incrementAndGet();
-    fixtures.member(tripId, fixtures.user(kakao), name, Instant.now());
+    long user = fixtures.user(kakao);
+    fixtures.member(tripId, user, name, Instant.now());
+    jdbc.update(
+        "insert into ai_preference(user_id, channel, enabled, notice_version) values (?, 'TEXT', true, 2)",
+        user);
     return Sessions.login(mvc, kakao);
   }
 
@@ -389,6 +394,21 @@ class CatalogSuggestionApiTest {
   }
 
   @Test
+  void AI_전송을_거절한_계정은_지금처럼_OFF다() throws Exception {
+    mvc.perform(
+            patch("/me/ai-preferences")
+                .cookie(haram)
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"channel\":\"TEXT\",\"enabled\":false,\"noticeVersion\":2}"))
+        .andExpect(status().isOk());
+
+    suggest(haram, "가상짐", true).andExpect(jsonPath("$.status").value("OFF"));
+
+    assertThat(fake.calls()).isEmpty();
+  }
+
+  @Test
   void 월한도와_AI_OFF에서도_직접_등록한다() throws Exception {
     jdbc.update(
         "insert into ai_month values(date_trunc('month',now() at time zone 'Asia/Seoul'),30000) on conflict(month_start) do update set won=30000");
@@ -420,5 +440,96 @@ class CatalogSuggestionApiTest {
     Callable<ResultActions> call = () -> suggest(haram, "가상짐", true);
     Concurrent.atOnce(List.of(call, call));
     assertThat(fake.calls()).hasSize(1);
+  }
+
+  private long haramId() {
+    return jdbc.queryForObject(
+        "select user_id from member where trip_id = ? and name = '하람'", Long.class, tripId);
+  }
+
+  private void expectUnavailable(String status, String reason) throws Exception {
+    suggest(haram, "배터리", true)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.status").value(status))
+        .andExpect(jsonPath("$.unavailableReason").value(reason))
+        .andExpect(jsonPath("$.candidates").isEmpty());
+  }
+
+  @Test
+  void 후보를_찾았거나_없다고_답했으면_이유를_주지_않는다() throws Exception {
+    suggest(haram, "배터리 팩", true)
+        .andExpect(jsonPath("$.status").value("MATCHED"))
+        .andExpect(jsonPath("$.unavailableReason").doesNotExist());
+    respondIds();
+    suggest(haram, "배터리", true)
+        .andExpect(jsonPath("$.status").value("NONE"))
+        .andExpect(jsonPath("$.unavailableReason").doesNotExist());
+    respondIds(powerBank);
+    suggest(haram, "배터리", true)
+        .andExpect(jsonPath("$.status").value("READY"))
+        .andExpect(jsonPath("$.unavailableReason").doesNotExist());
+  }
+
+  @Test
+  void 꺼_두면_OFF와_DISABLED다() throws Exception {
+    fake.setEnabled(false);
+    expectUnavailable("OFF", "DISABLED");
+  }
+
+  @Test
+  void 전송을_거절했으면_OFF와_DECLINED이고_모델을_부르지_않는다() throws Exception {
+    respondIds(powerBank);
+    jdbc.update("update ai_preference set enabled = false where user_id = ?", haramId());
+    expectUnavailable("OFF", "DECLINED");
+    assertThat(fake.calls()).isEmpty();
+  }
+
+  @Test
+  void 전송을_고르지_않았어도_OFF와_DECLINED이고_모델을_부르지_않는다() throws Exception {
+    respondIds(powerBank);
+    jdbc.update("delete from ai_preference where user_id = ?", haramId());
+    expectUnavailable("OFF", "DECLINED");
+    assertThat(fake.calls()).isEmpty();
+  }
+
+  @Test
+  void 월_한도에_닿으면_OFF와_BUDGET이고_모델을_부르지_않는다() throws Exception {
+    respondIds(powerBank);
+    jdbc.update("delete from ai_month");
+    jdbc.update(
+        "insert into ai_month values (date_trunc('month', now() at time zone 'Asia/Seoul')::date, 30000)");
+    try {
+      expectUnavailable("OFF", "BUDGET");
+      assertThat(fake.calls()).isEmpty();
+    } finally {
+      jdbc.update("delete from ai_month");
+    }
+  }
+
+  @Test
+  void 하루_30번째까지_찾고_31번째는_FAILED와_DAILY_LIMIT다() throws Exception {
+    respondIds();
+    jdbc.update(
+        "insert into ai_daily values (?, (now() at time zone 'Asia/Seoul')::date, 'TEXT', 29)",
+        haramId());
+    suggest(haram, "배터리", true).andExpect(jsonPath("$.status").value("NONE"));
+    expectUnavailable("FAILED", "DAILY_LIMIT");
+    assertThat(fake.calls()).hasSize(1);
+  }
+
+  @Test
+  void 시간_초과는_TIMEOUT이고_그_밖의_실패는_ERROR다() throws Exception {
+    fake.failWith(ModelFailure.TIMEOUT);
+    expectUnavailable("FAILED", "TIMEOUT");
+    for (ModelFailure failure :
+        List.of(ModelFailure.SERVER_ERROR, ModelFailure.TOO_MANY_REQUESTS, ModelFailure.REFUSAL)) {
+      fake.failWith(failure);
+      expectUnavailable("FAILED", "ERROR");
+    }
+    fake.respondWith("{\"ids\":\"잘못된 모양\"}");
+    expectUnavailable("FAILED", "ERROR");
+    // 여섯 번째: 분당 횟수는 하루 한도가 아니다
+    expectUnavailable("FAILED", "ERROR");
+    assertThat(fake.calls()).hasSize(5);
   }
 }

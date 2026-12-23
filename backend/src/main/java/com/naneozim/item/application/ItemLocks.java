@@ -37,7 +37,7 @@ class ItemLocks {
             .optional();
     if (category.filter(ItemCategory.SHARED.name()::equals).isPresent()) {
       List<Long> others = assignee == null ? List.of() : List.of(assignee);
-      if (!membership.lockWriterAndMembers(tripId, me, others)) {
+      if (!membership.lockForPacking(tripId, me, others)) {
         throw ApiException.of(ErrorCode.TRIP_NOT_FOUND);
       }
     }

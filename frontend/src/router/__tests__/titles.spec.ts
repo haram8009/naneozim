@@ -8,6 +8,7 @@ describe('탭 제목', () => {
     ['/trips/tokyoTrip_42', '여행방 · 나눠, 짐!'],
     ['/trips/tokyoTrip_42/my-items', '내 짐 · 나눠, 짐!'],
     ['/trips/tokyoTrip_42/expenses', '경비 · 나눠, 짐!'],
+    ['/trips/tokyoTrip_42/my-info', '내 정보 · 나눠, 짐!'],
     ['/trips/tokyoTrip_42/my-items/new', '짐 추가 · 나눠, 짐!'],
     ['/trips/tokyoTrip_42/my-items/baggage', '수하물 허용량 · 나눠, 짐!'],
     ['/trips/tokyoTrip_42/my-items/3', '짐 수정 · 나눠, 짐!'],
@@ -16,6 +17,9 @@ describe('탭 제목', () => {
     ['/invites/abc', '여행방 초대 · 나눠, 짐!'],
     ['/invites/abc/name', '이름 입력 · 나눠, 짐!'],
     ['/privacy', '개인정보 처리방침 · 나눠, 짐!'],
+    ['/account/ai', 'AI 전송 설정 · 나눠, 짐!'],
+    ['/trips/tokyoTrip_42/menu/account/ai', 'AI 전송 설정 · 나눠, 짐!'],
+    ['/trips/tokyoTrip_42/menu/guide/install', '홈 화면에 추가 · 나눠, 짐!'],
     ['/feedback', '의견 보내기 · 나눠, 짐!'],
   ])('%s로 가면 탭 제목이 "%s"이다', async (path, title) => {
     const router = createAppRouter(createMemoryHistory())

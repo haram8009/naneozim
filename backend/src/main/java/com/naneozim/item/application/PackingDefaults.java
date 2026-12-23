@@ -4,6 +4,7 @@ import com.naneozim.common.error.ApiException;
 import com.naneozim.common.error.ErrorCode;
 import com.naneozim.item.domain.ItemLocation;
 import java.sql.Types;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
@@ -16,14 +17,23 @@ class PackingDefaults {
 
   private final JdbcClient jdbc;
 
-  PackingDefaults(JdbcClient jdbc) {
+  private final ApplicationEventPublisher events;
+
+  PackingDefaults(JdbcClient jdbc, ApplicationEventPublisher events) {
+    this.events = events;
     this.jdbc = jdbc;
+  }
+
+  void assigned(long tripId, Long memberId) {
+    if (memberId != null) {
+      events.publishEvent(new SharedItemAssigned(tripId, memberId));
+    }
   }
 
   /** 기본 위치 SQL 식. catalog는 품목 ID 열, member는 챙기는 멤버 ID 열(미정인 공용 짐은 "null"). */
   static String locationSql(String catalog, String member) {
     return """
-        (case when exists (select 1 from carriage_rule r where r.catalog_item_id = %s) then null
+        (case when exists (select 1 from catalog_item c where c.id = %s and c.restricted) then null
               when exists (select 1 from member_baggage b where b.member_id = %s
                            and not b.no_flight and b.checked_allowance_g = 0) then 'CABIN'
               else 'CHECKED' end)"""

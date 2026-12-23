@@ -17,7 +17,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 @EnableConfigurationProperties(AiBudget.Prices.class)
 record AiBudget(
     Prices prices,
-    OpenAiProperties provider,
+    AiSwitch switches,
     TransactionTemplate tx,
     JdbcClient jdbc,
     LoginAccounts accounts,
@@ -54,24 +54,34 @@ record AiBudget(
     }
   }
 
+  private static boolean isDestination(Attempt attempt) {
+    return attempt == Attempt.FIRST || attempt == Attempt.RETRY;
+  }
+
+  private static boolean isPhoto(Attempt attempt) {
+    return attempt == Attempt.CONFIRMED_PHOTO;
+  }
+
+  @Override
+  public boolean isOpen(Attempt attempt) {
+    boolean enabled =
+        isDestination(attempt)
+            ? prices.destinationEnabled()
+            : isPhoto(attempt) ? prices.photoEnabled() : prices.textEnabled();
+    return switches.callable(enabled);
+  }
+
   @Override
   public ResponsesOutcome send(
       long user, Attempt attempt, ResponsesRequest request, Supplier<ResponsesOutcome> call) {
-    boolean destination = attempt == Attempt.FIRST || attempt == Attempt.RETRY;
-    boolean photo = attempt == Attempt.CONFIRMED_PHOTO;
-    boolean enabled =
-        destination
-            ? prices.destinationEnabled()
-            : photo ? prices.photoEnabled() : prices.textEnabled();
-    if (prices.directOnly() && !"https://api.openai.com/v1".equals(provider.baseUrl()))
-      return new Failed(ModelFailure.OFF);
-    if (!enabled || !prices.valid(provider.model()) || request.maxOutputTokens() <= 0)
-      return new Failed(ModelFailure.OFF);
+    boolean destination = isDestination(attempt);
+    boolean photo = isPhoto(attempt);
+    if (!isOpen(attempt) || request.maxOutputTokens() <= 0) return new Failed(ModelFailure.OFF);
     BigDecimal max = prices.won(prices.maxInputTokens(), request.maxOutputTokens());
     Reservation r =
         tx.execute(
             status -> {
-              var held = reserve(user, attempt, destination, photo, max);
+              var held = reserve(user, destination, photo, max);
               if (held.failure() == null && !limiter.tryAcquire(request.schemaName(), user)) {
                 status.setRollbackOnly();
                 return new Reservation(null, ModelFailure.RATE_LIMITED);
@@ -97,22 +107,12 @@ record AiBudget(
     return now.atZone(ZoneId.of("Asia/Seoul")).toLocalDate();
   }
 
-  private Reservation reserve(
-      long user, Attempt attempt, boolean destination, boolean photo, BigDecimal max) {
+  private Reservation reserve(long user, boolean destination, boolean photo, BigDecimal max) {
     if (!destination) {
       accounts.lock(user);
       var choice = preferences.get(user);
       Boolean allowed = photo ? choice.photoAcknowledged() : choice.textEnabled();
-      // 기존 수동 검색은 요청별 externalProcessing 확인을 마쳤다. 이전 버전 선택은 재사용하지 않는다.
-      boolean manual =
-          attempt == Attempt.NAME_MATCH
-              && allowed == null
-              && jdbc.sql("select 1 from ai_preference where user_id=? and channel='TEXT'")
-                  .param(user)
-                  .query(Integer.class)
-                  .optional()
-                  .isEmpty();
-      if (!manual && !Boolean.TRUE.equals(allowed)) return new Reservation(null, ModelFailure.OFF);
+      if (!Boolean.TRUE.equals(allowed)) return new Reservation(null, ModelFailure.DECLINED);
     }
     LocalDate today = day(Instant.now());
     LocalDate month = today.withDayOfMonth(1);
@@ -124,7 +124,7 @@ record AiBudget(
             .single()
             .add(max);
     if (total.compareTo(BigDecimal.valueOf(30000)) > 0)
-      return new Reservation(null, ModelFailure.OFF);
+      return new Reservation(null, ModelFailure.BUDGET);
     if (!destination
         && jdbc.sql(
                     """
@@ -134,7 +134,7 @@ record AiBudget(
                    """)
                 .params(user, today, photo ? "PHOTO" : "TEXT", photo ? 10 : 30)
                 .update()
-            == 0) return new Reservation(null, ModelFailure.RATE_LIMITED);
+            == 0) return new Reservation(null, ModelFailure.DAILY_LIMIT);
     jdbc.sql("update ai_month set won=? where month_start=?").params(total, month).update();
     if (total.compareTo(BigDecimal.valueOf(24000)) >= 0
         && total.subtract(max).compareTo(BigDecimal.valueOf(24000)) < 0)

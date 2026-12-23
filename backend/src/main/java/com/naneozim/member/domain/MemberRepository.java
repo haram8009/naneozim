@@ -64,6 +64,13 @@ public interface MemberRepository extends JpaRepository<Member, Long> {
   @Query("update Member m set m.leftAt = :leftAt where m.id = :memberId and m.leftAt is null")
   void markLeft(long memberId, Instant leftAt);
 
+  @Modifying
+  @Query(
+      value =
+          "update item_recommendation set action='DISMISS' where member_id=:memberId and action='SHOWN'",
+      nativeQuery = true)
+  void dismissPendingRecommendations(long memberId);
+
   /** 이름만 고친다. 엔티티로 쓰면 행 전체를 다시 써서 그 사이 커밋된 확정을 덮는다. */
   @Modifying
   @Query("update Member m set m.name = :name where m.id = :memberId")
@@ -92,6 +99,14 @@ public interface MemberRepository extends JpaRepository<Member, Long> {
               + " order by id for share",
       nativeQuery = true)
   List<Long> lockActiveAll(long tripId, Collection<Long> ids);
+
+  // 새 담당자의 확정을 풀 수 있으므로 처음부터 쓰기 잠금을 잡는다.
+  @Query(
+      value =
+          "select id from member where trip_id = :tripId and id in (:ids) and left_at is null"
+              + " order by id for no key update",
+      nativeQuery = true)
+  List<Long> lockForPacking(long tripId, Collection<Long> ids);
 
   boolean existsByIdAndTripIdAndLeftAtIsNull(long id, long tripId);
 

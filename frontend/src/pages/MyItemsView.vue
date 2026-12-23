@@ -1,11 +1,16 @@
 <script setup lang="ts">
+import { trackBeta } from '@/utils/betaEvents'
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
-import { RouterLink, useRoute } from 'vue-router'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import plus from '@/assets/icons/plus.svg'
+import cameraIcon from '@/assets/icons/camera.svg'
+import PhotoSheet from '@/components/organisms/photo-sheet/PhotoSheet.vue'
+import { useAiPreferences } from '@/composables/useAiPreferences'
 import AppIcon from '@/components/atoms/app-icon/AppIcon.vue'
 import { ApiError, api, call, confirmationBlockers } from '@/api/client'
 import type { components } from '@/api/schema'
 import ConfirmIssuesSheet from '@/components/organisms/confirm-issues-sheet/ConfirmIssuesSheet.vue'
+import RecommendationSheet from '@/components/organisms/recommendation-sheet/RecommendationSheet.vue'
 import InitialItemsSheet from '@/components/organisms/initial-items-sheet/InitialItemsSheet.vue'
 import DropDock from '@/components/organisms/drop-dock/DropDock.vue'
 import MyBagCard from '@/components/organisms/my-bag-card/MyBagCard.vue'
@@ -27,6 +32,7 @@ import {
   groupByBag,
   itemIssue,
   type ItemIssue,
+  type ConfirmWarningRow,
 } from '@/utils/carriage'
 import { floorPercent } from '@/utils/format'
 
@@ -56,20 +62,36 @@ const { myItems, reload } = useMyItems(tripId, { poll: true })
 const { shown, toggle } = useItemCheck(tripId, reload)
 const toast = useToastStore()
 const handleError = useTripErrorHandler()
+const photo = ref(false)
+const trigger = useTemplateRef('camera')
+const ai = useAiPreferences()
+void ai.load()
+watch(tripId, () => (photo.value = false))
+function closePhoto() {
+  photo.value = false
+  void nextTick(() => trigger.value?.focus())
+}
 
 /** 개인 짐을 아직 고르지 않았으면 들어올 때마다(다른 방으로 옮길 때도) 고르는 시트를 띄운다(log 12/21, NT102). */
 const initial = useInitialItems(tripId)
-watch(tripId, () => void initial.check(), { immediate: true })
+watch(tripId, () => void initial.check())
+const { suggestions, busy, decide } = initial.recommendations
+const router = useRouter()
+const afterCreate = !!router.options.history.state.suggestItems
+void initial.check(afterCreate)
+if (afterCreate) {
+  void router.replace({ path: route.fullPath, state: { suggestItems: false }, force: true })
+}
 const pageTitle = useTemplateRef('page-title')
 /** 저절로 뜬 시트라 돌아갈 버튼이 없다. 닫히면(다른 방으로 옮겨 닫혀도) 화면 제목으로 포커스를 돌려준다. */
-watch(initial.open, (now) => {
-  if (!now) void nextTick(() => pageTitle.value?.focus())
+watch([initial.open, suggestions], ([open, items]) => {
+  if (!open && !items.length) void nextTick(() => pageTitle.value?.focus())
 })
 function closeInitial() {
   initial.close()
 }
-async function chooseInitial(catalogItemIds: number[]) {
-  if (await initial.choose(catalogItemIds)) void reload()
+async function chooseInitial(catalogItemIds: number[], manual?: number[]) {
+  if (await initial.choose(catalogItemIds, manual)) void reload()
 }
 
 /** 누른 값을 반영한 내 짐. 진행률과 목록은 이 값으로 그린다. */
@@ -88,7 +110,10 @@ const issues = computed(() => {
   const response = myItems.value
   if (!response) return new Map<number, ItemIssue | null>()
   return new Map<number, ItemIssue | null>(
-    response.items.map((entry) => [entry.item.id, itemIssue(entry, response.confirmBlockers)]),
+    response.items.map((entry) => [
+      entry.item.id,
+      itemIssue(entry, response.confirmBlockers, response),
+    ]),
   )
 })
 
@@ -96,22 +121,63 @@ const issues = computed(() => {
 const confirming = ref(false)
 const movingId = ref<number | null>(null)
 const reviewing = ref(false)
-const warningRows = computed(() => (myItems.value ? confirmWarningRows(myItems.value) : []))
+const resumed = ref(!!router.options.history.state.reviewResult)
+const reviewRows = computed(() => {
+  const response = myItems.value
+  if (!response) return []
+  const rows = new Map<string, ConfirmWarningRow>()
+  for (const issue of response.confirmBlockers) {
+    const entry = response.items.find(({ item }) => item.id === issue.itemId)
+    if (!entry) continue
+    const key = `item-${entry.item.id}`
+    if (rows.has(key)) continue
+    const verdict = entry.item.location && entry.carriage?.[entry.item.location]
+    const reason = verdict?.reasons.some(({ code }) => code === 'CONDITION_REQUIRED')
+      ? '추가 정보가 필요해요'
+      : (issues.value.get(entry.item.id)?.text ?? '추가 정보가 필요해요')
+    rows.set(key, { key, name: entry.item.name, reason, entry })
+  }
+  for (const row of confirmWarningRows(response)) {
+    const entry = response.items.find(({ item }) => row.key === `item-${item.id}`)
+    if (!rows.has(row.key)) rows.set(row.key, { ...row, entry })
+  }
+  return [...rows.values()]
+})
+
+function editIssue(item: Item) {
+  const params = { tripId: tripId.value, itemId: item.id }
+  const state = { reviewItem: true }
+  void router.push(
+    item.category === 'SHARED'
+      ? { name: 'shared-item-edit', params, query: { from: 'my-items' }, state }
+      : { name: 'my-item-edit', params, state },
+  )
+}
 /** '목록 확정'과 '확정 취소'는 같은 버튼이라 바뀌어도 포커스가 남는다. */
 const confirmButton = useTemplateRef('confirm-button')
-useTabBarInert(() => reviewing.value || initial.open.value)
+const reviewButton = useTemplateRef('review-button')
+useTabBarInert(
+  () => photo.value || reviewing.value || initial.open.value || suggestions.value.length > 0,
+)
 
-/** 시트를 취소하면 포커스를 목록 확정 버튼으로 돌려준다. */
+/** 확정 뒤에는 '확인할 짐 보기'로, 확정 전에는 '목록 확정'으로 돌아간다. */
 function closeReview() {
+  resumed.value = false
   reviewing.value = false
-  void nextTick(() => confirmButton.value?.focus())
+  void nextTick(() => (reviewButton.value ?? confirmButton.value)?.focus())
 }
 
-// 시트가 열린 사이 다시 불러 확인할 짐이 없어졌거나 다른 기기에서 확정했으면 닫는다.
+// 수정 후에는 남은 문제를 다시 읽는다. 모두 해결해도 확정은 직접 누른다.
 watch(myItems, (response) => {
+  if (response && resumed.value && !reviewing.value) {
+    reviewing.value = true
+    void router.replace({ path: route.fullPath, state: { reviewResult: false }, force: true })
+    return
+  }
   if (!reviewing.value || confirming.value) return
-  if (!response || response.confirmedAt || warningRows.value.length === 0) closeReview()
+  if (!response || (!resumed.value && !reviewRows.value.length)) closeReview()
 })
+watch(tripId, closeReview)
 
 /** 막는 것으로 스크롤하고 그 링크에 포커스를 둔다. 짐이면 그 줄, 허용량 없음이면 '허용량 넣기'가 있는 내 가방 칸. */
 function showBlocker(blocker: ConfirmIssue) {
@@ -125,12 +191,12 @@ function showBlocker(blocker: ConfirmIssue) {
 function startConfirm() {
   const response = myItems.value
   if (!response || confirming.value) return
-  const [blocker] = response.confirmBlockers
+  const blocker = response.confirmBlockers.find((issue) => issue.itemId === null)
   if (blocker) {
     toast.show('확정하기 전에 고칠 짐이 있어요.')
     return showBlocker(blocker)
   }
-  if (warningRows.value.length > 0) reviewing.value = true
+  if (response.confirmBlockers.length || response.confirmWarnings.length) reviewing.value = true
   else void confirm()
 }
 
@@ -140,12 +206,20 @@ function startConfirm() {
  * 포커스만 버튼으로 돌려준다(떠나면 버튼이 없어 아무 일도 없다).
  */
 async function confirm() {
+  const response = myItems.value
+  if (!response || response.confirmedAt || confirming.value || response.confirmBlockers.length)
+    return
+  const warningVersion = response.confirmWarnings.length ? response.warningVersion : undefined
   confirming.value = true
   let blocker: ConfirmIssue | undefined
   try {
     await call(
-      api.POST('/trips/{tripId}/me/confirmation', { params: { path: { tripId: tripId.value } } }),
+      api.POST('/trips/{tripId}/me/confirmation', {
+        body: warningVersion ? { warningVersion } : undefined,
+        params: { path: { tripId: tripId.value } },
+      }),
     )
+    trackBeta({ name: 'list_confirmed' })
   } catch (error) {
     if (!(error instanceof ApiError && error.code === 'CONFIRMATION_BLOCKED')) {
       confirming.value = false
@@ -157,6 +231,7 @@ async function confirm() {
   }
   await reload()
   confirming.value = false
+  resumed.value = false
   reviewing.value = false
   await nextTick()
   if (blocker) showBlocker(blocker)
@@ -193,6 +268,7 @@ async function move(item: Item, location: NonNullable<Item['location']>) {
         body: { version: item.version, location },
       }),
     )
+    trackBeta({ name: 'item_edited' })
   } catch (error) {
     const stale =
       error instanceof ApiError &&
@@ -292,7 +368,10 @@ const sections = computed<
 </script>
 
 <template>
-  <main class="flex flex-col gap-6 px-5 pt-4 pb-6" :inert="reviewing || initial.open.value">
+  <main
+    class="flex flex-col gap-6 px-5 pt-4 pb-6"
+    :inert="photo || reviewing || initial.open.value || suggestions.length > 0"
+  >
     <!-- 끄는 동안은 위쪽 대신 놓을 곳 세 칸. 목록을 내려 본 채로 들어도 보이게 위에 붙인다.
          든 사이 다시 불러 짐이 빠지면 칸이 없어지므로 위쪽도 targets 하나로 되돌린다. -->
     <div v-if="targets" class="sticky top-0 z-20 -mx-5 -mt-1 bg-paper px-5 pt-1 pb-2">
@@ -303,6 +382,15 @@ const sections = computed<
       class="sticky top-0 z-10 -mx-5 -mt-4 flex h-14 shrink-0 items-center justify-between gap-3 bg-paper px-5"
     >
       <h1 ref="page-title" tabindex="-1" class="text-26 font-bold text-ink outline-none">내 짐</h1>
+      <button
+        v-if="myItems && ai.preferences.value?.available?.photo"
+        ref="camera"
+        class="ml-auto grid size-11 place-items-center text-ink"
+        aria-label="사진으로 확인"
+        @click="photo = true"
+      >
+        <AppIcon :src="cameraIcon" class="size-6" />
+      </button>
       <RouterLink
         :to="{ name: 'my-item-create', params: { tripId: route.params.tripId } }"
         aria-label="짐 추가"
@@ -312,6 +400,20 @@ const sections = computed<
         추가
       </RouterLink>
     </header>
+    <div
+      v-if="myItems && !targets && ai.failed.value"
+      class="flex items-center justify-between gap-2 text-14 text-ink"
+    >
+      <p role="alert">사진 설정을 불러오지 못했어요.</p>
+      <Button
+        variant="secondary"
+        size="md"
+        class="shrink-0 px-3"
+        :disabled="ai.loading.value"
+        @click="ai.load()"
+        >다시 불러오기</Button
+      >
+    </div>
     <template v-if="myItems && !targets">
       <section aria-labelledby="packing-progress" class="flex flex-col gap-2">
         <p id="packing-progress" class="text-14 text-muted">
@@ -370,6 +472,14 @@ const sections = computed<
       </ul>
     </section>
     <Button
+      v-if="myItems?.confirmedAt && reviewRows.length"
+      ref="review-button"
+      variant="secondary"
+      :disabled="confirming"
+      @click="startConfirm"
+      >확인할 짐 보기</Button
+    >
+    <Button
       v-if="myItems"
       ref="confirm-button"
       :variant="myItems.confirmedAt ? 'secondary' : 'primary'"
@@ -379,15 +489,35 @@ const sections = computed<
       {{ myItems.confirmedAt ? '확정 취소' : '목록 확정' }}
     </Button>
   </main>
+  <PhotoSheet
+    v-if="photo"
+    :trip-id="tripId"
+    :items="items.filter((item) => item.category === 'PERSONAL')"
+    :ai="ai"
+    @applied="reload"
+    @close="closePhoto"
+  />
   <ConfirmIssuesSheet
-    v-if="reviewing"
-    :rows="warningRows"
+    v-if="reviewing && myItems"
+    :key="myItems.warningVersion"
+    :rows="reviewRows"
+    :blocked="!!myItems.confirmBlockers.length"
+    :confirmed="!!myItems.confirmedAt"
+    :result="resumed"
+    @edit="editIssue"
     :busy="confirming"
     @confirm="confirm"
     @cancel="closeReview"
   />
+  <RecommendationSheet
+    v-if="suggestions.length && !reviewing && !initial.open.value"
+    @vue:mounted="initial.recommendations.shown"
+    :items="suggestions"
+    :busy="busy"
+    @decide="decide"
+  />
   <InitialItemsSheet
-    v-if="initial.open.value && initial.destination.value"
+    v-if="!reviewing && initial.open.value && initial.destination.value"
     :items="initial.items.value"
     :destination="initial.destination.value"
     :busy="initial.sending.value"

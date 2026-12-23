@@ -35,6 +35,11 @@ public class ModelCaller {
         Attempt attempt,
         ResponsesRequest request,
         java.util.function.Supplier<ResponsesOutcome> call);
+
+    /** 이 종류의 호출이 설정에서 켜져 있는지. 계정의 선택과 남은 한도는 보지 않는다. */
+    default boolean isOpen(Attempt attempt) {
+      return true;
+    }
   }
 
   private final Dispatch dispatch;
@@ -61,6 +66,11 @@ public class ModelCaller {
     return client.isEnabled();
   }
 
+  /** {@link #isEnabled()}에 더해 이 종류의 호출이 설정(기능 플래그·비용표)에서 켜져 있는지. */
+  public boolean isEnabled(Attempt attempt) {
+    return client.isEnabled() && dispatch.isOpen(attempt);
+  }
+
   /**
    * 트랜잭션 밖에서 부른다(ai-packing.md 4장). 안에서 부르면 DB 연결과 행 잠금을 쥔 채 최대 8초를 기다리게 되므로 {@link
    * IllegalStateException}으로 막는다. 그 밖의 실패는 던지지 않고 {@link ModelResult.Failure}로 돌려준다.
@@ -78,8 +88,7 @@ public class ModelCaller {
     long start = System.nanoTime();
     ResponsesOutcome outcome =
         dispatch.send(userId, attempt, request, () -> client.send(request, attempt.timeout()));
-    if (outcome instanceof Failed f
-        && (f.failure() == ModelFailure.OFF || f.failure() == ModelFailure.RATE_LIMITED)) {
+    if (outcome instanceof Failed f && f.failure().isSkipped()) {
       countCall(schema, "SKIPPED", f.failure().name());
       return new Failure<>(f.failure());
     }
