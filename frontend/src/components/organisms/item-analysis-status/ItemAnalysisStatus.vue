@@ -108,6 +108,7 @@ function focusStatus(toSettings = false) {
 function show(next: Sheet, byUser: boolean) {
   const active = document.activeElement
   interrupted = !byUser && active instanceof HTMLInputElement ? active : null
+  if (next === 'catalog') interrupted = catalog.value
   sheet.value = next
 }
 function showNotice(byUser: boolean) {
@@ -168,7 +169,11 @@ function run() {
 }
 const manual = ref<CatalogCandidate | null>(null)
 function search() {
-  if (props.chosen && props.chosen === manual.value) return show('catalog', true)
+  if (props.chosen && props.chosen === manual.value) {
+    show('catalog', true)
+    interrupted = null // [바꾸기]는 이름 아래 표시로 포커스를 돌린다.
+    return
+  }
   trackBeta({ name: 'match_requested' })
   kept.value = false
   missed.value = false
@@ -213,8 +218,7 @@ watch(sheet, (now) => (open.value = now !== null), { flush: 'sync' })
 watch(sheet, (now, before) => {
   if (before && !now && !focusElsewhere) {
     const back = interrupted
-    if (before === 'catalog' && catalog.value) void nextTick(() => catalog.value?.focus())
-    else if (back) void nextTick(() => back.focus())
+    if (back) void nextTick(() => back.focus())
     else focusStatus(fromSettings)
   }
   focusElsewhere = false
@@ -318,7 +322,7 @@ function keep() {
     <CatalogSearchSheet
       v-if="sheet === 'catalog'"
       :name="name"
-      :chosen="chosen"
+      :initial-query="chosen?.name"
       @confirm="confirm"
       @close="sheet = null"
     />

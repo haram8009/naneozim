@@ -13,10 +13,7 @@ import { Sheet, SheetFooter, SheetTitle } from '@/components/molecules/sheet'
 import { withDirection } from '@/utils/josa'
 
 type Item = components['schemas']['CatalogSearchItem']
-const props = defineProps<{
-  name: string
-  chosen?: components['schemas']['CatalogCandidate'] | null
-}>()
+const props = defineProps<{ name: string; initialQuery?: string }>()
 const emit = defineEmits<{ confirm: [value: { candidate: Item; rename: boolean }]; close: [] }>()
 const route = useRoute()
 const id = useId()
@@ -35,7 +32,7 @@ watch(selected, () => (rename.value = false))
 const state = ref<'idle' | 'loading' | 'results' | 'empty' | 'failed'>('idle')
 const message = ref('')
 onMounted(() => {
-  query.value = props.chosen?.name ?? ''
+  query.value = props.initialQuery ?? ''
   input.value?.focus()
 })
 
@@ -55,9 +52,7 @@ watch([() => query.value.trim(), retry], ([q], _, cleanup) => {
       const data = await call(api.GET('/catalog/items', { params: { query: { q } }, signal }))
       if (signal.aborted) return
       items.value = data.items
-      selected.value =
-        data.items.find((item) => item.catalogItemId === props.chosen?.catalogItemId) ??
-        data.items[0]
+      selected.value = data.items[0]
       state.value = selected.value ? 'results' : 'empty'
     } catch (error) {
       if (signal.aborted) return
@@ -185,6 +180,7 @@ function clear() {
         v-else
         class="flex-1"
         :disabled="!selected"
+        :aria-label="selected && selected.name + ' · 이 품목으로 확인'"
         @click="
           selected && emit('confirm', { candidate: selected, rename: !!renameLabel && rename })
         "
