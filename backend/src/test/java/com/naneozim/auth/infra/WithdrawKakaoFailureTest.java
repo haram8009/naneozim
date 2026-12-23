@@ -49,7 +49,8 @@ class WithdrawKakaoFailureTest {
   private static final String KEY = "synthetic-withdraw-key";
   // 느린 CI에서도 넘지 않게 넉넉히 둔다. 짧은 시간은 시간 초과를 보는 테스트만 쓴다(#546)
   private static final Duration TIMEOUT = Duration.ofSeconds(30);
-  private static final Duration SHORT_TIMEOUT = Duration.ofMillis(500);
+  // 시간 초과 테스트는 요청이 서버에 닿은 것(calls)도 보므로 그 전에 끊기지 않을 만큼은 둔다
+  private static final Duration SHORT_TIMEOUT = Duration.ofSeconds(2);
 
   @Autowired MockMvc mvc;
   @Autowired JdbcTemplate jdbc;
