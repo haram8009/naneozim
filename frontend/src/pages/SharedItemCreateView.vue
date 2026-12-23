@@ -1,13 +1,16 @@
 <script setup lang="ts">
 import { startItemTimer } from '@/utils/betaEvents'
-import { computed, ref } from 'vue'
+import { computed, ref, useTemplateRef } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api, call } from '@/api/client'
 import type { components } from '@/api/schema'
 import AssigneeField from '@/components/organisms/assignee-field/AssigneeField.vue'
+import ItemConditionField from '@/components/organisms/item-condition-field/ItemConditionField.vue'
+import ItemConditionSheet from '@/components/organisms/item-condition-sheet/ItemConditionSheet.vue'
 import ItemForm, { type ItemFormValue } from '@/components/organisms/item-form/ItemForm.vue'
 import NeedsPurchaseField from '@/components/organisms/needs-purchase-field/NeedsPurchaseField.vue'
 import PageHeader from '@/components/molecules/page-header/PageHeader.vue'
+import { useConditionSheet } from '@/composables/useConditionSheet'
 import { useItemFormCarriage } from '@/composables/useCarriagePreview'
 import { useTripHome } from '@/composables/useTripHome'
 import { useTripErrorHandler } from '@/composables/useTripErrorHandler'
@@ -40,7 +43,19 @@ const form = ref<ItemFormValue>({
   location: null,
 })
 // 공용 짐에는 반입 안내를 두지 않아(Figma 1114:14377) 예상 무게만 쓴다.
-const { estimated } = useItemFormCarriage(tripId, form)
+const { estimated, conditions } = useItemFormCarriage(tripId, form)
+const { conditions: itemConditions, fields: conditionFields } = conditions
+const conditionStatus = computed(() => conditions.status(form.value.location))
+const {
+  sheet: conditionSheet,
+  edit: editConditions,
+  confirm: confirmConditions,
+  cancel: cancelConditions,
+} = useConditionSheet({
+  form,
+  conditions,
+  editButton: useTemplateRef('condition-field'),
+})
 const needsPurchase = ref(false)
 const assigneeId = ref<number | null>(null)
 const sending = ref(false)
@@ -61,6 +76,7 @@ const body = computed<CreateItemRequest>(() => {
     ...(location !== null && { location }),
     ...(needsPurchase.value && { needsPurchase: true }),
     ...(assigneeId.value !== null && { assigneeMemberId: assigneeId.value }),
+    ...conditions.body.value,
   }
 })
 
@@ -88,11 +104,33 @@ async function create() {
 </script>
 
 <template>
-  <PageHeader title="공용 짐 추가" :back="{ name: 'trip-home', params: { tripId } }" />
-  <main class="flex flex-col gap-6 px-5 pt-4 pb-safe-6">
-    <ItemForm v-model="form" :categories="[]" shared :weight-estimated="estimated" />
+  <PageHeader
+    title="공용 짐 추가"
+    :back="{ name: 'trip-home', params: { tripId } }"
+    :inert="!!conditionSheet || undefined"
+  />
+  <main class="flex flex-col gap-6 px-5 pt-4 pb-safe-6" :inert="!!conditionSheet || undefined">
+    <ItemForm v-model="form" :categories="[]" shared :weight-estimated="estimated">
+      <template #location>
+        <ItemConditionField
+          ref="condition-field"
+          :fields="conditionFields"
+          :conditions="itemConditions"
+          :status="conditionStatus"
+          @edit="editConditions"
+          @retry="conditions.check"
+        />
+      </template>
+    </ItemForm>
     <NeedsPurchaseField v-model="needsPurchase" />
     <AssigneeField v-if="home" v-model="assigneeId" :options="options" />
     <Button :disabled="!valid || sending" @click="create">공용 짐 추가</Button>
   </main>
+  <ItemConditionSheet
+    v-if="conditionSheet"
+    :fields="conditionSheet.fields"
+    :initial="itemConditions"
+    @confirm="confirmConditions"
+    @cancel="cancelConditions"
+  />
 </template>

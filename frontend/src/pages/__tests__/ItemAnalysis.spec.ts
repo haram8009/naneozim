@@ -273,6 +273,10 @@ describe('짐 추가 · 이름 자동 분석', () => {
     expect(bodies).toEqual([])
     expect(dialog(w).text()).toContain('보조배터리는 위탁할 수 없어요')
     await press(w, '기내로 변경')
+    // 기내에서는 용량을 알아야 판정한다(S25). 모르면 그대로 저장한다.
+    expect(dialog(w).text()).toContain('배터리 정보')
+    await press(w, '잘 모르겠어요')
+    await vi.waitFor(() => expect(bodies).toHaveLength(1))
     expect(bodies).toEqual([expect.objectContaining({ name: '배터리', location: 'CABIN' })])
   })
 
