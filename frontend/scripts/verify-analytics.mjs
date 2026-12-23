@@ -184,8 +184,8 @@ try {
       mimeType: 'image/png',
       buffer: Buffer.from(photo, 'base64'),
     })
-    await button('이 사진 분석하기').click()
-    await button('1건 적용').click()
+    await button('이 사진으로 짐 확인하기').click()
+    await button('1종만 반영하기').click()
     await p.getByText('체크 완료').first().waitFor()
   })
   await step(['distribution_ready', 'distribution_preview'], async () => {
