@@ -265,7 +265,9 @@ describe('짐 추가 · 이름 자동 분석', () => {
     await press(w, '비슷한 품목 찾기')
     await press(w, '이 품목으로 확인')
     await vi.waitFor(() => expect(weight(w).element.value).toBe('200'))
-    await field(w, '위탁 (넣을 수 없음)').setValue(true)
+    await shown(w, '위탁 (넣을 수 없음)')
+    const checked = w.findAll('label').find((l) => l.text().startsWith('위탁'))!
+    await checked.get('input').setValue(true)
     await shown(w, '위탁에는 넣을 수 없어요')
     await press(w, '추가')
     expect(bodies).toEqual([])
