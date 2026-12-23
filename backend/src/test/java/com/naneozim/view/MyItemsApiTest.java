@@ -115,8 +115,19 @@ class MyItemsApiTest {
                 .content(
                     "{\"noFlight\":false,\"cabinAllowanceG\":7000,\"checkedAllowanceG\":15000}"))
         .andExpect(status().isOk());
+    String before =
+        mvc.perform(get("/trips/{t}/me/items", publicId(trip)).cookie(session))
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    String version = JsonPath.read(before, "$.warningVersion");
     String confirmation =
-        mvc.perform(post("/trips/{t}/me/confirmation", publicId(trip)).cookie(session).with(csrf()))
+        mvc.perform(
+                post("/trips/{t}/me/confirmation", publicId(trip))
+                    .cookie(session)
+                    .with(csrf())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"warningVersion\":\"%s\"}".formatted(version)))
             .andExpect(status().isOk())
             .andReturn()
             .getResponse()

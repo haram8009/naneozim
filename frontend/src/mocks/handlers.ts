@@ -411,14 +411,27 @@ function mockCatalogItem(name: string, catalogItemId?: number) {
   return name.trim().startsWith('보조배터리') ? battery : null
 }
 
-export function mockCarriagePreview(name: string) {
+/** `total`은 지금 입력한 수량까지 더한 내 짐의 같은 품목 수. 보조배터리는 2개를 넘으면 수량 초과다. */
+export function mockCarriagePreview(name: string, total = 1) {
   const source = {
     sourceUrl: 'https://www.korea.kr/news/policyNewsView.do?newsId=148962298',
     effectiveDate: '2026-12-23',
   }
+  const over: components['schemas']['CarriageReason'][] =
+    total > 2
+      ? [
+          {
+            code: 'QUANTITY_EXCEEDED',
+            note: '1인 2개',
+            ...source,
+            totalQuantity: total,
+            maxQuantity: 2,
+          },
+        ]
+      : []
   const limited: components['schemas']['CarriageVerdict'] = {
-    reasons: [],
-    result: 'LIMITED',
+    reasons: over,
+    result: over.length ? 'FORBIDDEN' : 'LIMITED',
     note: '1인 2개, 160Wh 이하. 100Wh 초과는 항공사 승인 필요. 기내에서 충전·사용 금지',
     ...source,
   } as const
@@ -442,6 +455,7 @@ export function mockCarriagePreview(name: string) {
               totalQuantity: null,
               maxQuantity: null,
             },
+            ...over,
           ],
         },
       },
@@ -479,8 +493,42 @@ export function mockCarriagePreview(name: string) {
 }
 
 export const handlers = [
+  http.get('*/api/trips/:tripId/me/favorite-candidates', () =>
+    HttpResponse.json({
+      pending: false,
+      manualAvailable: false,
+      items: [],
+    } satisfies components['schemas']['FavoriteCandidatesResponse']),
+  ),
+  http.post(
+    '*/api/trips/:tripId/me/favorite-review',
+    () => new HttpResponse(null, { status: 204 }),
+  ),
   http.get('*/api/me', () => HttpResponse.json(mockMe)),
   http.delete('*/api/me', () => new HttpResponse(null, { status: 204 })),
+  http.post('*/api/trips/:tripId/items/scan-confirm', async ({ request }) => {
+    const { rows } = (await request.json()) as components['schemas']['ScanConfirmRequest']
+    return HttpResponse.json({
+      rows: rows.map(({ clientRowId, action, itemId }) => ({
+        clientRowId,
+        result: action === 'CHECK' ? 'CHECKED' : 'CREATED',
+        itemId: itemId ?? 300,
+        findings: [],
+      })),
+      confirmationCleared: false,
+      confirmed: false,
+    } satisfies components['schemas']['ScanConfirmResponse'])
+  }),
+  http.post('*/api/trips/:tripId/items/recognize', () =>
+    HttpResponse.json({
+      analysisId: '12345678-1234-4234-8234-123456789abc',
+      unavailableReason: null,
+      rows: [
+        { name: '옷', quantity: 1, uncertain: false, candidates: [{ itemId: 202, version: 0 }] },
+        { name: '양말', quantity: null, uncertain: true, candidates: [] },
+      ],
+    } satisfies components['schemas']['PhotoAnalysisResponse']),
+  ),
   http.get('*/api/me/ai-preferences', () => HttpResponse.json(aiPreferences)),
   http.patch('*/api/me/ai-preferences', async ({ request }) => {
     const { channel, enabled } =
@@ -598,9 +646,14 @@ export const handlers = [
     '*/api/trips/:tripId/catalog-suggestions',
     async ({ request }) => HttpResponse.json(mockCatalogSuggestion((await request.json()).name)),
   ),
-  http.get('*/api/trips/:tripId/me/carriage-preview', ({ request }) =>
-    HttpResponse.json(mockCarriagePreview(new URL(request.url).searchParams.get('name') ?? '')),
-  ),
+  // 내 짐 예시에 보조배터리(201)가 하나 있다. 그 짐을 고칠 때는 뺀다.
+  http.get('*/api/trips/:tripId/me/carriage-preview', ({ request }) => {
+    const query = new URL(request.url).searchParams
+    const mine = query.get('excludeItemId') === '201' ? 0 : 1
+    return HttpResponse.json(
+      mockCarriagePreview(query.get('name') ?? '', mine + Number(query.get('quantity') ?? 1)),
+    )
+  }),
   // 지출 상세·수정·삭제: 목록의 지출만 있다. 고치면 보낸 값을 더하고 version을 올린다. 목록은 그대로다.
   http.get('*/api/trips/:tripId/expenses/:expenseId', ({ params }) => {
     const found = mockExpense(Number(params.expenseId))

@@ -129,7 +129,7 @@ describe('내 짐 추가', () => {
     await flushPromises()
     expect(field(wrapper, '무엇을 챙기나요?').element.value).toBe('')
     expect(stepperValue(wrapper)).toBe('1')
-    expect(field(wrapper, '무게 (1개) kg').element.value).toBe('')
+    expect(field(wrapper, '무게 (1개) g').element.value).toBe('')
     expect(radio(wrapper, '개인').element.checked).toBe(true)
     expect(
       radio(wrapper, '개인').element.closest('fieldset')?.querySelector('legend')?.textContent,
@@ -151,7 +151,7 @@ describe('내 짐 추가', () => {
     const bodies = capturePost()
     const { wrapper } = await open()
     await field(wrapper, '무엇을 챙기나요?').setValue('여행자 보험 증서')
-    await field(wrapper, '무게 (1개) kg').setValue('0.05')
+    await field(wrapper, '무게 (1개) g').setValue('50')
     await setStepper(wrapper, 2)
     await radio(wrapper, '필수').setValue(true)
     await radio(wrapper, '몸에 지님').setValue(true)
@@ -215,7 +215,7 @@ describe('내 짐 추가', () => {
     expect(button(wrapper, '추가').attributes('disabled')).toBeDefined()
     await field(wrapper, '무엇을 챙기나요?').setValue('카메라')
     expect(button(wrapper, '추가').attributes('disabled')).toBeUndefined()
-    await field(wrapper, '무게 (1개) kg').setValue('abc')
+    await field(wrapper, '무게 (1개) g').setValue('abc')
     expect(button(wrapper, '추가').attributes('disabled')).toBeDefined()
   })
 
@@ -322,10 +322,10 @@ describe('내 짐 추가 · 예상 무게와 반입 안내', () => {
     const bodies = capturePost()
     const { wrapper } = await open()
     await field(wrapper, '무엇을 챙기나요?').setValue('보조배터리 10000mAh')
-    await vi.waitFor(() => expect(field(wrapper, '무게 (1개) kg').element.value).toBe('0.2'))
+    await vi.waitFor(() => expect(field(wrapper, '무게 (1개) g').element.value).toBe('200'))
     expect(queries).toEqual([{ name: '보조배터리 10000mAh', quantity: '1' }])
     expect(wrapper.text()).toContain('예상')
-    expect(wrapper.text()).toContain('합계 0.2 kg')
+    expect(wrapper.text()).toContain('합계 200 g')
     await button(wrapper, '추가').trigger('click')
     await flushPromises()
     expect(bodies).toEqual([{ category: 'PERSONAL', name: '보조배터리 10000mAh', quantity: 1 }])
@@ -335,12 +335,12 @@ describe('내 짐 추가 · 예상 무게와 반입 안내', () => {
     capturePreview()
     const bodies = capturePost()
     const { wrapper } = await open()
-    await field(wrapper, '무게 (1개) kg').setValue('0.3')
+    await field(wrapper, '무게 (1개) g').setValue('300')
     await field(wrapper, '무엇을 챙기나요?').setValue('보조배터리')
     await flushPromises()
     await new Promise((resolve) => setTimeout(resolve, PREVIEW_DELAY_MS + 50))
     await flushPromises()
-    expect(field(wrapper, '무게 (1개) kg').element.value).toBe('0.3')
+    expect(field(wrapper, '무게 (1개) g').element.value).toBe('300')
     expect(wrapper.text()).not.toContain('예상')
     await button(wrapper, '추가').trigger('click')
     await flushPromises()
@@ -349,24 +349,22 @@ describe('내 짐 추가 · 예상 무게와 반입 안내', () => {
 
   it('NT20 합계는 무게 × 수량이다', async () => {
     const { wrapper } = await open()
-    await field(wrapper, '무게 (1개) kg').setValue('0.3')
+    await field(wrapper, '무게 (1개) g').setValue('300')
     await setStepper(wrapper, 2)
-    expect(wrapper.text()).toContain('합계 0.6 kg')
+    expect(wrapper.text()).toContain('합계 600 g')
   })
 
-  it('NT26 금지된 위치를 고르면 서버 문구 상자와 기준일·출처 줄을 보인다', async () => {
+  it('NT26 금지된 위치를 고르면 서버 문구 상자와 기준일·관련 규정 보기를 보인다', async () => {
     const { wrapper } = await open()
     await field(wrapper, '무엇을 챙기나요?').setValue('보조배터리')
-    await vi.waitFor(() => expect(field(wrapper, '무게 (1개) kg').element.value).toBe('0.2'))
+    await vi.waitFor(() => expect(field(wrapper, '무게 (1개) g').element.value).toBe('200'))
     expect(notice(wrapper).text()).toBe('')
     await radio(wrapper, '위탁').setValue(true)
     const box = notice(wrapper)
     expect(box.text()).toContain('위탁 수하물에 넣을 수 없어요')
-    expect(box.text()).toContain('기준 2026-12-23 · 출처 (새 탭) · 최종 확인은 항공사에서')
-    const source = box.get('a')
-    expect(source.text()).toBe('출처 (새 탭)')
-    expect(source.attributes('href')).toContain('korea.kr')
-    expect(source.attributes('target')).toBe('_blank')
+    expect(box.text().replace(/\s+/g, ' ')).toContain(
+      '기준 2026-12-23 · 관련 규정 보기 · 최종 확인은 항공사에서',
+    )
   })
 
   it('NT28 규칙에 없는 이름은 회색 한 줄 대신 이름 칸 아래에 확인 필요를 보인다', async () => {
@@ -389,9 +387,9 @@ describe('내 짐 추가 · 예상 무게와 반입 안내', () => {
     const { wrapper } = await open()
     await field(wrapper, '무엇을 챙기나요?').setValue('보조배터리')
     await radio(wrapper, '위탁').setValue(true)
-    await vi.waitFor(() => expect(field(wrapper, '무게 (1개) kg').element.value).toBe('0.2'))
+    await vi.waitFor(() => expect(field(wrapper, '무게 (1개) g').element.value).toBe('200'))
     await field(wrapper, '무엇을 챙기나요?').setValue('')
-    expect(field(wrapper, '무게 (1개) kg').element.value).toBe('')
+    expect(field(wrapper, '무게 (1개) g').element.value).toBe('')
     expect(wrapper.text()).not.toContain('예상')
     expect(notice(wrapper).text()).toBe('')
   })
@@ -448,7 +446,7 @@ describe('내 짐 추가 · 예상 무게와 반입 안내', () => {
     const { wrapper } = await open()
     await field(wrapper, '무엇을 챙기나요?').setValue('카메라')
     await radio(wrapper, '위탁').setValue(true)
-    await vi.waitFor(() => expect(field(wrapper, '무게 (1개) kg').element.value).toBe('0.5'))
+    await vi.waitFor(() => expect(field(wrapper, '무게 (1개) g').element.value).toBe('500'))
     expect(notice(wrapper).text()).toBe('')
   })
 })
@@ -499,10 +497,11 @@ describe('내 짐 추가 · 이름 확인', () => {
     expect(queries[queries.length - 1]).toMatchObject({ name: '보조배터리' })
     expect(field(wrapper, '무엇을 챙기나요?').element.value).toBe('배터리')
     // 고른 품목의 예상 무게를 '예상'으로 채우고, 무게는 보내지 않아 서버가 그 품목의 무게로 저장한다(log 12/22 N05).
-    await vi.waitFor(() => expect(field(wrapper, '무게 (1개) kg').element.value).toBe('0.2'))
+    await vi.waitFor(() => expect(field(wrapper, '무게 (1개) g').element.value).toBe('200'))
     expect(wrapper.text()).toContain('예상')
     expect(document.activeElement?.textContent?.trim()).toBe('바꾸기')
     await press(wrapper, '추가')
+    await press(wrapper, '나중에 수정')
     expect(bodies[0]).toEqual({
       category: 'PERSONAL',
       name: '배터리',
@@ -526,11 +525,12 @@ describe('내 짐 추가 · 이름 확인', () => {
     await press(wrapper, '이 품목으로 확인')
     expect(field(wrapper, '무엇을 챙기나요?').element.value).toBe('보조배터리')
     // 먼저 고른 품목과 같은 이름이라 미리보기를 다시 받지 않아도 예상 무게를 채우고, 포커스는 이름 칸으로 돌아간다.
-    await vi.waitFor(() => expect(field(wrapper, '무게 (1개) kg').element.value).toBe('0.2'))
+    await vi.waitFor(() => expect(field(wrapper, '무게 (1개) g').element.value).toBe('200'))
     expect(document.activeElement).toBe(field(wrapper, '무엇을 챙기나요?').element)
     await vi.waitFor(() => expect(notice(wrapper).text()).toContain('위탁 수하물에 넣을 수 없어요'))
     expect(wrapper.text()).not.toContain('확인 필요')
     await press(wrapper, '추가')
+    await press(wrapper, '나중에 수정')
     expect(bodies[0]).toEqual({
       category: 'PERSONAL',
       name: '보조배터리',
@@ -719,7 +719,7 @@ describe('내 짐 추가 · 이름 확인', () => {
     await button(wrapper, '비슷한 품목 찾기').trigger('click')
     await vi.waitFor(() => expect(wrapper.text()).toContain('찾는 중이에요'))
     await vi.waitFor(() => expect(answer).toBeDefined())
-    const weight = field(wrapper, '무게 (1개) kg').element
+    const weight = field(wrapper, '무게 (1개) g').element
     weight.focus()
     answer!()
     await vi.waitFor(() => expect(wrapper.text()).not.toContain('찾는 중이에요'))
@@ -747,7 +747,7 @@ describe('내 짐 추가 · 이름 확인', () => {
     )
     const { wrapper } = await open()
     await field(wrapper, '무엇을 챙기나요?').setValue('드론')
-    await vi.waitFor(() => expect(field(wrapper, '무게 (1개) kg').element.value).toBe(''))
+    await vi.waitFor(() => expect(field(wrapper, '무게 (1개) g').element.value).toBe(''))
     await new Promise((resolve) => setTimeout(resolve, PREVIEW_DELAY_MS + 50))
     await flushPromises()
     expect(wrapper.text()).not.toContain('확인 필요')

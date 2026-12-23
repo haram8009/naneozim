@@ -128,18 +128,17 @@ class RestrictedItemApiTest {
   }
 
   @Test
-  @DisplayName("위탁 허용량이 0이면 기내로 들어간 국제선 액체류를 경고하고, 미리보기와 확정이 같은 사유를 준다")
-  void 위탁이_없으면_기내_액체류를_경고한다() throws Exception {
+  @DisplayName("위탁 허용량이 0이면 기내로 들어간 국제선 액체류의 용량 누락을 막고, 미리보기와 확정이 같은 사유를 준다")
+  void 위탁이_없으면_기내_액체류의_용량_누락을_막는다() throws Exception {
     baggage(FLIGHT.formatted(0));
     add("세면도구").andExpect(jsonPath("$.location").value("CABIN"));
     add("상의").andExpect(jsonPath("$.location").value("CABIN"));
 
     String mine =
         myItems()
-            .andExpect(jsonPath("$.confirmBlockers").isEmpty())
+            .andExpect(jsonPath("$.confirmWarnings").isEmpty())
             .andExpect(
-                jsonPath("$.confirmWarnings[*].type")
-                    .value(Matchers.contains("CARRIAGE_NEEDS_REVIEW")))
+                jsonPath("$.confirmBlockers[*].type").value(Matchers.contains("CARRIAGE_LIMITED")))
             .andReturn()
             .getResponse()
             .getContentAsString();

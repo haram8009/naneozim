@@ -4,6 +4,8 @@ import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ApiError, api, call, itemConflictLatest } from '@/api/client'
 import type { components } from '@/api/schema'
+import CarriageDetail from '@/components/organisms/carriage-detail/CarriageDetail.vue'
+import CarriageFixSheet from '@/components/organisms/carriage-fix-sheet/CarriageFixSheet.vue'
 import CarriageNotice from '@/components/organisms/carriage-notice/CarriageNotice.vue'
 import ConfirmSheet from '@/components/molecules/confirm-sheet/ConfirmSheet.vue'
 import ItemForm, { type ItemFormValue } from '@/components/organisms/item-form/ItemForm.vue'
@@ -11,13 +13,15 @@ import ItemNameCheck from '@/components/organisms/item-name-check/ItemNameCheck.
 import PageHeader from '@/components/molecules/page-header/PageHeader.vue'
 import { Button } from '@/components/atoms/button'
 import VisibilitySwitch from '@/components/organisms/visibility-switch/VisibilitySwitch.vue'
+import { useCarriageDetail } from '@/composables/useCarriageDetail'
+import { useCarriageFix } from '@/composables/useCarriageFix'
 import { useItemFormCarriage } from '@/composables/useCarriagePreview'
 import { useItemEditTarget } from '@/composables/useItemEditTarget'
 import { useMyItems } from '@/composables/useMyItems'
 import { useTripErrorHandler } from '@/composables/useTripErrorHandler'
 import { useToastStore } from '@/stores/useToastStore'
 import { emptyItemForm, isValidItemForm } from '@/utils/itemForm'
-import { gramsFromKgInput, kgInput } from '@/utils/format'
+import { gramsFromInput, gInput } from '@/utils/format'
 import { withObjectParticle } from '@/utils/josa'
 
 type Item = components['schemas']['ItemResponse']
@@ -42,14 +46,15 @@ const visible = ref(false)
 const saving = ref(false)
 const deleting = ref(false)
 const confirmingDelete = ref(false)
-/** 이름 확인 시트가 열린 동안에도 머리글과 본문을 막는다. */
+/** 이름 확인 시트와 반입 규정 상세가 열린 동안에도 머리글과 본문을 막는다. */
 const checkingName = ref(false)
-const sheetOpen = computed(() => confirmingDelete.value || checkingName.value)
 const deleteButton = useTemplateRef('delete-button')
 const {
   estimatedG,
   estimated,
   notice,
+  checked,
+  judged,
   chosen,
   nameCheck,
   choose,
@@ -60,6 +65,17 @@ const {
   excludeItemId: () => item.value?.id,
   fillEmpty: () => item.value?.weightEstimated === true,
 })
+
+const noticeRef = useTemplateRef('carriage-notice')
+const {
+  open: detailOpen,
+  route: tripRoute,
+  show: showDetail,
+  close: closeDetail,
+} = useCarriageDetail(tripId, () => notice.value !== null, noticeRef)
+const sheetOpen = computed(
+  () => confirmingDelete.value || checkingName.value || detailOpen.value || fix.value !== null,
+)
 
 // 시트가 닫히면 포커스를 짐 삭제 버튼으로 돌려준다.
 watch(confirmingDelete, (open) => {
@@ -74,7 +90,7 @@ function fill(next: Item) {
   form.value = {
     name: next.name,
     quantity: next.quantity,
-    weightKg: kgInput(next.weightG),
+    weightText: gInput(next.weightG),
     category: next.category,
     location: next.location,
   }
@@ -106,8 +122,8 @@ watch(myItems, (response) => {
 const changes = computed<Omit<UpdateItemRequest, 'version'>>(() => {
   const before = item.value
   if (!before) return {}
-  const { name, quantity, weightKg, location } = form.value
-  const weightG = gramsFromKgInput(weightKg)
+  const { name, quantity, weightText, location } = form.value
+  const weightG = gramsFromInput(weightText)
   return {
     ...(name.trim() !== before.name && { name: name.trim() }),
     ...(quantity !== before.quantity && { quantity }),
@@ -155,6 +171,24 @@ async function save() {
     saving.value = false
   }
 }
+
+const {
+  fix,
+  submit,
+  later,
+  moveTo,
+  changeQuantity,
+  close: closeFix,
+} = useCarriageFix({
+  form,
+  judged,
+  myItems,
+  saved: () => item.value,
+  save,
+  opener: useTemplateRef('save-button'),
+})
+/** 바꾼 것이 없으면 반입 문제를 묻지 않고 돌아간다. */
+const trySave = () => (Object.keys(changes.value).length === 0 ? save() : submit())
 
 async function remove() {
   if (!isCurrent() || !item.value || deleting.value) return
@@ -218,12 +252,17 @@ const deleteBody = computed(() =>
         </div>
       </template>
       <template #location>
-        <CarriageNotice :notice="notice" class="not-empty:mt-3" />
+        <CarriageNotice
+          ref="carriage-notice"
+          :notice="notice"
+          class="not-empty:mt-3"
+          @detail="showDetail"
+        />
       </template>
     </ItemForm>
     <VisibilitySwitch v-if="personal" v-model="visible" />
     <div class="flex flex-col gap-3">
-      <Button :disabled="!valid || saving" @click="save">저장</Button>
+      <Button ref="save-button" :disabled="!valid || saving" @click="trySave">저장</Button>
       <Button
         ref="delete-button"
         variant="ghost"
@@ -239,6 +278,22 @@ const deleteBody = computed(() =>
     </div>
   </main>
   <div id="name-check-sheet" />
+  <CarriageFixSheet
+    v-if="fix"
+    :key="fix.kind"
+    :fix="fix"
+    :busy="saving"
+    @later="later"
+    @move="moveTo"
+    @quantity="changeQuantity"
+    @close="closeFix"
+  />
+  <CarriageDetail
+    v-if="detailOpen && checked"
+    v-bind="checked"
+    :route="tripRoute"
+    @close="closeDetail"
+  />
   <ConfirmSheet
     v-if="item && confirmingDelete"
     :title="`${withObjectParticle(item.name)} 지울까요?`"

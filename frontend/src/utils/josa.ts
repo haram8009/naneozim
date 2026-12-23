@@ -21,6 +21,11 @@ export function withSubjectParticle(word: string): string {
   return `${word}${endsWithFinalConsonant(word) ? '이' : '가'}`
 }
 
+/** 이름 뒤에 은/는을 붙인다. '보조배터리는 위탁할 수 없어요', '라이터는', '폭죽은' */
+export function withTopicParticle(word: string): string {
+  return `${word}${endsWithFinalConsonant(word) ? '은' : '는'}`
+}
+
 /** 이름 뒤에 이에요/예요를 붙인다. '담당자는 시온이에요.', '담당자는 민지예요.' */
 export function withCopula(word: string): string {
   return `${word}${endsWithFinalConsonant(word) ? '이에요' : '예요'}`

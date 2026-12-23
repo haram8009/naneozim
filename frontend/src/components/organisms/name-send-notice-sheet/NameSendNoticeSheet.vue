@@ -5,8 +5,8 @@ import { Sheet, SheetDescription, SheetFooter, SheetTitle } from '@/components/m
 
 /**
  * 짐 이름을 AI에 처음 보내기 전의 안내(Figma P0 · 01 1471:53678, S23 #437).
- * [찾아보기]는 허용, [안 할래요]는 거절이다. 바깥이나 Esc로 닫으면(`close`) 고르지 않은 것이다.
- * 버튼 이름은 앞 시안(1314:7791)에서 가져왔고 문구와 배치는 Figma와 아직 대조하지 못했다(open.md '화면').
+ * [허용하기]는 허용, [허용 안 함]은 거절이다. 바깥이나 Esc로 닫으면(`close`) 고르지 않은 것이다.
+ * Figma의 '자동으로 분석할까요?' 문구는 자동 조회가 생기는 S24(#440)에서 쓴다. 지금은 눌러야 찾는다(log 12/23).
  */
 const props = defineProps<{ busy?: boolean }>()
 const emit = defineEmits<{ allow: []; decline: []; close: [] }>()
@@ -19,9 +19,19 @@ onMounted(() => declineButton.value?.focus())
   <Sheet @close="props.busy || emit('close')">
     <SheetTitle>짐 이름을 AI에 보낼까요?</SheetTitle>
     <SheetDescription class="mt-2">
-      비슷한 품목을 찾을 때 적은 짐 이름을 AI에 보내요. 보내지 않아도 짐은 그대로 추가할 수
-      있어요.<br />내 계정의 AI 전송 설정에서 언제든 바꿀 수 있어요.
+      짐 이름으로 비슷한 품목을 찾아요. 저장된 정보가 없을 때만 AI에 요청해요.
     </SheetDescription>
+    <dl class="mt-4 divide-y divide-line text-14">
+      <div class="flex justify-between gap-4 py-3">
+        <dt class="font-bold text-ink">보내는 정보</dt>
+        <dd class="text-muted">입력한 물품명</dd>
+      </div>
+      <div class="flex justify-between gap-4 py-3">
+        <dt class="font-bold text-ink">받는 곳</dt>
+        <dd class="text-muted">OpenAI</dd>
+      </div>
+    </dl>
+    <p class="mt-3 text-14 break-keep text-muted">허용하지 않아도 직접 등록할 수 있어요.</p>
     <SheetFooter class="mt-7">
       <Button
         ref="decline-button"
@@ -30,9 +40,9 @@ onMounted(() => declineButton.value?.focus())
         :disabled="busy"
         @click="emit('decline')"
       >
-        안 할래요
+        허용 안 함
       </Button>
-      <Button class="flex-1" :disabled="busy" @click="emit('allow')">찾아보기</Button>
+      <Button class="flex-1" :disabled="busy" @click="emit('allow')">허용하기</Button>
     </SheetFooter>
   </Sheet>
 </template>
