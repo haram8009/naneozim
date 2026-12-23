@@ -474,7 +474,17 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
           description: '`CONFIRMATION_BLOCKED`. `latest`에 막는 것'
-          content: { application/json: { schema: { $ref: '#/components/schemas/ConfirmationBlockedResponse' } } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConfirmationBlockedResponse' }
+              examples:
+                baggageMissing:
+                  summary: 수하물 허용량을 정하지 않음
+                  value:
+                    code: CONFIRMATION_BLOCKED
+                    message: 확정하기 전에 고칠 짐이 있어요.
+                    latest:
+                      - { type: BAGGAGE_MISSING, itemId: null }
     delete:
       tags: [Carriage]
       operationId: cancelConfirmation
@@ -497,11 +507,122 @@ paths:
           schema: { type: integer, format: int64 }
       responses:
         '200':
-          description: 저장 전 판정과 예상 무게
-          content: { application/json: { schema: { $ref: '#/components/schemas/CarriagePreviewResponse' } } }
-        '400': { $ref: '#/components/responses/BadRequest' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '404': { $ref: '#/components/responses/NotFound' }
+          description: 저장 전 판정과 예상 무게. 예시의 `reasons`는 아직 내려오지 않는다(`CarriageVerdict`)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CarriagePreviewResponse' }
+              examples:
+                quantityExceeded:
+                  summary: 보조배터리 3개. 위탁은 위치 금지와 수량 초과가 겹친다
+                  value:
+                    catalogMatched: true
+                    estimatedWeightG: 200
+                    restricted: true
+                    carriage:
+                      CABIN:
+                        result: FORBIDDEN
+                        note: '1인 2개, 160Wh 이하. 기내에서 충전·사용 금지'
+                        sourceUrl: 'https://www.jejuair.net/ko/customerServiceCenter/noticeDetail.do?billboardNo=0000000704'
+                        effectiveDate: '2026-12-12'
+                        reasons:
+                          - { code: QUANTITY_EXCEEDED, note: '1인 2개, 160Wh 이하. 기내에서 충전·사용 금지', sourceUrl: 'https://www.jejuair.net/ko/customerServiceCenter/noticeDetail.do?billboardNo=0000000704', effectiveDate: '2026-12-12', totalQuantity: 3, maxQuantity: 2 }
+                      CHECKED:
+                        result: FORBIDDEN
+                        note: '위탁 수하물에 넣을 수 없어요'
+                        sourceUrl: 'https://www.jejuair.net/ko/customerServiceCenter/noticeDetail.do?billboardNo=0000000704'
+                        effectiveDate: '2026-12-12'
+                        reasons:
+                          - { code: INVALID_LOCATION, note: '위탁 수하물에 넣을 수 없어요', sourceUrl: 'https://www.jejuair.net/ko/customerServiceCenter/noticeDetail.do?billboardNo=0000000704', effectiveDate: '2026-12-12', totalQuantity: null, maxQuantity: null }
+                          - { code: QUANTITY_EXCEEDED, note: '1인 2개, 160Wh 이하. 기내에서 충전·사용 금지', sourceUrl: 'https://www.jejuair.net/ko/customerServiceCenter/noticeDetail.do?billboardNo=0000000704', effectiveDate: '2026-12-12', totalQuantity: 3, maxQuantity: 2 }
+                      ON_BODY:
+                        result: FORBIDDEN
+                        note: '1인 2개, 160Wh 이하. 기내에서 충전·사용 금지'
+                        sourceUrl: 'https://www.jejuair.net/ko/customerServiceCenter/noticeDetail.do?billboardNo=0000000704'
+                        effectiveDate: '2026-12-12'
+                        reasons:
+                          - { code: QUANTITY_EXCEEDED, note: '1인 2개, 160Wh 이하. 기내에서 충전·사용 금지', sourceUrl: 'https://www.jejuair.net/ko/customerServiceCenter/noticeDetail.do?billboardNo=0000000704', effectiveDate: '2026-12-12', totalQuantity: 3, maxQuantity: 2 }
+                conditionRequired:
+                  summary: 샴푸 1개. 용량을 몰라 기내와 몸에 지님을 판정할 수 없다
+                  value:
+                    catalogMatched: true
+                    estimatedWeightG: 300
+                    restricted: true
+                    carriage:
+                      CABIN:
+                        result: NEEDS_REVIEW
+                        note: '용기마다 100ml 이하, 1L 지퍼백 1개'
+                        sourceUrl: 'https://www.airport.kr/ap_ko/1014/subview.do'
+                        effectiveDate: '2026-12-12'
+                        reasons:
+                          - { code: CONDITION_REQUIRED, note: '용기마다 100ml 이하, 1L 지퍼백 1개', sourceUrl: 'https://www.airport.kr/ap_ko/1014/subview.do', effectiveDate: '2026-12-12', totalQuantity: null, maxQuantity: null }
+                      CHECKED:
+                        result: ALLOWED
+                        note: null
+                        sourceUrl: 'https://www.airport.kr/ap_ko/1014/subview.do'
+                        effectiveDate: '2026-12-12'
+                        reasons: []
+                      ON_BODY:
+                        result: NEEDS_REVIEW
+                        note: '용기마다 100ml 이하, 1L 지퍼백 1개'
+                        sourceUrl: 'https://www.airport.kr/ap_ko/1014/subview.do'
+                        effectiveDate: '2026-12-12'
+                        reasons:
+                          - { code: CONDITION_REQUIRED, note: '용기마다 100ml 이하, 1L 지퍼백 1개', sourceUrl: 'https://www.airport.kr/ap_ko/1014/subview.do', effectiveDate: '2026-12-12', totalQuantity: null, maxQuantity: null }
+                unmatched:
+                  summary: 품목 사전에 없는 이름
+                  value:
+                    catalogMatched: false
+                    estimatedWeightG: null
+                    restricted: false
+                    carriage:
+                      CABIN:
+                        result: NEEDS_REVIEW
+                        note: null
+                        sourceUrl: null
+                        effectiveDate: null
+                        reasons:
+                          - { code: UNMATCHED, note: null, sourceUrl: null, effectiveDate: null, totalQuantity: null, maxQuantity: null }
+                      CHECKED:
+                        result: NEEDS_REVIEW
+                        note: null
+                        sourceUrl: null
+                        effectiveDate: null
+                        reasons:
+                          - { code: UNMATCHED, note: null, sourceUrl: null, effectiveDate: null, totalQuantity: null, maxQuantity: null }
+                      ON_BODY:
+                        result: NEEDS_REVIEW
+                        note: null
+                        sourceUrl: null
+                        effectiveDate: null
+                        reasons:
+                          - { code: UNMATCHED, note: null, sourceUrl: null, effectiveDate: null, totalQuantity: null, maxQuantity: null }
+        '400':
+          description: '`INVALID_INPUT`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+              examples:
+                invalidInput:
+                  summary: 이름이 없거나 1~20자가 아니거나 수량이 숫자가 아님
+                  value: { code: INVALID_INPUT, message: 입력한 내용을 다시 확인해 주세요. }
+        '401':
+          description: '`UNAUTHENTICATED`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+              examples:
+                unauthenticated:
+                  summary: 로그인하지 않음
+                  value: { code: UNAUTHENTICATED, message: 로그인이 필요해요. }
+        '404':
+          description: '`TRIP_NOT_FOUND`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+              examples:
+                tripNotFound:
+                  summary: 없는 여행방이거나 멤버가 아님
+                  value: { code: TRIP_NOT_FOUND, message: 여행방을 찾을 수 없어요. }
 
   /trips/{tripId}/catalog-suggestions:
     parameters: [ { $ref: '#/components/parameters/TripId' } ]
@@ -1170,6 +1291,40 @@ components:
         note: { type: string, nullable: true }
         sourceUrl: { type: string, nullable: true }
         effectiveDate: { type: string, format: date, nullable: true }
+        reasons:
+          type: array
+          description: |
+            이 위치의 판정 사유 전부. 먼저 안내할 것부터(`CarriageReasonCode` 순서).
+            아직 서버가 주지 않는다(#267 R05). 없으면 사유를 모르는 것이니 위의 `result`와 `note`로 보인다. 빈 배열은 걸린 사유가 없다는 뜻이고, `LIMITED`의 조건은 `note`에 있다.
+            위의 `note`·`sourceUrl`·`effectiveDate`는 첫 번째 사유의 근거다. 사유가 없으면 그 위치 규칙의 근거다.
+          items: { $ref: '#/components/schemas/CarriageReason' }
+    CarriageReasonCode:
+      type: string
+      description: |
+        `FORBIDDEN`의 사유
+        - `PROHIBITED`: 수량·조건과 관계없이 세 위치 모두 금지
+        - `INVALID_LOCATION`: 이 위치에서 금지. `PROHIBITED`가 아닐 때 쓰며, 두 위치가 함께 금지일 수 있다
+        - `CONDITION_NOT_MET`: 입력한 조건(용량·길이 등)이 이 위치의 기준을 벗어남. 조건을 입력하는 S25(#442)부터 쓴다
+        - `QUANTITY_EXCEEDED`: 규칙의 합산 범위에 드는 내 짐의 수량 합계가 한도를 넘음. 지금 규칙은 위치와 관계없이 같은 품목을 합친다
+
+        `NEEDS_REVIEW`의 사유. `FORBIDDEN`과 겹치면 함께 준다
+        - `CONDITION_REQUIRED`: 용량처럼 판정에 필요한 정보가 없음
+        - `UNMATCHED`: 품목 사전에 없는 이름
+        - `UNREVIEWED`: 품목은 있지만 이 노선·위치를 검토하지 않음
+        - `OUT_OF_SCOPE`: 출처가 이 여행에 적용되는지 알 수 없음(항공사 전용 기준 등)
+        - `REVIEW_OVERDUE`: 규칙의 재검토 기한이 지남
+      enum: [PROHIBITED, INVALID_LOCATION, CONDITION_NOT_MET, QUANTITY_EXCEEDED, CONDITION_REQUIRED, UNMATCHED, UNREVIEWED, OUT_OF_SCOPE, REVIEW_OVERDUE]
+    CarriageReason:
+      type: object
+      description: 판정 사유 하나와 그 근거. 겹친 사유는 근거가 서로 다를 수 있다
+      required: [code, note, sourceUrl, effectiveDate, totalQuantity, maxQuantity]
+      properties:
+        code: { $ref: '#/components/schemas/CarriageReasonCode' }
+        note: { type: string, nullable: true, description: 규칙 문구. 근거가 된 규칙이 없으면 null }
+        sourceUrl: { type: string, nullable: true, description: 공식 출처. 근거가 된 규칙이 없으면 null }
+        effectiveDate: { type: string, format: date, nullable: true, description: 출처를 확인한 기준일. 근거가 된 규칙이 없으면 null }
+        totalQuantity: { type: integer, format: int64, nullable: true, description: '`QUANTITY_EXCEEDED`만. 규칙의 합산 범위에 드는 내 짐의 수량 합계(미리보기는 지금 입력한 수량 포함)' }
+        maxQuantity: { type: integer, format: int32, nullable: true, description: '`QUANTITY_EXCEEDED`만. 그 합산 범위에서 한 멤버가 가질 수 있는 수량' }
     CarriageByLocation:
       type: object
       required: [CABIN, CHECKED, ON_BODY]
