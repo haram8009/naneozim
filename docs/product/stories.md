@@ -47,11 +47,11 @@
 ### 에픽 A. 방과 초대
 
 #### Story 1: 여행방 만들기
-**방장으로서, 목적지와 날짜를 넣어 여행방을 만들고 싶다. 그래야 동행자와 같은 곳에서 준비할 수 있다.**
+**방장으로서, 여행명, 여행지와 날짜를 넣어 여행방을 만들고 싶다. 그래야 동행자와 같은 곳에서 준비할 수 있다.**
 
 Acceptance Criteria:
 - [ ] 첫 화면에서 여행 이미지 20개 중 하나를 선택하거나 건너뛴다. 선택한 그림은 내 여행, 여행방 홈과 정보, 초대 미리보기에 표시된다. 선택한 그림이 없는 여행도 내 여행과 여행방 홈 카드에 기본 썸네일이 표시된다.
-- [ ] 카카오 로그인한 사용자가 목적지, 출발일, 종료일, 숙소 유형과 방에서 쓸 자기 이름을 넣으면 방이 만들어진다
+- [ ] 카카오 로그인한 사용자가 여행명, 여행지, 출발일, 종료일, 국내·국제 구분과 방에서 쓸 자기 이름을 넣으면 방이 만들어진다
 - [ ] 국내/국제는 목적지에서 자동으로 판별하고, 방장이 고칠 수 있다. 판별할 수 없으면 직접 고르게 한다
 - [ ] 종료일이 출발일보다 앞서면 만들 수 없고 이유가 표시된다
 - [ ] 출발일로 오늘보다 앞선 날짜는 넣을 수 없고 이유가 표시된다
@@ -179,7 +179,7 @@ Acceptance Criteria:
 - [ ] 각 항목은 공유 / 개인 / 필수 중 하나로 분류되고, 품목별 예상 무게가 들어 있다
 - [ ] 공유 항목은 방에 하나씩 만들어지고, 필수와 개인 항목은 멤버가 참여할 때 멤버별로 만들어진다
 - [ ] (AI·T) 방장은 방을 만들기 전에 기본 공용·필수 짐(체크됨)과 여행지 추천 공용·필수 짐(체크 안 됨)을 한 목록으로 보고, 체크한 것만 공용·필수 짐으로 등록된다. 추천을 불러오지 못하면 다시 불러오거나 기본 짐으로 진행할 수 있고, 다시 실패하면 기본 짐으로만 진행한다. 여행지를 알아보지 못하면 '여행지 정보를 찾지 못해 기본 짐만 보여드려요'와 기본 짐만 보인다. 어느 경우에도 방은 만들 수 있다
-- [ ] (AI·T) 멤버는 참여 직후(방장은 방을 만든 직후) 시트에서 기본 개인 짐(체크됨)과 여행지 추천 개인 짐(체크 안 됨) 중 체크한 것만 개인 짐으로 등록된다. 추천은 방을 만들 때의 결과를 다시 쓰고, 추천이 없는 방이면 기본 개인 짐만 보인다. 시트를 닫으면 개인 짐 없이 두고, 내 짐에 처음 들어올 때 같은 시트를 다시 보인다
+- [ ] (AI·T) 멤버는 참여 직후(방장은 방을 만든 직후) 시트에서 기본 개인 짐(체크됨)과 여행지 추천 개인 짐(체크 안 됨) 중 체크한 것만 개인 짐으로 등록된다. 여행명은 추천에 쓰지 않는다. 여행지를 고치면 기존 추천을 지우고 개인 짐을 다시 추천하지 않는다. 추천은 방을 만들 때의 결과를 다시 쓰고, 추천이 없는 방이면 기본 개인 짐만 보인다. 시트를 닫으면 개인 짐 없이 두고, 내 짐에 처음 들어올 때 같은 시트를 다시 보인다
 - [ ] (AI·T) 처음 고르기가 끝나면 추천으로 들어온 짐과 기본 짐을 구분하지 않는다. 여행 정보를 고쳐도 다시 추천하지 않는다
 - [ ] 공유와 필수 항목은 멤버 누구나 추가, 삭제, 이름 변경할 수 있다. 개인 항목은 본인만 수정·삭제할 수 있다
 - [ ] 필수 항목을 추가하거나 삭제하면 모든 멤버의 목록에 반영된다. 추가된 필수 짐은 멤버마다 체크하지 않은 상태로 생기고, 이미 있는 짐과 체크는 바뀌지 않는다. 같은 이름의 개인 짐이 있어도 합치지 않는다
@@ -303,6 +303,7 @@ Priority: P0 | Effort: L | Dependencies: S3, S5, SP3
 
 Acceptance Criteria:
 - [ ] 공용 짐은 체크 목록으로 보인다. 안 챙긴 짐이 먼저 보이고, 챙긴 짐은 접힌 '챙긴 짐' 묶음에 들어간다. 가져갈 사람이 없는 짐은 담당자 아바타 자리가 비어 있다(점선 테두리 +)
+- [ ] 공용 짐이 하나도 없으면 "아직 공용 짐이 없어요"와 [첫 공용 짐 추가]를 보이고, 챙김 수와 '자동 분배하기'는 보이지 않는다
 - [ ] 줄에는 '맡기' 버튼이 없다. 줄을 누르면 공용 짐 수정 화면이 열리고, 거기서 담당자를 정하거나 바꾼다
 - [ ] 다른 멤버가 가져가는 짐의 체크 상자는 그 멤버의 상태만 보여주고 누를 수 없다
 - [ ] 가져갈 사람이 없는 짐을 홈에서 체크하면 체크한 사람이 담당자가 되고 챙김으로 표시된다
@@ -316,7 +317,7 @@ Acceptance Criteria:
 - [ ] 두 명이 거의 동시에 같은 짐의 담당자를 정하면 먼저 처리된 요청만 반영된다(version 기반 낙관적 락). 늦은 사람에게는 "담당자가 민지로 먼저 정해졌어요"가 잠깐 보이고 화면이 최신 상태로 바뀐다. 화면은 따로 그리지 않는다 (2026-12-07)
 - [ ] 어떤 경우에도 공용 짐 하나에 담당자가 두 명이 되지 않는다 (서버 테스트로 확인)
 
-**화면**: [여행방 홈](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1127-6040) · [챙긴 짐 펼침](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1127-6334) · [방장 혼자](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-6615) · [담당자 선택 · 아직 미정 고름](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1127-6500) · [담당 비우기 확인](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1127-6823) · [공용 짐 수정](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-7344)
+**화면**: [여행방 홈](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1127-6040) · [챙긴 짐 펼침](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1127-6334) · [방장 혼자](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-6615) · [공용 짐 없음](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1639-9395) · [담당자 선택 · 아직 미정 고름](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1127-6500) · [담당 비우기 확인](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1127-6823) · [공용 짐 수정](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-7344)
 
 Priority: P0 | Effort: M | Dependencies: S3, S5
 
@@ -384,7 +385,7 @@ Acceptance Criteria:
 - [ ] 줄의 보조 글씨는 묶음에 쓰지 않은 쪽을 보여준다. 종류별이면 위치와 무게, 가방별이면 종류와 무게다
 - [ ] 챙긴 짐을 체크하고 해제할 수 있다. 필수 항목은 멤버별로 따로 체크된다
 - [ ] 내 체크를 다른 멤버가 대신 바꿀 수 없다
-- [ ] 내 짐은 "32개 중 12개 챙김"과 진행 막대로 표시하고, 빈 목록에는 "아직 짐이 없어요"를 표시한다
+- [ ] 내 짐은 "32개 중 12개 챙김"과 진행 막대로 표시하고, 빈 목록에는 "아직 짐이 없어요"와 [첫 짐 추가]를 표시한다
 - [ ] 홈의 멤버별 준비 진행률이 "12/32"와 퍼센트로 모두에게 보인다. 분모는 그 멤버의 공유·개인·필수 짐 전체이고 퍼센트는 소수점을 버린다. 짐이 없으면 "0/0"만 표시한다
 - [ ] 필수 미체크가 있는 멤버는 홈 화면의 멤버 카드에서 프로필의 느낌표로 모두에게 보인다. 홈에는 항목 이름을 보여주지 않는다
 - [ ] 멤버 카드를 누르면 그 멤버의 짐 화면 위쪽에 '안 챙긴 필수 짐'과 항목 이름이 보인다 (2026-12-02)
@@ -392,7 +393,7 @@ Acceptance Criteria:
 - [ ] 다른 멤버의 세부 체크는 API 응답에도 들어가지 않는다
 - [ ] 홈 화면의 필수 미체크와 진행률은 D-day에 따라 첫 화면이 바뀌어도 방 상단에서 볼 수 있다
 
-**화면**: [내 짐 · 종류별](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1127-4922) · [가방별](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1127-5098) · [여행방 홈(진행률·느낌표)](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1127-6040) · [다른 멤버의 짐](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-9241)
+**화면**: [내 짐 · 종류별](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1127-4922) · [가방별](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1127-5098) · [짐 없음](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1639-9723) · [여행방 홈(진행률·느낌표)](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1127-6040) · [다른 멤버의 짐](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-9241)
 
 Priority: P0 | Effort: M | Dependencies: S3, S5, S6
 

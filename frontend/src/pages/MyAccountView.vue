@@ -2,8 +2,7 @@
 import { computed, onBeforeUnmount, ref, useTemplateRef } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ApiError, api, call } from '@/api/client'
-import { betaAvailable, betaConsent, setBetaConsent, stopBetaEverywhere } from '@/utils/betaEvents'
-import SwitchRow from '@/components/molecules/switch-row/SwitchRow.vue'
+import { betaAvailable, stopBetaEverywhere } from '@/utils/betaEvents'
 import MenuRow from '@/components/molecules/menu-row/MenuRow.vue'
 import PageHeader from '@/components/molecules/page-header/PageHeader.vue'
 import { useReturnFocus } from '@/composables/useReturnFocus'
@@ -21,6 +20,10 @@ const aiSettings = route.params.tripId
   ? { name: 'my-ai-settings', params: { tripId: String(route.params.tripId) } }
   : { name: 'ai-settings' }
 useReturnFocus(useTemplateRef<{ $el: HTMLElement }>('ai'), aiSettings)
+const usageSettings = route.params.tripId
+  ? { name: 'my-usage-settings', params: { tripId: String(route.params.tripId) } }
+  : { name: 'usage-settings' }
+useReturnFocus(useTemplateRef<{ $el: HTMLElement }>('usage'), usageSettings)
 useReturnFocus(useTemplateRef<{ $el: HTMLElement }>('withdraw'), { name: 'withdraw' })
 
 const back = computed(() =>
@@ -82,14 +85,7 @@ async function logout() {
         </dd>
       </dl>
       <MenuRow ref="ai" :to="aiSettings" chevron>AI 전송 설정</MenuRow>
-      <SwitchRow
-        v-if="betaAvailable"
-        class="my-2"
-        label="이용 분석 참여 (선택)"
-        description="이 탭에서 서비스 개선을 위해 가명 번호와 이용한 기능, 짐 작성 시간, 사진으로 체크한 짐 수를 미국 PostHog로 보내요. 꺼도 모든 기능을 쓸 수 있고, 끄면 바로 전송을 멈춰요."
-        :model-value="betaConsent"
-        @update:model-value="setBetaConsent"
-      />
+      <MenuRow v-if="betaAvailable" ref="usage" :to="usageSettings" chevron>이용 분석 설정</MenuRow>
       <MenuRow
         button
         :danger="!sending"

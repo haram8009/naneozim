@@ -5,6 +5,7 @@ import type { components } from '@/api/schema'
 import chevronRight from '@/assets/icons/chevron-right.svg'
 import plus from '@/assets/icons/plus.svg'
 import { floorPercent } from '@/utils/format'
+import { buttonVariants } from '@/components/atoms/button'
 import AppIcon from '@/components/atoms/app-icon/AppIcon.vue'
 import MemberAvatar from '@/components/organisms/member-avatar/MemberAvatar.vue'
 import ProgressBar from '@/components/atoms/progress-bar/ProgressBar.vue'
@@ -15,7 +16,7 @@ import SharedItemRow, {
 type Home = components['schemas']['TripHomeResponse']
 type Item = components['schemas']['ItemResponse']
 
-/** 홈의 공용 짐 칸(Figma 여행방 홈 1127:6040, 챙긴 짐 펼침 1127:6334). */
+/** 홈의 공용 짐 칸(Figma 여행방 홈 1127:6040, 챙긴 짐 펼침 1127:6334, 공용 짐 없음 1639:9395). */
 const props = defineProps<{
   items: Item[]
   progress: Home['sharedProgress']
@@ -69,7 +70,7 @@ const checkedAssignees = computed(() => {
     <div class="flex items-center justify-between gap-3 pb-3">
       <h2 id="shared-items-title" class="text-20 font-bold text-ink">공용 짐</h2>
       <span class="flex items-center gap-1">
-        <span class="text-14 font-medium text-ink-2">
+        <span v-if="items.length > 0" class="text-14 font-medium text-ink-2">
           {{ progress.checkedCount }}/{{ progress.totalCount }} 챙김
         </span>
         <RouterLink
@@ -82,8 +83,20 @@ const checkedAssignees = computed(() => {
         </RouterLink>
       </span>
     </div>
-    <ProgressBar :value="percent" label="공용 짐 챙김" />
-    <ul class="mt-1.5">
+    <div v-if="items.length === 0" class="flex flex-col gap-2 break-keep">
+      <h3 class="text-16 font-bold text-ink">아직 공용 짐이 없어요</h3>
+      <p class="text-16 text-muted">
+        멀티탭·구급상자처럼 함께 쓸 짐을 넣으면 누가 가져갈지 정할 수 있어요.
+      </p>
+      <RouterLink
+        :to="{ name: 'shared-item-create', params: { tripId } }"
+        :class="[buttonVariants(), 'mt-2 flex items-center justify-center']"
+      >
+        첫 공용 짐 추가
+      </RouterLink>
+    </div>
+    <ProgressBar v-else :value="percent" label="공용 짐 챙김" />
+    <ul v-if="unchecked.length > 0" class="mt-1.5">
       <SharedItemRow
         v-for="item in unchecked"
         :key="item.id"

@@ -115,6 +115,12 @@ export function createAppRouter(history: RouterHistory) {
         component: () => import('@/pages/AiSettingsView.vue'),
       },
       {
+        path: '/account/usage',
+        name: 'usage-settings',
+        meta: { title: '이용 분석 설정' },
+        component: () => import('@/pages/UsageSettingsView.vue'),
+      },
+      {
         path: '/account/withdraw',
         name: 'withdraw',
         meta: { title: '회원 탈퇴', toastAboveAction: true },
@@ -189,6 +195,12 @@ export function createAppRouter(history: RouterHistory) {
         name: 'my-ai-settings',
         meta: { title: 'AI 전송 설정' },
         component: () => import('@/pages/AiSettingsView.vue'),
+      },
+      {
+        path: `${TRIP}/menu/account/usage`,
+        name: 'my-usage-settings',
+        meta: { title: '이용 분석 설정' },
+        component: () => import('@/pages/UsageSettingsView.vue'),
       },
       {
         path: `${TRIP}/menu/trips`,

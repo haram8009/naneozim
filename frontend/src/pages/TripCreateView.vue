@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tripNameTooLong } from '@/utils/format'
 import { tripCover } from '@/utils/tripCovers'
 import { useLoginHelp } from '@/composables/useLoginHelp'
 import LoginHelp from '@/components/organisms/login-help/LoginHelp.vue'
@@ -29,7 +30,9 @@ import InitialItemList, {
 } from '@/components/organisms/initial-item-list/InitialItemList.vue'
 
 type Route = components['schemas']['Route']
-type TripDraft = Omit<components['schemas']['CreateTripRequest'], 'initialItems'>
+type TripDraft = Omit<components['schemas']['CreateTripRequest'], 'initialItems'> & {
+  tripName: string
+}
 type SuggestedItem = components['schemas']['SuggestedItem']
 type SuggestionStatus = components['schemas']['SuggestionStatus']
 type ErrorCode = components['schemas']['ErrorCode']
@@ -76,6 +79,7 @@ function readDraft(): TripDraft | null {
     )
       return null
     return {
+      tripName: typeof draft.tripName === 'string' ? draft.tripName : '',
       destination,
       route,
       startDate,
@@ -100,6 +104,7 @@ function storeDraft(draft: TripDraft | null) {
 const draft = readDraft()
 const form = reactive(
   draft ?? {
+    tripName: '',
     destination: '',
     route: null as Route | null,
     startDate: null as string | null,
@@ -116,6 +121,8 @@ const choosingDates = ref(false)
 const pastStart = computed(() => form.startDate !== null && form.startDate < today.value)
 const valid = computed(
   () =>
+    form.tripName.trim() !== '' &&
+    !tripNameTooLong(form.tripName) &&
     form.destination.trim() !== '' &&
     form.route !== null &&
     form.startDate !== null &&
@@ -159,7 +166,7 @@ watch(picking, (now) => {
 const heading = useTemplateRef('heading')
 watch([picking, phase], () => void nextTick(() => heading.value?.focus()))
 
-const trimmed = (d: TripDraft) => ({
+const suggestionInput = (d: TripDraft) => ({
   destination: d.destination.trim(),
   route: d.route,
   startDate: d.startDate,
@@ -187,6 +194,7 @@ async function next() {
   today.value = todayInSeoul()
   if (!valid.value || sending.value) return
   submitted = {
+    tripName: form.tripName,
     destination: form.destination,
     route: form.route!,
     startDate: form.startDate!,
@@ -229,7 +237,7 @@ async function load(retry: boolean) {
     )
     const result = await call(
       api.POST('/packing-suggestions', {
-        body: { ...trimmed(submitted), retry },
+        body: { ...suggestionInput(submitted), retry },
         signal: controller.signal,
       }),
     ).finally(() => clearTimeout(timer))
@@ -311,7 +319,8 @@ async function create(catalogItemIds: number[] | null) {
     const { tripId } = await call(
       api.POST('/trips', {
         body: {
-          ...trimmed(submitted),
+          ...suggestionInput(submitted),
+          tripName: submitted.tripName.trim(),
           hostName: submitted.hostName.trim(),
           coverId: submitted.coverId,
           ...(catalogItemIds && { initialItems: { catalogItemIds } }),
@@ -407,6 +416,8 @@ async function create(catalogItemIds: number[] | null) {
     </header>
     <main class="flex flex-1 flex-col gap-6 px-5 pt-2">
       <TripInfoFields
+        creating
+        v-model:trip-name="form.tripName"
         v-model:destination="form.destination"
         v-model:route="form.route"
         v-model:start-date="form.startDate"

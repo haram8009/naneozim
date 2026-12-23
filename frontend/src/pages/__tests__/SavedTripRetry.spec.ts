@@ -80,7 +80,8 @@ describe('방을 만든 뒤 여행방 홈을 열지 못했을 때', () => {
   /** 짐까지 골라 방을 만든다. 홈 파일을 받지 못해 이 화면에 남는다. */
   async function create() {
     const { router, w } = await open('/trips/new')
-    await field(w, '어디로 가나요?').setValue('도쿄')
+    await field(w, '여행명').setValue('졸업 여행')
+    await field(w, '여행지').setValue('도쿄')
     await w
       .findAll('label')
       .find((l) => l.text() === '국제')!
@@ -123,7 +124,7 @@ describe('방을 만든 뒤 여행방 홈을 열지 못했을 때', () => {
     await leaveNotice(w)
     router.back()
     await vi.waitFor(() => expect(button(w, '다음')).toBeDefined())
-    await field(w, '어디로 가나요?').setValue('')
+    await field(w, '여행지').setValue('')
     reconnect()
     await enabled(w, '다음')
     await button(w, '다음').trigger('click')

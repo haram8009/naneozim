@@ -4,7 +4,6 @@ import { createPinia } from 'pinia'
 import { createMemoryHistory } from 'vue-router'
 import { delay, http, HttpResponse } from 'msw'
 import type { components } from '@/api/schema'
-import { configureBeta, setBetaConsent, trackBeta } from '@/utils/betaEvents'
 import App from '@/App.vue'
 import { server } from '@/mocks/server'
 import { createAppRouter } from '@/router'
@@ -15,8 +14,6 @@ const PATH = '/trips/tokyoTrip_42/menu/account'
 let wrapper: VueWrapper | undefined
 let router: ReturnType<typeof createAppRouter>
 afterEach(() => {
-  setBetaConsent(false)
-  configureBeta('')
   wrapper?.unmount()
   window.sessionStorage.clear()
 })
@@ -53,30 +50,6 @@ function logoutResponds(respond: () => HttpResponse<ErrorResponse | null> | Resp
 const logoutRow = (w: VueWrapper) => w.findAll('button').find((b) => b.text() === '로그아웃')!
 
 describe('내 계정', () => {
-  it('분석 스위치를 켠 동안에만 허용한 요청 한 건을 보낸다', async () => {
-    const requests: string[] = []
-    server.use(
-      http.post('https://us.i.posthog.com/i/v0/e/', async ({ request }) => {
-        requests.push(await request.text())
-        return new HttpResponse(null, { status: 204 })
-      }),
-    )
-    configureBeta('phc_fixture')
-    const w = await open('/account')
-    const toggle = w.get('[role="switch"]')
-    expect(toggle.attributes('aria-checked')).toBe('false')
-    trackBeta({ name: 'invite_view' })
-    await toggle.trigger('click')
-    trackBeta({ name: 'match_chosen', tripId: 'tokyoTrip_42' })
-    await vi.waitFor(() => expect(requests).toHaveLength(1))
-    await toggle.trigger('click')
-    trackBeta({ name: 'feedback_saved' })
-    await flushPromises()
-    expect(requests).toHaveLength(1)
-    expect(JSON.parse(requests[0]!)).toMatchObject({ event: 'match_chosen' })
-    expect(sessionStorage.getItem('beta-session')).toBeNull()
-  })
-
   it.each([PATH, '/account'])("%s의 '회원 탈퇴'로 탈퇴 확인을 연다", async (path) => {
     const w = await open(path)
     await w
@@ -98,14 +71,6 @@ describe('내 계정', () => {
     await vi.waitFor(() => expect(router.currentRoute.value.path).toBe(path))
     await flushPromises()
     expect(document.activeElement?.textContent).toContain('AI 전송 설정')
-  })
-
-  it('이용 분석에 참여하기 전에 보내는 정보를 모두 알린다', async () => {
-    configureBeta('phc_fixture')
-    const w = await open()
-    expect(w.text()).toContain(
-      '가명 번호와 이용한 기능, 짐 작성 시간, 사진으로 체크한 짐 수를 미국 PostHog로 보내요.',
-    )
   })
 
   it('방 밖에서 연 내 계정의 뒤로는 내 여행으로 간다', async () => {

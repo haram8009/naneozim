@@ -20,7 +20,7 @@ defineProps<{ message: string | null; aboveTabBar?: boolean }>()
     >
       <p
         v-if="message"
-        class="flex min-h-12 w-full max-w-md items-center rounded-md bg-toast px-4 py-3.5 text-14 font-medium text-on-toast"
+        class="flex min-h-12 w-full max-w-md items-center rounded-md bg-toast px-4 py-3.5 text-14 font-medium wrap-anywhere text-on-toast"
       >
         {{ message }}
       </p>

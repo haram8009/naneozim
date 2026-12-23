@@ -29,6 +29,11 @@ export const Plain: Story = {
   },
 }
 
+/** 설명 없는 줄(Figma 이용 분석 철회 1471:58328) */
+export const LabelOnly: Story = {
+  args: { modelValue: true, variant: 'plain', label: '이용 기록 전송' },
+}
+
 /** 동행자에게 공개 · 켜짐(Figma 내 짐 수정 · 개인 1386:7143) */
 export const On: Story = {
   args: {

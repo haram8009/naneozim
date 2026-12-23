@@ -1608,6 +1608,7 @@ components:
       required: [destination, route, startDate, endDate, hostName]
       properties:
         coverId: { type: integer, minimum: 1, maximum: 20, nullable: true, description: 여행 이미지 번호. 비어 있으면 기존 그림 }
+        tripName: { type: string, minLength: 1, maxLength: 30, description: 여행명. 구버전 앱은 생략 가능 }
         destination: { type: string, minLength: 1, maxLength: 20 }
         route: { $ref: '#/components/schemas/Route' }
         startDate: { type: string, format: date }
@@ -1630,6 +1631,7 @@ components:
           required: [destination, route, startDate, endDate]
           properties:
             coverId: { type: integer, minimum: 1, maximum: 20, nullable: true, description: 여행 이미지 번호. 생략하면 유지하고 null이면 기본 그림으로 되돌린다 }
+            tripName: { type: string, minLength: 1, maxLength: 30, description: 여행명. 생략하면 유지 }
             destination: { type: string, minLength: 1, maxLength: 20 }
             route: { $ref: '#/components/schemas/Route' }
             startDate: { type: string, format: date }
@@ -2151,6 +2153,7 @@ components:
       properties:
         id: { $ref: '#/components/schemas/TripPublicId' }
         coverId: { type: integer, minimum: 1, maximum: 20, nullable: true, description: 여행 이미지 번호. 비어 있으면 기존 그림 }
+        tripName: { type: string, nullable: true, description: 여행명. 기존 방은 null }
         destination: { type: string }
         route: { $ref: '#/components/schemas/Route' }
         startDate: { type: string, format: date }
