@@ -13,10 +13,10 @@ import {
 } from '@/utils/itemConditions'
 
 /**
- * 짐별 추가 조건을 받는 시트(Figma 배터리 1453:8204 · 액체류 1453:8386 · 복수 조건 1453:8755, S25).
+ * 짐별 추가 조건을 받는 시트(Figma 배터리 1453:8204 · 액체류 1453:8386 · 날붙이 1453:25795 · 복수 조건 1453:8755, S25).
  * 물을 조건은 서버의 `conditionFields`(`fields`)가 정하고, 여러 개면 한 시트에서 차례로 받는다.
  * 저장하지 않고 `confirm`으로 조건 전체와 수량을 알린다. 반입할 수 있는지는 판정하지 않는다.
- * '잘 모르겠어요'는 그 단계의 숫자를 비우고 넘어간다. 고른 스프레이 여부는 남긴다.
+ * '잘 모르겠어요'는 그 단계의 숫자를 비우고 넘어간다. 고른 스프레이 여부와 공구 종류는 남긴다.
  * 열 때마다 저장된 값으로 새로 그린다. 뒤 화면을 막고 포커스를 돌려주는 것은 연 쪽이 한다.
  */
 const props = defineProps<{
@@ -33,6 +33,8 @@ const emit = defineEmits<{
 const TITLES = {
   battery: '배터리 정보',
   liquid: '액체류 정보',
+  tool: '공구 정보',
+  blade: '날붙이 정보',
 }
 const DECIMAL_ERROR = '0.01부터 999,999.99까지 소수 둘째 자리 이내로 적어 주세요.'
 const COUNT_ERROR = '1부터 2,147,483,647까지 정수로 적어 주세요.'
@@ -45,11 +47,14 @@ const texts = reactive({
   batteryMah: text(saved.batteryMah),
   batteryVoltage: text(saved.batteryVoltage),
   containerMl: text(saved.containerMl),
+  bladeLengthCm: text(saved.bladeLengthCm),
+  toolLengthCm: text(saved.toolLengthCm),
   quantity: text(props.quantity),
 })
 type Key = keyof typeof texts
 const mode = ref<'mah' | 'wh'>(saved.batteryWh == null ? 'mah' : 'wh')
 const aerosol = ref(saved.aerosol ?? null)
+const toolType = ref(saved.toolType ?? null)
 
 const steps = conditionSteps(props.fields)
 const index = ref(0)
@@ -74,6 +79,12 @@ interface Input {
   hint?: string
 }
 const decimal = { error: DECIMAL_ERROR }
+const blade: Input = {
+  key: 'bladeLengthCm',
+  label: '날 길이 (손잡이 제외)',
+  unit: 'cm',
+  ...decimal,
+}
 const asksVolume = computed(() => aerosol.value === true || props.fields.includes('CONTAINER_ML'))
 /**
  * 스프레이로 저장한 짐은 그래서 용량을 물었을 수 있다. '아니요'로 바꾸면 비워도 넘어간다.
@@ -104,7 +115,9 @@ const inputs = computed<Input[]>(() => {
     if (props.quantity === undefined) return [volume]
     return [volume, { key: 'quantity', label: '수량', unit: '개', error: COUNT_ERROR }]
   }
-  return []
+  if (step.value === 'blade' || toolType.value === 'DRIVER') return [blade]
+  if (props.fields.includes('TOOL_TYPE') && !toolType.value) return []
+  return [{ key: 'toolLengthCm', label: '총길이', unit: 'cm', ...decimal }]
 })
 const invalid = (key: Key) => texts[key].trim() !== '' && parse(key) === null
 const ready = computed(() => {
@@ -129,6 +142,8 @@ const totalMl = computed(() => {
 const KEYS = {
   battery: ['batteryWh', 'batteryMah', 'batteryVoltage'],
   liquid: ['aerosol', 'containerMl'],
+  tool: ['toolType', 'bladeLengthCm', 'toolLengthCm'],
+  blade: ['bladeLengthCm'],
 } as const
 
 /** 지금까지 확인한 조건과 수량. */
@@ -144,6 +159,7 @@ function next() {
     if (!asksVolume.value && saved.containerMl != null) answer.containerMl = saved.containerMl
     quantity = (asksVolume.value && parse('quantity')) || props.quantity
   }
+  if (step.value === 'tool' && toolType.value) answer.toolType = toolType.value
   for (const { key } of inputs.value) {
     const value = parse(key)
     if (key !== 'quantity' && value !== null) answer[key] = value
@@ -183,6 +199,14 @@ function move(by: 1 | -1) {
       >
         <SegmentOption :value="true">예</SegmentOption>
         <SegmentOption :value="false">아니요</SegmentOption>
+      </Segment>
+      <Segment
+        v-if="step === 'tool' && fields.includes('TOOL_TYPE')"
+        v-model="toolType"
+        legend="공구 종류"
+      >
+        <SegmentOption value="DRIVER">드라이버</SegmentOption>
+        <SegmentOption value="OTHER">그 밖의 공구</SegmentOption>
       </Segment>
       <div
         v-if="inputs.length > 0"

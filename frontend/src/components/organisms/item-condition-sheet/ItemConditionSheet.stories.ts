@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import ItemConditionSheet from './ItemConditionSheet.vue'
 
-/** Figma 배터리 1453:8204 · 액체류 1453:8386 · 복수 조건 1453:8755 */
+/** Figma 배터리 1453:8204 · 액체류 1453:8386 · 날붙이 1453:25795 · 복수 조건 1453:8755 */
 const meta = {
   component: ItemConditionSheet,
   args: { fields: ['BATTERY_WH'], quantity: 1, initial: null },
@@ -18,8 +18,23 @@ export const Liquid: Story = {
 export const LiquidWithoutQuantity: Story = {
   args: { fields: ['CONTAINER_ML'], quantity: undefined },
 }
+export const InvalidLength: Story = {
+  args: { fields: ['BLADE_LENGTH_CM'], initial: { bladeLengthCm: 4.125 } },
+}
 export const Spray: Story = {
   args: { fields: ['AEROSOL', 'CONTAINER_ML'], initial: { aerosol: true, containerMl: 120 } },
 }
 export const SprayUnanswered: Story = { args: { fields: ['AEROSOL'] } }
-export const Steps: Story = { args: { fields: ['BATTERY_WH', 'CONTAINER_ML'] } }
+export const Blade: Story = {
+  args: { fields: ['BLADE_LENGTH_CM'], initial: { bladeLengthCm: 4 } },
+}
+export const Tool: Story = {
+  args: {
+    fields: ['TOOL_TYPE', 'TOOL_LENGTH_CM'],
+    initial: { toolType: 'OTHER', toolLengthCm: 9.5 },
+  },
+}
+export const Driver: Story = {
+  args: { fields: ['TOOL_TYPE', 'BLADE_LENGTH_CM'], initial: { toolType: 'DRIVER' } },
+}
+export const Steps: Story = { args: { fields: ['BATTERY_WH', 'BLADE_LENGTH_CM'] } }
