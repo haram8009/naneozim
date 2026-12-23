@@ -1,6 +1,7 @@
 package com.naneozim.recommendation;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -153,13 +154,14 @@ class ScanConfirmTest {
   }
 
   @ParameterizedTest
-  @CsvSource({"허용량 없음,,true", "항공편 없음,true,true", "비행,false,false"})
+  @CsvSource({"허용량 없음,,true,true", "항공편 없음,true,true,false", "비행,false,false,true"})
   @DisplayName("PRD 3-B 전면 금지 짐의 저장 여부는 직접 추가와 사진 추가가 같다")
-  void 금지_짐은_비행할_때만_두_경로에서_모두_막는다(String situation, Boolean noFlight, boolean saved)
+  void 금지_짐은_비행할_때만_두_경로에서_모두_막는다(String situation, Boolean noFlight, boolean saved, boolean warned)
       throws Exception {
     if (noFlight != null) baggage(noFlight);
     apply(UUID.randomUUID(), create.replace("카메라 가방", "부탄가스"))
-        .andExpect(jsonPath("$.rows[0].result").value(saved ? "CREATED" : "REJECTED"));
+        .andExpect(jsonPath("$.rows[0].result").value(saved ? "CREATED" : "REJECTED"))
+        .andExpect(jsonPath("$.rows[0].findings[?(@ == 'PROHIBITED')]", hasSize(warned ? 1 : 0)));
     assertThat(count("부탄가스")).isEqualTo(saved ? 1 : 0);
     mvc.perform(
             post("/trips/" + TripFixtures.publicId(trip) + "/items")
