@@ -47,6 +47,7 @@ class RetentionCleanupTest {
           "member_baggage",
           "required_item_state",
           "trip",
+          "trip_create_request",
           "trip_recommendation");
 
   @Autowired RetentionCleanup cleanup;
@@ -366,6 +367,11 @@ class RetentionCleanupTest {
         at);
     jdbc.update(
         "insert into trip_recommendation (trip_id, status, tags) values (?, 'OFF', '{}')", tripId);
+    jdbc.update(
+        "insert into trip_create_request (user_id, idempotency_key, trip_id)"
+            + " values (?, gen_random_uuid(), ?)",
+        userId,
+        tripId);
     jdbc.update(
         "insert into member_baggage (member_id, no_flight, updated_at) values (?, true, ?)",
         memberId,

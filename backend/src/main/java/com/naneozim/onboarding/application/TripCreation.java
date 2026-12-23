@@ -54,7 +54,7 @@ public class TripCreation {
   /** 방의 공개 ID(ADR 0009). 같은 키로 이미 만든 방이면 created가 거짓이다. */
   public record Created(String tripId, boolean created) {}
 
-  /** key가 있으면 재전송은 입력을 다시 보지 않고 처음 만든 방을 준다(#749). 없으면 부를 때마다 새로 만든다. */
+  /** key가 있으면 재전송은 값이 달라도 처음 만든 방을 준다(#749). 없으면 부를 때마다 새로 만든다. */
   @Transactional
   public Created create(long userId, UUID key, NewTrip input) {
     accounts.lock(userId);

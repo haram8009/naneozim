@@ -47,7 +47,7 @@ class CreateTripRetryApiTest {
   }
 
   @Test
-  void 같은_키로_다시_보내면_입력을_다시_보지_않고_처음_만든_방을_200으로_준다() throws Exception {
+  void 같은_키로_다시_보내면_값이_달라도_처음_만든_방을_200으로_준다() throws Exception {
     UUID key = UUID.randomUUID();
     String first = tripId(send(session, key, body("오사카")), 201);
 
@@ -103,6 +103,24 @@ class CreateTripRetryApiTest {
     assertThat(keys(userId)).isZero();
     tripId(send(session, key, body("오사카")), 201);
     assertThat(rooms(userId)).isOne();
+  }
+
+  @Test
+  void UUID가_아닌_키는_400이고_방을_만들지_않는다() throws Exception {
+    MockHttpServletResponse response =
+        mvc.perform(
+                post("/trips")
+                    .cookie(session)
+                    .with(csrf())
+                    .header("Idempotency-Key", "not-a-uuid")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(body("오사카")))
+            .andReturn()
+            .getResponse();
+    assertThat(response.getStatus()).isEqualTo(400);
+    assertThat(JsonPath.<String>read(response.getContentAsString(), "$.code"))
+        .isEqualTo("INVALID_INPUT");
+    assertThat(rooms(userId)).isZero();
   }
 
   @Test
