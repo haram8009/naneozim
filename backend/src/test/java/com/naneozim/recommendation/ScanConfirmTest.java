@@ -12,6 +12,8 @@ import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.Callable;
 import org.junit.jupiter.api.*;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.*;
@@ -50,6 +52,21 @@ class ScanConfirmTest {
             Long.class,
             trip,
             member);
+  }
+
+  void baggage(boolean noFlight) {
+    Integer allowance = noFlight ? null : 10000;
+    db.update(
+        "insert into member_baggage(member_id,no_flight,cabin_allowance_g,checked_allowance_g,updated_at) values(?,?,?,?,now())",
+        member,
+        noFlight,
+        allowance,
+        allowance);
+  }
+
+  int count(String name) {
+    return db.queryForObject(
+        "select count(*) from item where trip_id=? and name=?", Integer.class, trip, name);
   }
 
   String check(long version) {
@@ -108,6 +125,7 @@ class ScanConfirmTest {
 
   @Test
   void 모든_위치가_금지된_짐은_막고_같은_품목의_별도_행을_합산한다() throws Exception {
+    baggage(false);
     String gas = create.replace("카메라 가방", "부탄가스");
     apply(UUID.randomUUID(), gas)
         .andExpect(jsonPath("$.rows[0].result").value("REJECTED"))
@@ -132,6 +150,28 @@ class ScanConfirmTest {
                 String.class,
                 trip))
         .containsExactly("CATALOG");
+  }
+
+  @ParameterizedTest
+  @CsvSource({"허용량 없음,,true", "항공편 없음,true,true", "비행,false,false"})
+  @DisplayName("PRD 3-B 전면 금지 짐의 저장 여부는 직접 추가와 사진 추가가 같다")
+  void 금지_짐은_비행할_때만_두_경로에서_모두_막는다(String situation, Boolean noFlight, boolean saved)
+      throws Exception {
+    if (noFlight != null) baggage(noFlight);
+    apply(UUID.randomUUID(), create.replace("카메라 가방", "부탄가스"))
+        .andExpect(jsonPath("$.rows[0].result").value(saved ? "CREATED" : "REJECTED"));
+    assertThat(count("부탄가스")).isEqualTo(saved ? 1 : 0);
+    mvc.perform(
+            post("/trips/" + TripFixtures.publicId(trip) + "/items")
+                .cookie(cookie)
+                .with(csrf())
+                .contentType("application/json")
+                .content(
+                    """
+ {"category":"PERSONAL","name":"부탄가스","quantity":2}
+ """))
+        .andExpect(saved ? status().isCreated() : status().isConflict());
+    assertThat(count("부탄가스")).isEqualTo(saved ? 2 : 0);
   }
 
   @Test
