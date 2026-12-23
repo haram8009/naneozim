@@ -135,7 +135,7 @@ const body = computed<CreateItemRequest>(() => {
     ...weightBody.value,
     ...(selected.value && { location: selected.value }),
     ...(personal.value && visible.value && { visible: true }),
-    ...(catalogItemId.value !== undefined && { catalogItemId: catalogItemId.value }),
+    ...(typeof catalogItemId.value === 'number' && { catalogItemId: catalogItemId.value }),
     ...conditions.body.value,
   }
 })
@@ -152,7 +152,8 @@ async function create() {
   try {
     const { findings } = await createItem(body.value)
     recordAdded()
-    if (catalogItemId.value !== undefined && !caution.value) trackBeta({ name: 'match_saved' })
+    if (typeof catalogItemId.value === 'number' && !caution.value)
+      trackBeta({ name: 'match_saved' })
     if (tripId.value === id && route.name === 'my-item-create') {
       if (hasNewFindings(findings))
         toast.show('저장하는 동안 반입 조건이 바뀌었어요. 내 짐에서 확인해 주세요.')
@@ -218,7 +219,7 @@ function keepLocation() {
       :name-invalid="failed"
       :blocked-locations="blockedLocations"
       :quantity-hint="quantityHint"
-      @name-done="!checkingName && catalogItemId === undefined && finishName()"
+      @name-done="!checkingName && catalogItemId == null && finishName()"
     >
       <template #name>
         <!-- 결과 문구가 처음 뜰 때도 낭독기가 읽도록 상태 자리는 늘 두고 안쪽만 바꾼다(CarriageNotice와 같다). -->

@@ -74,8 +74,9 @@ public class ItemUpdater {
       long tripId, long userId, long itemId, ItemChange in, Function<OwnItem, Record> view) {
     long me = membership.requireMemberId(tripId, userId);
     // 고른 품목은 잠그기 전에 찾고, 사전에 없으면 짐을 찾은 뒤(남의 개인 짐은 404 먼저) 400으로 던진다
-    boolean choosing = in.catalogItemId() != null;
-    Optional<CatalogMatch> chosen = choosing ? choices.find(in.catalogItemId()) : Optional.empty();
+    boolean choosing = in.changesCatalogItem();
+    Optional<CatalogMatch> chosen =
+        in.catalogItemId() != null ? choices.find(in.catalogItemId()) : Optional.empty();
     if (in.name() != null || choosing) {
       // 필수 짐 이름이나 고른 품목이 바뀌면 모든 값 행의 예상 무게가 바뀐다. 참여 중인 멤버도 새 무게를 받도록 trip 행부터 잠근다.
       requiredStates.lockTrip(tripId);
@@ -94,7 +95,7 @@ public class ItemUpdater {
       defaults.lockActive(me);
     }
     validate(item.getCategory(), in);
-    if (choosing && chosen.isEmpty()) {
+    if (in.catalogItemId() != null && chosen.isEmpty()) {
       throw CatalogChoices.unknown();
     }
     // 지금 담당자를 그대로 보내면 바꾸지 않으니 나간 멤버여도 다른 필드는 고칠 수 있다
@@ -116,9 +117,9 @@ public class ItemUpdater {
         new SaveCarriage.Subject(oldCatalogId, valuesOf(item, me).conditions());
     Long assigneeBefore = item instanceof SharedItem shared ? shared.getAssigneeMemberId() : null;
     PackingValues sharedBefore = item instanceof SharedItem shared ? shared.getValues() : null;
-    if (in.name() != null || chosen.isPresent()) {
+    if (in.name() != null || choosing) {
       String name = in.name() == null ? item.getName() : ItemService.validName(in.name());
-      rename(item, name, chosen, me);
+      rename(item, name, choosing, chosen, me);
     }
     boolean renamed =
         !oldName.equals(item.getName()) || !Objects.equals(oldCatalogId, item.getCatalogItemId());
@@ -215,15 +216,21 @@ public class ItemUpdater {
 
   /**
    * 이름이 바뀌면 품목을 다시 찾고, 직접 넣지 않은 무게를 새 품목의 예상 무게로 바꾼다. 이름 확인에서 고른 품목이 있으면 이름으로 찾지 않고 그 품목으로 정한다(log
-   * 12/22). 다른 물건이 되면 추가 조건을 비운다(S25). 필수 짐은 모든 멤버의 값에 같은 규칙.
+   * 12/22). choosing인데 고른 품목이 없으면 이름이 그대로여도 다시 찾는다(#712). 다른 물건이 되면 추가 조건을 비운다(S25). 필수 짐은 모든 멤버의
+   * 값에 같은 규칙.
    */
-  private void rename(Item item, String name, Optional<CatalogMatch> chosen, long me) {
-    boolean sameItem =
-        chosen.map(c -> Objects.equals(c.catalogItemId(), item.getCatalogItemId())).orElse(true);
-    if (name.equals(item.getName()) && sameItem) {
+  private void rename(
+      Item item, String name, boolean choosing, Optional<CatalogMatch> chosen, long me) {
+    boolean sameName = name.equals(item.getName());
+    if (sameName && !choosing) {
       return;
     }
     Optional<CatalogMatch> match = chosen.isPresent() ? chosen : catalog.match(name);
+    if (sameName
+        && Objects.equals(
+            match.map(CatalogMatch::catalogItemId).orElse(null), item.getCatalogItemId())) {
+      return;
+    }
     boolean sameCatalog =
         item.getCatalogItemId() != null
             && match.filter(m -> item.getCatalogItemId() == m.catalogItemId()).isPresent();
