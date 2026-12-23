@@ -187,10 +187,12 @@ const suggestionInput = (d: TripDraft) => ({
   endDate: d.endDate,
 })
 
+/** 여행지를 알아봐도(READY) 맞는 추천 짐이 없을 수 있다. 제목과 버튼은 상태가 아니라 목록으로 정한다(#773). */
+const hasRecommended = computed(() => !!shown.value?.items.some((item) => item.recommended))
 const title = computed(() => {
   if (phase.value === 'failed' || phase.value === 'retrying') return '추천 짐을 불러오지 못했어요'
   if (phase.value === 'failedAgain') return '이번에도 불러오지 못했어요'
-  if (phase.value === 'list' && shown.value?.status !== 'READY') return '기본 짐으로 시작할까요?'
+  if (phase.value === 'list' && !hasRecommended.value) return '기본 짐으로 시작할까요?'
   return '추천 짐으로 시작할까요?'
 })
 const subtitle = computed(() => {
@@ -410,7 +412,7 @@ async function create(catalogItemIds: number[] | null) {
       </Button>
       <div v-else class="flex gap-2.5">
         <Button
-          v-if="phase === 'list' && shown?.status === 'READY'"
+          v-if="phase === 'list' && hasRecommended"
           class="flex-1"
           variant="secondary"
           :disabled="sending"
