@@ -557,6 +557,33 @@ export function mockCarriagePreview(
 }
 
 export const handlers = [
+  http.get('*/api/me/favorite-items', () =>
+    HttpResponse.json({
+      items: ['접이식 우산', '운동화', '목베개'].map((name, index) => ({
+        id: index + 1,
+        name,
+        quantity: 1,
+        location: index === 0 ? ('CABIN' as const) : null,
+        weightG: null,
+        weightEstimated: false,
+        catalogItem: null,
+        version: 0,
+      })),
+    } satisfies components['schemas']['FavoriteItemsResponse']),
+  ),
+  http.post('*/api/trips/:tripId/items/batch', async ({ request }) => {
+    const { rows } =
+      (await request.json()) as components['schemas']['AddFavoriteItemsToTripRequest']
+    return HttpResponse.json({
+      rows: rows.map(({ clientRowId, favoriteId }) => ({
+        clientRowId,
+        result: 'CREATED' as const,
+        itemId: 300 + favoriteId,
+        code: null,
+        findings: [],
+      })),
+    } satisfies components['schemas']['FavoriteCopiesResponse'])
+  }),
   http.get('*/api/trips/:tripId/me/favorite-candidates', () =>
     HttpResponse.json({
       pending: false,

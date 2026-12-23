@@ -56,6 +56,86 @@ async function openExcluded(w: VueWrapper, shown: string) {
   await vi.waitFor(() => expect(w.text()).toContain(shown))
 }
 
+const batch = '*/api/trips/tokyoTrip_42/items/batch'
+async function selectFavorites(names: string[]) {
+  const w = await open(names)
+  await w.get('a[href$="/favorites/add"]').trigger('click')
+  await vi.waitFor(() => expect(w.findAll('[type="checkbox"]')).toHaveLength(names.length))
+  return w
+}
+
+describe('이번 여행에 추가', () => {
+  it('이미 등록한 짐은 직접 선택하고 이번 여행에만 수량과 위치를 바꾼다', async () => {
+    const requests: unknown[] = []
+    server.use(
+      http.post(batch, async ({ request }) => {
+        requests.push(await request.json())
+        return HttpResponse.json({
+          rows: [
+            {
+              clientRowId: '1',
+              result: 'CREATED',
+              itemId: 303,
+              code: null,
+              findings: ['INVALID_LOCATION'],
+            },
+          ],
+        } satisfies Schemas['FavoriteCopiesResponse'])
+      }),
+    )
+    const w = await selectFavorites(['운동화', '우산'])
+    expect(w.text()).toContain('이미 등록됨')
+    await button(w, '전체 해제').trigger('click')
+    expect(button(w, '0개 추가하기').attributes('disabled')).toBeDefined()
+    await button(w, '전체 선택').trigger('click')
+    expect(w.get<HTMLInputElement>('input[type="checkbox"]').element.checked).toBe(false)
+    await button(w, '전체 해제').trigger('click')
+    await w.get('input[type="checkbox"]').setValue(true)
+    await w.get('[aria-label="하나 늘리기"]').trigger('click')
+    await w.get('select').setValue('CHECKED')
+    document.dispatchEvent(new Event('visibilitychange'))
+    await button(w, '1개 추가하기').trigger('click')
+    await vi.waitFor(() => expect(w.text()).toContain('위치를 바꿔 주세요'))
+    expect(requests).toEqual([
+      { rows: [{ clientRowId: '1', favoriteId: 1, quantity: 2, location: 'CHECKED' }] },
+    ])
+    expect(w.get('a[href$="/my-items/303"]').exists()).toBe(true)
+  })
+
+  it('응답 유실 뒤 같은 키로 다시 보내고 일부 실패 시 실패한 행만 재시도한다', async () => {
+    const keys: (string | null)[] = []
+    const sent: string[][] = []
+    server.use(
+      http.post(batch, async ({ request }) => {
+        keys.push(request.headers.get('Idempotency-Key'))
+        const { rows } = (await request.json()) as Schemas['AddFavoriteItemsToTripRequest']
+        sent.push(rows.map((r) => r.clientRowId))
+        if (keys.length === 1) return HttpResponse.error()
+        return HttpResponse.json({
+          rows: rows.map(({ clientRowId: id }) => ({
+            clientRowId: id,
+            result:
+              id === '2' ? 'REJECTED' : id === '3' && keys.length === 2 ? 'FAILED' : 'CREATED',
+            itemId: id === '2' || (id === '3' && keys.length === 2) ? null : Number(id),
+            code: id === '2' ? 'CARRIAGE_PROHIBITED' : null,
+            findings: null,
+          })),
+        } satisfies Schemas['FavoriteCopiesResponse'])
+      }),
+    )
+    const w = await selectFavorites(['우산', '폭죽', '컵'])
+    await button(w, '3개 추가하기').trigger('click')
+    await vi.waitFor(() => expect(button(w, '다시 시도')).toBeTruthy())
+    await button(w, '다시 시도').trigger('click')
+    await vi.waitFor(() => expect(w.text()).toContain('반입할 수 없어요'))
+    await button(w, '실패한 짐 다시 추가').trigger('click')
+    await vi.waitFor(() => expect(w.text()).toContain('2개를 추가했어요'))
+    expect(keys[0]).toBeTruthy()
+    expect(new Set(keys).size).toBe(1)
+    expect(sent).toEqual([['1', '2', '3'], ['1', '2', '3'], ['3']])
+  })
+})
+
 describe('자주 챙기는 짐 무게 (#610)', () => {
   it.each([
     ['짐 추가', '1.5', '1500'],
