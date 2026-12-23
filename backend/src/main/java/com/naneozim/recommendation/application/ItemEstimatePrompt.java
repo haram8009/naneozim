@@ -24,6 +24,7 @@ final class ItemEstimatePrompt {
       """
           + CatalogPrompt.INSTRUCTIONS
           + """
+      cautionItemId는 ids와 별개다. 물건 자체가 보조배터리·전자담배·라이터·부탄가스·샴푸·선크림·손소독제·공구·가위·칼 중 하나에 해당하면 목록에서 그 품목의 번호 하나를 고른다. 후보가 없어도 판단한다. 단독으로 챙기는 배터리는 보조배터리로 본다. 케이스·충전기 같은 부속품, 배터리 내장 기기, 품목을 구분하기 어려운 경우에는 null이다. 반입 규정이나 허용 여부는 답하지 않는다.
       unitWeightG에는 그 이름의 물건 1개를 여행 가방에 넣을 때의 일반적인 무게를 그램 정수로 넣는다. ids가 비어도 물건이면 무게를 넣는다. 물건이 아니거나 무게를 짐작할 수 없으면 null이다.
       """;
 
@@ -47,6 +48,8 @@ final class ItemEstimatePrompt {
                               CatalogPrompt.MAX_CANDIDATES,
                               "items",
                               Map.of("type", "integer")),
+                          "cautionItemId",
+                          Map.of("type", List.of("integer", "null")),
                           "unitWeightG",
                           Map.of("type", List.of("integer", "null")))))));
 

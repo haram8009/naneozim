@@ -276,7 +276,11 @@ class ItemEstimates {
             .toList();
     Integer weight = answer.unitWeightG();
     boolean plausible = weight != null && weight > 0 && weight <= MAX_WEIGHT_G;
-    return ItemEstimate.of(ids, plausible ? weight : null);
+    Long caution = answer.cautionItemId();
+    return ItemEstimate.of(
+        ids,
+        plausible ? weight : null,
+        caution != null && known.contains(caution) ? caution : null);
   }
 
   private static boolean eq(Integer value, int no) {

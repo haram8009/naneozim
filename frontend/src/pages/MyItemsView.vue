@@ -34,6 +34,7 @@ import {
   type ItemIssue,
   type ConfirmWarningRow,
 } from '@/utils/carriage'
+import { defaultLocation } from '@/utils/itemForm'
 import { floorPercent } from '@/utils/format'
 
 type Item = components['schemas']['ItemResponse']
@@ -418,19 +419,19 @@ const sections = computed<
     </div>
     <template v-if="myItems && !targets">
       <section aria-labelledby="packing-progress" class="flex flex-col gap-2">
-        <p id="packing-progress" class="text-14 text-muted">
-          챙긴 짐<template v-if="progress.total > 0"> · {{ progress.percent }}%</template>
-        </p>
-        <div class="flex items-end justify-between gap-3">
-          <p class="text-20 text-muted">
-            <span class="text-40 font-bold text-ink">{{ progress.checked }}</span>
-            / {{ progress.total }}
-          </p>
-          <span class="rounded-pill bg-surface px-2.5 py-1 text-12 font-bold text-ink-2">
+        <div class="flex items-center justify-between gap-3">
+          <h2 id="packing-progress" class="text-20 font-bold text-ink tabular-nums">
+            <span class="sr-only">챙긴 짐</span>
+            <template v-if="progress.total"
+              >{{ progress.total }}개 중 {{ progress.checked }}개 챙김</template
+            >
+            <template v-else>아직 짐이 없어요</template>
+          </h2>
+          <span class="shrink-0 rounded-pill bg-surface px-2.5 py-1 text-12 font-bold text-ink-2">
             {{ myItems.confirmedAt ? '확정함' : '확정 전' }}
           </span>
         </div>
-        <ProgressBar :value="progress.percent" label="챙긴 짐" />
+        <ProgressBar v-if="progress.total" :value="progress.percent" label="챙긴 짐" />
       </section>
       <MyBagCard :trip-id="tripId" :baggage="myItems.baggage" :bag="myItems.bag" />
     </template>
@@ -494,6 +495,7 @@ const sections = computed<
   <PhotoSheet
     v-if="photo"
     :trip-id="tripId"
+    :default-location="defaultLocation(myItems?.baggage)"
     :items="items.filter((item) => item.category === 'PERSONAL')"
     :ai="ai"
     @applied="reload"

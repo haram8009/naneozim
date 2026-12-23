@@ -52,6 +52,8 @@ const sections = (w: VueWrapper) =>
 describe('내 여행', () => {
   it('진행 중, 다가오는, 지난 여행으로 나누고 지난 여행은 최근 것부터 보인다', async () => {
     const w = await open()
+    expect(w.findAll('main a img')).toHaveLength(mockMyTrips.trips.length)
+    expect(w.get('main a time').attributes('datetime')).toBe('2026-12-21')
     expect(sections(w)).toEqual([
       ['진행 중인 여행 1', '도쿄 여행12월 21일 – 24일 · 4명2일차'],
       [

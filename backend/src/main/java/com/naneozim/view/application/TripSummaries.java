@@ -21,6 +21,7 @@ final class TripSummaries {
     return new TripSummary(
         trip.getPublicId(),
         trip.getDestination(),
+        trip.getCoverId(),
         trip.getRoute(),
         trip.getStartDate(),
         trip.getEndDate(),

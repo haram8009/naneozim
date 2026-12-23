@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, useTemplateRef } from 'vue'
+import { computed, onBeforeUnmount, ref, useTemplateRef } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ApiError, api, call } from '@/api/client'
 import { betaAvailable, betaConsent, setBetaConsent, stopBetaEverywhere } from '@/utils/betaEvents'
@@ -12,7 +12,6 @@ import { useToastStore } from '@/stores/useToastStore'
 
 /**
  * 내 계정(Figma 1393:7169, #417). 내 정보의 '내 계정'이나, 여행방이 없어도 되는 내 여행 머리글(`/account`, #472)로 연다.
- * 서버에 이름과 이메일이 없어 프로필을 두지 않는다(log 12/22).
  */
 const route = useRoute()
 const router = useRouter()
@@ -22,7 +21,6 @@ const aiSettings = route.params.tripId
   ? { name: 'my-ai-settings', params: { tripId: String(route.params.tripId) } }
   : { name: 'ai-settings' }
 useReturnFocus(useTemplateRef<{ $el: HTMLElement }>('ai'), aiSettings)
-useReturnFocus(useTemplateRef<{ $el: HTMLElement }>('privacy'), { name: 'privacy' })
 useReturnFocus(useTemplateRef<{ $el: HTMLElement }>('withdraw'), { name: 'withdraw' })
 
 const back = computed(() =>
@@ -33,6 +31,19 @@ const back = computed(() =>
 
 /** 보낸 뒤 화면을 옮길 때까지 다시 보내지 않는다. */
 const sending = ref(false)
+const account = ref('이메일을 불러오고 있어요.')
+const controller = new AbortController()
+onBeforeUnmount(() => controller.abort())
+call(api.GET('/me', { signal: controller.signal })).then(
+  ({ email }) => {
+    account.value = email || '카카오에서 이메일을 제공하지 않았어요.'
+  },
+  (error) => {
+    if (controller.signal.aborted) return
+    account.value = '이메일을 불러오지 못했어요.'
+    if (!sending.value && error instanceof ApiError) handleError(error)
+  },
+)
 
 /**
  * 이 브라우저에서 로그아웃하고 사이트 입구로 간다. 입구는 로그인하지 않은 사람에게 소개를 보인다.
@@ -64,6 +75,12 @@ async function logout() {
   <div>
     <PageHeader title="내 계정" center :back="back" />
     <main class="border-t border-line pb-6">
+      <dl class="border-b border-line px-5 py-4">
+        <dt class="text-14 text-muted">카카오계정</dt>
+        <dd class="mt-1 text-16 font-medium wrap-anywhere text-ink" aria-live="polite">
+          {{ account }}
+        </dd>
+      </dl>
       <MenuRow ref="ai" :to="aiSettings" chevron>AI 전송 설정</MenuRow>
       <SwitchRow
         v-if="betaAvailable"
@@ -73,7 +90,6 @@ async function logout() {
         :model-value="betaConsent"
         @update:model-value="setBetaConsent"
       />
-      <MenuRow ref="privacy" :to="{ name: 'privacy' }" chevron>개인정보 처리방침</MenuRow>
       <MenuRow
         button
         :danger="!sending"

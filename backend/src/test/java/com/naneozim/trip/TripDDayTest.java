@@ -18,7 +18,8 @@ class TripDDayTest {
           Route.INTERNATIONAL,
           LocalDate.of(2026, 12, 20),
           LocalDate.of(2026, 12, 23),
-          BetaCohort.REAL);
+          BetaCohort.REAL,
+          null);
 
   @Test
   void 출발일까지_남은_날을_센다() {
@@ -43,6 +44,7 @@ class TripDDayTest {
                     Route.INTERNATIONAL,
                     LocalDate.of(2026, 12, 20),
                     LocalDate.of(2026, 12, 23),
+                    null,
                     null));
   }
 }

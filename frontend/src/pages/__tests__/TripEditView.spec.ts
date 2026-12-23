@@ -111,8 +111,35 @@ describe('방 정보의 수정 연필', () => {
 })
 
 describe('여행 정보 수정', () => {
+  it.each([
+    [1, '별빛 천문대', 20],
+    [1, '바다 위 요트', null],
+    [null, '바다 위 요트', 1],
+  ] as const)('그림만 바꿔도 저장한다 (%s → %s)', async (coverId, name, expected) => {
+    tripIs({ coverId })
+    const sent = saves()
+    const w = await open()
+    const boat = w.get('button[aria-label="바다 위 요트"]')
+    expect(boat.attributes('aria-pressed')).toBe(String(coverId === 1))
+    await w.get(`button[aria-label="${name}"]`).trigger('click')
+    await save(w).trigger('click')
+    await at('trip-info')
+    expect(sent).toEqual([{ coverId: expected }])
+  })
+
+  it('다른 그림을 고른 뒤 원래 그림으로 돌아오면 저장 요청을 보내지 않는다', async () => {
+    tripIs({ coverId: 1 })
+    const sent = saves()
+    const w = await open()
+    await w.get('button[aria-label="열기구"]').trigger('click')
+    await w.get('button[aria-label="바다 위 요트"]').trigger('click')
+    await save(w).trigger('click')
+    await at('trip-info')
+    expect(sent).toHaveLength(0)
+  })
+
   it('NT55 고친 값을 보내고 알린 뒤 방 정보로 간다', async () => {
-    tripIs()
+    tripIs({ coverId: 3 })
     const sent = saves()
     const w = await open()
     await destination(w).setValue(' 오사카 ')

@@ -70,8 +70,8 @@ try {
     mimeType: 'image/png',
     buffer: Buffer.from(photo, 'base64'),
   })
-  await button('이 사진 분석하기').waitFor()
-  await button('취소').click()
+  await button('이 사진으로 짐 확인하기').waitFor()
+  await button('닫기').click()
   await p.getByRole('dialog').waitFor({ state: 'hidden' })
   assert.deepEqual(calls, [])
 

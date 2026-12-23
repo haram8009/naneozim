@@ -72,7 +72,7 @@ class KakaoLoginTest {
         mvc.perform(
                 get("/auth/kakao/callback")
                     .cookie(before)
-                    .param("code", "1001")
+                    .param("code", "with-email")
                     .param("state", state(login)))
             .andExpect(status().isFound())
             .andExpect(redirectedUrl("/invites/abc?x=1"))
@@ -88,7 +88,10 @@ class KakaoLoginTest {
     long trip = fixtures.trip();
     fixtures.member(trip, fixtures.user(1001), "하람", Instant.now());
     mvc.perform(get("/me").cookie(after))
-        .andExpect(jsonPath("$.lastTripId").value(TripFixtures.publicId(trip)));
+        .andExpect(jsonPath("$.lastTripId").value(TripFixtures.publicId(trip)))
+        .andExpect(jsonPath("$.email").value("traveler@example.com"));
+    mvc.perform(get("/me").cookie(Sessions.login(mvc, 1002)))
+        .andExpect(jsonPath("$.email").isEmpty());
   }
 
   @Test

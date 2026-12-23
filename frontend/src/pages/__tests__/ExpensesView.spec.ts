@@ -4,6 +4,7 @@ import { createPinia } from 'pinia'
 import { createMemoryHistory } from 'vue-router'
 import { http, HttpResponse } from 'msw'
 import type { components } from '@/api/schema'
+import IconTile from '@/components/molecules/icon-tile/IconTile.vue'
 import App from '@/App.vue'
 import { createAppRouter } from '@/router'
 import { mockExpenses, mockTripHome } from '@/mocks/handlers'
@@ -83,6 +84,7 @@ describe('경비', () => {
     expect(w.text()).toContain('1,284,000원')
     expect(w.text()).toContain('지출 4건 · 멤버 4명')
     expect(w.findAll('h2').map((h) => h.text())).toEqual(['송금 목록', '지출 4건'])
+    expect(w.findAllComponents(IconTile)).toHaveLength(0)
     expect(rows(w)).toEqual([
       '숙소 3박 시온 결제 · 4명 880,000원',
       '이자카야 저녁 민지 결제 · 4명 260,000원',

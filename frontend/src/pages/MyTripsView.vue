@@ -70,7 +70,7 @@ const sections = computed(() => {
           <h2 class="text-14 font-bold text-muted">
             {{ section.title }} <span class="ml-1">{{ section.trips.length }}</span>
           </h2>
-          <ul class="mt-3 flex flex-col gap-3">
+          <ul class="divide-y divide-line">
             <li v-for="item in section.trips" :key="item.trip.id">
               <RouterLink
                 :to="{ name: 'trip-home', params: { tripId: item.trip.id } }"

@@ -4,6 +4,7 @@ import { RouterLink, useRoute } from 'vue-router'
 import calendarIcon from '@/assets/icons/calendar.svg'
 import editIcon from '@/assets/icons/edit.svg'
 import pinIcon from '@/assets/icons/pin.svg'
+import { tripCover } from '@/utils/tripCovers'
 import artwork from '@/assets/trip-artwork.svg'
 import AppIcon from '@/components/atoms/app-icon/AppIcon.vue'
 import MenuRow from '@/components/molecules/menu-row/MenuRow.vue'
@@ -51,7 +52,11 @@ useReturnFocus(useTemplateRef<{ $el: HTMLElement }>('pencil'), edit.value)
             <AppIcon :src="editIcon" class="size-5" />
           </RouterLink>
         </div>
-        <img :src="artwork" alt="" class="h-56 w-full object-cover" />
+        <img
+          :src="tripCover(home.trip.coverId)?.src ?? artwork"
+          alt=""
+          class="h-56 w-full object-cover"
+        />
         <MenuRow :icon="pinIcon">{{ home.trip.route === 'DOMESTIC' ? '국내' : '국제' }}</MenuRow>
         <MenuRow :icon="calendarIcon">
           {{ formatTripPeriod(home.trip.startDate, home.trip.endDate) }}

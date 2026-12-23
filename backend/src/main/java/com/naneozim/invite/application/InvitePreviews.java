@@ -37,6 +37,7 @@ public class InvitePreviews {
     List<Member> active = members.findByTripIdAndLeftAtIsNullOrderByJoinedAtAscIdAsc(tripId);
     return new Preview(
         trip.getDestination(),
+        trip.getCoverId(),
         trip.getStartDate(),
         trip.getEndDate(),
         active.size() >= Member.MAX_PER_TRIP,
@@ -71,6 +72,7 @@ public class InvitePreviews {
 
   public record Preview(
       String destination,
+      Integer coverId,
       LocalDate startDate,
       LocalDate endDate,
       boolean full,

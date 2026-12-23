@@ -230,6 +230,7 @@ describe('NT53 개인정보 처리방침', () => {
         .findAll('section')
         .find((s) => s.find('h2').text().startsWith(start))!
         .text()
+    expect(section('1.')).toContain('카카오계정 이메일(선택)')
     expect(section('1.')).toContain('이 번호를 카카오에 보내 나너짐과의 연결을 끊어요')
     expect(section('3.')).toContain('접속 시각과 IP 주소는 따로 나눠 3개월 보관해요')
     expect(section('3.')).toContain('통신비밀보호법 제15조의2')
@@ -296,7 +297,7 @@ describe('NT53 개인정보 처리방침', () => {
     await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/intro'))
   })
 
-  it.each(['/intro', '/invites/abc', '/trips/tokyoTrip_42/menu/account'])(
+  it.each(['/intro', '/invites/abc', '/trips/tokyoTrip_42/menu/guide'])(
     '%s에서 열고 뒤로 가면 원래 화면의 같은 링크로 포커스가 돌아온다',
     async (path) => {
       loggedOut()

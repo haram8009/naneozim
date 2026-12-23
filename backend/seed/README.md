@@ -5,7 +5,7 @@ AI·T 작업표 [T07](../../docs/plan/ai-packing-wbs.md)의 산출물이다. [�
 | 파일 | 내용 |
 |---|---|
 | `destination-tags.json` | 칸(여행지 × 출발 월)별 결과. 한 줄에 한 칸이다. 아래 두 파일은 이 파일에서 만든다 |
-| [`V15__destination_profile_seed_v2.sql`](../src/main/resources/db/migration/V15__destination_profile_seed_v2.sql) | `destination_profile`에 넣는 태그 버전 2의 SEEDED 행(Flyway 마이그레이션, `DestinationSeedRun.SQL`). 버전 1은 V14가 넣었다. 별칭 키마다 한 행(30곳 × 12개월, 1,116행)이고 같은 키가 있으면 GENERATED 행도 덮는다. `reviewed_at`은 그 여행지의 검토일이다 |
+| [`V35__destination_profile_seed_v3.sql`](../src/main/resources/db/migration/V35__destination_profile_seed_v3.sql) | `destination_profile`에 넣는 태그 버전 3의 SEEDED 행(Flyway 마이그레이션, `DestinationSeedRun.SQL`). 버전 1과 2는 V14와 V15가 넣었다. 별칭 키마다 한 행(30곳 × 12개월, 1,116행)이고 같은 키가 있으면 GENERATED 행도 덮는다. `reviewed_at`은 그 여행지의 검토일이다 |
 | `destination-reviews.json` | 여행지별 검토일(T08). 다시 만들어도 남는다 |
 | [`docs/plan/ai-destination-tags.md`](../../docs/plan/ai-destination-tags.md) | 사람이 여행지마다 12개월을 훑어 보는 검토 표(T08) |
 
@@ -34,7 +34,7 @@ Gradle은 환경 변수와 JSON을 테스트 입력으로 보지 않아 `--rerun
 
 ## 지시문 평가
 
-지시문을 바꾸면 검토한 `destination-tags.json`을 정답으로 일치율을 잰다(BE #318). 같은 경로로 30곳 × 12개월을 다시 부른다.
+지시문을 바꾸면 검토한 `destination-tags.json`을 정답으로 일치율을 잰다(BE #318). 서비스와 같은 요청으로 30곳 × 12개월을 평가하되, DB 조회와 다른 달 태그 병합을 건너뛴다. 기존 19개 태그만 비교한 점수와 지역 특성을 포함한 24개 태그 점수를 따로 표시한다. 버전 2의 결과는 병합을 거쳤으므로 고정 태그 일관성을 직접 비교할 수 없다.
 
 ```bash
 cd backend
@@ -45,5 +45,6 @@ TAG_EVAL=true ./gradlew test --tests '*DestinationTagsEvalRun' --rerun
 | 파일 | 내용 |
 |---|---|
 | `eval/destination-tags-v1.json` | 태그 버전 1 지시문의 결과(#301, 검토 전) |
+| `eval/destination-tags-v2.json` | 버전 2의 저장 결과(gpt-5.4-nano) |
 | `eval/destination-tags-v<버전>.json` | 지금 지시문의 결과. 성공한 칸은 다시 부르지 않는다 |
 | `eval/agreement.md` | 칸 전체·늘 붙는 태그·달마다 태그 일치율과 늘 붙는 태그가 12개월 같은 여행지 수 |

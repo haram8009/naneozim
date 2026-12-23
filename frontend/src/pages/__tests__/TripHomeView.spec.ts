@@ -6,6 +6,7 @@ import { delay, http, HttpResponse } from 'msw'
 import type { components } from '@/api/schema'
 import { deferred } from '@/__tests__/deferred'
 import App from '@/App.vue'
+import thumbnail from '@/assets/trip-thumbnail.svg'
 import { createAppRouter } from '@/router'
 import { server } from '@/mocks/server'
 import { goToLogin } from '@/router/goToLogin'
@@ -125,7 +126,9 @@ describe('여행방 홈', () => {
 
   it('여행 이름, 날짜와 인원, D-day를 보여 준다', async () => {
     const { wrapper } = await open('/trips/tokyoTrip_42')
-    const hero = wrapper.text()
+    const card = wrapper.findAll('main a').find((link) => link.text().includes('도쿄 여행'))!
+    expect(card.get('img').attributes('src')).toBe(thumbnail)
+    const hero = card.text()
     expect(hero).toContain('도쿄 여행')
     expect(hero).toContain('12월 13일 – 16일 · 4명')
     expect(hero).toContain('D-3')

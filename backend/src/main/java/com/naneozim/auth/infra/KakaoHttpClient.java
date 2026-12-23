@@ -71,7 +71,7 @@ class KakaoHttpClient implements KakaoClient {
   }
 
   @Override
-  public long fetchUserId(String code) {
+  public Profile fetchProfile(String code) {
     try {
       Token token =
           http.post()
@@ -92,7 +92,7 @@ class KakaoHttpClient implements KakaoClient {
       if (user == null || user.id() == null) {
         throw new KakaoLoginException("카카오 사용자 응답에 id가 없다", null);
       }
-      return user.id();
+      return new Profile(user.id(), user.account() == null ? null : user.account().providedEmail());
     } catch (RestClientException e) {
       throw new KakaoLoginException("카카오 호출 실패", e);
     }
@@ -172,7 +172,16 @@ class KakaoHttpClient implements KakaoClient {
 
   record Token(@JsonProperty("access_token") String accessToken) {}
 
-  record KakaoUser(Long id) {}
+  record KakaoUser(Long id, @JsonProperty("kakao_account") KakaoAccount account) {}
+
+  record KakaoAccount(@JsonProperty("email_needs_agreement") Boolean needsAgreement, String email) {
+    String providedEmail() {
+      if (!Boolean.FALSE.equals(needsAgreement) || !StringUtils.hasText(email)) {
+        return null;
+      }
+      return email.strip();
+    }
+  }
 
   record KakaoError(Integer code) {}
 }

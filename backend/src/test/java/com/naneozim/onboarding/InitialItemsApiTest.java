@@ -95,10 +95,14 @@ class InitialItemsApiTest {
 
     List<Map<String, Object>> items =
         jdbc.queryForList(
-            "select name, visible, checked, weight_g * quantity as weight from item"
+            "select name, location, visible, checked, weight_g * quantity as weight from item"
                 + " where category = 'PERSONAL' and owner_member_id = ?",
             minjiId);
     assertThat(items).hasSize(12);
+    assertThat(items)
+        .filteredOn(row -> List.of("수영복", "샌들", "양말").contains(row.get("name")))
+        .hasSize(3)
+        .allSatisfy(row -> assertThat(row.get("location")).isEqualTo("CHECKED"));
     assertThat(items.stream().map(row -> (String) row.get("name")))
         .contains("수영복", "샌들")
         .doesNotContain("상의");

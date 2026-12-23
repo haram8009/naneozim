@@ -11,6 +11,7 @@ import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.annotation.Transactional;
 
 // 품목 맞추기와 기준 데이터(data-model 기준 데이터, log 12/10 품목 이름 정규화)
 @IntegrationTest
@@ -18,6 +19,48 @@ class CatalogTest {
 
   @Autowired Catalog catalog;
   @Autowired JdbcTemplate jdbc;
+
+  @Test
+  void 모든_사전_품목에_용도_태그가_있다() {
+    List<String> tags = jdbc.queryForList("select purpose_tag from catalog_item", String.class);
+
+    assertThat(tags).hasSize(105).allSatisfy(tag -> assertThat(tag).isNotBlank());
+    assertThat(tags).doesNotContain("미분류");
+    assertThat(tags.stream().distinct()).hasSize(47);
+  }
+
+  @Test
+  @Transactional
+  void 이전_버전이_용도_태그를_생략하면_미분류로_저장한다() {
+    String tag =
+        jdbc.queryForObject(
+            """
+            insert into catalog_item (name, default_weight_g)
+            values ('이전 버전 테스트 품목', 10) returning purpose_tag
+            """,
+            String.class);
+
+    assertThat(tag).isEqualTo("미분류");
+  }
+
+  @Test
+  void 기본_추천_사전전용_품목의_별칭도_같은_용도_태그를_가리킨다() {
+    assertThat(purposeTag("배터리팩")).isEqualTo("충전·전원");
+    assertThat(purposeTag("백팩")).isEqualTo("추가 수납");
+    assertThat(purposeTag("수영모")).isEqualTo("수영장 이용");
+    assertThat(purposeTag("수영복")).isEqualTo("물놀이");
+  }
+
+  private String purposeTag(String alias) {
+    return jdbc.queryForObject(
+        """
+        select c.purpose_tag from catalog_item c
+        join catalog_alias a on a.catalog_item_id = c.id
+        where a.alias = ?
+        """,
+        String.class,
+        alias);
+  }
 
   @Test
   void 띄어쓰기가_달라도_같은_품목을_찾는다() {

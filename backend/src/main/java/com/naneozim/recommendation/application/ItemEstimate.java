@@ -11,12 +11,21 @@ record ItemEstimate(
     ItemAnalysisStatus status,
     List<Long> ids,
     Integer unitWeightG,
+    Long cautionItemId,
     AiUnavailableReason unavailableReason) {
 
   static ItemEstimate of(List<Long> ids, Integer unitWeightG) {
+    return of(ids, unitWeightG, null);
+  }
+
+  static ItemEstimate of(List<Long> ids, Integer unitWeightG, Long cautionItemId) {
     boolean found = !ids.isEmpty() || unitWeightG != null;
     return new ItemEstimate(
-        found ? ItemAnalysisStatus.READY : ItemAnalysisStatus.NONE, ids, unitWeightG, null);
+        found ? ItemAnalysisStatus.READY : ItemAnalysisStatus.NONE,
+        ids,
+        unitWeightG,
+        cautionItemId,
+        null);
   }
 
   static ItemEstimate unavailable(ModelFailure failure) {
@@ -27,6 +36,6 @@ record ItemEstimate(
           case DAILY_LIMIT -> ItemAnalysisStatus.LIMITED;
           default -> ItemAnalysisStatus.FAILED;
         };
-    return new ItemEstimate(status, List.of(), null, AiUnavailableReason.of(failure));
+    return new ItemEstimate(status, List.of(), null, null, AiUnavailableReason.of(failure));
   }
 }

@@ -32,6 +32,7 @@ const props = withDefaults(
     /** 이름 확인 표시(useItemFormCarriage). 사전에 있거나 항공편이 없으면 null */
     nameCheck: 'unmatched' | 'chosen' | null
     chosen?: CatalogCandidate | null
+    caution?: CatalogCandidate | null
     /** 지금 이름이 사전에 있는지. 아직 모르면 null */
     matched?: boolean | null
     /** 짐 이름 전송 선택. 고르지 않았으면 null, 아직 모르면 undefined */
@@ -51,6 +52,7 @@ const props = withDefaults(
   }>(),
   {
     chosen: null,
+    caution: null,
     matched: null,
     consent: undefined,
     decide: () => Promise.resolve(false),
@@ -61,6 +63,7 @@ const emit = defineEmits<{
   run: []
   cancel: []
   choose: [candidate: CatalogCandidate | null, rename: boolean]
+  dismissCaution: []
   direct: []
 }>()
 const open = defineModel<boolean>('open', { default: false })
@@ -70,6 +73,7 @@ const sheet = ref<Sheet | null>(null)
 const catalog = useTemplateRef<HTMLButtonElement>('catalog')
 const canSearch = computed(
   () =>
+    !props.caution &&
     props.phase !== 'ANALYZING' &&
     (props.matched === false || !!props.chosen) &&
     !props.result?.candidates.length,
@@ -250,6 +254,10 @@ const check = computed(() => {
     props.phase === 'NONE' || (props.phase === 'READY' && !props.result?.candidates.length)
   return (missed.value || none) && !kept.value ? 'notFound' : 'unmatched'
 })
+function dismissCaution() {
+  emit('dismissCaution')
+  focusStatus()
+}
 function keep() {
   kept.value = true
   missed.value = false
@@ -294,8 +302,14 @@ function keep() {
       </button>
     </div>
     <!-- 누르기 시작할 때 포커스를 옮기지 않는다. 옮기면 이름 칸의 blur로 분석이 시작돼 버튼이 click 전에 사라진다. -->
+    <p v-if="caution" class="text-14 break-keep text-warn-ink">
+      {{ caution.name }} 기준으로 반입 조건을 확인해요.
+      <button type="button" class="-my-3.5 py-3.5 text-brand" @click="dismissCaution">
+        다른 물건이에요
+      </button>
+    </p>
     <NameCheckNotice
-      v-if="check"
+      v-else-if="check"
       :state="check"
       :chosen-name="chosen?.name"
       :searchable="!off"

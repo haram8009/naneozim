@@ -31,7 +31,7 @@ class InviteController {
       @AuthenticationPrincipal LoginUser user, @PathVariable String token) {
     var p = previews.preview(token, user == null ? null : user.userId());
     return new InvitePreviewResponse(
-        p.destination(), p.startDate(), p.endDate(), p.full(), p.joinedTripId());
+        p.destination(), p.coverId(), p.startDate(), p.endDate(), p.full(), p.joinedTripId());
   }
 
   /** 이름 입력 화면의 이미 참여한 사람(log 이름 입력의 멤버 이름). */

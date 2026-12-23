@@ -137,7 +137,81 @@ function capturePatch() {
   return bodies
 }
 
+const radio = (w: VueWrapper, text: string) =>
+  w
+    .findAll('label')
+    .find((l) => l.text() === text)!
+    .get<HTMLInputElement>('input')
+const batteryCaution = {
+  cautionItem: { catalogItemId: 2301, name: '보조배터리', unitWeightG: 200 },
+  availability: mockCarriagePreview('보조배터리', 1, {}).carriage,
+}
+
 describe('짐 추가 · 이름 자동 분석', () => {
+  it('NT105a 후보 없이 배터리를 입력해도 위탁 금지와 용량을 묻고 원문과 품목을 함께 저장한다', async () => {
+    always({ ...batteryCaution, candidates: [] })
+    const bodies = capturePost()
+    const w = await open()
+    await weight(w).setValue('215')
+    await enterName(w, '배터리')
+    await shown(w, '위탁에는 넣을 수 없어요')
+    await shown(w, '배터리 정보 입력')
+    expect(nameField(w).element.value).toBe('배터리')
+    expect(weight(w).element.value).toBe('215')
+    await press(w, '추가')
+    expect(bodies).toHaveLength(0)
+    await press(w, '기내로 변경')
+    expect(dialog(w).text()).toContain('배터리 정보')
+    await radio(w, 'Wh').setValue(true)
+    await field(w, '정격 용량').setValue('50')
+    await dialog(w).trigger('submit')
+    await vi.waitFor(() => expect(bodies).toHaveLength(1))
+    expect(bodies[0]).toMatchObject({
+      name: '배터리',
+      catalogItemId: 2301,
+      location: 'CABIN',
+      conditions: { batteryWh: 50 },
+      weightG: 215,
+    })
+  })
+
+  it('주의 품목의 수량을 줄이고 재검사가 실패해도 옛 수량으로 차단하지 않는다', async () => {
+    const w = await open()
+    await radio(w, '기내').setValue(true)
+    await setStepper(w, 2)
+    await enterName(w, '배터리')
+    await shown(w, '총 3개')
+    server.use(http.post('*/api/trips/:tripId/item-validations', () => HttpResponse.error()))
+    await setStepper(w, 1)
+    await shown(w, '반입 조건을 확인하지 못했어요')
+    expect(w.text()).not.toContain('수량을 1개 줄여 주세요')
+  })
+
+  it('수정 중 분석 실패와 주의를 함께 보이고 이름이 바뀌면 지운다', async () => {
+    always({ ...NOTHING, ...batteryCaution, status: 'FAILED' })
+    const w = await open('/trips/tokyoTrip_42/my-items/201')
+    await enterName(w, '배터리')
+    await shown(w, '보조배터리 기준으로')
+    server.use(http.post('*/api/trips/:tripId/item-analyses', () => HttpResponse.error()))
+    await press(w, '다시 시도')
+    await shown(w, '다시 시도')
+    expect(w.text()).toContain('보조배터리 기준으로')
+    await nameField(w).setValue('기념품')
+    expect(w.text()).not.toContain('보조배터리 기준으로')
+    expect(w.text()).not.toContain('배터리 정보 입력')
+  })
+
+  it('주의 품목을 해제하면 앞 판정과 품목 번호가 남지 않는다', async () => {
+    const bodies = capturePost()
+    const w = await open()
+    await enterName(w, '배터리')
+    await shown(w, '위탁에는 넣을 수 없어요')
+    await press(w, '다른 물건이에요')
+    expect(w.text()).not.toContain('위탁에는 넣을 수 없어요')
+    await press(w, '추가')
+    expect(bodies[0]).not.toHaveProperty('catalogItemId')
+  })
+
   it('AC-3-01 이름 칸을 떠나면 분석하고, 그동안 추가는 기다리고 다른 칸은 고칠 수 있다', async () => {
     const { names, answers } = hold()
     const w = await open()
@@ -256,10 +330,12 @@ describe('짐 추가 · 이름 자동 분석', () => {
   })
 
   it('NT105 받은 후보는 다시 찾지 않고 열고, 고르면 그 품목으로 저장한다', async () => {
-    const names = always({})
+    const names = always(batteryCaution)
     const bodies = capturePost()
     const w = await open()
     await enterName(w, '배터리')
+    await shown(w, '다른 물건이에요')
+    await press(w, '다른 물건이에요')
     await vi.waitFor(() => expect(button(w, '비슷한 품목 찾기')).toBeDefined())
     expect(dialog(w).exists()).toBe(false)
     await press(w, '비슷한 품목 찾기')
@@ -1083,6 +1159,7 @@ describe('S24 품목 사전 검색', () => {
     await press(w, '취소')
     expect(document.activeElement).toBe(button(w, '바꾸기')!.element)
     await press(w, '추가')
+    await press(w, '기내로 변경')
     await shown(w, '배터리 정보')
     await press(w, '잘 모르겠어요')
     await vi.waitFor(() => expect(bodies).toHaveLength(1))
@@ -1195,6 +1272,7 @@ describe('S24 품목 사전 검색', () => {
     await shown(w, '위탁 (넣을 수 없음)')
     expect(names).toEqual(['배터리'])
     await press(w, '추가')
+    await press(w, '기내로 변경')
     await shown(w, '배터리 정보')
     await press(w, '잘 모르겠어요')
     await vi.waitFor(() => expect(bodies).toHaveLength(1))
