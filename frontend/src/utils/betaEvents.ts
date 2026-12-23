@@ -53,6 +53,8 @@ const sent = new Set<string>()
 const distributed = new Set<string>()
 /** 방마다 서버가 알려 준 분류(#707). 분류는 바뀌지 않는다. 방 ID로 찾으므로 다른 방의 분류가 붙지 않는다. */
 const cohorts = new Map<string, BetaCohort>()
+/** 이 환경에서 분석을 켰는지 확인했는지. 그전에는 `betaAvailable`이 false여도 꺼졌다고 말할 수 없다. */
+export const betaChecked = ref(false)
 export const betaAvailable = ref(false)
 export const betaConsent = ref(false)
 
@@ -167,6 +169,8 @@ export async function initBeta() {
     }
   } catch {
     /* 설정이 없으면 분석은 꺼 둔다. */
+  } finally {
+    betaChecked.value = true
   }
 }
 
