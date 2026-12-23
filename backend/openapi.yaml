@@ -664,7 +664,6 @@ paths:
     post:
       tags: [Distribution]
       operationId: applyDistribution
-      x-not-implemented: true
       summary: 확인한 분배안의 담당자와 위치를 한 번에 적용한다
       description: |
         요청자의 활성 멤버 자격을 확인하고 같은 방·멤버·키·본문의 성공 영수증은

@@ -8,10 +8,13 @@ import com.naneozim.item.domain.ItemLocation;
 import com.naneozim.member.application.Membership;
 import com.naneozim.support.IntegrationTest;
 import com.naneozim.support.TripFixtures;
+import com.naneozim.trip.domain.Route;
 import java.time.Instant;
 import java.util.concurrent.CompletableFuture;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
@@ -112,8 +115,10 @@ class DistributionInputsTest {
     assertThat(row.choices()).hasSize(3);
   }
 
-  @Test
-  void 국제선_스프레이는_다른_품목의_기존_용량도_뺀다() {
+  @ParameterizedTest
+  @EnumSource(Route.class)
+  void 스프레이는_다른_품목의_기존_용량도_뺀다(Route route) {
+    jdbc.update("update trip set route=? where id=?", route.name(), trip);
     String spray =
         "update item set conditions='{\"containerMl\":100,\"aerosol\":true}' where id in (?,?)";
     jdbc.update(spray, shared(me, 100, "선크림"), shared(null, 100, "데오드란트"));
