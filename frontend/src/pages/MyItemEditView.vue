@@ -206,7 +206,7 @@ const changes = computed<Omit<UpdateItemRequest, 'version'>>(() => {
     ...(location !== before.location && location !== null && { location }),
     ...(before.category === 'PERSONAL' &&
       visible.value !== (before.visible ?? false) && { visible: visible.value }),
-    // 이름 확인에서 고른 품목. 서버가 이름으로 다시 찾지 않고 이 품목으로 정한다(log 12/22 N05).
+    // 이름 확인에서 고른 품목. 서버가 이름으로 다시 찾지 않고 이 품목으로 정한다(log 12/22 N05). null이면 옛 품목을 비운다.
     ...(catalogItemId.value !== undefined && { catalogItemId: catalogItemId.value }),
     ...conditions.body.value,
   }
@@ -239,7 +239,7 @@ async function save() {
       }),
     )
     trackBeta({ name: 'item_edited', tripId: target.tripId })
-    if (catalogItemId.value !== undefined && !caution.value)
+    if (typeof catalogItemId.value === 'number' && !caution.value)
       trackBeta({ name: 'match_saved', tripId: target.tripId })
     await backToList(
       hasNewFindings(findings)
@@ -340,7 +340,7 @@ const deleteBody = computed(() =>
       :name-invalid="failed"
       :blocked-locations="blockedLocations"
       :quantity-hint="quantityHint"
-      @name-done="!checkingName && catalogItemId === undefined && finishName()"
+      @name-done="!checkingName && catalogItemId == null && finishName()"
       :name-hint="
         required
           ? ['이름을 바꾸면 모두의 목록에서 바뀌어요.', '수량과 무게는 내 것만 바뀌어요.']

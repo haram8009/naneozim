@@ -132,6 +132,8 @@ export function useItemFormCarriage(
   const chosen = ref<(CatalogCandidate & { unitWeightG?: number }) | null>(null)
   /** 이름 확인에서 고른 품목. 이름을 표준명으로 바꿔도 남아 저장 요청에 보낸다(log 12/22 N05). */
   const picked = ref<CatalogCandidate | null>(null)
+  /** 서버에 품목을 골라 저장돼 있는 이름. `forgotten`은 이 화면에서 다시 골라 그 품목을 잊었는지. */
+  const savedPick = ref<{ name: string; forgotten: boolean } | null>(null)
   const { preview: rawPreview, fresh: rawFresh } = useCarriagePreview(tripId, () => ({
     name: chosen.value?.name ?? form.value.name,
     quantity: form.value.quantity,
@@ -155,7 +157,17 @@ export function useItemFormCarriage(
       carriage: row.quantity === form.value.quantity ? row.availability : null,
     }
   })
-  const catalogItemId = computed(() => picked.value?.catalogItemId ?? caution.value?.catalogItemId)
+  /**
+   * 저장 요청에 보낼 품목 ID. 직접 고른 품목, 자동으로 적용한 주의 품목 순서다.
+   * 둘 다 없거나 고른 뒤 이름을 다른 이름으로 고쳤으면 undefined.
+   * 저장된 품목을 잊고 이름은 그대로면 null이다. 보내지 않으면 서버가 옛 품목을 둔다(#712).
+   */
+  const catalogItemId = computed(() => {
+    const applied = picked.value ?? caution.value
+    if (applied) return applied.catalogItemId
+    const { name, forgotten } = savedPick.value ?? {}
+    return forgotten && name === form.value.name.trim() ? null : undefined
+  })
   const fresh = computed(() => !!caution.value || rawFresh.value)
   /** 추가 조건(S25). 반입 판정은 미리보기 대신 이것의 `carriage`를 쓴다. */
   const conditions = useItemConditions(tripId, preview, fresh, () => ({
@@ -181,7 +193,10 @@ export function useItemFormCarriage(
     if (aiG !== null) return { weightG: aiG, from: 'AI' } as const
     if (savedWeight && savedWeight.name === form.value.name.trim())
       return { weightG: savedWeight.weightG, from: 'SAVED' } as const
-    return preview.value ? ({ weightG: null, from: 'CATALOG' } as const) : undefined
+    // 저장된 품목을 잊었으면 미리보기를 받지 못했어도 그 품목의 예상 무게를 비운다(#712).
+    return preview.value || savedPick.value?.forgotten
+      ? ({ weightG: null, from: 'CATALOG' } as const)
+      : undefined
   }
   function fill() {
     const empty = form.value.weightText.trim() === ''
@@ -251,7 +266,7 @@ export function useItemFormCarriage(
   )
   /**
    * 이름을 바꾸는 데 동의했으면 표준명으로 바꾸고, 아니면 원문을 두고 고른 품목으로 미리 본다.
-   * null('잘 모르겠어요')이면 고른 품목을 잊는다.
+   * null('잘 모르겠어요')이면 고른 품목을 잊는다. 저장된 품목의 예상 무게도 함께 잊는다(#712).
    */
   function choose(
     candidate: (CatalogCandidate & { unitWeightG?: number }) | null,
@@ -260,6 +275,10 @@ export function useItemFormCarriage(
     dismissed.value = true
     if (candidate) trackBeta({ name: 'match_chosen', tripId: tripId.value })
     saved = null
+    if (savedPick.value) {
+      savedPick.value.forgotten = true
+      savedWeight = null
+    }
     picked.value = candidate
     if (candidate && rename) form.value.name = candidate.name
     else {
@@ -277,6 +296,7 @@ export function useItemFormCarriage(
    */
   function restore(name: string, candidate: CatalogCandidate | null) {
     saved = candidate && candidate.name !== name ? { name, candidate } : null
+    savedPick.value = saved && { name, forgotten: false }
     if (preview.value) reopen(preview.value)
   }
   function dismissCaution() {
