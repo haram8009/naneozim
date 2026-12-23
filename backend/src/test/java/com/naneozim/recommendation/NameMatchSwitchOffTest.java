@@ -2,10 +2,12 @@ package com.naneozim.recommendation;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.jayway.jsonpath.JsonPath;
 import com.naneozim.support.FakeResponsesClient;
 import com.naneozim.support.IntegrationTest;
 import com.naneozim.support.Sessions;
@@ -17,16 +19,19 @@ import java.time.ZoneId;
 import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 
-// 이름 매칭만 끄는 스위치(#264 N04, log 12/21). 여행지 추천은 그대로 쓴다
+// 이름 매칭 끄기(AI_TEXTENABLED=false, #733). 화면이 쓰는 분석은 ItemAnalysisSwitchOffTest가 본다. 여행지 추천과 직접 추가는
+// 그대로다
 @IntegrationTest
-@TestPropertySource(properties = "naneozim.ai.catalog-suggestions.enabled=false")
-class CatalogSuggestionSwitchOffTest {
+@TestPropertySource(properties = "ai.text-enabled=false")
+class NameMatchSwitchOffTest {
 
   private static final AtomicLong KAKAO_IDS = new AtomicLong(1_000_264_500);
   private static final LocalDate JUNE =
@@ -49,12 +54,17 @@ class CatalogSuggestionSwitchOffTest {
     TripFixtures fixtures = new TripFixtures(jdbc);
     tripId = fixtures.trip();
     long kakao = KAKAO_IDS.incrementAndGet();
-    fixtures.member(tripId, fixtures.user(kakao), "하람", Instant.now());
+    long memberId = fixtures.member(tripId, fixtures.user(kakao), "하람", Instant.now());
+    jdbc.update(
+        "insert into member_baggage(member_id, no_flight, cabin_allowance_g, checked_allowance_g,"
+            + " bag_weight_g, updated_at) values (?, false, 10000, 20000, 0, now())",
+        memberId);
     session = Sessions.login(mvc, kakao);
   }
 
-  @Test
-  void 이름_매칭을_끄면_키가_있어도_OFF이고_모델을_부르지_않는다() throws Exception {
+  @ParameterizedTest
+  @ValueSource(strings = {"배터리", "보조배터리"})
+  void 이름_매칭을_끄면_별칭이_있는_이름도_OFF이고_모델을_부르지_않는다(String name) throws Exception {
     fake.respondWith("{\"ids\":[]}");
 
     mvc.perform(
@@ -62,10 +72,38 @@ class CatalogSuggestionSwitchOffTest {
                 .cookie(session)
                 .with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"name\":\"배터리\",\"externalProcessing\":true}"))
+                .content("{\"name\":\"%s\",\"externalProcessing\":true}".formatted(name)))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.status").value("OFF"))
         .andExpect(jsonPath("$.candidates").isEmpty());
+    assertThat(fake.calls()).isEmpty();
+  }
+
+  @Test
+  void 이름_매칭을_꺼도_짐을_직접_넣고_확정한다() throws Exception {
+    mvc.perform(
+            post("/trips/{t}/items", TripFixtures.publicId(tripId))
+                .cookie(session)
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    "{\"category\":\"PERSONAL\",\"name\":\"가상짐\",\"quantity\":1,\"weightG\":100,\"location\":\"CHECKED\"}"))
+        .andExpect(status().isCreated());
+    // 사전에 없는 이름은 '확인 필요'라 화면처럼 경고를 본 뒤 확정한다
+    String mine =
+        mvc.perform(get("/trips/{t}/me/items", TripFixtures.publicId(tripId)).cookie(session))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    String warning = JsonPath.read(mine, "$.warningVersion");
+    mvc.perform(
+            post("/trips/{t}/me/confirmation", TripFixtures.publicId(tripId))
+                .cookie(session)
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"warningVersion\":\"%s\"}".formatted(warning)))
+        .andExpect(status().isOk());
     assertThat(fake.calls()).isEmpty();
   }
 

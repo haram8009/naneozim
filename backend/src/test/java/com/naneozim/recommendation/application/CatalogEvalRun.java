@@ -125,8 +125,7 @@ class CatalogEvalRun {
             store,
             new ModelCaller(
                 recording, json, new SimpleMeterRegistry(), (id, attempt, req, send) -> send.get()),
-            new SimpleMeterRegistry(),
-            true);
+            new SimpleMeterRegistry());
     CatalogSuggestions.Result result = suggestions.suggest(0L, EVAL_USER, c.input(), true);
     return new Outcome(
         c.id(),

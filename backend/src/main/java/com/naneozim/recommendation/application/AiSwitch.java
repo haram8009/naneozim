@@ -18,7 +18,7 @@ class AiSwitch implements AiAvailability {
     this.client = client;
   }
 
-  /** 이름 매칭과 자동 분석이 함께 쓴다. 이름 매칭만 끄는 스위치는 보지 않는다. */
+  /** 이름 매칭과 자동 분석이 함께 쓴다. */
   @Override
   public boolean text() {
     return client.isEnabled() && callable(prices.textEnabled());

@@ -294,6 +294,8 @@ ls -l ~/naneozim/.deploy/withdrawals.txt                       # -rw------- 배�
 
 검증 서버는 합성 계정만 쓰고 백업하지 않아 옮기지 않는다.
 
+AI를 끌 때는 운영 `.env`의 값을 `false`로 바꾸고 backend를 [직접 다시 만든다](#탈퇴한-계정-번호-남기기). `AI_TEXT_ENABLED`는 짐 이름 분석, `AI_PHOTO_ENABLED`는 사진 분석, `AI_DESTINATION_ENABLED`는 여행지 추천이고, 하나를 꺼도 나머지와 짐 직접 추가·확정은 그대로다.
+
 AI 지표(모델 호출 건수·지연·토큰, 이름 매칭 상태, 처음 짐 고르기의 추천 출처)는 서버 안에서만 본다. backend의 8081은 Docker가 밖에 열지 않고 Nginx도 넘기지 않는다. 미터 이름은 [ai-packing.md 6장](../docs/plan/ai-packing.md#6-비용과-검증).
 
 ```bash
