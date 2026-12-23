@@ -53,6 +53,7 @@ const backTo = useBackTo()
 const params = computed(() => ({ tripId: String(route.params.tripId) }))
 
 function back() {
+  if (!route.params.tripId) return backTo({ name: 'intro' })
   if (router.options.history.state.back) router.back()
   else void router.replace({ name: 'trip-guide', params: params.value })
 }
@@ -84,7 +85,10 @@ function back() {
       </section>
     </main>
     <footer class="sticky bottom-0 bg-paper px-5 pt-3 pb-safe-7">
-      <Button class="w-full" @click="backTo({ name: 'trip-home', params })">여행방으로</Button>
+      <Button v-if="!route.params.tripId" class="w-full" @click="back">소개로 돌아가기</Button>
+      <Button v-else class="w-full" @click="backTo({ name: 'trip-home', params })"
+        >여행방으로</Button
+      >
     </footer>
   </div>
 </template>

@@ -320,13 +320,25 @@ describe('설치 방법', () => {
     expect(w.text()).not.toContain('홈 화면에 추가')
   })
 
-  it('방이 없는 첫 방문 소개에는 설치 줄을 두지 않는다', async () => {
+  it('NT80a 첫 방문에서 Android 설치 방법만 연다', async () => {
     device(ANDROID)
     loggedOut()
     const { w } = await open('/')
     expect(w.text()).toContain('여행방 만들기')
-    expect(w.text()).not.toContain('홈 화면에 추가')
+    await w.get('a[href="/intro/install"]').trigger('click')
+    await vi.waitFor(() => expect(w.text()).toContain('Chrome에서 추가하기'))
+    expect(w.text()).not.toContain('Safari에서 추가하기')
   })
+})
+
+it('카카오톡 첫 방문에서는 사이트 주소를 복사한다', async () => {
+  device(KAKAO)
+  loggedOut()
+  const { w } = await open('/')
+  await button(w, '홈 화면에 추가하기').trigger('click')
+  await button(w, '사이트 링크 복사').trigger('click')
+  await flushPromises()
+  expect(writeText).toHaveBeenCalledWith(window.location.origin + '/')
 })
 
 describe('독립 실행에서 다시 로그인', () => {
@@ -336,6 +348,7 @@ describe('독립 실행에서 다시 로그인', () => {
     const { router, w } = await open('/')
     expect(router.currentRoute.value.fullPath).toBe('/intro')
     expect(goToLogin).not.toHaveBeenCalled()
+    expect(w.text()).not.toContain('홈 화면에 추가하기')
     await button(w, '로그인').trigger('click')
     expect(goToLogin).toHaveBeenCalledWith('/')
   })
