@@ -21,6 +21,7 @@ import { usePhotoInput } from './usePhotoInput'
 
 const props = defineProps<{
   tripId: string
+  defaultLocation?: 'CABIN' | 'CHECKED'
   items: components['schemas']['ItemResponse'][]
   ai: ReturnType<typeof useAiPreferences>
 }>()
@@ -51,6 +52,7 @@ const { plan, batch, additions, failed, counts, cleared, phase, begin, submit, r
     () => results.value,
     signal,
     () => emit('applied'),
+    props.defaultLocation,
   )
 const { suggestions, busy: suggesting, decide, shown } = recommendations
 const offer = ref(false)
@@ -81,6 +83,10 @@ function change(row: ReturnType<typeof draft>) {
   else rows.value[index] = row
 }
 const locations = { NONE: '미정', ...LOCATION_LABELS }
+const commonLocation = computed(() => {
+  const first = additions.value[0]?.input.location
+  return additions.value.every(({ input }) => input.location === first) ? (first ?? 'NONE') : ''
+})
 function setAll(event: Event) {
   const value = (event.target as HTMLSelectElement).value as keyof typeof locations
   for (const t of additions.value) t.input.location = value === 'NONE' ? null : value
@@ -308,10 +314,18 @@ async function analyze() {
       }}</SheetTitle>
       <div class="flex min-h-0 flex-col gap-3 overflow-y-auto py-3 text-14 text-ink-2">
         <template v-if="phase === 'locations'">
-          <p>새 짐이 등록되면 목록 확정이 해제돼요.</p>
+          <p>
+            새 짐의 보관 위치를 확인해 주세요. 적용하면 표시된 위치로 등록되고 목록 확정이 해제돼요.
+          </p>
           <label
             >전체 보관 위치
-            <select class="h-11 w-full bg-surface" aria-label="전체 보관 위치" @change="setAll">
+            <select
+              class="h-11 w-full bg-surface"
+              aria-label="전체 보관 위치"
+              :value="commonLocation"
+              @change="setAll"
+            >
+              <option disabled value="">개별 설정</option>
               <option v-for="(label, key) in locations" :key="key" :value="key">{{ label }}</option>
             </select>
           </label>

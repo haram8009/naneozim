@@ -107,7 +107,8 @@ describe('이번 여행에 추가', () => {
     await button(w, '전체 해제').trigger('click')
     await w.get('input[type="checkbox"]').setValue(true)
     await w.get('[aria-label="하나 늘리기"]').trigger('click')
-    await w.get('select').setValue('CHECKED')
+    expect(w.get<HTMLSelectElement>('select').element.value).toBe('CHECKED')
+    await w.get('select').setValue('CABIN')
     const changed = { ...favorite(1, '세면파우치'), version: 1, conditions: { containerMl: 90 } }
     server.use(http.get(FAVORITES, () => HttpResponse.json({ items: [changed] })))
     document.dispatchEvent(new Event('visibilitychange'))
@@ -115,7 +116,7 @@ describe('이번 여행에 추가', () => {
     await button(w, '1개 추가하기').trigger('click')
     await vi.waitFor(() => expect(w.text()).toContain('위치를 바꿔 주세요'))
     expect(requests).toEqual([
-      { rows: [{ clientRowId: '1', favoriteId: 1, quantity: 2, location: 'CHECKED' }] },
+      { rows: [{ clientRowId: '1', favoriteId: 1, quantity: 2, location: 'CABIN' }] },
     ])
     expect(w.find('a[href$="/my-items/303"]').exists()).toBe(true)
   })
@@ -295,6 +296,7 @@ describe('추천 제외 (#452, Figma 1461:36200)', () => {
       http.get(FAVORITES, () => HttpResponse.json({ items: [saved, favorite(1, '삼각대')] })),
     )
     await w.get('[aria-label="짐 추가"]').trigger('click')
+    expect(w.get<HTMLInputElement>('form input[value="CHECKED"]').element.checked).toBe(true)
     await w.get('form input').setValue('목베개')
     await w.get('form').trigger('submit')
     await vi.waitFor(() => expect(rows(w)).toHaveLength(2))

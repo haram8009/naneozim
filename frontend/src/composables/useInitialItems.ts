@@ -1,3 +1,4 @@
+import { defaultLocation } from '@/utils/itemForm'
 import { newIdempotencyKey } from '@/utils/expense'
 import { trackBeta } from '@/utils/betaEvents'
 import { onScopeDispose, ref, watch, type Ref } from 'vue'
@@ -64,6 +65,15 @@ export function useInitialItems(tripId: Ref<string>, destination?: () => string 
       if (!found.pending) {
         if (!stale()) open.value = false
         return
+      }
+      // 저장한 위치가 없는 일반 짐에만 이번 여행의 기본 위치를 채운다. 위험 품목은 직접 고른다.
+      const missing = found.candidates?.filter(
+        (c) => c.source === 'FAVORITE' && c.location === null && !c.carriageCaution,
+      )
+      if (missing?.length) {
+        const { baggage } = await call(api.GET('/trips/{tripId}/me/items', { params }))
+        if (stale()) return
+        for (const row of missing) row.location = defaultLocation(baggage)
       }
       const known =
         destination?.() ?? (await call(api.GET('/trips/{tripId}', { params }))).trip.destination
