@@ -12,7 +12,7 @@ import Tag from '@/components/atoms/tag/Tag.vue'
 
 /**
  * 홈 '멤버별 준비'의 멤버 카드(Figma 1127:6073). 준비 진행률과 가방이 남은 정도를 보인다.
- * - 가방 막대는 서버가 준 `bagRemainingPercent`를 그대로 쓰고, null이면(항공편 없음·허용량 미입력·둘 다 0kg) 없다(S18).
+ * - 가방 여유는 서버가 준 `bagRemainingPercent`를 그대로 쓰고, null이면(항공편 없음·허용량 미입력·둘 다 0kg) 없다(S18).
  * - 안 챙긴 필수 짐이 있으면 아바타에 '!' 뱃지(log '멤버 카드 알림'). 항목 이름은 보이지 않는다.
  * - 390px보다 좁으면 '확정 전'을 이름 아래로 옮기고 준비 줄은 '8/25'와 '32%'만(log 12/11 '홈 멤버 카드 준비 줄 · 360px').
  * - `newHost`면 이름 옆에 brand 채움 '새 방장' 태그를 단다(Figma 여행방 홈 · 새 방장 1304:6364, log 12/19).
@@ -87,10 +87,9 @@ const status = computed(() => (props.member.confirmed ? '확정함' : '확정 �
           </span>
         </p>
         <ProgressBar :value="percent" />
-        <template v-if="member.bagRemainingPercent !== null">
-          <p class="text-14 text-muted">가방 {{ member.bagRemainingPercent }}% 남음</p>
-          <ProgressBar :value="member.bagRemainingPercent" tone="ink" />
-        </template>
+        <p v-if="member.bagRemainingPercent !== null" class="text-14 text-muted tabular-nums">
+          가방 {{ member.bagRemainingPercent }}% 남음
+        </p>
       </div>
     </article>
   </RouterLink>

@@ -44,7 +44,7 @@ export const Confirmed: Story = {
   },
 }
 
-/** 항공편 없음·허용량 미입력: 가방 막대 없음 (NT60·NT61) */
+/** 항공편 없음·허용량 미입력: 가방 여유 미표시 (NT60·NT61) */
 export const NoBag: Story = {
   args: { member: { ...base, bagRemainingPercent: null }, isMe: false },
 }

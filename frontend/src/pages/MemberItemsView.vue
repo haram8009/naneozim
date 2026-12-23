@@ -45,12 +45,7 @@ const visibleRows = computed(() => {
     :back="{ name: 'trip-home', params: { tripId } }"
   />
   <main v-if="memberItems && name" class="flex flex-col gap-8 px-5 pt-2 pb-safe-6">
-    <div class="flex flex-col gap-2">
-      <p class="text-26 font-bold break-keep text-ink">{{ name }}님이 공개한<br />짐이에요</p>
-      <p class="text-14 break-keep text-muted">
-        안 챙긴 필수 짐 말고는 체크한 내용이 보이지 않아요.
-      </p>
-    </div>
+    <p class="text-14 break-keep text-muted">체크 여부는 안 챙긴 필수 짐에만 표시해요.</p>
 
     <section
       v-if="memberItems.uncheckedRequiredItemNames.length > 0"
