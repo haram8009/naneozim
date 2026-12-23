@@ -13,7 +13,7 @@ _Avoid_: 회원('회원 탈퇴'는 예외), 계정
 
 **AI 전송 설정**:
 사용자가 텍스트 자동 분석과 사진 전송 안내에 각각 내린 선택. 현재 안내에서 미선택은 null, 거절은 false, 허용은 true다. 사진은 매번 보내기 전에 확인한다.
-_English_: `AiPreferences` (테이블 `ai_preference`), 텍스트 선택 `textEnabled`, 사진 선택 `photoAcknowledged`, 항목별 안내 버전 `noticeVersion`
+_English_: `AiPreferences` (테이블 `ai_preference`), 텍스트 선택 `textEnabled`, 사진 선택 `photoAcknowledged`, 항목별 안내 버전 `noticeVersion`, 서버에서 켜 둔 항목 `available`
 
 **멤버**:
 한 **여행방**에 참여한 **사용자**. 방 안에서만 쓰는 이름을 직접 정하며, 같은 방의 다른 멤버와 이름이 겹칠 수 없다. **방장**도 멤버다.
@@ -179,7 +179,7 @@ _English_: `location` (`CABIN` / `CHECKED` / `ON_BODY`)
 _Avoid_: 수납 위치, 가방 종류
 
 **예상 무게**:
-**품목** 데이터로 채운 무게. 직접 고치기 전까지 '예상'으로 표시된다.
+**품목** 데이터나 짐 자동 분석으로 채운 무게. 직접 고치기 전까지 '예상'으로 표시된다.
 _English_: `weightEstimated` (품목 1개당 예상 무게 `unitWeightG`)
 _Avoid_: 기본 무게, 추정치
 
@@ -255,6 +255,11 @@ _Avoid_: 통과, 알 수 없음
 **확인 필요**인 짐 이름에 대해 사용자가 누를 때만 AI가 **품목** 사전 안의 후보를 0~3개 고르는 것. 판정은 하지 않고, 고른 품목으로 기존 반입 검사를 다시 한다([AI 짐 추천 설계](docs/plan/ai-packing.md) 5장).
 _English_: `CatalogSuggestion` (후보 `CatalogCandidate`, 이름별 결과 저장 `catalog_suggestion`, 표준명으로 바꾸면 수치가 사라지는지 `keepsDetail`)
 _Avoid_: 자동 매칭, AI 판정
+
+**짐 자동 분석**:
+적은 **짐** 이름을 **품목** 사전에서 먼저 찾고, 없으면 텍스트 전송을 허용한 계정에서만 AI가 후보와 예상 무게를 주는 것. 반입 판정은 AI가 하지 않는다([API 설계](docs/plan/api.md#짐-자동-분석-s24)).
+_English_: `ItemAnalysis` (이름 하나의 AI 결과 `ItemEstimate`, 무게의 출처 `WeightSource`)
+_Avoid_: AI 판정, 자동 등록
 
 **검사 불필요**:
 기본 목록에서 온 **짐** 중 **반입 규칙**이 없는 것의 상태. 아무 표시도 하지 않는다.

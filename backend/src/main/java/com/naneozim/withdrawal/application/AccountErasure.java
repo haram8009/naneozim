@@ -56,7 +56,7 @@ class AccountErasure {
       anonymize(members);
       deletePersonal(members);
     }
-    // 의견은 FK로 함께 지워진다
+    // 의견과 저장 목록, 추천 제외는 FK로 함께 지워진다
     jdbc.sql("delete from app_user where id = :user").param("user", userId).update();
     // Spring Session의 삭제는 트랜잭션을 따로 열어 SQL로 지운다. 속성은 FK로 함께 지워진다
     jdbc.sql("delete from spring_session where principal_name = :principal")
@@ -134,6 +134,7 @@ class AccountErasure {
   private void deletePersonal(List<Long> members) {
     for (String sql :
         List.of(
+            "delete from item_recommendation where member_id in (:members)",
             "delete from item where owner_member_id in (:members)",
             "delete from required_item_state where member_id in (:members)",
             "delete from member_baggage where member_id in (:members)")) {
