@@ -345,6 +345,8 @@ class InitialItemsApiTest {
     rename(host, tripId, DESTINATION);
     mvc.perform(get("/trips/{t}", publicId(tripId)).cookie(host))
         .andExpect(jsonPath("$.trip.tripName").value("친구들"));
+    mvc.perform(get("/me/trips").cookie(host))
+        .andExpect(jsonPath("$.trips[0].trip.tripName").value("친구들"));
     assertThat(names(pendingItems(host, tripId), true)).contains("수영복");
     choose(host, tripId, List.of(catalogId("수영복"))).andExpect(status().isNoContent());
 

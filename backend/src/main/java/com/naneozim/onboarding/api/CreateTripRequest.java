@@ -10,10 +10,11 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import tools.jackson.databind.annotation.JsonDeserialize;
 
 /** openapi CreateTripRequest. 길이와 날짜 규칙은 앞뒤 공백을 지운 뒤 서비스가 본다. initialItems가 없으면 기본 목록 전부를 만든다. */
 public record CreateTripRequest(
-    String tripName,
+    @JsonDeserialize(using = TripNameDeserializer.class) String tripName,
     @NotNull String destination,
     @NotNull Route route,
     @NotNull LocalDate startDate,
