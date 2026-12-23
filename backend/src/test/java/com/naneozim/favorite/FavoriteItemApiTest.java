@@ -147,6 +147,8 @@ class FavoriteItemApiTest {
         "{\"clientRowId\":\"b\",\"name\":\"컵\",\"weightG\":-1}",
         "{\"clientRowId\":\"b\",\"name\":\"컵\",\"location\":\"POCKET\"}",
         "{\"clientRowId\":\"b\",\"name\":\"컵\",\"catalogItemId\":987654321}",
+        "{\"clientRowId\":\"b\",\"name\":\"컵\",\"conditions\":{\"containerMl\":0}}",
+        "{\"clientRowId\":\"b\",\"name\":\"컵\",\"conditions\":{\"toolType\":\"HAMMER\"}}",
         "null"
       })
   void 한_행이라도_틀리면_400이고_아무것도_저장하지_않는다(String bad) throws Exception {
@@ -219,6 +221,89 @@ class FavoriteItemApiTest {
   }
 
   @Test
+  @DisplayName("PRD 4장 10번 추가 조건을 저장해 돌려주고, 이미 저장한 짐의 조건은 바꾸지 않는다")
+  void 추가_조건을_저장한다() throws Exception {
+    add(
+            me,
+            """
+            {"clientRowId":"a","name":"보조배터리","conditions":{"batteryMah":10000,"batteryVoltage":3.70}},
+            {"clientRowId":"b","name":"수제 엽서","conditions":{}},
+            {"clientRowId":"c","name":"머그","conditions":null},
+            {"clientRowId":"d","name":"접시"}
+            """)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.rows[0].item.conditions.batteryMah").value(10000))
+        .andExpect(jsonPath("$.rows[0].item.conditions.batteryVoltage").value(3.7))
+        .andExpect(jsonPath("$.rows[0].item.conditions.batteryWh").isEmpty())
+        .andExpect(jsonPath("$.rows[1].item.conditions").isEmpty())
+        .andExpect(jsonPath("$.rows[2].item.conditions").isEmpty())
+        .andExpect(jsonPath("$.rows[3].item.conditions").isEmpty());
+    add(me, "{\"clientRowId\":\"a\",\"name\":\"보조배터리\",\"conditions\":{\"batteryWh\":99}}")
+        .andExpect(jsonPath("$.rows[0].result").value("ALREADY_SAVED"))
+        .andExpect(jsonPath("$.rows[0].item.conditions.batteryWh").isEmpty());
+
+    list(me)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.items[3].conditions.batteryMah").value(10000));
+    assertThat(
+            jdbc.queryForObject(
+                "select count(*) from favorite_item where user_id = ? and conditions is not null",
+                Long.class,
+                userId))
+        .isEqualTo(1);
+  }
+
+  @Test
+  @DisplayName("조건을 보내지 않는 이전 앱의 수정은 조건을 두고, 보내면 통째로 바꾸고, 빈 객체면 비운다")
+  void 추가_조건을_고친다() throws Exception {
+    long id =
+        saved(
+            "{\"clientRowId\":\"a\",\"name\":\"보조배터리\",\"conditions\":{\"batteryWh\":37,\"aerosol\":false}}");
+
+    update(me, id, "{\"version\":0,\"quantity\":2}")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.conditions.batteryWh").value(37));
+    update(me, id, "{\"version\":1,\"conditions\":null,\"weightG\":250}")
+        .andExpect(jsonPath("$.conditions.batteryWh").value(37))
+        .andExpect(jsonPath("$.version").value(2));
+    // 표기만 다른 같은 값이면 version이 그대로다
+    update(me, id, "{\"version\":2,\"conditions\":{\"batteryWh\":37.0,\"aerosol\":false}}")
+        .andExpect(jsonPath("$.version").value(2));
+    update(me, id, "{\"version\":2,\"conditions\":{\"batteryWh\":20}}")
+        .andExpect(jsonPath("$.conditions.batteryWh").value(20))
+        .andExpect(jsonPath("$.conditions.aerosol").isEmpty())
+        .andExpect(jsonPath("$.version").value(3));
+    update(me, id, "{\"version\":2,\"conditions\":{\"batteryWh\":1}}")
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.latest.conditions.batteryWh").value(20));
+    update(me, id, "{\"version\":3,\"conditions\":{}}")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.conditions").isEmpty())
+        .andExpect(jsonPath("$.version").value(4));
+  }
+
+  @Test
+  @DisplayName("다른 품목이 되면 조건을 비우고, 같은 품목이면 이름이 달라도 둔다")
+  void 다른_품목이_되면_조건을_비운다() throws Exception {
+    long id = saved("{\"clientRowId\":\"a\",\"name\":\"보조배터리\",\"conditions\":{\"batteryWh\":37}}");
+
+    update(me, id, "{\"version\":0,\"name\":\"내 배터리\",\"catalogItemId\":" + powerBank + "}")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.conditions.batteryWh").value(37));
+    update(me, id, "{\"version\":1,\"name\":\"수제 엽서\"}")
+        .andExpect(jsonPath("$.catalogItem").isEmpty())
+        .andExpect(jsonPath("$.conditions").isEmpty());
+    // 새 품목의 조건을 함께 보내면 그 값을 쓴다
+    update(me, id, "{\"version\":2,\"name\":\"보조배터리\",\"conditions\":{\"batteryWh\":50}}")
+        .andExpect(jsonPath("$.conditions.batteryWh").value(50));
+    update(me, id, "{\"version\":3,\"name\":\"수제 엽서\",\"conditions\":{\"containerMl\":80}}")
+        .andExpect(jsonPath("$.conditions.containerMl").value(80));
+    // 품목이 없는 짐은 이름이 바뀌면 다른 짐이다(짐 수정과 같다)
+    update(me, id, "{\"version\":4,\"name\":\"수제 카드\"}")
+        .andExpect(jsonPath("$.conditions").isEmpty());
+  }
+
+  @Test
   void 지금과_같은_품목을_다시_보내면_예상_무게와_version이_그대로다() throws Exception {
     long id = saved("{\"clientRowId\":\"a\",\"name\":\"보조배터리\"}");
     // 저장한 뒤 품목 사전의 예상 무게가 바뀐 경우
@@ -252,7 +337,8 @@ class FavoriteItemApiTest {
         "{\"version\":0,\"name\":\" \"}",
         "{\"version\":0,\"name\":\"가\\u0000나\"}",
         "{\"version\":0,\"location\":\"POCKET\"}",
-        "{\"version\":0,\"catalogItemId\":987654321}"
+        "{\"version\":0,\"catalogItemId\":987654321}",
+        "{\"version\":0,\"conditions\":{\"batteryWh\":1.234}}"
       })
   void 틀린_수정은_400이고_바뀌지_않는다(String bad) throws Exception {
     long id = saved("{\"clientRowId\":\"a\",\"name\":\"머그\"}");
@@ -279,11 +365,12 @@ class FavoriteItemApiTest {
   @Test
   @DisplayName("남의 목록은 보이지 않고, 수정과 삭제의 응답은 없는 ID일 때와 같다")
   void 남의_목록은_있는지도_드러나지_않는다() throws Exception {
-    long id = saved("{\"clientRowId\":\"a\",\"name\":\"표식 짐\"}");
+    long id =
+        saved("{\"clientRowId\":\"a\",\"name\":\"표식 짐\",\"conditions\":{\"containerMl\":7331}}");
     Cookie other = Sessions.login(mvc, IDS.incrementAndGet());
     long missing = 9_000_000_000L;
 
-    assertThat(body(list(other))).doesNotContain("표식 짐");
+    assertThat(body(list(other))).doesNotContain("표식 짐", "7331");
     // 옛 version, 틀린 품목, 겹치는 이름처럼 다른 오류가 날 요청도 404가 먼저다
     for (String change :
         List.of(
@@ -299,7 +386,8 @@ class FavoriteItemApiTest {
         .isEqualTo(body(remove(other, missing).andExpect(status().isNotFound())));
     // 같은 이름을 저장해도 남이 이미 저장했는지 알 수 없다
     add(other, "{\"clientRowId\":\"a\",\"name\":\"표식 짐\"}")
-        .andExpect(jsonPath("$.rows[0].result").value("CREATED"));
+        .andExpect(jsonPath("$.rows[0].result").value("CREATED"))
+        .andExpect(jsonPath("$.rows[0].item.conditions").isEmpty());
     assertThat(row(id)).isEqualTo("표식 짐 1 0");
   }
 

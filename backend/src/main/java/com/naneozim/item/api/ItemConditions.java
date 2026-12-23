@@ -34,7 +34,7 @@ public record ItemConditions(
             body.toolLengthCm);
   }
 
-  static ItemConditions of(ConditionValues v) {
+  public static ItemConditions of(ConditionValues v) {
     return v == null
         ? null
         : new ItemConditions(

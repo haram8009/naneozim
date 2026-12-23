@@ -1,0 +1,30 @@
+name: Distribution ARM64
+on:
+  pull_request:
+    paths:
+      - "backend/src/**/carriage/application/Distribution*.java"
+      - ".github/workflows/distribution-arm.yml"
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Verify six members and twenty rows on ARM64
+        working-directory: backend
+        run: |
+          set -o pipefail
+          test "$(uname -m)" = aarch64
+          ./gradlew testClasses
+          docker run --rm --network none --memory 1g --cpus 2 --user 1000:1000 \
+            -v "$PWD/build/classes/java:/app:ro" eclipse-temurin:21-jre-noble \
+            java -XX:MaxRAMPercentage=75 -cp '/app/test:/app/main' \
+            com.naneozim.carriage.application.DistributionSamples | tee -a "$GITHUB_STEP_SUMMARY"

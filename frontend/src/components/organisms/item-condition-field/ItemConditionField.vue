@@ -2,8 +2,7 @@
 import { computed, useTemplateRef } from 'vue'
 import { Button } from '@/components/atoms/button'
 import {
-  CONDITION_TITLES,
-  conditionSteps,
+  conditionButtonLabel,
   conditionSummary,
   type ConditionField,
   type ItemConditions,
@@ -23,12 +22,7 @@ const props = defineProps<{
 const emit = defineEmits<{ edit: []; retry: [] }>()
 
 const summary = computed(() => conditionSummary(props.fields, props.conditions))
-const label = computed(() => {
-  const [first, ...rest] = conditionSteps(props.fields)
-  if (!first) return null
-  const title = rest.length > 0 ? '추가 정보' : CONDITION_TITLES[first]
-  return `${title} ${summary.value ? '수정' : '입력'}`
-})
+const label = computed(() => conditionButtonLabel(props.fields, props.conditions))
 
 const button = useTemplateRef('button')
 /** [다시 시도]는 누르면 사라지므로 포커스를 옆 버튼으로 옮긴다. */

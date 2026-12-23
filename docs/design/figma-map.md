@@ -14,7 +14,7 @@ Figma UXUI 파일에서 어떤 화면이 어디에 있는지와 작업 규칙만
 
 [내 정보 · 베타 · 짐 관리 · 자동 분배](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-57707)에서 왼쪽부터 한 줄에 6개씩 본다. 01~36번 모두 `[확정]`이다. 아래 스마트 짐 관리 74개와 합쳐 두 묶음의 확정 화면은 총 110개다. [화면별 사용자 흐름](full-user-flows.md#열린-이슈-보완-흐름--확정)을 함께 본다. 처리방침 화면은 목차와 발췌 예시이며 게시용 전문은 별도로 확인한다.
 
-앱에서는 01에서 '자주 챙기는 짐'으로 저장 목록 조회·추가·수정·삭제와 추천 제외 해제를 열고(#452, F02의 '여행 N회'와 '추가 정보'는 API에 값이 없어 보이지 않는다) 03에서 프로필과 이용 분석 설정을 뺀다. 04는 [서비스 안내와 나너짐 소개](#서비스-안내와-나너짐-소개-496)를 본다(log 12/23). 02 여행방 메뉴는 만들지 않는다. 홈 앱 바에는 '초대'만 두고 방 정보는 홈의 방 카드로 연다(#626).
+앱에서는 01에서 '자주 챙기는 짐'으로 저장 목록 조회·추가·수정·삭제, 이번 여행에 추가, 추천 제외 해제를 열고(#452, F02의 '여행 N회'와 '추가 정보'는 API에 값이 없어 보이지 않는다) 03에서 프로필과 이용 분석 설정을 뺀다. 04는 [서비스 안내와 나너짐 소개](#서비스-안내와-나너짐-소개-496)를 본다(log 12/23). 02 여행방 메뉴는 만들지 않는다. 홈 앱 바에는 '초대'만 두고 방 정보는 홈의 방 카드로 연다(#626).
 
 | 이슈 | 화면 |
 | --- | --- |
@@ -25,7 +25,7 @@ Figma UXUI 파일에서 어떤 화면이 어디에 있는지와 작업 규칙만
 | [#502](https://github.com/haram8009/naneozim/issues/502) | [14 이전 처리방침 12월 22일 발췌](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58368) · [15 처리방침 12월 23일 발췌](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58409) · [16 처리방침 상세 목차](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58450) |
 | [#437](https://github.com/haram8009/naneozim/issues/437) | [17 전송 거절 후 직접 입력](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58517) · [18 AI 일시 중단](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58583) |
 | [#625](https://github.com/haram8009/naneozim/issues/625) | [19 품목 선택 진입](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58691) (#440에서 미룸. [품목 선택]을 누른 뒤의 화면은 없다) |
-| [#443](https://github.com/haram8009/naneozim/issues/443) | [20 와인 용기 확인 2단계](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58760)(만들지 않음, [추가 조건 입력](#추가-조건-입력-s25)) · [21 보관 위치와 수량 수정](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58860) |
+| [#443](https://github.com/haram8009/naneozim/issues/443) | [20 와인 용기 확인 2단계](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58760)(만들지 않음, [추가 조건 입력](#추가-조건-입력-s25)) · [21 보관 위치와 수량 수정](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58860)(화면을 따로 두지 않고 짐 수정에서 고친다, [반입 안내](#반입-안내-r06)) |
 | [#446](https://github.com/haram8009/naneozim/issues/446) | [22 주의 확인 후 확정](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58905) · [23 재검사 후 반입 불가](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-58968) · [24 확정 후 주의 표시](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-59030) |
 | [#455](https://github.com/haram8009/naneozim/issues/455) | [25 지난 여행에서 직접 저장](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-59080) · [26 선택 유지와 저장 재시도](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-59145) |
 | [#452](https://github.com/haram8009/naneozim/issues/452) | [27 같은 짐 별도 등록](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/나너짐-UXUI?node-id=1471-59210) |
@@ -549,7 +549,7 @@ Figma에서 `입장` 섹션 왼쪽, `여행방 만들기` 옆에 있다.
 
 ### AI 짐 추천·분배 (12/20 기획)
 
-작업 페이지 오른쪽(x 10570)의 `AI 짐 추천·분배 (12/20 기획)` 섹션(1314:5109). 흐름은 [여행지 맞춤 추천 기획](../product/ai-packing-proposal.md) 2장이다. 예시는 6월 오키나와(국제) 3박 4일, 멤버는 시온(나·방장)·하람·민지·준호. [초기 짐 고르기](../decisions/log.md#2026-12-21)와 [이름 확인](../decisions/log.md#2026-12-22)은 `[확정]`이다. 이름 확인은 외부 처리 안내를 보관한 뒤 작업 페이지에 5장이 있다. 용량 고르기, 반입 주의와 자동 분배는 `[대기]`다.
+작업 페이지 오른쪽(x 10570)의 `AI 짐 추천·분배 (12/20 기획)` 섹션(1314:5109). 흐름은 [여행지 맞춤 추천 기획](../product/ai-packing-proposal.md) 2장이다. 예시는 6월 오키나와(국제) 3박 4일, 멤버는 시온(나·방장)·하람·민지·준호. [초기 짐 고르기](../decisions/log.md#2026-12-21)와 [이름 확인](../decisions/log.md#2026-12-22)은 `[확정]`이다. 이름 확인은 외부 처리 안내를 보관한 뒤 작업 페이지에 5장이 있다. 자동 분배도 확정했다. 용량 고르기와 반입 주의는 `[대기]`다.
 
 **초기 짐 고르기 · 방 만들기** (1314:5110) — '새 여행방' 다음 전체 화면. 공용·필수 칸마다 'N/M 선택'을 달고, 아래는 [기본 짐만 쓰기] [선택한 짐으로 설정].
 
@@ -636,8 +636,9 @@ Figma에서 `입장` 섹션 왼쪽, `여행방 만들기` 옆에 있다.
 |---|---|---|
 | [`[확정]` 위치 변경](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1453-8971) | 1453:8971 | 내 짐 추가·수정에서 저장을 누르면 뜨는 시트. '보조배터리는 위탁할 수 없어요' 아래에서 기내·위탁(흐리게)·몸에 지님 중 고른다. [나중에 수정]은 그대로 저장, [기내로 변경]은 위치를 바꿔 저장한다 |
 | [`[확정]` 합산 수량 초과](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1453-9042) | 1453:9042 | 저장을 누르면 뜨는 시트. '수량을 1개 줄여 주세요', '기존 1개와 합치면 3개로, 허용 수량은 2개예요.' [나중에 수정]은 그대로 저장, [1개로 변경]은 수량을 바꿔 저장한다. 이미 가진 수량만으로 한도가 차면 '이미 2개를 챙겨서 더 넣을 수 없어요.'와 [나중에 수정]·[돌아가기]를 보인다(Figma 프레임에 아직 없다) |
-| [`[확정]` 반입 금지](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1471-49601) | 1471:49601 | '폭죽은 등록할 수 없어요', 금지 이유, [관련 규정 보기] → 반입 규정 상세. [물품 수정], [목록으로]. 저장을 막으므로 S25(#443)에서 만든다. 그전에는 '비행기에 실을 수 없어요' 안내와 [관련 규정 보기]만 보이고 저장된다 |
-| [`[확정]` 반입 규정 상세](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1471-54605) | 1471:54605 | 짐 추가·수정의 반입 안내 아래 [관련 규정 보기]로 연다. 품목 이름과 판정, 적용 조건(노선, 검사 범위 '내가 운반하는 짐', 필요 정보), 규정 출처([공식 규정 보기], 확인 기준일). 앱은 이름 아래에 판정 사유를, 출처 아래에 '국내선·국제선 공통 규정만 확인해요. 항공사·경유지·세관 기준은 포함하지 않아요.'를 더한다. 이 두 가지는 Figma 프레임에 아직 없다. 필요 정보와 [배터리 정보 입력]은 S25에서 넣는다 |
+| [`[확정]` 반입 금지](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1471-49601) | 1471:49601 | '폭죽은 등록할 수 없어요', 금지 이유, [관련 규정 보기] → 반입 규정 상세. [물품 수정], [목록으로]. 서버가 저장을 막았을 때(409 `CARRIAGE_PROHIBITED`) 내 짐·공용 짐의 추가와 수정에서 연다. 수정이면 제목이 '저장할 수 없어요'다. 용량이 기준을 넘은 보조배터리도 같은 시트를 쓰고, 고른 위치와 관계없이 '용량이나 길이가 기준에 맞지 않아요.'로 알린다. [물품 수정]은 입력을 남기고 이름 칸으로, [목록으로]는 저장하지 않고 연 목록으로 간다 |
+| [`[확정]` 보관 위치와 수량 수정](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1471-58860) | 1471:58860 | 확인할 짐의 '짐 수정하기'가 여는 짐 수정이 이 화면을 대신한다. 위치 칸은 반입 안내로, 수량 칸 아래는 '기존 1개 포함 총 3개 · 허용 2개'와 '수량을 1개 줄여 주세요'로 알린다. 이미 가진 것만으로 한도가 찼으면 둘째 줄이 '이미 한도만큼 챙겼어요'다. 짐 추가도 같다 |
+| [`[확정]` 반입 규정 상세](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1471-54605) | 1471:54605 | 짐 추가·수정의 반입 안내 아래 [관련 규정 보기]로 연다. 품목 이름과 판정, 적용 조건(노선, 검사 범위 '내가 운반하는 짐', 필요 정보), 규정 출처([공식 규정 보기], 확인 기준일). 앱은 이름 아래에 판정 사유를, 출처 아래에 '국내선·국제선 공통 규정만 확인해요. 항공사·경유지·세관 기준은 포함하지 않아요.'를 더한다. 이 두 가지는 Figma 프레임에 아직 없다. 서버가 묻는 조건이 있을 때만 필요 정보('정격 용량 · 수량')와 [배터리 정보 입력]을 둔다. 누르면 상세를 닫고 [추가 조건 입력](#추가-조건-입력-s25) 시트를 연다 |
 
 #### 용량 고르기 (R06)
 
@@ -645,7 +646,7 @@ Figma에서 `입장` 섹션 왼쪽, `여행방 만들기` 옆에 있다.
 |---|---|---|
 | [`[대기]` 이름 확인 · 용량 고르기](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1347-16197) | 1347:16197 | 같은 섹션의 왼쪽 두 번째 프레임. '배터리 용량을 알려 주세요' 아래에 100Wh 이하 / 100~160Wh / 160Wh 초과 / 잘 모르겠어요, 항공사 링크와 [닫기]. N03의 이름 찾기 링크에서는 열리지 않는다 |
 
-아래 반입 주의와 자동 분배는 검토 시안이다. 예시 수치와 버튼 동작은 시안의 표시를 설명한다. 적용 규칙은 [결정 대기](../decisions/open.md#ai-짐-추천과-자동-분배-1218-이후-검토용-계획)에서 확인한다.
+아래 반입 주의는 검토 시안이다. 예시 수치와 버튼 동작은 시안의 표시를 설명한다. 적용 규칙은 [결정 대기](../decisions/open.md#ai-짐-추천과-자동-분배-1218-이후-검토용-계획)에서 확인한다.
 
 #### 반입 주의 안내
 
@@ -670,19 +671,19 @@ Figma에서 `입장` 섹션 왼쪽, `여행방 만들기` 옆에 있다.
 
 | 화면 | 노드 | 표시와 동작 |
 |---|---|---|
-| [`[대기]` 자동 분배 · 미리보기 · 한도 안](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1314-8782) | 1314:8782 | 새로 정할 담당자와 분배 전후 무게, 남은 허용량을 표시한다. ‘취소’ 또는 ‘이대로 나누기’. |
-| [`[대기]` 자동 분배 · 미리보기 · 초과 남음](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1314-8838) | 1314:8838 | 분배 뒤에도 남는 초과량과 추가 요금은 항공사에 확인하라는 안내를 표시한다. |
-| [`[대기]` 자동 분배 · 계산 중](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1314-8894) | 1314:8894 | 무게 한도에 맞춰 계산 중임을 표시한다. 취소할 수 있다. |
-| [`[대기]` 자동 분배 · 아직 나눌 수 없음](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1314-8933) | 1314:8933 | 미확정 멤버와 무게가 없는 공용 짐을 표시하고 닫으면 홈으로 돌아간다. |
-| [`[대기]` 자동 분배 · 적용 충돌](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1314-9000) | 1314:9000 | 미리보기 뒤 담당이 바뀌었음을 알린다. ‘다시 계산’은 계산 중으로 돌아간다. |
-| [`[대기]` 자동 분배 · 계산 시간 초과](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1314-9064) | 1314:9064 | 시간 초과를 알린다. ‘직접 정하기’는 홈으로, ‘다시 계산’은 계산 중으로 간다. |
+| [`[확정]` 자동 분배 · 미리보기 · 한도 안](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1314-8782) | 1314:8782 | 새로 정할 담당자와 분배 전후 기내·위탁 무게와 초과량(항공편이 없으면 총무게)을 표시한다. ‘취소’ 또는 ‘이대로 나누기’. |
+| [`[확정]` 자동 분배 · 미리보기 · 초과 남음](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1314-8838) | 1314:8838 | 분배 뒤에도 남는 초과량과 추가 요금은 항공사에 확인하라는 안내를 표시한다. |
+| [`[확정]` 자동 분배 · 계산 중](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1314-8894) | 1314:8894 | 무게 한도에 맞춰 계산 중임을 표시한다. 취소할 수 있다. |
+| [`[확정]` 자동 분배 · 아직 나눌 수 없음](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1314-8933) | 1314:8933 | 미확정 멤버와 무게가 없는 공용 짐을 표시하고 닫으면 홈으로 돌아간다. |
+| [`[확정]` 자동 분배 · 적용 충돌](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1314-9000) | 1314:9000 | 미리보기 뒤 담당이 바뀌었음을 알린다. ‘다시 계산’은 계산 중으로 돌아간다. |
+| [`[확정]` 자동 분배 · 계산 시간 초과](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1314-9064) | 1314:9064 | 시간 초과를 알린다. ‘직접 정하기’는 홈으로, ‘다시 계산’은 계산 중으로 간다. |
 
 ### 여행방과 수하물 후속 시안
 
 | 화면 | 노드 | 표시와 동작 |
 |---|---|---|
 | [`[이후]` 여행방 홈 · 방장 수정 버튼 · 부분](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=471-9931) | 471:9931 | 방장이 홈 머리글의 ‘수정’에서 여행 정보 편집을 열던 안이다. 현재 진입은 #417의 방 정보에서 한다. |
-| [`[이후]` 자동 분배 미리보기](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=55-1022) | 55:1022 | 미정 공용 짐의 새 담당과 분배 전후 수하물 여유를 보여준다. 후속 대기 시안은 아래 자동 분배 표를 참조한다. |
+| [`[이후]` 자동 분배 미리보기](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=55-1022) | 55:1022 | 미정 공용 짐의 새 담당과 분배 전후 수하물 여유를 보여준다. 확정 화면은 아래 자동 분배 표를 참조한다. |
 | [`[이후]` 수하물 허용량 · 항공사 선택](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=289-2203) | 289:2203 | 가는 편 항공사 선택, 기내·위탁 허용 무게, 기준일과 출처를 보여준다. |
 | [`[확정]` 수하물 허용량 · 직접 입력](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-7825) | 1122:7825 | 항공편 여부와 기내·위탁 허용 무게를 직접 입력한다. |
 
