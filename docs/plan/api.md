@@ -47,7 +47,7 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 | AI 전송 설정 (#437) | `GET /me/ai-preferences`로 채우고 바꾼 항목만 `PATCH /me/ai-preferences`. 안내 버전이 달라 400이면 다시 부른다 |
 | 자주 챙기는 짐 관리 (S28) | `GET`·`POST /me/favorite-items`, `PATCH`·`DELETE /me/favorite-items/{id}`. 이름 검색은 `GET /catalog/items`. 추천 제외는 `GET /me/recommendation-exclusions`, `DELETE /me/recommendation-exclusions/{id}`. 여행에 다시 추가하기는 전체보기를 `GET /trips/{t}/me/initial-items`의 `candidates`로 채우고 `POST /trips/{t}/items/batch` |
 | 내 정보 · 방 정보 (#417·#496·#626) | `GET /trips/{t}`. 내 정보는 접근 권한만 확인하고, 방 정보는 여행 정보와 멤버를 함께 보인다 |
-| 여행 정보 수정 (#432) | `GET /trips/{t}`로 채우고 `PUT /trips/{t}`로 저장 |
+| 여행 정보 수정 (#432, #720) | `GET /trips/{t}`로 채우고 `PUT /trips/{t}`로 저장. `coverId`는 1~20이면 변경, null이면 해제, 생략하면 유지 |
 | 공용 짐 추가 | `POST /trips/{t}/items` (`category: SHARED`), 예상 무게는 `GET /trips/{t}/me/carriage-preview` |
 | 담당자 선택 / 담당 비우기 확인 | `POST /trips/{t}/items/{id}/assignee` |
 | 홈의 체크 상자 | `POST /trips/{t}/items/{id}/check` |
@@ -200,7 +200,7 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 | 메서드·경로 | 누가 | 요청 → 응답 | 오류 | 동시성 | 근거 |
 |---|---|---|---|---|---|
 | `POST /trips/{t}/me/leave` | 멤버 | `{ nextHostMemberId \| null }` → 204. `left_at`을 적고 맡은 공용 짐을 미정으로. 방장이면 `nextHostMemberId`가 방장이 되고 null이면 남은 멤버 중 무작위. 방장이 아니면 무시. 마지막 멤버면 `closed_at`을 적는다 | 400 `INVALID_INPUT`(`nextHostMemberId`가 나가지 않은 다른 멤버가 아님), 404 | `trip` → `member` → `item` 순서로 잠근다. 공용 짐을 쓰는 쪽은 부른 사람과 새 담당 멤버 행을 짐 행보다 먼저 `FOR SHARE`로 잠근다(#484). 지출 등록·수정·삭제는 부른 사람과 넣을 멤버 행을 짐·지출 행보다 먼저 `FOR SHARE`로 잠근다(등록은 그 앞에 `trip` 행을 `FOR KEY SHARE`로) | S22 |
-| `PUT /trips/{t}` | 방장 | `{ destination, route, startDate, endDate }` → 204. 짐 목록은 그대로. `route`가 바뀌면 모두의 확정을 푼다. 목적지·`route`·출발 월이 바뀌면 방에 남긴 여행지 추천을 지운다 | 400 `INVALID_INPUT`(만들 때와 같은 규칙. 이미 지난 출발일은 그대로 둘 때만 받는다), 403 `FORBIDDEN`, 404 | `trip` 행을 잠근 뒤 멤버 행 | S1, S19, NT55 |
+| `PUT /trips/{t}` | 방장 | `{ destination, route, startDate, endDate, coverId? }` 또는 그림만 수정할 때 `{ coverId }` → 204. 짐 목록은 그대로. `route`가 바뀌면 모두의 확정을 푼다. 목적지·`route`·출발 월이 바뀌면 방에 남긴 여행지 추천을 지운다 | 400 `INVALID_INPUT`(만들 때와 같은 규칙. 이미 지난 출발일은 그대로 둘 때만 받는다), 403 `FORBIDDEN`, 404 | `trip` 행을 잠근 뒤 멤버 행 | S1, S19, NT55 |
 | `PUT /trips/{t}/host` | 방장 | `{ memberId }` → 204. 보낸 사람은 일반 멤버 | 400 `INVALID_INPUT`(자기 자신, 나가지 않은 멤버가 아님), 403 `FORBIDDEN`, 404 | `trip` 행을 잠근다 | S22 |
 | `PATCH /trips/{t}/members/{memberId}` | 본인, 방장 | `{ name }` → 200 `{ memberId, name }` | 400, 403 `FORBIDDEN`, 404 `NOT_FOUND`(그 방의 나가지 않은 멤버가 아님), 409 `MEMBER_NAME_DUPLICATE` | 이름 UNIQUE(`left_at IS NULL`) | S4 |
 | `DELETE /trips/{t}/members/{memberId}` | 방장 | → 204. 나가기와 같은 규칙으로 `left_at`, 공용 짐 미정. 초대 토큰을 새로 만든다 | 400 `INVALID_INPUT`(자기 자신), 403 `FORBIDDEN`, 404 `NOT_FOUND` | `trip` 행을 잠근다. 나가기와 같이 그 멤버를 넣는 지출 등록·수정이나 그 멤버가 부른 지출 등록·수정·삭제가 진행 중이면 커밋을 기다린다 | S4, NT95·NT96 |

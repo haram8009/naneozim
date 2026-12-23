@@ -59,7 +59,7 @@ Acceptance Criteria:
 - [ ] 다른 멤버의 이름은 받지 않는다. 이름은 각자 참여할 때 입력한다
 - [ ] 방을 만든 사람이 방장이자 첫 멤버가 된다
 - [ ] 방 화면에 D-day가 표시된다
-- [ ] 방장만 여행 정보를 수정할 수 있다. 다른 멤버에게는 수정 버튼이 없고 API도 거부한다. 날짜 규칙은 만들 때와 같고, 이미 출발한 여행은 출발일을 그대로 두면 고칠 수 있다
+- [ ] 방장만 여행 정보를 수정할 수 있다. 현재 여행 그림을 확인하고 20개 중 다른 그림으로 바꾸거나 선택을 해제할 수 있다. 다른 멤버에게는 수정 버튼이 없고 API도 거부한다. 날짜 규칙은 만들 때와 같고, 이미 출발한 여행은 출발일을 그대로 두면 고칠 수 있다
 - [ ] 여행 정보를 수정해도 짐 목록은 그대로 두고 기본 짐을 추가하거나 지우지 않는다
 
 **화면**: [여행방 만들기 · 처음 진입](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-5481) · [여행방 만들기 · 기본](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-5542) · [출발일 선택 중](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-5601) · [당일치기](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-5778) · [지난 출발일 오류](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-5800) · [선이 차오르는 중](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-5824) · [종료일 선택 중](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-5947) · [완료](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-6069) · [당일치기 완료](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1122-6195) · [이후: 여행 유형 있음 처음 진입](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=468-5137) · [기본](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=468-5220) · [여행 정보 수정](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1436-7606) · [국내국제 변경](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=1436-7679) · [홈 방장 수정 버튼](https://www.figma.com/design/oUN8WSyBuKvFRbbQhU7Y7T/UXUI?node-id=471-9931)

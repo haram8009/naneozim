@@ -46,7 +46,14 @@ class RoomMembersController {
       @PathVariable long tripId,
       @Valid @RequestBody UpdateTripRequest body) {
     editing.edit(
-        tripId, user.userId(), body.destination(), body.route(), body.startDate(), body.endDate());
+        tripId,
+        user.userId(),
+        body.destination(),
+        body.route(),
+        body.startDate(),
+        body.endDate(),
+        body.coverId() != null,
+        body.coverId() == null ? null : body.coverId().value());
   }
 
   @PutMapping("/trips/{tripId}/host")

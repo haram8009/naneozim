@@ -34,7 +34,7 @@ public class Trip {
   @Column(nullable = false, length = 20)
   private String destination;
 
-  @Column(name = "cover_id", updatable = false)
+  @Column(name = "cover_id")
   private Integer coverId;
 
   @Enumerated(EnumType.STRING)
@@ -84,6 +84,10 @@ public class Trip {
     this.startDate = startDate;
     this.endDate = endDate;
     this.createdAt = Instant.now();
+  }
+
+  public void changeCover(Integer coverId) {
+    this.coverId = coverId;
   }
 
   public void assignHost(long memberId) {
