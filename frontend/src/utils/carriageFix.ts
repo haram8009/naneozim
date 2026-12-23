@@ -29,7 +29,7 @@ const CANNOT = {
 } as const
 
 /** 수량을 줄여도 풀리지 않는 금지인지. 이런 위치는 옮길 곳으로 고를 수 없다. */
-function blocked({ result, reasons }: Schemas['CarriageVerdict']) {
+export function blocked({ result, reasons }: Schemas['CarriageVerdict']) {
   if (result !== 'FORBIDDEN') return false
   return reasons.length === 0 || reasons.some(({ code }) => LOCATION_CODES.has(code))
 }
