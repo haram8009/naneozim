@@ -83,9 +83,13 @@ class DistributionApplyRaceTest {
   }
 
   MockHttpServletResponse apply() throws Exception {
+    return applyWith(key);
+  }
+
+  MockHttpServletResponse applyWith(UUID requestKey) throws Exception {
     return send(
         post(path + "/distribution/apply")
-            .header("Idempotency-Key", key.toString())
+            .header("Idempotency-Key", requestKey.toString())
             .content("{\"previewId\":\"" + previewId + "\"}"));
   }
 
@@ -99,30 +103,21 @@ class DistributionApplyRaceTest {
         .isEqualTo("DISTRIBUTION_CONFLICT");
   }
 
+  record State(Long assignee, String location, boolean checked, long version) {}
+
+  State state(long id) {
+    String sql =
+        "select assignee_member_id as assignee,location,checked,version from item where id=?";
+    return jdbc.queryForObject(
+        sql, org.springframework.jdbc.core.DataClassRowMapper.newInstance(State.class), id);
+  }
+
   void untouched(long id) {
-    assertThat(
-            jdbc.queryForObject(
-                """
-        select assignee_member_id is null and location is null and not checked and version=0
-        from item where id=?
-        """,
-                Boolean.class,
-                id))
-        .isTrue();
+    assertThat(state(id)).isEqualTo(new State(null, null, false, 0));
   }
 
   void assigned(long id, boolean checked) {
-    assertThat(
-            jdbc.queryForObject(
-                """
-        select assignee_member_id=? and location='CABIN' and checked=? and version=1
-        from item where id=?
-        """,
-                Boolean.class,
-                member,
-                checked,
-                id))
-        .isTrue();
+    assertThat(state(id)).isEqualTo(new State(member, "CABIN", checked, 1));
   }
 
   record Race(MockHttpServletResponse distribution, MockHttpServletResponse other) {}
@@ -156,13 +151,10 @@ class DistributionApplyRaceTest {
     try {
       LockWaits.await(jdbc, count);
     } catch (AssertionError timeout) {
-      if (request.isDone()) {
-        var response = request.get();
-        throw new AssertionError(
-            "잠금 대기 전에 요청 종료: " + response.getStatus() + " " + response.getContentAsString(),
-            timeout);
-      }
-      throw timeout;
+      if (!request.isDone()) throw timeout;
+      var response = request.get();
+      throw new AssertionError(
+          "잠금 대기 전 종료: " + response.getStatus() + " " + response.getContentAsString(), timeout);
     }
   }
 
@@ -172,6 +164,64 @@ class DistributionApplyRaceTest {
 
   String tripLock() {
     return "select id from trip where id=" + trip + " for update";
+  }
+
+  int receipts() {
+    return jdbc.queryForObject(
+        "select count(*) from distribution_receipt where member_id=? and preview_id=?",
+        Integer.class,
+        member,
+        UUID.fromString(previewId));
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void 같은_분배안을_동시에_적용하면_같은_키만_영수증을_다시_받는다(boolean sameKey) throws Exception {
+    preview();
+    UUID otherKey = sameKey ? key : UUID.randomUUID();
+    var result = race(true, tripLock(), () -> applyWith(otherKey));
+    expect(result.distribution(), 200);
+    if (sameKey) {
+      expect(result.other(), 200);
+      assertThat(result.other().getContentAsString())
+          .isEqualTo(result.distribution().getContentAsString());
+    } else {
+      conflict(result.other());
+    }
+    assertThat(receipts()).isOne();
+    assigned(first, false);
+    assigned(second, false);
+  }
+
+  @Test
+  void 사진으로_개인_짐을_추가하면_이전_안을_적용하지_않는다() throws Exception {
+    preview();
+    jdbc.update(
+        """
+      insert into item(trip_id,category,name,owner_member_id,quantity,weight_g,weight_estimated,
+        location,visible,checked,version,registration_source,created_at,updated_at)
+      values (?,'PERSONAL','사진 짐',?,1,100,false,'CABIN',false,false,0,'PHOTO',now(),now())
+      """,
+        trip,
+        member);
+    conflict(apply());
+    untouched(first);
+    untouched(second);
+  }
+
+  @Test
+  void 무게가_같아도_반입_조건을_바꾸면_다시_계산한다() throws Exception {
+    jdbc.update(
+        """
+      update item set catalog_item_id=(select id from catalog_item where name='보조배터리'),
+        conditions='{"batteryWh":37}' where id=?
+      """,
+        second);
+    preview();
+    jdbc.update("update item set conditions=null,version=version+1 where id=?", second);
+    conflict(apply());
+    untouched(first);
+    assertThat(receipts()).isZero();
   }
 
   @Test
@@ -220,14 +270,9 @@ class DistributionApplyRaceTest {
   @ValueSource(booleans = {false, true})
   void 새_공용_짐이_먼저_저장되면_재계산하고_나중이면_새_짐만_미정이다(boolean applyFirst) throws Exception {
     preview();
+    String body = "{\"category\":\"SHARED\",\"name\":\"새 공용 짐\",\"weightG\":100}";
     var result =
-        race(
-            applyFirst,
-            memberLock(),
-            () ->
-                send(
-                    post(path + "/items")
-                        .content("{\"category\":\"SHARED\",\"name\":\"새 공용 짐\",\"weightG\":100}")));
+        race(applyFirst, memberLock(), () -> send(post(path + "/items").content(body)));
     expect(result.other(), 201);
     assertThat(
             jdbc.queryForObject(
@@ -259,14 +304,10 @@ class DistributionApplyRaceTest {
             tripLock(),
             () -> mvc.perform(delete("/me").cookie(login).with(csrf())).andReturn().getResponse());
     expect(result.other(), 204);
-    assertThat(
-            jdbc.queryForObject(
-                "select withdrawn_at is not null from member where id=?", Boolean.class, companion))
-        .isTrue();
-    assertThat(
-            jdbc.queryForObject(
-                "select count(*) from item where assignee_member_id=?", Integer.class, companion))
-        .isZero();
+    String left = "select withdrawn_at is not null from member where id=?";
+    String remaining = "select count(*) from item where assignee_member_id=?";
+    assertThat(jdbc.queryForObject(left, Boolean.class, companion)).isTrue();
+    assertThat(jdbc.queryForObject(remaining, Integer.class, companion)).isZero();
     if (applyFirst) {
       expect(result.distribution(), 200);
     } else {
@@ -341,12 +382,14 @@ class DistributionApplyRaceTest {
               .formatted(trip, trip, trip));
       var failed = apply();
       assertThat(failed.getStatus()).isIn(409, 500);
+      assertThat(receipts()).isZero();
       untouched(first);
       untouched(second);
     } finally {
       jdbc.execute("drop function fail_second_" + trip + "() cascade");
     }
     expect(apply(), 200);
+    assertThat(receipts()).isOne();
     assigned(first, false);
     assigned(second, false);
   }
