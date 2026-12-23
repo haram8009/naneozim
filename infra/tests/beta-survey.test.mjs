@@ -32,11 +32,14 @@ function setup(shared = false) {
       getEditors: () => shared === 'editor' ? ['extra'] : [],
       getViewers: () => shared === 'viewer' ? ['extra'] : [],
     }) },
-    FormApp: { create(title, published) {
+    FormApp: { openById: id => forms.find(form => form.getId() === id), create(title, published) {
       const items = []
       const add = () => { const entry = item(); items.push(entry); return entry }
       const form = {
         ...file(title), title, published, items,
+        isPublished() { return this.published },
+        collectsEmail() { return this.email },
+        isPublishingSummary() { return this.summary },
         setCollectEmail(value) { this.email = value; return this },
         setPublishingSummary(value) { this.summary = value; return this },
         setDescription(value) { this.description = value; return this },
@@ -46,7 +49,10 @@ function setup(shared = false) {
       forms.push(form)
       return form
     } },
-    SpreadsheetApp: { create(title) {
+    SpreadsheetApp: { openById: id => {
+      assert.equal(id, state.get('workbook'))
+      return { getSheets: () => Object.keys(tabs).map(name => ({ getName: () => name })) }
+    }, create(title) {
       function sheet(name) {
         tabs[name] = []
         return {
@@ -60,8 +66,38 @@ function setup(shared = false) {
     } },
   }
   vm.runInNewContext(readFileSync(new URL('../beta-survey.gs', import.meta.url), 'utf8'), context)
-  return { run: context.createBetaSurvey, forms, tabs, files }
+  return { run: context.createBetaSurvey, verify: context.verifyBetaSurvey, forms, tabs, files,
+    share: () => { shared = 'editor' }, state }
 }
+
+test('저장된 파일만 다시 확인하고 누락·중복 ID와 공유 변경을 거부한다', () => {
+  const { run, verify, files, share, state } = setup()
+  assert.throws(verify, /파일/)
+  run()
+  verify()
+  verify()
+  assert.equal(files.length, 3)
+  const demo = state.get('demo')
+  state.set('demo', state.get('real'))
+  assert.throws(verify, /파일/)
+  state.set('demo', demo)
+  share()
+  assert.throws(verify, /권한/)
+})
+
+test('생성 후 바뀐 설문 공개·이메일·요약 설정과 누락된 탭을 감지한다', () => {
+  const { run, verify, forms, tabs } = setup()
+  run()
+  for (const form of forms) {
+    for (const field of ['published', 'email', 'summary']) {
+      form[field] = true
+      assert.throws(verify, /설문/)
+      form[field] = false
+    }
+  }
+  delete tabs.Interview
+  assert.throws(verify, /탭/)
+})
 
 test('실제·모의 설문은 비공개이고 역할과 기능에 따라 이동한다', () => {
   const { run, forms } = setup()

@@ -8,11 +8,7 @@ function createBetaSurvey() {
     state.setProperty('surveyStarted', 'yes')
     function privateFile(key, resource) {
       state.setProperty(key, resource.getId())
-      const file = DriveApp.getFileById(resource.getId())
-      if (file.getSharingAccess() !== DriveApp.Access.PRIVATE ||
-          file.getEditors().length || file.getViewers().length) {
-        throw Error('공유 권한을 확인하세요. 소유자 전용 파일이 필요합니다.')
-      }
+      checkPrivateFile(resource.getId())
       return resource
     }
 
@@ -40,6 +36,34 @@ function createBetaSurvey() {
   } finally {
     lock.releaseLock()
   }
+}
+
+function checkPrivateFile(id) {
+  const file = DriveApp.getFileById(id)
+  if (file.getSharingAccess() !== DriveApp.Access.PRIVATE ||
+      file.getEditors().length || file.getViewers().length) {
+    throw Error('공유 권한을 확인하세요. 소유자 전용 파일이 필요합니다.')
+  }
+}
+
+// 생성 후 추가 운영자를 지정하기 전에 실행한다. 응답과 셀 값은 읽지 않는다.
+function verifyBetaSurvey() {
+  const state = PropertiesService.getScriptProperties()
+  const ids = ['workbook', 'real', 'demo'].map(key => state.getProperty(key))
+  if (ids.some(id => !id) || new Set(ids).size !== 3) throw Error('파일 ID 세 개를 확인하세요.')
+  ids.forEach(checkPrivateFile)
+  const tabs = SpreadsheetApp.openById(ids[0]).getSheets().map(sheet => sheet.getName())
+  const expected = ['Dashboard', 'Groups', 'Feedback', 'Survey_Real', 'Survey_Demo', 'Interview', 'Insights', 'Weekly']
+  if (tabs.length !== expected.length || !expected.every(name => tabs.includes(name))) {
+    throw Error('운영표 탭 8개의 이름을 확인하세요.')
+  }
+  for (const id of ids.slice(1)) {
+    const form = FormApp.openById(id)
+    if (form.isPublished() || form.collectsEmail() || form.isPublishingSummary()) {
+      throw Error('설문 게시, 이메일 수집, 응답 요약 공개를 모두 꺼 주세요.')
+    }
+  }
+  console.log('파일 3개 공유 권한, 운영표 탭 8개, 설문 2개 공개·수집 설정 확인 완료')
 }
 
 function buildSurvey(form, real) {
