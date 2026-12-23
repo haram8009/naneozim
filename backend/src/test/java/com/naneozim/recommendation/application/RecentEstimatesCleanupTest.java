@@ -148,10 +148,10 @@ class RecentEstimatesCleanupTest {
     analyze(minji).andExpect(status().isOk());
 
     preferences.update(haram.userId(), "PHOTO", false, 1);
-    preferences.update(haram.userId(), "TEXT", true, 1);
+    preferences.update(haram.userId(), "TEXT", true, 2);
     assertThat(recent.find(key(haram))).as("사진 선택과 다시 허용은 지우지 않는다").isPresent();
 
-    preferences.update(haram.userId(), "TEXT", false, 1);
+    preferences.update(haram.userId(), "TEXT", false, 2);
     assertThat(recent.find(key(haram))).isEmpty();
     assertThat(recent.find(key(minji))).isPresent();
   }
@@ -161,7 +161,7 @@ class RecentEstimatesCleanupTest {
     Person haram = person("하람");
     fake.respondBy(
         request -> {
-          preferences.update(haram.userId(), "TEXT", false, 1);
+          preferences.update(haram.userId(), "TEXT", false, 2);
           return answer;
         });
 
@@ -227,7 +227,7 @@ class RecentEstimatesCleanupTest {
     long id = KAKAO.incrementAndGet();
     long userId = fixtures.user(id);
     fixtures.member(trip, userId, name, Instant.now());
-    preferences.update(userId, "TEXT", true, 1);
+    preferences.update(userId, "TEXT", true, 2);
     return new Person(userId, Sessions.login(mvc, id));
   }
 
