@@ -1042,3 +1042,64 @@ describe('내 짐 · 꾹 눌러 끌어 옮기기', () => {
     expect(gets.value).toBe(2)
   })
 })
+
+it('사진을 확인한 뒤에만 보내고 검토에서 지워도 내 짐에는 남긴다', async () => {
+  const sent = vi.fn<(body: FormData) => void>()
+  server.use(
+    http.post('*/api/trips/:tripId/items/recognize', async ({ request }) => {
+      sent(await request.formData())
+      return HttpResponse.json({
+        analysisId: '12345678-1234-4234-8234-123456789abc',
+        unavailableReason: null,
+        rows: [
+          { name: '옷', quantity: 2, uncertain: false, candidates: [{ itemId: 202, version: 0 }] },
+        ],
+      } satisfies components['schemas']['PhotoAnalysisResponse'])
+    }),
+  )
+  // jsdom과 Node의 파일 구현이 달라 MSW 요청에 쓰는 Fetch와 같은 생성자를 사용한다.
+  const formData = await new Response(new URLSearchParams()).formData()
+  vi.stubGlobal('FormData', formData.constructor)
+  const { Blob: NodeBlob, File: NodeFile } = await import('node:buffer')
+  vi.stubGlobal('Blob', NodeBlob)
+  vi.stubGlobal('File', NodeFile)
+  const clean = new NodeBlob(['clean'], { type: 'image/jpeg' }) as unknown as Blob
+  const bitmap = { width: 3200, height: 1600, close: vi.fn<() => void>() }
+  vi.stubGlobal('createImageBitmap', async () => bitmap)
+  vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:preview')
+  vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+    drawImage: vi.fn<CanvasRenderingContext2D['drawImage']>(),
+  } as unknown as CanvasRenderingContext2D)
+  vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation((cb) => cb(clean))
+  onTestFinished(() => {
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+  })
+  const { wrapper: w } = await open()
+  await w.get('[aria-label="사진으로 확인"]').trigger('click')
+  const input = w.get('input[capture]')
+  Object.defineProperty(input.element, 'files', {
+    value: [new File(['original'], 'secret.jpg', { type: 'image/jpeg' })],
+  })
+  await input.trigger('change')
+  await flushPromises()
+  expect(sent).not.toHaveBeenCalled()
+  await button(w, '사진 보내기 허용').trigger('click')
+  await flushPromises()
+  expect(sent).not.toHaveBeenCalled()
+  await button(w, '이 사진 분석하기').trigger('click')
+  await vi.waitFor(() => expect(w.text()).toContain('확인 필요 1건'))
+  expect(sent).toHaveBeenCalledOnce()
+  const form = sent.mock.calls[0]![0]
+  expect([...form.keys()].sort()).toEqual(['confirmed', 'image'])
+  expect(form.get('confirmed')).toBe('true')
+  expect((form.get('image') as File).name).toBe('photo.jpg')
+  await w.get('input[type=number]').setValue('1')
+  expect(w.text()).toContain('체크 예정')
+  await w.get('[aria-label="인식 이름"]').setValue('손수건')
+  expect(w.text()).toContain('신규')
+  await button(w, '삭제').trigger('click')
+  expect(w.find('[aria-label="인식 이름"]').exists()).toBe(false)
+  expect(row(w, '옷')).toBeDefined()
+})
