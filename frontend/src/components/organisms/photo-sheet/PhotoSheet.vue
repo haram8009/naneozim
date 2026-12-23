@@ -30,10 +30,8 @@ const rows = ref<ReturnType<typeof draft>[] | null>(null)
 const results = computed(() => reviewRows(rows.value ?? [], props.items))
 /** 허용하기 전에는 사진 시트 대신 전송 안내를 보인다. 고른 사진은 남아 허용하면 이어서 보낸다. */
 const allowed = computed(() => props.ai.preferences.value?.photoAcknowledged === true)
-const { signal, preview, busy, error, clear, pick, select, getPhoto } = usePhotoInput(
-  cancelPick,
-  () => (rows.value = null),
-)
+const { signal, preview, busy, error, cameraHelp, clear, pick, cancel, select, getPhoto } =
+  usePhotoInput(cancelPick, () => (rows.value = null))
 // 다시 고르다 취소하면 미리보기와 고친 결과를 남기고, 남길 것이 없을 때만 내 짐으로 돌아간다.
 function cancelPick() {
   if (!rows.value && !preview.value) emit('close')
@@ -165,7 +163,7 @@ async function analyze() {
         accept="image/jpeg,image/png"
         aria-label="사진 촬영"
         @change="select"
-        @cancel="cancelPick"
+        @cancel="cancel"
       />
       <input
         ref="gallery"
@@ -174,7 +172,7 @@ async function analyze() {
         accept="image/jpeg,image/png"
         aria-label="갤러리"
         @change="select"
-        @cancel="cancelPick"
+        @cancel="cancel"
       />
       <template v-if="phase === 'locations'">
         <p>새 짐이 등록되면 목록 확정이 해제돼요.</p>
@@ -363,7 +361,12 @@ async function analyze() {
             error ? '다시 시도' : '이 사진 분석하기'
           }}</Button>
         </template>
-        <p v-else>카메라 권한이 없으면 브라우저 설정에서 허용하거나 갤러리에서 골라 주세요.</p>
+        <p v-else-if="!cameraHelp">
+          카메라 권한이 없으면 브라우저 설정에서 허용하거나 갤러리에서 골라 주세요.
+        </p>
+        <p v-if="cameraHelp" role="alert">
+          브라우저 설정에서 카메라 권한을 허용하거나 갤러리에서 사진을 골라 주세요.
+        </p>
         <div class="flex gap-2">
           <Button class="flex-1" variant="secondary" @click="pick(camera)">{{
             preview || rows ? '다시 촬영' : '사진 촬영'

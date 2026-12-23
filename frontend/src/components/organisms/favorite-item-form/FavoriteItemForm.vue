@@ -33,7 +33,9 @@ const invalidWeight = computed(() => Number.isNaN(gramsFromInput(form.value.weig
         :unit="weightEstimated ? '예상 g' : 'g'"
         :aria-invalid="invalidWeight || undefined"
       />
-      <FieldHint v-if="invalidWeight" error aria-live="polite">g 단위 숫자만 넣어 주세요</FieldHint>
+      <div aria-live="polite" class="contents">
+        <FieldHint v-if="invalidWeight" error>g 단위 숫자만 넣어 주세요</FieldHint>
+      </div>
     </Field>
     <Segment v-model="form.location" legend="기본 보관 위치">
       <SegmentOption :value="null">미정</SegmentOption>
