@@ -90,8 +90,8 @@ watch([initial.open, suggestions], ([open, items]) => {
 function closeInitial() {
   initial.close()
 }
-async function chooseInitial(catalogItemIds: number[], manual?: number[]) {
-  if (await initial.choose(catalogItemIds, manual)) void reload()
+async function chooseInitial(...args: Parameters<typeof initial.choose>) {
+  if (await initial.choose(...args)) void reload()
 }
 
 /** 누른 값을 반영한 내 짐. 진행률과 목록은 이 값으로 그린다. */
@@ -519,6 +519,7 @@ const sections = computed<
   <InitialItemsSheet
     v-if="!reviewing && initial.open.value && initial.destination.value"
     :items="initial.items.value"
+    :picker="initial.picker.value"
     :destination="initial.destination.value"
     :busy="initial.sending.value"
     @choose="chooseInitial"

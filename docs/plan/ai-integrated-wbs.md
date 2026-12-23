@@ -78,8 +78,10 @@
     {"itemId": 102, "memberId": 2, "location": "CHECKED"}
   ],
   "totals": [
-    {"memberId": 1, "beforeG": 18200, "afterG": 19700},
-    {"memberId": 2, "beforeG": 19000, "afterG": 19800}
+    {"memberId": 1, "beforeG": 18200, "afterG": 19700,
+     "bagBefore": {"cabinTotalG": 5000, "checkedTotalG": 13200, "cabinOverG": 0, "checkedOverG": 0}, "bagAfter": {"cabinTotalG": 5000, "checkedTotalG": 14700, "cabinOverG": 0, "checkedOverG": 0}},
+    {"memberId": 2, "beforeG": 19000, "afterG": 19800,
+     "bagBefore": {"cabinTotalG": 5000, "checkedTotalG": 14000, "cabinOverG": 0, "checkedOverG": 0}, "bagAfter": {"cabinTotalG": 5000, "checkedTotalG": 14800, "cabinOverG": 0, "checkedOverG": 0}}
   ],
   "overG": {"before": 0, "after": 0},
   "blockers": [],
