@@ -34,6 +34,19 @@ OCI 서버(Ampere A1, arm64, Ubuntu) 한 대에 Docker Compose로 Nginx · Sprin
 4. **초대 복귀를 확인한다.** 새 브라우저 프로필에서 새 주소의 `/api/me`가 401인지 확인한다. 이전 A 초대를 열고 새 주소에서 재인증한다. 마지막으로 연 B 대신 A로 돌아오고 새로 공유한 링크는 호스트만 바뀌었는지 확인한다. 비멤버에게는 참여 전 방 ID가 보이지 않아야 한다. 카카오톡·일반 브라우저·독립 실행별로 시각, 환경, 성공 여부만 남긴다.
 5. **실패하면 복구한다.** HTTPS, 헬스, 로그인, 초대 복귀 중 하나라도 실패하면 전환을 중단한다. 이전 호스트에서 새 주소로 보내는 규칙을 해제하고 기존 DNS·Caddy·카카오 등록과 `PUBLIC_ORIGIN`을 복원해 다시 배포한다. 이전 주소에서 홈 200, `/api/actuator/health`의 UP, 재인증과 A 복귀를 재확인한다. 이미지 복구만으로 DNS와 카카오 콘솔 설정은 돌아오지 않는다.
 
+**이전 주소의 초대만 전달하기** — [Caddy 조각](host/caddy/invite-redirect.caddy)은 현재 운영 설정에서 불러오지 않는다. 전환할 때만 이전 주소의 사이트 블록 안에서 아래처럼 사용한다. 파일을 기존 Caddyfile과 같은 디렉터리에 두고 예시 주소를 승인된 새 HTTPS 원점으로 바꾼다. 새 호스트에는 이 규칙을 넣지 않는다.
+
+```caddyfile
+old.example.test {
+    import invite-redirect.caddy https://new.example.test
+    handle {
+        respond 404
+    }
+}
+```
+
+저장소 루트에서 `sh infra/tests/test-invite-redirect.sh`로 검사한다. 격리된 Caddy에서 기존 발급 형식인 43자 토큰의 GET·HEAD만 임시 이동하고 쿼리는 버린다. 로그인 콜백·하위 경로·POST는 전달하지 않는다. 실제 전환 전에는 전체 설정에 대해 `caddy validate --config /etc/caddy/Caddyfile`을 실행한다.
+
 **12/23 로컬 검증 기록** — 합성 주소 두 개로 `docker compose config`를 실행해 공개 주소별 카카오 콜백을 대조했다. [InviteDomainChangeTest](../backend/src/test/java/com/naneozim/auth/infra/InviteDomainChangeTest.java)에서 이전 초대 경로가 새 호스트에 도착한 시점부터 가짜 카카오로 재인증해 A의 공개 ID를 확인했다. 비멤버에게는 ID가 보이지 않았고 이전 호스트의 절대 URL을 복귀지로 주면 `/`로 돌아왔다. 실제 이전 호스트의 경로 전달, HTTPS와 카카오 콘솔, 기기별 복귀는 전환 때 확인해야 한다.
 
 ## 서버 처음 준비 (사람이 할 일)
