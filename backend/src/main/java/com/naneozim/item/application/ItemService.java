@@ -206,6 +206,11 @@ public class ItemService {
     if (!membership.isActiveMember(me, tripId)) {
       throw ApiException.of(ErrorCode.TRIP_NOT_FOUND);
     }
+    // 확정을 다시 검사할 멤버를 짐과 같은 순서로 잠근다(#667). 공용 짐은 멤버 → 짐이다. 삭제는 version을 보지 않으므로 모두 잠가 그 사이
+    // 담당자가 바뀌지 않게 한다
+    if (isShared(tripId, itemId)) {
+      membership.lockAllForPacking(tripId);
+    }
     // 없는 짐은 구매 지출 권한(403)보다 먼저 404다. 남의 개인 짐은 아래 DELETE가 404로 거른다
     jdbc.sql("select id from item where id = :id and trip_id = :tripId for update")
         .param("id", itemId)
@@ -222,24 +227,41 @@ public class ItemService {
               }
               purchases.delete(purchase.expenseId());
             });
-    String category =
+    Deleted deleted =
         jdbc.sql(
                 """
                 delete from item
                 where id = :id and trip_id = :tripId
                   and (category <> 'PERSONAL' or owner_member_id = :me)
-                returning category
+                returning category, assignee_member_id
                 """)
             .param("id", itemId)
             .param("tripId", tripId)
             .param("me", me)
-            .query(String.class)
+            .query(Deleted.class)
             .optional()
             .orElseThrow(() -> ApiException.of(ErrorCode.ITEM_NOT_FOUND));
-    // 개인 짐 삭제는 내 확정을 푼다. 필수·공용 짐 삭제는 풀지 않고 다시 계산한다(S19)
-    if (category.equals("PERSONAL")) {
-      defaults.release(me);
+    // 개인 짐 삭제는 내 확정을 푼다. 공용·필수 짐 삭제는 챙기던 사람을 다시 검사해 확인한 경고가 바뀐 사람만 푼다(S19, #667)
+    switch (deleted.category()) {
+      case PERSONAL -> defaults.release(me);
+      case SHARED -> defaults.recheck(tripId, deleted.assigneeMemberId());
+      // 필수 짐 수정·체크가 짐 → 멤버 순서로 잠그므로 여기서도 짐 뒤에 잠근다
+      case REQUIRED ->
+          membership.lockAllForPacking(tripId).forEach(member -> defaults.recheck(tripId, member));
     }
+  }
+
+  private record Deleted(ItemCategory category, Long assigneeMemberId) {}
+
+  /** 분류는 바뀌지 않으므로 잠그기 전에 읽는다. */
+  private boolean isShared(long tripId, long itemId) {
+    return jdbc.sql("select category from item where id = :id and trip_id = :tripId")
+        .param("id", itemId)
+        .param("tripId", tripId)
+        .query(String.class)
+        .optional()
+        .filter(ItemCategory.SHARED.name()::equals)
+        .isPresent();
   }
 
   /** 필수 짐과 나가지 않은 모든 멤버의 값 행. 부르기 전에 trip 행을 잠가 두어야 한다(#150). */
