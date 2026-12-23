@@ -26,6 +26,7 @@ import org.springframework.test.context.TestExecutionListeners;
       "ai.max-input-tokens=10000",
       "ai.text-enabled=true",
       "ai.photo-enabled=true",
+      "packing.rules.refresh-cron=-",
       "ai.destination-enabled=true"
     })
 @AutoConfigureMockMvc
