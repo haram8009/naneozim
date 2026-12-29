@@ -405,7 +405,10 @@ export function useItemFormCarriage(
       results.some((result) => result !== 'FORBIDDEN')
     )
   })
+  /** 위치를 고르지 않고 저장하면 들어가는 위치. 아직 모르거나 위험 품목이면 null. */
+  const suggestedLocation = computed(() => preview.value?.defaultLocation ?? null)
   return {
+    suggestedLocation,
     caution,
     dismissCaution,
     quantityHint,

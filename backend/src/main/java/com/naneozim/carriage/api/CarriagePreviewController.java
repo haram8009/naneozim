@@ -3,6 +3,7 @@ package com.naneozim.carriage.api;
 import com.naneozim.carriage.application.CarriageCheck;
 import com.naneozim.carriage.application.CarriageCheck.Preview;
 import com.naneozim.common.security.LoginUser;
+import com.naneozim.item.domain.ItemLocation;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -23,7 +24,8 @@ class CarriagePreviewController {
       boolean catalogMatched,
       Integer estimatedWeightG,
       boolean restricted,
-      CarriageByLocation carriage) {}
+      CarriageByLocation carriage,
+      ItemLocation defaultLocation) {}
 
   /** 짐 추가·수정 화면의 저장 전 판정과 예상 무게(S10, S19). */
   @GetMapping("/trips/{tripId}/me/carriage-preview")
@@ -38,6 +40,7 @@ class CarriagePreviewController {
         p.catalogMatched(),
         p.estimatedWeightG(),
         p.restricted(),
-        CarriageByLocation.of(p.carriage()));
+        CarriageByLocation.of(p.carriage()),
+        p.defaultLocation());
   }
 }

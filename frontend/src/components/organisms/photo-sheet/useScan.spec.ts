@@ -1,6 +1,6 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { effectScope, type EffectScope } from 'vue'
+import { effectScope, ref, type EffectScope } from 'vue'
 import { http, HttpResponse } from 'msw'
 import type { components } from '@/api/schema'
 import { mockMyItems } from '@/mocks/handlers'
@@ -136,4 +136,100 @@ it('적용 결과를 받지 못하면 보내지 않는다', async () => {
   scope.stop()
   await new Promise((resolve) => setTimeout(resolve, 20))
   expect(photoCounts()).toEqual([])
+})
+
+it('NT68 새 짐은 서버가 정한 위치로 시작하고, 위험 품목처럼 정하지 못하면 여행의 기본 위치로 둔다', async () => {
+  const rows = ['지갑', '보조배터리', '카메라'].map((name) => ({
+    ...draft({ name, quantity: 1, uncertain: false, candidates: [] }),
+    targets: ['new' as const],
+  }))
+  scope = effectScope()
+  const scan = scope.run(() =>
+    useScan(
+      () => 'tokyoTrip_42',
+      () => reviewRows(rows, []),
+      new AbortController().signal,
+      () => {},
+      'CABIN',
+    ),
+  )!
+  scan.begin('a')
+  expect(scan.preparing.value).toBe(true)
+  await vi.waitFor(() => expect(scan.phase.value).toBe('locations'))
+  expect(scan.preparing.value).toBe(false)
+  expect(scan.additions.value.map(({ input }) => input.location)).toEqual([
+    'ON_BODY',
+    'CABIN',
+    'CHECKED',
+  ])
+})
+
+it('위치를 받지 못하면 검토에 머무르고 다시 누를 수 있다', async () => {
+  server.use(http.post('*/api/trips/:tripId/item-validations', () => HttpResponse.error()))
+  const rows = [
+    {
+      ...draft({ name: '지갑', quantity: 1, uncertain: false, candidates: [] }),
+      targets: ['new' as const],
+    },
+  ]
+  scope = effectScope()
+  const scan = scope.run(() =>
+    useScan(
+      () => 'tokyoTrip_42',
+      () => reviewRows(rows, []),
+      new AbortController().signal,
+      () => {},
+    ),
+  )!
+  scan.begin('a')
+  await vi.waitFor(() => expect(scan.preparing.value).toBe(false))
+  expect(scan.phase.value).toBe('review')
+})
+
+/** 이름마다 새 짐인 검토. `names`를 바꾸면 검토에서 고친 것과 같다. */
+function review(...initial: string[]) {
+  const entry = (name: string) => ({
+    ...draft({ name, quantity: 1, uncertain: false, candidates: [] }),
+    targets: ['new'],
+  })
+  const rows = ref(initial.map(entry))
+  scope = effectScope()
+  const scan = scope.run(() =>
+    useScan(
+      () => 'tokyoTrip_42',
+      () => reviewRows(rows.value, []),
+      new AbortController().signal,
+      () => {},
+    ),
+  )!
+  return { rows, entry, scan }
+}
+
+it('검토로 돌아갔다가 다시 적용해도 직접 고른 위치를 둔다', async () => {
+  const { rows, scan } = review('지갑')
+  scan.begin('a')
+  await vi.waitFor(() => expect(scan.phase.value).toBe('locations'))
+  scan.additions.value[0]!.input.location = 'CABIN'
+  scan.phase.value = 'review'
+  // 내 짐을 새로 고치면 검토가 다시 계산된다.
+  rows.value = [...rows.value]
+  scan.begin('a')
+  await vi.waitFor(() => expect(scan.phase.value).toBe('locations'))
+  expect(scan.additions.value[0]!.input.location).toBe('CABIN')
+  // 이름을 바꾸면 다른 짐이라 새 기본 위치로 시작한다.
+  scan.phase.value = 'review'
+  rows.value = [{ ...rows.value[0]!, name: '카메라' }]
+  scan.begin('a')
+  await vi.waitFor(() => expect(scan.phase.value).toBe('locations'))
+  expect(scan.additions.value[0]!.input.location).toBe('CHECKED')
+})
+
+it('위치를 묻는 동안 검토가 다시 계산되면 바뀐 대로 연다', async () => {
+  const { rows, entry, scan } = review('카메라', '우산')
+  scan.begin('a')
+  rows.value = [entry('지갑')]
+  await vi.waitFor(() => expect(scan.phase.value).toBe('locations'))
+  expect(scan.additions.value.map(({ name, input }) => [name, input.location])).toEqual([
+    ['지갑', 'ON_BODY'],
+  ])
 })

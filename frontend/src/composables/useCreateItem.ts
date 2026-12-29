@@ -10,17 +10,21 @@ import { useTripErrorHandler } from './useTripErrorHandler'
 
 type CreateItemRequest = components['schemas']['CreateItemRequest']
 
-/** 직접 고른 위치만 전송한다. 허용량이 늦게 도착해도 선택은 보존하고, 미선택 시 위험 품목·허용량 처리는 서버에 맡긴다. */
+/**
+ * 직접 고른 위치만 전송한다. 허용량이 늦게 도착해도 선택은 보존하고, 미선택 시 위험 품목·허용량 처리는 서버에 맡긴다.
+ * `suggested`에는 서버가 저장할 위치(미리보기의 `defaultLocation`)를 넣는다. 고르기 전에는 그 위치를 보인다(#801).
+ */
 export function useNewItemForm(category: ItemFormValue['category'], mine?: Ref<MyItems | null>) {
   const selected = ref<ItemFormValue['location']>(null)
+  const suggested = ref<ItemFormValue['location']>(null)
   const location = computed<ItemFormValue['location']>({
-    get: () => selected.value ?? defaultLocation(mine?.value?.baggage),
+    get: () => selected.value ?? suggested.value ?? defaultLocation(mine?.value?.baggage),
     set: (next) => {
       selected.value = next
     },
   })
   const form = ref({ ...emptyItemForm(), category, location })
-  return { form, selected }
+  return { form, selected, suggested }
 }
 
 /**

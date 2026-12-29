@@ -1,5 +1,6 @@
 import { computed, onScopeDispose, ref, toRef } from 'vue'
 import { api, ApiError, call } from '@/api/client'
+import { fetchDefaultLocations } from '@/api/defaultLocations'
 import type { components } from '@/api/schema'
 import { useRecommendations } from '@/composables/useRecommendations'
 import { useTripErrorHandler } from '@/composables/useTripErrorHandler'
@@ -7,10 +8,11 @@ import { defaultLocation } from '@/utils/itemForm'
 import { trackPacking } from '@/utils/betaEvents'
 import type { reviewRows } from './photo'
 
+type Location = components['schemas']['ItemLocation']
 type Request = components['schemas']['ScanConfirmRequest']
 type Result = components['schemas']['ScanConfirmResponse']['rows'][number]
 type Review = ReturnType<typeof reviewRows>
-type Target = { name: string; input: Request['rows'][number]; outcome?: Result }
+type Target = { key?: symbol; name: string; input: Request['rows'][number]; outcome?: Result }
 
 export const labels = {
   CHECKED: '체크 완료',
@@ -44,6 +46,7 @@ function targets(review: Review, location: ReturnType<typeof defaultLocation>) {
     if (status === '신규') {
       const name = row.name.trim()
       list.push({
+        key: row.key,
         name,
         input: {
           clientRowId: crypto.randomUUID(),
@@ -104,8 +107,43 @@ export function useScan(
     trackPacking({ name: 'photo_applied', tripId, checkedCount }, analysisId)
   }
   onScopeDispose(report)
-  function begin(id: string) {
-    if (!plan.value.length || plan.value.length > 100) return
+  /** 새 짐의 위치를 서버에 묻는 중인지. 그동안 검토를 잠근다(PhotoReview `locked`). */
+  const preparing = ref(false)
+  /** 이름마다 서버가 정한 위치. 위험 품목처럼 정하지 않으면 null이다. */
+  const suggested = new Map<string, Location | null>()
+  const creates = () => plan.value.filter((t) => t.input.action === 'CREATE')
+  /** 새 짐의 처음 위치를 채운다(#801). 묻는 동안 새로 고침으로 새 짐이 늘면 더 묻는다. 시트가 닫혔으면 false. */
+  async function locate() {
+    for (;;) {
+      const missing = creates().filter((t) => !suggested.has(t.name))
+      if (!missing.length) break
+      const locations = await fetchDefaultLocations(trip(), missing, signal)
+      if (signal.aborted) return false
+      missing.forEach((t, index) => suggested.set(t.name, locations[index] ?? null))
+    }
+    // 검토로 돌아갔다 왔으면 앞서 고른 위치를 둔다. 새로 고침으로 검토가 다시 계산돼도 줄의 key는 같다.
+    const before = new Map(batch.value.map((t) => [t.key, t]))
+    for (const t of creates()) {
+      const old = before.get(t.key)
+      t.input.location =
+        old?.name === t.name ? old.input.location : (suggested.get(t.name) ?? location)
+    }
+    return true
+  }
+  async function begin(id: string) {
+    if (preparing.value || !plan.value.length || plan.value.length > 100) return
+    if (creates().length) {
+      preparing.value = true
+      try {
+        if (!(await locate())) return
+      } catch (e) {
+        if (!signal.aborted) handleError(e)
+        return
+      } finally {
+        preparing.value = false
+      }
+      if (!plan.value.length || plan.value.length > 100) return
+    }
     report()
     analysisId = id
     tripId = trip()
@@ -145,5 +183,17 @@ export function useScan(
       handleError(e)
     }
   }
-  return { plan, batch, additions, failed, counts, cleared, phase, begin, submit, recommendations }
+  return {
+    plan,
+    batch,
+    additions,
+    failed,
+    counts,
+    cleared,
+    phase,
+    preparing,
+    begin,
+    submit,
+    recommendations,
+  }
 }

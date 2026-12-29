@@ -473,7 +473,11 @@ export function mockItemValidation(row: components['schemas']['ItemValidationRow
   const { clientRowId, name, quantity, conditions = {}, excludeItemId, catalogItemId } = row
   const battery = catalogItemId === 2301 || name.includes('보조배터리')
   const total = quantity + (excludeItemId === 201 ? 0 : 1)
-  const { carriage } = mockCarriagePreview(battery ? '보조배터리' : name, total, conditions)
+  const { carriage, defaultLocation } = mockCarriagePreview(
+    battery ? '보조배터리' : name,
+    total,
+    conditions,
+  )
   const wh = mockWh(conditions)
   return {
     clientRowId,
@@ -484,6 +488,7 @@ export function mockItemValidation(row: components['schemas']['ItemValidationRow
     conditionFields: battery ? ['BATTERY_WH'] : [],
     requiredFields: battery && wh === null ? ['BATTERY_WH'] : [],
     ruleVersion: battery ? 1 : null,
+    defaultLocation,
   } satisfies components['schemas']['ItemValidation']
 }
 
@@ -543,6 +548,7 @@ export function mockCarriagePreview(
       catalogMatched: true,
       estimatedWeightG: 200,
       restricted: true,
+      defaultLocation: null,
       carriage: {
         CABIN: limited,
         ON_BODY: limited,
@@ -576,12 +582,15 @@ export function mockCarriagePreview(
       catalogMatched: true,
       estimatedWeightG: 200,
       restricted: true,
+      defaultLocation: null,
       carriage: { CABIN: verdict, CHECKED: verdict, ON_BODY: verdict },
     } satisfies components['schemas']['CarriagePreviewResponse']
   }
   // 홈 예시에서 예상 무게인 공용 짐(멀티탭·구급상자)은 같은 예상 무게를 준다. 서버도 같은 품목이면 같은 값이다.
   const homeEstimated: Record<string, number> = { 멀티탭: 400, 구급상자: 600 }
+  const onBody = ['지갑', '여권', '신분증'].includes(name)
   const known =
+    onBody ||
     name in homeEstimated ||
     ['옷', '세면', '충전기', '운동화', '카메라'].some((word) => name.includes(word))
   const verdict: components['schemas']['CarriageVerdict'] = {
@@ -606,6 +615,7 @@ export function mockCarriagePreview(
     catalogMatched: known,
     estimatedWeightG: known ? (homeEstimated[name] ?? 500) : null,
     restricted: false,
+    defaultLocation: onBody ? 'ON_BODY' : 'CHECKED',
     carriage: { CABIN: verdict, CHECKED: verdict, ON_BODY: verdict },
   } satisfies components['schemas']['CarriagePreviewResponse']
 }

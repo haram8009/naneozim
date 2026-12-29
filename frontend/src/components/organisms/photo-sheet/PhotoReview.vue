@@ -20,6 +20,8 @@ const props = defineProps<{
   results: Entry[]
   items: Item[]
   disabled: boolean
+  /** 새 짐의 위치를 묻는 중. 고친 내용이 빠지지 않게 검토와 사진 선택을 잠근다. */
+  locked?: boolean
   total: number
   checks: number
   creates: number
@@ -85,6 +87,12 @@ const selected = computed(() => {
 const alternatives = computed(() => props.items.filter((i) => !candidates.value.includes(i)))
 let opener: HTMLElement | null
 onMounted(() => page.value?.focus())
+// 누른 버튼이 잠겨 포커스를 잃지 않게 화면으로 옮긴다.
+watch(
+  () => props.locked,
+  () => page.value?.focus(),
+  { flush: 'post' },
+)
 watch(
   editing,
   (value) => {
@@ -146,7 +154,7 @@ function save(choice?: string) {
     @keydown.esc="emit('close')"
   >
     <PageHeader title="사진 속 짐 확인" close @back="emit('close')" />
-    <details ref="menu" class="absolute top-1.5 right-2 z-10">
+    <details ref="menu" :inert="locked" class="absolute top-1.5 right-2 z-10">
       <summary
         aria-label="사진 다시 선택"
         class="ml-auto flex size-11 cursor-pointer items-center justify-center"
@@ -158,7 +166,7 @@ function save(choice?: string) {
         <button class="min-h-11" @click="choose('gallery')">갤러리에서 선택</button>
       </div>
     </details>
-    <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-4">
+    <div :inert="locked" class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-4">
       <slot />
       <h2 class="mb-7 text-20 font-bold" role="status">총 {{ results.length }}종을 찾았어요</h2>
       <section v-for="group in groups" :key="group.status" class="mb-4">
@@ -208,12 +216,13 @@ function save(choice?: string) {
     </div>
     <footer class="flex shrink-0 flex-col gap-7 px-5 pt-4 pb-safe-9 text-center">
       <p class="text-14 text-muted" role="status">
-        <template v-if="total > 100">한 번에 100건까지 적용할 수 있어요.</template>
+        <template v-if="locked">보관 위치를 확인하고 있어요.</template>
+        <template v-else-if="total > 100">한 번에 100건까지 적용할 수 있어요.</template>
         <template v-else-if="excluded">확인하지 않은 {{ excluded }}종은 제외돼요</template>
         <template v-else>{{ checks }}종 체크 · {{ creates }}종 새로 등록</template>
       </p>
       <Button
-        :disabled="disabled || !total || total > 100 || checks + creates === 0"
+        :disabled="disabled || locked || !total || total > 100 || checks + creates === 0"
         @click="emit('apply')"
         >{{ checks + creates }}종{{ excluded ? '만' : '' }} 반영하기</Button
       >

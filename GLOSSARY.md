@@ -189,7 +189,7 @@ _Avoid_: 구매 예정, 살 것
 
 **위치**:
 **짐**이 실리는 곳. 기내, 위탁, 몸에 지님 중 하나다.
-_English_: `location` (`CABIN` / `CHECKED` / `ON_BODY`), 품목에 정해 둔 처음 위치는 `catalog_item.default_location`
+_English_: `location` (`CABIN` / `CHECKED` / `ON_BODY`), 품목에 정해 둔 처음 위치는 `catalog_item.default_location`, 응답의 `defaultLocation`은 여기에 위탁 허용량과 위험 품목(null)까지 반영한 처음 위치
 _Avoid_: 수납 위치, 가방 종류
 
 **예상 무게**:

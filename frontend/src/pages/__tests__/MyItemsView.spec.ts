@@ -1235,6 +1235,7 @@ it('검토에서는 상태별로 묶고 편집을 취소하면 원래 항목을 
     }),
   )
   await button(w, '2종만 반영하기').trigger('click')
+  await vi.waitFor(() => expect(w.text()).toContain('신규 짐 보관 위치'))
   await button(w, '2건 적용').trigger('click')
   await vi.waitFor(() =>
     expect(sent?.rows[1]).toMatchObject({ name: '선크림', allowDuplicate: false }),
@@ -1686,6 +1687,37 @@ it('사진에서 미확인 행을 빼고 체크만 적용하면 위치를 묻지
   expect(w.text()).not.toContain('적용 결과')
 })
 
+it('새 짐의 위치를 묻는 동안 검토를 잠그고, 받지 못하면 다시 풀어 준다', async () => {
+  let fail = () => {}
+  const wait = new Promise<void>((resolve) => (fail = resolve))
+  server.use(
+    http.post('*/api/trips/:tripId/item-validations', async () => {
+      await wait
+      return HttpResponse.error()
+    }),
+  )
+  const { wrapper: w } = await analyzePhoto()
+  await vi.waitFor(() => expect(w.text()).toContain('사진 속 짐 확인'))
+  await button(w, '정보 입력').trigger('click')
+  await w.get('[aria-label="하나 늘리기"]').trigger('click')
+  await w.get('[aria-label="새로운 짐으로 등록"]').setValue(true)
+  await button(w, '수정 완료').trigger('click')
+  // jsdom은 풀린 inert를 "false"로 남긴다.
+  const LOCKED = '[inert]:not([inert="false"])'
+  const add = () => button(w, '빠진 물품 추가').element
+  const retake = () => button(w, '갤러리에서 선택').element
+  expect(add().closest(LOCKED)).toBeNull()
+  await button(w, '2종 반영하기').trigger('click')
+  expect(w.text()).toContain('보관 위치를 확인하고 있어요.')
+  expect(add().closest(LOCKED)).not.toBeNull()
+  expect(retake().closest(LOCKED)).not.toBeNull()
+  expect(document.activeElement).toBe(w.get('[aria-label="사진 속 짐 확인"]').element)
+  fail()
+  await vi.waitFor(() => expect(add().closest(LOCKED)).toBeNull())
+  expect(w.text()).not.toContain('보관 위치를 확인하고 있어요.')
+  expect(button(w, '2종 반영하기').attributes('disabled')).toBeUndefined()
+})
+
 it('응답이 없으면 같은 요청을 보내고 부분 성공 뒤에는 실패 행만 새로 보낸다', async () => {
   type Request = components['schemas']['ScanConfirmRequest']
   const sent: Request[] = []
@@ -1713,6 +1745,7 @@ it('응답이 없으면 같은 요청을 보내고 부분 성공 뒤에는 실�
   await w.get('[aria-label="새로운 짐으로 등록"]').setValue(true)
   await button(w, '수정 완료').trigger('click')
   await button(w, '2종 반영하기').trigger('click')
+  await vi.waitFor(() => expect(w.text()).toContain('신규 짐 보관 위치'))
   expect(w.get<HTMLSelectElement>('[aria-label="전체 보관 위치"]').element.value).toBe('CHECKED')
   expect(w.get<HTMLSelectElement>('[aria-label="양말 보관 위치"]').element.value).toBe('CHECKED')
   await w.get('[aria-label="전체 보관 위치"]').setValue('CABIN')
@@ -1791,6 +1824,7 @@ it('사진 재시도에서 새로 등록된 짐과 이전 추천을 함께 보�
   await w.get('[aria-label="새로운 짐으로 등록"]').setValue(true)
   await button(w, '수정 완료').trigger('click')
   await button(w, '2종 반영하기').trigger('click')
+  await vi.waitFor(() => expect(w.text()).toContain('신규 짐 보관 위치'))
   await button(w, '2건 적용').trigger('click')
   await vi.waitFor(() => expect(w.text()).toContain('자주 챙기는 짐 1개 확인하기'))
   await button(w, '실패한 짐만 다시 시도').trigger('click')
