@@ -209,6 +209,7 @@ const {
   close: closeFix,
 } = useCarriageFix({ form, judged, myItems, ask, save: create, opener: saveButton })
 const { waiting, press } = useSaveAfterAnalysis({
+  name: () => `${tripId.value}\n${form.value.name.trim()}`,
   phase,
   previewing,
   // 위험 품목의 빈 위치, 주의 품목, 분석 실패, 저절로 뜬 안내는 보고 나서 다시 누르게 한다.
@@ -249,6 +250,7 @@ function keepLocation() {
             :trip-id="tripId"
             :name="form.name"
             :phase="phase"
+            :waiting="waiting"
             :result="analysis"
             :name-check="nameCheck"
             :chosen="chosen"

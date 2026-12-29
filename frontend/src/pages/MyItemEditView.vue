@@ -298,6 +298,7 @@ const {
 /** 바꾼 것이 없으면 반입 문제를 묻지 않고 돌아간다. */
 const trySave = () => (Object.keys(changes.value).length === 0 ? save() : submit())
 const { waiting, press } = useSaveAfterAnalysis({
+  name: () => `${tripId.value}\n${form.value.name.trim()}`,
   phase,
   previewing,
   // 주의 품목, 분석 실패, 저절로 뜬 안내는 보고 나서 다시 누르게 한다.
@@ -365,6 +366,7 @@ const deleteBody = computed(() =>
             :trip-id="tripId"
             :name="form.name"
             :phase="phase"
+            :waiting="waiting"
             :result="analysis"
             :name-check="nameCheck"
             :chosen="chosen"

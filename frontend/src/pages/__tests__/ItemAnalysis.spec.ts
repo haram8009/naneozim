@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi, onTestFinished } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia } from 'pinia'
 import { createMemoryHistory } from 'vue-router'
@@ -16,6 +16,7 @@ import {
 import { server } from '@/mocks/server'
 import { createAppRouter } from '@/router'
 import { goToLogin } from '@/router/goToLogin'
+import { PREVIEW_WAIT_MS } from '@/composables/useSaveAfterAnalysis'
 import { setStepper } from '@/__tests__/stepper'
 
 type Schemas = components['schemas']
@@ -301,6 +302,97 @@ describe('이름을 적고 바로 저장 (#806)', () => {
     answers[0]!()
     await pause()
     expect(bodies).toEqual([])
+  })
+
+  it.each([
+    [
+      '전송을 거절한',
+      false,
+      '보조배터리',
+      (w: VueWrapper) => w.text().includes('어디에 넣을지 골라 주세요'),
+    ],
+    ['전송을 고르지 않은', null, '드론', (w: VueWrapper) => dialog(w).exists()],
+  ])('%s 계정은 두 번째 이름도 볼 것이 있으면 멈춘다', async (_, enabled, name, stoppedBy) => {
+    preferences(enabled)
+    const bodies = capturePost()
+    const w = await open()
+    await enterName(w, '카메라')
+    await vi.waitFor(() => expect(weight(w).element.value).toBe('500'))
+    await typeAndPress(w, name)
+    await vi.waitFor(() => expect(stoppedBy(w)).toBe(true))
+    await pause()
+    expect(bodies).toEqual([])
+  })
+
+  it('미리보기를 먼저 받았어도 두 번째 이름의 전송 안내가 뜨면 멈춘다', async () => {
+    preferences(null)
+    const bodies = capturePost()
+    const previewed: (string | null)[] = []
+    onTestFinished(() => server.events.removeAllListeners())
+    server.events.on('response:mocked', ({ request }) => {
+      const url = new URL(request.url)
+      if (url.pathname.endsWith('/carriage-preview')) previewed.push(url.searchParams.get('name'))
+    })
+    const w = await open()
+    await enterName(w, '카메라')
+    await vi.waitFor(() => expect(weight(w).element.value).toBe('500'))
+    nameField(w).element.focus()
+    await nameField(w).setValue('드론')
+    await vi.waitFor(() => expect(previewed).toContain('드론'))
+    await pause()
+    await typeAndPress(w, '드론')
+    await pause()
+    expect(dialog(w).exists()).toBe(true)
+    expect(bodies).toEqual([])
+  })
+
+  it('미리보기만 기다릴 때도 확인 중이라고 알리고, 실패하면 이어서 저장한다', async () => {
+    preferences(false)
+    const bodies = capturePost()
+    const w = await open()
+    await enterName(w, '카메라')
+    await vi.waitFor(() => expect(weight(w).element.value).toBe('500'))
+    server.use(http.get('*/api/trips/:tripId/me/carriage-preview', () => HttpResponse.error()))
+    await typeAndPress(w, '우산', '추가')
+    expect(w.text()).toContain('반입 조건 확인 중…')
+    expect(bodies).toEqual([])
+    await vi.waitFor(() => expect(bodies).toHaveLength(1))
+  })
+
+  it('미리보기가 오래 걸리면 더 기다리지 않고 저장한다', async () => {
+    preferences(false)
+    const bodies = capturePost()
+    const w = await open()
+    await enterName(w, '카메라')
+    await vi.waitFor(() => expect(weight(w).element.value).toBe('500'))
+    server.use(
+      http.get('*/api/trips/:tripId/me/carriage-preview', () => new Promise<never>(() => {})),
+    )
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      await typeAndPress(w, '우산')
+      await vi.advanceTimersByTimeAsync(PREVIEW_WAIT_MS - 100)
+      expect(bodies).toEqual([])
+      await vi.advanceTimersByTimeAsync(200)
+    } finally {
+      vi.useRealTimers()
+    }
+    await vi.waitFor(() => expect(bodies).toHaveLength(1))
+  })
+
+  it('기다리는 동안 다른 칸에 쓰고 있으면 쓰다 만 값으로 저장하지 않는다', async () => {
+    const { answers } = hold()
+    const bodies = capturePost()
+    const w = await open()
+    await typeAndPress(w, '카메라')
+    await vi.waitFor(() => expect(answers).toHaveLength(1))
+    weight(w).element.focus()
+    await weight(w).setValue('1')
+    answers[0]!({ ...NOTHING, status: 'NONE' })
+    await vi.waitFor(() => expect(disabled(w, '추가')).toBeUndefined())
+    await pause()
+    expect(bodies).toEqual([])
+    expect(document.activeElement).toBe(weight(w).element)
   })
 
   it('짐 수정도 이름을 고치고 저장을 한 번 누르면 분석을 기다렸다가 저장한다', async () => {

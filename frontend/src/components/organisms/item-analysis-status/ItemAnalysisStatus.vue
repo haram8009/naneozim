@@ -28,6 +28,8 @@ const props = withDefaults(
     tripId: string
     name: string
     phase: AnalysisPhase
+    /** 저장을 누르고 기다리는 중인지. 분석이 끝나고 미리보기만 남아도 확인 중이라고 알린다(#806) */
+    waiting?: boolean
     result: ItemAnalysis | null
     /** 이름 확인 표시(useItemFormCarriage). 사전에 있거나 항공편이 없으면 null */
     nameCheck: 'unmatched' | 'chosen' | null
@@ -237,7 +239,7 @@ const failed = computed(
     (props.phase === 'FAILED' || props.phase === 'LIMITED') && (!!props.chosen || !props.matched),
 )
 const line = computed(() => {
-  if (props.phase === 'ANALYZING')
+  if (props.phase === 'ANALYZING' || props.waiting)
     return { text: '반입 조건 확인 중…', class: 'text-12 text-brand' }
   if (failed.value) return { text: '분석하지 못했어요', class: 'text-12 text-danger' }
   if (props.matched && !props.chosen && props.verified && props.phase !== 'IDLE')
@@ -283,7 +285,7 @@ function keep() {
         분석 취소
       </button>
       <button
-        v-else-if="failed"
+        v-else-if="failed && !waiting"
         type="button"
         class="-my-3 flex items-center gap-1 py-3 text-14 font-bold text-brand"
         @click="run"
@@ -292,7 +294,7 @@ function keep() {
         다시 시도
       </button>
       <button
-        v-else-if="declined"
+        v-else-if="declined && !waiting"
         ref="settings"
         type="button"
         aria-label="자동 분석 설정"
