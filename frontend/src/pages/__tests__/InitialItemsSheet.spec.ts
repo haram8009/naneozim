@@ -10,7 +10,6 @@ import {
   mockTripHome,
   mockInitialItems,
   mockItemValidation,
-  mockMyItems,
   mockSavedCandidate as candidate,
 } from '@/mocks/handlers'
 import { server } from '@/mocks/server'
