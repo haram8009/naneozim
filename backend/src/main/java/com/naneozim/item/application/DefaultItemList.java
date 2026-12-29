@@ -46,7 +46,7 @@ public class DefaultItemList {
                    t.base_quantity + t.per_night_quantity * (tr.end_date - tr.start_date),
                    c.default_weight_g, true, 'CATALOG',
             """
-                + PackingDefaults.locationSql("c.id", "null")
+                + PackingDefaults.sharedLocationSql("c.id", "null")
                 + ", false, false, 0, now(), now()\n"
                 + TEMPLATE
                 + " order by t.sort_order")
@@ -90,7 +90,7 @@ public class DefaultItemList {
                                   created_at, updated_at)
                 select :tripId, 'SHARED', c.name, c.id, :quantity, c.default_weight_g, true, 'CATALOG',
                 """
-                    + PackingDefaults.locationSql("c.id", "null")
+                    + PackingDefaults.sharedLocationSql("c.id", "null")
                     + """
                     , false, false, 0, now(), now()
                 from catalog_item c where c.id = :catalogItemId
@@ -132,7 +132,7 @@ public class DefaultItemList {
                    t.base_quantity + t.per_night_quantity * (tr.end_date - tr.start_date),
                    c.default_weight_g, true, 'CATALOG',
             """
-                + PackingDefaults.locationSql("c.id", ":memberId")
+                + PackingDefaults.ownLocationSql("c.id", ":memberId")
                 + ", false, false, 0, now(), now()\n"
                 + TEMPLATE
                 + " order by t.sort_order")
@@ -159,7 +159,7 @@ public class DefaultItemList {
                                 created_at, updated_at, registration_source)
               select :tripId, 'PERSONAL', c.name, c.id, :memberId, :quantity, c.default_weight_g, true, 'CATALOG',
               """
-                  + PackingDefaults.locationSql("c.id", ":memberId")
+                  + PackingDefaults.ownLocationSql("c.id", ":memberId")
                   + """
                   , false, false, 0, now(), now(), :source
               from catalog_item c where c.id = :catalogItemId
@@ -191,7 +191,7 @@ public class DefaultItemList {
             select i.id, :memberId, i.trip_id, 1, c.default_weight_g, c.id is not null,
                    case when c.id is not null then 'CATALOG' end,
             """
-                + PackingDefaults.locationSql("c.id", ":memberId")
+                + PackingDefaults.ownLocationSql("c.id", ":memberId")
                 + """
                    , false, now()
             from item i

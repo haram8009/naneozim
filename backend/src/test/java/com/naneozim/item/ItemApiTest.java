@@ -89,10 +89,10 @@ class ItemApiTest {
   @Test
   @DisplayName("NT15 민지가 필수 짐을 추가하면 모든 멤버에게 체크 안 한 값이 생기고 응답은 민지의 값이다")
   void 필수_짐_추가() throws Exception {
-    create(kakaoMinji, "{\"category\":\"REQUIRED\",\"name\":\"여권\",\"location\":\"ON_BODY\"}")
+    create(kakaoMinji, "{\"category\":\"REQUIRED\",\"name\":\"여권\",\"location\":\"CABIN\"}")
         .andExpect(status().isCreated())
         .andExpect(jsonPath("$.category").value("REQUIRED"))
-        .andExpect(jsonPath("$.location").value("ON_BODY"))
+        .andExpect(jsonPath("$.location").value("CABIN"))
         .andExpect(jsonPath("$.weightG").value(50))
         .andExpect(jsonPath("$.checked").value(false));
 
@@ -105,7 +105,7 @@ class ItemApiTest {
                 """,
                 String.class,
                 trip))
-        .containsExactly(haram + " 1 50 t CHECKED f", minji + " 1 50 t ON_BODY f");
+        .containsExactly(haram + " 1 50 t ON_BODY f", minji + " 1 50 t CABIN f");
   }
 
   @Test

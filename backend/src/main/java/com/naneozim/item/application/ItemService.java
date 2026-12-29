@@ -123,9 +123,9 @@ public class ItemService {
             weight.origin(),
             in.location() != null
                 ? in.location()
-                : defaults.location(
-                    in.category() == ItemCategory.SHARED ? in.assigneeMemberId() : (Long) me,
-                    catalogId),
+                : in.category() == ItemCategory.SHARED
+                    ? defaults.sharedLocation(in.assigneeMemberId(), catalogId)
+                    : defaults.ownLocation(me, catalogId),
             in.conditions() == null ? null : in.conditions().orNull());
     Long carrier = in.category() == ItemCategory.SHARED ? in.assigneeMemberId() : (Long) me;
     carriage.requireNotProhibited(

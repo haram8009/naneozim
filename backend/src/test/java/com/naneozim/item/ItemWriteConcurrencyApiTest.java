@@ -42,7 +42,7 @@ class ItemWriteConcurrencyApiTest {
       """;
   private static final String REQUIRED =
       """
-      {"category":"REQUIRED","name":"여권","quantity":2,"weightG":80,"location":"ON_BODY"}
+      {"category":"REQUIRED","name":"여권","quantity":2,"weightG":80,"location":"CABIN"}
       """;
 
   @Autowired MockMvc mvc;
@@ -326,7 +326,7 @@ class ItemWriteConcurrencyApiTest {
 
   private void assertPassportValues() {
     assertThat(values(itemId("여권")))
-        .containsExactlyInAnyOrder(haram + " 1 50 t CHECKED f", minji + " 2 80 f ON_BODY f");
+        .containsExactlyInAnyOrder(haram + " 1 50 t ON_BODY f", minji + " 2 80 f CABIN f");
   }
 
   private void assertPersonalOwner(long owner) {

@@ -74,6 +74,53 @@ class DefaultItemListTest {
   }
 
   @Test
+  void 여권과_지갑은_몸에_지니고_충전기는_위탁이다() {
+    long trip = fixtures.trip();
+    long host = member(trip, "하람");
+
+    defaults.createForTrip(trip, host);
+    long joined = member(trip, "민지");
+    tx.executeWithoutResult(s -> defaults.createRequiredStates(trip, joined));
+
+    Map<String, String> expected = Map.of("여권", "ON_BODY", "지갑", "ON_BODY", "휴대폰 충전기", "CHECKED");
+    assertThat(requiredLocations(host)).isEqualTo(expected);
+    assertThat(requiredLocations(joined)).isEqualTo(expected);
+  }
+
+  @Test
+  void 국내_신분증은_위탁_허용량이_0kg이어도_몸에_지니고_충전기만_기내로_바뀐다() {
+    long trip = trip("DOMESTIC", LocalDate.of(2026, 12, 20), LocalDate.of(2026, 12, 21));
+    defaults.createForTrip(trip, member(trip, "하람"));
+    long joined = member(trip, "민지");
+    jdbc.update(
+        """
+        insert into member_baggage (member_id, no_flight, cabin_allowance_g, checked_allowance_g,
+                                    updated_at)
+        values (?, false, 7000, 0, now())
+        """,
+        joined);
+
+    tx.executeWithoutResult(s -> defaults.createRequiredStates(trip, joined));
+
+    assertThat(requiredLocations(joined))
+        .isEqualTo(Map.of("신분증", "ON_BODY", "지갑", "ON_BODY", "휴대폰 충전기", "CABIN"));
+  }
+
+  private Map<String, String> requiredLocations(long member) {
+    return jdbc
+        .queryForList(
+            """
+            select i.name, s.location from required_item_state s
+            join item i on i.id = s.item_id where s.member_id = ?
+            """,
+            member)
+        .stream()
+        .collect(
+            java.util.stream.Collectors.toMap(
+                row -> (String) row.get("name"), row -> (String) row.get("location")));
+  }
+
+  @Test
   void 참여한_멤버는_필수_짐_값과_개인_기본_목록을_받고_공용_짐은_늘지_않는다() {
     long trip = fixtures.trip();
     long host = member(trip, "하람");
