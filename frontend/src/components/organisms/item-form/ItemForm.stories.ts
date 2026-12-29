@@ -82,6 +82,7 @@ export const NoLocation: Story = {
   args: {
     modelValue: { ...personal, weightText: '', location: null },
     categories: ['PERSONAL', 'REQUIRED'],
+    locationNeeded: true,
   },
 }
 

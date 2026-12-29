@@ -158,6 +158,22 @@ describe('이번 여행에 추가', () => {
     expect(asked).toHaveLength(2)
   })
 
+  it('NT27 위치 없이 저장한 위험 품목은 미정으로 시작해 미정으로 보낸다', async () => {
+    const sent: unknown[] = []
+    server.use(
+      http.post(batch, async ({ request }) => {
+        sent.push(await request.json())
+        return HttpResponse.error()
+      }),
+    )
+    const w = await selectFavorites(['보조배터리', '보조배터리'], { 2: 'CABIN' })
+    const selects = w.findAll<HTMLSelectElement>('select')
+    expect(selects.map(({ element }) => element.selectedOptions[0]?.text)).toEqual(['미정', '기내'])
+    await button(w, '2개 추가하기').trigger('click')
+    await vi.waitFor(() => expect(sent).toHaveLength(1))
+    expect(sent[0]).toMatchObject({ rows: [{ location: null }, { location: 'CABIN' }] })
+  })
+
   it('기본 위치를 받지 못하면 다시 불러올 수 있다', async () => {
     server.use(
       http.post('*/api/trips/:tripId/item-validations', () => HttpResponse.error(), { once: true }),

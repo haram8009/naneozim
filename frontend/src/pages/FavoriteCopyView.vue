@@ -12,7 +12,6 @@ import { useToastStore } from '@/stores/useToastStore'
 import { usePolling } from '@/composables/usePolling'
 import { useTripErrorHandler } from '@/composables/useTripErrorHandler'
 import { newIdempotencyKey } from '@/utils/expense'
-import { defaultLocation } from '@/utils/itemForm'
 import { LOCATION_LABELS } from '@/utils/format'
 
 type S = components['schemas']
@@ -90,7 +89,7 @@ async function load() {
       call(api.GET('/trips/{tripId}/me/items', { params: { path: { tripId: tripId.value } } })),
     ])
     if (current !== generation) return
-    // 저장한 위치가 없으면 서버가 정한 위치로 시작한다. 이미 보이는 줄은 화면의 위치를 두므로 다시 묻지 않는다.
+    // 저장한 위치가 없으면 서버가 정한 위치로 시작한다. 위험 품목이면 미정이다(S10, #803). 이미 보이는 줄은 화면의 위치를 두므로 다시 묻지 않는다.
     const missing = saved.items.filter((f) => {
       const old = rows.value?.find((row) => row.id === f.id)
       return f.location === null && (!old || identity(old) !== identity(f))
@@ -105,7 +104,7 @@ async function load() {
     rows.value = saved.items.map((f) => {
       const registered = registeredKeys.has(identity(f))
       const old = rows.value?.find((row) => row.id === f.id)
-      const location = f.location ?? suggested.get(f.id) ?? defaultLocation(mine.baggage)
+      const location = f.location ?? suggested.get(f.id) ?? null
       if (!old) return { ...f, location, registered, selected: !registered }
       if (registered && !old.registered) old.selected = false
       if (old.version !== f.version)

@@ -48,10 +48,13 @@ async function open(page: 'new' | '201', total = page === 'new' ? 1 : 0) {
       .find((l) => l.text().replace(' (넣을 수 없음)', '') === text)!
   /** 폼을 채우고 그 수량의 판정이 올 때까지 기다린다. */
   async function fill(location: string, quantity = 1) {
-    if (page === 'new')
+    if (page === 'new') {
       await main()
         .get(`#${label('무엇을 챙기나요?').attributes('for')}`)
         .setValue('보조배터리')
+      // 위험 품목이면 위치를 비우므로 그 뒤에 고른다(#803).
+      await vi.waitFor(() => expect(w.text()).toContain('어디에 넣을지 골라 주세요'))
+    }
     await label(location).get('input').setValue(true)
     if (quantity > 1) await setStepper(w, quantity)
     await vi.waitFor(() => expect(quantities[quantities.length - 1]).toBe(quantity))

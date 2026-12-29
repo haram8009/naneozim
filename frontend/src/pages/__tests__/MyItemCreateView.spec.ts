@@ -70,6 +70,14 @@ function visibility(w: VueWrapper) {
   return w.find('[role="switch"]')
 }
 
+const NEEDS_LOCATION = '어디에 넣을지 골라 주세요'
+
+/** 위험 품목이라 비운 위치를 위탁으로 고른다(#803). */
+async function pickChecked(w: VueWrapper) {
+  await vi.waitFor(() => expect(w.text()).toContain(NEEDS_LOCATION))
+  await radio(w, '위탁').setValue(true)
+}
+
 /** POST 본문을 받아 둔다. */
 function capturePost() {
   const bodies: CreateItemRequest[] = []
@@ -189,6 +197,63 @@ describe('내 짐 추가', () => {
     await button(wrapper, '추가').trigger('click')
     await vi.waitFor(() => expect(bodies[0]?.location).toBe('CABIN'))
     server.events.removeAllListeners()
+  })
+
+  const picked = (w: VueWrapper) =>
+    ['기내', '위탁', '몸에 지님'].filter((label) => radio(w, label).element.checked)
+
+  it('NT27 위험 품목을 적으면 위치를 비우고 고르라고 알리며, 그대로 추가하면 미정으로 저장한다', async () => {
+    const bodies = capturePost()
+    const { wrapper } = await open()
+    await field(wrapper, '무엇을 챙기나요?').setValue('보조배터리 10000mAh')
+    await vi.waitFor(() => expect(wrapper.text()).toContain(NEEDS_LOCATION))
+    expect(picked(wrapper)).toEqual([])
+    await button(wrapper, '추가').trigger('click')
+    await vi.waitFor(() => expect(button(wrapper, '취소')).toBeDefined())
+    await button(wrapper, '취소').trigger('click')
+    await button(wrapper, '추가').trigger('click')
+    await vi.waitFor(() => expect(bodies).toHaveLength(1))
+    expect(bodies[0]).not.toHaveProperty('location')
+  })
+
+  it('NT27 위험 품목의 위치를 고르면 안내를 지우고, 이름을 바꿔도 고른 위치를 둔다', async () => {
+    const { wrapper } = await open()
+    await field(wrapper, '무엇을 챙기나요?').setValue('보조배터리')
+    await vi.waitFor(() => expect(wrapper.text()).toContain(NEEDS_LOCATION))
+    await radio(wrapper, '기내').setValue(true)
+    expect(wrapper.text()).not.toContain(NEEDS_LOCATION)
+    await field(wrapper, '무엇을 챙기나요?').setValue('카메라')
+    await flushPromises()
+    expect(picked(wrapper)).toEqual(['기내'])
+  })
+
+  it('NT27 위험 품목이 아닌 이름으로 바꾸면 위탁으로 돌아온다', async () => {
+    const { wrapper } = await open()
+    await field(wrapper, '무엇을 챙기나요?').setValue('보조배터리')
+    await vi.waitFor(() => expect(picked(wrapper)).toEqual([]))
+    await field(wrapper, '무엇을 챙기나요?').setValue('카메라')
+    await vi.waitFor(() => expect(picked(wrapper)).toEqual(['위탁']))
+    expect(wrapper.text()).not.toContain(NEEDS_LOCATION)
+  })
+
+  it('항공편 없음이면 위험 품목의 위치를 비우되 고르라고 하지 않는다', async () => {
+    server.use(
+      http.get('*/api/trips/:tripId/me/carriage-preview', () =>
+        HttpResponse.json({ ...mockCarriagePreview('보조배터리', 1, {}), carriage: null }),
+      ),
+    )
+    const { wrapper } = await open()
+    await field(wrapper, '무엇을 챙기나요?').setValue('보조배터리')
+    await vi.waitFor(() => expect(picked(wrapper)).toEqual([]))
+    expect(wrapper.text()).not.toContain(NEEDS_LOCATION)
+  })
+
+  it('어디에도 넣을 수 없는 품목은 고르라고 하지 않고 금지 안내를 바로 보인다', async () => {
+    const { wrapper } = await open()
+    await field(wrapper, '무엇을 챙기나요?').setValue('폭죽')
+    await vi.waitFor(() => expect(notice(wrapper).text()).toContain('폭발물이라 실을 수 없어요'))
+    expect(picked(wrapper)).toEqual([])
+    expect(wrapper.text()).not.toContain(NEEDS_LOCATION)
   })
 
   it('NT68 허용량이 늦게 도착해도 기내에서 위탁으로 바꾼 선택을 보낸다', async () => {
@@ -392,6 +457,7 @@ describe('내 짐 추가 · 예상 무게와 반입 안내', () => {
     expect(queries).toEqual([{ name: '보조배터리 10000mAh', quantity: '1' }])
     expect(wrapper.text()).toContain('예상')
     expect(wrapper.text()).toContain('합계 200 g')
+    await pickChecked(wrapper)
     await button(wrapper, '추가').trigger('click')
     await button(wrapper, '나중에 수정').trigger('click')
     await flushPromises()
@@ -411,6 +477,7 @@ describe('내 짐 추가 · 예상 무게와 반입 안내', () => {
     await flushPromises()
     expect(field(wrapper, '무게 (1개) g').element.value).toBe('300')
     expect(wrapper.text()).not.toContain('예상')
+    await pickChecked(wrapper)
     await button(wrapper, '추가').trigger('click')
     await button(wrapper, '나중에 수정').trigger('click')
     await flushPromises()
@@ -424,10 +491,11 @@ describe('내 짐 추가 · 예상 무게와 반입 안내', () => {
     expect(wrapper.text()).toContain('합계 600 g')
   })
 
-  it('NT26 기본 위탁 위치가 금지되면 바로 안내와 기준일·관련 규정 보기를 보인다', async () => {
+  it('NT26 금지된 위탁을 고르면 안내와 기준일·관련 규정 보기를 보인다', async () => {
     const { wrapper } = await open()
     await field(wrapper, '무엇을 챙기나요?').setValue('보조배터리')
     await vi.waitFor(() => expect(field(wrapper, '무게 (1개) g').element.value).toBe('200'))
+    await pickChecked(wrapper)
     const box = notice(wrapper)
     expect(box.text()).toContain('위탁 수하물에 넣을 수 없어요')
     expect(box.text().replace(/\s+/g, ' ')).toContain(
@@ -454,7 +522,7 @@ describe('내 짐 추가 · 예상 무게와 반입 안내', () => {
   it('이름을 지우면 채웠던 예상 무게와 안내도 지운다', async () => {
     const { wrapper } = await open()
     await field(wrapper, '무엇을 챙기나요?').setValue('보조배터리')
-    await radio(wrapper, '위탁').setValue(true)
+    await pickChecked(wrapper)
     await vi.waitFor(() => expect(field(wrapper, '무게 (1개) g').element.value).toBe('200'))
     await field(wrapper, '무엇을 챙기나요?').setValue('')
     expect(field(wrapper, '무게 (1개) g').element.value).toBe('')
@@ -465,7 +533,7 @@ describe('내 짐 추가 · 예상 무게와 반입 안내', () => {
   it('이름을 바꾸면 새 판정이 오기 전에 앞 이름의 안내를 지운다', async () => {
     const { wrapper } = await open()
     await field(wrapper, '무엇을 챙기나요?').setValue('보조배터리')
-    await radio(wrapper, '위탁').setValue(true)
+    await pickChecked(wrapper)
     await vi.waitFor(() => expect(notice(wrapper).text()).not.toBe(''))
     await field(wrapper, '무엇을 챙기나요?').setValue('카메라')
     expect(notice(wrapper).text()).toBe('')
@@ -474,7 +542,7 @@ describe('내 짐 추가 · 예상 무게와 반입 안내', () => {
   it('미리보기가 이름을 거부하면 앞 이름의 안내를 지우고 토스트는 띄우지 않는다', async () => {
     const { wrapper } = await open()
     await field(wrapper, '무엇을 챙기나요?').setValue('보조배터리')
-    await radio(wrapper, '위탁').setValue(true)
+    await pickChecked(wrapper)
     await vi.waitFor(() => expect(notice(wrapper).text()).not.toBe(''))
     previewFails(400, 'INVALID_INPUT', '짐 이름을 확인해 주세요.')
     await field(wrapper, '무엇을 챙기나요?').setValue('보조배터리<')
@@ -485,7 +553,7 @@ describe('내 짐 추가 · 예상 무게와 반입 안내', () => {
   it('미리보기가 서버 오류로 실패하면 안내를 지우고 입력을 멈출 때마다 토스트를 띄우지는 않는다', async () => {
     const { wrapper } = await open()
     await field(wrapper, '무엇을 챙기나요?').setValue('보조배터리')
-    await radio(wrapper, '위탁').setValue(true)
+    await pickChecked(wrapper)
     await vi.waitFor(() => expect(notice(wrapper).text()).not.toBe(''))
     previewFails(500, 'INTERNAL_ERROR', '잠시 뒤 다시 시도해 주세요.')
     await field(wrapper, '무엇을 챙기나요?').setValue('보조배터리 2')
@@ -566,6 +634,7 @@ describe('내 짐 추가 · 이름 확인', () => {
     expect(sent).toEqual([{ clientRowId: 'item', name: '배터리', quantity: 1 }])
     expect(dialog(wrapper).get('h2').text()).toBe('어떤 배터리인가요?')
     await press(wrapper, '이 품목으로 확인')
+    await pickChecked(wrapper)
     await vi.waitFor(() => expect(wrapper.text()).toContain('위탁에는 넣을 수 없어요'))
     expect(wrapper.text()).toContain('보조배터리로 확인했어요')
     expect(queries[queries.length - 1]).toMatchObject({ name: '보조배터리' })
@@ -601,6 +670,7 @@ describe('내 짐 추가 · 이름 확인', () => {
     // 먼저 고른 품목과 같은 이름이라 미리보기를 다시 받지 않아도 예상 무게를 채우고, 포커스는 이름 칸으로 돌아간다.
     await vi.waitFor(() => expect(field(wrapper, '무게 (1개) g').element.value).toBe('200'))
     expect(document.activeElement).toBe(field(wrapper, '무엇을 챙기나요?').element)
+    await pickChecked(wrapper)
     await vi.waitFor(() => expect(notice(wrapper).text()).toContain('위탁 수하물에 넣을 수 없어요'))
     expect(wrapper.text()).not.toContain('확인 필요')
     await press(wrapper, '추가')
@@ -641,6 +711,7 @@ describe('내 짐 추가 · 이름 확인', () => {
     expect(dialog(wrapper).get('h2').text()).toBe('어떤 물건인가요?')
     expect(dialog(wrapper).find('input[type="checkbox"]').exists()).toBe(false)
     await press(wrapper, '이 품목으로 확인')
+    await pickChecked(wrapper)
     await vi.waitFor(() => expect(wrapper.text()).toContain('위탁에는 넣을 수 없어요'))
     expect(field(wrapper, '무엇을 챙기나요?').element.value).toBe('샤오미 배터리 20000mAh')
   })
@@ -666,6 +737,7 @@ describe('내 짐 추가 · 이름 확인', () => {
     await unmatched(wrapper, '배터리')
     await press(wrapper, '비슷한 품목 찾기')
     await press(wrapper, '이 품목으로 확인')
+    await pickChecked(wrapper)
     await vi.waitFor(() => expect(wrapper.text()).toContain('위탁에는 넣을 수 없어요'))
     await press(wrapper, '바꾸기')
     await radio(wrapper, '잘 모르겠어요').setValue(true)

@@ -98,6 +98,8 @@ function validationsFail() {
 /** 이름과 위치를 넣고 용량을 묻는 버튼이 뜰 때까지 기다린다. */
 async function typeBattery(w: VueWrapper, location = '기내') {
   await field(w, '무엇을 챙기나요?').setValue('보조배터리')
+  // 위험 품목이면 위치를 비우므로 그 뒤에 고른다(#803).
+  await vi.waitFor(() => expect(w.text()).toContain('어디에 넣을지 골라 주세요'))
   await radio(w, location).setValue(true)
   await vi.waitFor(() => expect(button(w, '배터리 정보 입력')).toBeDefined())
 }
@@ -228,16 +230,18 @@ describe('짐 추가 · 추가 조건 (#443)', () => {
     wait.resolve()
   })
 
-  it('기본 위탁이 금지된 짐은 기내로 변경한 뒤 용량을 묻는다', async () => {
+  it('위치를 고르지 않고 추가하면 용량만 묻고 위치는 미정으로 저장한다', async () => {
     const bodies = captureCreate()
     const { w } = await open(NEW)
     await field(w, '무엇을 챙기나요?').setValue('보조배터리')
     await vi.waitFor(() => expect(button(w, '배터리 정보 입력')).toBeDefined())
     await press(w, '추가')
-    expect(dialog(w).text()).toContain('보조배터리는 위탁할 수 없어요')
-    await press(w, '기내로 변경')
     expect(dialog(w).text()).toContain('배터리 정보')
     expect(bodies).toEqual([])
+    await enterCapacity(w, '10000')
+    await vi.waitFor(() => expect(bodies).toHaveLength(1))
+    expect(bodies[0]).toMatchObject({ conditions: { batteryMah: 10000 } })
+    expect(bodies[0]).not.toHaveProperty('location')
   })
 
   it('다시 확인하는 동안 두 번 눌러도 한 번만 저장한다', async () => {

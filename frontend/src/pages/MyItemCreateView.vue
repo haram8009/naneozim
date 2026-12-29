@@ -61,6 +61,7 @@ const {
 } = useItemAnalysis(tripId, () => ({ name: form.value.name, quantity: form.value.quantity }))
 const {
   suggestedLocation,
+  locationNeeded,
   estimated,
   weightBody,
   notice,
@@ -226,6 +227,7 @@ function keepLocation() {
       :analyzing="analyzing"
       :name-invalid="failed"
       :blocked-locations="blockedLocations"
+      :location-needed="locationNeeded"
       :quantity-hint="quantityHint"
       @name-done="!checkingName && catalogItemId == null && finishName()"
     >

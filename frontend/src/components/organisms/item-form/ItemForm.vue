@@ -33,6 +33,8 @@ const props = defineProps<{
   nameInvalid?: boolean
   /** 반입할 수 없는 위치. 고를 수는 있고 흐린 글자로 나눠 보인다(Figma 1453:8293) */
   blockedLocations?: NonNullable<Item['location']>[]
+  /** 위험 품목이라 위치를 골라야 한다. 위치 칸 아래에 알린다(S10, #803) */
+  locationNeeded?: boolean
   /** 합산 수량이 한도를 넘었을 때 수량 칸 아래에 두는 줄(Figma 1471:58860) */
   quantityHint?: string[]
 }>()
@@ -168,6 +170,12 @@ defineExpose({
           <template v-else>{{ location.label }}</template>
         </Chip>
       </ChipGroup>
+      <!-- 알림 자리는 무게 칸처럼 늘 둔다. 문구는 내 짐 줄과 같다(log 12/13). -->
+      <div aria-live="polite" class="contents">
+        <p v-if="props.locationNeeded" class="mt-3 text-12 text-danger">
+          어디에 넣을지 골라 주세요
+        </p>
+      </div>
       <slot name="location" />
       <p v-if="!props.shared" class="mt-3 text-14 text-muted">
         몸에 지니는 짐은 수하물 무게에서 빠져요.

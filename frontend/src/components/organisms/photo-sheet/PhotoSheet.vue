@@ -21,7 +21,6 @@ import { usePhotoInput } from './usePhotoInput'
 
 const props = defineProps<{
   tripId: string
-  defaultLocation?: 'CABIN' | 'CHECKED'
   items: components['schemas']['ItemResponse'][]
   ai: ReturnType<typeof useAiPreferences>
 }>()
@@ -63,7 +62,6 @@ const {
   () => results.value,
   signal,
   () => emit('applied'),
-  props.defaultLocation,
 )
 const { suggestions, busy: suggesting, decide, shown } = recommendations
 const offer = ref(false)

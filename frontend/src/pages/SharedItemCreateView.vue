@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { startItemTimer, trackBeta } from '@/utils/betaEvents'
-import { computed, nextTick, ref, useTemplateRef } from 'vue'
+import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { components } from '@/api/schema'
 import AssigneeField from '@/components/organisms/assignee-field/AssigneeField.vue'
@@ -26,7 +26,7 @@ type CreateItemRequest = components['schemas']['CreateItemRequest']
 
 /**
  * 공용 짐 추가(Figma 1114:14377). 수량은 보내지 않아 1이 된다(log 12/10 '공용 짐 수량').
- * 위치는 위탁으로 시작한다. 이름을 넣으면 예상 무게를 채워 '예상'을 붙이고, 예상 무게는 보내지 않는다. 준비 방법은 '이미 있어요'로 열고, '새로 사야 해요'일 때만 표시를 보낸다(S21).
+ * 위치는 위탁으로 시작하고, 위험 품목이면 비운다(S10, #803). 이름을 넣으면 예상 무게를 채워 '예상'을 붙이고, 예상 무게는 보내지 않는다. 준비 방법은 '이미 있어요'로 열고, '새로 사야 해요'일 때만 표시를 보낸다(S21).
  * 가져갈 사람은 '아직 미정'을 고른 채 열고, 그대로 추가하면 담당자 없이 만든다(log 12/11 '공용 짐 추가 · 처음 고른 담당자').
  */
 const recordAdded = startItemTimer()
@@ -38,9 +38,14 @@ const tripId = computed(() => String(route.params.tripId))
 // 넣기 전에 멤버인지 확인한다. 아니면 토스트와 내 여행으로(log 12/22 '없는 여행방').
 // 멤버와 맡은 공용 짐 수도 이 응답으로 센다.
 const { home } = useTripHome(tripId)
-const { form, selected } = useNewItemForm('SHARED')
+const { form, selected, suggested } = useNewItemForm('SHARED')
 // 공용 짐에는 반입 안내를 두지 않아(Figma 1114:14377) 예상 무게만 쓴다.
-const { estimated, conditions } = useItemFormCarriage(tripId, form)
+const { estimated, conditions, suggestedLocation, locationNeeded } = useItemFormCarriage(
+  tripId,
+  form,
+)
+// 미리보기의 위치는 내 개인 짐 기준이라, 공용 짐에도 똑같은 '위험 품목이면 비움'만 따른다.
+watch(suggestedLocation, (location) => (suggested.value = location === null ? null : undefined))
 const { conditions: itemConditions, fields: conditionFields } = conditions
 const conditionStatus = computed(() => conditions.status(form.value.location))
 const {
@@ -126,7 +131,14 @@ async function create() {
     :inert="covered || undefined"
   />
   <main class="flex flex-col gap-6 px-5 pt-4 pb-safe-6" :inert="covered || undefined">
-    <ItemForm ref="item-form" v-model="form" :categories="[]" shared :weight-estimated="estimated">
+    <ItemForm
+      ref="item-form"
+      v-model="form"
+      :categories="[]"
+      shared
+      :weight-estimated="estimated"
+      :location-needed="locationNeeded"
+    >
       <template #location>
         <ItemConditionField
           ref="condition-field"
