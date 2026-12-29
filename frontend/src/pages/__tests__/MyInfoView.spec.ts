@@ -145,7 +145,7 @@ describe('자주 챙기는 짐 (#452)', () => {
     await vi.waitFor(() => expect(w.text()).toContain('우산'))
     expect(requests).toEqual([
       {
-        rows: [{ clientRowId: '1', name: '우산', quantity: 1, weightG: 200, location: 'CHECKED' }],
+        rows: [{ clientRowId: '1', name: '우산', quantity: 1, weightG: 200 }],
       },
     ])
   })

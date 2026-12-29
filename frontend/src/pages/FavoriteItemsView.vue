@@ -17,7 +17,7 @@ import { usePolling } from '@/composables/usePolling'
 import { useTripErrorHandler } from '@/composables/useTripErrorHandler'
 import { useToastStore } from '@/stores/useToastStore'
 import { formatG, gInput, gramsFromInput, LOCATION_LABELS } from '@/utils/format'
-import { emptyItemForm, isValidItemForm } from '@/utils/itemForm'
+import { emptyItemForm, isValidItemForm, type ItemFormValue } from '@/utils/itemForm'
 import { withObjectParticle } from '@/utils/josa'
 
 type Favorite = components['schemas']['FavoriteItemResponse']
@@ -34,7 +34,9 @@ const failed = ref(false)
 const editing = ref(false)
 const removing = ref<Favorite>()
 const original = ref<Favorite>()
-const form = ref(emptyItemForm())
+/** 여행이 없어 알맞은 위치를 모른다. 미정으로 두면 여행에 넣을 때 서버가 짐에 맞게 정한다(#804). */
+const newForm = () => ({ ...emptyItemForm(), location: null })
+const form = ref<ItemFormValue>(newForm())
 const sending = ref(false)
 const title = useTemplateRef<InstanceType<typeof SheetTitle>>('title')
 const main = useTemplateRef<HTMLElement>('main')
@@ -93,7 +95,7 @@ function description(item: Favorite) {
 }
 function fill(item?: Favorite) {
   original.value = item
-  const { name, quantity, location } = item ?? emptyItemForm()
+  const { name, quantity, location } = item ?? newForm()
   const weightText = gInput(item?.weightG ?? null)
   form.value = { ...emptyItemForm(), name, quantity, location, weightText }
 }
