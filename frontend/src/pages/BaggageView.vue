@@ -27,13 +27,7 @@ const { myItems } = useMyItems(tripId)
 const form = ref<BaggageFormValue | null>(null)
 const saving = ref(false)
 
-// 다른 방의 허용량으로 바로 옮기면 이 화면이 다시 쓰인다. 앞 방의 값과 저장 중 상태를 남기지 않는다.
-watch(tripId, () => {
-  form.value = null
-  saving.value = false
-})
-
-// 방마다 처음 한 번만 채운다. 새로고침(S8)이 붙어도 고치던 칸을 덮지 않는다(ADR 0005).
+// 처음 한 번만 채운다. 새로고침(S8)이 붙어도 고치던 칸을 덮지 않는다(ADR 0005).
 watch(myItems, (response) => {
   if (response && !form.value) form.value = baggageForm(response.baggage)
 })
@@ -57,9 +51,9 @@ async function save() {
     trackBeta({ name: 'baggage_saved', tripId: id })
     if (stayed()) await router.replace({ name: 'my-items', params: { tripId: id } })
   } catch (error) {
-    handleError(error)
+    handleError(error, stayed())
   } finally {
-    if (stayed()) saving.value = false
+    saving.value = false
   }
 }
 </script>

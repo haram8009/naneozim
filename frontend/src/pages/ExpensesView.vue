@@ -14,6 +14,7 @@ import SettlementSummaryCard from '@/components/organisms/settlement-summary-car
 import TransferList from '@/components/organisms/transfer-list/TransferList.vue'
 import { Button } from '@/components/atoms/button'
 import { useExpenses } from '@/composables/useExpenses'
+import { useStayed } from '@/composables/useStayed'
 import { useTabBarInert } from '@/composables/useTabBarInert'
 import { useTripErrorHandler } from '@/composables/useTripErrorHandler'
 import { useToastStore } from '@/stores/useToastStore'
@@ -44,6 +45,7 @@ const router = useRouter()
 const tripId = computed(() => String(route.params.tripId))
 const { expenses, members, me, reload } = useExpenses(tripId)
 const handleError = useTripErrorHandler()
+const trackStay = useStayed()
 const toast = useToastStore()
 
 const settlement = computed(() => expenses.value?.settlement ?? null)
@@ -84,11 +86,14 @@ const saving = ref(false)
 let opener: HTMLElement | null = null
 const sheetOpen = computed(() => adding.value !== null || detail.value !== null)
 useTabBarInert(() => sheetOpen.value)
-// 같은 화면에서 다른 방으로 옮기면 열린 시트는 앞 방의 것이라 닫는다.
+// 같은 화면에서 다른 방으로 옮기면 열린 시트는 앞 방의 것이라 닫고, 앞 방의 요청이 새 방의 버튼을 잠그지 않게 한다.
+// 앞 방의 늦은 응답은 요청마다 useStayed로 가린다(#797).
 watch(tripId, () => {
   adding.value = null
   detail.value = null
   confirming.value = false
+  opening.value = null
+  saving.value = false
 })
 
 /** 닫힌 뒤 연 버튼으로 포커스를 돌려준다. 사라졌으면(지운 줄, '첫 지출 추가') 머리글의 '+ 지출'로. */
@@ -121,6 +126,7 @@ async function add(fields: ExpenseFields) {
   const key = adding.value
   if (key === null || saving.value) return
   const trip = tripId.value
+  const stayed = trackStay()
   saving.value = true
   try {
     await call(
@@ -130,12 +136,13 @@ async function add(fields: ExpenseFields) {
       }),
     )
     trackBeta({ name: 'expense_saved', tripId: trip }, key)
+    if (!stayed()) return
     await reload()
-    await closeAdd()
+    if (stayed()) await closeAdd()
   } catch (error) {
-    handleError(error)
+    handleError(error, stayed())
   } finally {
-    saving.value = false
+    if (stayed()) saving.value = false
   }
 }
 
@@ -145,21 +152,22 @@ async function openDetail(from: HTMLElement | null, expenseId: number) {
   opener = from
   opening.value = expenseId
   const trip = tripId.value
+  const stayed = trackStay()
   try {
     const expense = await call(
       api.GET('/trips/{tripId}/expenses/{expenseId}', {
         params: { path: { tripId: trip, expenseId } },
       }),
     )
-    if (trip !== tripId.value) return
+    if (!stayed()) return
     notice.value = null
     detail.value = expense
   } catch (error) {
     if (trip !== tripId.value) return
-    handleError(error)
-    if (isGone(error)) await reload()
+    handleError(error, stayed())
+    if (isGone(error) && stayed()) await reload()
   } finally {
-    opening.value = null
+    if (stayed()) opening.value = null
   }
 }
 
@@ -201,6 +209,7 @@ async function save(fields: Partial<ExpenseFields>) {
   const expense = detail.value
   if (expense === null || saving.value) return
   const trip = tripId.value
+  const stayed = trackStay()
   saving.value = true
   try {
     await call(
@@ -209,13 +218,15 @@ async function save(fields: Partial<ExpenseFields>) {
         body: { version: expense.version, ...fields },
       }),
     )
-    if (trip !== tripId.value) return
+    if (!stayed()) return
     await reload()
-    await closeDetail()
+    if (stayed()) await closeDetail()
   } catch (error) {
     // 다른 방으로 옮긴 뒤 온 결과는 시트·토스트에 반영하지 않는다(log 12/12 '짐 편집 대상 전환'과 같다).
     if (trip !== tripId.value) return
     const latest = expenseConflictLatest(error)
+    // 같은 방의 다른 화면에 있거나 떠났다 돌아왔으면 실패만 알리고 지금 시트는 그대로 둔다.
+    if (!stayed()) return latest ? undefined : handleError(error, false)
     if (latest) {
       detail.value = latest
       notice.value = CONFLICT_NOTICE
@@ -226,10 +237,10 @@ async function save(fields: Partial<ExpenseFields>) {
     if (isForbidden(error)) await refreshDetail(trip, expense.id)
     if (isGone(error)) {
       await reload()
-      await closeDetail()
+      if (stayed()) await closeDetail()
     }
   } finally {
-    saving.value = false
+    if (stayed()) saving.value = false
   }
 }
 
@@ -247,6 +258,7 @@ async function remove() {
   const expense = detail.value
   if (expense === null || saving.value) return
   const trip = tripId.value
+  const stayed = trackStay()
   saving.value = true
   try {
     await call(
@@ -254,23 +266,25 @@ async function remove() {
         params: { path: { tripId: trip, expenseId: expense.id } },
       }),
     )
-    if (trip !== tripId.value) return
+    if (!stayed()) return
     await reload()
-    await closeDetail()
+    if (stayed()) await closeDetail()
   } catch (error) {
     if (trip !== tripId.value) return
-    handleError(error)
+    handleError(error, stayed())
+    if (!stayed()) return
     if (isGone(error)) {
       await reload()
-      await closeDetail()
+      if (stayed()) await closeDetail()
     } else {
       if (isForbidden(error)) await refreshDetail(trip, expense.id)
+      if (!stayed()) return
       // 상세의 '지출 삭제'가 풀린 뒤에 포커스를 줄 수 있다.
       saving.value = false
       await cancelDelete()
     }
   } finally {
-    saving.value = false
+    if (stayed()) saving.value = false
   }
 }
 </script>
