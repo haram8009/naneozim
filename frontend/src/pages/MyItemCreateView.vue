@@ -23,6 +23,7 @@ import { useCreateItem, useLeftItemCreate, useNewItemForm } from '@/composables/
 import { useItemAnalysis } from '@/composables/useItemAnalysis'
 import { useMyItems } from '@/composables/useMyItems'
 import { useTripErrorHandler } from '@/composables/useTripErrorHandler'
+import { useSaveAfterAnalysis } from '@/composables/useSaveAfterAnalysis'
 import { useStayed } from '@/composables/useStayed'
 import { useToastStore } from '@/stores/useToastStore'
 import { isValidItemForm } from '@/utils/itemForm'
@@ -62,6 +63,7 @@ const {
 const {
   suggestedLocation,
   locationNeeded,
+  previewing,
   estimated,
   weightBody,
   notice,
@@ -206,6 +208,14 @@ const {
   changeQuantity,
   close: closeFix,
 } = useCarriageFix({ form, judged, myItems, ask, save: create, opener: saveButton })
+const { waiting, press } = useSaveAfterAnalysis({
+  phase,
+  previewing,
+  // 위험 품목의 빈 위치, 주의 품목, 분석 실패, 저절로 뜬 안내는 보고 나서 다시 누르게 한다.
+  stopped: () => locationNeeded.value || !!caution.value || failed.value || covered.value,
+  save: () => submit(),
+  button: saveButton,
+})
 function keepLocation() {
   selected.value = form.value.location
   return later()
@@ -283,8 +293,9 @@ function keepLocation() {
     <div class="flex flex-col gap-3">
       <Button
         ref="save-button"
-        :disabled="!valid || analyzing || sending || checking"
-        @click="submit"
+        :disabled="!valid || analyzing || waiting || sending || checking"
+        @mousedown.prevent
+        @click="press"
         >{{ submitLabel }}</Button
       >
       <p v-if="form.category === 'REQUIRED'" class="text-center text-12 text-muted">

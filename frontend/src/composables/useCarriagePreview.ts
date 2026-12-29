@@ -36,6 +36,8 @@ export function useCarriagePreview(
   const preview = ref<CarriagePreview | null>(null)
   /** `preview`가 지금 입력(이름·수량)으로 받은 것인지. 다시 받는 동안에는 false다. */
   const fresh = ref(false)
+  /** 지금 입력의 답을 기다리는 중인지. 실패해도 끝난 것이다. */
+  const pending = ref(false)
   const handleError = useTripErrorHandler()
   let latest = 0
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -50,6 +52,7 @@ export function useCarriagePreview(
     const request = ++latest
     if (trimmed.length < 1 || trimmed.length > 20) {
       preview.value = null
+      pending.value = false
       return
     }
     try {
@@ -78,6 +81,7 @@ export function useCarriagePreview(
       )
         handleError(error)
     }
+    pending.value = false
   }
 
   watch(
@@ -92,12 +96,13 @@ export function useCarriagePreview(
       // 요청 내용이 바뀌면 이미 보낸 요청은 무효다. 타이머를 기다리는 동안 도착한 앞 응답도 버린다.
       latest += 1
       fresh.value = false
+      pending.value = true
       clearTimeout(timer)
       timer = setTimeout(load, PREVIEW_DELAY_MS)
     },
     { immediate: true },
   )
-  return { preview, fresh }
+  return { preview, fresh, pending }
 }
 
 /**
@@ -134,7 +139,11 @@ export function useItemFormCarriage(
   const picked = ref<CatalogCandidate | null>(null)
   /** 서버에 품목을 골라 저장돼 있는 이름. `forgotten`은 이 화면에서 다시 골라 그 품목을 잊었는지. */
   const savedPick = ref<{ name: string; forgotten: boolean } | null>(null)
-  const { preview: rawPreview, fresh: rawFresh } = useCarriagePreview(tripId, () => ({
+  const {
+    preview: rawPreview,
+    fresh: rawFresh,
+    pending: previewing,
+  } = useCarriagePreview(tripId, () => ({
     name: chosen.value?.name ?? form.value.name,
     quantity: form.value.quantity,
     excludeItemId: excludeItemId?.(),
@@ -451,6 +460,7 @@ export function useItemFormCarriage(
       form.value.location === null && placement.value?.location === null && placement.value.flight,
   )
   return {
+    previewing,
     locationNeeded,
     suggestedLocation,
     caution,
