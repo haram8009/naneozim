@@ -10,6 +10,7 @@ import com.naneozim.common.error.ErrorCode;
 import com.naneozim.item.application.ItemService;
 import com.naneozim.item.application.MyItems;
 import com.naneozim.item.application.OwnItem;
+import com.naneozim.item.application.PackingDefaults;
 import com.naneozim.item.application.SaveCarriage.Subject;
 import com.naneozim.item.domain.ConditionValues;
 import com.naneozim.item.domain.ItemLocation;
@@ -56,6 +57,7 @@ public class CarriageCheck {
   private final ItemRepository items;
   private final Catalog catalog;
   private final BaggageService baggage;
+  private final PackingDefaults defaults;
 
   CarriageCheck(
       CarriageRules rules,
@@ -64,7 +66,8 @@ public class CarriageCheck {
       MyItems myItems,
       ItemRepository items,
       Catalog catalog,
-      BaggageService baggage) {
+      BaggageService baggage,
+      PackingDefaults defaults) {
     this.rules = rules;
     this.trips = trips;
     this.membership = membership;
@@ -72,14 +75,19 @@ public class CarriageCheck {
     this.items = items;
     this.catalog = catalog;
     this.baggage = baggage;
+    this.defaults = defaults;
   }
 
-  /** 저장 전 판정(openapi CarriagePreviewResponse). carriage는 항공편 없음이면 null. */
+  /**
+   * 저장 전 판정(openapi CarriagePreviewResponse). carriage는 항공편 없음이면 null, defaultLocation은 위험 품목이면
+   * null.
+   */
   public record Preview(
       boolean catalogMatched,
       Integer estimatedWeightG,
       boolean restricted,
-      Map<ItemLocation, Verdict> carriage) {}
+      Map<ItemLocation, Verdict> carriage,
+      ItemLocation defaultLocation) {}
 
   /** 세 위치 판정은 안내에 그대로 쓰고, 현재 위치에서 입력 조건을 충족한 짐은 확정 때 다시 묻지 않는다. */
   record BagVerdicts(Map<Long, Map<ItemLocation, Verdict>> byItem, Set<Long> satisfied) {}
@@ -114,6 +122,7 @@ public class CarriageCheck {
    */
   @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
   public Preview preview(long tripId, long userId, String name, int quantity, Long excludeItemId) {
+    long me = membership.requireMemberId(tripId, userId);
     Optional<CatalogMatch> match = catalog.match(ItemService.validName(name));
     Long catalogId = match.map(CatalogMatch::catalogItemId).orElse(null);
     List<Judged> judged =
@@ -123,7 +132,8 @@ public class CarriageCheck {
         match.isPresent(),
         match.map(CatalogMatch::defaultWeightG).orElse(null),
         match.map(CatalogMatch::restricted).orElse(false),
-        judged == null ? null : judged.getFirst().carriage());
+        judged == null ? null : judged.getFirst().carriage(),
+        defaults.ownLocation(me, catalogId));
   }
 
   /**
@@ -167,6 +177,7 @@ public class CarriageCheck {
    * @param savable 저장하면 CARRIAGE_PROHIBITED로 막히지 않는지
    * @param carriage 항공편 없음이면 null
    * @param ruleVersion 품목과 맞지 않으면 null
+   * @param defaultLocation 위치를 정하지 않고 저장하면 들어가는 위치. 위험 품목이면 null
    */
   public record Validation(
       boolean savable,
@@ -175,7 +186,8 @@ public class CarriageCheck {
       List<ItemLocation> allowedLocations,
       List<ConditionField> conditionFields,
       List<ConditionField> requiredFields,
-      Integer ruleVersion) {}
+      Integer ruleVersion,
+      ItemLocation defaultLocation) {}
 
   /**
    * 적은 짐들을 부른 사람이 챙긴다고 보고 저장 전에 확인한다(S25, api.md item-validations). 결과는 저장 권한이 아니며 저장할 때 다시 본다. 합산과
@@ -197,16 +209,21 @@ public class CarriageCheck {
             .toList();
     List<Judged> judged = judgePlanned(tripId, userId, rows);
     boolean checked = flies(me);
+    Map<Long, ItemLocation> locations =
+        defaults.ownLocations(me, rows.stream().map(Planned::catalogItemId).toList());
     List<Validation> result = new ArrayList<>();
     for (int i = 0; i < rows.size(); i++) {
+      ItemLocation location = locations.get(rows.get(i).catalogItemId());
       result.add(
           judged == null
-              ? new Validation(true, null, List.of(), LOCATIONS, List.of(), List.of(), null)
+              ? new Validation(
+                  true, null, List.of(), LOCATIONS, List.of(), List.of(), null, location)
               : validation(
                   rows.get(i),
                   judged.get(i),
                   checked,
-                  prohibitedNow(tripId, userId, me, rows.get(i))));
+                  prohibitedNow(tripId, userId, me, rows.get(i)),
+                  location));
     }
     return result;
   }
@@ -246,7 +263,7 @@ public class CarriageCheck {
   }
 
   private static Validation validation(
-      Planned row, Judged judged, boolean checked, boolean already) {
+      Planned row, Judged judged, boolean checked, boolean already, ItemLocation defaultLocation) {
     ItemLocation chosen = row.location();
     Map<ItemLocation, Rule> found = judged.set() == null ? Map.of() : judged.set().rules();
     // 위치를 정했으면 그 위치가 묻는 것만, 아니면 실을 수 있는 위치들이 묻는 것을 모은다
@@ -264,7 +281,8 @@ public class CarriageCheck {
             .toList(),
         fields(asked, c -> c.fields(row.conditions())),
         fields(asked, c -> c.missingFields(row.conditions())),
-        judged.set() == null ? null : judged.set().version());
+        judged.set() == null ? null : judged.set().version(),
+        defaultLocation);
   }
 
   private static List<ConditionField> fields(

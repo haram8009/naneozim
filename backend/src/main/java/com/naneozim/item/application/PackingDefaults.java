@@ -4,6 +4,9 @@ import com.naneozim.common.error.ApiException;
 import com.naneozim.common.error.ErrorCode;
 import com.naneozim.item.domain.ItemLocation;
 import java.sql.Types;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.Map;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
@@ -14,7 +17,7 @@ import org.springframework.stereotype.Component;
  * 않는다. 부르는 쪽의 트랜잭션 안에서 쓴다.
  */
 @Component
-class PackingDefaults {
+public class PackingDefaults {
 
   private final JdbcClient jdbc;
 
@@ -51,8 +54,30 @@ class PackingDefaults {
   }
 
   /** 그 멤버의 개인·필수 짐인 그 품목(null이면 품목 없음)의 기본 위치. null이면 위험 품목이라 비운다. */
-  ItemLocation ownLocation(long memberId, Long catalogItemId) {
+  public ItemLocation ownLocation(long memberId, Long catalogItemId) {
     return location(ownLocationSql(":catalog", ":member"), memberId, catalogItemId);
+  }
+
+  /**
+   * {@link #ownLocation}을 여러 품목(null이면 품목 없음)에 한 번에 묻는다. 저장 전에 미리 보일 때 쓴다(#801). 값이 null이면 위험 품목이라
+   * 비운다.
+   */
+  public Map<Long, ItemLocation> ownLocations(long memberId, Collection<Long> catalogItemIds) {
+    Map<Long, ItemLocation> result = new HashMap<>();
+    jdbc.sql(
+            "select c.id, "
+                + ownLocationSql("c.id", ":member")
+                + " as location from unnest(cast(:catalogs as bigint[])) c(id)")
+        .param("member", memberId)
+        .param("catalogs", catalogItemIds.stream().distinct().toArray(Long[]::new))
+        .query(
+            rs -> {
+              String location = rs.getString("location");
+              result.put(
+                  rs.getObject("id", Long.class),
+                  location == null ? null : ItemLocation.valueOf(location));
+            });
+    return result;
   }
 
   /** 그 담당자(null이면 미정)가 챙기는 공용 짐인 그 품목(null이면 품목 없음)의 기본 위치. null이면 위험 품목이라 비운다. */

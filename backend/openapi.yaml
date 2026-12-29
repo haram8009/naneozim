@@ -940,6 +940,7 @@ paths:
                     catalogMatched: true
                     estimatedWeightG: 200
                     restricted: true
+                    defaultLocation: null
                     carriage:
                       CABIN:
                         result: FORBIDDEN
@@ -971,6 +972,7 @@ paths:
                     catalogMatched: true
                     estimatedWeightG: 300
                     restricted: true
+                    defaultLocation: null
                     carriage:
                       CABIN:
                         result: NEEDS_REVIEW
@@ -998,6 +1000,7 @@ paths:
                     catalogMatched: false
                     estimatedWeightG: null
                     restricted: false
+                    defaultLocation: CHECKED
                     carriage:
                       CABIN:
                         result: NEEDS_REVIEW
@@ -1093,6 +1096,7 @@ paths:
                         conditionFields: [AEROSOL, CONTAINER_ML]
                         requiredFields: [CONTAINER_ML]
                         ruleVersion: 1
+                        defaultLocation: null
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -2531,6 +2535,10 @@ components:
         conditionFields: { type: array, description: 보낸 위치(없으면 모든 위치)의 규칙이 묻는 조건 전부. 공구는 종류를 고르면 그 종류의 길이가, 스프레이라고 답하면 용기 용량이 더해진다, items: { $ref: '#/components/schemas/ConditionField' } }
         requiredFields: { type: array, description: '`conditionFields` 가운데 아직 몰라서 판정하지 못하는 것. `AEROSOL`은 몰라도 판정하므로 넣지 않는다', items: { $ref: '#/components/schemas/ConditionField' } }
         ruleVersion: { type: integer, format: int32, nullable: true, description: 이 품목·노선의 규칙 버전. 규칙을 고치면 커진다. 사전에 없는 이름이거나 항공편 없음이면 null }
+        defaultLocation:
+          nullable: true
+          description: 위치를 보내지 않고 내 개인·필수 짐으로 저장하면 들어가는 위치(S19, NT68). 위험 품목이면 null(직접 골라야 확정). 서버는 늘 보낸다
+          allOf: [ { $ref: '#/components/schemas/ItemLocation' } ]
     CarriagePreviewResponse:
       type: object
       required: [catalogMatched, estimatedWeightG, restricted, carriage]
@@ -2538,6 +2546,10 @@ components:
         catalogMatched: { type: boolean }
         estimatedWeightG: { type: integer, format: int32, nullable: true }
         restricted: { type: boolean, description: 위험 품목 여부. 반입 규칙이 있는 품목도 false일 수 있다 }
+        defaultLocation:
+          nullable: true
+          description: 위치를 보내지 않고 내 개인·필수 짐으로 저장하면 들어가는 위치(S19, NT68). 위험 품목이면 null(직접 골라야 확정). 서버는 늘 보낸다
+          allOf: [ { $ref: '#/components/schemas/ItemLocation' } ]
         carriage:
           nullable: true
           description: 항공편 없음이면 null

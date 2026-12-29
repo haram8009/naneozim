@@ -58,7 +58,8 @@ class ItemValidationController {
       List<ItemLocation> allowedLocations,
       List<ConditionField> conditionFields,
       List<ConditionField> requiredFields,
-      Integer ruleVersion) {}
+      Integer ruleVersion,
+      ItemLocation defaultLocation) {}
 
   @PostMapping("/trips/{tripId}/item-validations")
   ItemValidationsResponse validate(
@@ -96,7 +97,8 @@ class ItemValidationController {
               v.allowedLocations(),
               v.conditionFields(),
               v.requiredFields(),
-              v.ruleVersion()));
+              v.ruleVersion(),
+              v.defaultLocation()));
     }
     return new ItemValidationsResponse(result);
   }

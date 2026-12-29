@@ -92,6 +92,38 @@ class ItemValidationApiTest {
   }
 
   @Test
+  @DisplayName("NT68 줄마다 저장할 때 쓰는 기본 위치를 준다. 고른 품목이 이름보다 앞서고 항공편이 없어도 준다")
+  void 줄마다_기본_위치를_준다() throws Exception {
+    long wallet = jdbc.queryForObject("select id from catalog_item where name = '지갑'", Long.class);
+    String[] rows = {
+      row("a", "지갑", 1, ""),
+      row("b", "상의", 1, ""),
+      row("c", "보조배터리", 1, ""),
+      row("d", "내 소중한 것", 1, ",\"catalogItemId\":" + wallet),
+      row("e", "요가매트", 1, "")
+    };
+    validate(rows)
+        .andExpect(
+            jsonPath(
+                "$.rows[*].defaultLocation",
+                contains("ON_BODY", "CHECKED", null, "ON_BODY", "CHECKED")));
+
+    baggage("{\"noFlight\":false,\"cabinAllowanceG\":7000,\"checkedAllowanceG\":0}");
+    validate(rows)
+        .andExpect(
+            jsonPath(
+                "$.rows[*].defaultLocation",
+                contains("ON_BODY", "CABIN", null, "ON_BODY", "CABIN")));
+
+    baggage("{\"noFlight\":true}");
+    validate(rows)
+        .andExpect(
+            jsonPath(
+                "$.rows[*].defaultLocation",
+                contains("ON_BODY", "CHECKED", null, "ON_BODY", "CHECKED")));
+  }
+
+  @Test
   void 랜턴은_손전등으로_보지_않고_확인_필요다() throws Exception {
     validate(row("a", "랜턴", 1, ""), row("b", "손전등", 1, ""))
         .andExpect(jsonPath("$.rows[0].findings", contains("UNMATCHED")))

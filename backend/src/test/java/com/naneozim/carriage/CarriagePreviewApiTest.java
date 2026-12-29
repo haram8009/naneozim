@@ -1,6 +1,7 @@
 package com.naneozim.carriage;
 
 import static com.naneozim.support.TripFixtures.publicId;
+import static org.hamcrest.Matchers.hasKey;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -111,6 +112,31 @@ class CarriagePreviewApiTest {
         .andExpect(jsonPath("$.carriage.CABIN.reasons[0].totalQuantity").value(3));
     preview("보조배터리", 1, shared)
         .andExpect(jsonPath("$.carriage.CABIN.result").value("NEEDS_REVIEW"));
+  }
+
+  @Test
+  @DisplayName("NT68 저장할 때 쓰는 기본 위치를 미리 준다. 지갑은 허용량과 상관없이 몸에 지님, 위험 품목은 비운다")
+  void 저장할_때의_기본_위치를_미리_준다() throws Exception {
+    preview("지갑", 1, null).andExpect(jsonPath("$.defaultLocation").value("ON_BODY"));
+    preview("상의", 1, null).andExpect(jsonPath("$.defaultLocation").value("CHECKED"));
+    preview("요가매트", 1, null).andExpect(jsonPath("$.defaultLocation").value("CHECKED"));
+    preview("보조배터리", 1, null)
+        .andExpect(jsonPath("$").value(hasKey("defaultLocation")))
+        .andExpect(jsonPath("$.defaultLocation").isEmpty());
+
+    baggage("{\"noFlight\":false,\"cabinAllowanceG\":7000,\"checkedAllowanceG\":0}");
+    preview("지갑", 1, null).andExpect(jsonPath("$.defaultLocation").value("ON_BODY"));
+    preview("상의", 1, null).andExpect(jsonPath("$.defaultLocation").value("CABIN"));
+  }
+
+  private void baggage(String body) throws Exception {
+    mvc.perform(
+            put("/trips/{t}/me/baggage", publicId(trip))
+                .cookie(haram)
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body))
+        .andExpect(status().isOk());
   }
 
   @Test
