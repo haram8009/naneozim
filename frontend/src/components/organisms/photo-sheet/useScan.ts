@@ -1,4 +1,4 @@
-import { computed, onScopeDispose, ref, toRef } from 'vue'
+import { computed, onScopeDispose, ref, toRef, watch } from 'vue'
 import { api, ApiError, call } from '@/api/client'
 import { fetchDefaultLocations } from '@/api/defaultLocations'
 import type { components } from '@/api/schema'
@@ -8,6 +8,7 @@ import { defaultLocation } from '@/utils/itemForm'
 import { trackPacking } from '@/utils/betaEvents'
 import type { reviewRows } from './photo'
 
+type Location = components['schemas']['ItemLocation']
 type Request = components['schemas']['ScanConfirmRequest']
 type Result = components['schemas']['ScanConfirmResponse']['rows'][number]
 type Review = ReturnType<typeof reviewRows>
@@ -107,28 +108,49 @@ export function useScan(
   onScopeDispose(report)
   /** 새 짐의 위치를 서버에 묻는 중인지. 그동안 검토에 머무르고 적용을 잠근다. */
   const preparing = ref(false)
-  /** 새 짐은 서버가 정한 위치로 시작한다(#801). 위험 품목처럼 정하지 않은 짐은 여행의 기본 위치로 둔다. */
+  /** 이름마다 서버가 정한 위치. 위험 품목처럼 정하지 않으면 null이다. */
+  const suggested = new Map<string, Location | null>()
+  /** 처음 위치를 채운 짐. 검토로 돌아갔다 와도 직접 고른 위치를 덮지 않는다. */
+  const located = new WeakSet<Target>()
+  const creates = () => plan.value.filter((t) => t.input.action === 'CREATE')
+  // 사진을 다시 고르면 검토가 비워진다. 그때 묻던 위치는 버린다.
+  let reviewed = 0
+  watch(plan, (next) => next.length || reviewed++, { flush: 'sync' })
+  /** 새 짐의 처음 위치를 채운다(#801). 묻는 동안 검토에서 고친 짐까지 채우고, 더 진행하면 안 되면 false. */
+  async function locate() {
+    const asked = reviewed
+    for (;;) {
+      const missing = creates().filter((t) => !suggested.has(t.name))
+      if (!missing.length) break
+      const locations = await fetchDefaultLocations(trip(), missing, signal)
+      if (signal.aborted || asked !== reviewed) return false
+      missing.forEach((t, index) => suggested.set(t.name, locations[index] ?? null))
+    }
+    for (const t of creates()) {
+      if (located.has(t)) continue
+      located.add(t)
+      t.input.location = suggested.get(t.name) ?? location
+    }
+    return true
+  }
   async function begin(id: string) {
     if (preparing.value || !plan.value.length || plan.value.length > 100) return
-    const next = plan.value
-    const creates = next.filter((t) => t.input.action === 'CREATE')
-    if (creates.length) {
+    if (creates().length) {
       preparing.value = true
       try {
-        const locations = await fetchDefaultLocations(trip(), creates, signal)
-        if (signal.aborted) return
-        creates.forEach((t, index) => (t.input.location = locations[index] ?? location))
+        if (!(await locate())) return
       } catch (e) {
         if (!signal.aborted) handleError(e)
         return
       } finally {
         preparing.value = false
       }
+      if (!plan.value.length || plan.value.length > 100) return
     }
     report()
     analysisId = id
     tripId = trip()
-    batch.value = next
+    batch.value = plan.value
     cleared.value = false
     if (additions.value.length) phase.value = 'locations'
     else void submit()

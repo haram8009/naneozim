@@ -5,7 +5,7 @@ import { createMemoryHistory } from 'vue-router'
 import { http, HttpResponse } from 'msw'
 import type { components } from '@/api/schema'
 import App from '@/App.vue'
-import { mockItemValidation } from '@/mocks/handlers'
+import { mockItemValidation, mockMyItems } from '@/mocks/handlers'
 import { server } from '@/mocks/server'
 import { createAppRouter } from '@/router'
 
@@ -145,9 +145,28 @@ describe('이번 여행에 추가', () => {
     expect(values[21]).toBe('ON_BODY')
     expect(new Set(asked)).toEqual(new Set([1, 20]))
     // 이미 정한 줄은 새로 고침 때 다시 묻지 않는다.
+    let refreshed = 0
+    server.use(
+      http.get('*/api/trips/:tripId/me/items', () => {
+        refreshed += 1
+        return HttpResponse.json(mockMyItems())
+      }),
+    )
     document.dispatchEvent(new Event('visibilitychange'))
+    await vi.waitFor(() => expect(refreshed).toBe(1))
     await flushPromises()
-    expect(new Set(asked)).toEqual(new Set([1, 20]))
+    expect(asked).toHaveLength(2)
+  })
+
+  it('기본 위치를 받지 못하면 다시 불러올 수 있다', async () => {
+    server.use(
+      http.post('*/api/trips/:tripId/item-validations', () => HttpResponse.error(), { once: true }),
+    )
+    const w = await open(['지갑'])
+    await w.get('a[href$="/favorites/add"]').trigger('click')
+    await vi.waitFor(() => expect(button(w, '다시 불러오기')).toBeDefined())
+    await button(w, '다시 불러오기').trigger('click')
+    await vi.waitFor(() => expect(w.get<HTMLSelectElement>('select').element.value).toBe('ON_BODY'))
   })
 
   it('응답 유실 뒤 같은 키로 다시 보내고 일부 실패 시 실패한 행만 재시도한다', async () => {

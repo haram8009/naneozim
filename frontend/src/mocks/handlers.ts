@@ -588,7 +588,9 @@ export function mockCarriagePreview(
   }
   // 홈 예시에서 예상 무게인 공용 짐(멀티탭·구급상자)은 같은 예상 무게를 준다. 서버도 같은 품목이면 같은 값이다.
   const homeEstimated: Record<string, number> = { 멀티탭: 400, 구급상자: 600 }
+  const onBody = ['지갑', '여권', '신분증'].includes(name)
   const known =
+    onBody ||
     name in homeEstimated ||
     ['옷', '세면', '충전기', '운동화', '카메라'].some((word) => name.includes(word))
   const verdict: components['schemas']['CarriageVerdict'] = {
@@ -613,7 +615,7 @@ export function mockCarriagePreview(
     catalogMatched: known,
     estimatedWeightG: known ? (homeEstimated[name] ?? 500) : null,
     restricted: false,
-    defaultLocation: ['지갑', '여권', '신분증'].includes(name) ? 'ON_BODY' : 'CHECKED',
+    defaultLocation: onBody ? 'ON_BODY' : 'CHECKED',
     carriage: { CABIN: verdict, CHECKED: verdict, ON_BODY: verdict },
   } satisfies components['schemas']['CarriagePreviewResponse']
 }

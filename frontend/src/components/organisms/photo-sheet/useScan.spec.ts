@@ -1,6 +1,6 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { effectScope, type EffectScope } from 'vue'
+import { effectScope, ref, type EffectScope } from 'vue'
 import { http, HttpResponse } from 'msw'
 import type { components } from '@/api/schema'
 import { mockMyItems } from '@/mocks/handlers'
@@ -182,6 +182,55 @@ it('위치를 받지 못하면 검토에 머무르고 다시 누를 수 있다',
     ),
   )!
   scan.begin('a')
+  await vi.waitFor(() => expect(scan.preparing.value).toBe(false))
+  expect(scan.phase.value).toBe('review')
+})
+
+/** 이름마다 새 짐인 검토. `names`를 바꾸면 검토에서 고친 것과 같다. */
+function review(...initial: string[]) {
+  const entry = (name: string) => ({
+    ...draft({ name, quantity: 1, uncertain: false, candidates: [] }),
+    targets: ['new'],
+  })
+  const rows = ref(initial.map(entry))
+  scope = effectScope()
+  const scan = scope.run(() =>
+    useScan(
+      () => 'tokyoTrip_42',
+      () => reviewRows(rows.value, []),
+      new AbortController().signal,
+      () => {},
+    ),
+  )!
+  return { rows, entry, scan }
+}
+
+it('검토로 돌아갔다가 다시 적용해도 직접 고른 위치를 둔다', async () => {
+  const { scan } = review('지갑')
+  scan.begin('a')
+  await vi.waitFor(() => expect(scan.phase.value).toBe('locations'))
+  scan.additions.value[0]!.input.location = 'CABIN'
+  scan.phase.value = 'review'
+  scan.begin('a')
+  await vi.waitFor(() => expect(scan.phase.value).toBe('locations'))
+  expect(scan.additions.value[0]!.input.location).toBe('CABIN')
+})
+
+it('위치를 묻는 동안 검토에서 지우거나 바꾼 짐은 바뀐 대로 연다', async () => {
+  const { rows, entry, scan } = review('카메라', '우산')
+  scan.begin('a')
+  rows.value = [entry('지갑')]
+  await vi.waitFor(() => expect(scan.phase.value).toBe('locations'))
+  expect(scan.additions.value.map(({ name, input }) => [name, input.location])).toEqual([
+    ['지갑', 'ON_BODY'],
+  ])
+})
+
+it('위치를 묻는 동안 사진을 다시 고르면 앞 사진의 위치 화면을 열지 않는다', async () => {
+  const { rows, entry, scan } = review('카메라')
+  scan.begin('a')
+  rows.value = []
+  rows.value = [entry('지갑')]
   await vi.waitFor(() => expect(scan.preparing.value).toBe(false))
   expect(scan.phase.value).toBe('review')
 })
