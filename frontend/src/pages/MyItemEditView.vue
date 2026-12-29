@@ -24,6 +24,7 @@ import { useConditionSheet } from '@/composables/useConditionSheet'
 import { useItemAnalysis } from '@/composables/useItemAnalysis'
 import { useItemEditTarget } from '@/composables/useItemEditTarget'
 import { useMyItems } from '@/composables/useMyItems'
+import { useSaveAfterAnalysis } from '@/composables/useSaveAfterAnalysis'
 import { useTripErrorHandler } from '@/composables/useTripErrorHandler'
 import { useToastStore } from '@/stores/useToastStore'
 import { emptyItemForm, isValidItemForm } from '@/utils/itemForm'
@@ -77,6 +78,7 @@ const {
   { savedName: () => item.value?.name },
 )
 const {
+  previewing,
   loadWeight,
   weightBody,
   estimated,
@@ -295,6 +297,19 @@ const {
 })
 /** 바꾼 것이 없으면 반입 문제를 묻지 않고 돌아간다. */
 const trySave = () => (Object.keys(changes.value).length === 0 ? save() : submit())
+const {
+  waiting,
+  press,
+  stop: stopWaiting,
+} = useSaveAfterAnalysis({
+  name: () => `${tripId.value}\n${form.value.name.trim()}`,
+  phase,
+  previewing,
+  // 주의 품목, 분석 실패, 저절로 뜬 안내는 보고 나서 다시 누르게 한다.
+  stopped: () => !!caution.value || failed.value || sheetOpen.value,
+  save: trySave,
+  button: saveButton,
+})
 
 async function remove() {
   if (!isCurrent() || !item.value || deleting.value) return
@@ -336,8 +351,8 @@ const deleteBody = computed(() =>
       v-model="form"
       :categories="[]"
       :weight-estimated="estimated"
-      :analyzing="analyzing"
-      :name-invalid="failed"
+      :analyzing="analyzing || waiting"
+      :name-invalid="failed && !waiting"
       :blocked-locations="blockedLocations"
       :quantity-hint="quantityHint"
       @name-done="!checkingName && catalogItemId == null && finishName()"
@@ -355,6 +370,7 @@ const deleteBody = computed(() =>
             :trip-id="tripId"
             :name="form.name"
             :phase="phase"
+            :waiting="waiting"
             :result="analysis"
             :name-check="nameCheck"
             :chosen="chosen"
@@ -371,7 +387,7 @@ const deleteBody = computed(() =>
             catalog-to="#catalog-entry"
             sheet-to="#name-check-sheet"
             @run="run"
-            @cancel="cancel"
+            @cancel="analyzing ? cancel() : stopWaiting()"
             @choose="choose"
             @direct="itemForm?.focusWeight()"
           />
@@ -399,9 +415,10 @@ const deleteBody = computed(() =>
     <div class="flex flex-col gap-3">
       <Button
         ref="save-button"
-        :disabled="!valid || analyzing || saving || checking"
-        @click="trySave"
-        >{{ failed ? '미확인으로 저장' : '저장' }}</Button
+        :disabled="!valid || analyzing || waiting || saving || checking"
+        @mousedown.prevent
+        @click="press"
+        >{{ failed && !waiting ? '미확인으로 저장' : '저장' }}</Button
       >
       <Button
         ref="delete-button"

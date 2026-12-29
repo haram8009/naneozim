@@ -1,7 +1,8 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi, onTestFinished } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia } from 'pinia'
 import { createMemoryHistory } from 'vue-router'
+import { nextTick } from 'vue'
 import { http, HttpResponse } from 'msw'
 import App from '@/App.vue'
 import type { components } from '@/api/schema'
@@ -15,6 +16,7 @@ import {
 import { server } from '@/mocks/server'
 import { createAppRouter } from '@/router'
 import { goToLogin } from '@/router/goToLogin'
+import { PREVIEW_WAIT_MS } from '@/composables/useSaveAfterAnalysis'
 import { setStepper } from '@/__tests__/stepper'
 
 type Schemas = components['schemas']
@@ -156,6 +158,315 @@ const batteryCaution = {
   cautionItem: { catalogItemId: 2301, name: '보조배터리', unitWeightG: 200 },
   availability: mockCarriagePreview('보조배터리', 1, {}).carriage,
 }
+
+/**
+ * 이름을 적고 칸을 떠나지 않은 채 저장 버튼을 한 번 누른다(#806).
+ * 브라우저처럼 누르기 시작할 때 포커스가 옮겨 가고, 그사이 버튼이 잠기면 click이 생기지 않는다.
+ */
+async function typeAndPress(w: VueWrapper, name: string, text = '추가') {
+  nameField(w).element.focus()
+  await nameField(w).setValue(name)
+  const down = new MouseEvent('mousedown', { bubbles: true, cancelable: true })
+  const target = button(w, text)!
+  if (target.element.dispatchEvent(down)) nameField(w).element.blur()
+  await nextTick()
+  if (!target.element.disabled) await target.trigger('click')
+  await flushPromises()
+}
+
+describe('이름을 적고 바로 저장 (#806)', () => {
+  const pause = (ms = 60) => new Promise((resolve) => setTimeout(resolve, ms))
+
+  it('한 번 누르면 분석을 기다렸다가 예상 무게를 채워 한 번만 저장한다', async () => {
+    const { names, answers } = hold()
+    const bodies = capturePost()
+    const w = await open()
+    await typeAndPress(w, '배터리팩 거치대')
+    await vi.waitFor(() => expect(answers).toHaveLength(1))
+    expect(w.text()).toContain('반입 조건 확인 중…')
+    expect(disabled(w, '추가')).toBeDefined()
+    await press(w, '추가')
+    expect(bodies).toEqual([])
+    answers[0]!({ status: 'READY', candidates: [], unitWeightG: 180, weightSource: 'AI' })
+    await vi.waitFor(() => expect(bodies).toHaveLength(1))
+    await pause()
+    expect(names).toHaveLength(1)
+    expect(bodies).toEqual([
+      expect.objectContaining({ name: '배터리팩 거치대', weightG: 180, weightEstimated: true }),
+    ])
+  })
+
+  it('분석이 먼저 끝나도 반입 미리보기를 기다렸다가 저장한다', async () => {
+    preferences(false)
+    const bodies = capturePost()
+    let previewed = false
+    server.use(
+      http.get('*/api/trips/:tripId/me/carriage-preview', async () => {
+        await pause(200)
+        previewed = true
+        return HttpResponse.json(mockCarriagePreview('카메라'))
+      }),
+    )
+    const w = await open()
+    await typeAndPress(w, '카메라')
+    expect(bodies).toEqual([])
+    expect(disabled(w, '추가')).toBeDefined()
+    await vi.waitFor(() => expect(bodies).toHaveLength(1))
+    expect(previewed).toBe(true)
+  })
+
+  it('위험 품목이라 위치를 비웠으면 저장하지 않고, 다시 누르면 저장한다', async () => {
+    const bodies = capturePost()
+    const w = await open()
+    await typeAndPress(w, '보조배터리')
+    await shown(w, '어디에 넣을지 골라 주세요')
+    await vi.waitFor(() => expect(disabled(w, '추가')).toBeUndefined())
+    await pause()
+    expect(bodies).toEqual([])
+    expect(dialog(w).exists()).toBe(false)
+    expect(document.activeElement).toBe(button(w, '추가')!.element)
+    await press(w, '추가')
+    await shown(w, '배터리 정보')
+  })
+
+  it('위험 품목일 수 있다고 나오면 저장하지 않는다', async () => {
+    always({ ...batteryCaution, candidates: [] })
+    const bodies = capturePost()
+    const w = await open()
+    await radio(w, '기내').setValue(true)
+    await typeAndPress(w, '배터리')
+    await shown(w, '보조배터리 기준으로 반입 조건을 확인해요.')
+    await vi.waitFor(() => expect(disabled(w, '추가')).toBeUndefined())
+    await pause()
+    expect(bodies).toEqual([])
+  })
+
+  it('분석에 실패하면 저장하지 않고 미확인으로 저장할지 보이게 둔다', async () => {
+    always({ ...NOTHING, status: 'FAILED' })
+    const bodies = capturePost()
+    const w = await open()
+    await typeAndPress(w, '드론')
+    await vi.waitFor(() => expect(button(w, '미확인으로 저장')).toBeDefined())
+    await vi.waitFor(() => expect(disabled(w, '미확인으로 저장')).toBeUndefined())
+    await pause()
+    expect(bodies).toEqual([])
+    await press(w, '미확인으로 저장')
+    await vi.waitFor(() => expect(bodies).toHaveLength(1))
+  })
+
+  it('전송 안내가 뜨면 저장하지 않는다', async () => {
+    preferences(null)
+    const bodies = capturePost()
+    const w = await open()
+    await typeAndPress(w, '드론')
+    await vi.waitFor(() => expect(dialog(w).exists()).toBe(true))
+    await pause()
+    expect(bodies).toEqual([])
+  })
+
+  it('한도 안내가 뜨면 사전에 있는 이름이어도 저장하지 않는다', async () => {
+    always({ ...NOTHING, status: 'LIMITED' })
+    const bodies = capturePost()
+    const w = await open()
+    await typeAndPress(w, '카메라')
+    await vi.waitFor(() => expect(dialog(w).exists()).toBe(true))
+    await pause(400)
+    expect(bodies).toEqual([])
+  })
+
+  it.each([
+    ['분석을 취소하면', (w: VueWrapper) => press(w, '분석 취소')],
+    ['이름을 고치면', (w: VueWrapper) => nameField(w).setValue('우산')],
+  ])('기다리는 동안 %s 저장하지 않는다', async (_, stop) => {
+    const { answers } = hold()
+    const bodies = capturePost()
+    const w = await open()
+    await typeAndPress(w, '배터리팩 거치대')
+    await vi.waitFor(() => expect(answers).toHaveLength(1))
+    await stop(w)
+    answers[0]!()
+    await pause(400)
+    expect(bodies).toEqual([])
+    expect(disabled(w, '추가')).toBeUndefined()
+  })
+
+  it('기다리는 동안 화면을 떠나면 저장하지 않는다', async () => {
+    const { answers } = hold()
+    const bodies = capturePost()
+    const w = await open()
+    await typeAndPress(w, '배터리팩 거치대')
+    await vi.waitFor(() => expect(answers).toHaveLength(1))
+    await w.get('header a').trigger('click')
+    await vi.waitFor(() => expect(w.get('h1').text()).not.toBe('짐 추가'))
+    answers[0]!()
+    await pause()
+    expect(bodies).toEqual([])
+  })
+
+  it.each([
+    [
+      '전송을 거절한',
+      false,
+      '보조배터리',
+      (w: VueWrapper) => w.text().includes('어디에 넣을지 골라 주세요'),
+    ],
+    ['전송을 고르지 않은', null, '드론', (w: VueWrapper) => dialog(w).exists()],
+  ])('%s 계정은 두 번째 이름도 볼 것이 있으면 멈춘다', async (_, enabled, name, stoppedBy) => {
+    preferences(enabled)
+    const bodies = capturePost()
+    const w = await open()
+    await enterName(w, '카메라')
+    await vi.waitFor(() => expect(weight(w).element.value).toBe('500'))
+    await typeAndPress(w, name)
+    await vi.waitFor(() => expect(stoppedBy(w)).toBe(true))
+    await pause()
+    expect(bodies).toEqual([])
+  })
+
+  it('미리보기를 먼저 받았어도 두 번째 이름의 전송 안내가 뜨면 멈춘다', async () => {
+    preferences(null)
+    const bodies = capturePost()
+    const previewed: (string | null)[] = []
+    onTestFinished(() => server.events.removeAllListeners())
+    server.events.on('response:mocked', ({ request }) => {
+      const url = new URL(request.url)
+      if (url.pathname.endsWith('/carriage-preview')) previewed.push(url.searchParams.get('name'))
+    })
+    const w = await open()
+    await enterName(w, '카메라')
+    await vi.waitFor(() => expect(weight(w).element.value).toBe('500'))
+    nameField(w).element.focus()
+    await nameField(w).setValue('드론')
+    await vi.waitFor(() => expect(previewed).toContain('드론'))
+    await pause()
+    await typeAndPress(w, '드론')
+    await pause()
+    expect(dialog(w).exists()).toBe(true)
+    expect(bodies).toEqual([])
+  })
+
+  it('미리보기만 기다릴 때도 확인 중이라고 알리고, 실패하면 이어서 저장한다', async () => {
+    preferences(false)
+    const bodies = capturePost()
+    const w = await open()
+    await enterName(w, '카메라')
+    await vi.waitFor(() => expect(weight(w).element.value).toBe('500'))
+    server.use(http.get('*/api/trips/:tripId/me/carriage-preview', () => HttpResponse.error()))
+    await typeAndPress(w, '우산', '추가')
+    expect(w.text()).toContain('반입 조건 확인 중…')
+    expect(bodies).toEqual([])
+    await vi.waitFor(() => expect(bodies).toHaveLength(1))
+  })
+
+  it('미리보기가 오래 걸리면 더 기다리지 않고 저장한다', async () => {
+    preferences(false)
+    const bodies = capturePost()
+    const w = await open()
+    await enterName(w, '카메라')
+    await vi.waitFor(() => expect(weight(w).element.value).toBe('500'))
+    server.use(
+      http.get('*/api/trips/:tripId/me/carriage-preview', () => new Promise<never>(() => {})),
+    )
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      await typeAndPress(w, '우산')
+      await vi.advanceTimersByTimeAsync(PREVIEW_WAIT_MS - 100)
+      expect(bodies).toEqual([])
+      await vi.advanceTimersByTimeAsync(200)
+    } finally {
+      vi.useRealTimers()
+    }
+    await vi.waitFor(() => expect(bodies).toHaveLength(1))
+  })
+
+  it('기다리는 동안 다른 칸에 쓰고 있으면 쓰다 만 값으로 저장하지 않는다', async () => {
+    const { answers } = hold()
+    const bodies = capturePost()
+    const w = await open()
+    await typeAndPress(w, '카메라')
+    await vi.waitFor(() => expect(answers).toHaveLength(1))
+    weight(w).element.focus()
+    await weight(w).setValue('1')
+    answers[0]!({ ...NOTHING, status: 'NONE' })
+    await vi.waitFor(() => expect(disabled(w, '추가')).toBeUndefined())
+    await pause()
+    expect(bodies).toEqual([])
+    expect(document.activeElement).toBe(weight(w).element)
+  })
+
+  it('짐 수정도 이름을 고치고 저장을 한 번 누르면 분석을 기다렸다가 저장한다', async () => {
+    const { answers } = hold()
+    const bodies = capturePatch()
+    const w = await open('/trips/tokyoTrip_42/my-items/201')
+    await typeAndPress(w, '카메라', '저장')
+    await vi.waitFor(() => expect(answers).toHaveLength(1))
+    expect(bodies).toEqual([])
+    answers[0]!({ ...NOTHING, status: 'NONE' })
+    await vi.waitFor(() => expect(bodies).toHaveLength(1))
+    expect(bodies[0]).toMatchObject({ name: '카메라' })
+  })
+
+  it('분석이 끝나고 미리보기만 기다릴 때도 확인 중으로 보이고 취소할 수 있다', async () => {
+    always({ ...NOTHING, status: 'FAILED' })
+    const bodies = capturePost()
+    let answer = () => {}
+    server.use(
+      http.get('*/api/trips/:tripId/me/carriage-preview', async () => {
+        await new Promise<void>((resolve) => (answer = resolve))
+        return HttpResponse.error()
+      }),
+    )
+    const w = await open()
+    await typeAndPress(w, '우산')
+    await pause(400)
+    expect(w.text()).toContain('반입 조건 확인 중…')
+    expect(disabled(w, '추가')).toBeDefined()
+    expect(nameField(w).attributes('aria-invalid')).toBeUndefined()
+    await press(w, '분석 취소')
+    await shown(w, '분석하지 못했어요')
+    expect(disabled(w, '미확인으로 저장')).toBeUndefined()
+    answer()
+    await pause()
+    expect(bodies).toEqual([])
+  })
+
+  it.each([
+    [401, 'UNAUTHENTICATED'],
+    [404, 'TRIP_NOT_FOUND'],
+  ])('기다리던 미리보기가 %s이면 화면을 옮기고 저장하지 않는다', async (status, code) => {
+    preferences(false)
+    const bodies = capturePost()
+    const w = await open()
+    await enterName(w, '카메라')
+    await vi.waitFor(() => expect(weight(w).element.value).toBe('500'))
+    let failed = false
+    server.use(
+      http.get('*/api/trips/:tripId/me/carriage-preview', () => {
+        failed = true
+        return HttpResponse.json({ code, message: '오류' }, { status })
+      }),
+    )
+    await typeAndPress(w, '우산')
+    await vi.waitFor(() => expect(failed).toBe(true))
+    await pause(200)
+    expect(bodies).toEqual([])
+  })
+
+  it.each([
+    ['주의 품목이면', '배터리', batteryCaution, '기준으로 반입 조건을 확인해요'],
+    ['분석에 실패하면', '우산', { ...NOTHING, status: 'FAILED' as const }, '분석하지 못했어요'],
+    ['한도 안내가 뜨면', '우산', { ...NOTHING, status: 'LIMITED' as const }, '오늘 분석 30회를'],
+  ])('짐 수정도 %s 저장하지 않고 멈춘다', async (_, name, row, seen) => {
+    always(row)
+    const bodies = capturePatch()
+    const w = await open('/trips/tokyoTrip_42/my-items/201')
+    await typeAndPress(w, name, '저장')
+    await shown(w, seen)
+    await vi.waitFor(() => expect(w.text()).not.toContain('반입 조건 확인 중…'))
+    await pause()
+    expect(bodies).toEqual([])
+  })
+})
 
 describe('짐 추가 · 이름 자동 분석', () => {
   it('NT105a 후보 없이 배터리를 입력해도 위탁 금지와 용량을 묻고 원문과 품목을 함께 저장한다', async () => {
