@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { mount, type VueWrapper } from '@vue/test-utils'
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia } from 'pinia'
 import { createMemoryHistory } from 'vue-router'
 import { http, HttpResponse } from 'msw'
 import type { components } from '@/api/schema'
 import App from '@/App.vue'
+import { mockItemValidation } from '@/mocks/handlers'
 import { server } from '@/mocks/server'
 import { createAppRouter } from '@/router'
 
@@ -29,8 +30,12 @@ const NOT_FOUND = {
 let wrapper: VueWrapper | undefined
 afterEach(() => wrapper?.unmount())
 
-async function open(names: string[], excluded: string[] = []) {
-  const items = names.map((name, index) => favorite(index + 1, name))
+type Locations = Record<number, Schemas['ItemLocation']>
+async function open(names: string[], excluded: string[] = [], locations: Locations = {}) {
+  const items = names.map((name, index) => ({
+    ...favorite(index + 1, name),
+    location: locations[index + 1] ?? null,
+  }))
   const exclusions = excluded.map((name, index) => ({ id: index + 11, name }))
   server.use(
     http.get(FAVORITES, () =>
@@ -57,8 +62,8 @@ async function openExcluded(w: VueWrapper, shown: string) {
 }
 
 const batch = '*/api/trips/tokyoTrip_42/items/batch'
-async function selectFavorites(names: string[]) {
-  const w = await open(names)
+async function selectFavorites(names: string[], locations?: Locations) {
+  const w = await open(names, [], locations)
   await w.get('a[href$="/favorites/add"]').trigger('click')
   await vi.waitFor(() => expect(w.findAll('[type="checkbox"]')).toHaveLength(names.length))
   return w
@@ -119,6 +124,30 @@ describe('이번 여행에 추가', () => {
       { rows: [{ clientRowId: '1', favoriteId: 1, quantity: 2, location: 'CABIN' }] },
     ])
     expect(w.find('a[href$="/my-items/303"]').exists()).toBe(true)
+  })
+
+  it('NT68 위치 없이 저장한 짐은 서버가 정한 위치로 시작하고 저장한 위치는 그대로 둔다', async () => {
+    const asked: number[] = []
+    server.use(
+      http.post('*/api/trips/:tripId/item-validations', async ({ request }) => {
+        const { rows } = (await request.json()) as Schemas['ItemValidationsRequest']
+        asked.push(rows.length)
+        return HttpResponse.json({
+          rows: rows.map(mockItemValidation),
+        } satisfies Schemas['ItemValidationsResponse'])
+      }),
+    )
+    const names = Array.from({ length: 22 }, (_, i) => (i === 21 ? '지갑' : '카메라 ' + i))
+    const w = await selectFavorites(names, { 1: 'CABIN' })
+    const values = w.findAll<HTMLSelectElement>('select').map(({ element }) => element.value)
+    expect(values[0]).toBe('CABIN')
+    expect(values[1]).toBe('CHECKED')
+    expect(values[21]).toBe('ON_BODY')
+    expect(new Set(asked)).toEqual(new Set([1, 20]))
+    // 이미 정한 줄은 새로 고침 때 다시 묻지 않는다.
+    document.dispatchEvent(new Event('visibilitychange'))
+    await flushPromises()
+    expect(new Set(asked)).toEqual(new Set([1, 20]))
   })
 
   it('응답 유실 뒤 같은 키로 다시 보내고 일부 실패 시 실패한 행만 재시도한다', async () => {

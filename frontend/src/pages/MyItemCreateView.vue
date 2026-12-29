@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { startItemTimer, trackBeta } from '@/utils/betaEvents'
-import { computed, nextTick, ref, useTemplateRef } from 'vue'
+import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { components } from '@/api/schema'
 import CarriageBlockSheet from '@/components/organisms/carriage-block-sheet/CarriageBlockSheet.vue'
@@ -47,7 +47,7 @@ const toast = useToastStore()
 const tripId = computed(() => String(route.params.tripId))
 // 넣기 전에 멤버인지 확인한다. 아니면 토스트와 내 여행으로(log 12/22 '없는 여행방').
 const { myItems } = useMyItems(tripId)
-const { form, selected } = useNewItemForm('PERSONAL', myItems)
+const { form, selected, suggested } = useNewItemForm('PERSONAL', myItems)
 const {
   phase,
   result: analysis,
@@ -60,6 +60,7 @@ const {
   cancel,
 } = useItemAnalysis(tripId, () => ({ name: form.value.name, quantity: form.value.quantity }))
 const {
+  suggestedLocation,
   estimated,
   weightBody,
   notice,
@@ -81,6 +82,7 @@ const {
   analysis: () => analysis.value,
   aiWeightG: () => (analysis.value?.weightSource === 'AI' ? analysis.value.unitWeightG : null),
 })
+watch(suggestedLocation, (location) => (suggested.value = location))
 const weightMissing = computed(() => form.value.weightText.trim() === '')
 const analyzing = computed(() => phase.value === 'ANALYZING')
 /** 사전에 있거나 고른 품목이 있으면 분석이 실패해도 미확인이 아니다. */

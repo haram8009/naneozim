@@ -1235,6 +1235,7 @@ it('검토에서는 상태별로 묶고 편집을 취소하면 원래 항목을 
     }),
   )
   await button(w, '2종만 반영하기').trigger('click')
+  await vi.waitFor(() => expect(w.text()).toContain('신규 짐 보관 위치'))
   await button(w, '2건 적용').trigger('click')
   await vi.waitFor(() =>
     expect(sent?.rows[1]).toMatchObject({ name: '선크림', allowDuplicate: false }),
@@ -1713,6 +1714,7 @@ it('응답이 없으면 같은 요청을 보내고 부분 성공 뒤에는 실�
   await w.get('[aria-label="새로운 짐으로 등록"]').setValue(true)
   await button(w, '수정 완료').trigger('click')
   await button(w, '2종 반영하기').trigger('click')
+  await vi.waitFor(() => expect(w.text()).toContain('신규 짐 보관 위치'))
   expect(w.get<HTMLSelectElement>('[aria-label="전체 보관 위치"]').element.value).toBe('CHECKED')
   expect(w.get<HTMLSelectElement>('[aria-label="양말 보관 위치"]').element.value).toBe('CHECKED')
   await w.get('[aria-label="전체 보관 위치"]').setValue('CABIN')
@@ -1791,6 +1793,7 @@ it('사진 재시도에서 새로 등록된 짐과 이전 추천을 함께 보�
   await w.get('[aria-label="새로운 짐으로 등록"]').setValue(true)
   await button(w, '수정 완료').trigger('click')
   await button(w, '2종 반영하기').trigger('click')
+  await vi.waitFor(() => expect(w.text()).toContain('신규 짐 보관 위치'))
   await button(w, '2건 적용').trigger('click')
   await vi.waitFor(() => expect(w.text()).toContain('자주 챙기는 짐 1개 확인하기'))
   await button(w, '실패한 짐만 다시 시도').trigger('click')

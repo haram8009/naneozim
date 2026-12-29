@@ -159,6 +159,38 @@ describe('내 짐 추가', () => {
     expect(radio(wrapper, '위탁').element.checked).toBe(true)
   })
 
+  it('NT68 지갑을 적으면 저장될 위치인 몸에 지님을 보이고, 이름을 바꾸면 다시 맞춘다', async () => {
+    const bodies = capturePost()
+    const { wrapper } = await open()
+    expect(radio(wrapper, '위탁').element.checked).toBe(true)
+    await field(wrapper, '무엇을 챙기나요?').setValue('지갑')
+    await vi.waitFor(() => expect(radio(wrapper, '몸에 지님').element.checked).toBe(true))
+    await field(wrapper, '무엇을 챙기나요?').setValue('카메라')
+    await vi.waitFor(() => expect(radio(wrapper, '위탁').element.checked).toBe(true))
+    await field(wrapper, '무엇을 챙기나요?').setValue('지갑')
+    await vi.waitFor(() => expect(radio(wrapper, '몸에 지님').element.checked).toBe(true))
+    await button(wrapper, '추가').trigger('click')
+    await vi.waitFor(() => expect(bodies).toHaveLength(1))
+    expect(bodies[0]).not.toHaveProperty('location')
+  })
+
+  it('NT68 직접 고른 위치는 지갑을 적어도 바뀌지 않는다', async () => {
+    const bodies = capturePost()
+    const { wrapper } = await open()
+    await radio(wrapper, '기내').setValue(true)
+    const previewed = vi.fn<() => void>()
+    server.events.on('response:mocked', ({ request }) => {
+      if (request.url.includes('carriage-preview')) previewed()
+    })
+    await field(wrapper, '무엇을 챙기나요?').setValue('지갑')
+    await vi.waitFor(() => expect(previewed).toHaveBeenCalled())
+    await flushPromises()
+    expect(radio(wrapper, '기내').element.checked).toBe(true)
+    await button(wrapper, '추가').trigger('click')
+    await vi.waitFor(() => expect(bodies[0]?.location).toBe('CABIN'))
+    server.events.removeAllListeners()
+  })
+
   it('NT68 허용량이 늦게 도착해도 기내에서 위탁으로 바꾼 선택을 보낸다', async () => {
     const wait = deferred()
     const mine = mockMyItems()

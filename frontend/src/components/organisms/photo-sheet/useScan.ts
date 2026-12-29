@@ -1,5 +1,6 @@
 import { computed, onScopeDispose, ref, toRef } from 'vue'
 import { api, ApiError, call } from '@/api/client'
+import { fetchDefaultLocations } from '@/api/defaultLocations'
 import type { components } from '@/api/schema'
 import { useRecommendations } from '@/composables/useRecommendations'
 import { useTripErrorHandler } from '@/composables/useTripErrorHandler'
@@ -104,12 +105,30 @@ export function useScan(
     trackPacking({ name: 'photo_applied', tripId, checkedCount }, analysisId)
   }
   onScopeDispose(report)
-  function begin(id: string) {
-    if (!plan.value.length || plan.value.length > 100) return
+  /** 새 짐의 위치를 서버에 묻는 중인지. 그동안 검토에 머무르고 적용을 잠근다. */
+  const preparing = ref(false)
+  /** 새 짐은 서버가 정한 위치로 시작한다(#801). 위험 품목처럼 정하지 않은 짐은 여행의 기본 위치로 둔다. */
+  async function begin(id: string) {
+    if (preparing.value || !plan.value.length || plan.value.length > 100) return
+    const next = plan.value
+    const creates = next.filter((t) => t.input.action === 'CREATE')
+    if (creates.length) {
+      preparing.value = true
+      try {
+        const locations = await fetchDefaultLocations(trip(), creates, signal)
+        if (signal.aborted) return
+        creates.forEach((t, index) => (t.input.location = locations[index] ?? location))
+      } catch (e) {
+        if (!signal.aborted) handleError(e)
+        return
+      } finally {
+        preparing.value = false
+      }
+    }
     report()
     analysisId = id
     tripId = trip()
-    batch.value = plan.value
+    batch.value = next
     cleared.value = false
     if (additions.value.length) phase.value = 'locations'
     else void submit()
@@ -145,5 +164,17 @@ export function useScan(
       handleError(e)
     }
   }
-  return { plan, batch, additions, failed, counts, cleared, phase, begin, submit, recommendations }
+  return {
+    plan,
+    batch,
+    additions,
+    failed,
+    counts,
+    cleared,
+    phase,
+    preparing,
+    begin,
+    submit,
+    recommendations,
+  }
 }

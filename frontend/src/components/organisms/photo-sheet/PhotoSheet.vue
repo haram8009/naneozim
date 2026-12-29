@@ -46,14 +46,25 @@ function cancelPick() {
 /** 다시 눌러도 보낼 수 없는 이유. 있으면 사진 시트 대신 그 안내를 보인다. */
 const unavailable = ref<'limit' | 'paused' | null>(null)
 const analysisId = ref('')
-const { plan, batch, additions, failed, counts, cleared, phase, begin, submit, recommendations } =
-  useScan(
-    () => props.tripId,
-    () => results.value,
-    signal,
-    () => emit('applied'),
-    props.defaultLocation,
-  )
+const {
+  plan,
+  batch,
+  additions,
+  failed,
+  counts,
+  cleared,
+  phase,
+  preparing,
+  begin,
+  submit,
+  recommendations,
+} = useScan(
+  () => props.tripId,
+  () => results.value,
+  signal,
+  () => emit('applied'),
+  props.defaultLocation,
+)
 const { suggestions, busy: suggesting, decide, shown } = recommendations
 const offer = ref(false)
 watch(suggestions, (items) => {
@@ -285,7 +296,7 @@ async function analyze() {
       :total="plan.length"
       :checks="checks"
       :creates="creates"
-      :disabled="suggesting || !!busy"
+      :disabled="suggesting || preparing || !!busy"
       @apply="begin(analysisId)"
       @change="change"
       @remove="(key) => (rows = rows!.filter((r) => r.key !== key))"

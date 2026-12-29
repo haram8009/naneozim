@@ -1,8 +1,8 @@
-import { defaultLocation } from '@/utils/itemForm'
 import { newIdempotencyKey } from '@/utils/expense'
 import { rememberRoom, trackBeta } from '@/utils/betaEvents'
 import { onScopeDispose, ref, watch, type Ref } from 'vue'
 import { ApiError, api, call } from '@/api/client'
+import { fetchDefaultLocations } from '@/api/defaultLocations'
 import type { components } from '@/api/schema'
 import { useToastStore } from '@/stores/useToastStore'
 import { useRecommendations } from './useRecommendations'
@@ -71,9 +71,9 @@ export function useInitialItems(tripId: Ref<string>, destination?: () => string 
         (c) => c.source === 'FAVORITE' && c.location === null && !c.carriageCaution,
       )
       if (missing?.length) {
-        const { baggage } = await call(api.GET('/trips/{tripId}/me/items', { params }))
+        const locations = await fetchDefaultLocations(id, missing)
         if (stale()) return
-        for (const row of missing) row.location = defaultLocation(baggage)
+        missing.forEach((row, index) => (row.location = locations[index] ?? null))
       }
       let known = destination?.()
       if (known === undefined) {

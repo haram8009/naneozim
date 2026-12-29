@@ -9,6 +9,7 @@ import { createAppRouter } from '@/router'
 import {
   mockTripHome,
   mockInitialItems,
+  mockItemValidation,
   mockMyItems,
   mockSavedCandidate as candidate,
 } from '@/mocks/handlers'
@@ -85,31 +86,39 @@ async function openSheetAtHome() {
 
 const initialPath = '*/api/trips/:tripId/me/initial-items'
 describe('S28 처음 짐 고르기', () => {
-  it.each([
-    [15000, 'CHECKED'],
-    [0, 'CABIN'],
-  ])('위탁 허용량 %ig일 때 위치 없는 일반 짐만 %s으로 시작한다', async (allowance, expected) => {
-    const mine = mockMyItems()
-    mine.baggage!.checkedAllowanceG = Number(allowance)
-    server.use(http.get('*/api/trips/:tripId/me/items', () => HttpResponse.json(mine)))
-    const candidates = [
-      { ...candidate(1), location: null },
-      { ...candidate(2), location: 'ON_BODY' as const },
-      { ...candidate(3), location: null, carriageCaution: true },
-    ]
-    const calls = serve({ pending: true, items: [], candidates })
-    const { router, w } = await mountApp()
-    await arriveHome(router)
-    await vi.waitFor(() => expect(button(w, '선택한 짐으로 설정')).toBeDefined())
-    await button(w, '선택한 짐으로 설정')!.trigger('click')
-    await vi.waitFor(() =>
-      expect(calls.posts[0]?.favorites).toMatchObject([
-        { favoriteId: 1, location: expected },
-        { favoriteId: 2, location: 'ON_BODY' },
-        { favoriteId: 3, location: null },
-      ]),
-    )
-  })
+  it.each([['CHECKED' as const], ['CABIN' as const], ['ON_BODY' as const]])(
+    'NT68 위치 없는 일반 짐만 서버가 정한 %s로 시작한다',
+    async (expected) => {
+      const asked: string[] = []
+      server.use(
+        http.post('*/api/trips/:tripId/item-validations', async ({ request }) => {
+          const { rows } = (await request.json()) as components['schemas']['ItemValidationsRequest']
+          asked.push(...rows.map(({ name }) => name))
+          return HttpResponse.json({
+            rows: rows.map((row) => ({ ...mockItemValidation(row), defaultLocation: expected })),
+          } satisfies components['schemas']['ItemValidationsResponse'])
+        }),
+      )
+      const candidates = [
+        { ...candidate(1), location: null },
+        { ...candidate(2), location: 'ON_BODY' as const },
+        { ...candidate(3), location: null, carriageCaution: true },
+      ]
+      const calls = serve({ pending: true, items: [], candidates })
+      const { router, w } = await mountApp()
+      await arriveHome(router)
+      await vi.waitFor(() => expect(button(w, '선택한 짐으로 설정')).toBeDefined())
+      await button(w, '선택한 짐으로 설정')!.trigger('click')
+      await vi.waitFor(() =>
+        expect(calls.posts[0]?.favorites).toMatchObject([
+          { favoriteId: 1, location: expected },
+          { favoriteId: 2, location: 'ON_BODY' },
+          { favoriteId: 3, location: null },
+        ]),
+      )
+      expect(asked).toEqual(['저장 1'])
+    },
+  )
 
   it('저장한 짐의 수량·위치와 직접 입력한 용량을 이번 여행에만 적용한다', async () => {
     const battery = { ...candidate(1), name: '보조배터리', carriageCaution: true }

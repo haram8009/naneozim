@@ -2,6 +2,7 @@
 import { computed, nextTick, onScopeDispose, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { api, ApiError, call } from '@/api/client'
+import { fetchDefaultLocations } from '@/api/defaultLocations'
 import type { components } from '@/api/schema'
 import { Button } from '@/components/atoms/button'
 import PageHeader from '@/components/molecules/page-header/PageHeader.vue'
@@ -89,11 +90,22 @@ async function load() {
       call(api.GET('/trips/{tripId}/me/items', { params: { path: { tripId: tripId.value } } })),
     ])
     if (current !== generation) return
+    // 저장한 위치가 없으면 서버가 정한 위치로 시작한다. 이미 보이는 줄은 화면의 위치를 두므로 다시 묻지 않는다.
+    const missing = saved.items.filter((f) => {
+      const old = rows.value?.find((row) => row.id === f.id)
+      return f.location === null && (!old || identity(old) !== identity(f))
+    })
+    const locations = await fetchDefaultLocations(
+      tripId.value,
+      missing.map(({ name, catalogItem }) => ({ name, catalogItemId: catalogItem?.catalogItemId })),
+    )
+    if (current !== generation) return
+    const suggested = new Map(missing.map(({ id }, index) => [id, locations[index]]))
     const registeredKeys = new Set(mine.items.map(({ item }) => identity(item)))
     rows.value = saved.items.map((f) => {
       const registered = registeredKeys.has(identity(f))
       const old = rows.value?.find((row) => row.id === f.id)
-      const location = f.location ?? defaultLocation(mine.baggage)
+      const location = f.location ?? suggested.get(f.id) ?? defaultLocation(mine.baggage)
       if (!old) return { ...f, location, registered, selected: !registered }
       if (registered && !old.registered) old.selected = false
       if (old.version !== f.version)

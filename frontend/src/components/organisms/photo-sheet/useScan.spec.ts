@@ -137,3 +137,51 @@ it('적용 결과를 받지 못하면 보내지 않는다', async () => {
   await new Promise((resolve) => setTimeout(resolve, 20))
   expect(photoCounts()).toEqual([])
 })
+
+it('NT68 새 짐은 서버가 정한 위치로 시작하고, 위험 품목처럼 정하지 못하면 여행의 기본 위치로 둔다', async () => {
+  const rows = ['지갑', '보조배터리', '카메라'].map((name) => ({
+    ...draft({ name, quantity: 1, uncertain: false, candidates: [] }),
+    targets: ['new' as const],
+  }))
+  scope = effectScope()
+  const scan = scope.run(() =>
+    useScan(
+      () => 'tokyoTrip_42',
+      () => reviewRows(rows, []),
+      new AbortController().signal,
+      () => {},
+      'CABIN',
+    ),
+  )!
+  scan.begin('a')
+  expect(scan.preparing.value).toBe(true)
+  await vi.waitFor(() => expect(scan.phase.value).toBe('locations'))
+  expect(scan.preparing.value).toBe(false)
+  expect(scan.additions.value.map(({ input }) => input.location)).toEqual([
+    'ON_BODY',
+    'CABIN',
+    'CHECKED',
+  ])
+})
+
+it('위치를 받지 못하면 검토에 머무르고 다시 누를 수 있다', async () => {
+  server.use(http.post('*/api/trips/:tripId/item-validations', () => HttpResponse.error()))
+  const rows = [
+    {
+      ...draft({ name: '지갑', quantity: 1, uncertain: false, candidates: [] }),
+      targets: ['new' as const],
+    },
+  ]
+  scope = effectScope()
+  const scan = scope.run(() =>
+    useScan(
+      () => 'tokyoTrip_42',
+      () => reviewRows(rows, []),
+      new AbortController().signal,
+      () => {},
+    ),
+  )!
+  scan.begin('a')
+  await vi.waitFor(() => expect(scan.preparing.value).toBe(false))
+  expect(scan.phase.value).toBe('review')
+})
