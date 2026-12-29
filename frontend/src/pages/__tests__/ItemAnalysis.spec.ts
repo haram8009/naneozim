@@ -61,6 +61,16 @@ async function enterName(w: VueWrapper, name: string) {
   await nameField(w).trigger('blur')
 }
 
+/** 위험 품목이라 비운 위치를 위탁으로 고른다(#803). */
+async function pickChecked(w: VueWrapper) {
+  await shown(w, '어디에 넣을지 골라 주세요')
+  await w
+    .findAll('label')
+    .find((l) => l.text().startsWith('위탁'))!
+    .get('input')
+    .setValue(true)
+}
+
 /** 분석을 붙잡아 두고 답을 정한다. 답하지 않으면 분석 중이다. */
 function hold() {
   const names: string[] = []
@@ -154,6 +164,7 @@ describe('짐 추가 · 이름 자동 분석', () => {
     const w = await open()
     await weight(w).setValue('215')
     await enterName(w, '배터리')
+    await pickChecked(w)
     await shown(w, '위탁에는 넣을 수 없어요')
     await shown(w, '배터리 정보 입력')
     expect(nameField(w).element.value).toBe('배터리')
@@ -173,6 +184,30 @@ describe('짐 추가 · 이름 자동 분석', () => {
       conditions: { batteryWh: 50 },
       weightG: 215,
     })
+  })
+
+  it('주의 품목도 위치를 고르기 전에 용량이 넘으면 용량 규정을 알린다', async () => {
+    always(batteryCaution)
+    const w = await open()
+    await enterName(w, '배터리')
+    await shown(w, '배터리 정보 입력')
+    await press(w, '배터리 정보 입력')
+    await radio(w, 'Wh').setValue(true)
+    await field(w, '정격 용량').setValue('200')
+    await dialog(w).trigger('submit')
+    await shown(w, '160Wh 이하')
+    expect(w.text()).not.toContain('비행기에 실을 수 없어요')
+  })
+
+  it('NT27 주의 품목의 수량을 바꾸고 재검사가 실패해도 위치를 고르라는 안내를 남긴다', async () => {
+    always(batteryCaution)
+    const w = await open()
+    await enterName(w, '배터리')
+    await shown(w, '어디에 넣을지 골라 주세요')
+    server.use(http.post('*/api/trips/:tripId/item-validations', () => HttpResponse.error()))
+    await setStepper(w, 2)
+    await shown(w, '반입 조건을 확인하지 못했어요')
+    expect(w.text()).toContain('어디에 넣을지 골라 주세요')
   })
 
   it('주의 품목의 수량을 줄이고 재검사가 실패해도 옛 수량으로 차단하지 않는다', async () => {
@@ -205,6 +240,7 @@ describe('짐 추가 · 이름 자동 분석', () => {
     const bodies = capturePost()
     const w = await open()
     await enterName(w, '배터리')
+    await pickChecked(w)
     await shown(w, '위탁에는 넣을 수 없어요')
     await press(w, '다른 물건이에요')
     expect(w.text()).not.toContain('위탁에는 넣을 수 없어요')
@@ -1158,6 +1194,7 @@ describe('S24 품목 사전 검색', () => {
     expect(query(w).element.value).toBe('보조배터리')
     await press(w, '취소')
     expect(document.activeElement).toBe(button(w, '바꾸기')!.element)
+    await pickChecked(w)
     await press(w, '추가')
     await press(w, '기내로 변경')
     await shown(w, '배터리 정보')
@@ -1271,6 +1308,7 @@ describe('S24 품목 사전 검색', () => {
     await nameField(w).trigger('blur')
     await shown(w, '위탁 (넣을 수 없음)')
     expect(names).toEqual(['배터리'])
+    await pickChecked(w)
     await press(w, '추가')
     await press(w, '기내로 변경')
     await shown(w, '배터리 정보')

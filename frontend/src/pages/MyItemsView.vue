@@ -34,7 +34,6 @@ import {
   type ItemIssue,
   type ConfirmWarningRow,
 } from '@/utils/carriage'
-import { defaultLocation } from '@/utils/itemForm'
 import { floorPercent } from '@/utils/format'
 
 type Item = components['schemas']['ItemResponse']
@@ -510,7 +509,6 @@ const sections = computed<
   <PhotoSheet
     v-if="photo"
     :trip-id="tripId"
-    :default-location="defaultLocation(myItems?.baggage)"
     :items="items.filter((item) => item.category === 'PERSONAL')"
     :ai="ai"
     @applied="reload"

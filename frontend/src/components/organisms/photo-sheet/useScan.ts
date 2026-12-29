@@ -4,7 +4,6 @@ import { fetchDefaultLocations } from '@/api/defaultLocations'
 import type { components } from '@/api/schema'
 import { useRecommendations } from '@/composables/useRecommendations'
 import { useTripErrorHandler } from '@/composables/useTripErrorHandler'
-import { defaultLocation } from '@/utils/itemForm'
 import { trackPacking } from '@/utils/betaEvents'
 import type { reviewRows } from './photo'
 
@@ -39,7 +38,7 @@ const reasons: Record<string, string> = {
 }
 export const finding = (code: string) => reasons[code] ?? '목록에서 자세한 내용을 확인해 주세요.'
 
-function targets(review: Review, location: ReturnType<typeof defaultLocation>) {
+function targets(review: Review) {
   const list: Target[] = []
   const seen = new Set<number>()
   for (const { row, status, selected } of review) {
@@ -53,7 +52,8 @@ function targets(review: Review, location: ReturnType<typeof defaultLocation>) {
           action: 'CREATE',
           name,
           quantity: row.quantity!,
-          location,
+          // 등록하기 전에 서버가 정한 위치로 채운다(`locate`).
+          location: null,
           allowDuplicate: row.targets.includes('new'),
         },
       })
@@ -76,9 +76,8 @@ export function useScan(
   review: () => Review,
   signal: AbortSignal,
   applied: () => void,
-  location: ReturnType<typeof defaultLocation> = defaultLocation(),
 ) {
-  const plan = computed(() => targets(review(), location))
+  const plan = computed(() => targets(review()))
   const batch = ref<Target[]>([])
   const additions = computed(() => batch.value.filter((t) => t.input.action === 'CREATE'))
   const failed = computed(() => batch.value.filter((t) => t.outcome?.result === 'FAILED'))
@@ -109,7 +108,7 @@ export function useScan(
   onScopeDispose(report)
   /** 새 짐의 위치를 서버에 묻는 중인지. 그동안 검토를 잠근다(PhotoReview `locked`). */
   const preparing = ref(false)
-  /** 이름마다 서버가 정한 위치. 위험 품목처럼 정하지 않으면 null이다. */
+  /** 이름마다 서버가 정한 위치. 위험 품목이면 null이고 미정으로 시작한다(S10, #803). */
   const suggested = new Map<string, Location | null>()
   const creates = () => plan.value.filter((t) => t.input.action === 'CREATE')
   /** 새 짐의 처음 위치를 채운다(#801). 묻는 동안 새로 고침으로 새 짐이 늘면 더 묻는다. 시트가 닫혔으면 false. */
@@ -125,8 +124,7 @@ export function useScan(
     const before = new Map(batch.value.map((t) => [t.key, t]))
     for (const t of creates()) {
       const old = before.get(t.key)
-      t.input.location =
-        old?.name === t.name ? old.input.location : (suggested.get(t.name) ?? location)
+      t.input.location = old?.name === t.name ? old.input.location : (suggested.get(t.name) ?? null)
     }
     return true
   }

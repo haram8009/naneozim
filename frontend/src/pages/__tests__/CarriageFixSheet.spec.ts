@@ -47,12 +47,15 @@ async function open(page: 'new' | '201', total = page === 'new' ? 1 : 0) {
       .findAll('label')
       .find((l) => l.text().replace(' (넣을 수 없음)', '') === text)!
   /** 폼을 채우고 그 수량의 판정이 올 때까지 기다린다. */
-  async function fill(location: string, quantity = 1) {
-    if (page === 'new')
+  async function fill(location: string | null, quantity = 1) {
+    if (page === 'new') {
       await main()
         .get(`#${label('무엇을 챙기나요?').attributes('for')}`)
         .setValue('보조배터리')
-    await label(location).get('input').setValue(true)
+      // 위험 품목이면 위치를 비우므로 그 뒤에 고른다(#803).
+      await vi.waitFor(() => expect(w.text()).toContain('어디에 넣을지 골라 주세요'))
+    }
+    if (location) await label(location).get('input').setValue(true)
     if (quantity > 1) await setStepper(w, quantity)
     await vi.waitFor(() => expect(quantities[quantities.length - 1]).toBe(quantity))
     await flushPromises()
@@ -117,6 +120,16 @@ describe('저장할 때 여는 반입 시트', () => {
     expect(sheet().text()).toContain('기존 1개와 합치면 3개로, 허용 수량은 2개예요.')
     await press('1개로 변경')
     expect(bodies).toEqual([expect.objectContaining({ location: 'CABIN', quantity: 1 })])
+  })
+
+  it('위치를 고르지 않아도 한도를 넘은 수량은 묻고, 위치는 미정으로 저장한다', async () => {
+    const { bodies, fill, press, sheet } = await open('new')
+    await fill(null, 2)
+    await press('추가')
+    expect(sheet().text()).toContain('수량을 1개 줄여 주세요')
+    await press('1개로 변경')
+    expect(bodies).toEqual([expect.objectContaining({ quantity: 1 })])
+    expect(bodies[0]).not.toHaveProperty('location')
   })
 
   it('이미 한도가 찼으면 수량 변경 대신 돌아가기를 두고, 누르면 저장하지 않는다', async () => {

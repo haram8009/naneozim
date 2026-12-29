@@ -36,8 +36,10 @@ async function open() {
   await router.push('/trips/tokyoTrip_42/my-items')
   await router.push('/trips/tokyoTrip_42/my-items/new')
   await flushPromises()
-  const label = (text: string) => w.findAll('label').find((l) => l.text() === text)!
+  const label = (text: string) => w.findAll('label').find((l) => l.text().startsWith(text))!
   await w.get(`#${label('무엇을 챙기나요?').attributes('for')}`).setValue('보조배터리')
+  // 위험 품목이면 위치를 비우므로 그 뒤에 고른다(#803).
+  await vi.waitFor(() => expect(w.text()).toContain('어디에 넣을지 골라 주세요'))
   await label('위탁').get('input').setValue(true)
   await vi.waitFor(() => expect(trigger(w)).toBeDefined())
   return { w, router }

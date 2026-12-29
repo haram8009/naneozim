@@ -138,7 +138,7 @@ it('적용 결과를 받지 못하면 보내지 않는다', async () => {
   expect(photoCounts()).toEqual([])
 })
 
-it('NT68 새 짐은 서버가 정한 위치로 시작하고, 위험 품목처럼 정하지 못하면 여행의 기본 위치로 둔다', async () => {
+it('NT68 새 짐은 서버가 정한 위치로 시작하고, 위험 품목은 미정으로 둔다', async () => {
   const rows = ['지갑', '보조배터리', '카메라'].map((name) => ({
     ...draft({ name, quantity: 1, uncertain: false, candidates: [] }),
     targets: ['new' as const],
@@ -150,7 +150,6 @@ it('NT68 새 짐은 서버가 정한 위치로 시작하고, 위험 품목처럼
       () => reviewRows(rows, []),
       new AbortController().signal,
       () => {},
-      'CABIN',
     ),
   )!
   scan.begin('a')
@@ -159,8 +158,21 @@ it('NT68 새 짐은 서버가 정한 위치로 시작하고, 위험 품목처럼
   expect(scan.preparing.value).toBe(false)
   expect(scan.additions.value.map(({ input }) => input.location)).toEqual([
     'ON_BODY',
-    'CABIN',
+    null,
     'CHECKED',
+  ])
+  const sent = vi.fn<(rows: unknown) => void>()
+  server.use(
+    http.post('*/api/trips/:tripId/items/scan-confirm', async ({ request }) => {
+      sent(((await request.json()) as components['schemas']['ScanConfirmRequest']).rows)
+      return HttpResponse.error()
+    }),
+  )
+  await scan.submit()
+  expect(sent).toHaveBeenCalledWith([
+    expect.objectContaining({ name: '지갑', location: 'ON_BODY' }),
+    expect.objectContaining({ name: '보조배터리', location: null }),
+    expect.objectContaining({ name: '카메라', location: 'CHECKED' }),
   ])
 })
 

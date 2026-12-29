@@ -325,11 +325,23 @@ export function useItemFormCarriage(
   const checkedName = computed(
     () => chosen.value?.name ?? caution.value?.name ?? form.value.name.trim(),
   )
+  /** 지금 판정에서 넣을 수 없는 위치. 수량만 넘친 위치는 줄이면 되므로 뺀다(저장할 때 여는 시트와 같은 기준). */
+  const blockedLocations = computed(() => {
+    const carriage = conditions.carriage.value
+    return carriage ? LOCATIONS.filter((location) => blocked(carriage[location])) : []
+  })
+  const nowhere = computed(() => blockedLocations.value.length === LOCATIONS.length)
   /** 판정한 품목 이름과 고른 위치의 판정. 반입 규정 상세가 쓴다. 위치를 고르지 않았거나 항공편 없음이면 null. */
   const checked = computed(() => {
-    const { location } = form.value
     const carriage = conditions.carriage.value
-    if (!location || !carriage) return null
+    if (!carriage) return null
+    // 어디에도 넣을 수 없으면 위치를 고르기 전에도 알린다. 위탁은 용량이 아니라 위치만 사유로 주므로
+    // 용량이 문제인 위치를 먼저 본다(useCarriageBlock과 같다).
+    const fixable = LOCATIONS.find((value) =>
+      carriage[value].reasons.some(({ code }) => code === 'CONDITION_NOT_MET'),
+    )
+    const location = form.value.location ?? (nowhere.value ? (fixable ?? 'CHECKED') : null)
+    if (!location) return null
     return { name: checkedName.value, location, verdict: carriage[location] }
   })
   /** 지금 입력으로 받은 세 위치의 판정. 저장할 때 여는 시트가 쓴다. 다시 받는 중이거나 항공편 없음이면 null. */
@@ -375,6 +387,7 @@ export function useItemFormCarriage(
   const notice = computed(() => {
     const { location } = form.value
     const verdict = checked.value?.verdict ?? null
+    // 위치를 고르기 전에 뜨는 금지는 한 위치만의 일이 아니라 규칙 문구로 알린다.
     // 고른 품목이 금지면 위치 아래 빨간 한 줄, 조건부 허용은 노란 상자 그대로(log 12/22).
     // 이름 확인이 보이면 같은 뜻의 회색 줄은 뺀다.
     if (location && (chosen.value || caution.value) && verdict?.result === 'FORBIDDEN') {
@@ -386,11 +399,6 @@ export function useItemFormCarriage(
     }
     const next = carriageNotice(verdict)
     return next?.kind === 'unknown' && nameCheck.value ? null : next
-  })
-  /** 지금 판정에서 넣을 수 없는 위치. 수량만 넘친 위치는 줄이면 되므로 뺀다(저장할 때 여는 시트와 같은 기준). */
-  const blockedLocations = computed(() => {
-    const carriage = conditions.carriage.value
-    return carriage ? LOCATIONS.filter((location) => blocked(carriage[location])) : []
   })
   /**
    * 세 위치의 판정에 더 확인할 것이 없는지. 확인 필요와 조건부 허용은 남은 확인이 있어 빼고, 어디에도 넣을 수 없는
@@ -405,9 +413,45 @@ export function useItemFormCarriage(
       results.some((result) => result !== 'FORBIDDEN')
     )
   })
-  /** 위치를 고르지 않고 저장하면 들어가는 위치. 아직 모르거나 위험 품목이면 null. */
-  const suggestedLocation = computed(() => preview.value?.defaultLocation ?? null)
+  /**
+   * 위치를 고르지 않고 저장하면 들어가는 위치와 항공편이 있는지. 수량과 관계없으므로, 수량을 바꾼 뒤 미리보기를
+   * 받지 못해도 같은 이름과 품목이면 앞서 받은 것을 쓴다(#803).
+   */
+  const itemKey = computed(() =>
+    JSON.stringify([
+      form.value.name.trim(),
+      chosen.value?.catalogItemId,
+      caution.value?.catalogItemId,
+    ]),
+  )
+  const placement = ref<{
+    key: string
+    location: CarriagePreview['defaultLocation']
+    flight: boolean
+  } | null>(null)
+  watch(
+    [preview, itemKey],
+    ([next, key]) => {
+      if (next) {
+        placement.value = {
+          key,
+          location: next.restricted ? null : next.defaultLocation,
+          // 주의 품목은 항공편이 있을 때만 오고, 그 판정은 수량을 바꾸면 비므로 항공편을 가리는 데 쓰지 않는다.
+          flight: !!caution.value || next.carriage !== null,
+        }
+      } else if (placement.value?.key !== key) placement.value = null
+    },
+    { immediate: true },
+  )
+  /** 위치를 고르지 않고 저장하면 들어가는 위치. 위험 품목이면 비워 두므로 null이고, 아직 모르면 undefined다. */
+  const suggestedLocation = computed(() => placement.value?.location)
+  /** 위험 품목이라 위치를 골라야 하는지(S10). 항공편이 없으면 고르라고 하지 않는다. */
+  const locationNeeded = computed(
+    () =>
+      form.value.location === null && placement.value?.location === null && placement.value.flight,
+  )
   return {
+    locationNeeded,
     suggestedLocation,
     caution,
     dismissCaution,
