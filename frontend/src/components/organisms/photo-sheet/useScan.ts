@@ -1,4 +1,4 @@
-import { computed, onScopeDispose, ref, toRef, watch } from 'vue'
+import { computed, onScopeDispose, ref, toRef } from 'vue'
 import { api, ApiError, call } from '@/api/client'
 import { fetchDefaultLocations } from '@/api/defaultLocations'
 import type { components } from '@/api/schema'
@@ -12,7 +12,7 @@ type Location = components['schemas']['ItemLocation']
 type Request = components['schemas']['ScanConfirmRequest']
 type Result = components['schemas']['ScanConfirmResponse']['rows'][number]
 type Review = ReturnType<typeof reviewRows>
-type Target = { name: string; input: Request['rows'][number]; outcome?: Result }
+type Target = { key?: symbol; name: string; input: Request['rows'][number]; outcome?: Result }
 
 export const labels = {
   CHECKED: '체크 완료',
@@ -46,6 +46,7 @@ function targets(review: Review, location: ReturnType<typeof defaultLocation>) {
     if (status === '신규') {
       const name = row.name.trim()
       list.push({
+        key: row.key,
         name,
         input: {
           clientRowId: crypto.randomUUID(),
@@ -106,30 +107,26 @@ export function useScan(
     trackPacking({ name: 'photo_applied', tripId, checkedCount }, analysisId)
   }
   onScopeDispose(report)
-  /** 새 짐의 위치를 서버에 묻는 중인지. 그동안 검토에 머무르고 적용을 잠근다. */
+  /** 새 짐의 위치를 서버에 묻는 중인지. 그동안 검토를 잠근다(PhotoReview `locked`). */
   const preparing = ref(false)
   /** 이름마다 서버가 정한 위치. 위험 품목처럼 정하지 않으면 null이다. */
   const suggested = new Map<string, Location | null>()
-  /** 처음 위치를 채운 짐. 검토로 돌아갔다 와도 직접 고른 위치를 덮지 않는다. */
-  const located = new WeakSet<Target>()
   const creates = () => plan.value.filter((t) => t.input.action === 'CREATE')
-  // 사진을 다시 고르면 검토가 비워진다. 그때 묻던 위치는 버린다.
-  let reviewed = 0
-  watch(plan, (next) => next.length || reviewed++, { flush: 'sync' })
-  /** 새 짐의 처음 위치를 채운다(#801). 묻는 동안 검토에서 고친 짐까지 채우고, 더 진행하면 안 되면 false. */
+  /** 새 짐의 처음 위치를 채운다(#801). 묻는 동안 새로 고침으로 새 짐이 늘면 더 묻는다. 시트가 닫혔으면 false. */
   async function locate() {
-    const asked = reviewed
     for (;;) {
       const missing = creates().filter((t) => !suggested.has(t.name))
       if (!missing.length) break
       const locations = await fetchDefaultLocations(trip(), missing, signal)
-      if (signal.aborted || asked !== reviewed) return false
+      if (signal.aborted) return false
       missing.forEach((t, index) => suggested.set(t.name, locations[index] ?? null))
     }
+    // 검토로 돌아갔다 왔으면 앞서 고른 위치를 둔다. 새로 고침으로 검토가 다시 계산돼도 줄의 key는 같다.
+    const before = new Map(batch.value.map((t) => [t.key, t]))
     for (const t of creates()) {
-      if (located.has(t)) continue
-      located.add(t)
-      t.input.location = suggested.get(t.name) ?? location
+      const old = before.get(t.key)
+      t.input.location =
+        old?.name === t.name ? old.input.location : (suggested.get(t.name) ?? location)
     }
     return true
   }

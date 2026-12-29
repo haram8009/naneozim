@@ -206,17 +206,25 @@ function review(...initial: string[]) {
 }
 
 it('검토로 돌아갔다가 다시 적용해도 직접 고른 위치를 둔다', async () => {
-  const { scan } = review('지갑')
+  const { rows, scan } = review('지갑')
   scan.begin('a')
   await vi.waitFor(() => expect(scan.phase.value).toBe('locations'))
   scan.additions.value[0]!.input.location = 'CABIN'
   scan.phase.value = 'review'
+  // 내 짐을 새로 고치면 검토가 다시 계산된다.
+  rows.value = [...rows.value]
   scan.begin('a')
   await vi.waitFor(() => expect(scan.phase.value).toBe('locations'))
   expect(scan.additions.value[0]!.input.location).toBe('CABIN')
+  // 이름을 바꾸면 다른 짐이라 새 기본 위치로 시작한다.
+  scan.phase.value = 'review'
+  rows.value = [{ ...rows.value[0]!, name: '카메라' }]
+  scan.begin('a')
+  await vi.waitFor(() => expect(scan.phase.value).toBe('locations'))
+  expect(scan.additions.value[0]!.input.location).toBe('CHECKED')
 })
 
-it('위치를 묻는 동안 검토에서 지우거나 바꾼 짐은 바뀐 대로 연다', async () => {
+it('위치를 묻는 동안 검토가 다시 계산되면 바뀐 대로 연다', async () => {
   const { rows, entry, scan } = review('카메라', '우산')
   scan.begin('a')
   rows.value = [entry('지갑')]
@@ -224,13 +232,4 @@ it('위치를 묻는 동안 검토에서 지우거나 바꾼 짐은 바뀐 대�
   expect(scan.additions.value.map(({ name, input }) => [name, input.location])).toEqual([
     ['지갑', 'ON_BODY'],
   ])
-})
-
-it('위치를 묻는 동안 사진을 다시 고르면 앞 사진의 위치 화면을 열지 않는다', async () => {
-  const { rows, entry, scan } = review('카메라')
-  scan.begin('a')
-  rows.value = []
-  rows.value = [entry('지갑')]
-  await vi.waitFor(() => expect(scan.preparing.value).toBe(false))
-  expect(scan.phase.value).toBe('review')
 })
