@@ -123,10 +123,19 @@ describe('공용 짐 추가', () => {
     const { wrapper } = await open()
     await field(wrapper, '무엇을 가져가나요?').setValue('보조배터리')
     await vi.waitFor(() => expect(wrapper.text()).toContain('어디에 넣을지 골라 주세요'))
-    expect(wrapper.findAll('input:checked').length).toBe(2)
+    expect(radio(wrapper, '기내').element.checked).toBe(false)
+    expect(wrapper.get('input:checked').element.closest('fieldset')?.textContent).not.toContain(
+      '위탁',
+    )
     await button(wrapper, '공용 짐 추가').trigger('click')
     await vi.waitFor(() => expect(bodies).toHaveLength(1))
     expect(bodies[0]).not.toHaveProperty('location')
+  })
+
+  it('어디에도 넣을 수 없는 품목도 위치만 비우지 않고 고르라고 알린다', async () => {
+    const { wrapper } = await open()
+    await field(wrapper, '무엇을 가져가나요?').setValue('폭죽')
+    await vi.waitFor(() => expect(wrapper.text()).toContain('어디에 넣을지 골라 주세요'))
   })
 
   it('NT68 지갑을 공용 짐으로 적어도 위탁으로 둔다', async () => {

@@ -161,6 +161,19 @@ it('NT68 새 짐은 서버가 정한 위치로 시작하고, 위험 품목은 �
     null,
     'CHECKED',
   ])
+  const sent = vi.fn<(rows: unknown) => void>()
+  server.use(
+    http.post('*/api/trips/:tripId/items/scan-confirm', async ({ request }) => {
+      sent(((await request.json()) as components['schemas']['ScanConfirmRequest']).rows)
+      return HttpResponse.error()
+    }),
+  )
+  await scan.submit()
+  expect(sent).toHaveBeenCalledWith([
+    expect.objectContaining({ name: '지갑', location: 'ON_BODY' }),
+    expect.objectContaining({ name: '보조배터리', location: null }),
+    expect.objectContaining({ name: '카메라', location: 'CHECKED' }),
+  ])
 })
 
 it('위치를 받지 못하면 검토에 머무르고 다시 누를 수 있다', async () => {

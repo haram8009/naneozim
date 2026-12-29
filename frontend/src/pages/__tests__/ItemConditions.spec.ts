@@ -244,6 +244,17 @@ describe('짐 추가 · 추가 조건 (#443)', () => {
     expect(bodies[0]).not.toHaveProperty('location')
   })
 
+  it('위치를 고르기 전에 용량 때문에 어디에도 넣을 수 없으면 위탁이 아니라 용량 규정을 알린다', async () => {
+    const { w } = await open(NEW)
+    await field(w, '무엇을 챙기나요?').setValue('보조배터리')
+    await vi.waitFor(() => expect(button(w, '배터리 정보 입력')).toBeDefined())
+    await press(w, '배터리 정보 입력')
+    await enterCapacity(w, '50000')
+    await vi.waitFor(() => expect(w.text()).toContain('160Wh 이하'))
+    expect(w.text()).not.toContain('위탁 수하물에 넣을 수 없어요')
+    expect(w.text()).not.toContain('어디에 넣을지 골라 주세요')
+  })
+
   it('다시 확인하는 동안 두 번 눌러도 한 번만 저장한다', async () => {
     const bodies = captureCreate()
     const { w } = await open(NEW)

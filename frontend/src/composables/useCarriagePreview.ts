@@ -334,9 +334,14 @@ export function useItemFormCarriage(
   /** 판정한 품목 이름과 고른 위치의 판정. 반입 규정 상세가 쓴다. 위치를 고르지 않았거나 항공편 없음이면 null. */
   const checked = computed(() => {
     const carriage = conditions.carriage.value
-    // 어디에도 넣을 수 없으면 위치를 고르기 전에도 알린다. 사유가 세 위치에 똑같이 걸린다.
-    const location = form.value.location ?? (nowhere.value ? 'CHECKED' : null)
-    if (!location || !carriage) return null
+    if (!carriage) return null
+    // 어디에도 넣을 수 없으면 위치를 고르기 전에도 알린다. 위탁은 용량이 아니라 위치만 사유로 주므로
+    // 용량이 문제인 위치를 먼저 본다(useCarriageBlock과 같다).
+    const fixable = LOCATIONS.find((value) =>
+      carriage[value].reasons.some(({ code }) => code === 'CONDITION_NOT_MET'),
+    )
+    const location = form.value.location ?? (nowhere.value ? (fixable ?? 'CHECKED') : null)
+    if (!location) return null
     return { name: checkedName.value, location, verdict: carriage[location] }
   })
   /** 지금 입력으로 받은 세 위치의 판정. 저장할 때 여는 시트가 쓴다. 다시 받는 중이거나 항공편 없음이면 null. */
@@ -387,7 +392,12 @@ export function useItemFormCarriage(
       // 위치 때문이 아닌 금지는 내 짐 줄과 같은 문구로 알린다(log 12/23 '내 짐 줄의 금지 문구').
       const code = verdict.reasons[0]?.code
       const other = code === 'PROHIBITED' || code === 'QUANTITY_EXCEEDED'
-      const text = other ? verdictText(verdict, location) : BLOCKED_TEXT[location]
+      // 고르기 전이면 어디에도 넣을 수 없는 것이라 한 위치만 말하지 않는다.
+      const text = !form.value.location
+        ? '비행기에 실을 수 없어요'
+        : other
+          ? verdictText(verdict, location)
+          : BLOCKED_TEXT[location]
       return { kind: 'blocked', text } as const
     }
     const next = carriageNotice(verdict)
@@ -410,13 +420,15 @@ export function useItemFormCarriage(
   const suggestedLocation = computed(() =>
     preview.value?.restricted ? null : (preview.value?.defaultLocation ?? undefined),
   )
-  /** 위험 품목이라 위치를 골라야 하는지(S10). 항공편이 없거나 어디에도 넣을 수 없으면 고르라고 하지 않는다. */
+  /**
+   * 위험 품목이라 위치를 골라야 하는지(S10). 항공편이 없으면 고르라고 하지 않는다.
+   * 주의 품목은 항공편이 있을 때만 오고, 그 판정은 수량을 바꾸면 비므로 항공편을 가리는 데 쓰지 않는다.
+   */
   const locationNeeded = computed(
     () =>
       form.value.location === null &&
       !!preview.value?.restricted &&
-      preview.value.carriage !== null &&
-      !nowhere.value,
+      (!!caution.value || preview.value.carriage !== null),
   )
   return {
     locationNeeded,

@@ -227,7 +227,7 @@ function keepLocation() {
       :analyzing="analyzing"
       :name-invalid="failed"
       :blocked-locations="blockedLocations"
-      :location-needed="locationNeeded"
+      :location-needed="locationNeeded && !notice"
       :quantity-hint="quantityHint"
       @name-done="!checkingName && catalogItemId == null && finishName()"
     >

@@ -186,6 +186,17 @@ describe('짐 추가 · 이름 자동 분석', () => {
     })
   })
 
+  it('NT27 주의 품목의 수량을 바꾸고 재검사가 실패해도 위치를 고르라는 안내를 남긴다', async () => {
+    always(batteryCaution)
+    const w = await open()
+    await enterName(w, '배터리')
+    await shown(w, '어디에 넣을지 골라 주세요')
+    server.use(http.post('*/api/trips/:tripId/item-validations', () => HttpResponse.error()))
+    await setStepper(w, 2)
+    await shown(w, '반입 조건을 확인하지 못했어요')
+    expect(w.text()).toContain('어디에 넣을지 골라 주세요')
+  })
+
   it('주의 품목의 수량을 줄이고 재검사가 실패해도 옛 수량으로 차단하지 않는다', async () => {
     const w = await open()
     await radio(w, '기내').setValue(true)
