@@ -14,6 +14,9 @@ type Story = StoryObj<typeof meta>
 /** 분석 중(Figma 1453:8161) */
 export const Analyzing: Story = { args: { phase: 'ANALYZING' } }
 
+/** 저장을 누르고 반입 미리보기만 기다림(#806). 분석이 끝난 까닭 대신 분석 중과 같게 보인다 */
+export const Waiting: Story = { args: { phase: 'FAILED', nameCheck: 'unmatched', waiting: true } }
+
 /** 사전에 있고 남은 조건이 없음(1453:8293) */
 export const Verified: Story = {
   args: { name: '카메라', phase: 'MATCHED', result: mockItemAnalysis('카메라'), verified: true },

@@ -97,7 +97,13 @@ const declined = computed(
   () => phase.value === 'CONSENT_REQUIRED' && consent.value === false && !matched.value,
 )
 const submitLabel = computed(() =>
-  failed.value ? '미확인으로 저장' : declined.value ? '직접 등록하기' : '추가',
+  waiting.value
+    ? '추가'
+    : failed.value
+      ? '미확인으로 저장'
+      : declined.value
+        ? '직접 등록하기'
+        : '추가',
 )
 const noticeRef = useTemplateRef('carriage-notice')
 const {
@@ -208,7 +214,11 @@ const {
   changeQuantity,
   close: closeFix,
 } = useCarriageFix({ form, judged, myItems, ask, save: create, opener: saveButton })
-const { waiting, press } = useSaveAfterAnalysis({
+const {
+  waiting,
+  press,
+  stop: stopWaiting,
+} = useSaveAfterAnalysis({
   name: () => `${tripId.value}\n${form.value.name.trim()}`,
   phase,
   previewing,
@@ -235,8 +245,8 @@ function keepLocation() {
       v-model="form"
       :categories="['PERSONAL', 'REQUIRED']"
       :weight-estimated="estimated"
-      :analyzing="analyzing"
-      :name-invalid="failed"
+      :analyzing="analyzing || waiting"
+      :name-invalid="failed && !waiting"
       :blocked-locations="blockedLocations"
       :location-needed="locationNeeded && !notice"
       :quantity-hint="quantityHint"
@@ -267,7 +277,7 @@ function keepLocation() {
             catalog-to="#catalog-entry"
             sheet-to="#name-check-sheet"
             @run="run"
-            @cancel="cancel"
+            @cancel="analyzing ? cancel() : stopWaiting()"
             @choose="choose"
             @direct="itemForm?.focusWeight()"
           />

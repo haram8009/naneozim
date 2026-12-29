@@ -89,5 +89,5 @@ export function useSaveAfterAnalysis({
     { flush: 'sync' },
   )
 
-  return { waiting, press }
+  return { waiting, press, stop }
 }

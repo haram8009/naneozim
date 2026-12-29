@@ -277,7 +277,7 @@ function keep() {
     <div class="flex min-h-5 items-center justify-between gap-3">
       <p v-if="line" :class="line.class">{{ line.text }}</p>
       <button
-        v-if="phase === 'ANALYZING'"
+        v-if="phase === 'ANALYZING' || waiting"
         type="button"
         class="-my-3 py-3 text-14 font-bold text-brand"
         @click="emit('cancel')"
@@ -285,7 +285,7 @@ function keep() {
         분석 취소
       </button>
       <button
-        v-else-if="failed && !waiting"
+        v-else-if="failed"
         type="button"
         class="-my-3 flex items-center gap-1 py-3 text-14 font-bold text-brand"
         @click="run"
@@ -294,7 +294,7 @@ function keep() {
         다시 시도
       </button>
       <button
-        v-else-if="declined && !waiting"
+        v-else-if="declined"
         ref="settings"
         type="button"
         aria-label="자동 분석 설정"

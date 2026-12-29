@@ -297,7 +297,11 @@ const {
 })
 /** 바꾼 것이 없으면 반입 문제를 묻지 않고 돌아간다. */
 const trySave = () => (Object.keys(changes.value).length === 0 ? save() : submit())
-const { waiting, press } = useSaveAfterAnalysis({
+const {
+  waiting,
+  press,
+  stop: stopWaiting,
+} = useSaveAfterAnalysis({
   name: () => `${tripId.value}\n${form.value.name.trim()}`,
   phase,
   previewing,
@@ -347,8 +351,8 @@ const deleteBody = computed(() =>
       v-model="form"
       :categories="[]"
       :weight-estimated="estimated"
-      :analyzing="analyzing"
-      :name-invalid="failed"
+      :analyzing="analyzing || waiting"
+      :name-invalid="failed && !waiting"
       :blocked-locations="blockedLocations"
       :quantity-hint="quantityHint"
       @name-done="!checkingName && catalogItemId == null && finishName()"
@@ -383,7 +387,7 @@ const deleteBody = computed(() =>
             catalog-to="#catalog-entry"
             sheet-to="#name-check-sheet"
             @run="run"
-            @cancel="cancel"
+            @cancel="analyzing ? cancel() : stopWaiting()"
             @choose="choose"
             @direct="itemForm?.focusWeight()"
           />
@@ -414,7 +418,7 @@ const deleteBody = computed(() =>
         :disabled="!valid || analyzing || waiting || saving || checking"
         @mousedown.prevent
         @click="press"
-        >{{ failed ? '미확인으로 저장' : '저장' }}</Button
+        >{{ failed && !waiting ? '미확인으로 저장' : '저장' }}</Button
       >
       <Button
         ref="delete-button"

@@ -210,8 +210,7 @@ describe('이름을 적고 바로 저장 (#806)', () => {
     const w = await open()
     await typeAndPress(w, '카메라')
     expect(bodies).toEqual([])
-    // 전송을 거절한 계정은 사전에 있는 이름인지 알기 전까지 '직접 등록하기'로 보인다.
-    expect(disabled(w, '직접 등록하기')).toBeDefined()
+    expect(disabled(w, '추가')).toBeDefined()
     await vi.waitFor(() => expect(bodies).toHaveLength(1))
     expect(previewed).toBe(true)
   })
@@ -405,6 +404,67 @@ describe('이름을 적고 바로 저장 (#806)', () => {
     answers[0]!({ ...NOTHING, status: 'NONE' })
     await vi.waitFor(() => expect(bodies).toHaveLength(1))
     expect(bodies[0]).toMatchObject({ name: '카메라' })
+  })
+
+  it('분석이 끝나고 미리보기만 기다릴 때도 확인 중으로 보이고 취소할 수 있다', async () => {
+    always({ ...NOTHING, status: 'FAILED' })
+    const bodies = capturePost()
+    let answer = () => {}
+    server.use(
+      http.get('*/api/trips/:tripId/me/carriage-preview', async () => {
+        await new Promise<void>((resolve) => (answer = resolve))
+        return HttpResponse.error()
+      }),
+    )
+    const w = await open()
+    await typeAndPress(w, '우산')
+    await pause(400)
+    expect(w.text()).toContain('반입 조건 확인 중…')
+    expect(disabled(w, '추가')).toBeDefined()
+    expect(nameField(w).attributes('aria-invalid')).toBeUndefined()
+    await press(w, '분석 취소')
+    await shown(w, '분석하지 못했어요')
+    expect(disabled(w, '미확인으로 저장')).toBeUndefined()
+    answer()
+    await pause()
+    expect(bodies).toEqual([])
+  })
+
+  it.each([
+    [401, 'UNAUTHENTICATED'],
+    [404, 'TRIP_NOT_FOUND'],
+  ])('기다리던 미리보기가 %s이면 화면을 옮기고 저장하지 않는다', async (status, code) => {
+    preferences(false)
+    const bodies = capturePost()
+    const w = await open()
+    await enterName(w, '카메라')
+    await vi.waitFor(() => expect(weight(w).element.value).toBe('500'))
+    let failed = false
+    server.use(
+      http.get('*/api/trips/:tripId/me/carriage-preview', () => {
+        failed = true
+        return HttpResponse.json({ code, message: '오류' }, { status })
+      }),
+    )
+    await typeAndPress(w, '우산')
+    await vi.waitFor(() => expect(failed).toBe(true))
+    await pause(200)
+    expect(bodies).toEqual([])
+  })
+
+  it.each([
+    ['주의 품목이면', '배터리', batteryCaution, '기준으로 반입 조건을 확인해요'],
+    ['분석에 실패하면', '우산', { ...NOTHING, status: 'FAILED' as const }, '분석하지 못했어요'],
+    ['한도 안내가 뜨면', '우산', { ...NOTHING, status: 'LIMITED' as const }, '오늘 분석 30회를'],
+  ])('짐 수정도 %s 저장하지 않고 멈춘다', async (_, name, row, seen) => {
+    always(row)
+    const bodies = capturePatch()
+    const w = await open('/trips/tokyoTrip_42/my-items/201')
+    await typeAndPress(w, name, '저장')
+    await shown(w, seen)
+    await vi.waitFor(() => expect(w.text()).not.toContain('반입 조건 확인 중…'))
+    await pause()
+    expect(bodies).toEqual([])
   })
 })
 

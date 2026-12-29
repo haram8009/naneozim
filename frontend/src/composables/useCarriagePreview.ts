@@ -36,7 +36,7 @@ export function useCarriagePreview(
   const preview = ref<CarriagePreview | null>(null)
   /** `preview`가 지금 입력(이름·수량)으로 받은 것인지. 다시 받는 동안에는 false다. */
   const fresh = ref(false)
-  /** 지금 입력의 답을 기다리는 중인지. 실패해도 끝난 것이다. */
+  /** 지금 입력의 답을 기다리는 중인지. 실패해도 끝난 것이다. 로그인이나 내 여행으로 옮길 때만 켜 둔다. */
   const pending = ref(false)
   const handleError = useTripErrorHandler()
   let latest = 0
@@ -78,8 +78,11 @@ export function useCarriagePreview(
         !(error instanceof ApiError) ||
         error.code === 'UNAUTHENTICATED' ||
         error.code === 'TRIP_NOT_FOUND'
-      )
+      ) {
+        // 다른 화면으로 옮기는 중이다. 끝난 것으로 알리면 기다리던 저장이 이어서 나간다(#806).
         handleError(error)
+        return
+      }
     }
     pending.value = false
   }
