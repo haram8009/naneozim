@@ -385,19 +385,16 @@ export function useItemFormCarriage(
   }
   /** 고른 위치의 반입 안내. 위치를 고르지 않았거나 항공편 없음이면 null. */
   const notice = computed(() => {
-    const { location = null, verdict = null } = checked.value ?? {}
+    const { location } = form.value
+    const verdict = checked.value?.verdict ?? null
+    // 위치를 고르기 전에 뜨는 금지는 한 위치만의 일이 아니라 규칙 문구로 알린다.
     // 고른 품목이 금지면 위치 아래 빨간 한 줄, 조건부 허용은 노란 상자 그대로(log 12/22).
     // 이름 확인이 보이면 같은 뜻의 회색 줄은 뺀다.
     if (location && (chosen.value || caution.value) && verdict?.result === 'FORBIDDEN') {
       // 위치 때문이 아닌 금지는 내 짐 줄과 같은 문구로 알린다(log 12/23 '내 짐 줄의 금지 문구').
       const code = verdict.reasons[0]?.code
       const other = code === 'PROHIBITED' || code === 'QUANTITY_EXCEEDED'
-      // 고르기 전이면 어디에도 넣을 수 없는 것이라 한 위치만 말하지 않는다.
-      const text = !form.value.location
-        ? '비행기에 실을 수 없어요'
-        : other
-          ? verdictText(verdict, location)
-          : BLOCKED_TEXT[location]
+      const text = other ? verdictText(verdict, location) : BLOCKED_TEXT[location]
       return { kind: 'blocked', text } as const
     }
     const next = carriageNotice(verdict)
@@ -416,19 +413,42 @@ export function useItemFormCarriage(
       results.some((result) => result !== 'FORBIDDEN')
     )
   })
-  /** 위치를 고르지 않고 저장하면 들어가는 위치. 위험 품목이면 비워 두므로 null이고, 아직 모르면 undefined다. */
-  const suggestedLocation = computed(() =>
-    preview.value?.restricted ? null : (preview.value?.defaultLocation ?? undefined),
-  )
   /**
-   * 위험 품목이라 위치를 골라야 하는지(S10). 항공편이 없으면 고르라고 하지 않는다.
-   * 주의 품목은 항공편이 있을 때만 오고, 그 판정은 수량을 바꾸면 비므로 항공편을 가리는 데 쓰지 않는다.
+   * 위치를 고르지 않고 저장하면 들어가는 위치와 항공편이 있는지. 수량과 관계없으므로, 수량을 바꾼 뒤 미리보기를
+   * 받지 못해도 같은 이름과 품목이면 앞서 받은 것을 쓴다(#803).
    */
+  const itemKey = computed(() =>
+    JSON.stringify([
+      form.value.name.trim(),
+      chosen.value?.catalogItemId,
+      caution.value?.catalogItemId,
+    ]),
+  )
+  const placement = ref<{
+    key: string
+    location: CarriagePreview['defaultLocation']
+    flight: boolean
+  } | null>(null)
+  watch(
+    [preview, itemKey],
+    ([next, key]) => {
+      if (next) {
+        placement.value = {
+          key,
+          location: next.restricted ? null : next.defaultLocation,
+          // 주의 품목은 항공편이 있을 때만 오고, 그 판정은 수량을 바꾸면 비므로 항공편을 가리는 데 쓰지 않는다.
+          flight: !!caution.value || next.carriage !== null,
+        }
+      } else if (placement.value?.key !== key) placement.value = null
+    },
+    { immediate: true },
+  )
+  /** 위치를 고르지 않고 저장하면 들어가는 위치. 위험 품목이면 비워 두므로 null이고, 아직 모르면 undefined다. */
+  const suggestedLocation = computed(() => placement.value?.location)
+  /** 위험 품목이라 위치를 골라야 하는지(S10). 항공편이 없으면 고르라고 하지 않는다. */
   const locationNeeded = computed(
     () =>
-      form.value.location === null &&
-      !!preview.value?.restricted &&
-      (!!caution.value || preview.value.carriage !== null),
+      form.value.location === null && placement.value?.location === null && placement.value.flight,
   )
   return {
     locationNeeded,

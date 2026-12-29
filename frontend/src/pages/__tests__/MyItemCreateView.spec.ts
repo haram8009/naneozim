@@ -227,6 +227,26 @@ describe('내 짐 추가', () => {
     expect(picked(wrapper)).toEqual(['기내'])
   })
 
+  it('NT27 수량을 바꾼 뒤 미리보기가 실패해도 같은 이름이면 위치를 비워 두고, 이름을 바꾸면 잊는다', async () => {
+    const { wrapper } = await open()
+    await field(wrapper, '무엇을 챙기나요?').setValue('보조배터리')
+    await vi.waitFor(() => expect(wrapper.text()).toContain(NEEDS_LOCATION))
+    const failed = vi.fn<() => void>()
+    server.use(
+      http.get('*/api/trips/:tripId/me/carriage-preview', () => {
+        failed()
+        return HttpResponse.error()
+      }),
+    )
+    await setStepper(wrapper, 2)
+    await vi.waitFor(() => expect(failed).toHaveBeenCalled())
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(picked(wrapper)).toEqual([])
+    expect(wrapper.text()).toContain(NEEDS_LOCATION)
+    await field(wrapper, '무엇을 챙기나요?').setValue('카메라')
+    expect(picked(wrapper)).toEqual(['위탁'])
+  })
+
   it('NT27 위험 품목이 아닌 이름으로 바꾸면 위탁으로 돌아온다', async () => {
     const { wrapper } = await open()
     await field(wrapper, '무엇을 챙기나요?').setValue('보조배터리')

@@ -186,6 +186,19 @@ describe('짐 추가 · 이름 자동 분석', () => {
     })
   })
 
+  it('주의 품목도 위치를 고르기 전에 용량이 넘으면 용량 규정을 알린다', async () => {
+    always(batteryCaution)
+    const w = await open()
+    await enterName(w, '배터리')
+    await shown(w, '배터리 정보 입력')
+    await press(w, '배터리 정보 입력')
+    await radio(w, 'Wh').setValue(true)
+    await field(w, '정격 용량').setValue('200')
+    await dialog(w).trigger('submit')
+    await shown(w, '160Wh 이하')
+    expect(w.text()).not.toContain('비행기에 실을 수 없어요')
+  })
+
   it('NT27 주의 품목의 수량을 바꾸고 재검사가 실패해도 위치를 고르라는 안내를 남긴다', async () => {
     always(batteryCaution)
     const w = await open()

@@ -1,7 +1,7 @@
 import { nextTick, ref, type Ref } from 'vue'
 import type { components } from '@/api/schema'
-import type { Location } from '@/utils/carriage'
-import { carriageFix, type CarriageFix } from '@/utils/carriageFix'
+import { LOCATIONS, type Location } from '@/utils/carriage'
+import { blocked, carriageFix, type CarriageFix } from '@/utils/carriageFix'
 import { gramsFromInput } from '@/utils/format'
 import type { ItemFormValue } from '@/utils/itemForm'
 import type { MyItems } from './useMyItems'
@@ -42,8 +42,12 @@ export function useCarriageFix({
     return { bag: { ...bag, cabinTotalG: bag.cabinTotalG - own }, baggage }
   }
   function find() {
-    const { location, quantity, weightText } = form.value
-    if (!judged.value || !location) return null
+    const { quantity, weightText } = form.value
+    if (!judged.value) return null
+    // 개수 한도는 세 위치에 똑같이 걸린다. 위치를 고르지 않았으면 넣을 수 있는 위치로 수량만 본다(#803).
+    const { carriage } = judged.value
+    const location = form.value.location ?? LOCATIONS.find((value) => !blocked(carriage[value]))
+    if (!location) return null
     const weightG = gramsFromInput(weightText)
     return carriageFix({ ...judged.value, location, quantity, weightG, bags: bagsWithoutItem() })
   }
