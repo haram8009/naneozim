@@ -29,12 +29,16 @@ export function useTripHome(
   // keep이면 보이는 내용을 두고 다시 부른다(담당자를 정한 뒤 등). 실패하면 앞 응답을 그대로 둔다.
   // 마지막으로 보낸 요청의 응답만 쓴다. 화면을 떠나면 보낸 요청의 응답도 버린다.
   let latest = 0
+  /** 화면을 떠난 뒤 온 응답이 다시 부르면 방이 `undefined`라 404가 오고 보던 화면을 옮긴다(#800). */
+  let left = false
   onScopeDispose(() => {
     latest += 1
+    left = true
   })
   /** 끝나지 않은 조회 수. 체크 뒤 다시 부르는 동안 5초 새로고침이 그 응답을 버리지 않게 한다. */
   let loading = 0
   async function load(id: string, keep = false) {
+    if (left) return
     const request = ++latest
     loading += 1
     if (!keep) home.value = null

@@ -2,6 +2,7 @@ import { computed, nextTick, ref, watch, type Ref } from 'vue'
 import { onBeforeRouteLeave } from 'vue-router'
 import { api, call } from '@/api/client'
 import type { components } from '@/api/schema'
+import { useStayed } from './useStayed'
 import { useTripErrorHandler } from './useTripErrorHandler'
 
 /**
@@ -15,6 +16,7 @@ export function useCarriageDetail(
   opener: Readonly<Ref<{ focus: () => void } | null>>,
 ) {
   const handleError = useTripErrorHandler()
+  const trackStay = useStayed()
   const requested = ref(false)
   const route = ref<components['schemas']['TripSummary']['route'] | null>(null)
   const open = computed(() => requested.value && available())
@@ -28,13 +30,15 @@ export function useCarriageDetail(
 
   async function show() {
     const id = tripId.value
+    const stayed = trackStay()
     requested.value = true
     route.value = null
     try {
       const { trip } = await call(api.GET('/trips/{tripId}', { params: { path: { tripId: id } } }))
-      if (id === tripId.value) route.value = trip.route
+      if (stayed()) route.value = trip.route
     } catch (error) {
-      if (id === tripId.value) handleError(error)
+      // 짐 수정의 `tripId`는 화면을 떠나도 그대로라 방으로는 가릴 수 없다(#800).
+      if (stayed()) handleError(error)
     }
   }
   const close = () => (requested.value = false)
