@@ -111,13 +111,14 @@ function go(step: 'rename' | 'remove') {
 
 /**
  * 닫고 그 멤버 줄로 포커스를 돌려준다. 다시 불러와 줄이 새로 그려질 수 있어 다시 찾는다.
- * 내보내 줄이 없어졌으면 누를 수 있는 첫 멤버 줄로 옮긴다.
+ * 내보내 줄이 없어졌으면 누를 수 있는 첫 멤버 줄로 옮긴다. 그사이 떠났으면(`stayed`) 다른 화면의 줄을 건드리지 않는다.
  */
-async function close(reloading?: Promise<void>) {
+async function close(reloading?: Promise<void>, stayed = () => true) {
   const id = sheet.value?.member.memberId
   sheet.value = null
   await reloading
   await nextTick()
+  if (!stayed()) return
   const row =
     document.querySelector<HTMLElement>(`[data-member-row="${id}"]`) ??
     document.querySelector<HTMLElement>('button[data-member-row]')
@@ -141,16 +142,16 @@ async function send(request: () => Promise<unknown>, done: string, sentName?: st
     }
     if (RELOAD_ON.has(error.code)) {
       toast.show(error.message)
-      return void close(reload())
+      return void close(reload(), stayed)
     }
     // 그 밖에는 고칠 것이 없으니 시트를 닫고 문구를 띄운다.
-    if (error.code !== 'INVALID_INPUT' || sentName === undefined) void close()
+    if (error.code !== 'INVALID_INPUT' || sentName === undefined) void close(undefined, stayed)
     return handleError(error, stayed())
   } finally {
     sending.value = false
   }
   toast.show(done)
-  await close(reload())
+  await close(reload(), stayed)
 }
 
 function rename(name: string) {

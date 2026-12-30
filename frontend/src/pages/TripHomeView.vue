@@ -279,11 +279,12 @@ function openAssign(item: Item) {
 }
 
 /** 닫고 그 짐의 담당자 버튼으로 포커스를 돌려준다. 담당자가 바뀌면 버튼이 새로 그려지므로 다시 찾는다. */
-async function closeAssign(reloading?: Promise<void>) {
+async function closeAssign(reloading?: Promise<void>, stayed = () => true) {
   const id = assigning.value?.item.id
   assigning.value = null
   await reloading
   await nextTick()
+  if (!stayed()) return
   document.querySelector<HTMLElement>(`[data-assign-item="${id}"]`)?.focus()
 }
 
@@ -322,14 +323,14 @@ async function assign(memberId: number | null) {
   } catch (error) {
     // 그 밖의 오류도 시트를 닫는다. 토스트가 시트 아래에 깔리지 않게 한다.
     if (!(error instanceof ApiError) || !RELOAD_ON.has(error.code)) {
-      void closeAssign()
+      void closeAssign(undefined, stayed)
       return handleError(error, stayed())
     }
     toast.show(error.message)
   } finally {
     sending.value = false
   }
-  await closeAssign(reload())
+  await closeAssign(reload(), stayed)
 }
 </script>
 

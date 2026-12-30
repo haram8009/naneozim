@@ -227,7 +227,7 @@ async function confirm() {
   } catch (error) {
     if (!(error instanceof ApiError && error.code === 'CONFIRMATION_BLOCKED')) {
       confirming.value = false
-      closeReview()
+      if (stayed()) closeReview() // 떠났으면 방이 바뀔 때 이미 닫았다.
       return handleError(error, stayed())
     }
     toast.show(error.message)
@@ -255,6 +255,7 @@ async function cancelConfirm() {
   } finally {
     confirming.value = false
   }
+  if (!stayed()) return
   await nextTick()
   confirmButton.value?.focus()
 }

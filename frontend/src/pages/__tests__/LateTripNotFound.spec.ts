@@ -199,9 +199,12 @@ describe.each(actions)('$what 중 없는 여행방(404)이 오면', (action) => 
     async (to) => {
       const { w, release } = await start(action)
       await go(to)
+      const focused = w.get('a[href]').element as HTMLElement
+      focused.focus()
       release()
       await vi.waitFor(() => expect(toast(w)).toBe(GONE))
       await settle()
+      expect(document.activeElement).toBe(focused)
       expect(router.currentRoute.value.fullPath).toBe(to)
     },
   )
@@ -242,3 +245,23 @@ describe('여행방 밖으로 떠난 뒤 응답이 오면', () => {
     expect(router.currentRoute.value.fullPath).toBe('/account')
   })
 })
+
+it.each([`${OSAKA}/expenses`, '/account'])(
+  '짐 수정에서 반입 규정을 여는 중 %s로 떠난 뒤 없는 여행방(404)이 와도 머무른다',
+  async (to) => {
+    const { release } = await start({
+      what: '',
+      from: `${MINE}/201`,
+      method: 'get',
+      url: trip,
+      act: async (w) => {
+        await vi.waitFor(() => expect(w.text()).toContain('관련 규정 보기'))
+        await press(w, '관련 규정 보기')
+      },
+    })
+    await go(to)
+    release()
+    await settle()
+    expect(router.currentRoute.value.fullPath).toBe(to)
+  },
+)
