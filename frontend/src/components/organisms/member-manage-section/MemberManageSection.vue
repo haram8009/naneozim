@@ -15,6 +15,7 @@ import LeaveTripSheet from '@/components/organisms/leave-trip-sheet/LeaveTripShe
 import MemberAvatar from '@/components/organisms/member-avatar/MemberAvatar.vue'
 import RenameMemberSheet from '@/components/organisms/rename-member-sheet/RenameMemberSheet.vue'
 import { useReturnFocus } from '@/composables/useReturnFocus'
+import { useStayed } from '@/composables/useStayed'
 import { useTripErrorHandler } from '@/composables/useTripErrorHandler'
 import type { TripHome } from '@/composables/useTripHome'
 import { useToastStore } from '@/stores/useToastStore'
@@ -42,6 +43,7 @@ const route = useRoute()
 const router = useRouter()
 const toast = useToastStore()
 const handleError = useTripErrorHandler()
+const trackStay = useStayed()
 const tripId = computed(() => home.trip.id)
 const hostTransfer = computed(() => ({
   name: 'host-transfer',
@@ -127,6 +129,7 @@ async function close(reloading?: Promise<void>) {
  * 이미 쓰는 이름(409)은 시트를 두고 그 이름을 막는다. 이름의 입력 오류(400)도 고칠 수 있어 시트를 둔다.
  */
 async function send(request: () => Promise<unknown>, done: string, sentName?: string) {
+  const stayed = trackStay()
   sending.value = true
   try {
     await request()
@@ -142,7 +145,7 @@ async function send(request: () => Promise<unknown>, done: string, sentName?: st
     }
     // 그 밖에는 고칠 것이 없으니 시트를 닫고 문구를 띄운다.
     if (error.code !== 'INVALID_INPUT' || sentName === undefined) void close()
-    return handleError(error)
+    return handleError(error, stayed())
   } finally {
     sending.value = false
   }

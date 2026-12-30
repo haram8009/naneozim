@@ -30,6 +30,7 @@ import { useInviteShare } from '@/composables/useInviteShare'
 import { useItemCheck } from '@/composables/useItemCheck'
 import { useNewHost } from '@/composables/useNewHost'
 import { useReturnFocus } from '@/composables/useReturnFocus'
+import { useStayed } from '@/composables/useStayed'
 import { useTripErrorHandler } from '@/composables/useTripErrorHandler'
 import { useTabBarInert } from '@/composables/useTabBarInert'
 import { useTripHome } from '@/composables/useTripHome'
@@ -50,6 +51,7 @@ type Item = components['schemas']['ItemResponse']
 const route = useRoute()
 const toast = useToastStore()
 const handleError = useTripErrorHandler()
+const trackStay = useStayed()
 const tripId = computed(() => String(route.params.tripId))
 const { home, reload } = useTripHome(tripId, { recordVisit: true, poll: true })
 const scrolled = ref(false)
@@ -306,6 +308,7 @@ async function assign(memberId: number | null) {
   if (!target) return
   const reassigned = onReassignment(home.value?.trip, target.item, memberId)
   const id = tripId.value
+  const stayed = trackStay()
   sending.value = true
   try {
     await call(
@@ -320,7 +323,7 @@ async function assign(memberId: number | null) {
     // 그 밖의 오류도 시트를 닫는다. 토스트가 시트 아래에 깔리지 않게 한다.
     if (!(error instanceof ApiError) || !RELOAD_ON.has(error.code)) {
       void closeAssign()
-      return handleError(error)
+      return handleError(error, stayed())
     }
     toast.show(error.message)
   } finally {

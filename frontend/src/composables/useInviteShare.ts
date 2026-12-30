@@ -3,6 +3,7 @@ import { ref, toValue, watch, type MaybeRefOrGetter } from 'vue'
 import { api, call } from '@/api/client'
 import type { components } from '@/api/schema'
 import { useCopyLink } from '@/composables/useCopyLink'
+import { useStayed } from '@/composables/useStayed'
 import { useTripErrorHandler } from '@/composables/useTripErrorHandler'
 import { formatTripDates } from '@/utils/format'
 
@@ -16,6 +17,7 @@ type Trip = Pick<components['schemas']['TripSummary'], 'destination' | 'startDat
 export function useInviteShare(tripId: MaybeRefOrGetter<string>) {
   const copyLink = useCopyLink()
   const handleError = useTripErrorHandler()
+  const trackStay = useStayed()
   const inviteUrl = ref<string | null>(null)
   /** 링크를 받고 공유 창을 열거나 복사하는 동안. 공유 창은 다시 열면 InvalidStateError를 던지므로 다시 누른 것은 무시한다. */
   let sharing = false
@@ -54,10 +56,11 @@ export function useInviteShare(tripId: MaybeRefOrGetter<string>) {
     let url = inviteUrl.value
     const id = toValue(tripId)
     if (url === null) {
+      const stayed = trackStay()
       try {
         url = await fetchUrl(id)
       } catch (error) {
-        return handleError(error)
+        return handleError(error, stayed())
       }
       if (id === toValue(tripId)) inviteUrl.value = url
     }

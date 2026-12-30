@@ -3,6 +3,7 @@ import { reactive, type Ref } from 'vue'
 import { ApiError, api, call } from '@/api/client'
 import type { components } from '@/api/schema'
 import { useToastStore } from '@/stores/useToastStore'
+import { useStayed } from './useStayed'
 import { useTripErrorHandler } from './useTripErrorHandler'
 
 type Item = components['schemas']['ItemResponse']
@@ -24,6 +25,7 @@ const RELOAD_ON: ReadonlySet<string> = new Set([
 export function useItemCheck(tripId: Ref<string>, reload: () => Promise<void>) {
   const toast = useToastStore()
   const handleError = useTripErrorHandler()
+  const trackStay = useStayed()
   /** 요청 중이거나 다시 불러오는 중인 짐의 누른 값. */
   const pressed = reactive(new Map<number, boolean>())
 
@@ -37,6 +39,7 @@ export function useItemCheck(tripId: Ref<string>, reload: () => Promise<void>) {
     if (pressed.has(item.id)) return
     pressed.set(item.id, checked)
     const id = tripId.value
+    const stayed = trackStay()
     try {
       await call(
         api.POST('/trips/{tripId}/items/{itemId}/check', {
@@ -49,7 +52,7 @@ export function useItemCheck(tripId: Ref<string>, reload: () => Promise<void>) {
     } catch (error) {
       if (!(error instanceof ApiError) || !RELOAD_ON.has(error.code)) {
         pressed.delete(item.id)
-        return handleError(error)
+        return handleError(error, stayed())
       }
       toast.show(error.message)
     }
