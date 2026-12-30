@@ -157,8 +157,12 @@ const actions: {
   },
 ]
 
-/** 동작을 누르고 요청이 나갈 때까지 기다린다. `release`하면 없는 여행방(404)으로 답한다. */
-async function start({ from, method, url, before, confirmed, act }: (typeof actions)[number]) {
+const gone = () => fails(404, 'TRIP_NOT_FOUND', GONE)
+/** 동작을 누르고 요청이 나갈 때까지 기다린다. `release`하면 `reply`로 답한다. */
+async function start(
+  { from, method, url, before, confirmed, act }: (typeof actions)[number],
+  reply: () => Response = gone,
+) {
   const requested = deferred()
   const respond = deferred()
   let skipped = !before
@@ -172,7 +176,7 @@ async function start({ from, method, url, before, confirmed, act }: (typeof acti
       }
       requested.resolve()
       await respond.promise
-      return fails(404, 'TRIP_NOT_FOUND', GONE)
+      return reply()
     }),
   )
   const w = await open(from)
@@ -207,5 +211,34 @@ describe.each(actions)('$what 중 없는 여행방(404)이 오면', (action) => 
     release()
     await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('trips'))
     expect(toast(w)).toBe(GONE)
+  })
+})
+
+describe('여행방 밖으로 떠난 뒤 응답이 오면', () => {
+  const MISSING = '짐을 찾을 수 없어요.'
+  it.each(
+    actions
+      .filter(({ what }) => what !== '홈의 초대')
+      .flatMap((action) => [
+        { ...action, result: '성공해도', reply: () => HttpResponse.json({}) },
+        {
+          ...action,
+          result: '다시 부르는 오류여도',
+          reply: () => fails(404, 'ITEM_NOT_FOUND', MISSING),
+        },
+      ]),
+  )('$what · $result 내려간 화면의 방을 다시 부르지 않고 머무른다', async (action) => {
+    const asked: string[] = []
+    const lost = ({ request }: { request: Request }) => {
+      asked.push(new URL(request.url).pathname)
+      return gone()
+    }
+    const { release } = await start(action, action.reply)
+    server.use(http.get(trip, lost), http.get(`${trip}/me/items`, lost))
+    await go('/account')
+    release()
+    await settle()
+    expect(asked).toEqual([])
+    expect(router.currentRoute.value.fullPath).toBe('/account')
   })
 })
