@@ -301,31 +301,43 @@ describe('담당자 시트를 연 채 다른 방의 홈으로 바로 옮기면',
       () =>
         HttpResponse.json({ code: 'INTERNAL_ERROR', message: '잠시 뒤 다시.' }, { status: 500 }),
     ],
-  ])('앞 방의 늦은 응답(%s)이 새 방의 시트를 닫거나 잠금을 풀지 않는다', async (_, respond) => {
-    const first = deferred()
-    const urls: string[] = []
-    server.use(
-      http.post('*/api/trips/:tripId/items/:itemId/assignee', async ({ request }) => {
-        urls.push(new URL(request.url).pathname)
-        if (urls.length > 1) return new Promise<never>(() => {})
-        await first.promise
-        return respond()
-      }),
-    )
-    const w = await open()
-    await pick(w, PICK, '민지')
-    await vi.waitFor(() => expect(urls).toHaveLength(1))
-    await goOsaka()
+    [
+      '앞 방에서 빠짐',
+      () =>
+        HttpResponse.json(
+          { code: 'TRIP_NOT_FOUND', message: '여행방을 찾을 수 없어요.' },
+          { status: 404 },
+        ),
+    ],
+  ])(
+    '앞 방의 늦은 응답(%s)이 새 방의 시트를 닫거나 잠금을 풀거나 화면을 옮기지 않는다',
+    async (_, respond) => {
+      const first = deferred()
+      const urls: string[] = []
+      server.use(
+        http.post('*/api/trips/:tripId/items/:itemId/assignee', async ({ request }) => {
+          urls.push(new URL(request.url).pathname)
+          if (urls.length > 1) return new Promise<never>(() => {})
+          await first.promise
+          return respond()
+        }),
+      )
+      const w = await open()
+      await pick(w, PICK, '민지')
+      await vi.waitFor(() => expect(urls).toHaveLength(1))
+      await goOsaka()
 
-    // 앞 방에서 보내는 중이어도 새 방에서는 바로 정할 수 있다.
-    await pick(w, PICK, '민지')
-    await vi.waitFor(() => expect(urls[1]).toBe('/api/trips/osakaTrip_42/items/1/assignee'))
-    first.resolve()
-    await new Promise((resolve) => setTimeout(resolve, 50))
-    await flushPromises()
-    expect(hasDialog(w)).toBe(true)
-    expect(dialogButton(w, '확인').attributes('disabled')).toBeDefined()
-  })
+      // 앞 방에서 보내는 중이어도 새 방에서는 바로 정할 수 있다.
+      await pick(w, PICK, '민지')
+      await vi.waitFor(() => expect(urls[1]).toBe('/api/trips/osakaTrip_42/items/1/assignee'))
+      first.resolve()
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      await flushPromises()
+      expect(hasDialog(w)).toBe(true)
+      expect(dialogButton(w, '확인').attributes('disabled')).toBeDefined()
+      expect(router.currentRoute.value.path).toBe('/trips/osakaTrip_42')
+    },
+  )
 
   it('같은 방의 5초 새로고침에는 닫지 않는다', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })

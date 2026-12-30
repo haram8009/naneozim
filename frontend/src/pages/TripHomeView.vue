@@ -330,7 +330,7 @@ async function assign(memberId: number | null) {
     // 그 밖의 오류도 시트를 닫는다. 토스트가 시트 아래에 깔리지 않게 한다.
     if (!(error instanceof ApiError) || !RELOAD_ON.has(error.code)) {
       if (stayed()) void closeAssign()
-      return handleError(error)
+      return handleError(error, stayed())
     }
     toast.show(error.message)
   } finally {
