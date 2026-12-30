@@ -1,7 +1,7 @@
-﻿# 나눠, 짐! 프론트엔드
+﻿# 나너짐 프론트엔드
 
-Vue 3 + Vite + TypeScript SPA입니다. Vue Router, Pinia, Tailwind CSS를 연결했습니다.
-기존 [기술 전제](../docs/plan/tech-stack.md)를 따릅니다.
+Vue 3 + Vite + TypeScript SPA입니다. Vue Router, Pinia, Tailwind CSS 4를 씁니다.
+스택은 [기술 전제](../docs/plan/tech-stack.md), 코드 규칙은 [CLAUDE.md](CLAUDE.md)를 따릅니다.
 
 ## 실행
 
@@ -24,7 +24,7 @@ pnpm dev
 
 기본 주소는 http://localhost:5173 입니다. `/api` 요청은 로컬 Spring 서버
 `http://localhost:8080`으로 전달됩니다. 프론트에서는 `/api/...` 상대 경로를 사용하세요.
-백엔드 없이도 시작 화면은 열립니다. 배포 서버에는 SPA 경로 fallback과 `/api` 프록시가 필요합니다.
+백엔드 없이 화면을 보려면 `pnpm dev:mock`을 씁니다. 배포 서버에는 SPA 경로 fallback과 `/api` 프록시가 필요합니다.
 
 의존성을 추가할 때는 `pnpm add 패키지명`, 개발 의존성은 `pnpm add -D 패키지명`을
 사용합니다. `pnpm-lock.yaml`을 함께 커밋하며 npm 잠금 파일은 사용하지 않습니다.
@@ -36,16 +36,24 @@ pnpm node --version
 
 ## 명령어
 
-| 명령             | 용도                                 |
-| ---------------- | ------------------------------------ |
-| `pnpm dev`       | 개발 서버                            |
-| `pnpm build`     | 타입 검사 및 프로덕션 빌드 (`dist/`) |
-| `pnpm preview`   | 빌드 결과 로컬 확인                  |
-| `pnpm check`     | 타입, 린트, 포맷, 테스트 검사        |
-| `pnpm test`      | 단위 테스트 1회 실행                 |
-| `pnpm test:unit` | 테스트 watch 모드                    |
-| `pnpm lint`      | 린트 자동 수정                       |
-| `pnpm format`    | 포맷 자동 수정                       |
+| 명령                   | 용도                                           |
+| ---------------------- | ---------------------------------------------- |
+| `pnpm dev`             | 개발 서버. 실제 API(`localhost:8080`)를 부른다 |
+| `pnpm dev:mock`        | 가짜 응답(MSW)으로 띄우는 개발 서버            |
+| `pnpm build`           | 타입 검사 및 프로덕션 빌드 (`dist/`)           |
+| `pnpm preview`         | 빌드 결과 로컬 확인                            |
+| `pnpm check`           | 타입, 린트, 포맷, 테스트 검사                  |
+| `pnpm test`            | 단위 테스트 1회 실행                           |
+| `pnpm test:unit`       | 테스트 watch 모드                              |
+| `pnpm lint`            | 린트 자동 수정                                 |
+| `pnpm format`          | 포맷 자동 수정                                 |
+| `pnpm api:generate`    | `backend/openapi.yaml`로 API 타입 생성         |
+| `pnpm storybook`       | 컴포넌트 예제 (`http://localhost:6006`)        |
+| `pnpm build-storybook` | Storybook 정적 빌드 (`storybook-static/`)      |
+| `pnpm verify:name`     | 이름 자동 분석을 로컬 연동 검증 서버로 확인    |
+| `pnpm verify:photo`    | 사진 확인과 등록을 로컬 연동 검증 서버로 확인  |
+
+`verify:*`를 돌리는 순서는 [백엔드 안내](../backend/README.md#사진-확인과-자주-쓰는-짐-연동-검증)에 있습니다.
 
 [로컬 연동 검증 서버](../backend/README.md)를 `packing-scenarios` 모드로 띄우고 Vite를 실행한 뒤
 `node scripts/verify-feedback.mjs`를 실행하면 Chrome에서 합성 의견을 보냅니다.
@@ -75,9 +83,9 @@ CI를 거치고, 프론트가 쓰는 필드를 지우거나 바꾸면 그 PR에�
 `.env.example`을 `.env.local`로 복사해 `VITE_API_MOCKING=true`로 설정해도 됩니다.
 프로덕션 빌드에서는 MSW를 시작하지 않습니다.
 
-현재 가짜 응답은 `GET /api/me`의 `{ lastTripId: null }`입니다. 이는 로그인한 사용자가
-아직 여행방에 들어가지 않은 상태이며, 실제 카카오 로그인 검증을 대신하지 않습니다.
-기능별 응답은 `src/mocks/handlers.ts`에 생성 타입을 사용해 추가합니다.
+가짜 응답은 `src/mocks/handlers.ts`에 생성 타입으로 둡니다. 기본값은 로그인했지만 아직 여행방에
+들어가지 않은 사용자(`GET /api/me`의 `lastTripId: null`)이고, 실제 카카오 로그인 검증을 대신하지 않습니다.
+새 API를 쓰면 이 파일에 정상 응답을 더합니다.
 모킹 모드에서 정의하지 않은 `/api/` 요청은 오류로 알려 실제 서버로 조용히 넘어가지 않게 합니다.
 
 Vitest에서도 같은 핸들러를 사용합니다. 개별 테스트에서는 `server.use(...)`로
@@ -87,14 +95,14 @@ MSW 버전을 올린 뒤에는 `pnpm exec msw init msw --save`로 워커도 갱�
 ## Storybook과 CI
 
 `pnpm storybook`으로 `http://localhost:6006`에서 컴포넌트를 확인합니다.
-기존 홈 화면을 `Pages/Home` 예제로 등록했고 Tailwind 스타일을 공유합니다.
+`Atoms`·`Molecules`·`Organisms`로 묶여 있고 앱과 같은 Tailwind 스타일을 씁니다.
 새 예제는 컴포넌트 옆에 `*.stories.ts`로 추가합니다.
 `pnpm build-storybook`은 `storybook-static/`에 정적 결과를 만듭니다.
 
 GitHub Actions는 프론트엔드나 API 명세가 바뀐 PR과 main 푸시에서
 잠금 파일 기반 설치, `pnpm check`의 검사, 앱 빌드, Storybook 빌드를 실행합니다.
 정적 검사·빌드와 테스트 두 묶음을 나눠 동시에 돌립니다.
-배포는 수행하지 않습니다. E2E는 기술 전제에 따라 후속 작업으로 남깁니다.
+main에 들어가면 [frontend-deploy](../.github/workflows/frontend-deploy.yml)가 이미지를 만들어 [배포](../infra/README.md#배포)합니다. E2E는 기술 전제에 따라 후속 작업으로 남깁니다.
 
 ## 에이전트로 이슈 작업하기
 
@@ -124,15 +132,17 @@ Claude Code에서 `[FE]` 이슈 번호 하나로 계획부터 PR 초안까지 �
 ## 소스 구조
 
 - `src/pages/`: 페이지 컴포넌트(테스트는 `src/pages/__tests__/`)
+- `src/layouts/`: 여행방 탭 화면이 함께 쓰는 틀(`TripLayout.vue`)
 - `src/components/`: `atoms/`·`molecules/`·`organisms/`, 컴포넌트마다 폴더에 이야기·테스트를 같이 둔다
-- `src/router/`: 라우팅, 현재 `/` 시작 화면
-- `src/stores/`: Pinia 스토어를 추가할 위치
-- `src/assets/main.css`: Tailwind와 공통 스타일
-- `src/__tests__/`: Vitest + Vue Test Utils 테스트
+- `src/composables/`: 화면이 함께 쓰는 상태와 API 흐름(`useXxx.ts`)
+- `src/stores/`: Pinia 스토어(`useToastStore.ts`)
+- `src/router/`: 라우팅과 로그인 이동
+- `src/api/`: API 클라이언트와 생성 타입(`schema.d.ts`, 커밋하지 않음)
+- `src/mocks/`: MSW 가짜 응답
+- `src/utils/`: 화면과 무관한 계산과 형식 함수
+- `src/assets/main.css`: Figma 변수를 옮긴 Tailwind 테마 토큰과 공통 스타일
+- `src/__tests__/`: 앱 전체에 걸친 테스트와 테스트 도우미
+- `scripts/`: Chrome으로 흐름을 확인하는 `verify-*.mjs`
 - `vite.config.ts`: `@` → `src` 별칭 및 개발 API 프록시
 
 VS Code에서는 Vue - Official 확장을 사용하세요.
-현재 화면은 개발 시작용이며 제품 기능과 Figma 디자인 토큰은 아직 구현하지 않았습니다.
-테스트 도구는 `@vue/test-utils` 2.4.x를 사용합니다. 설치 시 개발 의존성의
-`js-beautify` 하위 패키지에서 moderate 취약점 4건이 보고되었습니다.
-`npm audit fix`로 해결되지 않아 강제 버전 변경은 적용하지 않았습니다.

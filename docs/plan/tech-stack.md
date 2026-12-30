@@ -18,7 +18,7 @@
 
 ## 백엔드 설계 원칙
 
-- **패키지:** 도메인별로 나눈다. `trip`, `member`, `invite`, `item`, `baggage`, `carriage`(반입 검사), `expense`, `settlement`, `reference`, `auth`, 자주 챙기는 짐의 `favorite`, 여러 패키지를 묶는 흐름(여행방 만들기, 참여)의 `onboarding`, 보는 사람 기준 응답 조립기의 `view`, 보관 기간이 지난 기록을 지우는 `retention`, 회원 탈퇴의 `withdrawal`. 각 패키지 안에 `api` / `application` / `domain` / `infra` 계층을 둔다. 의존 방향은 [ADR 0007](../decisions/adr/0007-package-dependency-direction.md)을 따른다.
+- **패키지:** 도메인별로 나눈다. `trip`, `member`, `invite`, `item`, `baggage`, `carriage`(반입 검사), `expense`(지출과 정산), `reference`, `auth`, 자주 챙기는 짐의 `favorite`, AI 추천·이름 분석·사진 분석의 `recommendation`, 의견의 `feedback`, 오류 처리와 보안의 `common`, 여러 패키지를 묶는 흐름(여행방 만들기, 참여)의 `onboarding`, 보는 사람 기준 응답 조립기의 `view`, 보관 기간이 지난 기록을 지우는 `retention`, 회원 탈퇴의 `withdrawal`. 각 패키지 안에 `api` / `application` / `domain` / `infra` 계층을 둔다. 의존 방향은 [ADR 0007](../decisions/adr/0007-package-dependency-direction.md)을 따른다.
 - **개인정보:** 엔티티를 그대로 응답하지 않는다. 보는 멤버에 따라 응답 DTO를 한 곳에서 조립하고, 다른 멤버의 비공개 짐은 쿼리 단계에서 무게 합계만 가져온다 ([ADR 0004](../decisions/adr/0004-viewer-scoped-responses.md)).
 - **동시 요청:** 참여, 나가기, 방장 넘기기는 여행방 행을 `PESSIMISTIC_WRITE`로 잠근다. 담당자와 지출은 `@Version` 낙관적 락을 쓰고, 충돌하면 409와 최신 값을 돌려준다. 지출 등록은 멱등키에 유니크 제약을 건다.
 - **날짜:** 출발일과 종료일은 `DATE`로 저장한다. 오늘은 Asia/Seoul 기준으로 판단한다. 시각은 `timestamptz`로 저장한다.
@@ -50,7 +50,7 @@
 - **배포 환경:** OCI 서버(Ampere A1, arm64) 한 대에 Docker Compose로 Nginx, Spring, PostgreSQL을 올린다. 프론트와 API는 같은 도메인을 쓴다. 구성과 서버 준비는 [infra/README.md](../../infra/README.md).
 - **도메인과 HTTPS:** 운영은 DuckDNS 고정 주소를 사용한다. OCI 호스트의 Caddy가 HTTPS를 처리하고 Compose Nginx로 연결한다. 앱의 운영 주소는 `PUBLIC_ORIGIN`으로 관리한다. [운영 구성](../../infra/README.md#https와-도메인)
 - **백업:** 운영 PostgreSQL 덤프를 매일 OCI Object Storage 비공개 버킷에 올리고, 3일 만료 규칙으로 늦어도 5일 안에 지운다. 버킷에서 받은 실제 파일을 별도 PostgreSQL 17에 복원했다. [백업과 복원](../../infra/README.md#postgresql-외부-백업과-복원)
-- **모니터링:** Actuator health, JSON 로그(`docker logs`), 5xx와 정산 차액 오류는 Sentry 무료 플랜으로 알린다.
+- **모니터링:** Actuator health, 컨테이너 로그(`docker compose logs`). 공개 주소·인증서·디스크는 10분마다 검사해 Discord로 알린다. [운영 감시](../../infra/README.md#운영-감시와-discord-알림)
 
 ## 분담
 

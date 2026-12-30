@@ -40,7 +40,7 @@ PR 범위를 다 구현하면 한 번에 돌린다. 있는 태스크만 돌린�
 
 ```bash
 ./gradlew spotlessApply   # 포맷이 바뀌면 따로 커밋: style 변경과 기능 변경을 섞지 않는다
-./gradlew check           # 컴파일 · 테스트 · ArchUnit · spotlessCheck
+./gradlew check           # 컴파일 · 테스트 · spotlessCheck
 ```
 
 ## 구현 중 결정이 필요해지면

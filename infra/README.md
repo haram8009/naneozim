@@ -9,6 +9,8 @@ OCI 서버(Ampere A1, arm64, Ubuntu) 한 대에 Docker Compose로 Nginx · Sprin
 | [`docs/`](docs/) | 서버 Swagger 페이지(`index.html`, `swagger-initializer.js`). 배포 때 `backend/openapi.yaml`과 함께 서버의 `docs/`로 복사한다 |
 | [`.env.example`](.env.example) | 서버의 `.env`에 넣을 이름. `.env`는 커밋하지 않는다 |
 | [`reapply-withdrawals.sql`](reapply-withdrawals.sql) | 백업을 되살린 뒤 탈퇴한 계정을 다시 지우는 SQL. [쓰는 법](#되살린-뒤-탈퇴한-계정-다시-지우기) |
+| [`docker-compose.staging.yml`](docker-compose.staging.yml), [`deploy/staging.py`](deploy/staging.py) | 검증 서버의 Compose 설정과 검사·실행·종료 명령. [쓰는 법](#베타-검증-서버-격리-333) |
+| [`deploy/upload.sh`](deploy/upload.sh), [`deploy/release.sh`](deploy/release.sh) | 배포 워크플로가 파일을 서버로 보내고, 서버에서 교체·검사·복구한다. [자동 배포](#자동) |
 | [`deploy/withdrawals.py`](deploy/withdrawals.py) | 탈퇴한 시각과 계정 번호를 backend 로그에서 서버 파일로 옮긴다. [쓰는 법](#탈퇴한-계정-번호-남기기) |
 | [`host/`](host/) | 서버 호스트 설정: [`bootstrap.sh`](host/bootstrap.sh), Caddy, iptables INPUT 규칙, PostgreSQL 백업 실행 파일과 systemd 유닛. [서버 호스트 설정](#서버-호스트-설정-bootstrapsh) |
 | [`../backend/Dockerfile`](../backend/Dockerfile) | 백엔드 이미지(Gradle 빌드 → JRE 21, root 아닌 사용자) |
@@ -489,7 +491,7 @@ BACKEND_IMAGE=ghcr.io/haram8009/naneozim-backend:staging-0123456789abcdef0123456
 FRONTEND_IMAGE=ghcr.io/haram8009/naneozim-frontend:staging-0123456789abcdef0123456789abcdef01234567
 ```
 
-AI는 `OPENAI_API_KEY`를 넣으면 여행지 추천과 이름 매칭이 켜지고, 비우면 꺼진다. 운영과 다른 키여야 한다. 주소는 비우면 SSAFY GMS이고, OpenAI 직접 키면 `OPENAI_BASE_URL=https://api.openai.com/v1`을 함께 쓴다. 모델·단가·기능 플래그는 [`docker-compose.staging.yml`](docker-compose.staging.yml)에 있고 사진 분석은 꺼 둔다. 월 3만 원 상한은 검증 DB에서 따로 센다. 합성 데이터만 넣는다. 운영은 처리방침 공지 전까지 끈 채로 둔다.
+AI는 `OPENAI_API_KEY`를 넣으면 여행지 추천과 이름 매칭이 켜지고, 비우면 꺼진다. 운영과 다른 키여야 한다. 주소는 비우면 SSAFY GMS이고, OpenAI 직접 키면 `OPENAI_BASE_URL=https://api.openai.com/v1`을 함께 쓴다. 모델·단가·기능 플래그는 [`docker-compose.staging.yml`](docker-compose.staging.yml)에 있고 사진 분석은 꺼 둔다. 월 3만 원 상한은 검증 DB에서 따로 센다. 합성 데이터만 넣는다. 운영은 2026-12-23에 켰고, 끄는 법은 [위](#탈퇴한-계정-번호-남기기)에 있다.
 
 분석은 검증 전용 프로젝트의 `POSTHOG_KEY`만 쓴다. 빌드에 운영 키가 포함된 이미지는 사용하지 않는다.
 
