@@ -1,9 +1,10 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia } from 'pinia'
 import { createMemoryHistory } from 'vue-router'
 import { http, HttpResponse } from 'msw'
 import type { components } from '@/api/schema'
+import { deferred } from '@/__tests__/deferred'
 import App from '@/App.vue'
 import { createAppRouter } from '@/router'
 import { mockTripHome } from '@/mocks/handlers'
@@ -12,12 +13,14 @@ import { server } from '@/mocks/server'
 type AssignItemRequest = components['schemas']['AssignItemRequest']
 
 let wrapper: VueWrapper | undefined
+let router: ReturnType<typeof createAppRouter>
 afterEach(() => {
   wrapper?.unmount()
+  vi.useRealTimers()
 })
 
 async function open() {
-  const router = createAppRouter(createMemoryHistory())
+  router = createAppRouter(createMemoryHistory())
   wrapper = mount(App, { global: { plugins: [createPinia(), router] }, attachTo: document.body })
   await router.push('/trips/tokyoTrip_42')
   await router.isReady()
@@ -254,4 +257,91 @@ describe('여행방 홈 · 담당자 선택 시트', () => {
       expect(w.find(`button[aria-label^="멀티탭"][aria-label$="${row}"]`).exists()).toBe(true)
     },
   )
+})
+
+describe('담당자 시트를 연 채 다른 방의 홈으로 바로 옮기면', () => {
+  const PICK = '멀티탭 가져갈 사람 정하기'
+  const hasDialog = (w: VueWrapper) => w.find('[role="dialog"]').exists()
+  async function goOsaka() {
+    await router.push('/trips/osakaTrip_42')
+    await flushPromises()
+  }
+  /** 헤어드라이어의 담당을 비울지 묻는 확인 시트까지 연다. */
+  const openClear = (w: VueWrapper) => pick(w, '헤어드라이어 가져갈 사람 바꾸기', '아직 미정')
+
+  it('고르는 시트를 닫고 화면 제목으로 포커스를 옮긴다', async () => {
+    const w = await open()
+    await opener(w, PICK).trigger('click')
+    await goOsaka()
+    expect(hasDialog(w)).toBe(false)
+    expect(w.get('nav[aria-label="여행방 메뉴"]').attributes('inert')).toBeUndefined()
+    expect(document.activeElement).toBe(w.get('h1').element)
+  })
+
+  it('담당을 비울지 묻는 시트도 닫는다', async () => {
+    const w = await open()
+    await openClear(w)
+    expect(dialog(w).text()).toContain('헤어드라이어 담당을 비울까요?')
+    await goOsaka()
+    expect(hasDialog(w)).toBe(false)
+  })
+
+  it.each([
+    ['성공', () => HttpResponse.json(mockTripHome('tokyoTrip_42').sharedItems[0]!)],
+    [
+      '충돌',
+      () =>
+        HttpResponse.json(
+          { code: 'SHARED_ITEM_ASSIGNEE_CONFLICT', message: '이미 정해졌어요.' },
+          { status: 409 },
+        ),
+    ],
+    [
+      '서버 오류',
+      () =>
+        HttpResponse.json({ code: 'INTERNAL_ERROR', message: '잠시 뒤 다시.' }, { status: 500 }),
+    ],
+  ])('앞 방의 늦은 응답(%s)이 새 방의 시트를 닫거나 잠금을 풀지 않는다', async (_, respond) => {
+    const first = deferred()
+    const urls: string[] = []
+    server.use(
+      http.post('*/api/trips/:tripId/items/:itemId/assignee', async ({ request }) => {
+        urls.push(new URL(request.url).pathname)
+        if (urls.length > 1) return new Promise<never>(() => {})
+        await first.promise
+        return respond()
+      }),
+    )
+    const w = await open()
+    await pick(w, PICK, '민지')
+    await vi.waitFor(() => expect(urls).toHaveLength(1))
+    await goOsaka()
+
+    // 앞 방에서 보내는 중이어도 새 방에서는 바로 정할 수 있다.
+    await pick(w, PICK, '민지')
+    await vi.waitFor(() => expect(urls[1]).toBe('/api/trips/osakaTrip_42/items/1/assignee'))
+    first.resolve()
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    await flushPromises()
+    expect(hasDialog(w)).toBe(true)
+    expect(dialogButton(w, '확인').attributes('disabled')).toBeDefined()
+  })
+
+  it('같은 방의 5초 새로고침에는 닫지 않는다', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+    let loads = 0
+    server.use(
+      http.get('*/api/trips/:tripId', () => {
+        loads += 1
+        return HttpResponse.json(mockTripHome('tokyoTrip_42'))
+      }),
+    )
+    const w = await open()
+    await opener(w, PICK).trigger('click')
+    const before = loads
+    vi.advanceTimersByTime(5000)
+    await vi.waitFor(() => expect(loads).toBeGreaterThan(before))
+    await flushPromises()
+    expect(dialog(w).text()).toContain('멀티탭, 누가 가져갈까요?')
+  })
 })

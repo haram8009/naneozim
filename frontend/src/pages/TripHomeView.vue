@@ -30,6 +30,7 @@ import { useInviteShare } from '@/composables/useInviteShare'
 import { useItemCheck } from '@/composables/useItemCheck'
 import { useNewHost } from '@/composables/useNewHost'
 import { useReturnFocus } from '@/composables/useReturnFocus'
+import { useStayed } from '@/composables/useStayed'
 import { useTripErrorHandler } from '@/composables/useTripErrorHandler'
 import { useTabBarInert } from '@/composables/useTabBarInert'
 import { useTripHome } from '@/composables/useTripHome'
@@ -50,6 +51,7 @@ type Item = components['schemas']['ItemResponse']
 const route = useRoute()
 const toast = useToastStore()
 const handleError = useTripErrorHandler()
+const trackStay = useStayed()
 const tripId = computed(() => String(route.params.tripId))
 const { home, reload } = useTripHome(tripId, { recordVisit: true, poll: true })
 const scrolled = ref(false)
@@ -137,6 +139,13 @@ const sharedProgress = computed(() => {
 /** 담당자를 고르는 짐. 'pick'은 담당자 선택 시트, 'clear'는 담당 비우기 확인 시트. */
 const assigning = ref<{ item: Item; step: 'pick' | 'clear' } | null>(null)
 const sending = ref(false)
+/** 다른 방으로 바로 옮기면 화면이 다시 쓰인다. 앞 방의 짐으로 연 시트와 보내는 중 표시를 남기지 않는다(#811). */
+watch(tripId, () => {
+  sending.value = false
+  if (!assigning.value) return
+  assigning.value = null
+  focusTitle()
+})
 
 const info = computed(() => ({ name: 'trip-info', params: { tripId: tripId.value } }))
 useReturnFocus(useTemplateRef<{ $el: HTMLElement }>('trip-card'), info.value)
@@ -306,6 +315,7 @@ async function assign(memberId: number | null) {
   if (!target) return
   const reassigned = onReassignment(home.value?.trip, target.item, memberId)
   const id = tripId.value
+  const stayed = trackStay()
   sending.value = true
   try {
     await call(
@@ -319,14 +329,15 @@ async function assign(memberId: number | null) {
   } catch (error) {
     // 그 밖의 오류도 시트를 닫는다. 토스트가 시트 아래에 깔리지 않게 한다.
     if (!(error instanceof ApiError) || !RELOAD_ON.has(error.code)) {
-      void closeAssign()
+      if (stayed()) void closeAssign()
       return handleError(error)
     }
     toast.show(error.message)
   } finally {
-    sending.value = false
+    // 떠난 뒤에 온 응답은 새 방에서 보내는 중인 표시와 열어 둔 시트를 건드리지 않는다.
+    if (stayed()) sending.value = false
   }
-  await closeAssign(reload())
+  if (stayed()) await closeAssign(reload())
 }
 </script>
 
