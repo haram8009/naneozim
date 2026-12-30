@@ -123,6 +123,7 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 | `POST /trips/{t}/items` | 멤버 | `{ category, name, quantity?, weightG?, weightEstimated?, location?, visible?, needsPurchase?, assigneeMemberId?, catalogItemId?, conditions? }`, 선택 헤더 `Idempotency-Key`(UUID) → 201 `Item` + `findings`. 같은 키로 이미 만들었으면 200. 개인 짐은 부른 사람이 주인. `catalogItemId`(이름 확인에서 고른 품목)를 보내면 이름으로 찾지 않고 그 품목으로 정하고 이름은 그대로 둔다(사전에 없는 ID면 400). 필수 짐은 부른 사람의 값 행과 다른 멤버의 기본값 행을 만들고 모두의 확정을 푼다. 무게가 없으면 품목과 맞춰 예상 무게를 채운다 | 400 `INVALID_INPUT`, 409 `CARRIAGE_PROHIBITED`(+`latest`: 위치별 판정) · `IDEMPOTENCY_KEY_REUSED`, 404 `ITEM_NOT_FOUND`(그 키로 만든 짐을 지움) | 같은 멤버·같은 키는 한 번만 만든다. 동시에 오면 뒤의 요청이 기다렸다가 200을 받는다. 잠금을 기다리는 동안 부른 사람이 나갔으면 만들지 않고 404(#467, #484) | S5, S19, NT15, NT25 |
 | `PATCH /trips/{t}/items/{id}` | 공용·필수는 누구나, 개인은 주인만 | `{ version, name?, quantity?, weightG?, weightEstimated?, location?, visible?, needsPurchase?, category?, assigneeMemberId?, catalogItemId?, conditions? }` → 200 `Item` + `findings`. `catalogItemId`를 보내면 그 품목으로 정하고, `null`이면 고른 품목을 잊고 이름으로 다시 찾는다. 보내지 않으면 `name`을 바꿀 때만 이름으로 다시 찾는다. 필수 짐의 `name`과 `catalogItemId`는 모두에게, 나머지는 부른 사람의 값만 바뀐다. `assigneeMemberId`는 공용 짐만(다른 짐은 `null`이어도 400): 보내지 않으면 그대로, `null`은 미정, ID는 이 방의 활성 멤버(지금 담당자와 같으면 그대로). 담당자가 바뀌면 담당자 정하기처럼 `checked = false`, 위치는 새 담당자의 기본값(보낸 `location`보다 앞선다) | 404 `ITEM_NOT_FOUND`, 409 `ITEM_VERSION_CONFLICT`(+`latest`) · `CARRIAGE_PROHIBITED`(+`latest`: 위치별 판정), 400 `INVALID_INPUT` | `item.version`. 필수 짐의 내 값은 `version`을 올리지 않는다. 확정을 다시 검사할 멤버(공용 짐의 담당자, 필수 짐의 이름·품목 변경이면 모두)의 행을 ID 순서로 잠근다. 기다리는 동안 부른 사람이 나갔으면 404 `TRIP_NOT_FOUND`(#484) | S5, S6, S17, S19, NT15, NT16, NT19, NT23 |
 | `DELETE /trips/{t}/items/{id}` | 공용·필수는 누구나, 개인은 주인만 | → 204. 필수 짐은 모든 멤버의 값 행을 함께 지운다 | 404 | `trip` 행을 먼저 잠근다. 기다리는 동안 부른 사람이 나갔으면 지우지 않고 404(#473). 확정을 다시 검사할 모든 멤버의 행을 ID 순서로 잠근다(공용 짐은 짐보다 먼저, 필수 짐은 짐 뒤에) | S5, NT15, NT16 |
+| `POST /trips/{t}/items/recognize` | 멤버 | multipart `image`(JPEG·PNG 한 장, 5 MiB·1,200만 화소 이하)와 `confirmed=true` → 200 `{ analysisId, rows, unavailableReason }`. 행마다 인식한 이름·수량·불확실 여부와 맞는 짐 후보(ID·`version`)를 준다. 분석하지 못하면 오류가 아니라 200에 `unavailableReason`을 담고 `analysisId`는 `null`이다 | 400 `INVALID_INPUT`, 401, 404 | 본인의 개인 짐만 대조하고 아무것도 바꾸지 않는다. 사진은 메타데이터를 버리고 다시 인코딩해 보낸다 | S30 |
 | `POST /trips/{t}/items/scan-confirm` | 분석한 멤버 | 분석 ID·요청 ID와 검토한 행 → 200 행별 결과·확정 여부 | 400(만료·같은 키의 다른 내용), 401, 404 | 본인의 개인 짐만 체크한다. 신규 PHOTO가 성공해야 확정을 해제한다. 실패 행은 새 요청으로 보낸다 | S31 |
 | `POST /trips/{t}/items/{id}/check` | 개인은 주인, 필수는 각자 자기 값 | `{ checked }` → 200 `Item` | 400 `INVALID_INPUT`, 404 | 자기 것만 바꾼다. 개인 짐과 필수 짐의 내 값은 `version`을 올리지 않는다. 기다리는 동안 부른 사람이 나갔으면 404 `TRIP_NOT_FOUND`(#484) | S8 |
 | `GET /trips/{t}/me/items` | 멤버 | → `{ items: Item[] }`. 내 개인 짐, 필수 짐(내 값), 내가 가져가는 공용 짐 | 404 | | S8 |
@@ -324,7 +325,7 @@ OpenAPI 명세 [`backend/openapi.yaml`](../../backend/openapi.yaml)가 계약이
 
 - **로그:** 글은 남기지 않는다. 시트로 보내는 것은 #350이다.
 
-## 자동 분배 (S20, 서버 구현 전)
+## 자동 분배 (S20)
 
 [요청과 응답 예시](ai-integrated-wbs.md#d01-버튼-자동-분배-계약)는 두 단계로 나뉜다. 여행방의 활성 멤버만 요청한다.
 

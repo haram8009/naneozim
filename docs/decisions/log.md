@@ -774,6 +774,7 @@ naneozim에서 정한 것을 날짜순으로 모은 곳이다. **제품·화면 
 |---|---|---|
 | AI 모델 (#814) | 운영·검증에서 이미 쓰는 `gpt-5.4-nano`를 그대로 적고 결정 대기의 'GMS에서 쓸 모델 두 개'를 지운다. 이유: 운영이 OpenAI 직접 호출로 바뀌었고(ADR 0011), GMS의 strict 스키마 확인(T05)도 끝났다 | [설계](../plan/ai-packing.md) 1장, [결정 대기](open.md) |
 | 서버 Swagger 페이지 공개 (#814) | 출시 뒤에도 `/docs/`를 일단 지금처럼 누구나 열 수 있게 둔다(사용자 결정). 막을 때는 nginx의 `location /docs/`를 끈다 | [infra/README.md](../../infra/README.md#api-문서-docs), [결정 대기](open.md) |
+| 패키지 의존 방향 검사 (#813) | ArchUnit 검사를 넣지 않고 문서에서 뺀다. 의존 방향은 ADR 0007대로 두고 검토에서 본다(사용자 결정) | [backend/README](../../backend/README.md), [에이전트 하네스](../plan/agent-harness.md), `be-tdd` 스킬 |
 
 ## 기술 결정 (ADR)
 

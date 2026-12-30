@@ -7,7 +7,7 @@
 | 알고 싶은 것 | 문서 |
 |---|---|
 | 스마트 짐 관리 확정 화면 v1.1 | [74개 화면과 동작·제품 정책 차이](product/smart-packing/figma-screens.md) |
-| 스마트 짐 관리 v1.1 (개발 전) | [PRD](product/smart-packing/README.md) · [스토리·일정](plan/smart-packing/README.md) · [GitHub 추적](plan/smart-packing/issues.md) · [기존 이슈 영향 분석](plan/smart-packing/legacy-issues.md) |
+| 스마트 짐 관리 v1.1 (구현됨, 실기기·통합 검증 남음) | [PRD](product/smart-packing/README.md) · [세부 기능 명세](product/smart-packing/spec.md) · [인수 조건 추적표](product/smart-packing/acceptance-map.md) · [기술 설계](plan/smart-packing/architecture.md) · [스토리·일정](plan/smart-packing/README.md) · [GitHub 추적](plan/smart-packing/issues.md) · [기존 이슈 영향 분석](plan/smart-packing/legacy-issues.md) · 개발 전 검토 기록: [기능 검토](product/smart-packing/review.md), [API·저장 구조 대조](product/smart-packing/contract-review.md), [화면 대조](product/smart-packing/figma-review.md) |
 | 무엇을 왜 만드나, 누가 쓰나 | [PRODUCT.md](../PRODUCT.md) |
 | 용어 (공용 짐, 구매 지출, 반입 검사 …) | [GLOSSARY.md](../GLOSSARY.md) |
 | 완성본 베타 기획·실행 순서 | [기획](product/beta-plan.md) · [일정과 공개 체크리스트](plan/beta-roadmap.md) · [실행 작업표](plan/beta-wbs.md) · [개발 진행판](https://github.com/haram8009/naneozim/issues/359) |

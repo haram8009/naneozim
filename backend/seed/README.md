@@ -46,5 +46,6 @@ TAG_EVAL=true ./gradlew test --tests '*DestinationTagsEvalRun' --rerun
 |---|---|
 | `eval/destination-tags-v1.json` | 태그 버전 1 지시문의 결과(#301, 검토 전) |
 | `eval/destination-tags-v2.json` | 버전 2의 저장 결과(gpt-5.4-nano) |
-| `eval/destination-tags-v<버전>.json` | 지금 지시문의 결과. 성공한 칸은 다시 부르지 않는다 |
+| `eval/destination-tags-v2-first.json` | 버전 2의 첫 실행 결과. 평가 코드는 읽지 않는다 |
+| `eval/destination-tags-v<버전>.json` | 지금 지시문의 결과. 버전 3의 결과 파일은 아직 없다. 성공한 칸은 다시 부르지 않는다 |
 | `eval/agreement.md` | 칸 전체·늘 붙는 태그·달마다 태그 일치율과 늘 붙는 태그가 12개월 같은 여행지 수 |
