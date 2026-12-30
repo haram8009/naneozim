@@ -62,7 +62,7 @@
 
 ### D01 버튼 자동 분배 계약
 
-[#270](https://github.com/haram8009/naneozim/issues/270)의 [OpenAPI](../../backend/openapi.yaml) 계약이다. 미리보기와 일괄 적용은 서버 구현 전까지 미구현으로 표시한다. 테스트 입력은 [D02 사례](ai-distribution-scenarios.md)의 여행방 상태다. 두 요청 모두 로그인한 활성 멤버가 방의 공개 ID를 사용한다.
+[#270](https://github.com/haram8009/naneozim/issues/270)의 [OpenAPI](../../backend/openapi.yaml) 계약이고, 미리보기와 일괄 적용을 모두 구현했다. 테스트 입력은 [D02 사례](ai-distribution-scenarios.md)의 여행방 상태다. 두 요청 모두 로그인한 활성 멤버가 방의 공개 ID를 사용한다.
 
 #### POST /trips/{tripId}/distribution/preview
 

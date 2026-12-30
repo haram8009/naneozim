@@ -1,6 +1,6 @@
 # 나너짐 스마트 짐 관리 PRD v1.1
 
-2026-12-22 · 제품 정책 확정 · 개발 기준 main 8d1a367 · 구현 및 배포 전
+2026-12-22 · 제품 정책 확정 · 개발 기준 main 8d1a367 · S23~S31 구현됨, 남은 검증은 [#434](https://github.com/haram8009/naneozim/issues/434)·[#462](https://github.com/haram8009/naneozim/issues/462)
 
 ## 사용자와 목표
 

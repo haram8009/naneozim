@@ -8,7 +8,7 @@
 
 ## 1. 모델 선택
 
-운영은 OpenAI를 직접 부르고 개발은 SSAFY GMS도 쓸 수 있다([ADR 0011](../decisions/adr/0011-openai-direct.md)). 모델은 GMS를 쓸 때 골랐다. 쓸 수 있는 모델은 GMS 목록이 정하므로 평가 대상 두 개는 그 목록에서 고른다([결정 대기](../decisions/open.md)). 목록에 있으면 첫 평가 대상은 [GPT-5.4 nano](https://developers.openai.com/api/docs/models/gpt-5.4-nano), 비교 대상은 [GPT-5.4 mini](https://developers.openai.com/api/docs/models/gpt-5.4-mini)다. 분류와 정보 추출에 맞고 구조화 출력을 지원한다. 없으면 GMS에 있는 작은 모델 두 개(예: gpt-5-mini, gpt-4o-mini)를 같은 한국어 평가셋으로 비교한다. 실시간으로 두 모델을 연속 호출하지 않는다.
+운영은 OpenAI를 직접 부르고 개발은 SSAFY GMS도 쓸 수 있다([ADR 0011](../decisions/adr/0011-openai-direct.md)). 모델은 [GPT-5.4 nano](https://developers.openai.com/api/docs/models/gpt-5.4-nano)를 쓴다. 분류와 정보 추출에 맞고 구조화 출력을 지원한다. 바꿀 때는 [GPT-5.4 mini](https://developers.openai.com/api/docs/models/gpt-5.4-mini)를 먼저 같은 한국어 평가셋으로 비교한다. 실시간으로 두 모델을 연속 호출하지 않는다.
 
 기획안에서 AI에 맡겼던 순위와 설명은 첫 버전에서 서버의 점수와 문구로 처리한다. 모델은 문장의 의미를 추출한다. 이렇게 하면 전체 보유 짐, 여행방 정보, 반입 규칙을 모델에 보내지 않아도 된다. 초기에는 별도 학습, 벡터 DB, 웹 검색을 사용하지 않는다.
 
