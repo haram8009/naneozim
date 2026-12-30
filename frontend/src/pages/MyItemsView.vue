@@ -23,6 +23,7 @@ import { useItemCheck } from '@/composables/useItemCheck'
 import { useLongPressDrag } from '@/composables/useLongPressDrag'
 import { useMyItems } from '@/composables/useMyItems'
 import { useTabBarInert } from '@/composables/useTabBarInert'
+import { useStayed } from '@/composables/useStayed'
 import { useTripErrorHandler } from '@/composables/useTripErrorHandler'
 import { useToastStore } from '@/stores/useToastStore'
 import {
@@ -62,6 +63,7 @@ const { myItems, reload } = useMyItems(tripId, { poll: true })
 const { shown, toggle } = useItemCheck(tripId, reload)
 const toast = useToastStore()
 const handleError = useTripErrorHandler()
+const trackStay = useStayed()
 const photo = ref(false)
 const trigger = useTemplateRef('camera')
 const ai = useAiPreferences()
@@ -212,6 +214,7 @@ async function confirm() {
   const warningVersion = response.confirmWarnings.length ? response.warningVersion : undefined
   confirming.value = true
   const id = tripId.value
+  const stayed = trackStay()
   let blocker: ConfirmIssue | undefined
   try {
     await call(
@@ -224,8 +227,8 @@ async function confirm() {
   } catch (error) {
     if (!(error instanceof ApiError && error.code === 'CONFIRMATION_BLOCKED')) {
       confirming.value = false
-      closeReview()
-      return handleError(error)
+      if (stayed()) closeReview() // 떠났으면 방이 바뀔 때 이미 닫았다.
+      return handleError(error, stayed())
     }
     toast.show(error.message)
     blocker = confirmationBlockers(error)[0]
@@ -240,6 +243,7 @@ async function confirm() {
 }
 
 async function cancelConfirm() {
+  const stayed = trackStay()
   confirming.value = true
   try {
     await call(
@@ -247,10 +251,11 @@ async function cancelConfirm() {
     )
     await reload()
   } catch (error) {
-    handleError(error)
+    handleError(error, stayed())
   } finally {
     confirming.value = false
   }
+  if (!stayed()) return
   await nextTick()
   confirmButton.value?.focus()
 }
@@ -263,6 +268,7 @@ async function move(item: Item, location: NonNullable<Item['location']>) {
   if (movingId.value !== null) return
   movingId.value = item.id
   const id = tripId.value
+  const stayed = trackStay()
   try {
     await call(
       api.PATCH('/trips/{tripId}/items/{itemId}', {
@@ -277,7 +283,7 @@ async function move(item: Item, location: NonNullable<Item['location']>) {
       (error.code === 'ITEM_VERSION_CONFLICT' || error.code === 'ITEM_NOT_FOUND')
     if (!stale) {
       movingId.value = null
-      return handleError(error)
+      return handleError(error, stayed())
     }
     toast.show(error.message)
   }

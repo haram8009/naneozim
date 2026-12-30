@@ -30,6 +30,7 @@ import { useInviteShare } from '@/composables/useInviteShare'
 import { useItemCheck } from '@/composables/useItemCheck'
 import { useNewHost } from '@/composables/useNewHost'
 import { useReturnFocus } from '@/composables/useReturnFocus'
+import { useStayed } from '@/composables/useStayed'
 import { useTripErrorHandler } from '@/composables/useTripErrorHandler'
 import { useTabBarInert } from '@/composables/useTabBarInert'
 import { useTripHome } from '@/composables/useTripHome'
@@ -50,6 +51,7 @@ type Item = components['schemas']['ItemResponse']
 const route = useRoute()
 const toast = useToastStore()
 const handleError = useTripErrorHandler()
+const trackStay = useStayed()
 const tripId = computed(() => String(route.params.tripId))
 const { home, reload } = useTripHome(tripId, { recordVisit: true, poll: true })
 const scrolled = ref(false)
@@ -277,11 +279,12 @@ function openAssign(item: Item) {
 }
 
 /** 닫고 그 짐의 담당자 버튼으로 포커스를 돌려준다. 담당자가 바뀌면 버튼이 새로 그려지므로 다시 찾는다. */
-async function closeAssign(reloading?: Promise<void>) {
+async function closeAssign(reloading?: Promise<void>, stayed = () => true) {
   const id = assigning.value?.item.id
   assigning.value = null
   await reloading
   await nextTick()
+  if (!stayed()) return
   document.querySelector<HTMLElement>(`[data-assign-item="${id}"]`)?.focus()
 }
 
@@ -306,6 +309,7 @@ async function assign(memberId: number | null) {
   if (!target) return
   const reassigned = onReassignment(home.value?.trip, target.item, memberId)
   const id = tripId.value
+  const stayed = trackStay()
   sending.value = true
   try {
     await call(
@@ -319,14 +323,14 @@ async function assign(memberId: number | null) {
   } catch (error) {
     // 그 밖의 오류도 시트를 닫는다. 토스트가 시트 아래에 깔리지 않게 한다.
     if (!(error instanceof ApiError) || !RELOAD_ON.has(error.code)) {
-      void closeAssign()
-      return handleError(error)
+      void closeAssign(undefined, stayed)
+      return handleError(error, stayed())
     }
     toast.show(error.message)
   } finally {
     sending.value = false
   }
-  await closeAssign(reload())
+  await closeAssign(reload(), stayed)
 }
 </script>
 
