@@ -23,7 +23,7 @@ const saved: ItemFormValue = {
 }
 
 /** 직접 저장(1453:9669) */
-export const 직접_저장: Story = { args: { modelValue: emptyItemForm() } }
+export const 직접_저장: Story = { args: { modelValue: { ...emptyItemForm(), location: null } } }
 /** 기본 정보 수정(1453:9751) */
 export const 수정: Story = { args: { modelValue: saved } }
 export const 예상_무게: Story = { args: { modelValue: saved, weightEstimated: true } }

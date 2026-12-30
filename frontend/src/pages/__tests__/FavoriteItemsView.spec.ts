@@ -360,11 +360,48 @@ describe('추천 제외 (#452, Figma 1461:36200)', () => {
       http.get(FAVORITES, () => HttpResponse.json({ items: [saved, favorite(1, '삼각대')] })),
     )
     await w.get('[aria-label="짐 추가"]').trigger('click')
-    expect(w.get<HTMLInputElement>('form input[value="CHECKED"]').element.checked).toBe(true)
     await w.get('form input').setValue('목베개')
     await w.get('form').trigger('submit')
     await vi.waitFor(() => expect(rows(w)).toHaveLength(2))
     expect(w.get('h2').text()).toBe('저장한 짐')
+  })
+})
+
+describe('직접 저장의 위치 (#804)', () => {
+  const checkedLocation = (w: VueWrapper) =>
+    w
+      .findAll('form label')
+      .find((label) => label.find<HTMLInputElement>('input[type="radio"]:checked').exists())
+      ?.text()
+
+  it.each([
+    ['고르지 않으면 보내지 않아 여행에 넣을 때 정한다', null, undefined],
+    ['위탁을 직접 고르면 그대로 보낸다', '위탁', 'CHECKED'],
+    ['몸에 지님을 직접 고르면 그대로 보낸다', '몸에 지님', 'ON_BODY'],
+  ])('미정으로 시작하고 %s', async (_, pick, location) => {
+    const sent: Schemas['AddFavoriteItemsRequest'][] = []
+    const w = await open(['삼각대'])
+    server.use(
+      http.post(FAVORITES, async ({ request }) => {
+        sent.push((await request.json()) as Schemas['AddFavoriteItemsRequest'])
+        return HttpResponse.json({
+          rows: [{ clientRowId: '1', result: 'CREATED', item: favorite(9, '지갑') }],
+        } satisfies Schemas['AddFavoriteItemsResponse'])
+      }),
+    )
+    await w.get('[aria-label="짐 추가"]').trigger('click')
+    expect(checkedLocation(w)).toBe('미정')
+    await w.get('form input').setValue('지갑')
+    const choices = w.findAll('form label').filter((label) => label.text() === pick)
+    for (const choice of choices) await choice.get('input').setValue(true)
+    await w.get('form').trigger('submit')
+    await vi.waitFor(() => expect(sent).toHaveLength(1))
+    expect(sent[0]!.rows[0]).toEqual({
+      clientRowId: '1',
+      name: '지갑',
+      quantity: 1,
+      ...(location && { location }),
+    })
   })
 })
 
