@@ -6,7 +6,9 @@
 
 **친구·가족 2~6명이 여행 짐을 나누고 함께 쓴 돈을 정산하는 모바일 웹 서비스입니다.** 카카오톡으로 초대 링크를 보내면 앱 설치 없이 같은 여행방에서 준비를 시작할 수 있습니다.
 
-[서비스 열기](https://naneozim.duckdns.org/) · [주요 기능](#주요-기능) · [로컬 실행](#로컬-실행) · [프로젝트 문서](docs/README.md)
+[서비스 열기](https://naneozim.duckdns.org/) · [소개 영상 (30초)](https://youtu.be/D_UO48Q1gFo) · [시연 영상 (3분 40초)](https://youtu.be/-88J_c3sfrs) · [발표 자료](docs/presentation/2026-12-24-final.pdf)
+
+[주요 기능](#주요-기능) · [로컬 실행](#로컬-실행) · [프로젝트 문서](docs/README.md)
 
 ## 사용 흐름
 

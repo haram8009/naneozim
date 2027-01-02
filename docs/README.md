@@ -48,6 +48,7 @@
 | S24 품목 사전 검색 · 확정 | [모바일 시안](design/prototypes/catalog-search.html) · [디자인 검토](design/critique/2026-12-23T07-03-07Z__docs-design-prototypes-catalog-search-html.md) |
 | 프로토타입 | [design/prototypes/](design/prototypes/) |
 | 로고·앱 아이콘·파비콘·링크 미리보기 이미지 파일 | [design/brand/](design/brand/) |
+| 최종 발표 자료와 영상 (2026-12-24, 발표 당시 기록) | [발표 자료](presentation/2026-12-24-final.pdf) · [소개 영상](https://youtu.be/D_UO48Q1gFo) · [시연 영상](https://youtu.be/-88J_c3sfrs) |
 | 지난 분석·백업 (읽기만) | [archive/](archive/) |
 
 `PRODUCT.md`와 `GLOSSARY.md`는 impeccable·domain-modeling 스킬이 저장소 루트에서 찾으므로 루트에 둔다.
