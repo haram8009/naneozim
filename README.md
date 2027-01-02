@@ -73,8 +73,12 @@
 
 ## 어떻게 만들었나요?
 
+### 시스템 아키텍처
+
+서버 한 대에서 Docker Compose로 운영합니다. 화면(`/`)과 API(`/api`)는 Nginx가 나누고, 카카오와 OpenAI는 백엔드만 호출합니다.
+
 <p align="center">
-  <img src="docs/design/readme/architecture.jpg" width="100%" alt="시스템 구조. 사용자 요청은 Caddy와 Nginx를 거쳐 Vue 프론트엔드와 Spring Boot 백엔드로 나뉜다. 백엔드는 PostgreSQL, 카카오, OpenAI와 연결되고 DB는 Object Storage에 매일 백업한다.">
+  <img src="docs/design/readme/architecture.webp" width="100%" alt="시스템 아키텍처. 사용자 요청은 Caddy와 Nginx를 거쳐 Vue 프론트엔드와 Spring Boot 백엔드로 나뉜다. 백엔드는 PostgreSQL, 카카오, OpenAI와 연결되고 DB는 Object Storage에 매일 백업한다.">
 </p>
 
 | 영역 | 사용 기술 | 상세 문서 |
@@ -84,6 +88,56 @@
 | 인증 · API | 카카오 OAuth, 세션 쿠키, OpenAPI | [API 명세](backend/openapi.yaml) |
 | 테스트 | Vitest, Vue Test Utils, MSW, Testcontainers | [테스트 시나리오](docs/product/test-scenarios.md) |
 | 배포 | GitHub Actions, Docker Compose, Nginx, Caddy | [배포 가이드](infra/README.md) |
+
+### 배포와 모니터링
+
+`main`에 병합하면 바뀐 쪽만 테스트하고 배포합니다. 배포에 실패하면 이전 버전으로 되돌리고, 10분마다 운영 상태를 확인해 문제가 생기면 Discord로 알립니다.
+
+<p align="center">
+  <img src="docs/design/readme/deployment.webp" width="100%" alt="배포와 모니터링. GitHub에 병합하면 GitHub Actions가 테스트와 이미지 빌드를 하고 GHCR을 거쳐 OCI 서버의 서비스를 교체한다. 서버 타이머가 10분마다 운영 감시를 실행하고 장애와 배포 실패는 Discord로 알린다. 테스트를 뺀 배포 시간은 프론트 1분 10초, 백엔드 2분 30초다.">
+</p>
+
+## 어떤 문제를 풀었나요?
+
+### 1. 누가 무엇을 들어야 수하물 한도를 넘지 않을까?
+
+짐이 늘면 나누는 경우의 수가 빠르게 커집니다. 범용 최적화 엔진(CP-SAT)과 직접 만든 Java 탐색을 같은 조건으로 비교해, 3초 안에 답을 더 많이 찾은 Java 탐색을 골랐습니다.
+
+<p align="center">
+  <img src="docs/design/readme/engine.webp" width="75%" alt="자동 분배 방식 비교. 후보가 적은 짐부터 배정하고, 후보 수가 같으면 무거운 짐부터 놓는다. 6명과 공용 짐 20개 조건의 40건 중 3초 안에 판정한 수는 CP-SAT 17건, Java 탐색 35건이다. Java 탐색도 5건은 제한 시간 안에 결론을 내리지 못했다.">
+</p>
+
+[비교 과정과 측정 조건](docs/decisions/adr/0010-distribution-engine.md)
+
+### 2. 숨긴 짐이 정말 안 보일까?
+
+화면에서만 가리면 서버 응답을 열어 봤을 때 짐 이름이 드러납니다. 그래서 다른 사람의 비공개 짐은 DB에서 무게 합계만 가져옵니다.
+
+<p align="center">
+  <img src="docs/design/readme/privacy.webp" width="100%" alt="비공개 짐 보호. 화면에서만 숨기면 응답에 짐 이름이 남으므로 DB에서 무게 합계만 가져온다. 대신 응답을 여럿이 함께 쓸 수 없어 요청마다 새로 만든다. 오른쪽 앱 화면에는 공개한 짐과 안 챙긴 필수 짐만 이름이 보인다.">
+</p>
+
+[이 방식을 고른 이유](docs/decisions/adr/0004-viewer-scoped-responses.md)
+
+### 3. 두 사람이 동시에 저장하면?
+
+필수 짐 추가와 지출 등록이 겹치면 서로를 기다리다 한쪽이 실패했습니다. 데이터를 잠그는 순서를 하나로 맞춰 해결했습니다.
+
+<p align="center">
+  <img src="docs/design/readme/deadlock.webp" width="100%" alt="동시 요청 교착 해결. 고치기 전에는 필수 짐 추가가 여행방, 멤버 순서로, 지출 등록이 멤버, 여행방 순서로 잠갔다. 고친 뒤에는 둘 다 여행방, 멤버 순서로 잠근다. 두 요청을 60건씩 동시에 보내 모두 성공했다.">
+</p>
+
+[원인 재현과 수정 내용 (#475)](https://github.com/haram8009/naneozim/pull/475)
+
+### 4. AI가 틀리면?
+
+AI는 후보를 제안하고, 기내 반입 여부 같은 규칙은 서버가 판단하며, 반영은 사용자가 확인한 뒤에 합니다. 비슷한 품목 찾기는 이름 20개를 10번씩 시험해 200번 중 197번 맞혔습니다. 사진 인식의 정확도는 아직 측정하지 않았습니다.
+
+<p align="center">
+  <img src="docs/design/readme/ai.webp" width="75%" alt="AI, 서버, 사용자의 역할. 여행지 맞춤 짐은 AI가 날씨와 활동 특징을 고르고 서버가 품목을 정하며 사용자가 골라 담는다. 비슷한 품목 찾기는 AI가 후보를 찾고 서버가 반입을 판정하며 사용자가 확인한다. 사진으로 체크는 AI가 사진 속 짐을 찾고 서버가 목록과 맞추며 사용자가 결과를 확인한다.">
+</p>
+
+[평가 방법과 결과](docs/plan/ai-catalog-eval.md)
 
 ## 로컬 실행
 
