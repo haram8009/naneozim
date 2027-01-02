@@ -109,21 +109,37 @@
 
 ### 1. 수하물 한도에 맞춰 짐 나누기: 40건 중 35건을 3초 안에 판정
 
-**누가 무엇을 들어야 한도를 넘지 않을까요?** 짐이 늘면 나누는 경우의 수가 빠르게 커집니다. 범용 최적화 엔진(CP-SAT)과 직접 만든 Java 탐색을 같은 조건으로 비교해, 3초 안에 답을 더 많이 찾은 Java 탐색을 골랐습니다.
+**누가 무엇을 들어야 한도를 넘지 않을까요?** 짐이 늘면 나누는 경우의 수가 빠르게 커집니다. 범용 최적화 엔진과 직접 만든 탐색을 같은 조건으로 비교해 더 빨리 답을 찾은 쪽을 골랐습니다.
 
-<p align="center">
-  <img src="docs/design/readme/engine.webp" width="75%" alt="자동 분배 방식 비교. 후보가 적은 짐부터 배정하고, 후보 수가 같으면 무거운 짐부터 놓는다. 6명과 공용 짐 20개 조건의 40건 중 3초 안에 판정한 수는 CP-SAT 17건, Java 탐색 35건이다. Java 탐색도 5건은 제한 시간 안에 결론을 내리지 못했다.">
-</p>
+<table>
+  <tr>
+    <td width="50%"><img src="docs/design/readme/split-preview.webp" width="100%" alt="자동 분배 미리보기. 시온은 멀티탭, 하람은 구급상자, 준호는 헤어드라이어를 맡고 각자 늘어나는 무게가 나온 앱 화면"></td>
+    <td width="50%"><img src="docs/design/readme/split-compare.webp" width="100%" alt="40건 중 3초 안에 판정한 수. 범용 엔진 CP-SAT는 17건, 직접 만든 Java 탐색은 35건"></td>
+  </tr>
+  <tr>
+    <td valign="top"><b>가방에 맞춰 나눕니다</b><br>맡길 사람이 적은 짐부터, 무거운 순서로 정합니다.</td>
+    <td valign="top"><b>직접 만든 탐색을 골랐습니다</b><br>6명이 공용 짐 20개를 나누는 조건으로 비교했습니다.</td>
+  </tr>
+</table>
+
+Java 탐색도 40건 중 5건은 3초 안에 답을 찾지 못했습니다. 이때는 나누기를 적용하지 않습니다.
 
 [비교 과정과 측정 조건](docs/decisions/adr/0010-distribution-engine.md)
 
 ### 2. 비공개 짐 보호: 다른 사람에게는 무게 합계만 조회
 
-**숨긴 짐이 정말 안 보일까요?** 화면에서만 가리면 서버 응답을 열어 봤을 때 짐 이름이 드러납니다. 그래서 다른 사람의 비공개 짐은 DB에서 무게 합계만 가져옵니다.
+**숨긴 짐이 정말 안 보일까요?** 화면에서만 가리면 서버 응답을 열어 봤을 때 짐 이름이 드러납니다. 그래서 다른 사람의 비공개 짐은 이름을 아예 읽지 않고, DB에서 무게 합계만 가져옵니다.
 
-<p align="center">
-  <img src="docs/design/readme/privacy.webp" width="100%" alt="비공개 짐 보호. 화면에서만 숨기면 응답에 짐 이름이 남으므로 DB에서 무게 합계만 가져온다. 대신 응답을 여럿이 함께 쓸 수 없어 요청마다 새로 만든다. 오른쪽 앱 화면에는 공개한 짐과 안 챙긴 필수 짐만 이름이 보인다.">
-</p>
+<table>
+  <tr>
+    <td width="50%"><img src="docs/design/readme/private-mine.webp" width="100%" alt="내 짐 화면. 개인 짐으로 삼각대, 속옷, 영양제가 모두 보인다"></td>
+    <td width="50%"><img src="docs/design/readme/private-friend.webp" width="100%" alt="친구가 보는 화면. 공개한 삼각대만 이름이 보이고 나머지는 비공개 개인 짐 합계 0.5kg으로 보인다"></td>
+  </tr>
+  <tr>
+    <td valign="top"><b>내가 볼 때</b><br>내 짐은 이름과 무게가 모두 보입니다.</td>
+    <td valign="top"><b>친구가 볼 때</b><br>공개한 삼각대만 이름이 보이고, 나머지는 무게만 더해집니다.</td>
+  </tr>
+</table>
 
 [이 방식을 고른 이유](docs/decisions/adr/0004-viewer-scoped-responses.md)
 
