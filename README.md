@@ -156,10 +156,6 @@
     <td align="center" width="50%"><a href="https://github.com/haram8009"><img src="https://github.com/haram8009.png?size=160" width="80" alt=""><br><b>하람</b></a><br>풀스택 · 인프라</td>
     <td align="center" width="50%"><a href="https://github.com/Sionparadox"><img src="https://github.com/Sionparadox.png?size=160" width="80" alt=""><br><b>시온</b></a><br>풀스택</td>
   </tr>
-  <tr>
-    <td valign="top"><ul><li>카카오 로그인, 여행방 초대와 참여</li><li>지출 기록과 정산</li><li>여행지 맞춤 짐 추천, 비슷한 품목 찾기</li><li>배포, 운영 감시, 백업</li></ul></td>
-    <td valign="top"><ul><li>디자인 토큰과 화면 기반, 짐 관리 화면</li><li>공용 짐 자동 분배 계산과 화면</li><li>사진으로 짐 체크</li><li>자주 챙기는 짐 추천</li></ul></td>
-  </tr>
 </table>
 
 ## 로컬 실행
