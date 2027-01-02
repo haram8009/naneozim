@@ -1,5 +1,8 @@
 <p align="center">
-  <img src="docs/design/brand/logo.svg" width="188" alt="나너짐">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/design/brand/logo-dark.svg">
+    <img src="docs/design/brand/logo.svg" width="188" alt="나너짐">
+  </picture>
 </p>
 
 <h1 align="center">드라이기는 두 개, 멀티탭은 누가 챙겼지?</h1>
@@ -10,7 +13,12 @@
 </p>
 
 <p align="center">
-  <a href="https://naneozim.duckdns.org/"><b>서비스 열기</b></a> ·
+  <a href="https://naneozim.duckdns.org/"><img src="docs/design/readme/open.svg" width="220" alt="나너짐 열기"></a><br>
+  <sub>🟢 운영 중 · 휴대폰 브라우저에서 카카오 계정으로 시작합니다</sub>
+</p>
+
+<p align="center">
+  <a href="#어떤-문제를-풀었나요">기술적 문제 해결</a> ·
   <a href="#로컬-실행">로컬 실행</a> ·
   <a href="docs/presentation/2026-12-24-final.pdf">발표 자료</a> ·
   <a href="docs/README.md">프로젝트 문서</a>
@@ -99,9 +107,9 @@
 
 ## 어떤 문제를 풀었나요?
 
-### 1. 누가 무엇을 들어야 수하물 한도를 넘지 않을까?
+### 1. 수하물 한도에 맞춰 짐 나누기: 40건 중 35건을 3초 안에 판정
 
-짐이 늘면 나누는 경우의 수가 빠르게 커집니다. 범용 최적화 엔진(CP-SAT)과 직접 만든 Java 탐색을 같은 조건으로 비교해, 3초 안에 답을 더 많이 찾은 Java 탐색을 골랐습니다.
+**누가 무엇을 들어야 한도를 넘지 않을까요?** 짐이 늘면 나누는 경우의 수가 빠르게 커집니다. 범용 최적화 엔진(CP-SAT)과 직접 만든 Java 탐색을 같은 조건으로 비교해, 3초 안에 답을 더 많이 찾은 Java 탐색을 골랐습니다.
 
 <p align="center">
   <img src="docs/design/readme/engine.webp" width="75%" alt="자동 분배 방식 비교. 후보가 적은 짐부터 배정하고, 후보 수가 같으면 무거운 짐부터 놓는다. 6명과 공용 짐 20개 조건의 40건 중 3초 안에 판정한 수는 CP-SAT 17건, Java 탐색 35건이다. Java 탐색도 5건은 제한 시간 안에 결론을 내리지 못했다.">
@@ -109,9 +117,9 @@
 
 [비교 과정과 측정 조건](docs/decisions/adr/0010-distribution-engine.md)
 
-### 2. 숨긴 짐이 정말 안 보일까?
+### 2. 비공개 짐 보호: 다른 사람에게는 무게 합계만 조회
 
-화면에서만 가리면 서버 응답을 열어 봤을 때 짐 이름이 드러납니다. 그래서 다른 사람의 비공개 짐은 DB에서 무게 합계만 가져옵니다.
+**숨긴 짐이 정말 안 보일까요?** 화면에서만 가리면 서버 응답을 열어 봤을 때 짐 이름이 드러납니다. 그래서 다른 사람의 비공개 짐은 DB에서 무게 합계만 가져옵니다.
 
 <p align="center">
   <img src="docs/design/readme/privacy.webp" width="100%" alt="비공개 짐 보호. 화면에서만 숨기면 응답에 짐 이름이 남으므로 DB에서 무게 합계만 가져온다. 대신 응답을 여럿이 함께 쓸 수 없어 요청마다 새로 만든다. 오른쪽 앱 화면에는 공개한 짐과 안 챙긴 필수 짐만 이름이 보인다.">
@@ -119,9 +127,9 @@
 
 [이 방식을 고른 이유](docs/decisions/adr/0004-viewer-scoped-responses.md)
 
-### 3. 두 사람이 동시에 저장하면?
+### 3. 동시 요청 교착 해결: 동시에 보낸 120건 모두 성공
 
-필수 짐 추가와 지출 등록이 겹치면 서로를 기다리다 한쪽이 실패했습니다. 데이터를 잠그는 순서를 하나로 맞춰 해결했습니다.
+**두 사람이 동시에 저장하면 어떻게 될까요?** 필수 짐 추가와 지출 등록이 겹치면 서로를 기다리다 한쪽이 실패했습니다. 데이터를 잠그는 순서를 하나로 맞춰 해결했습니다.
 
 <p align="center">
   <img src="docs/design/readme/deadlock.webp" width="100%" alt="동시 요청 교착 해결. 고치기 전에는 필수 짐 추가가 여행방, 멤버 순서로, 지출 등록이 멤버, 여행방 순서로 잠갔다. 고친 뒤에는 둘 다 여행방, 멤버 순서로 잠근다. 두 요청을 60건씩 동시에 보내 모두 성공했다.">
@@ -129,9 +137,9 @@
 
 [원인 재현과 수정 내용 (#475)](https://github.com/haram8009/naneozim/pull/475)
 
-### 4. AI가 틀리면?
+### 4. AI 결과 검증: 비슷한 품목 찾기 200번 중 197번 정답
 
-AI는 후보를 제안하고, 기내 반입 여부 같은 규칙은 서버가 판단하며, 반영은 사용자가 확인한 뒤에 합니다. 비슷한 품목 찾기는 이름 20개를 10번씩 시험해 200번 중 197번 맞혔습니다. 사진 인식의 정확도는 아직 측정하지 않았습니다.
+**AI가 틀리면 어떻게 할까요?** AI는 후보를 제안하고, 기내 반입 여부 같은 규칙은 서버가 판단하며, 반영은 사용자가 확인한 뒤에 합니다. 비슷한 품목 찾기는 이름 20개를 10번씩 시험했습니다. 사진 인식의 정확도는 아직 측정하지 않았습니다.
 
 <p align="center">
   <img src="docs/design/readme/ai.webp" width="75%" alt="AI, 서버, 사용자의 역할. 여행지 맞춤 짐은 AI가 날씨와 활동 특징을 고르고 서버가 품목을 정하며 사용자가 골라 담는다. 비슷한 품목 찾기는 AI가 후보를 찾고 서버가 반입을 판정하며 사용자가 확인한다. 사진으로 체크는 AI가 사진 속 짐을 찾고 서버가 목록과 맞추며 사용자가 결과를 확인한다.">
@@ -139,9 +147,27 @@ AI는 후보를 제안하고, 기내 반입 여부 같은 규칙은 서버가 �
 
 [평가 방법과 결과](docs/plan/ai-catalog-eval.md)
 
+## 누가 만들었나요?
+
+**Team RAM ON** · 두 사람 모두 프론트엔드와 백엔드를 함께 개발했습니다.
+
+<table>
+  <tr>
+    <td align="center" width="50%"><a href="https://github.com/haram8009"><img src="https://github.com/haram8009.png?size=160" width="80" alt=""><br><b>하람</b></a><br>풀스택 · 인프라</td>
+    <td align="center" width="50%"><a href="https://github.com/Sionparadox"><img src="https://github.com/Sionparadox.png?size=160" width="80" alt=""><br><b>시온</b></a><br>풀스택</td>
+  </tr>
+  <tr>
+    <td valign="top"><ul><li>카카오 로그인, 여행방 초대와 참여</li><li>지출 기록과 정산</li><li>여행지 맞춤 짐 추천, 비슷한 품목 찾기</li><li>배포, 운영 감시, 백업</li></ul></td>
+    <td valign="top"><ul><li>디자인 토큰과 화면 기반, 짐 관리 화면</li><li>공용 짐 자동 분배 계산과 화면</li><li>사진으로 짐 체크</li><li>자주 챙기는 짐 추천</li></ul></td>
+  </tr>
+</table>
+
 ## 로컬 실행
 
-### 프론트엔드만 실행하기
+프론트엔드만 띄우면 계정이나 DB 없이 모의 데이터로 화면을 볼 수 있습니다.
+
+<details>
+<summary><b>프론트엔드만 실행하기</b></summary>
 
 Node.js와 npm이 있는 환경에서 다음 명령을 실행합니다. 모의 API를 사용하므로 실제 카카오 로그인은 검증할 수 없습니다.
 
@@ -155,7 +181,10 @@ pnpm dev:mock
 
 브라우저에서 [localhost:5173](http://localhost:5173)을 엽니다.
 
-### 실제 API 연결하기
+</details>
+
+<details>
+<summary><b>실제 API 연결하기</b></summary>
 
 1. **데이터베이스** — [백엔드 실행 안내](backend/README.md#실행)에 따라 PostgreSQL 17을 시작합니다. 기본 접속 주소는 `localhost:5432`입니다.
 2. **로그인 설정** — [환경 변수 예시](backend/.env.example)를 `backend/.env`로 복사하고 [카카오 로그인 설정](backend/README.md#카카오-로그인-환경-변수)을 채웁니다. 로컬 리다이렉트 주소는 `http://localhost:5173/api/auth/kakao/callback`입니다.
@@ -171,12 +200,17 @@ set +a
 
 4. **프론트엔드** — 앞서 실행한 모의 서버를 종료하고 `frontend/`에서 `pnpm dev`를 실행합니다. Vite가 `/api` 요청을 `localhost:8080`으로 전달합니다.
 
-### 테스트
+</details>
+
+<details>
+<summary><b>테스트</b></summary>
 
 | 실행 위치 | 명령 | 검사 항목 |
 | --- | --- | --- |
 | `frontend/` | `pnpm check` | 타입, 린트, 포맷, 단위 테스트 |
 | `backend/` | `./gradlew check` | 포맷, 통합 테스트, API 계약 검사 · Docker 필요 |
+
+</details>
 
 ## 프로젝트 문서
 
@@ -184,5 +218,3 @@ set +a
 - **설계** · [사용자 흐름도](docs/design/product-flows/branches/) · [데이터 모델](docs/plan/data-model.md) · [API 설계](docs/plan/api.md)
 - **협업** · [기여 및 작업 규칙](docs/plan/conventions.md) · [결정 기록](docs/decisions/log.md) · [이슈](https://github.com/haram8009/naneozim/issues) · [마일스톤](https://github.com/haram8009/naneozim/milestones)
 - **발표** · [발표 자료](docs/presentation/2026-12-24-final.pdf) · [소개 영상 (30초)](https://youtu.be/D_UO48Q1gFo) · [시연 영상 (3분 40초)](https://youtu.be/-88J_c3sfrs)
-
-**Team RAM ON** · 풀스택 개발자 2명
